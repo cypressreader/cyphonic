@@ -78,6 +78,12 @@ img{display:block}
 .ctl[aria-pressed=true] span.c{background:var(--mint);color:var(--bg);border-color:var(--mint)}
 .primary{display:flex;align-items:center;justify-content:center;gap:10px;margin:22px auto 0;min-height:52px;padding:0 26px;border-radius:99px;border:0;background:var(--ink);color:var(--bg);font-weight:600;font-size:17px}
 .primary svg{width:28px;height:28px;padding:5px;border-radius:50%;background:var(--emerald);color:#fff}
+.lyr{display:block;width:100%;max-width:360px;margin:18px auto 0;padding:12px 16px;border-radius:16px;border:1px solid #2a4a3c;background:#ffffff0a;text-align:left;color:var(--ink)}
+.lyrH{display:block;font-size:13px;color:var(--soft);margin-bottom:2px}
+.lyrNow{display:block;font-size:18px;font-weight:600;line-height:1.35;min-height:1.35em}
+.lyrNext{display:block;font-size:15px;color:var(--soft);line-height:1.35;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lyrics p{margin:0;padding:6px 0;font-size:19px;line-height:1.4;color:var(--soft);transition:color .2s}
+.lyrics p.on{color:var(--ink);font-weight:600}
 .sleepchip{display:flex;align-items:center;gap:8px;margin:16px auto 0;min-height:40px;padding:0 16px;border-radius:99px;border:1px solid #2f5143;background:var(--panel);color:var(--soft);font-size:15px}
 .sleepchip svg{color:var(--mint)}
 .hint{text-align:center;font-size:14px;color:var(--soft);margin-top:10px}
@@ -283,6 +289,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
      <button class="ctl" id="next"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 7-10 7V5Z"/><path d="M19 5v14" stroke-linecap="round"/></svg></span>Next</button>
      <button class="ctl" id="opts" aria-haspopup="dialog"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></span>Options</button>
     </div>
+    <button class="lyr" id="lyr" hidden aria-haspopup="dialog"><span class="lyrH">Lyrics</span><span class="lyrNow" id="lyrNow"></span><span class="lyrNext" id="lyrNext"></span></button>
     <button class="sleepchip" id="sleepChip" hidden aria-haspopup="dialog"></button>
     <button class="primary" id="openAM"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span id="openAMt">Open in Apple Music</span></button>
     <p class="hint" id="openHint">Plays the full song in the Apple Music app</p>
@@ -392,7 +399,7 @@ function saveNow(){clearTimeout(saveT);
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
 /* small caches of what the free services answered, so a station restarts fast and they are asked less */
-const CACHE={caps:{simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,yt:900,ytx:300,vis:400},mem:{},dirty:new Set(),t:0,
+const CACHE={caps:{simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,yt:900,ytx:300,vis:400,lrc:80},mem:{},dirty:new Set(),t:0,
  ns(n){if(!this.mem[n]){try{this.mem[n]=JSON.parse(localStorage.getItem('cyphonic.c.'+n)||'{}')}catch(e){this.mem[n]={}}}return this.mem[n]},
  get(n,k,ttl){const e=this.ns(n)[k];if(!e)return undefined;if(ttl&&nowMs()-e[0]>ttl)return undefined;return e[1]},
  set(n,k,v){const m=this.ns(n);m[k]=[nowMs(),v];this.dirty.add(n);clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),1500)},
@@ -1103,6 +1110,7 @@ const icoPause='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentCol
 const icoBusy='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
 let ppState='';
 function renderPreview(){
+ lyrTick();
  const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,p=au.currentTime||0;
  const lb=au.yt?'Full song':'30-second preview';if($('plabel').textContent!==lb)$('plabel').textContent=lb;
  if(!BEAT.raf)eqDraw();$('ptime').textContent=fmt(p);
@@ -1363,6 +1371,45 @@ function sleepSheet(){
 }
 $('sleepChip').onclick=()=>openSheet('Sleep timer',sleepSheet(),$('sleepChip'),'sleep');
 
+/* ---------- lyrics, from LRCLIB (free, no key). With a full song the timed lines move along with it; a 30-second
+   preview starts somewhere in the middle of the song, so it gets the words without the timing. ---------- */
+const LRC='https://lrclib.net/api';
+const LY={k:'',d:null,lines:[],i:-2};
+const lyrClean=t=>String(t||'').replace(/\s*[\(\[][^\)\]]*(remaster|version|edit|mono|stereo|live|feat|with)[^\)\]]*[\)\]]/ig,'').replace(/\s[-–]\s.*(remaster|version|edit).*$/i,'').trim();
+async function lyricsOf(tr){
+ const c=CACHE.get('lrc',tr.k,30*DAY);if(c!==undefined)return c;
+ const q='artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t));let j=null;
+ try{j=await getJSON(LRC+'/get?'+q,{tries:1,timeout:10000})}catch(e){if(!e.status)throw e}
+ if(!j||!(j.syncedLyrics||j.plainLyrics)){try{const L=await getJSON(LRC+'/search?'+q,{tries:1,timeout:10000}),A=Array.isArray(L)?L:[];j=A.find(x=>x.syncedLyrics)||A.find(x=>x.plainLyrics)||j}catch(e){if(!e.status)throw e}}
+ const v=j&&!j.instrumental&&(j.syncedLyrics||j.plainLyrics)?{s:j.syncedLyrics||'',p:j.plainLyrics||''}:0;
+ CACHE.set('lrc',tr.k,v);return v;
+}
+function lrcParse(t){const out=[];for(const ln of String(t||'').split('\n')){const m=/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/.exec(ln.trim());if(m)out.push([+m[1]*60+ +m[2],m[3]])}return out}
+const lyrTimed=()=>!!(LY.d&&LY.d.s&&au.yt);
+function lyrLines(){return lyrTimed()?lrcParse(LY.d.s).map(x=>x[1]):String(LY.d&&(LY.d.p||LY.d.s.replace(/^\[[^\]]*\]\s*/gm,''))||'').split('\n')}
+function lyrLoad(tr){
+ LY.k=tr.k;LY.d=null;LY.i=-2;$('lyr').hidden=true;if(DB.lyr===false)return;
+ lyricsOf(tr).then(d=>{if(LY.k!==tr.k)return;LY.d=d||null;LY.i=-2;lyrTick()}).catch(()=>{});
+}
+function lyrTick(){
+ const st=curSt(),tr=st&&st.now;if(!tr||DB.lyr===false){$('lyr').hidden=true;return}
+ if(LY.k!==tr.k){lyrLoad(tr);return}
+ if(!LY.d){$('lyr').hidden=true;return}
+ let i=-1,L;
+ if(lyrTimed()){L=lrcParse(LY.d.s);const t=(au.currentTime||0)+.3;for(let j=0;j<L.length;j++){if(L[j][0]<=t)i=j;else break}}
+ if(i===LY.i&&!$('lyr').hidden)return;LY.i=i;$('lyr').hidden=false;
+ if(L){const now=i>=0?L[i][1]:'',nx=L.slice(i+1).find(x=>x[1]);$('lyrNow').textContent=now||(i<0?'♪':'♪');$('lyrNext').textContent=nx?nx[1]:''}
+ else{const P=lyrLines().filter(x=>x.trim());$('lyrNow').textContent=P[0]||'';$('lyrNext').textContent='Tap for all the words'}
+ $('lyr').setAttribute('aria-label','Lyrics: '+($('lyrNow').textContent==='♪'?'music':$('lyrNow').textContent)+'. Show all the words');
+ if(sheetKind==='lyrics'&&L){const ps=$('sheetBody').querySelectorAll('.lyrics p');ps.forEach((p,j)=>p.classList.toggle('on',j===i));if(ps[i])ps[i].scrollIntoView({block:'center',behavior:calm()?'auto':'smooth'})}
+}
+function lyrSheet(){
+ const timed=lyrTimed(),L=lyrLines();
+ return `<section><div class="lyrics">${L.map((x,j)=>`<p${timed&&j===LY.i?' class="on"':''}>${esc(x)||'&nbsp;'}</p>`).join('')}</div>
+ <p class="fine" style="margin-top:14px">${timed?'The words follow the song.':au.yt?'These lyrics have no timing, so they don’t move with the song.':'A preview starts partway into the song, so the words don’t move with it.'} Lyrics from LRCLIB.</p></section>`;
+}
+$('lyr').onclick=()=>{const st=curSt();if(!st||!st.now||!LY.d)return;openSheet(st.now.t,lyrSheet(),$('lyr'),'lyrics');setTimeout(lyrTick,80)};
+
 /* ---------- station settings ---------- */
 function varietyIdeas(st){
  const rt=rtOf(st),seeds=new Set(st.seeds.map(s=>artistKey(s.a))),cnt=new Map();
@@ -1418,6 +1465,7 @@ function optionsSheet(){
  <button class="opt" data-o="sleepsheet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span><b>Sleep timer</b><small>${SLEEP.end?'Stops after this song':SLEEP.at?'Stops in '+sleepLeft():'Stop the music after 15 minutes, an hour, or this song'}</small></span></button>
  <button class="opt" data-o="tired"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg><span><b>I’m tired of this song</b><small>Hide ${esc(tr.t)} for a month. It isn’t a thumbs down.</small></span></button>
  <button class="opt" data-o="ban"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg><span><b>Never play this artist</b><small>Keep ${esc(tr.a)} off this station, or off every station</small></span></button>
+ ${st.kind!=='playlist'?`<button class="opt" data-o="sendst">${icShare}<span><b>Send this station to someone</b><small>A link that opens ${esc(st.name)} in Cyren, on any phone</small></span></button>`:''}
  <button class="opt" data-o="seedthis"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span><b>Start a station from this song</b><small>A new station built around ${esc(tr.t)}</small></span></button>
  <button class="opt" data-o="station"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span><b>${st.kind==='playlist'?'Playlist details':'Station settings'}</b><small>${st.kind==='playlist'?'When it updates, and saving it for Apple Music':`${esc(MODES[st.mode][0])} mode, ${ENERGY[st.energy-1].toLowerCase()} energy, and what Cyren has learned`}</small></span></button>
  </div>`;
@@ -1467,6 +1515,8 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='addp'){addPandora();return}
  if(act==='teach'){teach();return}
  if(act==='station'){openSheet(st.name,stationSheet(),$('stBtn'),'station');return}
+ if(act==='stimp'&&stIn){stImport(stIn);return}
+ if(act==='sendst'&&st){closeSheet();sendStation(st);return}
  if(act==='golib'){closeSheet();location.hash='stations';return}
  {const sg=e.target.closest('[data-swg]');if(sg){swGrp=swGrp===sg.dataset.swg?'':sg.dataset.swg;resheet(switchSheet());return}}
  if(libAct(act,o))return;
@@ -1514,6 +1564,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.id==='restoreIn'){const f=e.target.files&&e.target.files[0];if(f)restoreRead(f);return}
  if(e.target.name==='cc'){DB.cc=e.target.value;save();return}
  if(e.target.name==='app'){DB.app=e.target.value;save();renderApp();toast('Songs will open in '+appName()+'.');return}
+ if(e.target.name==='lyr'){DB.lyr=e.target.checked;save();LY.k='';lyrTick();return}
  if(e.target.name==='smooth'){DB.smooth=e.target.checked;save();volTick();return}
  if(e.target.name==='level'){DB.level=e.target.checked;save();volTick();toast(DB.level?'Every song plays at about the same volume, starting now.':'Songs play at their own volume again.');return}
  if(e.target.name==='yt'){DB.yt=e.target.checked;save();toast(DB.yt?'Songs play in full from YouTube, starting with the next song.':'Songs play as Apple’s 30-second previews, starting with the next song.');return}
@@ -1669,6 +1720,37 @@ async function sharePlaylist(id,how){
  }catch(e){if(e&&e.name==='AbortError')return;toast('Sharing didn’t work that time. Try Save as a file.')}
 }
 
+/* ---------- send a station: a link that carries the station itself (its name, what it's built from and its
+   settings), so it needs no account and no server. It opens the web version; the Android app takes it pasted in. ---------- */
+const STLINK='https://cypressreader.com/Cyren/#st=';
+const b64u=x=>btoa(unescape(encodeURIComponent(x))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u=x=>decodeURIComponent(escape(atob(x.replace(/-/g,'+').replace(/_/g,'/'))));
+function stLink(st){const o={n:st.name,s:st.seeds.map(x=>x.type==='song'?{t:x.t,a:x.a}:{a:x.a}),m:st.mode,e:st.energy};if(st.near)o.r=st.near;if(st.era)o.y=st.era;return STLINK+b64u(JSON.stringify(o))}
+function stParse(txt){
+ const m=/#st=([A-Za-z0-9_-]{8,4000})/.exec(String(txt||''));if(!m)return null;
+ try{const j=JSON.parse(unb64u(m[1])),cut=v=>String(v||'').trim().slice(0,200);
+  const seeds=(Array.isArray(j.s)?j.s:[]).slice(0,6).filter(x=>x&&cut(x.a)).map(x=>cut(x.t)?{type:'song',t:cut(x.t),a:cut(x.a)}:{type:'artist',a:cut(x.a)});
+  if(!seeds.length)return null;
+  return {name:cut(j.n).slice(0,60)||(seeds[0].t||seeds[0].a)+' radio',seeds,mode:MODES[j.m]?j.m:'familiar',energy:clamp(Math.round(+j.e||3),1,5),near:[1,2,3].includes(j.r)?j.r:0,era:ERAS.some(e=>e[0]&&e[0]===j.y)?j.y:''};
+ }catch(e){return null}
+}
+async function sendStation(st){
+ const url=stLink(st),text=`Listen to ${st.name} on Cyren: ${url}`,n=N();window.__lastShare=text;
+ try{
+  if(n&&n.shareText){await n.shareText({title:st.name,text});return}
+  if(navigator.share){await navigator.share({title:st.name,text:`Listen to ${st.name} on Cyren`,url});return}
+  await navigator.clipboard.writeText(text);toast('Link copied. Send it to anyone; it opens the station in Cyren.');
+ }catch(e){if(e&&e.name==='AbortError')return;toast('Sharing didn’t work that time. Try again.')}
+}
+function stImport(x){
+ const sk='l|'+x.seeds.map(s=>s.type==='song'?keyOf(s.t,s.a):artistKey(s.a)).join('+');
+ let st=DB.stations.find(s=>s.sk===sk);
+ if(!st){st={id:'s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),sk,name:x.name,seeds:x.seeds,mode:x.mode,energy:x.energy,when:nowMs(),now:null,queue:[],saved:false,fresh:1};if(x.near)st.near=x.near;if(x.era)st.era=x.era;DB.stations.push(st)}
+ if(sheetOpen())closeSheet();wantPlay=true;openStation(st,true);toast(`${st.name} is in your library now.`);
+}
+let stIn=null;
+function stOffer(x){stIn=x;openSheet('A station for you',`<section><p class="sub"><b>${esc(x.name)}</b>, built from ${esc(x.seeds.map(s=>s.type==='song'?s.t+' by '+s.a:s.a).join(', '))}.</p><div class="btns"><button class="btn solid" data-o="stimp">Play it</button></div><p class="fine" style="margin-top:10px">It’s added to your library, where you can pin it or rename it.</p></section>`,null,'stin')}
+
 /* ---------- Pandora favorites: songs you type in ---------- */
 let pandora=[],psug=[],psT=0,psN=0;
 function pandoraSheet(){
@@ -1718,6 +1800,7 @@ function renderStart(){
 }
 function doSearch(){
  const v=$('q').value.trim();clearTimeout(sT);const my=++sN;
+ {const x=stParse(v);if(x){sRes=[];$('results').innerHTML=`<li><button class="row" data-stlink="1"><span class="thumb">${tile(x.name)}</span><span class="meta"><b>${esc(x.name)}</b><small>A station someone sent you. Tap to play it</small></span>${svgPlay}</button></li>`;stIn=x;return}}
  if(v.length<2){sRes=[];$('results').innerHTML='';return}
  $('results').innerHTML=loadRow('Searching…');
  sT=setTimeout(async()=>{
@@ -1735,7 +1818,7 @@ function doSearch(){
 }
 $('q').oninput=doSearch;
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('q').blur();doSearch()}});
-$('results').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;const c=sRes[+b.dataset.pick];if(!c)return;
+$('results').onclick=e=>{if(e.target.closest('[data-stlink]')&&stIn){$('q').value='';stImport(stIn);return}const b=e.target.closest('[data-pick]');if(!b)return;const c=sRes[+b.dataset.pick];if(!c)return;
  const label=c.type==='song'?c.t:c.a;DB.recent=[label].concat(DB.recent.filter(r=>r!==label)).slice(0,5);
  $('q').value='';$('results').innerHTML='';sRes=[];
  startStation(c.type==='song'?{type:'song',t:c.t,a:c.a,r:c.r,it:c.it}:{type:'artist',a:c.a})};
@@ -1901,6 +1984,7 @@ function libAct(act,o){
  if(act==='gnew'&&x){const v=String($('ngIn').value||'').trim();if(!v){$('ngIn').focus();return true}let g=DB.groups.find(g=>g.name.toLowerCase()===v.toLowerCase());if(!g){g={id:'g'+nowMs().toString(36),name:v,ids:[]};DB.groups.push(g)}gPick.add(g.id);save();resheet(groupPickSheet(x));return true}
  if(act==='gsave'&&x){for(const g of DB.groups){const has=g.ids.includes(x.id);if(gPick.has(g.id)&&!has)g.ids.push(x.id);if(!gPick.has(g.id)&&has)g.ids=g.ids.filter(i=>i!==x.id)}save();closeSheet();renderStations();const n=DB.groups.filter(g=>g.ids.includes(x.id)).map(g=>g.name);toast(n.length?`${x.name} is in ${n.join(', ')}.`:`${x.name} is in no group.`);return true}
  if(act==='mopen'&&x){libGo(x.id);return true}
+ if(act==='msend'&&x){closeSheet();sendStation(x);return true}
  if(act==='mtune'&&x){closeSheet();if(x.id!==DB.cur||!x.now)openStation(x);setTimeout(()=>openSheet(x.name,stationSheet(),$('stBtn'),'station'),300);return true}
  if(act==='mdel'&&x){libRemove(x);return true}
  if(/^p(up|down|unpin)$/.test(act)){const i=+o.dataset.i,P=DB.pins;if(act==='pup'&&i>0)[P[i-1],P[i]]=[P[i],P[i-1]];if(act==='pdown'&&i<P.length-1)[P[i+1],P[i]]=[P[i],P[i+1]];if(act==='punpin')P.splice(i,1);save();renderStations();resheet(pinSheet());return true}
@@ -1966,8 +2050,9 @@ function aboutSheet(){
  const stores=[['US','United States'],['GB','United Kingdom'],['CA','Canada'],['AU','Australia'],['MX','Mexico'],['DE','Germany'],['FR','France'],['ES','Spain'],['JP','Japan']];
  return `<section><h3>Cyren updates</h3><div class="kv"><span><small id="appv">${line}</small>${NU&&!NUBUSY?`<small>${v}</small>`:''}</span><button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button></div>
  ${av&&NU.notes?`<p class="fine" style="white-space:pre-line;margin-top:8px">${esc(NU.notes)}</p>`:''}</section>
- <section><h3>How it works</h3><p class="sub">Cyren is free and has no account. ListenBrainz suggests songs that fans of your station also play. AcousticBrainz adds tempo and energy where it has measured the song. Apple’s public song search finds each song, its artwork and the link to it in Apple Music. The song itself plays in full from YouTube when Cyren finds it there, or as Apple’s 30-second preview when it doesn’t.</p>
+ <section><h3>How it works</h3><p class="sub">Cyren is free and has no account. ListenBrainz suggests songs that fans of your station also play. AcousticBrainz adds tempo and energy where it has measured the song. Apple’s public song search finds each song, its artwork and the link to it in Apple Music. The song itself plays in full from YouTube when Cyren finds it there, or as Apple’s 30-second preview when it doesn’t. Lyrics come from LRCLIB, a free public lyrics library.</p>
  <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Full songs from YouTube</b><small>${natHttp()?'When it’s off, or a song isn’t on YouTube, you hear Apple’s 30-second preview.':ytHttp()?'On an iPhone, full songs stop when the screen locks. Turn this off to keep music going with the screen locked, as Apple’s 30-second previews.':'Works in the Android app. Here, songs play as Apple’s 30-second previews.'}</small></span><input type="checkbox" name="yt" id="ytSw" ${DB.yt!==false?'checked':''} ${ytHttp()?'':'disabled'} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
+ <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Lyrics</b><small>Show the words under the controls when LRCLIB has them. With full songs they move along with the music.</small></span><input type="checkbox" name="lyr" ${DB.lyr!==false?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Smooth song changes</b><small>${IOS?'Works in the Android app. An iPhone doesn’t let a web page change the volume.':'Each song fades out at the end and the next one fades in.'}</small></span><input type="checkbox" name="smooth" ${DB.smooth!==false?'checked':''} ${IOS?'disabled':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Same volume for every song</b><small>${IOS?'Works in the Android app. An iPhone doesn’t let a web page change the volume.':'Turns loud songs down to match quieter ones, using AcousticBrainz’s measurements, so you don’t reach for the volume between songs. Music plays a little quieter overall.'}</small></span><input type="checkbox" name="level" ${DB.level===true?'checked':''} ${IOS?'disabled':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  <label class="sub" for="appSel" style="display:block;margin-bottom:4px">My music app</label>
@@ -2147,6 +2232,7 @@ async function updateTap(){
 /* ---------- moving between the three screens ---------- */
 const VIEWS=['start','playing','stations'];let curView='';
 function route(){
+ if(/^#st=/.test(location.hash)){const x=stParse(location.hash);history.replaceState(null,'',location.pathname+location.search+'#'+(curSt()&&curSt().now?'playing':'start'));if(x)setTimeout(()=>stOffer(x),50);else setTimeout(()=>toast('That station link didn’t come through whole. Ask for it again.'),50)}
  const st=curSt();
  let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):(st&&(st.now||loadingNow)?'playing':'start');
  curView=v;
@@ -2169,7 +2255,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it&&!ytWanted()){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
 })();
-window.__cy={TINT,SLEEP,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={TINT,SLEEP,LY,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>

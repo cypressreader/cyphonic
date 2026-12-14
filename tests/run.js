@@ -1224,6 +1224,68 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await noOverflow(page, 'library');
     await ctx.close();
   };
+  tests['send a station by link'] = async () => {
+    let { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    await S(page, () => { const st = window.__cy.curSt(); st.name = 'Our road songs'; st.energy = 4; st.mode = 'discovery'; st.seeds.push({ type: 'artist', a: 'Stevie Nicks' }); navigator.clipboard.writeText = t => { window.__clip = t; return Promise.resolve(); }; });
+    await page.click('#opts'); await page.locator('[data-o=sendst]').click(); await sleep(300);
+    const link = await S(page, () => window.__clip || '');
+    ok(/^Listen to Our road songs on Cyren: https:\/\/cypressreader\.com\/Cyren\/#st=[A-Za-z0-9_-]+$/.test(link), 'the link names the station and opens Cyren: ' + link.slice(0, 90));
+    ok(/Link copied/.test(await toastText(page)), 'in a browser it is copied');
+    await ctx.close();
+    /* someone opens it */
+    ({ ctx, page } = await open({ mock: { audioSeconds: 30 }, hash: '#st=' + link.split('#st=')[1] }));
+    await page.waitForSelector('[data-o=stimp]', { timeout: 6000 });
+    ok(/Our road songs/.test(await text(page, '#sheetBody')) && /Dreams by Fleetwood Mac, Stevie Nicks/.test(await text(page, '#sheetBody')), 'they see what it is: ' + await text(page, '#sheetBody'));
+    ok(!/#st=/.test(page.url()), 'the address is tidied');
+    await page.locator('[data-o=stimp]').click();
+    await page.waitForFunction(() => window.__cy.curSt() && window.__cy.curSt().now, null, { timeout: 8000 });
+    const st = await S(page, () => { const s = window.__cy.curSt(); return { n: s.name, e: s.energy, m: s.mode, seeds: s.seeds.length }; });
+    ok(st.n === 'Our road songs' && st.e === 4 && st.m === 'discovery' && st.seeds === 2, 'the same station starts playing, settings and all: ' + JSON.stringify(st));
+    eq(await text(page, '#stName'), 'Our road songs', 'named as it was sent');
+    await ctx.close();
+    /* pasted into the search box (the Android app), and a broken link */
+    ({ ctx, page } = await open({ mock: { audioSeconds: 30 } }));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', link);
+    await page.waitForSelector('[data-stlink]'); ok(/Our road songs/.test(await text(page, '#results')), 'a pasted link shows the station to play');
+    await page.goto(page.url().split('#')[0] + '#st=bm90IGEgc3RhdGlvbg'); await sleep(300);
+    ok(/didn’t come through/.test(await toastText(page)), 'a broken link says so');
+    await ctx.close();
+  };
+  tests['lyrics'] = async () => {
+    let r = await ytOpen(); let { ctx, page } = r; const asked = [];
+    await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => { const u = new URL(x.request().url()); asked.push(u.searchParams.get('track_name'));
+      x.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ instrumental: false, plainLyrics: 'First line\nSecond line\nThird line', syncedLyrics: '[00:01.00] First line\n[00:03.00] Second line\n[00:120.00] Third line' }) }); });
+    await page.evaluate(() => { window.__v = (id, title, len, ch) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: [] } }); });
+    await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q === x.a + ' ' + x.t) || { t: q, a: q }; return mk(tr.t, tr.a); }; }, ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    await page.waitForSelector('#lyr:not([hidden])', { timeout: 6000 }).catch(() => {});
+    ok(await page.locator('#lyr').isVisible(), 'a full song shows its lyrics under the controls');
+    ok(asked[0] === 'Dreams', 'the song was looked up by its name: ' + asked[0]);
+    await S(page, () => { window.__cy.au.currentTime = 3.5; }); await sleep(700);
+    eq(await text(page, '#lyrNow'), 'Second line', 'the line being sung shows');
+    eq(await text(page, '#lyrNext'), 'Third line', 'with the next one under it');
+    await page.click('#lyr'); await page.waitForSelector('#sheet.show .lyrics');
+    eq(await page.locator('.lyrics p').count(), 3, 'tapping shows all the words');
+    eq(await page.locator('.lyrics p.on').innerText(), 'Second line', 'the line being sung is marked');
+    await page.click('#sheetClose');
+    await page.click('#gear'); await page.locator('input[name=lyr]').uncheck(); await page.click('#sheetClose');
+    ok(await page.locator('#lyr').isHidden(), 'lyrics can be turned off in settings');
+    await ctx.close();
+    /* a preview: the words, without timing */
+    ({ ctx, page } = await open({ mock: { audioSeconds: 30 } }));
+    await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => x.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ plainLyrics: 'Only words\nNo timing', syncedLyrics: '' }) }));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForSelector('#lyr:not([hidden])', { timeout: 8000 }).catch(() => {});
+    ok(await text(page, '#lyrNow') === 'Only words' && /Tap for all the words/.test(await text(page, '#lyrNext')), 'a preview shows the start of the words');
+    await shot(page, 'lyrics');
+    await ctx.close();
+  };
   tests['sleep timer, smooth song changes, same volume'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
     await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');

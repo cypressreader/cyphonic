@@ -147,6 +147,8 @@ async function install(context, o) {
   /* YouTube is never asked for real in these tests: a test that wants it puts its own stand-in first */
   await context.route(/^https:\/\/www\.youtube\.com\/(iframe_api|youtubei\/)/, r => r.abort());
   await context.route(/^https:\/\/coverartarchive\.org\//, r => r.fulfill({ status: 404, body: '' }));
+  /* lyrics: none, unless a test puts its own answer first */
+  await context.route(/^https:\/\/lrclib\.net\//, r => r.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: '{"code":404}' }));
   if (!opts.live) {
     await context.route(/^https:\/\/(labs\.)?api\.listenbrainz\.org\//, r => send(r, listenbrainz(new URL(r.request().url()))));
     await context.route(/^https:\/\/acousticbrainz\.org\//, r => send(r, acousticbrainz(new URL(r.request().url()))));
