@@ -1,3 +1,7 @@
+3.3
+- The bar under the song is now the same simple bar as the iPhone version: it takes its colors from the album art, like the background does.
+- The wave is gone, and so is the question about letting it "record audio". Cyren no longer asks for that permission at all.
+
 3.2
 - Cyren now works on an iPhone too, at cypressreader.com/Cyren. Open it in Safari and add it to the Home Screen. It plays whole songs, and the bar under the song takes its colors from the album art.
 

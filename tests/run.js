@@ -57,7 +57,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const noOverflow = async (page, label) => { const o = await S(page, () => document.scrollingElement.scrollWidth - window.innerWidth); ok(o <= 0, label + ': the page is wider than the screen by ' + o + 'px'); };
 
   const tests = {};
-  tests['the logo, and the wave that moves with the music'] = async () => {
+  tests['the logo, and the bar that moves with the song'] = async () => {
     const start = async (o) => {
       const r = await open(o); const { page } = r;
       await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
@@ -65,7 +65,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 8000 });
       return r;
     };
-    /* what is painted on the progress wave right now, as a short fingerprint */
+    /* what is painted on the progress bar right now, as a short fingerprint */
     const ink = page => S(page, () => { const cv = document.getElementById('eq'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0, h = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60) { n++; h = (h * 31 + i) % 1000003; } return { n, h }; });
     /* 1: the preview's own sound is measured */
     let { ctx, page } = await start({ mock: { audioSeconds: 6 } });
@@ -78,27 +78,27 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const g = await S(page, () => { const b = document.querySelector('.markbox').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(), m = document.getElementById('mark').getBoundingClientRect(), n = document.querySelector('.brand > span:last-child').getBoundingClientRect(), a = document.getElementById('art');
       return { inBar: b.top >= h.top - 1 && b.bottom <= h.bottom + 1 && b.left >= 0, logoW: m.width, nameClear: n.left >= b.right, ring: !!document.getElementById('ring') || !!document.querySelector('.markbox canvas'), logos: document.querySelectorAll('img[src="logo.png"]').length, onArt: !!document.querySelector('.badge, #mark2') || [...a.parentElement.querySelectorAll('canvas')].some(c => { const r = c.getBoundingClientRect(), q = a.getBoundingClientRect(); return r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; }) }; });
     ok(g.inBar && g.nameClear && g.logoW >= 32, 'the logo sits top left, inside the top bar, clear of the name: ' + JSON.stringify(g));
-    ok(!g.ring, 'there is no ring around the logo any more: the wave under the song does that job');
+    ok(!g.ring, 'there is no ring around the logo any more: the bar under the song does that job');
     ok(g.logos === 1 && !g.onArt, 'the logo appears once only, and nothing sits on the album art');
     ok(await S(page, () => { const m = document.getElementById('mark'), c = getComputedStyle(m); return !m.style.transform && c.transform === 'none'; }), 'the logo itself never moves');
     const seen = new Set(); for (let i = 0; i < 12; i++) { seen.add((await ink(page)).h); await sleep(60); }
-    ok(seen.size > 6, 'the wave keeps moving while the song plays (' + seen.size + ' different frames of 12)');
+    ok(seen.size > 6, 'the bar keeps moving while the song plays (' + seen.size + ' different frames of 12)');
     await S(page, () => window.__cy.au.pause());
     await page.waitForFunction(() => !window.__cy.BEAT.raf, null, { timeout: 4000 }).catch(() => {});
     const p1 = await ink(page); await sleep(250); const p2 = await ink(page);
-    ok(!(await S(page, () => window.__cy.BEAT.raf)) && p1.n > 0 && p1.h === p2.h, 'paused: the wave stops where it is, and nothing keeps drawing');
+    ok(!(await S(page, () => window.__cy.BEAT.raf)) && p1.n > 0 && p1.h === p2.h, 'paused: the bar stops where it is, and nothing keeps drawing');
     await S(page, () => window.__cy.au.play());
     await page.waitForFunction(() => window.__cy.BEAT.raf, null, { timeout: 4000 }).catch(() => {});
-    ok(await S(page, () => !!window.__cy.BEAT.raf), 'play again: the wave moves again');
+    ok(await S(page, () => !!window.__cy.BEAT.raf), 'play again: the bar moves again');
     await ctx.close();
-    /* 2: someone who asked their phone for less motion gets a still wave */
+    /* 2: someone who asked their phone for less motion gets no running animation */
     ({ ctx, page } = await open());
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
     await page.locator('#results .row', { hasText: 'Song' }).first().click();
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 8000 });
     await sleep(400);
-    ok(!(await S(page, () => window.__cy.BEAT.raf)), 'reduce-motion setting: the wave is drawn without a running animation');
+    ok(!(await S(page, () => window.__cy.BEAT.raf)), 'reduce-motion setting: the bar is drawn without a running animation');
     await ctx.close();
     /* 3: the header fits on the cover screen and the inner screen */
     for (const [name, vp] of [['cover', { width: 344, height: 800 }], ['inner', { width: 768, height: 880 }]]) {
@@ -1158,14 +1158,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await r.ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => { r.apiCalls = (r.apiCalls || 0) + 1; x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }); });
     return r;
   }
-  tests['the web version: full songs through the site, a bar in the album’s colors'] = async () => {
+  tests['the web version: full songs through the site'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500, ytRelay: '/relay' } });
     const asked = [];
     await ctx.route(/\/relay$/, r => { const d = JSON.parse(r.request().postData() || '{}'); asked.push(d.query); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ytAnswer(d.query, d.query)) }); });
     await ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }));
     await ctx.addInitScript(() => { window.__yt = { search: [], loads: [], blocked: new Set() }; });
     await page.reload();
-    ok(await S(page, () => document.documentElement.classList.contains('web')), 'a plain browser gets the web look');
     await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
     await page.locator('#results .row', { hasText: 'Song' }).first().click();
     await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 }).catch(() => {});
@@ -1222,34 +1221,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => +document.getElementById('eq').getAttribute('aria-valuenow') > 0, null, { timeout: 4000 }).catch(() => {});
     ok(await S(page, () => +document.getElementById('eq').getAttribute('aria-valuenow') > 0), 'the progress bar follows the song');
     await S(page, () => { window.__cy.au.currentTime = 120; }); await page.waitForTimeout(400); await page.waitForTimeout(SHOTS ? 3000 : 0); if (SHOTS) await S(page, () => document.getElementById('toast').classList.remove('show')); await page.waitForTimeout(SHOTS ? 500 : 0); await shot(page, 'full-song-eq');
-    ok(await S(page, () => { const c = document.getElementById('eq'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i + 1] > 90) lit++; return lit > 0; }), 'played columns of the equalizer are lit');
+    ok(await S(page, () => { const c = document.getElementById('eq'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) lit++; return lit > 50 && /art\.test/.test(window.__cy.TINT.k); }), 'the played part of the bar is drawn, in the album’s colors');
     {
       const before = await S(page, () => window.__cy.au.currentTime);
       await page.focus('#eq'); await page.keyboard.press('ArrowRight');
       ok(await S(page, b => window.__cy.au.currentTime > b + 5, before), 'the arrow key moves through the song');
     }
-    /* the wave follows the music: Cyren asks once, Android's visualizer sends levels, the bar keeps what it heard */
-    ok(await S(page, () => window.__cy.DB.visAsks >= 1 || document.getElementById('toast').classList.contains('show')), 'the first full song asks (unless another message was showing)');
-    await S(page, () => { const D = window.__cy.DB; D.visAsks = 0; document.getElementById('toast').classList.remove('show'); window.__cy.au.dispatchEvent(new Event('playing')); });
-    await page.waitForFunction(() => /follow the music/.test(document.getElementById('toastMsg').textContent), null, { timeout: 4000 }).catch(() => {});
-    ok(/record audio/.test(await text(page, '#toastMsg')) && /Allow/.test(await text(page, '#toastAlt')), 'it asks whether the wave may follow the music, and says what Android will call it');
-    await page.click('#toastAlt');
-    await page.waitForFunction(() => window.__cy.VIS.on, null, { timeout: 3000 }).catch(() => {});
-    const va = await S(page, () => ({ db: window.__cy.DB.vis, on: window.__cy.VIS.on, calls: window.__yt.vis.slice(), cb: typeof window.__visCb }));
-    ok(va.db === true && va.on && va.calls[0] === 'ask' && va.cb === 'function', 'Allow turns it on, and the page listens for levels: ' + JSON.stringify(va));
-    const before2 = await S(page, () => { const n = 100; return Array.from(window.__cy.eqShape(n, window.__cy.curSt().now)); });
-    await S(page, async () => { for (let i = 0; i < 30; i++) { window.__visCb({ lo: 40 + (i % 4) * 30, mid: 30, hi: 10 }); await new Promise(r => setTimeout(r, 15)); } });
-    const vh = await S(page, () => { const V = window.__cy.VIS, d = window.__cy.au.duration, k = Math.floor(window.__cy.au.currentTime / d * 240); return { live: performance.now() - V.at < 600, heard: V.tl ? Array.from(V.tl).filter(x => x >= 0).length : 0, at: V.tl ? V.tl[k] : -2, lo: V.lo, src: window.__cy.BEAT.src }; });
-    ok(vh.live && vh.heard >= 1 && vh.at > 0 && vh.lo > 0, 'levels arrive and the slice of the song being played keeps what was heard: ' + JSON.stringify(vh));
-    const after2 = await S(page, () => Array.from(window.__cy.eqShape(100, window.__cy.curSt().now)));
-    ok(after2.some((v, i) => Math.abs(v - before2[i]) > .01), 'the bar shows the heard loudness in place of its sketch');
-    await S(page, () => window.__cy.au.pause()); await page.waitForTimeout(100);
-    ok(await S(page, () => window.__yt.vis.slice(-1)[0] === 'stop' && !window.__cy.VIS.want), 'pausing stops the visualizer');
-    ok(await S(page, () => Array.isArray(window.__cy.CACHE.get('vis', window.__cy.curSt().now.k))), 'what was heard is kept for next time');
-    await S(page, () => window.__cy.au.play()); await page.waitForFunction(() => window.__yt.vis.slice(-1)[0] === 'start', null, { timeout: 3000 }).catch(() => {});
-    ok(await S(page, () => window.__yt.vis.slice(-1)[0] === 'start'), 'and playing starts it again, without asking');
-    await page.click('#gear'); ok(await S(page, () => document.getElementById('visSw').checked && !document.getElementById('visSw').disabled), 'settings show the wave switch, on');
-    await page.locator('#visSw').uncheck(); ok(await S(page, () => window.__cy.DB.vis === false && window.__yt.vis.slice(-1)[0] === 'stop'), 'turning it off stops listening'); await page.click('#sheetClose');
+    /* the bar is a plain bar now: nothing asks to listen to the phone's sound */
+    ok(await S(page, () => !window.__yt.vis && !/record audio/.test(document.getElementById('toastMsg').textContent)), 'the app never asks to “record audio”');
+    await page.click('#gear'); ok(!(await page.locator('#visSw').count()), 'and settings have no wave switch'); await page.click('#sheetClose');
     /* the next song was looked up ahead of time */
     await page.waitForFunction(() => window.__yt.search.length >= 2, null, { timeout: 6000 }).catch(() => {});
     ok((await S(page, () => window.__yt.search.length)) >= 2, 'the next song is found on YouTube before this one ends');

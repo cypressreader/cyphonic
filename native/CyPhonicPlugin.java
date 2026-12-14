@@ -1,13 +1,11 @@
 package com.cyphonic.app;
 
-import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
-import android.media.audiofx.Visualizer;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -15,11 +13,8 @@ import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
-import com.getcapacitor.PermissionState;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.getcapacitor.annotation.Permission;
-import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -32,7 +27,7 @@ import java.util.Locale;
  * The few things the page cannot do by itself: update the app from its GitHub release (the same way CyPress does),
  * hand a song to Apple Music, share a playlist, and keep playing with the screen off.
  */
-@CapacitorPlugin(name = "CyPhonic", permissions = { @Permission(alias = "audio", strings = { Manifest.permission.RECORD_AUDIO }) })
+@CapacitorPlugin(name = "CyPhonic")
 public class CyPhonicPlugin extends Plugin {
 
     private volatile long received = 0;
@@ -98,7 +93,6 @@ public class CyPhonicPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         if (self == this) self = null;
-        visOff();
         super.handleOnDestroy();
     }
 
@@ -497,83 +491,6 @@ public class CyPhonicPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Share failed: " + e.getMessage());
         }
-    }
-
-    /* ---- The progress bar's ears: Android's visualizer reads how loud the phone's sound is, low, middle and high,
-       about 20 times a second. Android files it under "record audio", but nothing is recorded or kept: only four numbers
-       a moment reach the page, and only while a song plays with the screen on. */
-    private Visualizer vis;
-
-    private JSObject visResult(boolean granted, String why) {
-        JSObject r = new JSObject();
-        r.put("granted", granted);
-        r.put("on", vis != null);
-        if (why != null) r.put("why", why);
-        return r;
-    }
-
-    @PluginMethod
-    public void visStart(PluginCall call) {
-        if (getPermissionState("audio") == PermissionState.GRANTED) { visOn(call); return; }
-        if (call.getBoolean("ask", false)) { requestPermissionForAlias("audio", call, "visAsked"); return; }
-        call.resolve(visResult(false, null));
-    }
-
-    @PermissionCallback
-    private void visAsked(PluginCall call) {
-        if (getPermissionState("audio") == PermissionState.GRANTED) visOn(call);
-        else call.resolve(visResult(false, null));
-    }
-
-    private synchronized void visOn(PluginCall call) {
-        try {
-            if (vis == null) {
-                final Visualizer v = new Visualizer(0); /* 0: whatever the phone is playing */
-                v.setEnabled(false);
-                final int size = Math.min(512, Visualizer.getCaptureSizeRange()[1]);
-                v.setCaptureSize(size);
-                final double rate = v.getSamplingRate() / 1000.0; /* Hz */
-                v.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
-                    @Override
-                    public void onWaveFormDataCapture(Visualizer x, byte[] w, int r) {}
-
-                    @Override
-                    public void onFftDataCapture(Visualizer x, byte[] f, int r) {
-                        if (f == null || f.length < 8) return;
-                        double lo = 0, mid = 0, hi = 0;
-                        final int n = f.length / 2;
-                        for (int k = 1; k < n; k++) {
-                            final double re = f[2 * k], im = f[2 * k + 1], m = re * re + im * im, hz = k * rate / f.length;
-                            if (hz < 250) lo += m; else if (hz < 2000) mid += m; else hi += m;
-                        }
-                        JSObject d = new JSObject();
-                        d.put("lo", Math.sqrt(lo));
-                        d.put("mid", Math.sqrt(mid));
-                        d.put("hi", Math.sqrt(hi));
-                        notifyListeners("vis", d);
-                    }
-                }, Math.min(Visualizer.getMaxCaptureRate(), 20000), false, true);
-                v.setEnabled(true);
-                vis = v;
-            }
-            call.resolve(visResult(true, null));
-        } catch (Throwable e) {
-            visOff();
-            call.resolve(visResult(true, String.valueOf(e.getMessage())));
-        }
-    }
-
-    private synchronized void visOff() {
-        if (vis == null) return;
-        try { vis.setEnabled(false); } catch (Throwable e) { }
-        try { vis.release(); } catch (Throwable e) { }
-        vis = null;
-    }
-
-    @PluginMethod
-    public void visStop(PluginCall call) {
-        visOff();
-        call.resolve(visResult(getPermissionState("audio") == PermissionState.GRANTED, null));
     }
 
 }
