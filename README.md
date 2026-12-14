@@ -1,4 +1,4 @@
-# CyRen
+# Cyren
 
 _Formerly CyPhonic. The app id (`com.cyphonic.app`), the signing key alias, the repository and `cyphonic.apk` keep the old name on purpose, so installed copies keep updating._
 

@@ -1,5 +1,8 @@
+2.8
+- The name is now spelled Cyren.
+
 2.7
-- New name: CyPhonic is now CyRen. Your stations, thumbs and playlists stay just as they were.
+- New name: CyPhonic is now Cyren. Your stations, thumbs and playlists stay just as they were.
 - New progress bar: a wake in dust. Tiny pills show how loud each part of the song is, with a wave that rolls along at the playhead and calms down behind it, like the wake behind a boat.
 
 2.6

@@ -369,7 +369,7 @@ public class CyPhonicPlugin extends Plugin {
             int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
             PackageInfo theirs = pm.getPackageArchiveInfo(f.getAbsolutePath(), flags);
             if (theirs == null) return "UNREADABLE|The downloaded file could not be read as an app";
-            if (!c.getPackageName().equals(theirs.packageName)) return "WRONG_APP|The downloaded file is not CyRen";
+            if (!c.getPackageName().equals(theirs.packageName)) return "WRONG_APP|The downloaded file is not Cyren";
             PackageInfo mine = pm.getPackageInfo(c.getPackageName(), flags);
             if (codeOf(theirs) <= codeOf(mine)) return "NOT_NEWER|The downloaded file is not a newer version";
             Signature[] a = signersOf(mine);

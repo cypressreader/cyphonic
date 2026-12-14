@@ -2,7 +2,7 @@
 <!-- Added to the app's manifest at build time (see scripts/prepare_android.py). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Lets CyRen open Android's installer for its own updates. Android still asks you to confirm. -->
+    <!-- Lets Cyren open Android's installer for its own updates. Android still asks you to confirm. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Keeps the music going with the screen off: a "now playing" notification while a station plays. -->

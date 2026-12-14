@@ -171,7 +171,7 @@ public class PlayService extends Service {
                 liked ? android.R.drawable.btn_star_big_on : android.R.drawable.btn_star_big_off).build());
         session.setPlaybackState(sb.build());
         MediaMetadata.Builder mb = new MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, title.isEmpty() ? "CyRen" : title)
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title.isEmpty() ? "Cyren" : title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, artist);
         if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
         session.setMetadata(mb.build());
@@ -196,7 +196,7 @@ public class PlayService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         b.setSmallIcon(R.drawable.ic_stat_cyphonic)
-            .setContentTitle(title.isEmpty() ? "CyRen" : title)
+            .setContentTitle(title.isEmpty() ? "Cyren" : title)
             .setContentText(artist.isEmpty() ? (playing ? "Playing" : "Paused") : artist)
             .setContentIntent(pi)
             .setOngoing(playing)
