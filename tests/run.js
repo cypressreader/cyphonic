@@ -1145,15 +1145,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         return new Promise(r => setTimeout(() => r({ status: 200, data: JSON.stringify(window.__ytAnswer(o.data.query)) }), 30)); } } } };
   };
   /* YouTube's player, in miniature: the same calls and the same state numbers (-1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued) */
-  const ytFakeApi = `(function(){window.YT={Player:function(el,o){const me=this,L=window.__yt;let s=-1,t0=0,base=0,id=o.videoId;const f=document.createElement('iframe');f.src='about:blank';f.width=o.width;f.height=o.height;el.replaceWith(f);
+  const ytFakeApi = `(function(){window.YT={Player:function(el,o){const me=this,L=window.__yt;let s=-1,t0=0,base=0,id=o.videoId,cur='',muted=false,vol=100;L.ps=L.ps||[];L.ps.push(me);const f=document.createElement('iframe');f.src='about:blank';f.width=o.width;f.height=o.height;el.replaceWith(f);
    const set=n=>{s=n;setTimeout(()=>o.events.onStateChange&&o.events.onStateChange({data:n}),0)};
-   const load=(v,play)=>{id=v;base=0;t0=0;L.loads.push(v);L.current=v;set(play?3:5);if(L.blocked.has(v)||L.blocked.has('*')){setTimeout(()=>o.events.onError&&o.events.onError({data:150}),20);return}if(play)setTimeout(()=>{if(L.current===v){t0=Date.now();set(1)}},40)};
+   const load=(v,play)=>{id=v;base=0;t0=0;(muted?(L.preps=L.preps||[]):L.loads).push(v);L.current=v;cur=v;set(play?3:5);if(L.blocked.has(v)||L.blocked.has('*')){setTimeout(()=>o.events.onError&&o.events.onError({data:150}),20);return}if(play)setTimeout(()=>{if(cur===v){t0=Date.now();set(1)}},40)};
    me.loadVideoById=v=>load(v,true);me.cueVideoById=v=>load(v,false);
    me.playVideo=()=>{if(L.blocked.has(id)||L.blocked.has('*'))return;if(s!==1){t0=Date.now();set(1)}};
    me.pauseVideo=()=>{if(s===1){base+=(Date.now()-t0)/1000;set(2)}};
    me.stopVideo=()=>{base=0;set(5)};me.seekTo=v=>{base=v;t0=Date.now();(L.seeks=L.seeks||[]).push(v)};
    me.getCurrentTime=()=>s===1?base+(Date.now()-t0)/1000:base;me.getDuration=()=>s===-1||s===5&&!base?0:241;
-   L.end=()=>{base=241;set(0)};L.systemPause=()=>me.pauseVideo();
+   me.mute=()=>{muted=true};me.unMute=()=>{muted=false};me.setVolume=v=>{vol=v;L.vol=L.vol||new Map();L.vol.set(me,v)};me._s=()=>s;me._m=()=>muted;me._v=()=>vol;me._id=()=>id;me._end=()=>{base=241;set(0)};
+   const live=()=>L.ps.find(p=>p._s()===1&&!p._m())||L.ps[L.ps.length-1];L.end=()=>live()._end();L.systemPause=()=>live().pauseVideo();
    setTimeout(()=>o.events.onReady&&o.events.onReady({target:me}),20)}};window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()})();`;
   async function ytOpen(o) {
     const r = await open(Object.assign({ native: ytNative, mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500 } }, o || {}));
@@ -1274,6 +1275,40 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(Math.abs(await S(page, () => window.__cy.au.currentTime) - sk[0]) < 3, 'and the song is there');
     await ctx.close();
   };
+  /* the next song loads ahead on a second player; near the end the two blend; album tracks follow straight on; a long audio upload ends at Apple's length */
+  tests['blend: next song ready ahead, DJ-style overlap'] = async () => {
+    let r = await ytOpen(); let { ctx, page } = r;
+    await page.evaluate(() => { window.__v = (id, title, len, ch) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: [] } }); });
+    await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q === x.a + ' ' + x.t) || { t: q, a: q }; return mk(tr.t, tr.a); }; }, ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05 && window.__cy.au.duration > 0, null, { timeout: 8000 });
+    eq(await S(page, () => window.__cy.blendLen()), 6, 'blending is on, 6 seconds, unless changed');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(), q = s.queue[0]; return q && q.it && (window.__cy.CACHE.get('yt', q.k) || []).length; }, null, { timeout: 8000 }).catch(async e => { console.log(await S(page, () => { const s = window.__cy.curSt(), q = s.queue[0]; return JSON.stringify({ q: q && q.k, it: !!(q && q.it), yt: q && window.__cy.CACHE.get('yt', q.k), x: q && window.__cy.CACHE.get('ytx', q.k), search: window.__yt.search }); })); throw e; });
+    const first = await S(page, () => window.__cy.curSt().now.k), nextId = await S(page, () => window.__cy.CACHE.get('yt', window.__cy.curSt().queue[0].k)[0]);
+    await S(page, () => { window.__cy.au.currentTime = 200; });
+    await page.waitForFunction(id => window.__cy.au.prepped === id, nextId, { timeout: 6000 });
+    ok((await S(page, () => window.__yt.preps || [])).includes(nextId), 'the next song was loaded ahead, with the sound off');
+    const loads = await S(page, () => window.__yt.loads.length);
+    await S(page, () => { window.__cy.au.currentTime = 241 - 7; });
+    await page.waitForFunction(k => window.__cy.curSt().now.k !== k, first, { timeout: 6000 });
+    let both = false; for (let i = 0; i < 20 && !both; i++) { both = await S(page, () => window.__yt.ps.filter(p => p._s() === 1).length === 2); if (!both) await sleep(100); }
+    ok(both, 'for a moment both songs play: the blend');
+    eq(await S(page, () => window.__yt.loads.length), loads, 'the next song started from the one loaded ahead, not a new load');
+    await sleep(6800);
+    eq(await S(page, () => window.__yt.ps.filter(p => p._s() === 1).length), 1, 'after the blend only the new song plays');
+    ok(!(await S(page, () => window.__cy.au.paused)), 'and it is playing');
+    /* the next track of the same album: no blend */
+    const alb = await S(page, () => { const s = window.__cy.curSt(), a = s.now, b = s.queue[0]; a.it.alb = b.it.alb = 'Rumours'; b.a = a.a; a.it.n = 3; b.it.n = 4; return window.__cy.albumNext(a, b); });
+    ok(alb, 'track 4 after track 3 of one album counts as the next track');
+    const k2 = await S(page, () => window.__cy.curSt().now.k);
+    await S(page, () => { window.__cy.au.currentTime = 241 - 5; }); await sleep(1500);
+    eq(await S(page, () => window.__cy.curSt().now.k), k2, 'no early start between album tracks: the song plays to its end');
+    /* an audio upload that runs long ends at Apple's length */
+    const end = await S(page, () => { const s = window.__cy.curSt(), id = window.__cy.au.src.slice(-11); window.__cy.CACHE.set('yta', id, 1); s.now.it.ms = 200000; return window.__cy.songEnd(s.now, 241); });
+    eq(end, 201.5, 'a 4-minute upload of a 3:20 song ends at 3:21.5');
+    await ctx.close();
+  };
   tests['lyrics'] = async () => {
     let r = await ytOpen(); let { ctx, page } = r; const asked = [];
     await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => { const u = new URL(x.request().url()); asked.push(u.searchParams.get('track_name'));
@@ -1332,10 +1367,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
     /* smooth: the song fades in, then plays at full volume */
     ok(await S(page, () => window.__cy.au.volume < 1), 'a new song starts by fading in');
-    await page.waitForFunction(() => window.__cy.au.volume === 1, null, { timeout: 4000 }).catch(() => {});
-    eq(await S(page, () => window.__cy.au.volume), 1, 'then it plays at full volume');
-    /* same volume: off by default, and when on a loud song comes down */
-    ok(await S(page, () => window.__cy.DB.level !== true), 'same volume is off at first');
+    await page.waitForFunction(() => window.__cy.au.volume === Math.round(window.__cy.levelOf() * 100) / 100, null, { timeout: 4000 }).catch(() => {});
+    eq(await S(page, () => window.__cy.au.volume), await S(page, () => Math.round(window.__cy.levelOf() * 100) / 100), 'then it plays at its even level');
+    /* same volume: on by default, and a loud song comes down */
+    ok(await S(page, () => window.__cy.DB.level !== false), 'same volume is on at first');
     await page.click('#gear'); await page.locator('input[name=level]').check(); await page.click('#sheetClose');
     await S(page, () => { const tr = window.__cy.curSt().now; tr.r = tr.r || 'rec-test'; window.__cy.CACHE.set('snd', tr.r, [120, 6, -10]); window.__cy.volTick(); });
     const v = await S(page, () => window.__cy.au.volume);
@@ -1388,9 +1423,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(v < .4, 'the station plays, starting quietly: ' + v);
     ok(/Good morning/.test(await toastText(page)), 'with a good-morning message');
     await S(page, () => { window.__cy.WAKE.at = Date.now() - 61000; window.__cy.volTick(); });
-    await page.waitForFunction(() => window.__cy.au.volume > .9, null, { timeout: 4000 }).catch(() => {});
-    const v2 = await S(page, () => [window.__cy.au.volume, window.__cy.WAKE.at, window.__cy.au.currentTime, window.__cy.au.duration]);
-    ok(v2[0] > .9 && !v2[1], 'after a minute it is at full volume: ' + v2);
+    await page.waitForFunction(() => window.__cy.au.volume > window.__cy.levelOf() - .02, null, { timeout: 4000 }).catch(() => {});
+    const v2 = await S(page, () => [window.__cy.au.volume, window.__cy.WAKE.at, window.__cy.levelOf(), window.__cy.au.currentTime]);
+    ok(v2[0] > v2[2] - .02 && !v2[1], 'after a minute it is at full volume (its even level): ' + v2);
     /* after a restart, the alarm is set again, and a widget Play tap starts the last station */
     await S(page, () => { window.__cy.saveNow(); });
     await page.addInitScript(() => { if (window.__native) window.__native.cmd = 'play'; });
@@ -1490,7 +1525,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* the end of the song moves the station on, to the next full song */
     const t1 = await title(page), loads = await S(page, () => window.__yt.loads.length);
     await S(page, () => window.__yt.end()); await waitTitleChange(page, t1, 8000);
-    await page.waitForFunction(n => window.__yt.loads.length > n && window.__cy.au.yt && !window.__cy.au.paused, loads, { timeout: 8000 });
+    /* a new load, or the copy loaded ahead on the second player */
+    await page.waitForFunction(n => (window.__yt.loads.length > n || (window.__yt.preps || []).includes(window.__cy.au.src.slice(-11))) && window.__cy.au.yt && !window.__cy.au.paused, loads, { timeout: 8000 });
     ok(true, 'when a song ends, the next one plays in full too');
     /* Android pausing the player (a phone call) shows as paused */
     await page.waitForFunction(() => window.__cy.au.currentTime > 0.05, null, { timeout: 4000 });

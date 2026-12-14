@@ -465,7 +465,7 @@ const itq={q:[],busy:false,last:0,cool:0,
   this.busy=false}
 };
 function cc(){if(DB.cc)return DB.cc;const m=/-([A-Za-z]{2})\b/.exec(navigator.language||'');return (m?m[1]:'US').toUpperCase()}
-const itTrim=r=>({id:r.trackId,t:r.trackName,a:r.artistName,aid:r.artistId,alb:r.collectionName||'',prev:r.previewUrl||'',art:r.artworkUrl100||'',url:r.trackViewUrl||'',g:r.primaryGenreName||'',d:(r.releaseDate||'').slice(0,10),x:r.trackExplicitness==='explicit'?1:0,ms:r.trackTimeMillis||0});
+const itTrim=r=>({id:r.trackId,t:r.trackName,a:r.artistName,aid:r.artistId,alb:r.collectionName||'',prev:r.previewUrl||'',art:r.artworkUrl100||'',url:r.trackViewUrl||'',g:r.primaryGenreName||'',d:(r.releaseDate||'').slice(0,10),x:r.trackExplicitness==='explicit'?1:0,ms:r.trackTimeMillis||0,n:r.trackNumber||0});
 const itSongs=j=>((j&&j.results)||[]).filter(r=>r.wrapperType==='track'&&r.kind==='song'&&r.trackName&&r.artistName).map(itTrim);
 function itSearch(q,n,hi){return itq.add(IT+'/search?term='+encodeURIComponent(q)+'&media=music&entity=song&limit='+(n||8)+'&country='+cc(),hi).then(itSongs)}
 function itArtistSongs(name){return cached('top',artistKey(name),14*DAY,()=>itq.add(IT+'/search?term='+encodeURIComponent(name)+'&media=music&entity=song&attribute=artistTerm&limit=50&country='+cc(),true).then(j=>{
@@ -768,6 +768,8 @@ const au=(()=>{
  const L={},fire=n=>{for(const f of L[n]||[])try{f()}catch(e){}};
  /* ids: the YouTube videos to try, best first. fb: the preview to fall back to. want: play was asked for. */
  const Y={vol:1,p:null,box:null,ids:[],i:0,s:-1,self:false,want:false,end:false,err:null,fb:'',k:'',tick:0,stall:0,gen:0,cued:'',to:-1,toAt:0};
+ /* the second player: it loads the next song quietly (Z.id) so it starts at once, and it is where the last song fades out during a blend */
+ const PL=[],Z={id:'',ready:false,want:'',fade:null},other=()=>PL.find(p=>p!==Y.p)||null;
  const me={yt:false,
   get preload(){return ap.preload},set preload(v){ap.preload=v},
   get src(){return me.yt?'https://www.youtube.com/watch?v='+Y.ids[Y.i]:ap.src},
@@ -787,32 +789,56 @@ const au=(()=>{
   addEventListener(n,f){(L[n]=L[n]||[]).push(f)},
   dispatchEvent(e){if(!me.yt)return ap.dispatchEvent(e);fire(e.type);return true},
   play(){if(!me.yt)return ap.play();Y.want=true;Y.end=false;Y.err=null;if(Y.p&&Y.p.playVideo){if(Y.cued!==Y.ids[Y.i])ytCue(true);else Y.p.playVideo()}armStall();fire('play');return Promise.resolve()},
-  pause(){if(!me.yt)return ap.pause();if(!Y.want)return;Y.want=false;clearTimeout(Y.stall);if(Y.p&&Y.p.pauseVideo)try{if(Y.s===1)Y.self=true;Y.p.pauseVideo()}catch(e){}fire('pause')},
+  pause(){fadeEnd();if(!me.yt)return ap.pause();if(!Y.want)return;Y.want=false;clearTimeout(Y.stall);if(Y.p&&Y.p.pauseVideo)try{if(Y.s===1)Y.self=true;Y.p.pauseVideo()}catch(e){}fire('pause')},
   /* plays a song from YouTube: the videos to try, best first, and the preview to use if none of them plays */
-  useYt(ids,fb,k){ap.pause();ap.removeAttribute('src');try{ap.load()}catch(e){}
+  /* blend: seconds the last song keeps playing, fading out, under this one (only when this one was loaded ahead) */
+  useYt(ids,fb,k,blend){ap.pause();ap.removeAttribute('src');try{ap.load()}catch(e){}
+   const o=other(),old=Y.p,was=me.yt&&Y.s===1&&Y.want,swap=!!(o&&Z.id&&Z.id===ids[0]&&o.playVideo&&!(Z.fade&&Z.fade.p===o));
    me.yt=true;Y.to=-1;Y.ids=ids.slice();Y.i=0;Y.fb=fb||'';Y.k=k||'';Y.end=false;Y.err=null;Y.s=-1;Y.cued='';Y.gen++;
-   ytCue(false)},
+   clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;me.blendIn=0;
+   if(!swap){if(Z.id===ids[0]){Z.id='';Z.ready=false}ytCue(false);return}
+   Y.p=o;Y.cued=ids[0];Y.s=Z.ready?2:3;Z.id='';Z.ready=false;
+   try{o.setVolume(0);o.unMute();o.seekTo(0,true)}catch(e){}
+   if(old){if(blend>0&&was){me.blendIn=blend;fadeOut(old,blend)}else{try{old.stopVideo()}catch(e){}}}},
+  /* loads a song's video on the second player, quietly and paused, so it is ready when its turn comes */
+  prep(id){if(!id||Z.id===id||(Y.ids[Y.i]===id&&me.yt))return;if(Z.fade){Z.want=id;return}
+   Z.id=id;Z.ready=false;
+   ytApi().then(()=>{if(Z.id!==id)return;const o=other();
+    if(o){if(o.loadVideoById)try{o.mute();o.loadVideoById(id)}catch(e){Z.id=''}return}
+    if(!Y.p)return;mk(id,p=>{if(Z.id===id&&p!==Y.p){p.mute();p.loadVideoById(id)}})}).catch(()=>{Z.id=''})},
+  get prepped(){return Z.ready?Z.id:''},
+  blendIn:0,
   onYtFail:null
  };
  for(const n of ['play','pause','ended','error','timeupdate','waiting','playing'])ap.addEventListener(n,()=>{if(!me.yt)fire(n)});
- function ytOff(){if(!me.yt)return;me.yt=false;Y.to=-1;Y.want=false;Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;Y.cued='';if(Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
+ function ytOff(){fadeEnd();if(!me.yt)return;me.yt=false;Y.to=-1;Y.want=false;Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;Y.cued='';if(Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
  /* a video that never starts (it is blocked here, or the network is gone) counts as one that won't play */
  function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen;Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&Y.s!==1&&Y.s!==2)nextVideo()},TEST.ytStall||25000)}
  function ytCue(play){
   const g=Y.gen,id=Y.ids[Y.i];
   ytApi().then(YT=>{if(g!==Y.gen||!me.yt)return;
    if(!Y.p){
-    Y.box=document.createElement('div');Y.box.className='ytbox';Y.box.setAttribute('aria-hidden','true');const el=document.createElement('div');Y.box.appendChild(el);document.body.appendChild(Y.box);
-    Y.p=new YT.Player(el,{width:200,height:200,videoId:id,playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,iv_load_policy:3,origin:location.origin},
-     events:{onReady:()=>{const f=Y.box.querySelector('iframe');if(f){f.tabIndex=-1;f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}
-       if(!me.yt)return;const id=Y.ids[Y.i];Y.cued=id;if(Y.want)Y.p.loadVideoById(id);else Y.p.cueVideoById(id)},
-      onStateChange:e=>ytState(e.data),onError:()=>{if(me.yt)nextVideo()}}});
+    Y.p=mk(id,p=>{if(!me.yt||p!==Y.p)return;const id=Y.ids[Y.i];Y.cued=id;if(Y.want)p.loadVideoById(id);else p.cueVideoById(id)});
     Y.cued='';return}
    if(!Y.p.loadVideoById)return;/* still getting ready: onReady starts it */
    Y.cued=id;Y.s=-1;if(play||Y.want)Y.p.loadVideoById(id);else Y.p.cueVideoById(id)
   }).catch(()=>{if(g===Y.gen&&me.yt)giveUp()});
   if(play||Y.want)armStall();
  }
+ function mk(id,ready){
+  const box=document.createElement('div');box.className='ytbox';box.setAttribute('aria-hidden','true');const el=document.createElement('div');box.appendChild(el);document.body.appendChild(box);
+  const p=new YT.Player(el,{width:200,height:200,videoId:id,playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,iv_load_policy:3,origin:location.origin},
+   events:{onReady:()=>{const f=box.querySelector('iframe');if(f){f.tabIndex=-1;f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}ready(p)},
+    onStateChange:e=>{if(p===Y.p)ytState(e.data);else spare(p,e.data)},
+    onError:()=>{if(p===Y.p){if(me.yt)nextVideo()}else if(!(Z.fade&&Z.fade.p===p)){Z.id='';Z.ready=false}}}});
+  PL.push(p);return p}
+ /* the second player, loading ahead: once it has started (muted) it waits, paused, with the start of the song in hand */
+ function spare(p,s){if(Z.fade&&Z.fade.p===p)return;if(s===1&&Z.id&&!Z.ready){Z.ready=true;try{p.pauseVideo()}catch(e){}}}
+ /* the last song of a blend fades out on its own player, then that player is free to load the next one */
+ function fadeOut(p,secs){const v0=Y.vol,t0=Date.now();Z.fade={p,t:0};
+  const tick=()=>{if(!Z.fade||Z.fade.p!==p)return;const f=1-(Date.now()-t0)/(secs*1000);
+   if(f<=0){fadeEnd();return}try{p.setVolume(Math.round(v0*f*100))}catch(e){}Z.fade.t=setTimeout(tick,100)};tick()}
+ function fadeEnd(){const f=Z.fade;if(!f)return;Z.fade=null;clearTimeout(f.t);try{f.p.stopVideo()}catch(e){}if(Z.want){const w=Z.want;Z.want='';me.prep(w)}}
  function ytState(s){
   if(!me.yt)return;Y.s=s;
   if(s===1){clearTimeout(Y.stall);Y.end=false;Y.self=false;try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){try{Y.self=true;Y.p.pauseVideo()}catch(e){}return}
@@ -840,7 +866,7 @@ async function playTrack(st,tr,o){
  if(!st.now||st.now.k!==tr.k){st.plays=(st.plays||0)+1;lsStart(st,tr)}
  st.now=tr;st.when=nowMs();DB.cur=st.id;
  st.queue=(st.queue||[]).filter(q=>q.k!==tr.k);
- au.pause();loadingNow=true;
+ if(!o.blend)au.pause();loadingNow=true;
  renderPlaying();
  let it=null;try{it=await ensureIT(tr,true)}catch(e){if(my!==tok)return;loadingNow=false;return playFail(st,'net')}
  if(my!==tok)return;
@@ -857,7 +883,7 @@ async function playTrack(st,tr,o){
  touchArtist(tr.a,it).p++;
  DB.lastPlay[tr.k]=nowMs();startedAt=nowMs();
  if(!DB.hist.length||DB.hist[0].k!==tr.k||DB.hist[0].sid!==st.id)DB.hist.unshift({k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',art:it.art,url:it.url||'',alb:it.alb||'',sid:st.id,sn:st.name,ts:nowMs()});
- if(yv.length)au.useYt(yv,it.prev,tr.k);else au.src=it.prev;
+ if(yv.length)au.useYt(yv,it.prev,tr.k,o.blend||0);else au.src=it.prev;
  volTick();
  beatLoad(it.prev,tr.k);
  if(wantPlay)au.play().catch(e=>{if(my===tok&&e&&e.name==='NotAllowedError'){wantPlay=false;renderPreview()}});
@@ -898,6 +924,7 @@ function ytPick(j,tr,it){
   if(/ (official )?audio /.test(nt)||ch.endsWith(' topic'))sc+=2;
   if(/ (official )?(music )?video /.test(nt))sc-=1;
   if(/ lyrics? /.test(nt))sc-=.5;
+  if(ch.endsWith(' topic')||/ (official )?audio /.test(nt))CACHE.set('yta',v.videoId,1);
   ok.push({id:v.videoId,sc})}
  return ok.sort((a,b)=>b.sc-a.sc).slice(0,3).map(x=>x.id);
 }
@@ -932,11 +959,33 @@ function advance(st,o){
   if(rt.loading||rt.expanding){const was=st.now;loadingNow=true;renderPreview();setTimeout(()=>{if(curSt()===st&&st.now===was)advance(st,o)},700);return true}
   wantPlay=false;renderPlaying();toast('Cyren couldn’t find more songs for this station just now. Try Add variety, or check your connection.');return false;
  }
- playTrack(st,nx);return true;
+ playTrack(st,nx,{blend:o.blend||0});return true;
 }
 /* hearing a song to the end counts a little in its artist's favor. It never does the work of a thumbs up. */
 const nudge=(a,by)=>{const ar=A(artistKey(a));if(ar.w<.9)ar.w=Math.min(.9,ar.w+by)};
-au.addEventListener('ended',()=>{const st=curSt();if(!st)return;if(SLEEP.end){sleepStop();return}if(st.now&&st.kind!=='playlist')nudge(st.now.a,.06);advance(st)});
+function songDone(st,blend){if(SLEEP.end){sleepStop();return}if(st.now&&st.kind!=='playlist')nudge(st.now.a,.06);advance(st,{blend})}
+au.addEventListener('ended',()=>{const st=curSt();if(!st)return;if(leftTok&&leftTok===tok)return;songDone(st)});
+au.addEventListener('playing',()=>{leftTok=0});
+/* ---------- song changes like a DJ's ----------
+   The next song's video is loaded ahead on the second player. Near the end the next song starts under this one and
+   they blend (Settings: Blend songs). Next tracks of one album follow each other with no fade and no blend.
+   A YouTube audio upload that runs more than 6 s past Apple's length has a silent or hidden tail: the song ends at Apple's length. */
+let leftTok=0;const nxAsked=new Set();
+const blendLen=()=>IOS?0:DB.xfade===undefined?6:+DB.xfade||0;
+const albumNext=(a,b)=>!!(a&&b&&a.it&&b.it&&a.it.alb&&a.it.alb===b.it.alb&&artistKey(a.a)===artistKey(b.a)&&a.it.n&&b.it.n===a.it.n+1);
+function songEnd(tr,d){if(!au.yt||!tr||!tr.it||!tr.it.ms||!(d>0))return d;const ms=tr.it.ms/1000,id=au.src.slice(-11);return d-ms>6&&CACHE.get('yta',id)?ms+1.5:d}
+function blendTick(){
+ const st=curSt();if(!st||!st.now||!au.yt||!wantPlay||au.paused||loadingNow||leftTok===tok)return;
+ const t=au.currentTime||0,d=au.duration;if(!(d>0)||!isFinite(d))return;
+ const end=songEnd(st.now,d),nx=st.queue[0],ids=nx&&nx.it&&!IOS&&CACHE.get('yt',nx.k,30*DAY);
+ /* Up next can change after a song starts: the song now first in line is looked up once */
+ if(nx&&!IOS&&!ids&&!nxAsked.has(nx.k)&&ytWanted()){nxAsked.add(nx.k);(nx.it?Promise.resolve(nx.it):ensureIT(nx,false)).then(x=>x&&ytFind(nx,x)).catch(()=>{})}
+ if(ids&&ids.length&&(t>15||end-t<35))au.prep(ids[0]);
+ const xf=albumNext(st.now,nx)?0:blendLen(),ready=!!(ids&&ids.length&&au.prepped===ids[0]);
+ if(xf&&ready&&end-t<=xf){leftTok=tok;songDone(st,xf);return}
+ if(end<d-.5&&t>=end){leftTok=tok;songDone(st,0)}
+}
+au.addEventListener('timeupdate',blendTick);
 au.addEventListener('error',()=>{if(!au.getAttribute('src'))return;const st=curSt();if(!st||!wantPlay)return;if(++fails>4){fails=0;playFail(st,'net')}else advance(st,{quiet:true})});
 au.addEventListener('timeupdate',renderPreview);
 au.addEventListener('play',()=>{renderPreview();keepAlive()});
@@ -968,10 +1017,12 @@ function beatScan(ab){
  /* before the levels are evened out: how loud the preview is, and how much of it is high sound */
  let sq=0,sh2=0;for(let f=0;f<n;f++){sq+=lo[f]*lo[f]+mid[f]*mid[f]+hi[f]*hi[f];sh2+=hi[f]*hi[f]}
  const rms=Math.sqrt(sq/n),bright=sq>0?Math.sqrt(sh2/sq):0;
+ /* loudness the way replay gain counts it: the loud moments (95th percentile of 20 ms levels), against a -20 dB reference */
+ const lv=new Float32Array(n);for(let f=0;f<n;f++)lv[f]=Math.sqrt(lo[f]*lo[f]+mid[f]*mid[f]+hi[f]*hi[f]);const p95=top(lv,.95),rg=p95>1e-5?Math.round(clamp(-20-20*Math.log10(p95),-16,10)*10)/10:null;
  const nz=(arr,t)=>{const k=t>1e-5?1/t:0;for(let i=0;i<n;i++)arr[i]=Math.min(1.15,arr[i]*k)};nz(lo,tl);nz(mid,tm);nz(hi,th);
  let pv=0;for(let f=0;f<n;f++){const e=lo[f]*1.6+mid[f]+hi[f]*.6;fx[f]=Math.max(0,e-pv);pv=pv*.6+e*.4}
  const tf=top(fx,.97);for(let f=0;f<n;f++)fx[f]=tf>1e-5?Math.min(1,fx[f]/tf):0;
- return {n,hop:hop/sr,lo,mid,hi,fx,rms,bright};
+ return {n,hop:hop/sr,lo,mid,hi,fx,rms,bright,rg};
 }
 /* Tempo and energy, heard from the preview itself. Tempo is the spacing at which the hits repeat most strongly;
    energy weighs tempo, how often hits land, loudness and brightness. It is an estimate from 30 seconds, kept for later. */
@@ -989,7 +1040,7 @@ function beatMeasure(d){
  let hits=0;for(let i=1;i<n-1;i++)if(fx[i]>.3&&fx[i]>=fx[i-1]&&fx[i]>fx[i+1])hits++;
  const rate=hits/(n*d.hop);
  const e=.35*clamp((bpm-60)/100,0,1)+.3*clamp(rate/6,0,1)+.25*clamp(d.rms/.22,0,1)+.1*clamp(d.bright/.45,0,1);
- return [bpm,Math.round(1+9*Math.pow(clamp(e,0,1),1.15))];
+ return [bpm,Math.round(1+9*Math.pow(clamp(e,0,1),1.15))].concat(d.rg===null?[]:[d.rg]);
 }
 async function beatLoad(url,k,pre){
  if(!pre){BEAT.url=url;BEAT.d=BEAT.cache.get(url)||null}
@@ -1045,8 +1096,11 @@ function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick)
 au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);document.addEventListener('visibilitychange',beatGo);
 function togglePlay(){
  const st=curSt();if(!st||!st.now)return;
- if(wantPlay&&(loadingNow||!au.paused)){wantPlay=false;au.pause();renderPreview();return}
- wantPlay=true;
+ if(wantPlay&&(loadingNow||!au.paused)){wantPlay=false;
+  /* a quarter-second fade on pause and on play, so nothing clicks */
+  if(!loadingNow&&!IOS&&DB.smooth!==false){SOFT.out=nowMs();SOFT.in=0;volTick();setTimeout(()=>{if(!wantPlay)au.pause();SOFT.out=0},260)}else au.pause();
+  renderPreview();return}
+ wantPlay=true;SOFT.out=0;if(!IOS&&DB.smooth!==false&&(au.currentTime||0)>1){SOFT.in=nowMs();volTick()}
  if(loadingNow){renderPreview();return}
  if(!st.now.it||!au.getAttribute('src')||au.error){playTrack(st,st.now);return}
  if(au.ended){advance(st);return}
@@ -1344,20 +1398,24 @@ function backState(){const n=N();if(n&&n.backState)try{n.backState({open:(!$('sh
    One number, worked out a few times a second while a song plays. An iPhone doesn't let a web page change the volume,
    so there these settings are shown as Android only and the sleep timer simply stops the music. ---------- */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const SLEEP={at:0,end:false},WAKE={at:0};
+const SLEEP={at:0,end:false},WAKE={at:0},SOFT={in:0,out:0};
 /* how loud to play this song so it matches the others: AcousticBrainz measured many songs (replay gain, in dB).
    Only turning down is possible, so loud songs come down toward quiet ones. YouTube already turns its loudest videos
    down to about -4 dB, so a full song is never counted louder than that. A song nobody measured gets a middle setting. */
 function levelOf(){
- if(DB.level!==true)return 1;
- const st=curSt(),tr=st&&st.now,d=tr&&tr.r&&CACHE.get('snd',tr.r),rg=d&&typeof d[2]==='number'?d[2]:null;
+ if(DB.level===false)return 1;
+ /* measured by AcousticBrainz, or else heard from Apple's preview when Cyren measured its tempo */
+ const st=curSt(),tr=st&&st.now,d=tr&&tr.r&&CACHE.get('snd',tr.r),d2=tr&&CACHE.get('snd2',tr.k),rg=d&&typeof d[2]==='number'?d[2]:d2&&typeof d2[2]==='number'?d2[2]:null;
  if(rg===null)return .63;
  return clamp(Math.pow(10,Math.min(0,au.yt?Math.max(rg,-4):rg)/20),.3,1);
 }
 let volT=0;
 function volTick(){
  const t=au.currentTime||0,d=au.duration,now=nowMs();let f=1;
- if(DB.smooth!==false){f=Math.min(1,t/1.5);if(d>0&&isFinite(d))f=Math.min(f,Math.max(0,(d-t)/2.5))}
+ if(DB.smooth!==false){const st=curSt(),tr=st&&st.now,pv=st&&st.past&&st.past[st.past.length-1];
+  if(au.blendIn)f=Math.min(1,t/au.blendIn);else if(!albumNext(pv,tr))f=Math.min(1,t/1.5);
+  if(d>0&&isFinite(d)&&!albumNext(tr,st&&st.queue[0])&&!(blendLen()&&au.prepped))f=Math.min(f,Math.max(0,(songEnd(tr,d)-t)/2.5))}
+ if(SOFT.out)f*=Math.max(0,1-(now-SOFT.out)/250);else if(SOFT.in){const r=(now-SOFT.in)/250;if(r>=1)SOFT.in=0;else f*=Math.max(0,r)}
  if(SLEEP.at){if(now>=SLEEP.at){sleepStop();return}f*=Math.min(1,(SLEEP.at-now)/12000)}
  /* the wake-up alarm starts quietly and reaches full volume over a minute */
  if(WAKE.at){const r=(now-WAKE.at)/60000;if(r>=1)WAKE.at=0;else f*=.15+.85*Math.max(0,r)}
@@ -1664,6 +1722,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.name==='app'){DB.app=e.target.value;save();renderApp();toast('Songs will open in '+appName()+'.');return}
  if(e.target.name==='lyr'){DB.lyr=e.target.checked;save();LY.k='';lyrTick();return}
  if(e.target.name==='smooth'){DB.smooth=e.target.checked;save();volTick();return}
+ if(e.target.name==='xfade'){DB.xfade=+e.target.value;save();return}
  if(e.target.name==='level'){DB.level=e.target.checked;save();volTick();toast(DB.level?'Every song plays at about the same volume, starting now.':'Songs play at their own volume again.');return}
  if(e.target.name==='yt'){DB.yt=e.target.checked;save();toast(DB.yt?'Songs play in full from YouTube, starting with the next song.':'Songs play as Apple’s 30-second previews, starting with the next song.');return}
  if(e.target.name==='clean'){DB.clean=e.target.checked;save();if(st&&st.kind!=='playlist'){misfit=0;requeue(st);renderUpNext()}toast(DB.clean?'Songs Apple marks as explicit will be skipped.':'Explicit songs are allowed again.');return}
@@ -2153,7 +2212,8 @@ function aboutSheet(){
  <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Full songs from YouTube</b><small>${natHttp()?'When it’s off, or a song isn’t on YouTube, you hear Apple’s 30-second preview.':ytHttp()?'On an iPhone, full songs stop when the screen locks. Turn this off to keep music going with the screen locked, as Apple’s 30-second previews.':'Works in the Android app. Here, songs play as Apple’s 30-second previews.'}</small></span><input type="checkbox" name="yt" id="ytSw" ${DB.yt!==false?'checked':''} ${ytHttp()?'':'disabled'} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Lyrics</b><small>Show the words under the controls when LRCLIB has them. With full songs they move along with the music.</small></span><input type="checkbox" name="lyr" ${DB.lyr!==false?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Smooth song changes</b><small>${IOS?'Works in the Android app. An iPhone doesn’t let a web page change the volume.':'Each song fades out at the end and the next one fades in.'}</small></span><input type="checkbox" name="smooth" ${DB.smooth!==false?'checked':''} ${IOS?'disabled':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
- <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Same volume for every song</b><small>${IOS?'Works in the Android app. An iPhone doesn’t let a web page change the volume.':'Turns loud songs down to match quieter ones, using AcousticBrainz’s measurements, so you don’t reach for the volume between songs. Music plays a little quieter overall.'}</small></span><input type="checkbox" name="level" ${DB.level===true?'checked':''} ${IOS?'disabled':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
+ ${IOS?'':`<div class="kv" style="margin-bottom:14px"><span><label for="xfade"><b style="font-weight:500">Blend songs</b></label><small>The next song starts under the last one, like a DJ mix. Songs from one album play straight through.</small></span><select id="xfade" name="xfade" style="min-height:44px;font-size:16px;border-radius:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:0 8px;flex:none">${[0,3,6,12].map(n=>`<option value="${n}" ${blendLen()===n?'selected':''}>${n?n+' seconds':'Off'}</option>`).join('')}</select></div>`}
+ <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Same volume for every song</b><small>${IOS?'Works in the Android app. An iPhone doesn’t let a web page change the volume.':'Turns loud songs down to match quieter ones, using AcousticBrainz’s measurements, so you don’t reach for the volume between songs. Music plays a little quieter overall.'}</small></span><input type="checkbox" name="level" ${DB.level!==false?'checked':''} ${IOS?'disabled':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  <label class="sub" for="appSel" style="display:block;margin-bottom:4px">My music app</label>
  <select id="appSel" name="app" style="height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${Object.keys(APPS).map(k=>`<option value="${k}" ${appKey()===k?'selected':''}>${APPS[k][0]}</option>`).join('')}</select>
  <p class="fine" style="margin:6px 0 14px">Where “Open in…” and the songs in a saved playlist take you.</p>
@@ -2356,7 +2416,7 @@ addEventListener('hashchange',route);
  setTimeout(()=>updateCheck(false),4000);
  const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.cmd)window.cyLaunch(r.cmd)}).catch(()=>{})}
 })();
-window.__cy={TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>
