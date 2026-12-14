@@ -1330,6 +1330,51 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(tw[0] > .99 && tw[1] < .45, 'a thumbs up counts fully on its station, less on others: ' + tw);
     await ctx.close();
   };
+  /* the screens: swipe the cover, Up next by hand, New playlist, Made for you */
+  tests['screens: cover swipe, Up next by hand, new playlist, made for you'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__cy.curSt().queue.length >= 3, null, { timeout: 8000 });
+    /* swipe the cover left: the next song */
+    const t0 = await text(page, '#title'), b = await page.locator('#art').boundingBox(), y = b.y + b.height / 2;
+    await page.mouse.move(b.x + b.width * .8, y); await page.mouse.down();
+    for (let i = 1; i <= 6; i++) await page.mouse.move(b.x + b.width * (.8 - i * .1), y);
+    await page.mouse.up(); await waitTitleChange(page, t0, 6000);
+    ok(await text(page, '#title') !== t0, 'swiping the cover left plays the next song');
+    /* Up next: Alt+Down moves a song down one place */
+    await page.waitForSelector('#upnext [data-k]');
+    const q0 = await S(page, () => window.__cy.curSt().queue.slice(0, 3).map(x => x.k));
+    await page.focus('#upnext [data-k]'); await page.keyboard.press('Alt+ArrowDown');
+    const q1 = await S(page, () => window.__cy.curSt().queue.slice(0, 3).map(x => x.k));
+    eq(q1.join('|'), [q0[1], q0[0], q0[2]].join('|'), 'Alt and the down arrow move the first song to second place');
+    ok(await S(page, () => document.activeElement && document.activeElement.dataset.k) === q0[0], 'and keep it focused');
+    /* swipe a song away: it leaves Up next, and Undo is offered */
+    const row = page.locator('#upnext li').nth(1), rb = await row.boundingBox(), ry = rb.y + rb.height / 2;
+    const gone = await S(page, () => window.__cy.curSt().queue[1].k);
+    await page.mouse.move(rb.x + 40, ry); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(rb.x + 40 + i * 20, ry);
+    await page.mouse.up(); await sleep(150);
+    ok(!(await S(page, () => window.__cy.curSt().queue.map(x => x.k))).includes(gone), 'swiping a song sideways takes it out of Up next');
+    ok(/out of Up next/.test(await toastText(page)), 'with a message and Undo');
+    /* New playlist */
+    await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
+    await page.click('[data-newpl]'); await page.fill('#npMake', 'Night drive'); await page.click('[data-o=plmake]');
+    ok(await S(page, () => window.__cy.DB.playlists.some(p => p.name === 'Night drive')), 'New playlist makes an empty playlist');
+    ok(/Night drive is ready/.test(await toastText(page)), 'and says how to fill it');
+    await page.click('#sheetClose');
+    /* Made for you: two warmed rock artists make a Rock mix */
+    await S(page, () => { const c = window.__cy, D = c.DB; for (const [k, n] of [['fleetwood mac', 'Fleetwood Mac'], ['eagles', 'Eagles'], ['heart', 'Heart']]) { D.artists[k] = Object.assign(D.artists[k] || {}, { n, w: 2, p: 3 }); c.CACHE.set('top', k, [{ t: 'x', a: n, g: 'Rock', art: '' }]); } c.renderMfy(); });
+    const mixes = await S(page, () => window.__cy.dailyMixes().map(m => m.name));
+    ok(mixes.includes('Rock mix'), 'artists you warmed make a daily mix: ' + mixes);
+    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#v-start.on');
+    ok(await page.locator('#mfy').isVisible() && /Rock mix/.test(await text(page, '#mfyTiles')), 'Made for you shows on the Start screen');
+    await page.locator('[data-mfy="mix:rock"]').click();
+    await page.waitForFunction(() => window.__cy.curSt() && window.__cy.curSt().sk === 'mix:rock', null, { timeout: 6000 });
+    ok(true, 'tapping it starts the mix');
+    await ctx.close();
+  };
   tests['lyrics'] = async () => {
     let r = await ytOpen(); let { ctx, page } = r; const asked = [];
     await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => { const u = new URL(x.request().url()); asked.push(u.searchParams.get('track_name'));

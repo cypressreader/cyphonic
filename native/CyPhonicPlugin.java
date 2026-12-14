@@ -124,6 +124,38 @@ public class CyPhonicPlugin extends Plugin {
         call.resolve();
     }
 
+    /** A short buzz the hand can feel (a thumbs up). Uses the phone's own haptic setting; no permission needed. */
+    @PluginMethod
+    public void tick(PluginCall call) {
+        try {
+            getActivity().runOnUiThread(() -> {
+                try {
+                    getBridge().getWebView().performHapticFeedback(Build.VERSION.SDK_INT >= 30 ? android.view.HapticFeedbackConstants.CONFIRM : android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                } catch (Exception e) {
+                    // no buzz, no harm
+                }
+            });
+        } catch (Exception e) {
+            // no buzz, no harm
+        }
+        call.resolve();
+    }
+
+    /** Whether the phone is in power saving mode, so background work can wait. */
+    @PluginMethod
+    public void power(PluginCall call) {
+        JSObject r = new JSObject();
+        boolean saver = false;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            saver = pm != null && pm.isPowerSaveMode();
+        } catch (Exception e) {
+            // unknown counts as not saving
+        }
+        r.put("saver", saver);
+        call.resolve(r);
+    }
+
     /** The page reports play and pause, with the song, so the "now playing" notification can keep the app alive. */
     @PluginMethod
     public void playing(PluginCall call) {

@@ -12,6 +12,7 @@
 ## Waiting on David's phone (implemented, not yet seen on a device)
 - The widget: looks, buttons while playing, Play when Cyren is closed.
 - The wake-up alarm: screen lights, plays over the lock screen, quiet start; set again after a phone restart.
+- New (14 Dec): the blend and loading-ahead on the phone; half-folded layout (device-posture / viewport segments, untested anywhere); the thumbs-up buzz.
 - Samsung notification layout; the iPhone web version of the new features (no fades/volume/alarm there by design).
 
 ## Unreleased on `claude/next` (14 Dec)
@@ -35,12 +36,12 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] r1 Plan 6 ahead along an arc (ease in, build, peak, breather) around the seed's energy; dial moves the arc
 - [x] r2 Station fingerprint (era, energy, tempo range, genre, top fan artists); score picks against it; thumbs widen it
 - [x] r6 Familiar-to-Adventurous slider (Deep cuts stays a switch), "about N new artists an hour"
-- [ ] u1 Swipe cover for next/previous, tap cover for lyrics
-- [ ] u2 Half-folded Fold: cover/lyrics top, controls bottom
-- [ ] u3 Up next: hold to drag, swipe to remove, Undo
-- [ ] u4 "New playlist" button in Library, "Add to playlist" on song rows
-- [ ] u5 Thumbs up: burst + buzz + "More like this coming up"
-- [ ] u6 Start opens on "Made for you": daily mixes per taste, Fresh finds, then stations
+- [x] u1 Swipe cover for next/previous, tap cover for lyrics
+- [x] u2 Half-folded Fold: cover/lyrics top, controls bottom
+- [x] u3 Up next: hold to drag, swipe to remove, Undo
+- [x] u4 "New playlist" button in Library, "Add to playlist" on song rows
+- [x] u5 Thumbs up: burst + buzz + "More like this coming up"
+- [x] u6 Start opens on "Made for you": daily mixes per taste, Fresh finds, then stations
 - [ ] p2 Save each station's pool with it; refresh in the background
 - [ ] p3 Lost connection: hold, "Waiting for a connection", resume by itself
 - [ ] p4 Measure the next 3 songs ahead. CHANGE: on cellular too, except when the phone is in power saving
