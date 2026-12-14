@@ -45,7 +45,7 @@
 - Lock screen and notification controls: album art, the song, and Previous, Play/Pause, Next and Thumbs up. Headphone and car buttons work too. Pausing keeps the notification so you can start again from it.
 - CyPhonic now hears tempo and energy itself from each preview, so new songs get real numbers. It shows as "About 120 BPM".
 - Smoother flow: the next song is chosen close in tempo and energy to the one before.
-- Mood stations on the Stations screen: Workout, Drive, Focus and Wind down, built from your favourite artists.
+- Mood stations on the Stations screen: Workout, Drive, Focus and Wind down, built from your favorite artists.
 - Tune this station: hear four songs a station might play and say which fit. Offered on a new station and in Station settings.
 
 2.1
@@ -79,7 +79,7 @@
 - The logo is back to one place, top left. The ring of small bars that follows the music is now around it there, and the album art is clear again.
 
 1.7
-- The logo now stays perfectly still. On Now playing, a ring of small bars around it rises and falls with the music, and the bars' colour drifts between cyan and green.
+- The logo now stays perfectly still. On Now playing, a ring of small bars around it rises and falls with the music, and the bars' color drifts between cyan and green.
 
 1.6
 - The real CyPhonic logo, exactly as designed, on the app icon, beside the name, on Now Playing and in the notification.
@@ -90,7 +90,7 @@
 - A larger ribbon on the corner of the album art moves with the music.
 
 1.4
-- New logo and app icon: the Resonance Ribbon, with the new CyPhonic colours.
+- New logo and app icon: the Resonance Ribbon, with the new CyPhonic colors.
 - The ribbon moves with the music: bass spreads it, the higher sounds send a ripple round it, and it swells on each beat.
 
 1.3
