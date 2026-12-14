@@ -202,6 +202,74 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await noOverflow(page, 'station sheet'); await shot(page, 'phone-save-choices');
     await ctx.close();
   };
+  tests['Liked songs: one list from every station'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 90 } });
+    await page.waitForSelector('#v-start.on');
+    const home = page.url().split('#')[0];
+    await page.goto(home + '#stations');
+    ok(/Every song you give a thumbs up collects here/.test(await text(page, '#likedAll')), 'before any thumbs up, the Stations screen says what will collect there');
+    await page.goto(home + '#start');
+    /* two stations, thumbs up on each */
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const liked = [];
+    for (let i = 0; i < 2; i++) { liked.push(await title(page)); await page.click('#up'); const t = await title(page); await page.click('#next'); await waitTitleChange(page, t, 8000); }
+    await page.goto(home + '#start'); await startSong(page, 'let it happen', 'Let It Happen'); await waitQueue(page, 3);
+    liked.push(await title(page)); await page.click('#up');
+    await page.goto(home + '#stations');
+    ok(/All your thumbs-up songs\s+3 songs from every station/.test(await text(page, '#likedAll')), 'the Stations screen counts liked songs across stations: ' + (await text(page, '#likedAll')).replace(/\n/g, ' '));
+    await page.locator('#likedAll .row').click(); await page.waitForSelector('.likes li');
+    const rows = await page.locator('.likes li').allInnerTexts();
+    eq(rows.length, 3, 'the list has all three');
+    eq((await S(page, () => [...document.querySelectorAll('.likes li b')].map(b => b.textContent))).join(' | '), liked.slice().reverse().join(' | '), 'newest first');
+    ok(/Let It Happen radio/.test(rows[0]) && /Dreams radio/.test(rows[2]), 'each song names the station it was liked on: ' + rows[0].replace(/\n/g, ' '));
+    const sizes = await S(page, () => [...document.querySelectorAll('.likes button')].map(b => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
+    ok(sizes.every(x => x >= 44), 'song and Remove buttons are big enough to tap: ' + Math.min(...sizes));
+    await noOverflow(page, 'liked songs sheet'); await sleep(450); await shot(page, 'phone-liked-songs');
+    /* tap a song: opens in the music app */
+    const pop = ctx.waitForEvent('page'); await page.locator('.likes li button[data-am]').first().click(); const np = await pop;
+    ok(/^https:\/\/music\.apple\.com\/.+\?i=\d+/.test(np.url()), 'tapping a liked song opens its exact Apple Music link: ' + np.url()); await np.close();
+    /* remove one, then undo */
+    const gone = liked[liked.length - 1];
+    await page.locator('.likes [data-o="unlike"]').first().click();
+    eq(await page.locator('.likes li').count(), 2, 'Remove takes the song off the list');
+    ok(new RegExp('Thumbs up removed from ' + gone.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await toastText(page)), 'a message says which song: ' + await toastText(page));
+    ok(/2 songs/.test(await text(page, '#likedCount')) && /2 songs from every station/.test(await text(page, '#likedAll')), 'the counts follow');
+    eq(await S(page, () => document.getElementById('up').getAttribute('aria-pressed')), 'false', 'and the thumbs-up button on Now playing is cleared for that song');
+    await page.locator('#toast button').click();
+    eq(await page.locator('.likes li').count(), 3, 'Undo puts it back');
+    eq(await S(page, () => document.getElementById('up').getAttribute('aria-pressed')), 'true', 'with its thumbs up');
+    /* save all */
+    await page.locator('[data-o="saveall"]').click(); await page.waitForSelector('.pl li');
+    eq(await page.locator('.pl li').count(), 3, 'Save all makes one playlist with every liked song');
+    ok(/Saved all 3 liked songs as a playlist/.test(await toastText(page)), 'a message confirms it');
+    const dl = page.waitForEvent('download'); await page.locator('[data-o="plcsv"]').click(); const d = await dl;
+    const csv = fs.readFileSync(await d.path(), 'utf8').trim().split('\r\n');
+    ok(/Liked-songs\.csv/.test(d.suggestedFilename()) && csv.length === 4 && csv.slice(1).every(l => /music\.apple\.com\/.+\?i=\d+/.test(l)), 'the file has all three with their Apple Music links: ' + d.suggestedFilename());
+    await page.click('#sheetClose');
+    ok(/Liked songs\s+3 songs you gave a thumbs up/.test(await text(page, '#playlists')), 'it shows under Saved playlists');
+    /* still there after closing and reopening the app */
+    await S(page, () => window.__cy.saveNow()); await page.reload(); await page.waitForSelector('#likedAll .row');
+    ok(/3 songs from every station/.test(await text(page, '#likedAll')), 'liked songs are remembered');
+    await ctx.close();
+  };
+  tests['the larger ribbon on the album art'] = async () => {
+    for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['cover', { width: 344, height: 800 }], ['inner', { width: 768, height: 880 }]]) {
+      const { ctx, page } = await open({ viewport: vp, mock: { audioSeconds: 6 } });
+      await page.waitForSelector('#v-start.on'); await startSong(page, 'dreams', 'Dreams');
+      await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 8000 });
+      const g = await S(page, () => { const b = document.querySelector('.badge').getBoundingClientRect(), a = document.getElementById('art').getBoundingClientRect(), t = document.getElementById('title').getBoundingClientRect(), m = document.getElementById('markG2').getBoundingClientRect();
+        return { w: b.width, onArt: b.left > a.left && b.top > a.top && b.left < a.right && b.top < a.bottom, clearTitle: b.bottom <= t.top + 1, inside: m.left >= b.left - 2 && m.right <= b.right + 2 && m.top >= b.top - 2 && m.bottom <= b.bottom + 2, right: b.right, vw: innerWidth, lines: document.querySelectorAll('#markG2 path').length }; });
+      ok(g.w >= 80 && g.lines === 9, name + ': the big ribbon is there, ' + g.w + 'px wide with 9 lines');
+      ok(g.onArt && g.right <= g.vw, name + ': it sits on the corner of the album art, on screen');
+      ok(g.clearTitle, name + ': it does not cover the song title');
+      const seen = new Set(); let out = false;
+      for (let i = 0; i < 12; i++) { (await S(page, () => [...document.querySelectorAll('#markG2 path')].map(b => b.getAttribute('d')))).forEach(x => seen.add(x)); out = out || !(await S(page, () => { const b = document.querySelector('.badge').getBoundingClientRect(), m = document.getElementById('markG2').getBoundingClientRect(); return m.left >= b.left - 3 && m.right <= b.right + 3 && m.top >= b.top - 3 && m.bottom <= b.bottom + 3; })); await sleep(40); }
+      ok(seen.size > 40, name + ': it moves with the song (' + seen.size + ' line shapes seen)');
+      ok(!out, name + ': it stays inside its circle while moving');
+      await noOverflow(page, name + ' with big ribbon'); await shot(page, name + '-big-ribbon');
+      await ctx.close();
+    }
+  };
   tests['first run, search, start a song station, it plays'] = async () => {
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on');

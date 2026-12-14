@@ -1,3 +1,7 @@
+1.5
+- Liked songs: every song you've given a thumbs up, from every station, in one list on the Stations screen. Save them all as one playlist, or remove a thumbs up.
+- A larger ribbon on the corner of the album art moves with the music.
+
 1.4
 - New logo and app icon: the Resonance Ribbon, with the new CyPhonic colours.
 - The ribbon moves with the music: bass spreads it, the higher sounds send a ripple round it, and it swells on each beat.

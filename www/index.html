@@ -40,7 +40,10 @@ img{display:block}
 .stbtn b{color:var(--ink);font-size:17px;font-weight:600;display:flex;align-items:center;gap:6px;max-width:100%}
 .stbtn b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stbtn .mode{font-size:14px}
-.art{width:min(100%,320px);aspect-ratio:1;margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.45);background:#141a16}
+.artwrap{position:relative;width:min(100%,320px);margin:0 auto}
+.badge{position:absolute;right:-10px;bottom:-14px;width:92px;height:92px;border-radius:50%;background:rgb(9 28 22/.86);border:1px solid var(--line);box-shadow:0 8px 22px rgb(0 0 0/.5);display:grid;place-items:center;pointer-events:none}
+.badge svg{width:66px;height:66px;overflow:visible;will-change:transform}
+.art{width:100%;aspect-ratio:1;margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.45);background:#141a16}
 .art img,.art svg,.thumb img,.thumb svg{display:block;width:100%;height:100%;object-fit:cover}
 .info{text-align:center;margin-top:20px}
 .info h2{font-size:27px;overflow-wrap:anywhere}
@@ -148,6 +151,9 @@ nav a[aria-current=page] svg{color:var(--mint)}
 .sugg{list-style:none;margin:6px 0 0;padding:0}
 .sugg button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 4px;min-height:50px;font-size:16px}
 .sugg button small{color:var(--soft)}
+.likes{list-style:none;margin:0;padding:0}
+.likes li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.likes li small{color:var(--soft);display:block;font-size:15px}
 .pl{list-style:decimal;margin:0;padding:0 0 0 1.9em}
 .pl li{padding:7px 0;border-bottom:1px solid var(--line);font-size:16px}
 .pl li small{color:var(--soft);display:block;font-size:15px}
@@ -212,7 +218,9 @@ nav a[aria-current=page] svg{color:var(--mint)}
   <div class="np" id="npOn">
    <div>
     <button class="stbtn" id="stBtn" aria-haspopup="dialog"><span>Playing from</span><b><span id="stName"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b><span class="mode" id="stMode"></span></button>
-    <div class="art" id="art"></div>
+    <div class="artwrap"><div class="art" id="art"></div>
+     <div class="badge" aria-hidden="true"><svg id="mark2" viewBox="0 0 100 100"><defs><linearGradient id="lg2" gradientUnits="userSpaceOnUse" x1="20" y1="5" x2="85" y2="95"><stop offset="0" stop-color="#00E5D0"/><stop offset=".5" stop-color="#4DE6A6"/><stop offset="1" stop-color="#00B86B"/></linearGradient></defs><g id="markG2" fill="none" stroke="url(#lg2)" stroke-width="1.15" stroke-linejoin="round"></g></svg></div>
+    </div>
     <div class="info"><h2 id="title"></h2><p id="artist"></p></div>
     <p class="why" id="why"></p>
     <div class="sound" id="sound"></div>
@@ -248,6 +256,8 @@ nav a[aria-current=page] svg{color:var(--mint)}
     <div class="card" id="fresh"></div>
     <h2 class="sec" style="margin-top:26px">Saved stations</h2>
     <ul class="list" id="stations"></ul>
+    <h2 class="sec" style="margin-top:26px">Liked songs</h2>
+    <ul class="list" id="likedAll"></ul>
     <div id="plBlock" hidden><h2 class="sec" style="margin-top:26px">Saved playlists</h2><ul class="list" id="playlists"></ul></div>
    </div>
    <div>
@@ -282,7 +292,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview.
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='1.4';
+const APP_LABEL='1.5';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -679,9 +689,8 @@ function ribbon(o){
 }
 /*END RIBBON*/
 const BEAT={url:'',d:null,cache:new Map(),raf:0,f:0,a:0,ph:0,p:0,src:''};
-const markEl=$('mark'),markG=$('markG'),MARK_N=6;
-markG.innerHTML=ribbon({n:MARK_N}).map(d=>'<path d="'+d+'"/>').join('');
-const markLines=[...markG.children],markRest=markLines.map(l=>l.getAttribute('d'));
+/* two ribbons move: the small one beside the name, and the larger one on the corner of the album art */
+const MARKS=[['mark','markG',6],['mark2','markG2',9]].map(([e,g,n])=>{const G=$(g);G.innerHTML=ribbon({n}).map(d=>'<path d="'+d+'"/>').join('');const lines=[...G.children];return {el:$(e),n,lines,rest:lines.map(l=>l.getAttribute('d'))}});
 const calm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 async function beatBytes(url){
  try{const r=await fetch(url);if(r.ok)return await r.arrayBuffer()}catch(e){}
@@ -731,9 +740,10 @@ function beatTick(){
  const fan=on?lo*.5-.12:0,amp=on?1.2+mid*2.6+hi*2.2:0;
  BEAT.f+=(fan-BEAT.f)*(fan>BEAT.f?.55:.16);BEAT.a+=(amp-BEAT.a)*(amp>BEAT.a?.5:.14);
  BEAT.ph+=.09+.22*hi+.12*BEAT.p;
- if(!on&&BEAT.p<.01&&Math.abs(BEAT.f)<.01&&BEAT.a<.05){BEAT.p=BEAT.f=BEAT.a=0;markEl.style.transform='';markLines.forEach((l,i)=>l.setAttribute('d',markRest[i]));return}
- const ds=ribbon({n:MARK_N,fan:BEAT.f,amp:BEAT.a,ph:BEAT.ph});for(let i=0;i<MARK_N;i++)markLines[i].setAttribute('d',ds[i]);
- markEl.style.transform='scale('+(1+.13*BEAT.p).toFixed(3)+')';
+ if(!on&&BEAT.p<.01&&Math.abs(BEAT.f)<.01&&BEAT.a<.05){BEAT.p=BEAT.f=BEAT.a=0;MARKS.forEach(m=>{m.el.style.transform='';m.lines.forEach((l,i)=>l.setAttribute('d',m.rest[i]))});return}
+ const sc='scale('+(1+.13*BEAT.p).toFixed(3)+')';
+ for(const m of MARKS){if(!m.el.getClientRects().length)continue;/* not on screen: nothing to draw */
+  const ds=ribbon({n:m.n,fan:BEAT.f,amp:BEAT.a,ph:BEAT.ph});for(let i=0;i<m.n;i++)m.lines[i].setAttribute('d',ds[i]);m.el.style.transform=sc}
  BEAT.raf=requestAnimationFrame(beatTick);
 }
 function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick)}
@@ -885,7 +895,7 @@ $('next').onclick=()=>{
 $('up').onclick=async()=>{
  const st=curSt();if(!st||!st.now)return;const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
  if(DB.liked[k]){delete DB.liked[k];ar.w=Math.max(ar.w-1,0);save();renderPlaying();toast('Thumbs up removed.');return}
- DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',ts:nowMs(),sid:st.id};delete DB.disliked[k];delete DB.skipped[k];
+ DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),sid:st.id};delete DB.disliked[k];delete DB.skipped[k];
  ar.w=Math.max(ar.w,0)+1;save();renderPlaying();
  toast(`Got it. More from ${a} and songs like this one.`);
  if(st.kind==='playlist')return;
@@ -1038,6 +1048,8 @@ $('sheetBody').addEventListener('click',e=>{
  const o=e.target.closest('[data-o]'),st=curSt(),act=o&&o.dataset.o;
  if(act==='save'){savePlaylist(st);return}
  if(act==='savelikes'){savePlaylist(st,true);return}
+ if(act==='saveall'){saveAllLiked();return}
+ if(act==='unlike'){unlike(o.dataset.k);return}
  if(act==='addp'){addPandora();return}
  if(act==='teach'){teach();return}
  if(act==='station'){openSheet(st.name,stationSheet(),$('stBtn'),'station');return}
@@ -1089,7 +1101,7 @@ function build25(st){
 function likedOn(st){return Object.keys(DB.liked).map(k=>Object.assign({k},DB.liked[k])).filter(l=>l.sid===st.id).sort((a,b)=>b.ts-a.ts)}
 function savePlaylist(st,likes){
  const rt=rtOf(st);
- const tracks=likes?likedOn(st).map(l=>{const c=rt.cands.get(l.k);return {t:l.t,a:l.a,it:l.it||(c&&c.it)||(st.now&&st.now.k===l.k&&st.now.it)||null}}):build25(st);
+ const tracks=likes?likedOn(st).map(l=>{const c=rt.cands.get(l.k);return {t:l.t,a:l.a,it:l.it||(c&&c.it)||(st.now&&st.now.k===l.k&&st.now.it)||(l.url?{url:l.url,alb:l.alb||''}:null)}}):build25(st);
  if(!tracks.length){toast(likes?'No thumbs-up songs on this station yet.':'There aren’t any songs to save yet.');return}
  const p={id:'p'+nowMs().toString(36),name:likes?st.name+': thumbs up':st.name,kind:likes?'liked':'next',ts:nowMs(),tracks:tracks.map(t=>({t:t.t,a:t.a,url:t.it?t.it.url:'',alb:t.it?t.it.alb:''}))};
  DB.playlists.unshift(p);if(!likes)st.saved=true;save();
@@ -1097,6 +1109,30 @@ function savePlaylist(st,likes){
  toast(`Saved ${p.name} as a ${p.tracks.length}-song playlist.`);
 }
 const amLink=t=>t.url||'https://music.apple.com/search?term='+encodeURIComponent(t.a+' '+t.t);
+/* every thumbs-up song, from every station, newest first */
+function likedAll(){return Object.keys(DB.liked).map(k=>Object.assign({k},DB.liked[k])).sort((a,b)=>b.ts-a.ts)}
+const likeUrl=l=>l.url||(l.it&&l.it.url)||'',likeAlb=l=>l.alb||(l.it&&l.it.alb)||'';
+function likedSheet(){
+ const L=likedAll(),names={};DB.stations.forEach(s=>names[s.id]=s.name);
+ if(!L.length)return '<section><p class="sub">No thumbs-up songs yet. Give a song a thumbs up while it plays and it collects here.</p></section>';
+ return `<section><p class="sub" id="likedCount">${L.length===1?'1 song':L.length+' songs'} you’ve given a thumbs up, newest first.</p>
+ <div class="btns"><button class="btn solid" data-o="saveall">Save all as a playlist</button></div>
+ <p class="fine" style="margin-top:10px">Tap a song to open it in ${appName()}. Remove takes away its thumbs up.</p></section>
+ <section><ul class="likes">${L.map(l=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-am="${esc(songLink({t:l.t,a:l.a,url:likeUrl(l)}))}"><span><b>${esc(l.t)}</b><small>${esc(l.a)}${l.src==='pandora'?' · from Pandora':names[l.sid]?' · '+esc(names[l.sid]):''}</small></span></button><button class="btn" style="min-height:44px;padding:0 14px;font-size:14px;flex:none" data-o="unlike" data-k="${esc(l.k)}" aria-label="Remove ${esc(l.t)} from liked songs">Remove</button></li>`).join('')}</ul></section>`;
+}
+function saveAllLiked(){
+ const L=likedAll();if(!L.length)return;
+ const p={id:'p'+nowMs().toString(36),name:'Liked songs',kind:'liked',ts:nowMs(),tracks:L.map(l=>({t:l.t,a:l.a,url:likeUrl(l),alb:likeAlb(l)}))};
+ DB.playlists.unshift(p);save();renderStations();
+ openSheet(p.name,playlistSheet(p),null,'playlist');
+ toast(`Saved all ${p.tracks.length===1?'1 liked song':p.tracks.length+' liked songs'} as a playlist.`);
+}
+function unlike(k){
+ const l=DB.liked[k];if(!l)return;const ar=touchArtist(l.a,l.it),w=ar.w;
+ delete DB.liked[k];ar.w=Math.max(ar.w-1,0);save();
+ const again=()=>{if(sheetKind==='liked')resheet(likedSheet());renderStations();renderStart();if(curSt())renderPlaying()};again();
+ toast(`Thumbs up removed from ${l.t}.`,()=>{DB.liked[k]=l;ar.w=w;save();again()});
+}
 function playlistSheet(p){
  return `<section><p class="sub">${p.tracks.length===1?'1 song':p.tracks.length+' songs'}${p.kind==='liked'?' you gave a thumbs up':''}, saved ${esc(new Date(p.ts).toLocaleDateString([],{month:'long',day:'numeric'}))}. ${appKey()==='apple'?'Apple only lets apps with a paid developer account add playlists to your library':appName()+' only lets apps with a registered developer account add playlists to your library'}, so CyPhonic gives you the list instead.</p>
  <div class="btns"><button class="btn solid" data-o="plshare" data-id="${p.id}">Share the list</button><button class="btn" data-o="plcsv" data-id="${p.id}">Save as a file</button></div>
@@ -1260,6 +1296,8 @@ function renderStations(){
  $('stations').innerHTML=sts.map(s=>{const n=Object.values(DB.liked).filter(l=>l.sid===s.id).length,on=s.id===DB.cur;
   const sd=s.seeds[0],art=sd.it&&sd.it.art||(s.now&&s.now.it&&artistKey(s.now.a)===artistKey(sd.a)?s.now.it.art:'');
   return `<li><button class="row" data-st="${esc(s.id)}"><span class="thumb">${thumbOf({a:sd.a,art})}</span><span class="meta"><b>${esc(s.name)}</b><small>${esc(s.seeds.map(x=>x.type==='song'?x.t:x.a).join(' + '))} · ${MODES[s.mode][0]}${s.saved?' · Playlist saved':''}${n?` · ${n} thumbs up`:''}</small></span>${on?'<span class="pill">Playing</span>':`<small class="ico">${esc(whenText(s.when))}</small>`}</button></li>`}).join('')||'<li class="empty">Stations you start are kept here.</li>';
+ const nLiked=Object.keys(DB.liked).length;
+ $('likedAll').innerHTML=nLiked?`<li><button class="row" data-likes="1" aria-haspopup="dialog"><span class="thumb">${tile('Liked songs')}</span><span class="meta"><b>All your thumbs-up songs</b><small>${nLiked===1?'1 song':nLiked+' songs'} from every station</small></span></button></li>`:'<li class="empty">Every song you give a thumbs up collects here.</li>';
  $('plBlock').hidden=!DB.playlists.length;
  $('playlists').innerHTML=DB.playlists.map(p=>`<li><button class="row" data-pl="${esc(p.id)}"><span class="thumb">${tile(p.name)}</span><span class="meta"><b>${esc(p.name)}</b><small>${p.tracks.length===1?'1 song':p.tracks.length+' songs'}${p.kind==='liked'?' you gave a thumbs up':p.kind==='next'?' from what was coming up':''} · ${esc(whenText(p.ts))}</small></span></button></li>`).join('');
  $('history').innerHTML=DB.hist.slice(0,14).map((h,i)=>{const k=h.k;
@@ -1269,6 +1307,7 @@ function renderStations(){
 $('fresh').onclick=e=>{const b=e.target.closest('[data-fresh]');if(b)playFresh(b.dataset.fresh)};
 $('news').onclick=e=>{const b=e.target.closest('[data-news]');if(!b)return;const n=DB.news.items[+b.dataset.news];if(n)startStation({type:'song',t:n.t,a:n.a,it:n.it})};
 $('stations').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;const st=DB.stations.find(s=>s.id===b.dataset.st);if(!st)return;if(st.id===DB.cur&&st.now){location.hash='playing';return}openStation(st)};
+$('likedAll').onclick=e=>{const b=e.target.closest('[data-likes]');if(b)openSheet('Liked songs',likedSheet(),b,'liked')};
 $('playlists').onclick=e=>{const b=e.target.closest('[data-pl]');if(!b)return;const p=DB.playlists.find(x=>x.id===b.dataset.pl);if(p)openSheet(p.name,playlistSheet(p),b,'playlist')};
 $('history').onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;const h=DB.hist[+b.dataset.h];if(h)startStation({type:'song',t:h.t,a:h.a,r:h.r||''})};
 
