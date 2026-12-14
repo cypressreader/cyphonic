@@ -44,8 +44,40 @@ public class CyPhonicPlugin extends Plugin {
         return new File(dir, "cyphonic-update.apk");
     }
 
+    /** The running page, so the lock-screen and notification buttons can reach it. */
+    private static volatile CyPhonicPlugin self;
+
+    /** Passes a lock-screen or notification button press (play, pause, toggle, next, prev, like) to the page. False when no page is running. */
+    static boolean media(final String cmd) {
+        final CyPhonicPlugin p = self;
+        if (p == null || cmd == null || !cmd.matches("[a-z]{2,10}")) return false;
+        try {
+            final android.webkit.WebView wv = p.getBridge().getWebView();
+            wv.post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        wv.evaluateJavascript("window.cyMedia&&window.cyMedia('" + cmd + "')", null);
+                    } catch (Throwable t) {
+                        // the page has gone
+                    }
+                }
+            });
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (self == this) self = null;
+        super.handleOnDestroy();
+    }
+
     @Override
     public void load() {
+        self = this;
         // tidy up old downloads and shared files
         try {
             for (String sub : new String[]{"apk", "share"}) {
@@ -74,8 +106,11 @@ public class CyPhonicPlugin extends Plugin {
     /** The page reports play and pause, with the song, so the "now playing" notification can keep the app alive. */
     @PluginMethod
     public void playing(PluginCall call) {
-        askForNotificationsOnce(Boolean.TRUE.equals(call.getBoolean("on", false)));
-        PlayService.update(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)), call.getString("title", ""), call.getString("artist", ""));
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        askForNotificationsOnce(on);
+        // "playing" tells a paused song from no song at all; older pages only sent "on", meaning the music is sounding
+        boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", on));
+        PlayService.update(getContext(), on, playing, call.getString("title", ""), call.getString("artist", ""), call.getString("art", ""), Boolean.TRUE.equals(call.getBoolean("liked", false)));
         call.resolve();
     }
 

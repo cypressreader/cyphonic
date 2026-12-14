@@ -8,31 +8,57 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.Icon;
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.util.Log;
 
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
 /**
- * Keeps CyPhonic alive while a station is playing, so the music carries on with the screen off or another app open.
- * It shows the usual "now playing" notification; tapping it opens the app. It plays nothing itself: the page does.
+ * Keeps CyPhonic alive while a station is playing, so the music carries on with the screen off or another app open,
+ * and puts the song on the lock screen and in the notification with Previous, Play/Pause, Next and Thumbs up.
+ * Headphone and car buttons arrive here too. It plays nothing itself: every button is passed to the page, which does the work.
  */
 public class PlayService extends Service {
 
     private static final String TAG = "CyPhonic";
     private static final String CHANNEL = "cyphonic_playing";
     private static final int NOTE_ID = 7;
-    private PowerManager.WakeLock wake;
+    private static final String ACT = "com.cyphonic.app.media.";
+    private static final String LIKE = "com.cyphonic.app.media.like";
 
-    static void update(Context c, boolean on, String title, String artist) {
+    private PowerManager.WakeLock wake;
+    private MediaSession session;
+    private String title = "", artist = "", artUrl = "", artWanted = "";
+    private boolean playing = false, liked = false;
+    private Bitmap art;
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    static void update(Context c, boolean on, boolean playing, String title, String artist, String art, boolean liked) {
         try {
             Intent i = new Intent(c, PlayService.class);
             if (!on) {
                 c.stopService(i);
                 return;
             }
+            i.putExtra("state", true);
+            i.putExtra("playing", playing);
+            i.putExtra("liked", liked);
             i.putExtra("title", title == null ? "" : title);
             i.putExtra("artist", artist == null ? "" : artist);
+            i.putExtra("art", art == null ? "" : art);
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
             else c.startService(i);
         } catch (Throwable t) {
@@ -43,14 +69,44 @@ public class PlayService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        String title = intent == null ? "" : intent.getStringExtra("title");
-        String artist = intent == null ? "" : intent.getStringExtra("artist");
+        String action = intent == null ? null : intent.getAction();
+        boolean alive = true;
+        if (action != null && action.startsWith(ACT)) {
+            // a button on the notification. The page answers with the real state a moment later; until then the service
+            // takes the likely outcome, so that a song started again from the lock screen keeps the app alive from the first second.
+            String cmd = action.substring(ACT.length());
+            alive = CyPhonicPlugin.media(cmd);
+            if ("toggle".equals(cmd)) playing = !playing;
+            else if ("next".equals(cmd) || "prev".equals(cmd) || "play".equals(cmd)) playing = true;
+            else if ("pause".equals(cmd)) playing = false;
+        } else if (intent != null && intent.getBooleanExtra("state", false)) {
+            playing = intent.getBooleanExtra("playing", false);
+            liked = intent.getBooleanExtra("liked", false);
+            title = str(intent.getStringExtra("title"));
+            artist = str(intent.getStringExtra("artist"));
+            String a = str(intent.getStringExtra("art"));
+            if (!a.equals(artUrl)) {
+                artUrl = a;
+                art = null;
+                loadArt(a);
+            }
+        }
         try {
-            Notification n = build(title, artist);
+            ensureSession();
+            publish();
+            Notification n = build();
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             else startForeground(NOTE_ID, n);
+            // paused: the notification stays, so the song can be started again from it, but it can be swiped away
+            if (!playing) stopForeground(Service.STOP_FOREGROUND_DETACH);
         } catch (Throwable t) {
             Log.w(TAG, "could not go to the foreground: " + t);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (!alive) {
+            // the app itself is gone: nothing can play, so the notification goes too
+            cancelNote();
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -60,15 +116,75 @@ public class PlayService extends Service {
                 wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cyphonic:playing");
                 wake.setReferenceCounted(false);
             }
-            // renewed with every song; lets go by itself if the page ever stops reporting
-            wake.acquire(20 * 60 * 1000L);
+            // renewed with every song; lets go by itself if the page ever stops reporting. Not held while paused.
+            if (playing) wake.acquire(20 * 60 * 1000L);
+            else if (wake.isHeld()) wake.release();
         } catch (Throwable t) {
             Log.w(TAG, "no wake lock: " + t);
         }
         return START_NOT_STICKY;
     }
 
-    private Notification build(String title, String artist) {
+    private static String str(String s) {
+        return s == null ? "" : s;
+    }
+
+    private void ensureSession() {
+        if (session != null) return;
+        session = new MediaSession(this, "CyPhonic");
+        session.setCallback(new MediaSession.Callback() {
+            @Override
+            public void onPlay() {
+                CyPhonicPlugin.media("play");
+            }
+
+            @Override
+            public void onPause() {
+                CyPhonicPlugin.media("pause");
+            }
+
+            @Override
+            public void onSkipToNext() {
+                CyPhonicPlugin.media("next");
+            }
+
+            @Override
+            public void onSkipToPrevious() {
+                CyPhonicPlugin.media("prev");
+            }
+
+            @Override
+            public void onCustomAction(String action, Bundle extras) {
+                if (LIKE.equals(action)) CyPhonicPlugin.media("like");
+            }
+        });
+        session.setActive(true);
+    }
+
+    /** Tells Android what is playing: this is what the lock screen, the cover screen and car displays show. */
+    private void publish() {
+        PlaybackState.Builder sb = new PlaybackState.Builder()
+            .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
+                | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+            .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, playing ? 1f : 0f)
+            .addCustomAction(new PlaybackState.CustomAction.Builder(LIKE, liked ? "Remove thumbs up" : "Thumbs up",
+                liked ? android.R.drawable.btn_star_big_on : android.R.drawable.btn_star_big_off).build());
+        session.setPlaybackState(sb.build());
+        MediaMetadata.Builder mb = new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title.isEmpty() ? "CyPhonic" : title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist);
+        if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+        session.setMetadata(mb.build());
+    }
+
+    private Notification.Action button(int icon, String label, String cmd) {
+        Intent i = new Intent(this, PlayService.class).setAction(ACT + cmd);
+        int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pi = Build.VERSION.SDK_INT >= 26 ? PendingIntent.getForegroundService(this, cmd.hashCode(), i, fl) : PendingIntent.getService(this, cmd.hashCode(), i, fl);
+        return new Notification.Action.Builder(Icon.createWithResource(this, icon), label, pi).build();
+    }
+
+    private Notification build() {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm != null && nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Now playing", NotificationManager.IMPORTANCE_LOW);
@@ -80,19 +196,79 @@ public class PlayService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         b.setSmallIcon(R.drawable.ic_stat_cyphonic)
-            .setContentTitle(title == null || title.isEmpty() ? "CyPhonic" : title)
-            .setContentText(artist == null || artist.isEmpty() ? "Playing" : artist)
+            .setContentTitle(title.isEmpty() ? "CyPhonic" : title)
+            .setContentText(artist.isEmpty() ? (playing ? "Playing" : "Paused") : artist)
             .setContentIntent(pi)
-            .setOngoing(true)
+            .setOngoing(playing)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
-            .setColor(0xFF00B86B);
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setColor(0xFF00B86B)
+            .addAction(button(android.R.drawable.ic_media_previous, "Previous", "prev"))
+            .addAction(button(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Pause" : "Play", "toggle"))
+            .addAction(button(android.R.drawable.ic_media_next, "Next", "next"))
+            .addAction(button(liked ? android.R.drawable.btn_star_big_on : android.R.drawable.btn_star_big_off, liked ? "Remove thumbs up" : "Thumbs up", "like"))
+            .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
+        if (art != null) b.setLargeIcon(art);
         return b.build();
+    }
+
+    /** Fetches the album art for the notification, off the main thread. A song without art simply shows none. */
+    private void loadArt(final String url) {
+        artWanted = url;
+        if (url.isEmpty() || !url.startsWith("https://")) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Bitmap bmp = null;
+                HttpURLConnection c = null;
+                try {
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(8000);
+                    c.setReadTimeout(8000);
+                    InputStream in = c.getInputStream();
+                    try {
+                        bmp = BitmapFactory.decodeStream(in);
+                    } finally {
+                        in.close();
+                    }
+                } catch (Throwable t) {
+                    // no art this time
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+                final Bitmap got = bmp;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (got == null || session == null || !url.equals(artWanted)) return;
+                        art = got;
+                        try {
+                            publish();
+                            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                            if (nm != null) nm.notify(NOTE_ID, build());
+                        } catch (Throwable t) {
+                            // the notification keeps its plain look
+                        }
+                    }
+                });
+            }
+        }, "cyphonic-art").start();
+    }
+
+    private void cancelNote() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(NOTE_ID);
+        } catch (Throwable t) {
+            // ignore
+        }
     }
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         // swiped away from the recent apps list: stop with the app
+        cancelNote();
         stopSelf();
         super.onTaskRemoved(rootIntent);
     }
@@ -104,6 +280,16 @@ public class PlayService extends Service {
         } catch (Throwable t) {
             // ignore
         }
+        try {
+            if (session != null) {
+                session.setActive(false);
+                session.release();
+                session = null;
+            }
+        } catch (Throwable t) {
+            // ignore
+        }
+        cancelNote();
         super.onDestroy();
     }
 

@@ -113,7 +113,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 8000 });
     await sleep(400);
     const a1 = await ink(page); await sleep(300); const a2 = await ink(page);
-    ok(a1.n > 100 && a1.n === a2.n && !(await S(page, () => window.__cy.BEAT.raf)) && !(await S(page, () => window.__cy.BEAT.d)), 'reduce-motion setting: the ring is drawn but stays still, and the preview is not read twice');
+    ok(a1.n > 100 && a1.n === a2.n && !(await S(page, () => window.__cy.BEAT.raf)), 'reduce-motion setting: the ring is drawn but stays still');
     await ctx.close();
     /* 4: it fits on the cover screen and the inner screen too */
     for (const [name, vp] of [['cover', { width: 344, height: 800 }], ['inner', { width: 768, height: 880 }]]) {
@@ -553,6 +553,58 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => !!window.__cy.curSt().now), 'and a restored station plays');
     await ctx.close();
   };
+  tests['hearing the tempo, mood stations, tuning a station'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30, abDown: true }, test: { fast: true, tuneOffer: true } });
+    await page.waitForSelector('#v-start.on');
+    const home = page.url().split('#')[0];
+    /* the measuring itself, on made-up sound: a slow soft pulse and a fast hard one */
+    const m = await S(page, () => { const c = window.__cy, sr = 22050, mk = (bpm, amp, bright) => { const n = sr * 20, x = new Float32Array(n), per = 60 / bpm;
+        for (let i = 0; i < n; i++) { const t = (i / sr) % per; x[i] = amp * Math.exp(-t * 18) * (Math.sin(2 * Math.PI * 80 * t) + bright * Math.sin(2 * Math.PI * 5200 * t)) + (bright ? amp * .2 * (Math.sin(i * 12.9898) * 43758.5453 % 1) * Math.exp(-((i / sr) % (per / 2)) * 40) : 0); }
+        return c.beatMeasure(c.beatScan({ getChannelData: () => x, sampleRate: sr })); };
+      return [mk(72, .15, 0), mk(100, .4, .3), mk(128, .7, .6), mk(150, .8, .8)]; });
+    console.log('   measured (tempo, energy): ' + JSON.stringify(m));
+    ok(m.every(Boolean), 'every test sound gets a tempo and an energy');
+    ok(Math.abs(m[0][0] - 72) <= 2 && Math.abs(m[1][0] - 100) <= 2 && Math.abs(m[2][0] - 128) <= 3 && Math.abs(m[3][0] - 150) <= 3, 'the tempo heard is within a few beats a minute of the real one');
+    ok(m[0][1] < m[1][1] && m[1][1] < m[2][1] && m[2][1] <= m[3][1] && m[0][1] <= 4 && m[3][1] >= 7, 'slow and soft measures low energy, fast and hard measures high');
+    /* a song that plays is measured and remembered */
+    await startSong(page, 'dreams', 'Dreams');
+    await page.waitForFunction(() => /About 120 BPM/.test(document.getElementById('sound').textContent), null, { timeout: 10000 });
+    ok(true, 'the playing song shows the tempo CyPhonic heard');
+    ok(await S(page, () => { const c = window.__cy, k = c.curSt().now.k; return Array.isArray(c.CACHE.get('snd2', k)); }), 'and it is remembered for next time');
+    /* the offer to tune a new station */
+    await page.waitForFunction(() => /Want to tune it/.test(document.getElementById('toastMsg').textContent), null, { timeout: 8000 });
+    eq(await text(page, '#toastAlt'), 'Tune it', 'a new station offers to be tuned');
+    await page.click('#toastAlt'); await page.waitForSelector('#tuneList li');
+    eq(await page.locator('#tuneList li').count(), 4, 'four songs are offered');
+    const picks = await S(page, () => [...document.querySelectorAll('#tuneList li b')].map(b => b.textContent));
+    const artists = await S(page, () => [...document.querySelectorAll('#tuneList li small')].map(b => b.textContent));
+    eq(new Set(artists).size, 4, 'from four different artists');
+    await noOverflow(page, 'Tune this station'); await shot(page, 'tune');
+    await page.locator('[data-o=tclip]').first().click();
+    await page.waitForFunction(() => document.querySelector('[data-o=tclip]').textContent === 'Stop');
+    ok(await page.waitForFunction(() => window.__cy.au.paused, null, { timeout: 5000 }).then(() => true, () => false), 'hearing a clip pauses the station');
+    await page.locator('[data-o=tclip]').first().click();
+    await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 }); ok(true, 'stopping the clip brings the station back');
+    await page.locator('[data-o=tyes]').nth(0).click(); await page.locator('[data-o=tno]').nth(1).click();
+    eq(await page.locator('[data-o=tyes]').nth(0).getAttribute('aria-pressed'), 'true', 'the choice is marked');
+    await page.locator('[data-o=tdone]').click();
+    ok(/Tuned\. 1 to play more like, 1 kept off this station/.test(await toastText(page)), 'Done says what changed: ' + await toastText(page));
+    const q = await queue(page);
+    eq(q[0].t, picks[0], 'the song that fits is up next');
+    ok(q.every(x => x.t !== picks[1]) && await S(page, t => Object.values(window.__cy.curSt().no).some(x => x.t === t), picks[1]), 'the one that doesn’t fit is kept off this station');
+    /* mood stations */
+    await page.goto(home + '#stations');
+    eq(await page.locator('[data-mood]').count(), 4, 'four mood stations are offered');
+    await page.locator('[data-mood=workout]').click();
+    ok(/2 artists and mood stations open/.test(await toastText(page)), 'with too few favourites it says what is needed');
+    await S(page, () => { const d = window.__cy.DB; for (const n of ['Fleetwood Mac', 'Eagles', 'Tom Petty']) { const k = window.__cy.norm(n); d.artists[k] = Object.assign(d.artists[k] || { p: 0 }, { n, w: 2 }); } });
+    await page.locator('[data-mood=wind]').click(); await page.waitForSelector('#v-playing.on');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'mood:wind' && s.now && s.queue.length >= 4; }, null, { timeout: 12000 });
+    eq(await text(page, '#stName'), 'Wind down', 'the mood station is named for its mood');
+    ok(/Mellow energy/.test(await text(page, '#stMode')), 'and set to mellow');
+    eq(await S(page, () => window.__cy.DB.stations.filter(s => /^mood:/.test(s.sk)).length), 1, 'one station per mood is kept');
+    await ctx.close();
+  };
   tests['first run, search, start a song station, it plays'] = async () => {
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on');
@@ -908,7 +960,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ({ ctx, page, m } = await open({ mock: { abDown: true, audioSeconds: 30 } }));
     await startSong(page, 'dreams', 'Dreams'); await sleep(800);
     const snd = await text(page, '#sound');
-    ok(/Energy about \d+ of 10/.test(snd) && !/BPM/.test(snd) && !/match/.test(snd), 'without measurements only an estimate shows: ' + snd.replace(/\n/g, ' | '));
+    ok(/About 120 BPM/.test(snd) && /Energy \d+ of 10/.test(snd), 'when AcousticBrainz has nothing, CyPhonic measures the preview itself (the test clip thumps at 120): ' + snd.replace(/\n/g, ' | '));
     await ctx.close();
     /* a song Apple has no preview for is passed over silently */
     ({ ctx, page, m } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, noRandom: true } }));
@@ -960,6 +1012,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     await page.waitForFunction(() => window.__native.calls.some(c => c[0] === 'playing' && c[1].on === true && c[1].title === 'Dreams'), null, { timeout: 6000 });
     ok(true, 'the app tells Android it is playing (so it can keep going with the screen off)');
+    /* lock-screen and notification controls: what the page tells Android, and what Android's buttons do to the page */
+    const last = () => S(page, () => window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1]);
+    await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0]; return c && c[1].playing === true && /300x300bb/.test(c[1].art); }, null, { timeout: 8000 });
+    let st0 = await last();
+    ok(st0.on && st0.playing && st0.artist === 'Fleetwood Mac' && st0.liked === false, 'Android is given the song, artist, album art and that it is playing: ' + JSON.stringify(st0));
+    await S(page, () => window.cyMedia('pause')); await page.waitForFunction(() => window.__cy.au.paused);
+    st0 = await last(); ok(st0.on === true && st0.playing === false, 'Pause from the lock screen pauses, and the notification stays so it can be started again');
+    await S(page, () => window.cyMedia('pause')); ok(await S(page, () => window.__cy.au.paused), 'a second Pause does not start it');
+    await S(page, () => window.cyMedia('play')); await page.waitForFunction(() => !window.__cy.au.paused); ok(true, 'Play from the lock screen resumes');
+    await S(page, () => window.cyMedia('like')); await page.waitForFunction(() => window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1].liked === true);
+    ok(await S(page, () => !!window.__cy.DB.liked[window.__cy.curSt().now.k]), 'Thumbs up from the notification gives the song a thumbs up, and Android is told so the button fills in');
+    await S(page, () => window.cyMedia('next')); await waitTitleChange(page, 'Dreams', 8000); const second = await title(page);
+    await page.waitForFunction(t => window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1].title === t, second); ok(true, 'Next from the lock screen moves on and the notification follows');
+    await S(page, () => window.cyMedia('prev')); await waitTitleChange(page, second, 8000);
+    eq(await title(page), 'Dreams', 'Previous from the lock screen goes back');
+    const nCalls = await S(page, () => window.__native.calls.filter(c => c[0] === 'playing').length); await S(page, () => { for (let i = 0; i < 5; i++) window.__cy.renderApp(); }); await sleep(200);
+    ok(await S(page, n => window.__native.calls.filter(c => c[0] === 'playing').length === n, nCalls), 'Android is only told when something changed');
     await page.click('#openAM');
     await page.waitForFunction(() => window.__native.calls.some(c => c[0] === 'openUrl'));
     ok(/^https:\/\/music\.apple\.com\/.+\?i=\d+/.test(await S(page, () => window.__native.calls.find(c => c[0] === 'openUrl')[1].url)), 'Open in Apple Music hands Android the song’s Apple Music link');

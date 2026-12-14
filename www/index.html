@@ -257,6 +257,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
   <div class="hero"><h1 id="h-st">Your stations</h1></div>
   <div class="cols">
    <div>
+    <div id="moods"></div>
     <div class="card" id="fresh"></div>
     <h2 class="sec" style="margin-top:26px">Saved stations</h2>
     <ul class="list" id="stations"></ul>
@@ -296,7 +297,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview.
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='2.1';
+const APP_LABEL='2.2';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -337,7 +338,7 @@ function saveNow(){clearTimeout(saveT);
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
 /* small caches of what the free services answered, so a station restarts fast and they are asked less */
-const CACHE={caps:{simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000},mem:{},dirty:new Set(),t:0,
+const CACHE={caps:{simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000},mem:{},dirty:new Set(),t:0,
  ns(n){if(!this.mem[n]){try{this.mem[n]=JSON.parse(localStorage.getItem('cyphonic.c.'+n)||'{}')}catch(e){this.mem[n]={}}}return this.mem[n]},
  get(n,k,ttl){const e=this.ns(n)[k];if(!e)return undefined;if(ttl&&nowMs()-e[0]>ttl)return undefined;return e[1]},
  set(n,k,v){const m=this.ns(n);m[k]=[nowMs(),v];this.dirty.add(n);clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),1500)},
@@ -503,9 +504,11 @@ async function loadSound(ids){
   }catch(e){break}
  }
 }
+const sndReal=tr=>!!(tr&&((tr.r&&CACHE.get('snd',tr.r))||CACHE.get('snd2',tr.k)));
 function sndOf(tr){
  if(!tr)return null;
  if(tr.r){const s=CACHE.get('snd',tr.r);if(s)return {bpm:s[0],en:s[1]}}
+ {const m=tr.k&&CACHE.get('snd2',tr.k);if(m)return {bpm:m[0],en:m[1],own:true}}
  const g=tr.it&&tr.it.g;if(g){for(const [re,e] of GENRE_E)if(re.test(g))return {en:e,est:true}}
  return null;
 }
@@ -513,6 +516,7 @@ function sndOf(tr){
 /* ---------- stations ---------- */
 const RT={};/* what is only kept while the app is open: each station's pool of candidate songs */
 const rtOf=st=>RT[st.id]||(RT[st.id]={cands:new Map(),done:new Set(),sim:[],simBy:'',expanded:new Set(),loading:0,simDone:new Set()});
+const isAuto=st=>!!(st&&/^(liked$|mood:)/.test(st.sk||''));
 const curSt=()=>DB.stations.find(s=>s.id===DB.cur)||null;
 const A=k=>DB.artists[k]||(DB.artists[k]={n:'',w:0,p:0});
 function touchArtist(name,it){const a=A(artistKey(name));if(!a.n)a.n=name;if(it&&it.aid&&artistKey(it.a)===artistKey(name))a.id=it.aid;return a}
@@ -604,6 +608,9 @@ function scoreC(st,c,ctx){
  if(DB.liked[k])w*=1.2;
  if((st.near||2)===2&&st.g&&c.it&&c.it.g&&fam(c.it.g)!==st.g)w*=.45;
  if(st.era&&!yearOf(c))w*=.2;
+ /* flow: the next song is chosen close in energy and tempo to the one before it, so the station rises and falls gently */
+ /* (the energy dial, when it is off centre, already decides this; a song nobody has measured gets the average, so it is neither favoured nor shut out) */
+ if(st.energy===3&&ctx.flow&&!ctx.flow.est&&!c.tag){const s=sndOf(c);if(s&&!s.est){w*=Math.exp(-Math.abs(s.en-ctx.flow.en)/5);if(s.bpm&&ctx.flow.bpm)w*=Math.exp(-Math.abs(s.bpm-ctx.flow.bpm)/90)}else w*=.55}
  w*=Math.pow(.5,ctx.cnt[ak]||0);
  if(st.energy!==3){const s=sndOf(c);w*=s?Math.exp(-Math.abs(s.en-ETARGET[st.energy-1])/1.8):.3}
  return Math.max(w,.0001)*(TEST.noRandom?1:.75+Math.random()*.5);
@@ -612,7 +619,7 @@ function pickOne(st,ex,last,cnt){
  const rt=rtOf(st);
  for(const relax of [false,true]){
   if(relax&&rt.loading){rt.refill=true;return null}
-  let best=null,bs=0;const ctx={ex,last,cnt,relax};
+  let best=null,bs=0;const ctx={ex,last,cnt,relax,flow:sndOf((st.queue||[])[st.queue.length-1]||st.now)};
   for(const c of rt.cands.values()){const s=scoreC(st,c,ctx);if(s>bs){bs=s;best=c}}
   if(best)return best;
  }
@@ -679,7 +686,7 @@ async function playTrack(st,tr,o){
  let it=null;try{it=await ensureIT(tr,true)}catch(e){if(my!==tok)return;loadingNow=false;return playFail(st,'net')}
  if(my!==tok)return;
  if(!it||!it.prev){tr.dead=true;const c=rtOf(st).cands.get(tr.k);if(c)c.dead=true;return advance(st,{quiet:true,dead:true})}
- if(!st.g&&st.kind!=='playlist'&&st.sk!=='liked'&&it.g&&artistKey(tr.a)===artistKey(st.seeds[0].a))st.g=fam(it.g);
+ if(!st.g&&st.kind!=='playlist'&&!isAuto(st)&&it.g&&artistKey(tr.a)===artistKey(st.seeds[0].a))st.g=fam(it.g);
  if(!o.back&&!fits(st,tr)){
   if(++misfit>15){misfit=0;wantPlay=false;loadingNow=false;renderPlaying();toast('Few songs fit this station’s era and range. Loosen them in Station settings.');return}
   return advance(st,{quiet:true})}
@@ -689,12 +696,14 @@ async function playTrack(st,tr,o){
  touchArtist(tr.a,it).p++;
  DB.lastPlay[tr.k]=nowMs();startedAt=nowMs();
  if(!DB.hist.length||DB.hist[0].k!==tr.k||DB.hist[0].sid!==st.id)DB.hist.unshift({k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',art:it.art,url:it.url||'',alb:it.alb||'',sid:st.id,sn:st.name,ts:nowMs()});
- au.src=it.prev;beatLoad(it.prev);
+ au.src=it.prev;beatLoad(it.prev,tr.k);
  if(wantPlay)au.play().catch(e=>{if(my===tok&&e&&e.name==='NotAllowedError'){wantPlay=false;renderPreview()}});
  renderPlaying();mediaMeta(tr,it);keepAlive();
  fillQueue(st);renderUpNext();save();
  /* have the next song's preview found before this one ends */
  const nx=st.queue[0];if(nx&&!nx.it)ensureIT(nx,false).then(x=>{if(!x){nx.dead=true;st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(curSt()===st)renderUpNext()}).catch(()=>{});
+ /* the song after this one is measured ahead of time, when nothing has measured it yet */
+ if(nx&&nx.it&&nx.it.prev&&!sndReal(nx))setTimeout(()=>{if(my===tok&&!document.hidden)beatLoad(nx.it.prev,nx.k,true)},TEST.fast?300:6000);
  if(tr.r)loadSound([tr.r]).then(()=>{if(my===tok)renderSound()});
  else resolveSong(tr.t,tr.a).then(r=>{if(r){tr.r=r;return loadSound([r])}}).then(()=>{if(my===tok)renderSound()}).catch(()=>{});
 }
@@ -761,14 +770,35 @@ function beatScan(ab){
   lo[f]=Math.sqrt(sl/hop);mid[f]=Math.sqrt(sm/hop);hi[f]=Math.sqrt(sh/hop)}
  const top=(arr,q)=>{const s=Float32Array.from(arr).sort();return s[Math.min(s.length-1,Math.floor(s.length*q))]};
  const tl=top(lo,.95),tm=top(mid,.95),th=top(hi,.95);if(Math.max(tl,tm,th)<1e-4)return null;
+ /* before the levels are evened out for the ring: how loud the preview is, and how much of it is high sound */
+ let sq=0,sh2=0;for(let f=0;f<n;f++){sq+=lo[f]*lo[f]+mid[f]*mid[f]+hi[f]*hi[f];sh2+=hi[f]*hi[f]}
+ const rms=Math.sqrt(sq/n),bright=sq>0?Math.sqrt(sh2/sq):0;
  const nz=(arr,t)=>{const k=t>1e-5?1/t:0;for(let i=0;i<n;i++)arr[i]=Math.min(1.15,arr[i]*k)};nz(lo,tl);nz(mid,tm);nz(hi,th);
  let pv=0;for(let f=0;f<n;f++){const e=lo[f]*1.6+mid[f]+hi[f]*.6;fx[f]=Math.max(0,e-pv);pv=pv*.6+e*.4}
  const tf=top(fx,.97);for(let f=0;f<n;f++)fx[f]=tf>1e-5?Math.min(1,fx[f]/tf):0;
- return {n,hop:hop/sr,lo,mid,hi,fx};
+ return {n,hop:hop/sr,lo,mid,hi,fx,rms,bright};
 }
-async function beatLoad(url){
- BEAT.url=url;BEAT.d=BEAT.cache.get(url)||null;
- if(BEAT.cache.has(url)||calm())return;
+/* Tempo and energy, heard from the preview itself. Tempo is the spacing at which the hits repeat most strongly;
+   energy weighs tempo, how often hits land, loudness and brightness. It is an estimate from 30 seconds, kept for later. */
+function beatMeasure(d){
+ if(!d||d.n<300)return null;const fx=d.fx,n=d.n;let mean=0;for(let i=0;i<n;i++)mean+=fx[i];mean/=n;
+ const ac=L=>{let s=0;const m=n-L;for(let i=0;i<m;i++)s+=(fx[i]-mean)*(fx[i+L]-mean);return s/m};
+ const a0=ac(0);if(a0<=1e-6)return null;
+ /* beats between 0.33 s and 1 s apart (60 to 180 a minute), leaning towards a walking pace as people hear it */
+ let best=0,bl=0;const lo=Math.round(.333/d.hop),hi=Math.round(1/d.hop);
+ for(let L=lo;L<=hi;L++){const bpm=60/(L*d.hop),v=(ac(L)+.5*ac(2*L))/a0*Math.exp(-Math.pow(Math.log2(bpm/112),2)/1.1);if(v>best){best=v;bl=L}}
+ if(!bl||best<.03)return null;
+ /* the same beat four bars on is measured more finely */
+ let fine=bl;for(const k of [4,2]){const c=bl*k;if(c+3>=n/2)continue;let bv=-1,bi=c;for(let L=c-2;L<=c+2;L++){const v=ac(L);if(v>bv){bv=v;bi=L}}if(bv>0){fine=bi/k;break}}
+ const bpm=Math.round(60/(fine*d.hop));
+ let hits=0;for(let i=1;i<n-1;i++)if(fx[i]>.3&&fx[i]>=fx[i-1]&&fx[i]>fx[i+1])hits++;
+ const rate=hits/(n*d.hop);
+ const e=.35*clamp((bpm-60)/100,0,1)+.3*clamp(rate/6,0,1)+.25*clamp(d.rms/.22,0,1)+.1*clamp(d.bright/.45,0,1);
+ return [bpm,Math.round(1+9*Math.pow(clamp(e,0,1),1.15))];
+}
+async function beatLoad(url,k,pre){
+ if(!pre){BEAT.url=url;BEAT.d=BEAT.cache.get(url)||null}
+ if(BEAT.cache.has(url)||(calm()&&(!k||CACHE.get('snd2',k)!==undefined)))return;
  BEAT.cache.set(url,null);if(BEAT.cache.size>4)BEAT.cache.delete(BEAT.cache.keys().next().value);
  try{
   const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!OC)return;
@@ -776,6 +806,7 @@ async function beatLoad(url){
   const d=beatScan(await new OC(1,1,22050).decodeAudioData(buf));
   if(BEAT.cache.has(url))BEAT.cache.set(url,d);
   if(BEAT.url===url)BEAT.d=d;
+  if(k&&CACHE.get('snd2',k)===undefined){CACHE.set('snd2',k,beatMeasure(d)||0);const st=curSt();if(st&&st.now&&st.now.k===k)renderSound()}
  }catch(e){}
 }
 function beatTick(){
@@ -809,7 +840,14 @@ function togglePlay(){
  if(au.ended){advance(st);return}
  au.play().catch(()=>{wantPlay=false;renderPreview()});renderPreview();
 }
-function keepAlive(){const n=N(),st=curSt();if(n&&n.playing)try{n.playing({on:!au.paused,title:st&&st.now?st.now.t:'',artist:st&&st.now?st.now.a:''}).catch(()=>{})}catch(e){}}
+/* tells Android what is playing, for the lock screen and the notification. "on" is "there is a song", "playing" is "it is sounding". */
+let kaLast='';
+function keepAlive(){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{const m={on:!!tr&&(!au.paused||wantPlay||au.currentTime>0),playing:!au.paused,title:tr?tr.t:'',artist:tr?tr.a:'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[tr.k])},key=JSON.stringify(m);if(key===kaLast)return;kaLast=key;n.playing(m).catch(()=>{})}catch(e){}}
+/* buttons on the lock screen, the notification, headphones and the car arrive here */
+window.cyMedia=cmd=>{const st=curSt();if(!st||!st.now)return;
+ if(cmd==='next')$('next').click();else if(cmd==='prev')$('prev').click();
+ else if(cmd==='toggle'||(cmd==='play'&&au.paused)||(cmd==='pause'&&!au.paused))togglePlay();
+ else if(cmd==='like'){$('up').click();keepAlive()}};
 function mediaMeta(tr,it){
  if(!('mediaSession' in navigator))return;
  try{navigator.mediaSession.metadata=new MediaMetadata({title:tr.t,artist:tr.a,album:it.alb||'',artwork:it.art?[{src:bigArt(it.art),sizes:'600x600',type:'image/jpeg'}]:[]});
@@ -860,7 +898,7 @@ function matchPct(st,tr){
 function renderSound(){
  const st=curSt();if(!st||!st.now){$('sound').innerHTML='';return}
  const s=sndOf(st.now);let h='';
- if(s){if(s.bpm)h+=`<span>${s.bpm} BPM</span>`;h+=s.est?`<span>Energy about ${s.en} of 10</span>`:`<span>Energy ${s.en} of 10</span>`;const m=matchPct(st,st.now);if(m!=null)h+=`<span class="m">${m}% sound match</span>`}
+ if(s){if(s.bpm)h+=`<span>${s.own?'About ':''}${s.bpm} BPM</span>`;h+=s.est?`<span>Energy about ${s.en} of 10</span>`:`<span>Energy ${s.en} of 10</span>`;const m=matchPct(st,st.now);if(m!=null)h+=`<span class="m">${m}% sound match</span>`}
  $('sound').innerHTML=h;
 }
 const icoPlay='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
@@ -898,7 +936,7 @@ function renderPlaying(){
  $('title').textContent=tr.t;$('artist').textContent=tr.a;
  $('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+'</span>';
  $('up').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('down').setAttribute('aria-pressed','false');
- renderSound();renderPreview();renderUpNext();
+ renderSound();renderPreview();renderUpNext();keepAlive();
 }
 
 /* ---------- starting a station ---------- */
@@ -906,7 +944,7 @@ function startStation(seed,o){
  o=o||{};wantPlay=true;
  const sk=seed.type==='song'?'s|'+keyOf(seed.t,seed.a):'a|'+artistKey(seed.a);
  let st=DB.stations.find(s=>s.sk===sk);
- if(!st){st={id:'s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),sk,name:(seed.type==='song'?seed.t:seed.a)+' radio',seeds:[seed],mode:'familiar',energy:3,when:nowMs(),now:null,queue:[],saved:false};DB.stations.push(st)}
+ if(!st){st={id:'s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),sk,name:(seed.type==='song'?seed.t:seed.a)+' radio',seeds:[seed],mode:'familiar',energy:3,when:nowMs(),now:null,queue:[],saved:false,fresh:1};DB.stations.push(st)}
  if(seed.it)touchArtist(seed.a,seed.it);
  openStation(st,true);
 }
@@ -921,7 +959,7 @@ async function openStation(st,fromStart){
  else if(st.now&&(sw||fromStart))playTrack(st,st.now);
  else if(!st.now){st.now=null;loadingNow=true;wantPlay=true;showFinding(st)}
  if(needLoad){
-  const ps=st.seeds.map((s,i)=>loadSeed(st,s,i&&st.sk!=='liked'?'variety':''));
+  const ps=st.seeds.map((s,i)=>loadSeed(st,s,i&&!isAuto(st)?'variety':''));
   await ps[0];
  }
  if(!st.now&&DB.cur===st.id){
@@ -930,6 +968,7 @@ async function openStation(st,fromStart){
   fillQueue(st);if(!advance(st)){loadingNow=false;renderPlaying();if(!st.queue.length&&!rt.cands.size){toast(`CyPhonic couldn’t find songs for ${first.a} just now. Check your connection and try again.`);DB.stations=DB.stations.filter(s=>s!==st||s.saved);DB.cur=null;location.hash='start';save()}}}
  else{fillQueue(st);renderUpNext()}
  if(sw&&!fromStart)toast(`Playing ${st.name}.`);
+ if(fromStart&&st.fresh&&!isAuto(st)&&curSt()===st&&(!TEST.fast||TEST.tuneOffer)){delete st.fresh;setTimeout(()=>{if(curSt()===st&&!sheetOpen()&&!st.tuned&&rtOf(st).cands.size>8&&!$('toast').classList.contains('show'))toast('New station. Want to tune it? Hear four songs and say which fit.',null,{label:'Tune it',fn:()=>tuneAct('tune')})},TEST.fast?600:9000)}
  save();
 }
 function showFinding(st){
@@ -1005,7 +1044,7 @@ function banArtist(){
  const undo=()=>{delete DB.banned[ak];if(st.ban)delete st.ban[ak];save();if(curSt()===st){fillQueue(st);renderUpNext()}toast(`${n} is allowed again.`)};
  const all=()=>{DB.banned[ak]={n,ts:nowMs()};if(st.ban)delete st.ban[ak];drop();save();toast(`${n} won’t play on any station. Your taste, in settings, can undo this.`,undo)};
  if(st.kind==='playlist'){all();advance(st);return}
- if(st.sk!=='liked'&&artistKey(st.seeds[0].a)===ak){toast(`This station is built on ${n}. Block everywhere instead?`,null,{label:'Block everywhere',fn:()=>{all();advance(st)}});return}
+ if(!isAuto(st)&&artistKey(st.seeds[0].a)===ak){toast(`This station is built on ${n}. Block everywhere instead?`,null,{label:'Block everywhere',fn:()=>{all();advance(st)}});return}
  st.ban=st.ban||{};st.ban[ak]=n;drop();save();advance(st);
  toast(`${n} won’t play on this station.`,undo,{label:'Block everywhere',fn:all});
 }
@@ -1062,6 +1101,7 @@ function openSheet(title,html,from,kind){
 }
 const sheetOpen=()=>sheetKind!=='';
 function closeSheet(){
+ if(sheetKind==='tune')tuneStop();
  sheetKind='';
  $('sheet').classList.remove('show');$('scrim').classList.remove('show');document.body.style.overflow='';
  setTimeout(()=>{if(!$('sheet').classList.contains('show'))$('sheet').hidden=true},260);
@@ -1103,7 +1143,8 @@ function stationSheet(){
  const modes=Object.entries(MODES).map(([k,[n,d]])=>`<label><input type="radio" name="mode" value="${k}" ${st.mode===k?'checked':''}><span><b>${n}</b><small>${d}</small></span></label>`).join('');
  const seeds=st.seeds.map((s,i)=>`<span class="chip seed">${esc(s.type==='song'?s.t:s.a)}${i?`<button class="rm" data-unseed="${i}" aria-label="Remove ${esc(s.a)}">${svgX}</button>`:''}</span>`).join('');
  const add=varietyIdeas(st).map(n=>`<button class="chip" data-var="${esc(n)}">${svgPlus}Add ${esc(n)}</button>`).join('');
- return `<section><h3>Station mode</h3><p class="sub">Choose how adventurous ${esc(st.name)} gets.</p><div class="modes">${modes}</div></section>
+ return `<section><h3>Tune this station</h3><p class="sub">Hear four songs it might play and say which fit.</p><button class="btn" data-o="tune">Tune it</button></section>
+ <section><h3>Station mode</h3><p class="sub">Choose how adventurous ${esc(st.name)} gets.</p><div class="modes">${modes}</div></section>
  <section><h3>Energy</h3><p class="sub">Slide the station calmer or livelier without starting over.</p><div class="dial"><label for="energy">Energy: <output id="eOut">${ENERGY[st.energy-1]}</output></label><input type="range" id="energy" min="1" max="5" step="1" value="${st.energy}"><div class="ends"><span>Mellow</span><span>Upbeat</span></div></div></section>
  <section><h3>Era</h3><p class="sub">Keep this station to songs released in one period.</p><div class="chips" role="group" aria-label="Era">${ERAS.map(([v,l])=>`<button class="chip${(st.era||'')===v?' on':''}" data-era="${v}" aria-pressed="${(st.era||'')===v}">${l}</button>`).join('')}</div><p class="fine" style="margin-top:10px">Goes by the year a song first came out where ListenBrainz knows it, and by Apple’s release date otherwise.</p></section>
  <section><h3>How far it roams</h3><p class="sub" id="nearSub">${NEAR[(st.near||2)-1][1]}.</p><div class="dial"><label for="near">Range: <output id="nOut">${NEAR[(st.near||2)-1][0]}</output></label><input type="range" id="near" min="1" max="3" step="1" value="${st.near||2}"><div class="ends"><span>Stay close</span><span>Wander</span></div></div></section>
@@ -1160,6 +1201,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='addto'){addTo(DB.playlists.find(p=>p.id===o.dataset.id));return}
  if(act==='addnew'){addNew();return}
  if(alongAct(act,o))return;
+ if(tuneAct(act,o))return;
  if(act==='plplain'){sharePlaylist(o.dataset.id,'plain');return}
  if(/^(plrename|pledit|plup|pldown|plrm)$/.test(act)){
   const p=DB.playlists.find(x=>x.id===(o.dataset.id||plOpen));if(!p||p.auto)return;const i=+o.dataset.i,T=p.tracks;
@@ -1490,6 +1532,7 @@ function playFresh(k){
  playTrack(st,Object.assign({},f.tracks[i]));
 }
 function renderStations(){
+ $('moods').innerHTML=`<h2 class="sec">Mood stations</h2><p class="sub" style="margin:0 0 4px">${moodSeeds().length>=2?'Your favourite artists, steered by energy.':'Give a thumbs up to songs by 2 artists and these open.'}</p><div class="chips" style="margin-bottom:22px">${MOODS.map(m=>`<button class="chip" data-mood="${m[0]}" title="${esc(m[3])}">${m[1]}</button>`).join('')}</div>`;
  const f=DB.fresh,warm=warmArtists().length;
  $('fresh').innerHTML=`<h2 class="sec">Fresh finds</h2><p>New songs from artists you’ve thumbed up and artists like them. A new mix every Friday.</p><ul class="list">${
   freshBusy?loadRow('Looking for this week’s new songs…'):
@@ -1509,6 +1552,7 @@ function renderStations(){
   const mark=DB.liked[k]?svgUp:DB.disliked[k]?svgDn:DB.tired[k]>nowMs()?'<small class="ico">Resting</small>':DB.skipped[k]?'<small class="ico">Skipped</small>':'';
   return `<li><button class="row" data-h="${i}"><span class="thumb">${thumbOf(h)}</span><span class="meta"><b>${esc(h.t)}</b><small>${esc(h.a)} · ${esc(h.sn||'')} · ${esc(whenText(h.ts))}</small></span>${mark}</button></li>`}).join('')+(DB.hist.length?`<li><button class="row" data-hall="1" aria-haspopup="dialog"><span class="meta"><b>See all your history</b><small>${DB.hist.length===1?'1 song':'The last '+DB.hist.length+' songs'}, with Add to a playlist</small></span></button></li>`:'')||'<li class="empty">Songs you play show here.</li>';
 }
+$('moods').onclick=e=>{const b=e.target.closest('[data-mood]');if(b)moodStation(b.dataset.mood)};
 $('fresh').onclick=e=>{const b=e.target.closest('[data-fresh]');if(b)playFresh(b.dataset.fresh)};
 $('news').onclick=e=>{const b=e.target.closest('[data-news]');if(!b)return;const n=DB.news.items[+b.dataset.news];if(n)startStation({type:'song',t:n.t,a:n.a,it:n.it})};
 $('stations').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;const st=DB.stations.find(s=>s.id===b.dataset.st);if(!st)return;if(st.id===DB.cur&&st.now){location.hash='playing';return}openStation(st)};
@@ -1575,6 +1619,64 @@ function likedRadio(){
  au.pause();
  L.forEach((l,i)=>addCand(st,mkTrack(l.t,l.a,{r:l.r||'',src:'liked',by:l.t,rank:i})));
  openStation(st,true);
+}
+/* Mood stations: your own favourite artists, steered by energy */
+const MOODS=[['workout','Workout',5,'Your artists at their most upbeat'],['drive','Drive',4,'Lively, for the road'],['focus','Focus',2,'Calmer songs that stay out of the way'],['wind','Wind down',1,'Your artists at their mellowest']];
+function moodSeeds(){
+ const seen=new Set(),out=[];const add=n=>{const k=artistKey(n);if(n&&!seen.has(k)&&!DB.banned[k]){seen.add(k);out.push(n)}};
+ Object.values(DB.artists).filter(a=>a.n&&a.w>=1).sort((a,b)=>b.w-a.w).forEach(a=>add(a.n));likedAll().forEach(l=>add(l.a));
+ return out;
+}
+function moodStation(id){
+ const m=MOODS.find(x=>x[0]===id),names=moodSeeds();if(!m)return;
+ if(names.length<2){toast('Give a thumbs up to songs by 2 artists and mood stations open.');return}
+ const top=names.slice(0,8);for(let i=top.length-1;i>0;i--){const j=Math.floor((TEST.noRandom?0:Math.random())*(i+1));[top[i],top[j]]=[top[j],top[i]]}
+ const seeds=top.slice(0,4).map(a=>({type:'artist',a}));
+ let st=DB.stations.find(s=>s.sk==='mood:'+id);
+ if(!st){st={id:'s'+nowMs().toString(36)+id,sk:'mood:'+id,name:m[1],seeds,mode:'familiar',energy:m[2],near:3,when:nowMs(),now:null,queue:[],saved:false};DB.stations.push(st)}
+ else{st.seeds=seeds;st.now=null;st.queue=[];st.past=[];delete RT[st.id]}
+ au.pause();openStation(st,true);
+}
+/* Tune this station: a handful of songs from its pool. Say which fit and the station starts out closer to what you meant. */
+let TUNE=null;const clip=new Audio();clip.preload='none';
+function tunePicks(st){
+ const seen=new Set(st.seeds.map(s=>artistKey(s.a))),out=[],ex=new Set([st.now?st.now.k:'']);
+ const pool=[...rtOf(st).cands.values()].filter(c=>!c.tag&&c.src!=='seed'&&scoreC(st,c,{ex,last:'',cnt:{},relax:true})>0).sort((a,b)=>a.rank-b.rank);
+ for(const want of ['fans','sim','own','fans']){const c=pool.find(c=>c.src===want&&!seen.has(artistKey(c.a)));if(c){seen.add(artistKey(c.a));out.push(c)}}
+ for(const c of pool){if(out.length>=4)break;if(!seen.has(artistKey(c.a))){seen.add(artistKey(c.a));out.push(c)}}
+ return out.slice(0,4);
+}
+function tuneSheet(){
+ const T=TUNE;if(!T||!T.picks.length)return '<section><p class="sub">This station is still finding its songs. Try again in a moment.</p></section>';
+ return `<section><p class="sub">Four songs ${esc(T.st.name)} might play. Hear a little of each and say whether it fits. Skip any you’re not sure about.</p></section>
+ <section><ul class="likes" id="tuneList">${T.picks.map((c,i)=>`<li style="flex-wrap:wrap;padding:8px 0"><span style="flex:1 1 100%;min-width:0"><b style="font-weight:500;display:block">${esc(c.t)}</b><small>${esc(c.a)}</small></span>
+  <button class="btn" style="min-height:44px;padding:0 14px;font-size:14px" data-o="tclip" data-i="${i}" aria-pressed="${T.playing===i}">${T.playing===i?'Stop':'Hear it'}</button>
+  <button class="btn${T.say[i]===1?' solid':''}" style="min-height:44px;padding:0 14px;font-size:14px" data-o="tyes" data-i="${i}" aria-pressed="${T.say[i]===1}">Fits</button>
+  <button class="btn${T.say[i]===-1?' solid':''}" style="min-height:44px;padding:0 14px;font-size:14px" data-o="tno" data-i="${i}" aria-pressed="${T.say[i]===-1}">Doesn’t fit</button></li>`).join('')}</ul></section>
+ <section><button class="btn solid" data-o="tdone">Done</button></section>`;
+}
+function tuneStop(){if(!TUNE)return;clip.pause();if(TUNE.playing>=0&&TUNE.resume&&wantPlay)au.play().catch(()=>{});TUNE.playing=-1}
+clip.addEventListener('ended',()=>{if(TUNE&&TUNE.playing>=0){tuneStop();if(sheetKind==='tune')resheet(tuneSheet())}});
+clip.addEventListener('timeupdate',()=>{if(clip.currentTime>=12)clip.dispatchEvent(new Event('ended'))});
+function tuneAct(act,o){
+ if(act==='tune'){const st=curSt();if(!st||st.kind==='playlist')return true;TUNE={st,picks:tunePicks(st),say:{},playing:-1,resume:false};openSheet('Tune this station',tuneSheet(),null,'tune');return true}
+ if(!/^(tclip|tyes|tno|tdone)$/.test(act)||!TUNE)return false;
+ const T=TUNE,i=+o.dataset.i,c=T.picks[i];
+ if(act==='tclip'){
+  if(T.playing===i){tuneStop();resheet(tuneSheet());return true}
+  tuneStop();T.playing=i;resheet(tuneSheet());
+  ensureIT(c,true).then(it=>{if(TUNE!==T||T.playing!==i)return;if(!it||!it.prev){T.playing=-1;resheet(tuneSheet());toast('That one has no preview to play.');return}
+   T.resume=!au.paused;au.pause();clip.src=it.prev;clip.currentTime=0;clip.play().catch(()=>{})}).catch(()=>{T.playing=-1;resheet(tuneSheet())});
+  return true}
+ if(act==='tyes'||act==='tno'){const v=act==='tyes'?1:-1;T.say[i]=T.say[i]===v?0:v;resheet(tuneSheet());return true}
+ /* done: what fits warms its artist a little and moves up; what doesn't is kept off this station */
+ tuneStop();const st=T.st;let yes=0,no=0;
+ T.picks.forEach((c,i)=>{const v=T.say[i],ar=touchArtist(c.a,c.it);
+  if(v===1){yes++;ar.w=Math.max(ar.w,0)+.5;c.tag='thumb';c.src='thumb';c.by=c.t;st.queue=st.queue.filter(q=>q.k!==c.k);st.queue.unshift(c)}
+  if(v===-1){no++;st.no=st.no||{};st.no[c.k]={t:c.t,a:c.a,ts:nowMs()};ar.w=Math.min(ar.w,0)-.3;st.queue=st.queue.filter(q=>artistKey(q.a)!==artistKey(c.a)||q.tag)}});
+ TUNE=null;st.tuned=1;save();closeSheet();if(curSt()===st){fillQueue(st);renderUpNext()}
+ toast(yes+no?`Tuned. ${yes?yes+' to play more like':''}${yes&&no?', ':''}${no?no+' kept off this station':''}.`:'Nothing changed.');
+ return true;
 }
 $('gear').onclick=()=>{openSheet('About CyPhonic',aboutSheet(),$('gear'),'about');if(!NU)updateCheck(false)};
 const reAbout=()=>{if(sheetKind==='about')resheet(aboutSheet())};
@@ -1667,7 +1769,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
 })();
-window.__cy={get DB(){return DB},RT,au,BEAT,RING,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={get DB(){return DB},RT,au,BEAT,RING,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>

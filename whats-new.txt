@@ -1,3 +1,10 @@
+2.2
+- Lock screen and notification controls: album art, the song, and Previous, Play/Pause, Next and Thumbs up. Headphone and car buttons work too. Pausing keeps the notification so you can start again from it.
+- CyPhonic now hears tempo and energy itself from each preview, so new songs get real numbers. It shows as "About 120 BPM".
+- Smoother flow: the next song is chosen close in tempo and energy to the one before.
+- Mood stations on the Stations screen: Workout, Drive, Focus and Wind down, built from your favourite artists.
+- Tune this station: hear four songs a station might play and say which fit. Offered on a new station and in Station settings.
+
 2.1
 - Add to a playlist: in a song's options. Put the song you're hearing into a playlist of your own, or start a new one.
 - Edit playlists: rename them, change the order of songs, remove songs.
