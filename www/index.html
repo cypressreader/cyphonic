@@ -1015,8 +1015,8 @@ function togglePlay(){
  au.play().catch(()=>{wantPlay=false;renderPreview()});renderPreview();
 }
 /* tells Android what is playing, for the lock screen and the notification. "on" is "there is a song", "playing" is "it is sounding". */
-let kaLast='';
-function keepAlive(){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{const m={on:!!tr&&(!au.paused||wantPlay||au.currentTime>0),playing:!au.paused,title:tr?tr.t:'',artist:tr?tr.a:'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[tr.k])},key=JSON.stringify(m);if(key===kaLast)return;kaLast=key;n.playing(m).catch(()=>{})}catch(e){}}
+let kaLast='',kaOn='';/* kaOn: the song whose notification is showing, so a pause at 0:00 keeps it */
+function keepAlive(){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{const m={on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:!au.paused,title:tr?tr.t:'',artist:tr?tr.a:'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[tr.k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast)return;kaLast=key;n.playing(m).catch(()=>{})}catch(e){}}
 /* buttons on the lock screen, the notification, headphones and the car arrive here */
 window.cyMedia=cmd=>{const st=curSt();if(!st||!st.now)return;
  if(cmd==='next')$('next').click();else if(cmd==='prev')$('prev').click();
