@@ -67,7 +67,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const ink = page => S(page, () => { const cv = document.getElementById('ring'), w = cv.width, d = cv.getContext('2d').getImageData(0, 0, w, w).data; let n = 0, far = 0, r = 0, g = 0, b = 0, centre = 0;
       for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 60) { n++; r += d[i]; g += d[i + 1]; b += d[i + 2]; const q = Math.hypot(x - w / 2, y - w / 2) / (w / 2); if (q > far) far = q; if (q < .55) centre++; } }
       return { n, far: +far.toFixed(3), r: n ? Math.round(r / n) : 0, g: n ? Math.round(g / n) : 0, b: n ? Math.round(b / n) : 0, centre, w }; });
-    const logoStill = page => S(page, () => ['mark', 'mark2'].every(id => { const m = document.getElementById(id), c = getComputedStyle(m); return !m.style.transform && !m.style.filter && c.transform === 'none' && c.filter === 'none'; }));
+    const logoStill = page => S(page, () => ['mark'].every(id => { const m = document.getElementById(id), c = getComputedStyle(m); return !m.style.transform && !m.style.filter && c.transform === 'none' && c.filter === 'none'; }));
     /* 1: the preview's own sound drives it */
     let { ctx, page } = await start({ mock: { audioSeconds: 6 } });
     const lg = await S(page, async () => { const m = document.getElementById('mark'); await m.decode().catch(() => {}); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.drawImage(m, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let op = 0, cy = 0, corner = d[3]; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { op++; if (d[i + 1] > 150 && d[i + 2] > 120 && d[i] < 120) cy++; } return { nat: m.naturalWidth, op, cy, corner }; });
@@ -76,10 +76,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const d = await S(page, () => { const d = window.__cy.BEAT.d; if (!d) return null; let hits = 0; for (let i = 1; i < d.n; i++) if (d.fx[i] > .6 && d.fx[i - 1] <= .6) hits++; return { n: d.n, hop: d.hop, hits }; });
     ok(d && Math.abs(d.hop - .02) < .002 && d.n > 250, 'the preview was measured every 20 ms: ' + JSON.stringify(d));
     ok(d && d.hits >= 20 && d.hits <= 28, 'it found the 24 thumps in the 6-second test song: ' + (d && d.hits));
-    const g = await S(page, () => { const b = document.querySelector('.badge').getBoundingClientRect(), a = document.getElementById('art').getBoundingClientRect(), t = document.getElementById('title').getBoundingClientRect(), m = document.getElementById('mark2').getBoundingClientRect(), c = document.getElementById('ring').getBoundingClientRect();
-      return { w: b.width, onArt: b.left > a.left && b.top > a.top && b.left < a.right && b.top < a.bottom, clearTitle: b.bottom <= t.top + 1, logoMid: Math.abs((m.left + m.right) / 2 - (b.left + b.right) / 2) < 1.5 && Math.abs((m.top + m.bottom) / 2 - (b.top + b.bottom) / 2) < 1.5, logoW: m.width, ringFills: Math.abs(c.width - b.width) <= 3, bars: window.__cy.RING.n }; });
-    ok(g.w >= 100 && g.onArt && g.clearTitle, 'the logo circle sits on the corner of the album art, clear of the song title: ' + JSON.stringify(g));
-    ok(g.logoMid && g.logoW >= 50 && g.ringFills && g.bars === 56, 'the logo is centred inside a ring of 56 bars');
+    const g = await S(page, () => { const b = document.querySelector('.markbox').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(), m = document.getElementById('mark').getBoundingClientRect(), c = document.getElementById('ring').getBoundingClientRect(), n = document.querySelector('.brand > span:last-child').getBoundingClientRect(), a = document.getElementById('art');
+      return { w: b.width, inBar: b.top >= h.top - 1 && b.bottom <= h.bottom + 1 && b.left >= 0, logoMid: Math.abs((m.left + m.right) / 2 - (b.left + b.right) / 2) < 1.5 && Math.abs((m.top + m.bottom) / 2 - (b.top + b.bottom) / 2) < 1.5, logoW: m.width, ringFills: Math.abs(c.width - b.width) <= 2, bars: window.__cy.RING.n, nameClear: n.left >= b.right, logos: document.querySelectorAll('img[src="logo.png"]').length, onArt: !!document.querySelector('.badge, #mark2') || a.parentElement.querySelectorAll('canvas').length > 0, barH: h.height }; });
+    ok(g.w >= 52 && g.inBar && g.nameClear, 'the logo and its ring sit top left, inside the top bar, clear of the name: ' + JSON.stringify(g));
+    ok(g.logoMid && g.logoW >= 32 && g.ringFills && g.bars === 40, 'the logo is centred inside a ring of 40 bars');
+    ok(g.logos === 1 && !g.onArt, 'the logo appears once only, and nothing sits on the album art');
     const seen = new Set(), hues = new Set(); let far = 0, maxInk = 0, minInk = 1e9, centre = 0, still = true;
     for (let i = 0; i < 30; i++) { const k = await ink(page); seen.add(k.n); far = Math.max(far, k.far); maxInk = Math.max(maxInk, k.n); minInk = Math.min(minInk, k.n); centre += k.centre; hues.add(Math.round(await S(page, () => window.__cy.RING.hue))); still = still && await logoStill(page); await sleep(50); }
     ok(seen.size > 12 && maxInk > minInk * 1.25, 'the bars keep rising and falling while the song plays (' + seen.size + ' different shapes, ' + minInk + ' to ' + maxInk + ' pixels lit)');
@@ -117,8 +118,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* 4: it fits on the cover screen and the inner screen too */
     for (const [name, vp] of [['cover', { width: 344, height: 800 }], ['inner', { width: 768, height: 880 }]]) {
       ({ ctx, page } = await start({ viewport: vp, mock: { audioSeconds: 6 } }));
-      const q = await S(page, () => { const b = document.querySelector('.badge').getBoundingClientRect(), a = document.getElementById('art').getBoundingClientRect(), t = document.getElementById('title').getBoundingClientRect(); return { on: b.left > a.left && b.top > a.top, clear: b.bottom <= t.top + 1, right: b.right <= innerWidth }; });
-      ok(q.on && q.clear && q.right, name + ' screen: the ring sits on the art, on screen, clear of the title');
+      const q = await S(page, () => { const b = document.querySelector('.markbox').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(), n = document.querySelector('.brand > span:last-child').getBoundingClientRect(), gr = document.getElementById('gear').getBoundingClientRect(); return { on: b.top >= h.top - 1 && b.bottom <= h.bottom + 1 && b.left >= 0, clear: n.left >= b.right && n.right <= gr.left, right: gr.right <= innerWidth }; });
+      ok(q.on && q.clear && q.right, name + ' screen: the ring sits in the top bar, and the name still fits beside it');
       await sleep(300); ok((await ink(page)).n > 100, name + ' screen: the ring is drawn');
       await noOverflow(page, name + ' with ring'); await shot(page, name + '-ring');
       await ctx.close();

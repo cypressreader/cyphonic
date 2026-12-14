@@ -1,3 +1,6 @@
+1.8
+- The logo is back to one place, top left. The ring of small bars that follows the music is now around it there, and the album art is clear again.
+
 1.7
 - The logo now stays perfectly still. On Now playing, a ring of small bars around it rises and falls with the music, and the bars' colour drifts between cyan and green.
 
