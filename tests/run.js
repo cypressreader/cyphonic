@@ -104,6 +104,53 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok((await bars(page)).every(x => !x) && !(await S(page, () => window.__cy.BEAT.d)), 'reduce-motion setting: the logo stays still and the preview is not read twice');
     await ctx.close();
   };
+  tests['My music app: Apple Music, Spotify or YouTube Music'] = async () => {
+    const { ctx, page } = await open();
+    await page.waitForSelector('#v-start.on');
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    eq((await text(page, '#openAM')).trim(), 'Open in Apple Music', 'starts on Apple Music');
+    const opens = async () => { const pop = ctx.waitForEvent('page'); await page.click('#openAM'); const np = await pop; const u = np.url(); await np.close(); return u; };
+    ok(/^https:\/\/music\.apple\.com\/.+\?i=\d+/.test(await opens()), 'Apple Music gets the exact song link');
+    const choose = async v => { await page.click('#gear'); await page.waitForSelector('#appSel'); await page.selectOption('#appSel', v); const t = await toastText(page); await page.click('#sheetClose'); return t; };
+    await page.click('#gear'); await page.waitForSelector('#appSel');
+    eq((await S(page, () => [...document.querySelectorAll('#appSel option')].map(o => o.textContent))).join('|'), 'Apple Music|Spotify|YouTube Music', 'the three apps are offered');
+    const h = await S(page, () => document.getElementById('appSel').getBoundingClientRect().height); ok(h >= 44, 'the picker is big enough to tap: ' + h);
+    await page.click('#sheetClose');
+    ok(/Songs will open in Spotify/.test(await choose('spotify')), 'choosing Spotify confirms it');
+    eq((await text(page, '#openAM')).trim(), 'Open in Spotify', 'the button now says Spotify');
+    ok(/Finds the full song in Spotify/.test(await text(page, '#openHint')), 'the hint under it changes too');
+    let u = await opens();
+    ok(/^https:\/\/open\.spotify\.com\/search\/Fleetwood%20Mac%20Dreams/.test(u), 'it opens a Spotify search for the artist and song: ' + u);
+    ok(await S(page, () => window.__cy.au.paused), 'the preview pauses when the song opens elsewhere');
+    /* playlists follow the setting */
+    await page.click('#stBtn'); await page.locator('[data-o="save"]').click(); await page.waitForSelector('.pl li');
+    ok(/open it in Spotify and add it/.test(await text(page, '#sheetBody')) && !/Apple/.test(await S(page, () => document.querySelector('#sheetBody section').textContent)), 'the playlist sheet talks about Spotify');
+    const links = await S(page, () => [...document.querySelectorAll('.pl [data-am]')].map(b => b.dataset.am));
+    ok(links.length === 25 && links.every(l => /^https:\/\/open\.spotify\.com\/search\/[^?#]+$/.test(l)), 'all 25 playlist songs link to Spotify');
+    await page.click('#sheetClose');
+    ok(/Songs will open in YouTube Music/.test(await choose('ytm')), 'choosing YouTube Music confirms it');
+    eq((await text(page, '#openAM')).trim(), 'Open in YouTube Music', 'the button now says YouTube Music');
+    u = await opens();
+    ok(/^https:\/\/music\.youtube\.com\/search\?q=Fleetwood%20Mac%20Dreams/.test(u), 'it opens a YouTube Music search: ' + u);
+    await noOverflow(page, 'YouTube Music label');
+    /* a song with & and ' in its name survives the trip */
+    eq(await S(page, () => { const m = /search\?q=(.*)$/.exec(window.__cy.songLink({ t: "Rock & Roll Ain't Noise", a: 'AC/DC' })); return decodeURIComponent(m[1]); }), "AC/DC Rock & Roll Ain't Noise", 'odd characters in names are passed safely');
+    /* the choice is remembered */
+    await S(page, () => window.__cy.saveNow()); await page.reload(); await page.waitForSelector('#openAM');
+    eq((await text(page, '#openAM')).trim(), 'Open in YouTube Music', 'the choice is still there after closing and reopening');
+    await page.click('#gear'); await page.waitForSelector('#appSel');
+    eq(await S(page, () => document.getElementById('appSel').value), 'ytm', 'and the setting shows it');
+    await shot(page, 'phone-music-app');
+    await ctx.close();
+    /* cover screen: the longest label still fits */
+    const c = await open({ viewport: { width: 344, height: 800 }, store: null });
+    await c.page.waitForSelector('#v-start.on'); await startSong(c.page, 'dreams', 'Dreams');
+    await S(c.page, () => { window.__cy.DB.app = 'ytm'; window.__cy.renderApp(); });
+    await noOverflow(c.page, 'cover screen with YouTube Music');
+    const b = await S(c.page, () => { const r = document.getElementById('openAM').getBoundingClientRect(), t = document.getElementById('openAMt').getBoundingClientRect(); return { h: r.height, in: t.left >= r.left && t.right <= r.right, lines: t.height }; });
+    ok(b.in && b.lines < 30, 'the YouTube Music label fits on one line inside the button on the cover screen: ' + JSON.stringify(b));
+    await c.ctx.close();
+  };
   tests['first run, search, start a song station, it plays'] = async () => {
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on');

@@ -227,8 +227,8 @@ nav a[aria-current=page] svg{color:var(--mint)}
      <button class="ctl" id="next"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 7-10 7V5Z"/><path d="M19 5v14" stroke-linecap="round"/></svg></span>Next</button>
      <button class="ctl" id="opts" aria-haspopup="dialog"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></span>Options</button>
     </div>
-    <button class="primary" id="openAM"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Open in Apple Music</button>
-    <p class="hint">Plays the full song in the Apple Music app</p>
+    <button class="primary" id="openAM"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span id="openAMt">Open in Apple Music</span></button>
+    <p class="hint" id="openHint">Plays the full song in the Apple Music app</p>
    </div>
    <aside class="side" aria-labelledby="h-next">
     <h3 id="h-next">Up next</h3>
@@ -283,7 +283,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview.
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='1.1';
+const APP_LABEL='1.2';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -895,9 +895,15 @@ function openUrl(u){const n=N();if(n&&n.openUrl){n.openUrl({url:u}).catch(()=>{w
 $('openAM').onclick=async()=>{
  const st=curSt();if(!st||!st.now)return;const tr=st.now;
  let it=tr.it;if(!it){try{it=await ensureIT(tr,true)}catch(e){}}
- if(it&&it.url){if(!au.paused){wantPlay=false;au.pause()}openUrl(it.url)}
- else openUrl('https://music.apple.com/search?term='+encodeURIComponent(tr.a+' '+tr.t));
+ if(!au.paused){wantPlay=false;au.pause()}
+ openUrl(songLink({t:tr.t,a:tr.a,url:it&&it.url}));
 };
+/* ---------- My music app: where "Open in…" and playlist songs go ---------- */
+const APPS={apple:['Apple Music',q=>'https://music.apple.com/search?term='+q],spotify:['Spotify',q=>'https://open.spotify.com/search/'+q],ytm:['YouTube Music',q=>'https://music.youtube.com/search?q='+q]};
+const appKey=()=>APPS[DB.app]?DB.app:'apple',appName=()=>APPS[appKey()][0];
+/* Apple gives an exact link to the song; the other apps open on a search for it, with the song at the top */
+function songLink(t){const k=appKey();if(k==='apple'&&t.url)return t.url;return APPS[k][1](encodeURIComponent(t.a+' '+t.t))}
+function renderApp(){$('openAMt').textContent='Open in '+appName();$('openHint').textContent=appKey()==='apple'?'Plays the full song in the Apple Music app':'Finds the full song in '+appName()}
 $('upnext').onclick=e=>{const b=e.target.closest('[data-k]');const st=curSt();if(!b||!st)return;const tr=st.queue.find(q=>q.k===b.dataset.k);if(tr){wantPlay=true;playTrack(st,tr)}};
 
 /* ---------- toast and sheets ---------- */
@@ -938,7 +944,7 @@ function varietyIdeas(st){
 }
 function stationSheet(){
  const st=curSt();if(!st)return '';
- const save=`<section><h3>Save as a playlist</h3><p class="sub">${st.kind==='playlist'?'Keep this mix as a list you can add to Apple Music.':'Turn the next 25 songs into a playlist for Apple Music.'}</p><button class="btn solid" data-o="save">${st.saved?'Save a new playlist':'Save as a playlist'}</button></section>`;
+ const save=`<section><h3>Save as a playlist</h3><p class="sub">${st.kind==='playlist'?`Keep this mix as a list you can add to ${appName()}.`:`Turn the next 25 songs into a playlist for ${appName()}.`}</p><button class="btn solid" data-o="save">${st.saved?'Save a new playlist':'Save as a playlist'}</button></section>`;
  if(st.kind==='playlist')return `<section><h3>Fresh finds</h3><p class="sub">A new mix every Friday, built from the artists you’ve thumbed up and artists like them.</p></section>${save}`;
  const likes=Object.values(DB.liked).map(l=>l.r&&sndOf({r:l.r})).filter(s=>s&&s.bpm);
  const yours=likes.length>=2?(()=>{const b=Math.round(likes.reduce((x,y)=>x+y.bpm,0)/likes.length/5)*5,e=likes.reduce((x,y)=>x+y.en,0)/likes.length;return `Around ${b} BPM, ${e<4?'low':e<7?'medium':'high'} energy`})():'Not enough thumbs yet';
@@ -1026,6 +1032,7 @@ $('sheetBody').addEventListener('change',e=>{
  const st=curSt();if(!st)return;
  if(e.target.id==='energy'){st.energy=+e.target.value;requeue(st);renderPlaying();toast(`${ENERGY[st.energy-1]} energy. Up next has changed to match.`);return}
  if(e.target.name==='cc'){DB.cc=e.target.value;save();return}
+ if(e.target.name==='app'){DB.app=e.target.value;save();renderApp();toast('Songs will open in '+appName()+'.');return}
  if(e.target.name!=='mode')return;
  st.mode=e.target.value;requeue(st);renderPlaying();simExpand(st);
  toast(`${MODES[st.mode][0]} mode: ${MODES[st.mode][1].toLowerCase()}. Up next has changed.`);
@@ -1049,10 +1056,10 @@ function savePlaylist(st){
 }
 const amLink=t=>t.url||'https://music.apple.com/search?term='+encodeURIComponent(t.a+' '+t.t);
 function playlistSheet(p){
- return `<section><p class="sub">${p.tracks.length} songs, saved ${esc(new Date(p.ts).toLocaleDateString([],{month:'long',day:'numeric'}))}. Apple only lets apps with a paid developer account add playlists to your library, so CyPhonic gives you the list instead.</p>
+ return `<section><p class="sub">${p.tracks.length} songs, saved ${esc(new Date(p.ts).toLocaleDateString([],{month:'long',day:'numeric'}))}. ${appKey()==='apple'?'Apple only lets apps with a paid developer account add playlists to your library':appName()+' only lets apps with a registered developer account add playlists to your library'}, so CyPhonic gives you the list instead.</p>
  <div class="btns"><button class="btn solid" data-o="plshare" data-id="${p.id}">Share the list</button><button class="btn" data-o="plcsv" data-id="${p.id}">Save as a file</button></div>
- <p class="fine" style="margin-top:10px">Tap a song to open it in Apple Music and add it. The file (CSV) works with free playlist import tools.</p></section>
- <section><ol class="pl">${p.tracks.map(t=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0" data-am="${esc(amLink(t))}"><span><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span></button></li>`).join('')}</ol></section>
+ <p class="fine" style="margin-top:10px">Tap a song to open it in ${appName()} and add it. The file (CSV) works with free playlist import tools.</p></section>
+ <section><ol class="pl">${p.tracks.map(t=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0" data-am="${esc(songLink(t))}"><span><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span></button></li>`).join('')}</ol></section>
  <section><button class="btn" data-o="pldel" data-id="${p.id}">Remove this playlist</button></section>`;
 }
 const csvCell=s=>'"'+String(s||'').replace(/"/g,'""')+'"';
@@ -1233,6 +1240,9 @@ function aboutSheet(){
  return `<section><h3>CyPhonic updates</h3><div class="kv"><span><small id="appv">${line}</small>${NU&&!NUBUSY?`<small>${v}</small>`:''}</span><button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button></div>
  ${av&&NU.notes?`<p class="fine" style="white-space:pre-line;margin-top:8px">${esc(NU.notes)}</p>`:''}</section>
  <section><h3>How it works</h3><p class="sub">CyPhonic is free and has no account. ListenBrainz suggests songs that fans of your station also play. AcousticBrainz adds tempo and energy where it has measured the song. Apple’s public song search supplies the 30-second previews and the link to the full song in Apple Music.</p>
+ <label class="sub" for="appSel" style="display:block;margin-bottom:4px">My music app</label>
+ <select id="appSel" name="app" style="height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${Object.keys(APPS).map(k=>`<option value="${k}" ${appKey()===k?'selected':''}>${APPS[k][0]}</option>`).join('')}</select>
+ <p class="fine" style="margin:6px 0 14px">Where “Open in…” and the songs in a saved playlist take you.</p>
  <label class="sub" for="ccSel" style="display:block;margin-bottom:4px">Apple Music country</label>
  <select id="ccSel" name="cc" style="height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${stores.map(([c,n])=>`<option value="${c}" ${cc()===c?'selected':''}>${n}</option>`).join('')}${stores.some(s=>s[0]===cc())?'':`<option value="${esc(cc())}" selected>${esc(cc())}</option>`}</select></section>
  <section><h3>Start over</h3><p class="sub">Clears your stations, thumbs, history and everything CyPhonic has learned on this phone.</p><button class="btn" data-o="forget">Clear everything</button></section>`;
@@ -1242,7 +1252,7 @@ const reAbout=()=>{if(sheetKind==='about')resheet(aboutSheet())};
 let forgetArm=0;
 function forgetAll(){
  if(nowMs()-forgetArm>6000){forgetArm=nowMs();toast('Tap Clear everything once more to confirm.');return}
- au.pause();wantPlay=false;DB=fresh0();for(const k in RT)delete RT[k];CACHE.drop();saveNow();closeSheet();location.hash='start';route();toast('Everything is cleared.');
+ au.pause();wantPlay=false;DB=fresh0();for(const k in RT)delete RT[k];renderApp();CACHE.drop();saveNow();closeSheet();location.hash='start';route();toast('Everything is cleared.');
 }
 async function updateCheck(manual){
  const n=N();
@@ -1301,11 +1311,12 @@ addEventListener('hashchange',route);
  const st=curSt();
  if(st&&st.now){st.queue=st.queue||[];if(st.kind!=='playlist')st.seeds.forEach((s,i)=>loadSeed(st,s,i?'variety':''))}
  else if(st&&!st.now)DB.cur=null;
+ renderApp();
  route();
  if(st&&st.now&&st.now.it){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
 })();
-window.__cy={get DB(){return DB},RT,au,BEAT,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={get DB(){return DB},RT,au,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>
