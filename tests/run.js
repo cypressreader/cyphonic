@@ -145,7 +145,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.au.paused), 'the preview pauses when the song opens elsewhere');
     /* playlists follow the setting */
     await page.click('#stBtn'); await page.locator('[data-o="save"]').click(); await page.waitForSelector('.pl li');
-    ok(/open it in Spotify and add it/.test(await text(page, '#sheetBody')) && !/Apple/.test(await S(page, () => document.querySelector('#sheetBody section').textContent)), 'the playlist sheet talks about Spotify');
+    ok(/open it in Spotify/.test(await text(page, '#sheetBody')) && !/Apple/.test(await S(page, () => document.querySelector('#sheetBody section').textContent)), 'the playlist sheet talks about Spotify');
     const links = await S(page, () => [...document.querySelectorAll('.pl [data-am]')].map(b => b.dataset.am));
     ok(links.length === 25 && links.every(l => /^https:\/\/open\.spotify\.com\/search\/[^?#]+$/.test(l)), 'all 25 playlist songs link to Spotify');
     await page.click('#sheetClose');
@@ -180,7 +180,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('[data-o="savelikes"]').isDisabled(), 'no thumbs up yet: the thumbs-up button is switched off');
     ok(/none on this station yet/.test(await text(page, '#saveLikedSub')), 'and it says why');
     eq((await page.locator('[data-o="save"]').innerText()).trim(), 'Save the next 25 songs', 'the other button says what it saves');
-    ok(/You haven’t heard most of them yet/.test(await text(page, '#sheetBody')), 'and explains these are songs still to come');
+    ok(/most of it new to you/.test(await text(page, '#sheetBody')), 'and explains these are songs still to come');
     await page.click('#sheetClose');
     /* thumbs up three songs, thumbs down one, skip one */
     const liked = [];
@@ -259,12 +259,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* save all */
     await page.locator('[data-o="saveall"]').click(); await page.waitForSelector('.pl li');
     eq(await page.locator('.pl li').count(), 3, 'Save all makes one playlist with every liked song');
-    ok(/Saved all 3 liked songs as a playlist/.test(await toastText(page)), 'a message confirms it');
+    ok(/Liked songs is now a playlist with 3 songs/.test(await toastText(page)), 'a message confirms it and says it updates itself');
     const dl = page.waitForEvent('download'); await page.locator('[data-o="plcsv"]').click(); const d = await dl;
     const csv = fs.readFileSync(await d.path(), 'utf8').trim().split('\r\n');
     ok(/Liked-songs\.csv/.test(d.suggestedFilename()) && csv.length === 4 && csv.slice(1).every(l => /music\.apple\.com\/.+\?i=\d+/.test(l)), 'the file has all three with their Apple Music links: ' + d.suggestedFilename());
     await page.click('#sheetClose');
-    ok(/Liked songs\s+3 songs you gave a thumbs up/.test(await text(page, '#playlists')), 'it shows under Saved playlists');
+    ok(/Liked songs\s+3 songs · keeps itself up to date/.test(await text(page, '#playlists')), 'it shows under Saved playlists');
     /* still there after closing and reopening the app */
     await S(page, () => window.__cy.saveNow()); await page.reload(); await page.waitForSelector('#likedAll .row');
     ok(/3 songs from every station/.test(await text(page, '#likedAll')), 'liked songs are remembered');
@@ -418,6 +418,139 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await S(page, () => window.__cy.DB.stations.filter(s => s.sk === 'liked').length), 1, 'one Liked songs radio is kept');
     await page.goto(home + '#stations'); await page.locator('[data-likedradio]').click(); await page.waitForSelector('#v-playing.on');
     eq(await S(page, () => window.__cy.DB.stations.filter(s => s.sk === 'liked').length), 1, 'opening it again reuses the same station');
+    await ctx.close();
+  };
+  tests['your own playlists: add a song, edit, history, sizes, add them one by one'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 90 } });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.waitForSelector('#v-start.on');
+    const home = page.url().split('#')[0];
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const pls = () => S(page, () => window.__cy.DB.playlists.map(p => ({ name: p.name, auto: !!p.auto, kind: p.kind, t: window.__cy.plTracks(p).map(x => x.t), done: Object.keys(p.done || {}).length })));
+    /* add the song that is playing to a new playlist */
+    const s1 = await title(page);
+    await page.click('#opts'); await page.locator('[data-o=addpl]').click(); await page.waitForSelector('#npIn');
+    ok(new RegExp('Add ' + s1 + ' by').test((await text(page, '#sheetBody')).replace(/\s+/g, ' ')), 'the sheet names the song being added');
+    ok(/Name your first playlist/.test(await text(page, '#sheetBody')), 'with no playlists yet it asks for a name');
+    await page.locator('[data-o=addnew]').click(); ok(/Type a name/.test(await toastText(page)), 'an empty name is asked for again');
+    await page.fill('#npIn', 'Road trip'); await page.locator('[data-o=addnew]').click();
+    ok(new RegExp('Added ' + s1 + ' to Road trip').test(await toastText(page)), 'a message confirms the song was added');
+    eq(JSON.stringify((await pls())[0].t), JSON.stringify([s1]), 'the new playlist holds that song');
+    /* a second song into the same playlist */
+    await page.click('#next'); await waitTitleChange(page, s1, 8000); const s2 = await title(page);
+    await page.click('#opts'); await page.locator('[data-o=addpl]').click(); await page.waitForSelector('#addList [data-o=addto]');
+    const tap = await page.locator('#addList [data-o=addto]').boundingBox(); ok(tap.height >= 48, 'playlist rows are big enough to tap');
+    await page.locator('#addList [data-o=addto]').click();
+    eq(JSON.stringify((await pls())[0].t), JSON.stringify([s1, s2]), 'the second song joins it');
+    await page.click('#opts'); await page.locator('[data-o=addpl]').click(); await page.locator('#addList [data-o=addto]').click();
+    ok(/already in Road trip/.test(await toastText(page)), 'the same song is not added twice');
+    await page.click('#next'); await waitTitleChange(page, s2, 8000); const s3 = await title(page);
+    /* edit: rename, reorder, remove with undo */
+    await page.goto(home + '#stations'); await page.locator('#playlists .row', { hasText: 'Road trip' }).click(); await page.waitForSelector('#plName');
+    await page.fill('#plName', 'Drive'); await page.locator('[data-o=plrename]').click();
+    eq(await text(page, '#sheetTitle'), 'Drive', 'Rename changes the playlist’s name');
+    await page.locator('[data-o=pledit]').click(); await page.waitForSelector('[data-o=plup]');
+    const mb = await page.locator('[data-o=pldown]').first().boundingBox(); ok(mb.width >= 44 && mb.height >= 44, 'the move and remove buttons are big enough to tap');
+    await noOverflow(page, 'playlist editing'); await shot(page, 'playlist-edit');
+    await page.locator('[data-o=pldown]').first().click();
+    eq(JSON.stringify((await pls())[0].t), JSON.stringify([s2, s1]), 'the arrows change the order');
+    await page.locator('[data-o=plrm]').first().click();
+    eq(JSON.stringify((await pls())[0].t), JSON.stringify([s1]), 'Remove takes a song out');
+    await page.click('#toastBtn'); eq(JSON.stringify((await pls())[0].t), JSON.stringify([s2, s1]), 'and Undo puts it back where it was');
+    await page.locator('[data-o=pledit]').click();
+    /* copy for import tools */
+    await page.locator('[data-o=plplain]').click();
+    const plain = await S(page, () => window.__lastExport.data);
+    ok(/^.+ - .+\n.+ - .+\n$/.test(plain) && plain.split('\n')[0].endsWith(' - ' + s2), 'Copy for import tools gives Artist - Title lines: ' + JSON.stringify(plain));
+    eq(await S(page, () => navigator.clipboard.readText()), plain, 'and they are on the clipboard');
+    /* add-along */
+    await page.locator('[data-o=along]').click(); await page.waitForSelector('#alHead');
+    eq(await text(page, '#alHead'), 'Song 1 of 2', 'add-along starts at the first song');
+    eq(await text(page, '#alTitle'), s2, 'and shows it');
+    const pop = ctx.waitForEvent('page'); await page.locator('[data-o=algo]').click(); const np = await pop; const u = np.url(); await np.close();
+    ok(/^https:\/\/music\.apple\.com\//.test(u), 'Open takes the song to the music app: ' + u);
+    await page.waitForFunction(() => document.getElementById('alHead').textContent === 'Song 2 of 2');
+    eq(await text(page, '#alTitle'), s1, 'coming back, it has moved on to the next song');
+    ok(/✓/.test(await page.locator('#alList li').first().innerText()), 'the opened song is ticked');
+    await S(page, () => window.__cy.saveNow()); await page.reload(); await page.goto(home + '#stations'); await page.locator('#playlists .row', { hasText: 'Drive' }).click(); await page.waitForSelector('[data-o=along]');
+    ok(/Keep adding to Apple Music \(1 left\)/.test(await text(page, '[data-o=along]')), 'after closing the app it remembers where you were');
+    await page.locator('[data-o=along]').click(); await page.locator('[data-o=alskip]').click();
+    eq(await text(page, '#alHead'), 'All 2 done', 'at the end it says every song is done');
+    await page.locator('[data-o=alreset]').click(); eq(await text(page, '#alHead'), 'Song 1 of 2', 'Start over clears the ticks');
+    await page.click('#sheetClose');
+    /* history */
+    await page.locator('#history [data-hall]').click(); await page.waitForSelector('#histList li');
+    ok(await page.locator('#histList li').count() >= 3, 'Listening history lists what was played');
+    ok((await page.locator('#histList li').first().innerText()).includes(s3), 'newest first');
+    await noOverflow(page, 'history'); await shot(page, 'history');
+    await page.locator('#histList [data-o=hadd]').first().click(); await page.waitForSelector('#addList [data-o=addto]'); await page.locator('#addList [data-o=addto]').click();
+    eq(JSON.stringify((await pls())[0].t), JSON.stringify([s2, s1, s3]), 'a song from history can be added to a playlist');
+    /* sizes: heard, and the next 10 */
+    await page.goto(home + '#playing'); await page.click('#stBtn'); await page.waitForSelector('[data-n="10"]'); await page.locator('[data-n="10"]').click();
+    eq((await page.locator('[data-o=save]').innerText()).trim(), 'Save the next 10 songs', 'choosing 10 changes what the button saves');
+    await page.locator('[data-o=save]').click(); await page.waitForSelector('#plList li');
+    eq((await pls())[0].t.length, 10, 'the next-songs playlist has 10 songs');
+    await page.click('#sheetClose'); await page.click('#stBtn'); await page.locator('[data-o=saveheard]').click(); await page.waitForSelector('#plList li');
+    const heard = (await pls())[0];
+    eq(heard.name + '|' + heard.kind, 'Dreams radio: heard|heard', 'Save songs I’ve heard makes its own playlist');
+    eq(JSON.stringify(heard.t), JSON.stringify([s3, s2, s1]), 'with exactly the songs this station played, newest first');
+    await page.click('#sheetClose');
+    /* the Liked songs playlist keeps itself current */
+    await page.click('#up'); await page.goto(home + '#stations'); await page.locator('#likedAll .row').first().click(); await page.locator('[data-o=saveall]').click(); await page.waitForSelector('#plList li');
+    eq((await pls()).find(p => p.auto).t.length, 1, 'the Liked songs playlist starts with the one liked song');
+    await page.click('#sheetClose'); await page.goto(home + '#playing'); const t3 = await title(page); await page.click('#next'); await waitTitleChange(page, t3, 8000); await page.click('#up');
+    eq((await pls()).find(p => p.auto).t.length, 2, 'a new thumbs up joins it by itself');
+    await page.goto(home + '#stations'); await page.locator('#playlists .row', { hasText: 'Liked songs' }).click(); await page.waitForSelector('#plList li');
+    eq(await page.locator('#plName').count(), 0, 'it has no manual editing, since it edits itself');
+    await ctx.close();
+  };
+  tests['Up next editing, swiping the album art, back up and restore'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 90 } });
+    await page.waitForSelector('#v-start.on');
+    const home = page.url().split('#')[0];
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    /* take a song out of Up next */
+    const q0 = await queue(page);
+    const xb = await S(page, () => { const r = document.querySelector('#upnext [data-unq]').getBoundingClientRect(); return { width: r.width, height: r.height }; }); ok(xb.width >= 44 && xb.height >= 44, 'the cross in Up next is big enough to tap');
+    await page.locator('#upnext [data-unq]').first().click();
+    ok(new RegExp(q0[0].t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' is out of Up next').test(await toastText(page)), 'a message confirms the song was taken out');
+    const q1 = await queue(page);
+    ok(q1.every(x => x.k !== q0[0].k) && q1.length === 6 && q1[0].k === q0[1].k, 'it is gone, the next song moved up and the list refilled');
+    await page.click('#toastBtn');
+    eq((await queue(page))[0].k, q0[0].k, 'Undo puts it back first in line');
+    await noOverflow(page, 'Up next with crosses'); await shot(page, 'upnext-edit');
+    /* swipe the album art */
+    const swipe = (dx) => S(page, dx => { const el = document.getElementById('art'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const T = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+      el.dispatchEvent(new TouchEvent('touchstart', { touches: [T(x, y)], changedTouches: [T(x, y)], bubbles: true }));
+      el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [T(x + dx, y + 4)], bubbles: true })); }, dx);
+    const a = await title(page);
+    await swipe(-120); await waitTitleChange(page, a, 8000); const b = await title(page);
+    ok(b !== a, 'a swipe left goes to the next song');
+    await swipe(120); await waitTitleChange(page, b, 8000);
+    eq(await title(page), a, 'a swipe right goes back to the one before');
+    await swipe(20); await sleep(300); eq(await title(page), a, 'a small nudge does nothing');
+    /* back up, clear, restore */
+    await page.click('#up');
+    const before = await S(page, () => { const d = window.__cy.DB; return JSON.stringify([d.stations.map(s => s.name), Object.keys(d.liked), d.playlists.length]); });
+    await page.click('#gear'); await page.waitForSelector('[data-o=backup]');
+    const dl = page.waitForEvent('download'); await page.locator('[data-o=backup]').click(); const d = await dl;
+    ok(/^cyphonic-backup-\d{4}-\d\d-\d\d\.json$/.test(d.suggestedFilename()), 'the backup file is named with the date: ' + d.suggestedFilename());
+    const file = await d.path(), j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    ok(j.app === 'cyphonic' && j.db.stations.length === 1 && Object.keys(j.db.liked).length === 1, 'it holds the stations and thumbs');
+    await page.locator('[data-o=forget]').click(); await page.locator('[data-o=forget]').click();
+    eq(await S(page, () => window.__cy.DB.stations.length), 0, 'everything is cleared');
+    await page.click('#gear'); await page.waitForSelector('#restoreIn', { state: 'attached' });
+    await page.setInputFiles('#restoreIn', { name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
+    await page.waitForFunction(() => /isn’t a CyPhonic backup/.test(document.getElementById('toastMsg').textContent)); ok(true, 'a file that is not a backup is turned away');
+    await page.setInputFiles('#restoreIn', file);
+    await page.waitForFunction(() => /It replaces what is on this phone/.test(document.getElementById('toastMsg').textContent));
+    ok(/1 stations, 1 thumbs-up songs/.test(await toastText(page)), 'before restoring it says what the backup holds');
+    eq(await S(page, () => window.__cy.DB.stations.length), 0, 'and changes nothing until you say so');
+    await page.click('#toastAlt'); await page.waitForSelector('#v-stations.on');
+    eq(await S(page, () => { const d = window.__cy.DB; return JSON.stringify([d.stations.map(s => s.name), Object.keys(d.liked), d.playlists.length]); }), before, 'Restore brings the stations, thumbs and playlists back');
+    await page.locator('#stations .row').first().click(); await page.waitForSelector('#v-playing.on'); await waitQueue(page, 3);
+    ok(await S(page, () => !!window.__cy.curSt().now), 'and a restored station plays');
     await ctx.close();
   };
   tests['first run, search, start a song station, it plays'] = async () => {

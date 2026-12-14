@@ -1,3 +1,15 @@
+2.1
+- Add to a playlist: in a song's options. Put the song you're hearing into a playlist of your own, or start a new one.
+- Edit playlists: rename them, change the order of songs, remove songs.
+- Add them one by one: a playlist can walk you through adding each song in your music app, and remembers where you stopped.
+- Copy for import tools: copies a playlist as Artist - Title lines for free playlist movers such as TuneMyMusic or Soundiiz.
+- Choose 10, 25 or 50 songs when saving from a station, and whether it's songs you've heard there or what comes next.
+- Listening history: "See all your history" on the Stations screen shows your last 200 songs, each with Add to a playlist.
+- The Liked songs playlist now keeps itself up to date.
+- Up next: tap the cross to take a song out before it plays.
+- Swipe the album art left for the next song, right for the one before.
+- Back up and restore: in settings. Save everything to a file and load it on a new phone.
+
 2.0
 - Era: in Station settings, keep a station to one period, from the 60s to the last 2 years.
 - How far it roams: Stay close keeps to the station's own kind of music, Wander lets it go anywhere. New stations start on Balanced.
