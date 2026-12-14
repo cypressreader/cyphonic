@@ -112,11 +112,11 @@ img{display:block}
 .cov{position:relative;display:grid;overflow:hidden;background:var(--c,#16211b)}
 .cov.q{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
 .cov img,.cov svg{width:100%;height:100%;object-fit:cover;display:block}
-.pins{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 6px}
+.pins{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 22px}
 .ptile{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 10px 0 0;border-radius:12px;border:0;overflow:hidden;text-align:left;color:var(--ink);font-weight:600;font-size:15px;line-height:1.25;background:linear-gradient(100deg,var(--c,#16211b) -80%,var(--panel) 60%)}
 .ptile .cov{width:56px;height:56px;flex:none}
 .ptile span:last-child{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.ptile[aria-current=true]{outline:2px solid var(--ink);outline-offset:-2px}
+.ptile[aria-current=true]{box-shadow:inset 0 0 0 1.5px var(--mint)}
 .ghead{display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px}.ghead h2{margin:0}
 .ghead button{background:none;border:0;color:var(--mint);font-size:15px;font-weight:600;min-height:44px;padding:0 4px}
 .grow{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
@@ -227,6 +227,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
  .np{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}
  .side{padding-top:58px}
  .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .pins{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
  .hero h1{font-size:40px}
  .startgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:36px;align-items:start}
  .sheet{bottom:auto;top:50%;border-radius:18px;transform:translateY(-40%);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
@@ -766,7 +767,7 @@ function ytApi(){
 const au=(()=>{
  const L={},fire=n=>{for(const f of L[n]||[])try{f()}catch(e){}};
  /* ids: the YouTube videos to try, best first. fb: the preview to fall back to. want: play was asked for. */
- const Y={vol:1,p:null,box:null,ids:[],i:0,s:-1,self:false,want:false,end:false,err:null,fb:'',k:'',tick:0,stall:0,gen:0,cued:''};
+ const Y={vol:1,p:null,box:null,ids:[],i:0,s:-1,self:false,want:false,end:false,err:null,fb:'',k:'',tick:0,stall:0,gen:0,cued:'',to:-1,toAt:0};
  const me={yt:false,
   get preload(){return ap.preload},set preload(v){ap.preload=v},
   get src(){return me.yt?'https://www.youtube.com/watch?v='+Y.ids[Y.i]:ap.src},
@@ -779,20 +780,22 @@ const au=(()=>{
   get volume(){return Y.vol},set volume(v){Y.vol=v;try{ap.volume=v}catch(e){}if(me.yt&&Y.p&&Y.p.setVolume)try{Y.p.setVolume(Math.round(v*100))}catch(e){}},
   get readyState(){return me.yt?(Y.s===1||Y.s===2||Y.end?4:Y.s===3?2:0):ap.readyState},
   get duration(){if(!me.yt)return ap.duration;const d=Y.p&&Y.p.getDuration?Y.p.getDuration():0;return d>0?d:NaN},
-  get currentTime(){if(!me.yt)return ap.currentTime;return Y.p&&Y.p.getCurrentTime?Y.p.getCurrentTime()||0:0},
-  set currentTime(v){if(!me.yt){ap.currentTime=v;return}if(Y.p&&Y.p.seekTo)Y.p.seekTo(v,true)},
+  /* after a jump, YouTube still reports the old spot until it has the new one: the spot asked for is shown until then */
+  get currentTime(){if(!me.yt)return ap.currentTime;const c=Y.p&&Y.p.getCurrentTime?Y.p.getCurrentTime()||0:0;
+   if(Y.to>=0){if((c>=Y.to-1&&c<Y.to+4)||Date.now()-Y.toAt>10000)Y.to=-1;else return Y.to}return c},
+  set currentTime(v){if(!me.yt){ap.currentTime=v;return}if(Y.p&&Y.p.seekTo){Y.to=v;Y.toAt=Date.now();Y.p.seekTo(v,true)}},
   addEventListener(n,f){(L[n]=L[n]||[]).push(f)},
   dispatchEvent(e){if(!me.yt)return ap.dispatchEvent(e);fire(e.type);return true},
   play(){if(!me.yt)return ap.play();Y.want=true;Y.end=false;Y.err=null;if(Y.p&&Y.p.playVideo){if(Y.cued!==Y.ids[Y.i])ytCue(true);else Y.p.playVideo()}armStall();fire('play');return Promise.resolve()},
   pause(){if(!me.yt)return ap.pause();if(!Y.want)return;Y.want=false;clearTimeout(Y.stall);if(Y.p&&Y.p.pauseVideo)try{if(Y.s===1)Y.self=true;Y.p.pauseVideo()}catch(e){}fire('pause')},
   /* plays a song from YouTube: the videos to try, best first, and the preview to use if none of them plays */
   useYt(ids,fb,k){ap.pause();ap.removeAttribute('src');try{ap.load()}catch(e){}
-   me.yt=true;Y.ids=ids.slice();Y.i=0;Y.fb=fb||'';Y.k=k||'';Y.end=false;Y.err=null;Y.s=-1;Y.cued='';Y.gen++;
+   me.yt=true;Y.to=-1;Y.ids=ids.slice();Y.i=0;Y.fb=fb||'';Y.k=k||'';Y.end=false;Y.err=null;Y.s=-1;Y.cued='';Y.gen++;
    ytCue(false)},
   onYtFail:null
  };
  for(const n of ['play','pause','ended','error','timeupdate','waiting','playing'])ap.addEventListener(n,()=>{if(!me.yt)fire(n)});
- function ytOff(){if(!me.yt)return;me.yt=false;Y.want=false;Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;Y.cued='';if(Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
+ function ytOff(){if(!me.yt)return;me.yt=false;Y.to=-1;Y.want=false;Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;Y.cued='';if(Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
  /* a video that never starts (it is blocked here, or the network is gone) counts as one that won't play */
  function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen;Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&Y.s!==1&&Y.s!==2)nextVideo()},TEST.ytStall||25000)}
  function ytCue(play){
@@ -1002,7 +1005,7 @@ async function beatLoad(url,k,pre){
  }catch(e){}
 }
 /* The progress bar: a plain bar in the album art's own colors, picked from the cover the way the background is made from it */
-const EQ={cv:$('eq'),px:0,ph:0};
+const EQ={cv:$('eq'),px:0,ph:0,drag:null};
 const TINT={k:'',c:['#4DE6A6','#00E5D0']};
 function artTint(src){
  if(TINT.k===src)return;TINT.k=src;TINT.c=['#4DE6A6','#00E5D0'];if(!src)return;
@@ -1022,7 +1025,7 @@ function eqDraw(){
  if(hid())return false;const cv=EQ.cv,w=cv.clientWidth,hc=cv.clientHeight;if(!w||!hc)return false;
  const dpr=Math.min(3,window.devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(hc*dpr);if(EQ.px!==pw||EQ.ph!==ph){cv.width=EQ.px=pw;cv.height=EQ.ph=ph}
  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,hc);
- const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,t=au.currentTime||0,p=d?clamp(t/d,0,1):0;
+ const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,t=EQ.drag??(au.currentTime||0),p=d?clamp(t/d,0,1):0;
  const xw=w*p,y=hc/2,bar=(x0,ww,f)=>{c.fillStyle=f;c.beginPath();if(c.roundRect)c.roundRect(x0,y-3,ww,6,3);else c.rect(x0,y-3,ww,6);c.fill()};
  bar(0,w,'rgba(255,255,255,.18)');if(d&&xw>0){const gr=c.createLinearGradient(0,0,Math.max(xw,8),0);gr.addColorStop(0,TINT.c[1]);gr.addColorStop(1,TINT.c[0]);bar(0,Math.max(6,xw),gr);
   c.fillStyle='#fff';c.beginPath();c.arc(clamp(xw,6,w-6),y,6,0,6.2832);c.fill()}
@@ -1030,9 +1033,11 @@ function eqDraw(){
  return !au.paused&&!calm();
 }
 {const cv=EQ.cv,seek=v=>{const d=au.duration&&isFinite(au.duration)?au.duration:0;if(!d)return;au.currentTime=clamp(v,0,d-.5);renderPreview();clearTimeout(EQ.kt);EQ.kt=setTimeout(()=>keepAlive(true),400)};
- const at=e=>{const r=cv.getBoundingClientRect();seek((e.clientX-r.left)/r.width*(au.duration||0))};
+ /* while a finger drags, only the dot moves; the song jumps once, where the finger lets go (each jump makes YouTube fetch that spot afresh) */
+ const at=e=>{const r=cv.getBoundingClientRect(),d=au.duration&&isFinite(au.duration)?au.duration:0;if(!d)return;EQ.drag=clamp((e.clientX-r.left)/r.width*d,0,d-.5);renderPreview()};
+ const end=go=>{cv.onpointermove=null;const v=EQ.drag;EQ.drag=null;if(go&&v!=null)seek(v);else renderPreview()};
  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);at(e);cv.onpointermove=at});
- cv.addEventListener('pointerup',()=>{cv.onpointermove=null});cv.addEventListener('pointercancel',()=>{cv.onpointermove=null});
+ cv.addEventListener('pointerup',()=>end(true));cv.addEventListener('pointercancel',()=>end(false));
  cv.addEventListener('keydown',e=>{const k=e.key,t=au.currentTime||0;const v=k==='ArrowRight'||k==='ArrowUp'?t+10:k==='ArrowLeft'||k==='ArrowDown'?t-10:k==='Home'?0:k==='End'?(au.duration||0)-1:null;if(v!==null){e.preventDefault();seek(v)}})}
 /* one frame loop for the progress bar: runs while the song plays on screen, and stops by itself */
 function beatTick(){BEAT.raf=0;if(eqDraw())BEAT.raf=requestAnimationFrame(beatTick)}
@@ -1119,7 +1124,7 @@ const icoBusy='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" strok
 let ppState='';
 function renderPreview(){
  lyrTick();lsTick();
- const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,p=au.currentTime||0;
+ const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,p=EQ.drag??(au.currentTime||0);
  const lb=au.yt?'Full song':'30-second preview';if($('plabel').textContent!==lb)$('plabel').textContent=lb;
  if(!BEAT.raf)eqDraw();$('ptime').textContent=fmt(p);
  const busy=wantPlay&&(loadingNow||(!au.paused&&au.readyState<3&&!au.ended));

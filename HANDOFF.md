@@ -14,6 +14,12 @@
 - The wake-up alarm: screen lights, plays over the lock screen, quiet start; set again after a phone restart.
 - Samsung notification layout; the iPhone web version of the new features (no fades/volume/alarm there by design).
 
+## Unreleased on `claude/next` (14 Dec)
+- Seeking: dragging the progress bar jumps once on release (was a YouTube seek per finger move); the shown time holds the
+  target until YouTube catches up. Test: "dragging the progress bar jumps once".
+- Pinned tiles: wider on big screens (min 230px), current one marked with a thin mint ring, more room below.
+- Offered David (no answer yet): a "New playlist" button; iPhone screen-off playback only possible with previews.
+
 ## Next
 1. Whatever David reports from trying 3.4 on the Fold.
 2. Not planned (said no): offline listening, Android Auto, accounts.

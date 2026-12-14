@@ -1151,7 +1151,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    me.loadVideoById=v=>load(v,true);me.cueVideoById=v=>load(v,false);
    me.playVideo=()=>{if(L.blocked.has(id)||L.blocked.has('*'))return;if(s!==1){t0=Date.now();set(1)}};
    me.pauseVideo=()=>{if(s===1){base+=(Date.now()-t0)/1000;set(2)}};
-   me.stopVideo=()=>{base=0;set(5)};me.seekTo=v=>{base=v;t0=Date.now()};
+   me.stopVideo=()=>{base=0;set(5)};me.seekTo=v=>{base=v;t0=Date.now();(L.seeks=L.seeks||[]).push(v)};
    me.getCurrentTime=()=>s===1?base+(Date.now()-t0)/1000:base;me.getDuration=()=>s===-1||s===5&&!base?0:241;
    L.end=()=>{base=241;set(0)};L.systemPause=()=>me.pauseVideo();
    setTimeout(()=>o.events.onReady&&o.events.onReady({target:me}),20)}};window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()})();`;
@@ -1252,6 +1252,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForSelector('[data-stlink]'); ok(/Our road songs/.test(await text(page, '#results')), 'a pasted link shows the station to play');
     await page.goto(page.url().split('#')[0] + '#st=bm90IGEgc3RhdGlvbg'); await sleep(300);
     ok(/didn’t come through/.test(await toastText(page)), 'a broken link says so');
+    await ctx.close();
+  };
+  /* the Fold report: dragging along the bar asked YouTube for a new spot at every finger move, so finding the spot took seconds */
+  tests['dragging the progress bar jumps once, where the finger lets go'] = async () => {
+    let r = await ytOpen(); let { ctx, page } = r;
+    await page.evaluate(() => { window.__v = (id, title, len, ch) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: [] } }); });
+    await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q === x.a + ' ' + x.t) || { t: q, a: q }; return mk(tr.t, tr.a); }; }, ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05 && window.__cy.au.duration > 0, null, { timeout: 8000 });
+    const b = await page.locator('#eq').boundingBox(), y = b.y + b.height / 2;
+    await page.mouse.move(b.x + b.width * .2, y); await page.mouse.down();
+    for (let i = 3; i <= 8; i++) await page.mouse.move(b.x + b.width * i / 10, y, { steps: 2 });
+    eq(await S(page, () => (window.__yt.seeks || []).length), 0, 'no jump while the finger is still down');
+    ok(/^3:1/.test(await text(page, '#ptime')), 'but the time shows where the finger is: ' + await text(page, '#ptime'));
+    await page.mouse.up(); await sleep(200);
+    const sk = await S(page, () => window.__yt.seeks || []);
+    eq(sk.length, 1, 'one jump on letting go: ' + JSON.stringify(sk));
+    ok(Math.abs(sk[0] - 241 * .8) < 4, 'to where the finger let go: ' + sk[0]);
+    ok(Math.abs(await S(page, () => window.__cy.au.currentTime) - sk[0]) < 3, 'and the song is there');
     await ctx.close();
   };
   tests['lyrics'] = async () => {
