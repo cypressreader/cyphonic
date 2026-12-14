@@ -1,3 +1,7 @@
+1.6
+- The real CyPhonic logo, exactly as designed, on the app icon, beside the name, on Now Playing and in the notification.
+- It still moves with the music: it swells on the beat, glows with the bass, sways, and a ripple runs through its lines.
+
 1.5
 - Liked songs: every song you've given a thumbs up, from every station, in one list on the Stations screen. Save them all as one playlist, or remove a thumbs up.
 - A larger ribbon on the corner of the album art moves with the music.

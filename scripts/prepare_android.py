@@ -76,7 +76,11 @@ if not os.path.isfile(os.path.join(PKG_DIR, 'MainActivity.java')):
     die('MainActivity.java was not where Capacitor normally puts it (%s). Is the app id still com.cyphonic.app?' % PKG_DIR)
 for name in ('MainActivity.java', 'CyPhonicPlugin.java', 'PlayService.java'):
     copy(os.path.join(NATIVE, name), os.path.join(PKG_DIR, name))
-copy(os.path.join(NATIVE, 'ic_stat_cyphonic.xml'), os.path.join(RES, 'drawable', 'ic_stat_cyphonic.xml'))
+stat = sorted(glob.glob(os.path.join(ROOT, 'icons', 'stat', 'drawable-*dpi', 'ic_stat_cyphonic.png')))
+if len(stat) != 5:
+    die('Expected 5 notification icons in icons/stat, found %d. Run `npm run icons`.' % len(stat))
+for f in stat:
+    copy(f, os.path.join(RES, os.path.basename(os.path.dirname(f)), 'ic_stat_cyphonic.png'))
 say('Android code copied')
 
 # --- 2. permissions and the play service ---------------------------------------------------

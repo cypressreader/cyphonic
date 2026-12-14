@@ -24,7 +24,7 @@ img{display:block}
 .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:21px;letter-spacing:-.01em}
 .brand small{display:block;font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--soft);margin-top:1px}
 .brand span{line-height:1.05}
-#mark{overflow:visible;transform-origin:50% 50%;will-change:transform;flex:none}
+#mark{transform-origin:50% 50%;will-change:transform,filter;flex:none;display:block}
 .top .gear{margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgb(0 0 0/.2);display:grid;place-items:center;color:var(--soft)}
 .view{display:none;max-width:1100px;margin:0 auto;padding:8px 20px 24px}
 .view.on{display:block}
@@ -42,7 +42,7 @@ img{display:block}
 .stbtn .mode{font-size:14px}
 .artwrap{position:relative;width:min(100%,320px);margin:0 auto}
 .badge{position:absolute;right:-10px;bottom:-14px;width:92px;height:92px;border-radius:50%;background:rgb(9 28 22/.86);border:1px solid var(--line);box-shadow:0 8px 22px rgb(0 0 0/.5);display:grid;place-items:center;pointer-events:none}
-.badge svg{width:66px;height:66px;overflow:visible;will-change:transform}
+.badge img{width:70px;height:70px;display:block;will-change:transform,filter}
 .art{width:100%;aspect-ratio:1;margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.45);background:#141a16}
 .art img,.art svg,.thumb img,.thumb svg{display:block;width:100%;height:100%;object-fit:cover}
 .info{text-align:center;margin-top:20px}
@@ -175,10 +175,14 @@ nav a[aria-current=page] svg{color:var(--mint)}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+ <filter id="rip1" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence id="rip1n" type="fractalNoise" baseFrequency=".03 .05" numOctaves="1" seed="4" result="n"/><feDisplacementMap id="rip1d" in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>
+ <filter id="rip2" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence id="rip2n" type="fractalNoise" baseFrequency=".016 .026" numOctaves="1" seed="4" result="n"/><feDisplacementMap id="rip2d" in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs></svg>
 <div class="app" id="app">
  <div class="backdrop" aria-hidden="true"><div class="blur" id="blur"></div></div>
  <header class="top">
-  <div class="brand"><svg id="mark" width="40" height="40" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="20" y1="5" x2="85" y2="95"><stop offset="0" stop-color="#00E5D0"/><stop offset=".5" stop-color="#4DE6A6"/><stop offset="1" stop-color="#00B86B"/></linearGradient></defs><g id="markG" fill="none" stroke="url(#lg)" stroke-width="1.7" stroke-linejoin="round"></g></svg><span>CyPhonic<small>SOUND &amp; DISCOVERY</small></span></div>
+  <div class="brand"><img id="mark" src="logo.png" width="42" height="42" alt=""><span>CyPhonic<small>SOUND &amp; DISCOVERY</small></span></div>
   <button class="gear" id="gear" aria-label="About and updates" aria-haspopup="dialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
  </header>
 
@@ -219,7 +223,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    <div>
     <button class="stbtn" id="stBtn" aria-haspopup="dialog"><span>Playing from</span><b><span id="stName"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b><span class="mode" id="stMode"></span></button>
     <div class="artwrap"><div class="art" id="art"></div>
-     <div class="badge" aria-hidden="true"><svg id="mark2" viewBox="0 0 100 100"><defs><linearGradient id="lg2" gradientUnits="userSpaceOnUse" x1="20" y1="5" x2="85" y2="95"><stop offset="0" stop-color="#00E5D0"/><stop offset=".5" stop-color="#4DE6A6"/><stop offset="1" stop-color="#00B86B"/></linearGradient></defs><g id="markG2" fill="none" stroke="url(#lg2)" stroke-width="1.15" stroke-linejoin="round"></g></svg></div>
+     <div class="badge" aria-hidden="true"><img id="mark2" src="logo.png" alt=""></div>
     </div>
     <div class="info"><h2 id="title"></h2><p id="artist"></p></div>
     <p class="why" id="why"></p>
@@ -292,7 +296,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview.
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='1.5';
+const APP_LABEL='1.6';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -656,41 +660,11 @@ au.addEventListener('waiting',renderPreview);au.addEventListener('playing',rende
 
 /* ---------- the logo moves with the music ----------
    The preview is read a second time, apart from playback, and measured: how loud the low, middle and high sounds are every 20 ms, and where the hits land.
-   While the song plays, the ribbon follows those numbers at the player's own clock, so it stays in step. If the preview can't be read, the logo keeps time from the song's tempo instead. */
-/*RIBBON*/
-/* The Resonance Ribbon: a band of fine lines that runs round a C and back again, crossing itself twice, so each open end of the C is a small loop.
-   o: {n: lines, w: band half-width, fan: extra spread, amp/ph: a ripple that runs along the band} -> path strings in a 100x100 box */
-const RIB_AX=[[95,20],[76,19],[58,21],[42,25],[26,35],[15,48],[14,60],[22,70],[38,76],[58,79],[78,81],[96,81]];
-let RIB_C=null;
-function ribCentre(M){
-  /* the C itself: a smooth line through RIB_AX, walked at an even pace */
-  const K=RIB_AX,n=K.length,fine=[];
-  for(let i=0;i<n-1;i++)for(let s=0;s<24;s++){const u=s/24,p0=K[Math.max(0,i-1)],p1=K[i],p2=K[i+1],p3=K[Math.min(n-1,i+2)],u2=u*u,u3=u2*u;
-    fine.push([0,1].map(a=>.5*(2*p1[a]+(-p0[a]+p2[a])*u+(2*p0[a]-5*p1[a]+4*p2[a]-p3[a])*u2+(-p0[a]+3*p1[a]-3*p2[a]+p3[a])*u3)))}
-  fine.push(K[n-1]);
-  const len=[0];for(let i=1;i<fine.length;i++)len.push(len[i-1]+Math.hypot(fine[i][0]-fine[i-1][0],fine[i][1]-fine[i-1][1]));
-  const T=len[len.length-1],at=u=>{const d=Math.min(T,Math.max(0,u*T));let i=1;while(i<len.length-1&&len[i]<d)i++;const f=(d-len[i-1])/((len[i]-len[i-1])||1),A=fine[i-1],B=fine[i],L=Math.hypot(B[0]-A[0],B[1]-A[1])||1;
-    return {x:A[0]+(B[0]-A[0])*f,y:A[1]+(B[1]-A[1])*f,nx:-(B[1]-A[1])/L,ny:(B[0]-A[0])/L}};
-  /* out along the C and back, swapping sides twice on the way */
-  const P=[];
-  for(let j=0;j<M;j++){const t=j/M*2*Math.PI,a=Math.cos(t),s=Math.sin(t),q=at((1-a)/2),a2=a*a,b=s*(a2-.27)*(20+72*a2)*(1-.45*a2*a2*a2);
-    P.push([q.x+q.nx*b,q.y+q.ny*b,t,s])}
-  return P.map((p,j)=>{const a=P[(j+M-1)%M],b=P[(j+1)%M],tx=b[0]-a[0],ty=b[1]-a[1],L=Math.hypot(tx,ty)||1;
-    return {x:p[0],y:p[1],nx:-ty/L,ny:tx/L,g:.3+.7*Math.pow(Math.abs(p[3]),.8),t:p[2]}});
-}
-function ribbon(o){
-  o=o||{};const n=o.n||9,M=160,w=(o.w===undefined?5.2:o.w)*(1+(o.fan||0)),amp=o.amp||0,ph=o.ph||0;
-  const C=RIB_C||(RIB_C=ribCentre(M)),out=[];
-  for(let i=0;i<n;i++){const off=n>1?i/(n-1)*2-1:0;let d='';
-    for(let j=0;j<M;j++){const c=C[j],k=off*w*c.g+(amp?amp*c.g*Math.sin(4*c.t+ph+off*1.3):0);
-      d+=(j?'L':'M')+(c.x+c.nx*k).toFixed(2)+' '+(c.y+c.ny*k).toFixed(2)}
-    out.push(d+'Z')}
-  return out;
-}
-/*END RIBBON*/
+   While the song plays, the logo follows those numbers at the player's own clock, so it stays in step. If the preview can't be read, the logo keeps time from the song's tempo instead. */
 const BEAT={url:'',d:null,cache:new Map(),raf:0,f:0,a:0,ph:0,p:0,src:''};
-/* two ribbons move: the small one beside the name, and the larger one on the corner of the album art */
-const MARKS=[['mark','markG',6],['mark2','markG2',9]].map(([e,g,n])=>{const G=$(g);G.innerHTML=ribbon({n}).map(d=>'<path d="'+d+'"/>').join('');const lines=[...G.children];return {el:$(e),n,lines,rest:lines.map(l=>l.getAttribute('d'))}});
+/* two logos move: the small one beside the name, and the larger one on the corner of the album art.
+   Each is the real logo picture: it swells on a hit, glows with the bass, sways a little, and a ripple runs through its lines with the higher sounds. */
+const MARKS=[['mark','rip1',.5],['mark2','rip2',1.7]].map(([e,f,k])=>({el:$(e),f,k,n:$(f+'n'),d:$(f+'d')}));
 const calm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 async function beatBytes(url){
  try{const r=await fetch(url);if(r.ok)return await r.arrayBuffer()}catch(e){}
@@ -736,14 +710,16 @@ function beatTick(){
   else{const st=curSt(),s=st&&sndOf(st.now),bpm=s&&s.bpm||112,ph=(t*bpm/60)%1;kick=Math.exp(-ph*6);lo=.3+.7*kick;mid=.5+.3*Math.sin(t*5.1);hi=.4+.3*Math.sin(t*8.3+1);BEAT.src='tempo'}
  }
  BEAT.p=on?Math.max(kick,BEAT.p*.86):BEAT.p*.8;
- /* bass spreads the band, the middle and high sounds send a ripple round it, and each hit makes the whole mark swell */
- const fan=on?lo*.5-.12:0,amp=on?1.2+mid*2.6+hi*2.2:0;
- BEAT.f+=(fan-BEAT.f)*(fan>BEAT.f?.55:.16);BEAT.a+=(amp-BEAT.a)*(amp>BEAT.a?.5:.14);
- BEAT.ph+=.09+.22*hi+.12*BEAT.p;
- if(!on&&BEAT.p<.01&&Math.abs(BEAT.f)<.01&&BEAT.a<.05){BEAT.p=BEAT.f=BEAT.a=0;MARKS.forEach(m=>{m.el.style.transform='';m.lines.forEach((l,i)=>l.setAttribute('d',m.rest[i]))});return}
- const sc='scale('+(1+.13*BEAT.p).toFixed(3)+')';
+ const glow=on?lo:0,rip=on?.25+mid*.9+hi*1.1:0;
+ BEAT.f+=(glow-BEAT.f)*(glow>BEAT.f?.55:.16);BEAT.a+=(rip-BEAT.a)*(rip>BEAT.a?.5:.14);
+ BEAT.ph+=.05+.1*hi+.08*BEAT.p;
+ if(!on&&BEAT.p<.01&&BEAT.f<.01&&BEAT.a<.02){BEAT.p=BEAT.f=BEAT.a=0;MARKS.forEach(m=>{m.el.style.transform='';m.el.style.filter='';m.d.setAttribute('scale','0')});return}
+ const sway=Math.sin(BEAT.ph)*(1.2+3.2*BEAT.a),sc=1+.13*BEAT.p;
  for(const m of MARKS){if(!m.el.getClientRects().length)continue;/* not on screen: nothing to draw */
-  const ds=ribbon({n:m.n,fan:BEAT.f,amp:BEAT.a,ph:BEAT.ph});for(let i=0;i<m.n;i++)m.lines[i].setAttribute('d',ds[i]);m.el.style.transform=sc}
+  m.el.style.transform='scale('+sc.toFixed(3)+') rotate('+sway.toFixed(2)+'deg)';
+  m.d.setAttribute('scale',(BEAT.a*1.5*m.k).toFixed(2));
+  m.n.setAttribute('seed',1+Math.floor(BEAT.ph*1.6)%40);
+  m.el.style.filter='url(#'+m.f+') drop-shadow(0 0 '+(1+BEAT.f*4*m.k).toFixed(1)+'px rgb(77 230 166/'+(.1+.32*BEAT.f).toFixed(2)+'))'}
  BEAT.raf=requestAnimationFrame(beatTick);
 }
 function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick)}
@@ -1397,7 +1373,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
 })();
-window.__cy={get DB(){return DB},RT,au,BEAT,ribbon,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={get DB(){return DB},RT,au,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>

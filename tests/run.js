@@ -56,8 +56,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   const tests = {};
   tests['the logo moves with the music'] = async () => {
-    const bars = page => S(page, () => [...document.querySelectorAll('#markG path')].map(b => b.getAttribute('d')));
-    const rest = page => S(page, () => { const r = window.__cy.ribbon({ n: 6 }); return [...document.querySelectorAll('#markG path')].every((b, i) => b.getAttribute('d') === r[i]); });
+    const bars = page => S(page, () => { const m = document.getElementById('mark'); return [m.style.transform + '|' + m.style.filter + '|' + document.getElementById('rip1d').getAttribute('scale')]; });
+    const rest = page => S(page, () => ['mark', 'mark2'].every(id => { const m = document.getElementById(id); return !m.style.transform && !m.style.filter; }) && document.getElementById('rip1d').getAttribute('scale') === '0');
     const start = async (o) => {
       const r = await open(o); const { page } = r;
       await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
@@ -67,16 +67,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     };
     /* 1: the preview's own sound drives it */
     let { ctx, page } = await start({ mock: { audioSeconds: 6 } });
-    eq((await bars(page)).length, 6, 'the ribbon logo is drawn with its 6 lines');
-    ok(/#00E5D0/i.test(await S(page, () => document.getElementById('lg').innerHTML)) && /#4DE6A6/i.test(await S(page, () => document.getElementById('lg').innerHTML)), 'the ribbon uses Acoustic Cyan and Electric Mint');
-    const fits = await S(page, () => { const r = document.getElementById('markG').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(); return r.width > 30 && r.top >= h.top - 1 && r.bottom <= h.bottom + 1 && r.left >= 0; }); ok(fits, 'the ribbon sits inside the top bar');
+    const lg = await S(page, async () => { const m = document.getElementById('mark'); await m.decode().catch(() => {}); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.drawImage(m, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let op = 0, cy = 0, corner = d[3]; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { op++; if (d[i + 1] > 150 && d[i + 2] > 120 && d[i] < 120) cy++; } return { nat: m.naturalWidth, op, cy, corner }; });
+    ok(lg.nat >= 256 && lg.op > 400 && lg.cy > lg.op * .5 && lg.corner === 0, 'the header shows the real logo picture: sharp, transparent around it, in its green and cyan: ' + JSON.stringify(lg));
+    const fits = await S(page, () => { const r = document.getElementById('mark').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(); return r.width >= 40 && r.top >= h.top - 1 && r.bottom <= h.bottom + 1 && r.left >= 0; }); ok(fits, 'the logo sits inside the top bar');
     await page.waitForFunction(() => window.__cy.BEAT.d && window.__cy.BEAT.src === 'sound', null, { timeout: 8000 }).catch(() => {});
     const d = await S(page, () => { const d = window.__cy.BEAT.d; if (!d) return null; let hits = 0; for (let i = 1; i < d.n; i++) if (d.fx[i] > .6 && d.fx[i - 1] <= .6) hits++; return { n: d.n, hop: d.hop, hits }; });
     ok(d && Math.abs(d.hop - .02) < .002 && d.n > 250, 'the preview was measured every 20 ms: ' + JSON.stringify(d));
     ok(d && d.hits >= 20 && d.hits <= 28, 'it found the 24 thumps in the 6-second test song: ' + (d && d.hits));
     const seen = new Set(); let maxScale = 1;
     for (let i = 0; i < 25; i++) { (await bars(page)).forEach(x => seen.add(x)); maxScale = Math.max(maxScale, await S(page, () => parseFloat((/scale\(([\d.]+)\)/.exec(document.getElementById('mark').style.transform) || [0, 1])[1]))); await sleep(40); }
-    ok(seen.size > 60, 'the ribbon keeps changing shape while the song plays (' + seen.size + ' different line shapes seen)');
+    ok(seen.size > 15, 'the logo keeps moving while the song plays (' + seen.size + ' different poses seen)');
+    ok([...seen].some(x => /rotate\(-?\d/.test(x) && /drop-shadow/.test(x) && /url\(.#rip1.\)/.test(x)) && [...seen].some(x => parseFloat(x.split('|')[2]) > .5), 'it sways, glows and ripples, not just grows');
     ok(maxScale > 1.08, 'the whole logo bumps on a hit (grew to ' + maxScale + ')');
     const box = await S(page, () => { const r = document.querySelector('.brand span').getBoundingClientRect(); return r.left; });
     await sleep(120);
@@ -95,7 +96,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(600);
     eq(await S(page, () => window.__cy.BEAT.src), 'tempo', 'silent preview: the logo falls back to the song\'s tempo');
     const s2 = new Set(); for (let i = 0; i < 10; i++) { (await bars(page)).forEach(x => s2.add(x)); await sleep(40); }
-    ok(s2.size > 8, 'and still moves');
+    ok(s2.size > 5, 'and still moves');
     await ctx.close();
     /* 3: someone who asked their phone for less motion gets a still logo */
     ({ ctx, page } = await open());
@@ -257,14 +258,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const { ctx, page } = await open({ viewport: vp, mock: { audioSeconds: 6 } });
       await page.waitForSelector('#v-start.on'); await startSong(page, 'dreams', 'Dreams');
       await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 8000 });
-      const g = await S(page, () => { const b = document.querySelector('.badge').getBoundingClientRect(), a = document.getElementById('art').getBoundingClientRect(), t = document.getElementById('title').getBoundingClientRect(), m = document.getElementById('markG2').getBoundingClientRect();
-        return { w: b.width, onArt: b.left > a.left && b.top > a.top && b.left < a.right && b.top < a.bottom, clearTitle: b.bottom <= t.top + 1, inside: m.left >= b.left - 2 && m.right <= b.right + 2 && m.top >= b.top - 2 && m.bottom <= b.bottom + 2, right: b.right, vw: innerWidth, lines: document.querySelectorAll('#markG2 path').length }; });
-      ok(g.w >= 80 && g.lines === 9, name + ': the big ribbon is there, ' + g.w + 'px wide with 9 lines');
+      const g = await S(page, () => { const b = document.querySelector('.badge').getBoundingClientRect(), a = document.getElementById('art').getBoundingClientRect(), t = document.getElementById('title').getBoundingClientRect(), m = document.getElementById('mark2').getBoundingClientRect();
+        return { w: b.width, onArt: b.left > a.left && b.top > a.top && b.left < a.right && b.top < a.bottom, clearTitle: b.bottom <= t.top + 1, inside: m.left >= b.left - 2 && m.right <= b.right + 2 && m.top >= b.top - 2 && m.bottom <= b.bottom + 2, right: b.right, vw: innerWidth, lines: document.getElementById('mark2').naturalWidth }; });
+      ok(g.w >= 80 && g.lines >= 256, name + ': the big logo is there in a ' + g.w + 'px circle');
       ok(g.onArt && g.right <= g.vw, name + ': it sits on the corner of the album art, on screen');
       ok(g.clearTitle, name + ': it does not cover the song title');
       const seen = new Set(); let out = false;
-      for (let i = 0; i < 12; i++) { (await S(page, () => [...document.querySelectorAll('#markG2 path')].map(b => b.getAttribute('d')))).forEach(x => seen.add(x)); out = out || !(await S(page, () => { const b = document.querySelector('.badge').getBoundingClientRect(), m = document.getElementById('markG2').getBoundingClientRect(); return m.left >= b.left - 3 && m.right <= b.right + 3 && m.top >= b.top - 3 && m.bottom <= b.bottom + 3; })); await sleep(40); }
-      ok(seen.size > 40, name + ': it moves with the song (' + seen.size + ' line shapes seen)');
+      for (let i = 0; i < 12; i++) { seen.add(await S(page, () => { const m = document.getElementById('mark2'); return m.style.transform + m.style.filter + document.getElementById('rip2d').getAttribute('scale'); })); out = out || !(await S(page, () => { const b = document.querySelector('.badge').getBoundingClientRect(), m = document.getElementById('mark2').getBoundingClientRect(); return m.left >= b.left - 4 && m.right <= b.right + 4 && m.top >= b.top - 4 && m.bottom <= b.bottom + 4; })); await sleep(40); }
+      ok(seen.size > 8, name + ': it moves with the song (' + seen.size + ' poses seen)');
       ok(!out, name + ': it stays inside its circle while moving');
       await noOverflow(page, name + ' with big ribbon'); await shot(page, name + '-big-ribbon');
       await ctx.close();
