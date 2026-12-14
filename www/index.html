@@ -976,7 +976,8 @@ function visAsk(){
 }
 for(const e of ['play','pause','playing','ended'])au.addEventListener(e,visSync);
 document.addEventListener('visibilitychange',visSync);
-au.addEventListener('playing',()=>{const n=N();if(au.yt&&n&&n.visStart&&DB.vis===undefined&&!DB.visAsked){DB.visAsked=true;save();
+/* asked on a full song, at most three times, and never over another message */
+au.addEventListener('playing',()=>{const n=N();if(au.yt&&n&&n.visStart&&DB.vis===undefined&&(DB.visAsks||0)<3&&!$('toast').classList.contains('show')){DB.visAsks=(DB.visAsks||0)+1;save();
  toast('Let the wave follow the music? Android will ask to “record audio”. Cyren only reads how loud the song is; nothing is recorded.',null,{label:'Allow',fn:visAsk})}});
 function eqShape(n,tr){
  const bd=!au.yt&&BEAT.d,heard=au.yt&&tr&&VIS.tk===tr.k&&VIS.tl,key=(tr&&tr.k)+'|'+n+'|'+!!bd+'|'+(heard?VIS.ver:0);if(EQ.key===key)return EQ.v;

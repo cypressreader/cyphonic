@@ -1216,8 +1216,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(await S(page, b => window.__cy.au.currentTime > b + 5, before), 'the arrow key moves through the song');
     }
     /* the wave follows the music: Cyren asks once, Android's visualizer sends levels, the bar keeps what it heard */
+    ok(await S(page, () => window.__cy.DB.visAsks >= 1 || document.getElementById('toast').classList.contains('show')), 'the first full song asks (unless another message was showing)');
+    await S(page, () => { const D = window.__cy.DB; D.visAsks = 0; document.getElementById('toast').classList.remove('show'); window.__cy.au.dispatchEvent(new Event('playing')); });
     await page.waitForFunction(() => /follow the music/.test(document.getElementById('toastMsg').textContent), null, { timeout: 4000 }).catch(() => {});
-    ok(/record audio/.test(await text(page, '#toastMsg')) && /Allow/.test(await text(page, '#toastAlt')), 'the first full song asks, once, whether the wave may follow the music, and says what Android will call it');
+    ok(/record audio/.test(await text(page, '#toastMsg')) && /Allow/.test(await text(page, '#toastAlt')), 'it asks whether the wave may follow the music, and says what Android will call it');
     await page.click('#toastAlt');
     await page.waitForFunction(() => window.__cy.VIS.on, null, { timeout: 3000 }).catch(() => {});
     const va = await S(page, () => ({ db: window.__cy.DB.vis, on: window.__cy.VIS.on, calls: window.__yt.vis.slice(), cb: typeof window.__visCb }));
