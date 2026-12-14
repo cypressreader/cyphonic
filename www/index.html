@@ -42,6 +42,7 @@ img{display:block}
 .stbtn b{color:var(--ink);font-size:17px;font-weight:600;display:flex;align-items:center;gap:6px;max-width:100%}
 .stbtn b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stbtn .mode{font-size:14px}
+.ytbox{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:0;pointer-events:none;z-index:-1;overflow:hidden}
 .art{width:min(100%,320px);aspect-ratio:1;margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.45);background:#141a16}
 .art img,.art svg,.thumb img,.thumb svg{display:block;width:100%;height:100%;object-fit:cover}
 .info{text-align:center;margin-top:20px}
@@ -295,9 +296,9 @@ nav a[aria-current=page] svg{color:var(--mint)}
 'use strict';
 /* ================= CyPhonic =================
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
-   Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview.
+   Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='2.2';
+const APP_LABEL='2.3';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -338,7 +339,7 @@ function saveNow(){clearTimeout(saveT);
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
 /* small caches of what the free services answered, so a station restarts fast and they are asked less */
-const CACHE={caps:{simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000},mem:{},dirty:new Set(),t:0,
+const CACHE={caps:{simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,yt:900,ytx:300},mem:{},dirty:new Set(),t:0,
  ns(n){if(!this.mem[n]){try{this.mem[n]=JSON.parse(localStorage.getItem('cyphonic.c.'+n)||'{}')}catch(e){this.mem[n]={}}}return this.mem[n]},
  get(n,k,ttl){const e=this.ns(n)[k];if(!e)return undefined;if(ttl&&nowMs()-e[0]>ttl)return undefined;return e[1]},
  set(n,k,v){const m=this.ns(n);m[k]=[nowMs(),v];this.dirty.add(n);clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),1500)},
@@ -395,7 +396,7 @@ const itq={q:[],busy:false,last:0,cool:0,
   this.busy=false}
 };
 function cc(){if(DB.cc)return DB.cc;const m=/-([A-Za-z]{2})\b/.exec(navigator.language||'');return (m?m[1]:'US').toUpperCase()}
-const itTrim=r=>({id:r.trackId,t:r.trackName,a:r.artistName,aid:r.artistId,alb:r.collectionName||'',prev:r.previewUrl||'',art:r.artworkUrl100||'',url:r.trackViewUrl||'',g:r.primaryGenreName||'',d:(r.releaseDate||'').slice(0,10),x:r.trackExplicitness==='explicit'?1:0});
+const itTrim=r=>({id:r.trackId,t:r.trackName,a:r.artistName,aid:r.artistId,alb:r.collectionName||'',prev:r.previewUrl||'',art:r.artworkUrl100||'',url:r.trackViewUrl||'',g:r.primaryGenreName||'',d:(r.releaseDate||'').slice(0,10),x:r.trackExplicitness==='explicit'?1:0,ms:r.trackTimeMillis||0});
 const itSongs=j=>((j&&j.results)||[]).filter(r=>r.wrapperType==='track'&&r.kind==='song'&&r.trackName&&r.artistName).map(itTrim);
 function itSearch(q,n,hi){return itq.add(IT+'/search?term='+encodeURIComponent(q)+'&media=music&entity=song&limit='+(n||8)+'&country='+cc(),hi).then(itSongs)}
 function itArtistSongs(name){return cached('top',artistKey(name),14*DAY,()=>itq.add(IT+'/search?term='+encodeURIComponent(name)+'&media=music&entity=song&attribute=artistTerm&limit=50&country='+cc(),true).then(j=>{
@@ -671,8 +672,89 @@ async function expand(st){
 }
 function requeue(st){st.queue=(st.queue||[]).filter(q=>q.tag==='thumb'||q.tag==='variety');fillQueue(st)}
 
-/* ---------- player ---------- */
-const au=new Audio();au.preload='auto';
+/* ---------- player ----------
+   A station plays each song in full from YouTube when CyPhonic finds it there (inside the Android app, and while "Full songs from YouTube" is on).
+   Otherwise, or when no YouTube copy will play, it plays Apple's 30-second preview. "au" looks the same to the rest of the app either way. */
+const ap=new Audio();ap.preload='auto';
+let AWAY=false;/* the app is out of sight (Android says so: the web view itself is kept "visible", so the music is not paused) */
+const hid=()=>document.hidden||AWAY;
+window.cyAway=a=>{AWAY=!!a;if(AWAY)saveNow();beatGo()};
+const natHttp=()=>{const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.CapacitorHttp||null};
+const ytWanted=()=>DB.yt!==false&&!!natHttp();
+/* the YouTube player's own page script, loaded the first time a full song is wanted */
+let ytApiP=null;
+function ytApi(){
+ if(window.YT&&YT.Player)return Promise.resolve(YT);
+ if(ytApiP)return ytApiP;
+ ytApiP=new Promise((ok,no)=>{const t=setTimeout(()=>{ytApiP=null;no(new Error('yt api'))},TEST.fast?3000:15000);
+  const was=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{clearTimeout(t);if(was)try{was()}catch(e){}ok(YT)};
+  const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';sc.onerror=()=>{clearTimeout(t);ytApiP=null;sc.remove();no(new Error('yt api'))};document.head.appendChild(sc)});
+ return ytApiP;
+}
+const au=(()=>{
+ const L={},fire=n=>{for(const f of L[n]||[])try{f()}catch(e){}};
+ /* ids: the YouTube videos to try, best first. fb: the preview to fall back to. want: play was asked for. */
+ const Y={p:null,box:null,ids:[],i:0,s:-1,self:false,want:false,end:false,err:null,fb:'',k:'',tick:0,stall:0,gen:0,cued:''};
+ const me={yt:false,
+  get preload(){return ap.preload},set preload(v){ap.preload=v},
+  get src(){return me.yt?'https://www.youtube.com/watch?v='+Y.ids[Y.i]:ap.src},
+  set src(v){ytOff();ap.src=v},
+  getAttribute(n){return me.yt?(n==='src'?me.src:null):ap.getAttribute(n)},
+  get paused(){return me.yt?!Y.want:ap.paused},
+  get ended(){return me.yt?Y.end:ap.ended},
+  get error(){return me.yt?Y.err:ap.error},
+  get seeking(){return me.yt?false:ap.seeking},
+  get readyState(){return me.yt?(Y.s===1||Y.s===2||Y.end?4:Y.s===3?2:0):ap.readyState},
+  get duration(){if(!me.yt)return ap.duration;const d=Y.p&&Y.p.getDuration?Y.p.getDuration():0;return d>0?d:NaN},
+  get currentTime(){if(!me.yt)return ap.currentTime;return Y.p&&Y.p.getCurrentTime?Y.p.getCurrentTime()||0:0},
+  set currentTime(v){if(!me.yt){ap.currentTime=v;return}if(Y.p&&Y.p.seekTo)Y.p.seekTo(v,true)},
+  addEventListener(n,f){(L[n]=L[n]||[]).push(f)},
+  dispatchEvent(e){if(!me.yt)return ap.dispatchEvent(e);fire(e.type);return true},
+  play(){if(!me.yt)return ap.play();Y.want=true;Y.end=false;Y.err=null;if(Y.p&&Y.p.playVideo){if(Y.cued!==Y.ids[Y.i])ytCue(true);else Y.p.playVideo()}armStall();fire('play');return Promise.resolve()},
+  pause(){if(!me.yt)return ap.pause();if(!Y.want)return;Y.want=false;clearTimeout(Y.stall);if(Y.p&&Y.p.pauseVideo)try{if(Y.s===1)Y.self=true;Y.p.pauseVideo()}catch(e){}fire('pause')},
+  /* plays a song from YouTube: the videos to try, best first, and the preview to use if none of them plays */
+  useYt(ids,fb,k){ap.pause();ap.removeAttribute('src');try{ap.load()}catch(e){}
+   me.yt=true;Y.ids=ids.slice();Y.i=0;Y.fb=fb||'';Y.k=k||'';Y.end=false;Y.err=null;Y.s=-1;Y.cued='';Y.gen++;
+   ytCue(false)},
+  onYtFail:null
+ };
+ for(const n of ['play','pause','ended','error','timeupdate','waiting','playing'])ap.addEventListener(n,()=>{if(!me.yt)fire(n)});
+ function ytOff(){if(!me.yt)return;me.yt=false;Y.want=false;Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;Y.cued='';if(Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
+ /* a video that never starts (it is blocked here, or the network is gone) counts as one that won't play */
+ function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen;Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&Y.s!==1&&Y.s!==2)nextVideo()},TEST.ytStall||25000)}
+ function ytCue(play){
+  const g=Y.gen,id=Y.ids[Y.i];
+  ytApi().then(YT=>{if(g!==Y.gen||!me.yt)return;
+   if(!Y.p){
+    Y.box=document.createElement('div');Y.box.className='ytbox';Y.box.setAttribute('aria-hidden','true');const el=document.createElement('div');Y.box.appendChild(el);document.body.appendChild(Y.box);
+    Y.p=new YT.Player(el,{width:200,height:200,videoId:id,playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,iv_load_policy:3,origin:location.origin},
+     events:{onReady:()=>{const f=Y.box.querySelector('iframe');if(f){f.tabIndex=-1;f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}
+       if(!me.yt)return;const id=Y.ids[Y.i];Y.cued=id;if(Y.want)Y.p.loadVideoById(id);else Y.p.cueVideoById(id)},
+      onStateChange:e=>ytState(e.data),onError:()=>{if(me.yt)nextVideo()}}});
+    Y.cued='';return}
+   if(!Y.p.loadVideoById)return;/* still getting ready: onReady starts it */
+   Y.cued=id;Y.s=-1;if(play||Y.want)Y.p.loadVideoById(id);else Y.p.cueVideoById(id)
+  }).catch(()=>{if(g===Y.gen&&me.yt)giveUp()});
+  if(play||Y.want)armStall();
+ }
+ function ytState(s){
+  if(!me.yt)return;Y.s=s;
+  if(s===1){clearTimeout(Y.stall);Y.end=false;Y.self=false;if(!Y.want){try{Y.self=true;Y.p.pauseVideo()}catch(e){}return}
+   if(!Y.tick)Y.tick=setInterval(()=>{if(me.yt&&Y.s===1)fire('timeupdate')},500);fire('playing');fire('timeupdate');return}
+  clearInterval(Y.tick);Y.tick=0;
+  if(s===0){if(Y.end)return;Y.end=true;Y.want=false;fire('timeupdate');fire('ended');return}
+  if(s===3){fire('waiting');return}
+  /* paused by something other than CyPhonic (Android, a phone call): show it as paused. A pause CyPhonic asked for can arrive late, after the next song has started: that one is ignored */
+  if(s===2&&Y.self){Y.self=false;return}
+  if(s===2&&Y.want){Y.want=false;clearTimeout(Y.stall);fire('pause')}
+ }
+ function nextVideo(){if(!me.yt)return;if(++Y.i<Y.ids.length){Y.s=-1;ytCue(Y.want);return}giveUp()}
+ /* no YouTube copy would play: the preview plays instead, and this song is not looked for on YouTube again for a while */
+ function giveUp(){const want=Y.want,fb=Y.fb,k=Y.k;ytOff();if(me.onYtFail)try{me.onYtFail(k)}catch(e){}
+  if(!fb){Y.err={code:4};fire('error');return}
+  ap.src=fb;if(want)ap.play().catch(()=>{})}
+ return me;
+})();
 let wantPlay=false,tok=0,fails=0,loadingNow=false,startedAt=0,misfit=0;
 function fmt(x){x=Math.max(0,Math.floor(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
 async function playTrack(st,tr,o){
@@ -691,22 +773,70 @@ async function playTrack(st,tr,o){
   if(++misfit>15){misfit=0;wantPlay=false;loadingNow=false;renderPlaying();toast('Few songs fit this station’s era and range. Loosen them in Station settings.');return}
   return advance(st,{quiet:true})}
  misfit=0;
+ /* the full song from YouTube, when it can be found */
+ let yv=[];if(ytWanted()&&it.prev){try{yv=await ytFind(tr,it)}catch(e){}if(my!==tok)return}
  loadingNow=false;fails=0;
  if(DB.liked[tr.k])DB.liked[tr.k].lp=nowMs();
  touchArtist(tr.a,it).p++;
  DB.lastPlay[tr.k]=nowMs();startedAt=nowMs();
  if(!DB.hist.length||DB.hist[0].k!==tr.k||DB.hist[0].sid!==st.id)DB.hist.unshift({k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',art:it.art,url:it.url||'',alb:it.alb||'',sid:st.id,sn:st.name,ts:nowMs()});
- au.src=it.prev;beatLoad(it.prev,tr.k);
+ if(yv.length)au.useYt(yv,it.prev,tr.k);else au.src=it.prev;
+ beatLoad(it.prev,tr.k);
  if(wantPlay)au.play().catch(e=>{if(my===tok&&e&&e.name==='NotAllowedError'){wantPlay=false;renderPreview()}});
  renderPlaying();mediaMeta(tr,it);keepAlive();
  fillQueue(st);renderUpNext();save();
+ if(st.queue[0]&&st.queue[0].it&&ytWanted())ytFind(st.queue[0],st.queue[0].it).catch(()=>{});
  /* have the next song's preview found before this one ends */
- const nx=st.queue[0];if(nx&&!nx.it)ensureIT(nx,false).then(x=>{if(!x){nx.dead=true;st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(curSt()===st)renderUpNext()}).catch(()=>{});
+ const nx=st.queue[0];if(nx&&!nx.it)ensureIT(nx,false).then(x=>{if(x&&ytWanted())ytFind(nx,x).catch(()=>{});if(!x){nx.dead=true;st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(curSt()===st)renderUpNext()}).catch(()=>{});
  /* the song after this one is measured ahead of time, when nothing has measured it yet */
- if(nx&&nx.it&&nx.it.prev&&!sndReal(nx))setTimeout(()=>{if(my===tok&&!document.hidden)beatLoad(nx.it.prev,nx.k,true)},TEST.fast?300:6000);
+ if(nx&&nx.it&&nx.it.prev&&!sndReal(nx))setTimeout(()=>{if(my===tok&&!hid())beatLoad(nx.it.prev,nx.k,true)},TEST.fast?300:6000);
  if(tr.r)loadSound([tr.r]).then(()=>{if(my===tok)renderSound()});
  else resolveSong(tr.t,tr.a).then(r=>{if(r){tr.r=r;return loadSound([r])}}).then(()=>{if(my===tok)renderSound()}).catch(()=>{});
 }
+/* Finds the song on YouTube: the same title and artist, about as long as Apple says the song is, and not a cover, a live take or a remix
+   (unless that is what the song itself is). The artist's own upload or the official audio comes first: music videos often open with a scene before the song. */
+const YT_BAD=/\b(cover|covers|karaoke|instrumental|live|remix|reaction|slowed|sped|nightcore|8d|extended|hour|hours|loop|tutorial|lesson|piano|acoustic|reverb|boosted|mashup|parody|teaser|trailer|snippet|preview|shorts|chords|guitar|drum|drums|bass)\b/;
+const ytSecs=t=>{const p=String(t||'').split(':').map(Number);if(!p.length||p.some(isNaN))return 0;return p.reduce((a,b)=>a*60+b,0)};
+function ytPick(j,tr,it){
+ const want=norm(tr.t),ak=artistKey(tr.a),own=norm(tr.t+' '+tr.a+' '+(it&&it.alb||'')),len=it&&it.ms?it.ms/1000:0,out=[];
+ if(!want||!ak)return [];
+ (function walk(o,d){if(!o||typeof o!=='object'||d>40||out.length>40)return;
+  if(o.videoRenderer){const v=o.videoRenderer;out.push(v);return}
+  for(const k in o)walk(o[k],d+1)})(j,0);
+ const ok=[];
+ for(const v of out){
+  if(!v.videoId||!/^[\w-]{11}$/.test(v.videoId))continue;
+  const title=((v.title&&(v.title.runs||[]).map(r=>r.text).join(''))||(v.title&&v.title.simpleText)||''),nt=' '+norm(title)+' ';
+  const ch=norm(((v.ownerText||v.longBylineText||{}).runs||[{}])[0].text||''),secs=ytSecs(v.lengthText&&v.lengthText.simpleText);
+  if(!secs||!nt.includes(' '+want+' '))continue;
+  const chArt=ch===ak||ch===ak+' topic'||ch.replace(/ ?(official|vevo|music)$/,'')===ak.replace(/ /g,'')||ch.replace(/ ?(official|vevo|music)$/,'')===ak;
+  if(!chArt&&!nt.includes(' '+ak+' '))continue;
+  const bad=YT_BAD.exec(nt);if(bad&&!(' '+own+' ').includes(' '+bad[1]+' '))continue;
+  const off=len?Math.abs(secs-len):0;
+  if(len?off>(chArt?40:15):(secs<60||secs>900))continue;
+  const badges=JSON.stringify(v.ownerBadges||[]);
+  let sc=-off/8;
+  if(chArt)sc+=3;if(/VERIFIED_ARTIST/.test(badges))sc+=2;
+  if(/ (official )?audio /.test(nt)||ch.endsWith(' topic'))sc+=2;
+  if(/ (official )?(music )?video /.test(nt))sc-=1;
+  if(/ lyrics? /.test(nt))sc-=.5;
+  ok.push({id:v.videoId,sc})}
+ return ok.sort((a,b)=>b.sc-a.sc).slice(0,3).map(x=>x.id);
+}
+const ytBusy=new Map();
+function ytFind(tr,it){
+ if(CACHE.get('ytx',tr.k,3*DAY))return Promise.resolve([]);
+ const c=CACHE.get('yt',tr.k,30*DAY);if(c!==undefined)return Promise.resolve(c);
+ if(ytBusy.has(tr.k))return ytBusy.get(tr.k);
+ const H=natHttp();if(!H)return Promise.resolve([]);
+ const p=H.request({url:'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',method:'POST',headers:{'Content-Type':'application/json'},
+   data:{context:{client:{clientName:'WEB',clientVersion:'2.20241201.00.00',hl:'en',gl:cc()}},query:tr.a+' '+tr.t,params:'EgIQAQ%3D%3D'},connectTimeout:8000,readTimeout:10000})
+  .then(r=>{if(!(r.status>=200&&r.status<300))throw new Error('yt '+r.status);
+   const ids=ytPick(typeof r.data==='string'?JSON.parse(r.data):r.data,tr,it);CACHE.set('yt',tr.k,ids);return ids})
+  .finally(()=>ytBusy.delete(tr.k));
+ ytBusy.set(tr.k,p);return p;
+}
+au.onYtFail=k=>{if(k)CACHE.set('ytx',k,1)};
 function playFail(st,why){
  fails++;wantPlay=false;loadingNow=false;renderPlaying();
  toast(why==='net'?'Couldn’t reach Apple’s previews. Check your connection, then tap play.':'That preview wouldn’t play. Tap play to try the next song.');
@@ -811,10 +941,11 @@ async function beatLoad(url,k,pre){
 }
 function beatTick(){
  BEAT.raf=0;
- const on=!au.paused&&!au.ended&&!document.hidden&&!calm();
+ const on=!au.paused&&!au.ended&&!hid()&&!calm();
  let lo=0,mid=0,hi=0,kick=0;
  if(on){
-  const t=au.currentTime,d=BEAT.d;
+  /* a full song from YouTube is longer than the measured preview, so the ring keeps time from the tempo instead */
+  const t=au.currentTime,d=au.yt?null:BEAT.d;
   if(d){const i=Math.min(d.n-1,Math.max(0,Math.floor((t+.03)/d.hop)));lo=d.lo[i];mid=d.mid[i];hi=d.hi[i];kick=d.fx[i];BEAT.src='sound'}
   else{const st=curSt(),s=st&&sndOf(st.now),bpm=s&&s.bpm||112,ph=(t*bpm/60)%1;kick=Math.exp(-ph*6);lo=.3+.7*kick;mid=.5+.3*Math.sin(t*5.1);hi=.4+.3*Math.sin(t*8.3+1);BEAT.src='tempo'}
  }
@@ -906,11 +1037,12 @@ const icoPause='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentCol
 const icoBusy='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
 let ppState='';
 function renderPreview(){
- const d=au.duration&&isFinite(au.duration)?au.duration:30,p=au.currentTime||0;
- $('prog').style.width=clamp(p/d*100,0,100)+'%';$('ptime').textContent=fmt(p);
+ const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,p=au.currentTime||0;
+ const lb=au.yt?'Full song':'30-second preview';if($('plabel').textContent!==lb)$('plabel').textContent=lb;
+ $('prog').style.width=(d?clamp(p/d*100,0,100):0)+'%';$('ptime').textContent=fmt(p);
  const busy=wantPlay&&(loadingNow||(!au.paused&&au.readyState<3&&!au.ended));
  const s=busy?'busy':(au.paused||!wantPlay)?'play':'pause';
- if(s!==ppState){ppState=s;const b=$('pp');b.classList.toggle('busy',s==='busy');b.innerHTML=s==='busy'?icoBusy:s==='play'?icoPlay:icoPause;b.setAttribute('aria-label',s==='busy'?'Finding the song':s==='play'?'Play preview':'Pause preview')}
+ if(s+au.yt!==ppState){ppState=s+au.yt;const b=$('pp');b.classList.toggle('busy',s==='busy');b.innerHTML=s==='busy'?icoBusy:s==='play'?icoPlay:icoPause;b.setAttribute('aria-label',s==='busy'?'Finding the song':(s==='play'?'Play':'Pause')+(au.yt?'':' preview'))}
 }
 function renderUpNext(){
  const st=curSt();if(!st)return;const rt=rtOf(st);
@@ -1255,6 +1387,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.id==='restoreIn'){const f=e.target.files&&e.target.files[0];if(f)restoreRead(f);return}
  if(e.target.name==='cc'){DB.cc=e.target.value;save();return}
  if(e.target.name==='app'){DB.app=e.target.value;save();renderApp();toast('Songs will open in '+appName()+'.');return}
+ if(e.target.name==='yt'){DB.yt=e.target.checked;save();toast(DB.yt?'Songs play in full from YouTube, starting with the next song.':'Songs play as Apple’s 30-second previews, starting with the next song.');return}
  if(e.target.name==='clean'){DB.clean=e.target.checked;save();if(st&&st.kind!=='playlist'){misfit=0;requeue(st);renderUpNext()}toast(DB.clean?'Songs Apple marks as explicit will be skipped.':'Explicit songs are allowed again.');return}
  if(!st)return;
  if(e.target.id==='energy'){st.energy=+e.target.value;requeue(st);renderPlaying();toast(`${ENERGY[st.energy-1]} energy. Up next has changed to match.`);return}
@@ -1569,7 +1702,8 @@ function aboutSheet(){
  const stores=[['US','United States'],['GB','United Kingdom'],['CA','Canada'],['AU','Australia'],['MX','Mexico'],['DE','Germany'],['FR','France'],['ES','Spain'],['JP','Japan']];
  return `<section><h3>CyPhonic updates</h3><div class="kv"><span><small id="appv">${line}</small>${NU&&!NUBUSY?`<small>${v}</small>`:''}</span><button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button></div>
  ${av&&NU.notes?`<p class="fine" style="white-space:pre-line;margin-top:8px">${esc(NU.notes)}</p>`:''}</section>
- <section><h3>How it works</h3><p class="sub">CyPhonic is free and has no account. ListenBrainz suggests songs that fans of your station also play. AcousticBrainz adds tempo and energy where it has measured the song. Apple’s public song search supplies the 30-second previews and the link to the full song in Apple Music.</p>
+ <section><h3>How it works</h3><p class="sub">CyPhonic is free and has no account. ListenBrainz suggests songs that fans of your station also play. AcousticBrainz adds tempo and energy where it has measured the song. Apple’s public song search finds each song, its artwork and the link to it in Apple Music. The song itself plays in full from YouTube when CyPhonic finds it there, or as Apple’s 30-second preview when it doesn’t.</p>
+ <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Full songs from YouTube</b><small>${natHttp()?'When it’s off, or a song isn’t on YouTube, you hear Apple’s 30-second preview.':'Works in the Android app. Here, songs play as Apple’s 30-second previews.'}</small></span><input type="checkbox" name="yt" id="ytSw" ${DB.yt!==false?'checked':''} ${natHttp()?'':'disabled'} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  <label class="sub" for="appSel" style="display:block;margin-bottom:4px">My music app</label>
  <select id="appSel" name="app" style="height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${Object.keys(APPS).map(k=>`<option value="${k}" ${appKey()===k?'selected':''}>${APPS[k][0]}</option>`).join('')}</select>
  <p class="fine" style="margin:6px 0 14px">Where “Open in…” and the songs in a saved playlist take you.</p>
@@ -1766,10 +1900,10 @@ addEventListener('hashchange',route);
  else if(st&&!st.now)DB.cur=null;
  renderApp();
  route();
- if(st&&st.now&&st.now.it){au.src=st.now.it.prev}
+ if(st&&st.now&&st.now.it&&!ytWanted()){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
 })();
-window.__cy={get DB(){return DB},RT,au,BEAT,RING,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,RING,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>

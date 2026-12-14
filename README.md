@@ -5,14 +5,15 @@ Sound & Discovery. A free personal radio app for Android (built for the Samsung 
 - **Station picks:** ListenBrainz similar songs and artists (free, no key), steered by thumbs, skips,
   Familiar / Discovery / Deep cuts, Add variety, no repeats, "I'm tired of this song" and the Mellow to Upbeat dial.
 - **Tempo and energy:** AcousticBrainz where it has the song; otherwise an estimate from genre.
-- **Playback:** Apple's public iTunes Search API (no key) finds each song and plays its 30-second preview.
-  "Open in Apple Music" plays the full song there.
+- **Playback:** Apple's public iTunes Search API (no key) finds each song, its artwork and its length. In the Android app the
+  whole song then plays from YouTube (its public search and embedded player, no key), matched by artist, title and length.
+  When no YouTube copy plays, or "Full songs from YouTube" is off in settings, Apple's 30-second preview plays instead.
 - No paid keys, no accounts, no Apple Developer membership.
 
 ## Layout
 
 - `www/index.html` is the whole app.
-- `native/` holds the small Android pieces (background playback, in-app updater, share).
+- `native/` holds the small Android pieces (background playback, in-app updater, share, and `CyWebView`, which keeps YouTube playing with the screen off).
 - `scripts/prepare_android.py` applies them to the generated Capacitor project.
 - `tests/run.js` runs the app in a browser with recorded service answers: `npm ci && node tests/run.js`.
   `node tests/run.js --live --only=live:` checks the real ListenBrainz and AcousticBrainz services.

@@ -144,6 +144,8 @@ async function install(context, o) {
     r.fulfill({ status: 206, headers: { ...cors, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${b}/${body.length}` }, contentType: 'audio/wav', body: body.subarray(a, b + 1) });
   });
   await context.route(/^https:\/\/art\.test\//, r => r.fulfill({ status: 200, headers: cors, contentType: 'image/png', body: png(r.request().url().split('/')[3]) }));
+  /* YouTube is never asked for real in these tests: a test that wants it puts its own stand-in first */
+  await context.route(/^https:\/\/www\.youtube\.com\/(iframe_api|youtubei\/)/, r => r.abort());
   await context.route(/^https:\/\/coverartarchive\.org\//, r => r.fulfill({ status: 404, body: '' }));
   if (!opts.live) {
     await context.route(/^https:\/\/(labs\.)?api\.listenbrainz\.org\//, r => send(r, listenbrainz(new URL(r.request().url()))));

@@ -59,6 +59,28 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    /** Tells the page when it goes out of sight and comes back: the web view itself always says it is in sight (see CyWebView). */
+    private void tellAway(boolean away) {
+        try {
+            WebView wv = getBridge().getWebView();
+            if (wv != null) wv.evaluateJavascript("window.cyAway&&window.cyAway(" + away + ")", null);
+        } catch (Throwable t) {
+            // no bridge yet
+        }
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        tellAway(false);
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        tellAway(true);
+    }
+
     /** Asks the page "window.cyBack()". True means the page closed something; otherwise Back does what it always does. */
     private void askPageThenGoBack() {
         WebView wv = null;

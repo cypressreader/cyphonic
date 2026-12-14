@@ -1,3 +1,9 @@
+2.3
+- Full songs: each song now plays all the way through from YouTube, instead of a 30-second preview. CyPhonic picks the artist's own upload or the official audio, the same length as the song, and skips covers, live versions and remixes.
+- If YouTube has no copy that will play, you hear Apple's 30-second preview, so the radio never stops.
+- Turn it off in settings with "Full songs from YouTube" to go back to previews.
+- Music keeps playing from YouTube with the screen off.
+
 2.2
 - Lock screen and notification controls: album art, the song, and Previous, Play/Pause, Next and Thumbs up. Headphone and car buttons work too. Pausing keeps the notification so you can start again from it.
 - CyPhonic now hears tempo and energy itself from each preview, so new songs get real numbers. It shows as "About 120 BPM".

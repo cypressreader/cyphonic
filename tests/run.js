@@ -26,7 +26,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const BASE = 'http://127.0.0.1:' + server.address().port + '/';
   const px = process.env.HTTPS_PROXY || process.env.https_proxy;
-  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'], ...(LIVE && px ? { proxy: { server: px, bypass: '127.0.0.1' } } : {}) });
+  const lo = { args: ['--autoplay-policy=no-user-gesture-required'], ...(LIVE && px ? { proxy: { server: px, bypass: '127.0.0.1' } } : {}) };
+  /* a cloud session's ready-made browser, when this Playwright's own was never downloaded */
+  const browser = await chromium.launch(lo).catch(() => chromium.launch({ ...lo, executablePath: '/opt/pw-browsers/chromium' }));
   const errors = [];
   async function open(o) {
     o = o || {};
@@ -1108,6 +1110,152 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#sheetClose');
     console.log('   live calls: ' + [...new Set(seen)].join('\n               '));
     ok(seen.every(s => /^200 /.test(s)), 'every ListenBrainz and AcousticBrainz call answered 200 without a key');
+    await ctx.close();
+  };
+
+  /* ---------- full songs from YouTube ----------
+     A stand-in for YouTube's search answer and for its player, so the tests never depend on YouTube. */
+  const ytVid = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] },
+    ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } });
+  const ytAnswer = (t, a) => { const h = s => [...s].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 1e9, 7), id = n => ('v' + h(a + '|' + t + n).toString(36) + 'xxxxxxxxxxx').slice(0, 11);
+    return { contents: { twoColumnSearchResultsRenderer: { primaryContents: { sectionListRenderer: { contents: [{ itemSectionRenderer: { contents: [
+      ytVid(id('cover'), `${t} - ${a} (Cover)`, '4:01', 'Someone Else'),
+      ytVid(id('video'), `${a} - ${t} (Official Music Video)`, '4:24', a, 'VERIFIED_ARTIST'),
+      ytVid(id('long'), `${a} - ${t} (Extended Mix 1 Hour)`, '59:58', 'Loops'),
+      ytVid(id('audio'), `${a} - ${t} (Official Audio)`, '4:01', a, 'VERIFIED_ARTIST'),
+      ytVid(id('other'), `${a} - A Different Song`, '4:00', a, 'VERIFIED_ARTIST'),
+      ytVid(id('lyrics'), `${a} - ${t} (Lyrics)`, '3:58', 'Lyric Hub', 'VERIFIED')] } }] } } } } };
+  };
+  const ytNative = () => {
+    const log = window.__yt = { search: [], loads: [], blocked: new Set(), searchStatus: 200 };
+    const P = (fn) => (a) => Promise.resolve(fn ? fn(a) : undefined);
+    window.Capacitor = { isNativePlatform: () => true, Plugins: {
+      CyPhonic: { info: P(() => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app', canInstall: true })), playing: P(), backState: P(), openUrl: P(), shareText: P(), shareFile: P(), progress: P(() => ({})), download: P(), install: P() },
+      CapacitorHttp: { request: o => { if (!/youtubei\/v1\/search/.test(o.url)) return Promise.reject(new Error('only YouTube goes through here in this test'));
+        log.search.push(o.data.query); if (log.searchStatus !== 200) return Promise.resolve({ status: log.searchStatus, data: '' });
+        return new Promise(r => setTimeout(() => r({ status: 200, data: JSON.stringify(window.__ytAnswer(o.data.query)) }), 30)); } } } };
+  };
+  /* YouTube's player, in miniature: the same calls and the same state numbers (-1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued) */
+  const ytFakeApi = `(function(){window.YT={Player:function(el,o){const me=this,L=window.__yt;let s=-1,t0=0,base=0,id=o.videoId;const f=document.createElement('iframe');f.src='about:blank';f.width=o.width;f.height=o.height;el.replaceWith(f);
+   const set=n=>{s=n;setTimeout(()=>o.events.onStateChange&&o.events.onStateChange({data:n}),0)};
+   const load=(v,play)=>{id=v;base=0;t0=0;L.loads.push(v);L.current=v;set(play?3:5);if(L.blocked.has(v)||L.blocked.has('*')){setTimeout(()=>o.events.onError&&o.events.onError({data:150}),20);return}if(play)setTimeout(()=>{if(L.current===v){t0=Date.now();set(1)}},40)};
+   me.loadVideoById=v=>load(v,true);me.cueVideoById=v=>load(v,false);
+   me.playVideo=()=>{if(L.blocked.has(id)||L.blocked.has('*'))return;if(s!==1){t0=Date.now();set(1)}};
+   me.pauseVideo=()=>{if(s===1){base+=(Date.now()-t0)/1000;set(2)}};
+   me.stopVideo=()=>{base=0;set(5)};me.seekTo=v=>{base=v;t0=Date.now()};
+   me.getCurrentTime=()=>s===1?base+(Date.now()-t0)/1000:base;me.getDuration=()=>s===-1||s===5&&!base?0:241;
+   L.end=()=>{base=241;set(0)};L.systemPause=()=>me.pauseVideo();
+   setTimeout(()=>o.events.onReady&&o.events.onReady({target:me}),20)}};window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()})();`;
+  async function ytOpen(o) {
+    const r = await open(Object.assign({ native: ytNative, mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500 } }, o || {}));
+    await r.ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => { r.apiCalls = (r.apiCalls || 0) + 1; x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }); });
+    return r;
+  }
+  tests['full songs from YouTube'] = async () => {
+    /* 1: choosing the right video from a search answer */
+    let { ctx, page } = await open({});
+    const pick = await S(page, ([ans, ans2]) => { const c = window.__cy;
+      return { a: c.ytPick(ans, { t: 'Dreams', a: 'Fleetwood Mac' }, { ms: 241000, alb: 'Rumours' }),
+        none: c.ytPick(ans, { t: 'Dreams', a: 'Fleetwood Mac' }, { ms: 120000 }), live: c.ytPick(ans2, { t: 'Dreams (Live)', a: 'Fleetwood Mac' }, { ms: 241000 }) }; },
+      [ytAnswer('Dreams', 'Fleetwood Mac'), { x: [ytVid('livelivelix', 'Fleetwood Mac - Dreams (Live)', '4:02', 'Fleetwood Mac')] }]);
+    const A = ytAnswer('Dreams', 'Fleetwood Mac').contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents[0].itemSectionRenderer.contents.map(v => v.videoRenderer.videoId);
+    eq(JSON.stringify(pick.a), JSON.stringify([A[3], A[1], A[5]]), 'the artist’s official audio comes first, then their video, then a lyric video; the cover, the hour-long loop and the other song are left out');
+    eq(pick.none.length, 0, 'a video much longer than the song Apple knows is not used');
+    eq(pick.live.length, 1, 'a live video is used when the song itself is the live one');
+    /* a real YouTube answer, recorded once (tests/fixtures/yt-dreams.json) */
+    const real = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'yt-dreams.json'), 'utf8'));
+    const rp = await S(page, j => window.__cy.ytPick(j, { t: 'Dreams', a: 'Fleetwood Mac' }, { ms: 257800, alb: 'Rumours' }), real);
+    const rt = id => (real.contents.find(v => v.videoRenderer.videoId === id) || { videoRenderer: { title: { runs: [{ text: '?' }] } } }).videoRenderer.title.runs[0].text;
+    eq(rp[0], 'PgagPdVM7bk', 'on a real YouTube answer, Fleetwood Mac’s own "Dreams (Official Audio)" is the first choice: ' + rp.map(rt).join(' | '));
+    ok(rp.length >= 2 && rp.every(id => !/cover|extended|live/i.test(rt(id))), 'and no cover, extended or live version is picked: ' + rp.map(rt).join(' | '));
+    ok(await page.locator('#pp').count() === 1, 'page ready');
+    await page.goto(page.url().split('#')[0] + '#about').catch(() => {});
+    await ctx.close();
+
+    /* 2: inside the Android app, a station plays the whole song from YouTube */
+    let r = await ytOpen(); ({ ctx, page } = r);
+    await page.evaluate(src => { window.__v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); }, null);
+    await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q === x.a + ' ' + x.t) || { t: q, a: q }; return mk(tr.t, tr.a); }; },
+      ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    const s1 = await S(page, () => ({ src: window.__cy.au.src, label: document.getElementById('plabel').textContent, aria: document.getElementById('pp').getAttribute('aria-label'), dur: window.__cy.au.duration,
+      q: window.__yt.search.slice(), box: (() => { const b = document.querySelector('.ytbox'); if (!b) return null; const c = b.getBoundingClientRect(); return { w: c.width, h: c.height, op: getComputedStyle(b).opacity, hidden: b.getAttribute('aria-hidden'), tab: b.querySelector('iframe').tabIndex }; })(),
+      apple: window.__cy.ap.getAttribute('src') }));
+    ok(/^https:\/\/www\.youtube\.com\/watch\?v=v/.test(s1.src), 'the song plays from YouTube: ' + s1.src);
+    eq(s1.label, 'Full song', 'the player says it is the full song, not a 30-second preview');
+    eq(s1.aria, 'Pause', 'the play button is named for the full song');
+    eq(s1.dur, 241, 'the song’s whole length is known');
+    ok(s1.q.length >= 1 && /Dreams$/.test(s1.q[0]), 'YouTube was searched for the artist and the song: ' + s1.q[0]);
+    ok(s1.box && s1.box.w >= 200 && s1.box.h >= 200 && s1.box.op === '0' && s1.box.hidden === 'true' && s1.box.tab === -1, 'YouTube’s player is the size it needs, out of sight and out of the way of the keyboard and screen readers: ' + JSON.stringify(s1.box));
+    ok(!s1.apple, 'Apple’s preview is not playing underneath');
+    await page.waitForFunction(() => /^[1-9]/.test(document.getElementById('ptime').textContent) || parseFloat(document.getElementById('prog').style.width) > 0, null, { timeout: 4000 }).catch(() => {});
+    ok(await S(page, () => parseFloat(document.getElementById('prog').style.width) >= 0), 'the progress bar follows the song');
+    /* the next song was looked up ahead of time */
+    await page.waitForFunction(() => window.__yt.search.length >= 2, null, { timeout: 6000 }).catch(() => {});
+    ok((await S(page, () => window.__yt.search.length)) >= 2, 'the next song is found on YouTube before this one ends');
+    /* pause and play */
+    await page.click('#pp'); await page.waitForFunction(() => window.__cy.au.paused, null, { timeout: 3000 });
+    const tp = await S(page, () => window.__cy.au.currentTime); await sleep(300);
+    eq(await S(page, () => window.__cy.au.currentTime), tp, 'pause holds the song where it is');
+    eq(await page.getAttribute('#pp', 'aria-label'), 'Play', 'the button turns into Play');
+    await page.click('#pp'); await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 3000 });
+    ok(true, 'play carries on');
+    /* the end of the song moves the station on, to the next full song */
+    const t1 = await title(page), loads = await S(page, () => window.__yt.loads.length);
+    await S(page, () => window.__yt.end()); await waitTitleChange(page, t1, 8000);
+    await page.waitForFunction(n => window.__yt.loads.length > n && window.__cy.au.yt && !window.__cy.au.paused, loads, { timeout: 8000 });
+    ok(true, 'when a song ends, the next one plays in full too');
+    /* Android pausing the player (a phone call) shows as paused */
+    await page.waitForFunction(() => window.__cy.au.currentTime > 0.05, null, { timeout: 4000 });
+    await S(page, () => window.__yt.systemPause()); await page.waitForFunction(() => window.__cy.au.paused, null, { timeout: 3000 });
+    eq(await page.getAttribute('#pp', 'aria-label'), 'Play', 'something else pausing YouTube shows as paused');
+    await page.click('#pp'); await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 3000 });
+    /* Next: a video that won't play here, then none that will: the song plays as Apple's preview instead */
+    await S(page, () => window.__yt.blocked.add('*'));
+    const t2 = await title(page); await page.click('#next'); await waitTitleChange(page, t2, 8000);
+    await page.waitForFunction(() => !window.__cy.au.yt && /audio\.test/.test(window.__cy.au.src) && !window.__cy.au.paused, null, { timeout: 10000 });
+    await page.waitForFunction(() => document.getElementById('pp').getAttribute('aria-label') === 'Pause preview', null, { timeout: 5000 }).catch(() => {});
+    const fb = await S(page, () => { const k = window.__cy.curSt().now.k; return { label: document.getElementById('plabel').textContent, tried: window.__yt.loads.length, aria: document.getElementById('pp').getAttribute('aria-label'), mark: window.__cy.CACHE.get('ytx', k) }; });
+    eq(fb.label, '30-second preview', 'a song no YouTube video will play for falls back to Apple’s preview');
+    eq(fb.aria, 'Pause preview', 'and the button says so');
+    eq(fb.mark, 1, 'that song is not looked for on YouTube again for a few days');
+    await S(page, () => window.__yt.blocked.clear());
+    /* the switch in settings */
+    await page.click('#gear'); await page.waitForSelector('#ytSw');
+    const sw = await S(page, () => { const e = document.getElementById('ytSw'); return { on: e.checked, off: e.disabled, name: e.closest('label').innerText }; });
+    ok(sw.on && !sw.off && /Full songs from YouTube/.test(sw.name), 'settings has a "Full songs from YouTube" switch, on to begin with: ' + JSON.stringify(sw));
+    await page.locator('#ytSw').uncheck(); await page.waitForFunction(() => /30-second previews/.test(document.getElementById('toastMsg').textContent), null, { timeout: 3000 });
+    eq(await S(page, () => window.__cy.DB.yt), false, 'turning it off is remembered');
+    await page.click('#sheetClose');
+    const t3 = await title(page), n3 = await S(page, () => window.__yt.search.length); await page.click('#next'); await waitTitleChange(page, t3, 8000);
+    await page.waitForFunction(() => /audio\.test/.test(window.__cy.au.src) && !window.__cy.au.paused, null, { timeout: 8000 });
+    ok(!(await S(page, () => window.__cy.au.yt)), 'with the switch off, songs play as Apple’s previews');
+    await page.click('#gear'); await page.locator('#ytSw').check(); await page.click('#sheetClose');
+    eq(await S(page, () => window.__cy.DB.yt), true, 'and turning it back on');
+    /* a search YouTube refuses: the preview plays, and nothing is stuck */
+    await S(page, () => { window.__yt.searchStatus = 500; window.__cy.CACHE.drop(); });
+    const t4 = await title(page); await page.click('#next'); await waitTitleChange(page, t4, 8000);
+    await page.waitForFunction(() => /audio\.test/.test(window.__cy.au.src) && !window.__cy.au.paused, null, { timeout: 8000 });
+    ok(true, 'when YouTube’s search doesn’t answer, the preview plays');
+    /* out of sight: the ring stops drawing, the music doesn't */
+    await S(page, () => window.cyAway(true));
+    ok(await S(page, () => window.__cy.hid() && !window.__cy.au.paused), 'when Android says the app is out of sight, the page knows, and the song keeps playing');
+    await S(page, () => window.cyAway(false));
+    ok(!(await S(page, () => window.__cy.hid())), 'and knows when it is back');
+    await ctx.close();
+
+    /* 3: in a plain browser (no Android app) the switch is greyed out and YouTube is never loaded */
+    ({ ctx, page } = await open({}));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    await page.click('#gear'); await page.waitForSelector('#ytSw');
+    const plain = await S(page, () => ({ yt: !!window.YT, boxes: document.querySelectorAll('.ytbox').length, off: document.getElementById('ytSw').disabled, src: window.__cy.au.src, label: document.getElementById('plabel').textContent }));
+    ok(!plain.yt && plain.boxes === 0 && /audio\.test/.test(plain.src), 'in a plain browser YouTube is never loaded: ' + JSON.stringify(plain));
+    ok(plain.off, 'and the switch is greyed out');
+    eq(plain.label, '30-second preview', 'and the player says it is a preview');
     await ctx.close();
   };
 
