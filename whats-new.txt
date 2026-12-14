@@ -1,3 +1,8 @@
+2.9
+- The wave now follows the music: for full songs, the bar under the song listens to what is playing and reacts to it. The crest at the playhead rises and falls with the sound, and the part already played shows how loud the song really was. Cyren remembers it for next time.
+- The first time a full song plays, Cyren asks first. Android calls it “record audio”, but Cyren only reads how loud the song is; nothing is recorded or kept. Turn it on or off any time in settings: “Wave follows the music”.
+- The ring around the logo follows the heard music too.
+
 2.8
 - The name is now spelled Cyren.
 

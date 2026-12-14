@@ -25,7 +25,7 @@ env:
   # update check always sees a GitHub build as newer. (Run 1 is build 101, run 2 is build 102...)
   RUN: ${{ github.run_number }}
   # Shown to people as the version. Must match APP_LABEL in www/index.html.
-  APP_LABEL: "2.8"
+  APP_LABEL: "2.9"
 
 jobs:
   test:
@@ -186,8 +186,9 @@ jobs:
             echo "::error title=App id check::The app file is not com.cyphonic.app."
             exit 1
           fi
-          # the finished app must never ask for location, contacts, the microphone or the camera
-          if "$BT/aapt2" dump permissions cyphonic.apk | grep -iE "LOCATION|CONTACTS|RECORD_AUDIO|CAMERA"; then
+          # the finished app must never ask for location, contacts or the camera. (RECORD_AUDIO is allowed since 2.9, by
+          # the owner's choice: it is what Android's visualizer needs so the progress bar can follow the music.)
+          if "$BT/aapt2" dump permissions cyphonic.apk | grep -iE "LOCATION|CONTACTS|CAMERA"; then
             echo "::error title=Unexpected permission::The finished app asks for a permission Cyren does not need (see the line above)."
             exit 1
           fi

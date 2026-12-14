@@ -9,6 +9,10 @@ Sound & Discovery. A free personal radio app for Android (built for the Samsung 
 - **Tempo and energy:** AcousticBrainz where it has the song; otherwise an estimate from genre.
 - **Playback:** Apple's public iTunes Search API (no key) finds each song, its artwork and its length. In the Android app the
   whole song then plays from YouTube (its public search and embedded player, no key), matched by artist, title and length.
+- **The wave (progress bar):** a "wake in dust" drawn on a canvas. For a preview its heights come from the preview's own sound;
+  for a full song, if the person allows it, from Android's visualizer (`android.media.audiofx.Visualizer` on the output mix,
+  which needs the RECORD_AUDIO permission; only three band levels a moment reach the page, nothing is recorded). Without it,
+  a per-song sketch from the song's energy.
   When no YouTube copy plays, or "Full songs from YouTube" is off in settings, Apple's 30-second preview plays instead.
 - No paid keys, no accounts, no Apple Developer membership.
 

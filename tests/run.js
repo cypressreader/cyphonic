@@ -1143,7 +1143,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const log = window.__yt = { search: [], loads: [], blocked: new Set(), searchStatus: 200 };
     const P = (fn) => (a) => Promise.resolve(fn ? fn(a) : undefined);
     window.Capacitor = { isNativePlatform: () => true, Plugins: {
-      CyPhonic: { info: P(() => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app', canInstall: true })), playing: P(), backState: P(), openUrl: P(), shareText: P(), shareFile: P(), progress: P(() => ({})), download: P(), install: P() },
+      CyPhonic: { info: P(() => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app', canInstall: true })), playing: P(), backState: P(), openUrl: P(), shareText: P(), shareFile: P(), progress: P(() => ({})), download: P(), install: P(),
+        /* Android's visualizer, in miniature: asking grants it; the test sends the levels */
+        visStart: P(o => { log.vis = (log.vis || []).concat([o && o.ask ? 'ask' : 'start']); log.visGranted = log.visGranted || !!(o && o.ask); return { granted: log.visGranted, on: log.visGranted }; }), visStop: P(() => { log.vis = (log.vis || []).concat(['stop']); return { granted: log.visGranted, on: false }; }),
+        addListener: (n, cb) => { if (n === 'vis') window.__visCb = cb; return Promise.resolve({ remove() {} }); } },
       CapacitorHttp: { request: o => { if (!/youtubei\/v1\/search/.test(o.url)) return Promise.reject(new Error('only YouTube goes through here in this test'));
         log.search.push(o.data.query); if (log.searchStatus !== 200) return Promise.resolve({ status: log.searchStatus, data: '' });
         return new Promise(r => setTimeout(() => r({ status: 200, data: JSON.stringify(window.__ytAnswer(o.data.query)) }), 30)); } } } };
@@ -1212,6 +1215,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.focus('#eq'); await page.keyboard.press('ArrowRight');
       ok(await S(page, b => window.__cy.au.currentTime > b + 5, before), 'the arrow key moves through the song');
     }
+    /* the wave follows the music: Cyren asks once, Android's visualizer sends levels, the bar keeps what it heard */
+    await page.waitForFunction(() => /follow the music/.test(document.getElementById('toastMsg').textContent), null, { timeout: 4000 }).catch(() => {});
+    ok(/record audio/.test(await text(page, '#toastMsg')) && /Allow/.test(await text(page, '#toastAlt')), 'the first full song asks, once, whether the wave may follow the music, and says what Android will call it');
+    await page.click('#toastAlt');
+    await page.waitForFunction(() => window.__cy.VIS.on, null, { timeout: 3000 }).catch(() => {});
+    const va = await S(page, () => ({ db: window.__cy.DB.vis, on: window.__cy.VIS.on, calls: window.__yt.vis.slice(), cb: typeof window.__visCb }));
+    ok(va.db === true && va.on && va.calls[0] === 'ask' && va.cb === 'function', 'Allow turns it on, and the page listens for levels: ' + JSON.stringify(va));
+    const before2 = await S(page, () => { const n = 100; return Array.from(window.__cy.eqShape(n, window.__cy.curSt().now)); });
+    await S(page, async () => { for (let i = 0; i < 30; i++) { window.__visCb({ lo: 40 + (i % 4) * 30, mid: 30, hi: 10 }); await new Promise(r => setTimeout(r, 15)); } });
+    const vh = await S(page, () => { const V = window.__cy.VIS, d = window.__cy.au.duration, k = Math.floor(window.__cy.au.currentTime / d * 240); return { live: performance.now() - V.at < 600, heard: V.tl ? Array.from(V.tl).filter(x => x >= 0).length : 0, at: V.tl ? V.tl[k] : -2, lo: V.lo, src: window.__cy.BEAT.src }; });
+    ok(vh.live && vh.heard >= 1 && vh.at > 0 && vh.lo > 0, 'levels arrive and the slice of the song being played keeps what was heard: ' + JSON.stringify(vh));
+    const after2 = await S(page, () => Array.from(window.__cy.eqShape(100, window.__cy.curSt().now)));
+    ok(after2.some((v, i) => Math.abs(v - before2[i]) > .01), 'the bar shows the heard loudness in place of its sketch');
+    await page.waitForFunction(() => window.__cy.BEAT.src === 'live', null, { timeout: 2000 }).catch(() => {});
+    eq(await S(page, () => window.__cy.BEAT.src), 'live', 'the ring round the logo follows the heard music too');
+    await S(page, () => window.__cy.au.pause()); await page.waitForTimeout(100);
+    ok(await S(page, () => window.__yt.vis.slice(-1)[0] === 'stop' && !window.__cy.VIS.want), 'pausing stops the visualizer');
+    ok(await S(page, () => Array.isArray(window.__cy.CACHE.get('vis', window.__cy.curSt().now.k))), 'what was heard is kept for next time');
+    await S(page, () => window.__cy.au.play()); await page.waitForFunction(() => window.__yt.vis.slice(-1)[0] === 'start', null, { timeout: 3000 }).catch(() => {});
+    ok(await S(page, () => window.__yt.vis.slice(-1)[0] === 'start'), 'and playing starts it again, without asking');
+    await page.click('#gear'); ok(await S(page, () => document.getElementById('visSw').checked && !document.getElementById('visSw').disabled), 'settings show the wave switch, on');
+    await page.locator('#visSw').uncheck(); ok(await S(page, () => window.__cy.DB.vis === false && window.__yt.vis.slice(-1)[0] === 'stop'), 'turning it off stops listening'); await page.click('#sheetClose');
     /* the next song was looked up ahead of time */
     await page.waitForFunction(() => window.__yt.search.length >= 2, null, { timeout: 6000 }).catch(() => {});
     ok((await S(page, () => window.__yt.search.length)) >= 2, 'the next song is found on YouTube before this one ends');
