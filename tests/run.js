@@ -942,7 +942,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => window.__cy.curSt().queue.length >= 1, null, { timeout: 10000 });
     await page.click('#next'); await waitTitleChange(page, 'Dreams');
     eq(await text(page, '#artist'), 'Fleetwood Mac', 'with ListenBrainz down the station keeps going on the artist’s own songs');
-    eq(await text(page, '#sound'), (await text(page, '#sound')), 'no crash drawing sound chips');
+    { const sc = await text(page, '#sound'); ok(typeof sc === 'string' && !/undefined|NaN/.test(sc), 'no crash drawing sound chips: ' + JSON.stringify(sc)); }
     await ctx.close();
     /* no tempo data: chips fall back to a genre estimate, clearly marked */
     ({ ctx, page, m } = await open({ mock: { abDown: true, audioSeconds: 30 } }));
