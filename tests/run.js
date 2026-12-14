@@ -57,7 +57,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const noOverflow = async (page, label) => { const o = await S(page, () => document.scrollingElement.scrollWidth - window.innerWidth); ok(o <= 0, label + ': the page is wider than the screen by ' + o + 'px'); };
 
   const tests = {};
-  tests['the ring round the logo moves with the music'] = async () => {
+  tests['the logo, and the wave that moves with the music'] = async () => {
     const start = async (o) => {
       const r = await open(o); const { page } = r;
       await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
@@ -65,68 +65,51 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 8000 });
       return r;
     };
-    /* what is painted on the ring's canvas: how many pixels, how far out they reach, and their average colour */
-    const ink = page => S(page, () => { const cv = document.getElementById('ring'), w = cv.width, d = cv.getContext('2d').getImageData(0, 0, w, w).data; let n = 0, far = 0, r = 0, g = 0, b = 0, centre = 0;
-      for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 60) { n++; r += d[i]; g += d[i + 1]; b += d[i + 2]; const q = Math.hypot(x - w / 2, y - w / 2) / (w / 2); if (q > far) far = q; if (q < .55) centre++; } }
-      return { n, far: +far.toFixed(3), r: n ? Math.round(r / n) : 0, g: n ? Math.round(g / n) : 0, b: n ? Math.round(b / n) : 0, centre, w }; });
-    const logoStill = page => S(page, () => ['mark'].every(id => { const m = document.getElementById(id), c = getComputedStyle(m); return !m.style.transform && !m.style.filter && c.transform === 'none' && c.filter === 'none'; }));
-    /* 1: the preview's own sound drives it */
+    /* what is painted on the progress wave right now, as a short fingerprint */
+    const ink = page => S(page, () => { const cv = document.getElementById('eq'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0, h = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60) { n++; h = (h * 31 + i) % 1000003; } return { n, h }; });
+    /* 1: the preview's own sound is measured */
     let { ctx, page } = await start({ mock: { audioSeconds: 6 } });
     const lg = await S(page, async () => { const m = document.getElementById('mark'); await m.decode().catch(() => {}); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.drawImage(m, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let op = 0, cy = 0, corner = d[3]; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { op++; if (d[i + 1] > 150 && d[i + 2] > 120 && d[i] < 120) cy++; } return { nat: m.naturalWidth, op, cy, corner }; });
     ok(lg.nat >= 256 && lg.op > 400 && lg.cy > lg.op * .5 && lg.corner === 0, 'the header shows the real logo picture: sharp, transparent around it, in its green and cyan: ' + JSON.stringify(lg));
-    await page.waitForFunction(() => window.__cy.BEAT.d && window.__cy.BEAT.src === 'sound', null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => window.__cy.BEAT.d, null, { timeout: 8000 }).catch(() => {});
     const d = await S(page, () => { const d = window.__cy.BEAT.d; if (!d) return null; let hits = 0; for (let i = 1; i < d.n; i++) if (d.fx[i] > .6 && d.fx[i - 1] <= .6) hits++; return { n: d.n, hop: d.hop, hits }; });
     ok(d && Math.abs(d.hop - .02) < .002 && d.n > 250, 'the preview was measured every 20 ms: ' + JSON.stringify(d));
     ok(d && d.hits >= 20 && d.hits <= 28, 'it found the 24 thumps in the 6-second test song: ' + (d && d.hits));
-    const g = await S(page, () => { const b = document.querySelector('.markbox').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(), m = document.getElementById('mark').getBoundingClientRect(), c = document.getElementById('ring').getBoundingClientRect(), n = document.querySelector('.brand > span:last-child').getBoundingClientRect(), a = document.getElementById('art');
-      return { w: b.width, inBar: b.top >= h.top - 1 && b.bottom <= h.bottom + 1 && b.left >= 0, logoMid: Math.abs((m.left + m.right) / 2 - (b.left + b.right) / 2) < 1.5 && Math.abs((m.top + m.bottom) / 2 - (b.top + b.bottom) / 2) < 1.5, logoW: m.width, ringFills: Math.abs(c.width - b.width) <= 2, bars: window.__cy.RING.n, nameClear: n.left >= b.right, logos: document.querySelectorAll('img[src="logo.png"]').length, onArt: !!document.querySelector('.badge, #mark2') || [...a.parentElement.querySelectorAll('canvas')].some(c => { const r = c.getBoundingClientRect(), q = a.getBoundingClientRect(); return r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; }), barH: h.height }; });
-    ok(g.w >= 52 && g.inBar && g.nameClear, 'the logo and its ring sit top left, inside the top bar, clear of the name: ' + JSON.stringify(g));
-    ok(g.logoMid && g.logoW >= 32 && g.ringFills && g.bars === 40, 'the logo is centred inside a ring of 40 bars');
+    const g = await S(page, () => { const b = document.querySelector('.markbox').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(), m = document.getElementById('mark').getBoundingClientRect(), n = document.querySelector('.brand > span:last-child').getBoundingClientRect(), a = document.getElementById('art');
+      return { inBar: b.top >= h.top - 1 && b.bottom <= h.bottom + 1 && b.left >= 0, logoW: m.width, nameClear: n.left >= b.right, ring: !!document.getElementById('ring') || !!document.querySelector('.markbox canvas'), logos: document.querySelectorAll('img[src="logo.png"]').length, onArt: !!document.querySelector('.badge, #mark2') || [...a.parentElement.querySelectorAll('canvas')].some(c => { const r = c.getBoundingClientRect(), q = a.getBoundingClientRect(); return r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; }) }; });
+    ok(g.inBar && g.nameClear && g.logoW >= 32, 'the logo sits top left, inside the top bar, clear of the name: ' + JSON.stringify(g));
+    ok(!g.ring, 'there is no ring around the logo any more: the wave under the song does that job');
     ok(g.logos === 1 && !g.onArt, 'the logo appears once only, and nothing sits on the album art');
-    const seen = new Set(), hues = new Set(); let far = 0, maxInk = 0, minInk = 1e9, centre = 0, still = true;
-    for (let i = 0; i < 30; i++) { const k = await ink(page); seen.add(k.n); far = Math.max(far, k.far); maxInk = Math.max(maxInk, k.n); minInk = Math.min(minInk, k.n); centre += k.centre; hues.add(Math.round(await S(page, () => window.__cy.RING.hue))); still = still && await logoStill(page); await sleep(50); }
-    ok(seen.size > 12 && maxInk > minInk * 1.25, 'the bars keep rising and falling while the song plays (' + seen.size + ' different shapes, ' + minInk + ' to ' + maxInk + ' pixels lit)');
-    ok(far > .8 && far <= 1, 'the bars reach out from the logo but stay inside the circle (furthest ' + far + ' of the way)');
-    eq(centre, 0, 'nothing is ever drawn over the logo');
-    ok(still, 'the logo itself never moves, glows or bends');
-    ok(hues.size >= 3 && [...hues].every(h => h >= 126 && h <= 204), 'the bars change colour as it plays, between green and cyan: hues ' + [...hues].join(', '));
-    /* colour: at the green end the bars are greener than blue, at the cyan end bluer than at the green end */
+    ok(await S(page, () => { const m = document.getElementById('mark'), c = getComputedStyle(m); return !m.style.transform && c.transform === 'none'; }), 'the logo itself never moves');
+    const seen = new Set(); for (let i = 0; i < 12; i++) { seen.add((await ink(page)).h); await sleep(60); }
+    ok(seen.size > 6, 'the wave keeps moving while the song plays (' + seen.size + ' different frames of 12)');
     await S(page, () => window.__cy.au.pause());
     await page.waitForFunction(() => !window.__cy.BEAT.raf, null, { timeout: 4000 }).catch(() => {});
-    const rest = await ink(page);
-    ok(!(await S(page, () => window.__cy.BEAT.raf)) && rest.n > 100 && rest.far < .78, 'paused: the bars settle to a quiet ring of short marks and the animation stops: ' + JSON.stringify(rest));
+    const p1 = await ink(page); await sleep(250); const p2 = await ink(page);
+    ok(!(await S(page, () => window.__cy.BEAT.raf)) && p1.n > 0 && p1.h === p2.h, 'paused: the wave stops where it is, and nothing keeps drawing');
     await S(page, () => window.__cy.au.play());
-    await page.waitForFunction(() => window.__cy.BEAT.raf && window.__cy.RING.lev.some(v => v > .2), null, { timeout: 4000 }).catch(() => {});
-    ok(await S(page, () => window.__cy.RING.lev.some(v => v > .2)), 'play again: the bars move again');
-    await noOverflow(page, 'ring moving'); await shot(page, 'logo-ring');
+    await page.waitForFunction(() => window.__cy.BEAT.raf, null, { timeout: 4000 }).catch(() => {});
+    ok(await S(page, () => !!window.__cy.BEAT.raf), 'play again: the wave moves again');
     await ctx.close();
-    /* 2: a preview with nothing to measure: it keeps time from the tempo instead */
-    ({ ctx, page } = await start({ mock: { audioSeconds: 6, silentAudio: true } }));
-    await sleep(600);
-    eq(await S(page, () => window.__cy.BEAT.src), 'tempo', 'silent preview: the ring falls back to the song\'s tempo');
-    const s2 = new Set(); for (let i = 0; i < 10; i++) { s2.add((await ink(page)).n); await sleep(50); }
-    ok(s2.size > 4, 'and still moves');
-    await ctx.close();
-    /* 3: someone who asked their phone for less motion gets a still ring */
+    /* 2: someone who asked their phone for less motion gets a still wave */
     ({ ctx, page } = await open());
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
     await page.locator('#results .row', { hasText: 'Song' }).first().click();
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 8000 });
     await sleep(400);
-    const a1 = await ink(page); await sleep(300); const a2 = await ink(page);
-    ok(a1.n > 100 && a1.n === a2.n && !(await S(page, () => window.__cy.BEAT.raf)), 'reduce-motion setting: the ring is drawn but stays still');
+    ok(!(await S(page, () => window.__cy.BEAT.raf)), 'reduce-motion setting: the wave is drawn without a running animation');
     await ctx.close();
-    /* 4: it fits on the cover screen and the inner screen too */
+    /* 3: the header fits on the cover screen and the inner screen */
     for (const [name, vp] of [['cover', { width: 344, height: 800 }], ['inner', { width: 768, height: 880 }]]) {
       ({ ctx, page } = await start({ viewport: vp, mock: { audioSeconds: 6 } }));
-      const q = await S(page, () => { const b = document.querySelector('.markbox').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(), n = document.querySelector('.brand > span:last-child').getBoundingClientRect(), gr = document.getElementById('gear').getBoundingClientRect(); return { on: b.top >= h.top - 1 && b.bottom <= h.bottom + 1 && b.left >= 0, clear: n.left >= b.right && n.right <= gr.left, right: gr.right <= innerWidth }; });
-      ok(q.on && q.clear && q.right, name + ' screen: the ring sits in the top bar, and the name still fits beside it');
-      await sleep(300); ok((await ink(page)).n > 100, name + ' screen: the ring is drawn');
-      await noOverflow(page, name + ' with ring'); await shot(page, name + '-ring');
+      const q = await S(page, () => { const b = document.querySelector('.markbox').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(), n = document.querySelector('.brand > span:last-child').getBoundingClientRect(), gr = document.getElementById('gear').getBoundingClientRect(); return { on: b.top >= h.top - 1 && b.bottom <= h.bottom + 1, clear: n.left >= b.right, right: n.right <= gr.left }; });
+      ok(q.on && q.clear && q.right, name + ' screen: the logo sits in the top bar, and the name still fits beside it');
+      await noOverflow(page, name + ' header'); await shot(page, name + '-header');
       await ctx.close();
     }
   };
+
   tests['My music app: Apple Music, Spotify or YouTube Music'] = async () => {
     const { ctx, page } = await open();
     await page.waitForSelector('#v-start.on');
@@ -1238,8 +1221,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(vh.live && vh.heard >= 1 && vh.at > 0 && vh.lo > 0, 'levels arrive and the slice of the song being played keeps what was heard: ' + JSON.stringify(vh));
     const after2 = await S(page, () => Array.from(window.__cy.eqShape(100, window.__cy.curSt().now)));
     ok(after2.some((v, i) => Math.abs(v - before2[i]) > .01), 'the bar shows the heard loudness in place of its sketch');
-    await page.waitForFunction(() => window.__cy.BEAT.src === 'live', null, { timeout: 2000 }).catch(() => {});
-    eq(await S(page, () => window.__cy.BEAT.src), 'live', 'the ring round the logo follows the heard music too');
     await S(page, () => window.__cy.au.pause()); await page.waitForTimeout(100);
     ok(await S(page, () => window.__yt.vis.slice(-1)[0] === 'stop' && !window.__cy.VIS.want), 'pausing stops the visualizer');
     ok(await S(page, () => Array.isArray(window.__cy.CACHE.get('vis', window.__cy.curSt().now.k))), 'what was heard is kept for next time');

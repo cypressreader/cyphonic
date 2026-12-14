@@ -24,8 +24,7 @@ img{display:block}
 .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:21px;letter-spacing:-.01em}
 .brand small{display:block;font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--soft);margin-top:1px}
 .brand>span:last-child{line-height:1.05}
-.markbox{width:56px;height:56px;flex:none;display:grid;place-items:center;margin:-4px 0 -4px -6px}
-.markbox canvas{width:100%;height:100%;display:block;grid-area:1/1}
+.markbox{width:40px;height:40px;flex:none;display:grid;place-items:center}
 #mark{display:block;grid-area:1/1}
 .top .gear{margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgb(0 0 0/.2);display:grid;place-items:center;color:var(--soft)}
 .view{display:none;max-width:1100px;margin:0 auto;padding:8px 20px 24px}
@@ -184,7 +183,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
 <div class="app" id="app">
  <div class="backdrop" aria-hidden="true"><div class="blur" id="blur"></div></div>
  <header class="top">
-  <div class="brand"><span class="markbox" aria-hidden="true"><canvas id="ring"></canvas><img id="mark" src="logo.png" width="34" height="34" alt=""></span><span>Cyren<small>SOUND &amp; DISCOVERY</small></span></div>
+  <div class="brand"><span class="markbox" aria-hidden="true"><img id="mark" src="logo.png" width="34" height="34" alt=""></span><span>Cyren<small>SOUND &amp; DISCOVERY</small></span></div>
   <button class="gear" id="gear" aria-label="About and updates" aria-haspopup="dialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
  </header>
 
@@ -866,23 +865,10 @@ au.addEventListener('play',()=>{renderPreview();keepAlive()});
 au.addEventListener('pause',()=>{renderPreview();keepAlive()});
 au.addEventListener('waiting',renderPreview);au.addEventListener('playing',()=>{renderPreview();keepAlive(true)});
 
-/* ---------- the logo moves with the music ----------
-   The preview is read a second time, apart from playback, and measured: how loud the low, middle and high sounds are every 20 ms, and where the hits land.
-   While the song plays, the logo follows those numbers at the player's own clock, so it stays in step. If the preview can't be read, the logo keeps time from the song's tempo instead. */
-const BEAT={url:'',d:null,cache:new Map(),raf:0,ph:0,p:0,src:''};
-/* The logo itself never moves. Beside the name, at the top of every screen, it sits inside a ring of small bars that rise and fall with the music:
-   bass at the top and bottom of the ring, the higher sounds at the sides. The bars' colour drifts between cyan and green and brightens on a hit. */
-const RING={cv:$('ring'),n:40,lev:new Float32Array(40),hue:165,px:0};
-function ringDraw(on){
- const cv=RING.cv,box=cv.getBoundingClientRect();if(!box.width)return;/* not on screen: nothing to draw */
- const px=Math.round(box.width*Math.min(3,window.devicePixelRatio||1));if(RING.px!==px){cv.width=cv.height=RING.px=px}
- const c=cv.getContext('2d'),R=px/2,n=RING.n;c.clearRect(0,0,px,px);c.lineCap='round';c.lineWidth=Math.max(1.5,px*.034);
- for(let i=0;i<n;i++){const a=i/n*6.2832-1.5708,v=RING.lev[i],r0=R*.7,r1=r0+R*(.02+.18*Math.min(1,v));
-  const h=RING.hue+14*Math.sin(i/n*6.2832*2+BEAT.ph*.5);
-  c.beginPath();c.moveTo(R+Math.cos(a)*r0,R+Math.sin(a)*r0);c.lineTo(R+Math.cos(a)*r1,R+Math.sin(a)*r1);
-  c.strokeStyle='hsl('+h.toFixed(0)+' 88% '+(on?(52+14*BEAT.p).toFixed(0):'46')+'%)';c.globalAlpha=on?.5+.5*Math.min(1,v*1.4):.4;c.stroke()}
- c.globalAlpha=1;
-}
+/* ---------- hearing the preview ----------
+   The preview is read a second time, apart from playback, and measured: how loud the low, middle and high sounds are every 20 ms,
+   and where the hits land. That gives the progress wave its shape for a preview, and the song's tempo and energy. */
+const BEAT={url:'',d:null,cache:new Map(),raf:0};
 const calm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 async function beatBytes(url){
  try{const r=await fetch(url);if(r.ok)return await r.arrayBuffer()}catch(e){}
@@ -901,7 +887,7 @@ function beatScan(ab){
   lo[f]=Math.sqrt(sl/hop);mid[f]=Math.sqrt(sm/hop);hi[f]=Math.sqrt(sh/hop)}
  const top=(arr,q)=>{const s=Float32Array.from(arr).sort();return s[Math.min(s.length-1,Math.floor(s.length*q))]};
  const tl=top(lo,.95),tm=top(mid,.95),th=top(hi,.95);if(Math.max(tl,tm,th)<1e-4)return null;
- /* before the levels are evened out for the ring: how loud the preview is, and how much of it is high sound */
+ /* before the levels are evened out: how loud the preview is, and how much of it is high sound */
  let sq=0,sh2=0;for(let f=0;f<n;f++){sq+=lo[f]*lo[f]+mid[f]*mid[f]+hi[f]*hi[f];sh2+=hi[f]*hi[f]}
  const rms=Math.sqrt(sq/n),bright=sq>0?Math.sqrt(sh2/sq):0;
  const nz=(arr,t)=>{const k=t>1e-5?1/t:0;for(let i=0;i<n;i++)arr[i]=Math.min(1.15,arr[i]*k)};nz(lo,tl);nz(mid,tm);nz(hi,th);
@@ -1015,29 +1001,9 @@ function eqDraw(){
  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);at(e);cv.onpointermove=at});
  cv.addEventListener('pointerup',()=>{cv.onpointermove=null});cv.addEventListener('pointercancel',()=>{cv.onpointermove=null});
  cv.addEventListener('keydown',e=>{const k=e.key,t=au.currentTime||0;const v=k==='ArrowRight'||k==='ArrowUp'?t+10:k==='ArrowLeft'||k==='ArrowDown'?t-10:k==='Home'?0:k==='End'?(au.duration||0)-1:null;if(v!==null){e.preventDefault();seek(v)}})}
-function beatTick(){
- BEAT.raf=0;
- const on=!au.paused&&!au.ended&&!hid()&&!calm();
- let lo=0,mid=0,hi=0,kick=0;
- if(on){
-  /* a full song from YouTube is longer than the measured preview, so the ring keeps time from the tempo instead */
-  const t=au.currentTime,d=au.yt?null:BEAT.d;
-  if(au.yt&&visLive()){lo=VIS.lo;mid=VIS.mid;hi=VIS.hi;kick=VIS.kick;BEAT.src='live'}
-  else if(d){const i=Math.min(d.n-1,Math.max(0,Math.floor((t+.03)/d.hop)));lo=d.lo[i];mid=d.mid[i];hi=d.hi[i];kick=d.fx[i];BEAT.src='sound'}
-  else{const st=curSt(),s=st&&sndOf(st.now),bpm=s&&s.bpm||112,ph=(t*bpm/60)%1;kick=Math.exp(-ph*6);lo=.3+.7*kick;mid=.5+.3*Math.sin(t*5.1);hi=.4+.3*Math.sin(t*8.3+1);BEAT.src='tempo'}
- }
- BEAT.p=on?Math.max(kick,BEAT.p*.86):BEAT.p*.8;
- BEAT.ph+=.05+.1*hi+.08*BEAT.p;
- /* the colour slides from green (127) through the logo's own mint to cyan-blue (203) and back, about every 8 beats */
- if(on)RING.hue=165+38*Math.sin(au.currentTime*.42);
- let still=!on&&BEAT.p<.01;if(eqDraw())still=false;
- for(let i=0,n=RING.n;i<n;i++){const d=Math.abs(((i/n)*2+.5)%2-1),want=on?(lo*(1-d)*(1-d)+mid*2.6*d*(1-d)+hi*d*d)*(.65+.35*Math.sin(i*2.3+BEAT.ph*3)):0;
-  RING.lev[i]+=(want-RING.lev[i])*(want>RING.lev[i]?.6:.14);if(RING.lev[i]>.01)still=false}
- if(still){RING.lev.fill(0);BEAT.p=0;ringDraw(false);return}
- ringDraw(true);
- BEAT.raf=requestAnimationFrame(beatTick);
-}
-function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick);else if(!BEAT.raf)ringDraw(false)}
+/* one frame loop for the progress wave: runs while the song plays on screen, and stops by itself */
+function beatTick(){BEAT.raf=0;if(eqDraw())BEAT.raf=requestAnimationFrame(beatTick)}
+function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick);else if(!BEAT.raf)eqDraw()}
 au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);document.addEventListener('visibilitychange',beatGo);
 function togglePlay(){
  const st=curSt();if(!st||!st.now)return;
@@ -1136,7 +1102,7 @@ function renderUpNext(){
 }
 function renderPlaying(){
  {const s0=curSt();$('prev').disabled=!pastOf(s0).length}
- if(!BEAT.raf)requestAnimationFrame(()=>{if(!BEAT.raf)ringDraw(false)});/* the still ring, when nothing is playing */
+ 
  const st=curSt(),on=!!(st&&st.now);
  $('npOn').hidden=!on;$('npOff').hidden=on;
  $('app').classList.toggle('playing',on&&curView==='playing');
@@ -1991,7 +1957,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it&&!ytWanted()){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
 })();
-window.__cy={VIS,visFeed,eqShape,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,RING,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={VIS,visFeed,eqShape,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>
