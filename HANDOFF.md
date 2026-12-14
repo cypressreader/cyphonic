@@ -20,8 +20,41 @@
 - Pinned tiles: wider on big screens (min 230px), current one marked with a thin mint ring, more room below.
 - Offered David (no answer yet): a "New playlist" button; iPhone screen-off playback only possible with previews.
 
+## Expert review backlog (David approved all 29 on 14 Dec; page: https://claude.ai/artifact/CZaxZNHe2praRFdVoWMCj4)
+Tick each when done on `claude/next`. Order: playback core, then station brain, then screens, then extras.
+- [ ] p1 Load the next song on a second hidden YouTube player in the last 30 s (muted, paused)
+- [ ] a1 Real crossfade using that player; Settings: off/3/6/12 s; none within one album
+- [ ] a2 YouTube copy >6 s longer than Apple's length: end (or start the blend) at Apple's length
+- [ ] a5 Same album, next track: no fade, no blend
+- [ ] a3 Loudness from the preview when AcousticBrainz has none; "Same volume" on by default
+- [ ] a4 Quarter-second fade on pause and play
+- [ ] r3 Ask AcousticBrainz for the key too; nudge toward matching/neighboring keys
+- [ ] r4 Artist likes per station, smaller share carried to other stations
+- [ ] r5 Skip weight by when it happens (5 s strong, 3 min almost nothing); hearing through helps
+- [ ] r7 New station: seed, then the two closest known-artist fan songs, then widen
+- [ ] r1 Plan 6 ahead along an arc (ease in, build, peak, breather) around the seed's energy; dial moves the arc
+- [ ] r2 Station fingerprint (era, energy, tempo range, genre, top fan artists); score picks against it; thumbs widen it
+- [ ] r6 Familiar-to-Adventurous slider (Deep cuts stays a switch), "about N new artists an hour"
+- [ ] u1 Swipe cover for next/previous, tap cover for lyrics
+- [ ] u2 Half-folded Fold: cover/lyrics top, controls bottom
+- [ ] u3 Up next: hold to drag, swipe to remove, Undo
+- [ ] u4 "New playlist" button in Library, "Add to playlist" on song rows
+- [ ] u5 Thumbs up: burst + buzz + "More like this coming up"
+- [ ] u6 Start opens on "Made for you": daily mixes per taste, Fresh finds, then stations
+- [ ] p2 Save each station's pool with it; refresh in the background
+- [ ] p3 Lost connection: hold, "Waiting for a connection", resume by itself
+- [ ] p4 Measure the next 3 songs ahead. CHANGE: on cellular too, except when the phone is in power saving
+- [ ] p5 Test: tap a station -> music in under 2 s with the stand-in services
+- [ ] w1 Playlists play in Cyren (in order / shuffle) + "Start a station from this". CHANGE: the "add to" button names the music app the reader chose, not always Apple Music
+- [ ] w2 Save a backup / Restore (one file)
+- [ ] w3 Android share menu: share a song from another app -> station
+- [ ] w4 Shuffle my stations
+- [ ] w5 ListenBrainz listens. CHANGE: on by default (it still needs the reader's free ListenBrainz token to send)
+- [ ] w6 Search history by station and day, thumbs on each row
+
 ## Next
-1. Whatever David reports from trying 3.4 on the Fold.
+1. The expert review backlog above, in that order.
+2. Whatever David reports from trying 3.4 on the Fold.
 2. Not planned (said no): offline listening, Android Auto, accounts.
 
 ## Dead ends (don't retry)
