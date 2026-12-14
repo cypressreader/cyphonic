@@ -28,13 +28,13 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] a5 Same album, next track: no fade, no blend
 - [x] a3 Loudness from the preview when AcousticBrainz has none; "Same volume" on by default
 - [x] a4 Quarter-second fade on pause and play
-- [ ] r3 Ask AcousticBrainz for the key too; nudge toward matching/neighboring keys
-- [ ] r4 Artist likes per station, smaller share carried to other stations
-- [ ] r5 Skip weight by when it happens (5 s strong, 3 min almost nothing); hearing through helps
-- [ ] r7 New station: seed, then the two closest known-artist fan songs, then widen
-- [ ] r1 Plan 6 ahead along an arc (ease in, build, peak, breather) around the seed's energy; dial moves the arc
-- [ ] r2 Station fingerprint (era, energy, tempo range, genre, top fan artists); score picks against it; thumbs widen it
-- [ ] r6 Familiar-to-Adventurous slider (Deep cuts stays a switch), "about N new artists an hour"
+- [x] r3 Ask AcousticBrainz for the key too; nudge toward matching/neighboring keys
+- [x] r4 Artist likes per station, smaller share carried to other stations
+- [x] r5 Skip weight by when it happens (5 s strong, 3 min almost nothing); hearing through helps
+- [x] r7 New station: seed, then the two closest known-artist fan songs, then widen
+- [x] r1 Plan 6 ahead along an arc (ease in, build, peak, breather) around the seed's energy; dial moves the arc
+- [x] r2 Station fingerprint (era, energy, tempo range, genre, top fan artists); score picks against it; thumbs widen it
+- [x] r6 Familiar-to-Adventurous slider (Deep cuts stays a switch), "about N new artists an hour"
 - [ ] u1 Swipe cover for next/previous, tap cover for lyrics
 - [ ] u2 Half-folded Fold: cover/lyrics top, controls bottom
 - [ ] u3 Up next: hold to drag, swipe to remove, Undo

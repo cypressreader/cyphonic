@@ -610,7 +610,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Dreams');
     eq(await text(page, '#artist'), 'Fleetwood Mac', 'artist shows');
     eq(await text(page, '#stName'), 'Dreams radio', 'station name');
-    ok(/Familiar mode · Balanced energy/.test(await text(page, '#stMode')), 'mode line');
+    ok(/Mostly familiar · Balanced energy/.test(await text(page, '#stMode')), 'mode line: ' + await text(page, '#stMode'));
     ok(/The song this station started from/.test(await text(page, '#why')), 'why line for the seed song');
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.1, null, { timeout: 6000 });
     ok(true, 'the preview is really playing');
@@ -719,28 +719,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await sleep(600);
     await openSt(page); await page.waitForSelector('#sheet.show');
     const body = await text(page, '#sheetBody');
-    for (const w of ['Station mode', 'Familiar', 'Discovery', 'Deep cuts', 'Energy', 'Mellow', 'Upbeat', 'Add variety', 'Save as a playlist', 'What Cyren has learned', 'No repeats', 'ListenBrainz']) ok(body.includes(w), 'station sheet has "' + w + '"');
+    for (const w of ['Familiar or adventurous', 'Songs I know', 'Surprise me', 'new artists an hour', 'Deep cuts', 'Energy', 'Mellow', 'Upbeat', 'Add variety', 'Save as a playlist', 'What Cyren has learned', 'No repeats', 'ListenBrainz']) ok(body.includes(w), 'station sheet has "' + w + '"');
     await shot(page, 'phone-station-sheet');
     const fam = await queue(page);
     ok(fam.filter(x => x.src === 'fans' && x.rank < 40 || x.src === 'own' && x.rank < 12 || x.src === 'sim').length >= 5, 'Familiar favours the closest songs: ' + fam.map(x => x.src + x.rank).join(' '));
     /* Deep cuts */
-    await page.locator('.modes label', { hasText: 'Deep cuts' }).click();
-    ok(/Deep cuts mode/.test(await toastText(page)), 'mode toast');
+    await page.locator('#deep').check();
+    ok(/Deep cuts on/.test(await toastText(page)), 'deep cuts toast');
     const deep = await queue(page);
     ok(deep.filter(x => (x.src === 'own' && x.rank >= 10) || (x.src === 'fans' && x.rank >= 35) || (x.src === 'sim' && x.rank >= 8)).length >= 5, 'Deep cuts picks lesser-played songs: ' + deep.map(x => x.src + x.rank).join(' '));
-    ok(/Deep cuts mode/.test(await text(page, '#stMode')), 'mode line updates');
+    ok(/Deep cuts · /.test(await text(page, '#stMode')), 'mode line updates');
     const own = deep.find(x => x.src === 'own');
     if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
       ok(/Deep cut: a lesser-played Fleetwood Mac song/.test(await text(page, '#why')), 'deep cut why line: ' + await text(page, '#why')); await openSt(page); await page.waitForSelector('#sheet.show'); }
     /* Discovery */
-    await page.locator('.modes label', { hasText: 'Discovery' }).click();
+    await page.locator('#deep').uncheck();
+    await page.locator('#adv').fill('100'); await page.locator('#adv').dispatchEvent('change');
+    ok(/Surprise me: About 8 new artists an hour/.test(await toastText(page)), 'slider toast: ' + await toastText(page));
     const disc = await queue(page);
     const known = await S(page, () => Object.entries(window.__cy.DB.artists).filter(([k, a]) => a.p >= 2 || a.w > 0).map(x => x[0]));
     ok(disc.filter(x => !known.includes(mock.norm(x.a).replace(/^the /, ''))).length >= 5, 'Discovery brings artists you have not played');
     ok(disc.every(x => x.a !== 'Fleetwood Mac'), 'Discovery steps away from the seed artist');
     /* energy dial */
     const avg = async () => S(page, () => { const c = window.__cy, q = c.curSt().queue.map(x => c.sndOf(x)).filter(Boolean); return q.reduce((a, b) => a + b.en, 0) / q.length; });
-    await page.locator('.modes label', { hasText: 'Familiar' }).click();
+    await page.locator('#adv').fill('0'); await page.locator('#adv').dispatchEvent('change');
     await page.locator('#energy').fill('1'); await page.locator('#energy').dispatchEvent('change');
     ok(/Mellow energy\. Up next has changed/.test(await toastText(page)), 'energy toast');
     const mellow = await avg();
@@ -1230,7 +1232,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
     await page.locator('#results .row', { hasText: 'Song' }).first().click();
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
-    await S(page, () => { const st = window.__cy.curSt(); st.name = 'Our road songs'; st.energy = 4; st.mode = 'discovery'; st.seeds.push({ type: 'artist', a: 'Stevie Nicks' }); navigator.clipboard.writeText = t => { window.__clip = t; return Promise.resolve(); }; });
+    await S(page, () => { const st = window.__cy.curSt(); st.name = 'Our road songs'; st.energy = 4; st.mode = 'discovery'; st.adv = 80; st.seeds.push({ type: 'artist', a: 'Stevie Nicks' }); navigator.clipboard.writeText = t => { window.__clip = t; return Promise.resolve(); }; });
     await page.click('#opts'); await page.locator('[data-o=sendst]').click(); await sleep(300);
     const link = await S(page, () => window.__clip || '');
     ok(/^Listen to Our road songs on Cyren: https:\/\/cypressreader\.com\/Cyren\/#st=[A-Za-z0-9_-]+$/.test(link), 'the link names the station and opens Cyren: ' + link.slice(0, 90));
@@ -1307,6 +1309,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* an audio upload that runs long ends at Apple's length */
     const end = await S(page, () => { const s = window.__cy.curSt(), id = window.__cy.au.src.slice(-11); window.__cy.CACHE.set('yta', id, 1); s.now.it.ms = 200000; return window.__cy.songEnd(s.now, 241); });
     eq(end, 201.5, 'a 4-minute upload of a 3:20 song ends at 3:21.5');
+    await ctx.close();
+  };
+  /* the station brain: keys that mix, skips by timing, the DJ arc, thumbs that belong to a station */
+  tests['station brain: keys, skips, arc, per-station thumbs'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    const k = await S(page, () => { const c = window.__cy; return [c.camelot('C', 'major'), c.camelot('A', 'minor'), c.camelot('G', 'major'), c.camelot('F#', 'minor'), c.keyFit(20, 8), c.keyFit(20, 21), c.keyFit(8, 11), c.keyFit(0, 8)]; });
+    eq(k.slice(0, 4).join(','), '20,8,21,11', 'keys on the DJ wheel: C major 8B, A minor 8A, G major 9B, F# minor 11A');
+    eq(k.slice(4).join(','), '1,1,0.85,1', 'a relative key or the next one along mixes; far keys are nudged down; unknown is neutral');
+    const sk = await S(page, () => { const f = window.__cy.skipWeight; return [f(3, 240), f(12, 240), f(40, 240), f(100, 240), f(150, 240), f(220, 240), f(25, 30)]; });
+    eq(sk.join(','), '1.5,1,0.5,0.25,0.1,0,0', 'a skip counts less the later it comes; a preview heard past 20 s is not a skip: ' + sk);
+    const arc = await S(page, () => { const c = window.__cy, st = { energy: 3, seeds: [], ai: 0 }; const out = []; const was = c.curSt(); st.seeds = was.seeds; st.id = was.id; for (let i = 0; i < 8; i++) { st.ai = i; out.push(c.arcTarget(st)); } return out; });
+    ok(arc[0] === null || (arc[5] > arc[0] && arc[7] < arc[5]), 'the arc builds to a peak, then takes a breather: ' + arc);
+    const tw = await S(page, () => { const c = window.__cy, D = c.DB, a = D.stations[0], b = JSON.parse(JSON.stringify(a)); b.id = 'other'; b.aw = {}; D.stations.push(b); a.aw = a.aw || {};
+      const ak = 'testartist'; D.artists[ak] = { n: 'Test', w: 0, p: 0 }; const w0 = D.artists[ak].w; D.artists[ak].w = 1; c.stTaste(a, ak, 1 - w0);
+      const eff = s => (D.artists[ak].w * .4) + (s.aw[ak] || 0); return [eff(a), eff(b)]; });
+    ok(tw[0] > .99 && tw[1] < .45, 'a thumbs up counts fully on its station, less on others: ' + tw);
     await ctx.close();
   };
   tests['lyrics'] = async () => {
