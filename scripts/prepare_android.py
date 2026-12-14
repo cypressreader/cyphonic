@@ -26,7 +26,7 @@ BUILD = os.environ.get('BUILD_NUMBER', '1').strip() or '1'
 LABEL = os.environ.get('APP_LABEL', '').strip() or '1.0'
 REPO = os.environ.get('GITHUB_REPOSITORY', '').strip() or os.environ.get('CP_REPO', '').strip()
 NIGHT_SLATE = (0x0B, 0x12, 0x0E)
-CYPRESS_DEEP = '#0A2216'
+CYPRESS_DEEP = '#091C16'
 
 
 def die(msg):
@@ -149,7 +149,7 @@ if 'cy_splash' not in sx:
     if k == 1:
         open(sty, 'w', encoding='utf-8').write(sx2)
         with open(os.path.join(RES, 'values', 'cy_splash.xml'), 'w', encoding='utf-8') as f:
-            f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="cy_splash">#0B120E</color>\n</resources>\n')
+            f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="cy_splash">#091C16</color>\n</resources>\n')
 say('launch screen set (%d pictures)' % n)
 
 # --- 6. where the app looks for updates ----------------------------------------------------------

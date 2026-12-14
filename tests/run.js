@@ -56,7 +56,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   const tests = {};
   tests['the logo moves with the music'] = async () => {
-    const bars = page => S(page, () => [...document.querySelectorAll('#mark .bars path')].map(b => b.style.transform));
+    const bars = page => S(page, () => [...document.querySelectorAll('#markG path')].map(b => b.getAttribute('d')));
+    const rest = page => S(page, () => { const r = window.__cy.ribbon({ n: 6 }); return [...document.querySelectorAll('#markG path')].every((b, i) => b.getAttribute('d') === r[i]); });
     const start = async (o) => {
       const r = await open(o); const { page } = r;
       await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
@@ -66,14 +67,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     };
     /* 1: the preview's own sound drives it */
     let { ctx, page } = await start({ mock: { audioSeconds: 6 } });
-    eq((await bars(page)).length, 13, 'the logo has its 13 bars');
+    eq((await bars(page)).length, 6, 'the ribbon logo is drawn with its 6 lines');
+    ok(/#00E5D0/i.test(await S(page, () => document.getElementById('lg').innerHTML)) && /#4DE6A6/i.test(await S(page, () => document.getElementById('lg').innerHTML)), 'the ribbon uses Acoustic Cyan and Electric Mint');
+    const fits = await S(page, () => { const r = document.getElementById('markG').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(); return r.width > 30 && r.top >= h.top - 1 && r.bottom <= h.bottom + 1 && r.left >= 0; }); ok(fits, 'the ribbon sits inside the top bar');
     await page.waitForFunction(() => window.__cy.BEAT.d && window.__cy.BEAT.src === 'sound', null, { timeout: 8000 }).catch(() => {});
     const d = await S(page, () => { const d = window.__cy.BEAT.d; if (!d) return null; let hits = 0; for (let i = 1; i < d.n; i++) if (d.fx[i] > .6 && d.fx[i - 1] <= .6) hits++; return { n: d.n, hop: d.hop, hits }; });
     ok(d && Math.abs(d.hop - .02) < .002 && d.n > 250, 'the preview was measured every 20 ms: ' + JSON.stringify(d));
     ok(d && d.hits >= 20 && d.hits <= 28, 'it found the 24 thumps in the 6-second test song: ' + (d && d.hits));
     const seen = new Set(); let maxScale = 1;
     for (let i = 0; i < 25; i++) { (await bars(page)).forEach(x => seen.add(x)); maxScale = Math.max(maxScale, await S(page, () => parseFloat((/scale\(([\d.]+)\)/.exec(document.getElementById('mark').style.transform) || [0, 1])[1]))); await sleep(40); }
-    ok(seen.size > 20, 'the bars keep changing while the song plays (' + seen.size + ' different shapes seen)');
+    ok(seen.size > 60, 'the ribbon keeps changing shape while the song plays (' + seen.size + ' different line shapes seen)');
     ok(maxScale > 1.08, 'the whole logo bumps on a hit (grew to ' + maxScale + ')');
     const box = await S(page, () => { const r = document.querySelector('.brand span').getBoundingClientRect(); return r.left; });
     await sleep(120);
@@ -82,7 +85,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* pause: it settles back to the still logo and stops working */
     await S(page, () => window.__cy.au.pause());
     await page.waitForFunction(() => !window.__cy.BEAT.raf && !document.getElementById('mark').style.transform, null, { timeout: 4000 }).catch(() => {});
-    ok((await bars(page)).every(x => !x) && !(await S(page, () => window.__cy.BEAT.raf)), 'paused: the logo is still again and the animation has stopped');
+    ok((await rest(page)) && !(await S(page, () => window.__cy.BEAT.raf)), 'paused: the logo is back to its still shape and the animation has stopped');
     await S(page, () => window.__cy.au.play());
     await page.waitForFunction(() => document.getElementById('mark').style.transform, null, { timeout: 4000 }).catch(() => {});
     ok(!!(await S(page, () => document.getElementById('mark').style.transform)), 'play again: it moves again');
@@ -101,7 +104,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('#results .row', { hasText: 'Song' }).first().click();
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 8000 });
     await sleep(400);
-    ok((await bars(page)).every(x => !x) && !(await S(page, () => window.__cy.BEAT.d)), 'reduce-motion setting: the logo stays still and the preview is not read twice');
+    ok((await rest(page)) && !(await S(page, () => window.__cy.BEAT.d)), 'reduce-motion setting: the logo stays still and the preview is not read twice');
     await ctx.close();
   };
   tests['My music app: Apple Music, Spotify or YouTube Music'] = async () => {
@@ -203,7 +206,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on');
     ok(/CyPhonic/.test(await text(page, '.brand')) && /SOUND & DISCOVERY/.test(await text(page, '.brand')), 'brand and tagline show');
-    eq(await S(page, () => getComputedStyle(document.body).backgroundColor), 'rgb(11, 18, 14)', 'Night Slate background');
+    eq(await S(page, () => getComputedStyle(document.body).backgroundColor), 'rgb(9, 28, 22)', 'CyPhonic Deep background');
     ok(/Inter/.test(await S(page, () => getComputedStyle(document.body).fontFamily)), 'Inter font');
     ok(await S(page, () => document.fonts.ready.then(() => document.fonts.check('600 17px Inter'))), 'the bundled Inter font loads');
     await noOverflow(page, 'start'); await shot(page, 'phone-start');
@@ -652,7 +655,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* contrast of the soft text on the darkest and lightest surfaces it sits on */
     const lum = c => { const v = c.map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
     const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
-    ok(cr([183, 202, 190], [17, 36, 25]) >= 4.5 && cr([244, 250, 246], [11, 18, 14]) >= 7 && cr([4, 20, 12], [0, 184, 107]) >= 4.5 && cr([11, 18, 14], [77, 230, 166]) >= 4.5, 'text colours are easy to read against their backgrounds');
+    ok(cr([183, 202, 190], [16, 39, 31]) >= 4.5 && cr([255, 255, 255], [9, 28, 22]) >= 7 && cr([4, 20, 12], [0, 184, 107]) >= 4.5 && cr([9, 28, 22], [77, 230, 166]) >= 4.5, 'text colours are easy to read against their backgrounds');
   };
 
   if (LIVE) tests['LIVE: the real ListenBrainz and AcousticBrainz answer the app from a browser'] = async () => {

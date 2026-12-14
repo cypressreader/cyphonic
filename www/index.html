@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B120E">
+<meta name="theme-color" content="#091C16">
 <title>CyPhonic</title>
 <style>
 @font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-:root{color-scheme:dark;--bg:#0B120E;--deep:#0A2216;--panel:#112419;--line:#20382a;--ink:#F4FAF6;--soft:#b7cabe;--emerald:#00B86B;--mint:#4DE6A6;
+:root{color-scheme:dark;--bg:#091C16;--deep:#091C16;--panel:#10271F;--line:#1F3A30;--ink:#FFFFFF;--soft:#b7cabe;--emerald:#00B86B;--mint:#4DE6A6;--cyan:#00E5D0;
  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
@@ -24,8 +24,7 @@ img{display:block}
 .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:21px;letter-spacing:-.01em}
 .brand small{display:block;font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--soft);margin-top:1px}
 .brand span{line-height:1.05}
-#mark{overflow:visible;transform-origin:50% 62%;will-change:transform}
-#mark .bars path{transform-box:fill-box;transform-origin:50% 50%}
+#mark{overflow:visible;transform-origin:50% 50%;will-change:transform;flex:none}
 .top .gear{margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgb(0 0 0/.2);display:grid;place-items:center;color:var(--soft)}
 .view{display:none;max-width:1100px;margin:0 auto;padding:8px 20px 24px}
 .view.on{display:block}
@@ -58,7 +57,7 @@ img{display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
 .pbar{flex:1}
 .track{height:5px;border-radius:9px;background:rgb(255 255 255/.18);overflow:hidden}
-.track div{height:100%;width:0;background:var(--mint)}
+.track div{height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--cyan))}
 .ptime{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);margin-top:5px;font-variant-numeric:tabular-nums}
 .controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:360px;margin:20px auto 0}
 .ctl{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font-size:14px;line-height:1.25;color:var(--soft);text-align:center}
@@ -173,7 +172,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
 <div class="app" id="app">
  <div class="backdrop" aria-hidden="true"><div class="blur" id="blur"></div></div>
  <header class="top">
-  <div class="brand"><svg id="mark" width="30" height="34" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="32"><stop offset="0" stop-color="#4DE6A6"/><stop offset=".55" stop-color="#00B86B"/><stop offset="1" stop-color="#1aa39a"/></linearGradient></defs><g class="bars" stroke="url(#lg)" stroke-width="1.5" stroke-linecap="round" fill="none"><path d="M2.0 12.5V15.5"/><path d="M4.5 11.5V16.5"/><path d="M7.0 10.0V18.0"/><path d="M9.5 8.5V19.5"/><path d="M12.0 6.5V21.5"/><path d="M14.5 4.5V23.5"/><path d="M17.0 2.0V26.0"/><path d="M19.5 4.5V23.5"/><path d="M22.0 6.5V21.5"/><path d="M24.5 8.5V19.5"/><path d="M27.0 10.0V18.0"/><path d="M29.5 11.5V16.5"/><path d="M32.0 12.5V15.5"/></g><path d="M17 22c0 4-.6 7-3.5 9.5h7C17.6 29 17 26 17 22Z" fill="url(#lg)"/></svg><span>CyPhonic<small>SOUND &amp; DISCOVERY</small></span></div>
+  <div class="brand"><svg id="mark" width="40" height="40" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="20" y1="5" x2="85" y2="95"><stop offset="0" stop-color="#00E5D0"/><stop offset=".5" stop-color="#4DE6A6"/><stop offset="1" stop-color="#00B86B"/></linearGradient></defs><g id="markG" fill="none" stroke="url(#lg)" stroke-width="1.7" stroke-linejoin="round"></g></svg><span>CyPhonic<small>SOUND &amp; DISCOVERY</small></span></div>
   <button class="gear" id="gear" aria-label="About and updates" aria-haspopup="dialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
  </header>
 
@@ -283,7 +282,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview.
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='1.3';
+const APP_LABEL='1.4';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -647,9 +646,42 @@ au.addEventListener('waiting',renderPreview);au.addEventListener('playing',rende
 
 /* ---------- the logo moves with the music ----------
    The preview is read a second time, apart from playback, and measured: how loud the low, middle and high sounds are every 20 ms, and where the hits land.
-   While the song plays, the logo's bars follow those numbers at the player's own clock, so it stays in step. If the preview can't be read, the logo keeps time from the song's tempo instead. */
-const BEAT={url:'',d:null,cache:new Map(),raf:0,lv:[],p:0,src:''};
-const markEl=$('mark'),markBars=[...markEl.querySelectorAll('.bars path')];
+   While the song plays, the ribbon follows those numbers at the player's own clock, so it stays in step. If the preview can't be read, the logo keeps time from the song's tempo instead. */
+/*RIBBON*/
+/* The Resonance Ribbon: a band of fine lines that runs round a C and back again, crossing itself twice, so each open end of the C is a small loop.
+   o: {n: lines, w: band half-width, fan: extra spread, amp/ph: a ripple that runs along the band} -> path strings in a 100x100 box */
+const RIB_AX=[[95,20],[76,19],[58,21],[42,25],[26,35],[15,48],[14,60],[22,70],[38,76],[58,79],[78,81],[96,81]];
+let RIB_C=null;
+function ribCentre(M){
+  /* the C itself: a smooth line through RIB_AX, walked at an even pace */
+  const K=RIB_AX,n=K.length,fine=[];
+  for(let i=0;i<n-1;i++)for(let s=0;s<24;s++){const u=s/24,p0=K[Math.max(0,i-1)],p1=K[i],p2=K[i+1],p3=K[Math.min(n-1,i+2)],u2=u*u,u3=u2*u;
+    fine.push([0,1].map(a=>.5*(2*p1[a]+(-p0[a]+p2[a])*u+(2*p0[a]-5*p1[a]+4*p2[a]-p3[a])*u2+(-p0[a]+3*p1[a]-3*p2[a]+p3[a])*u3)))}
+  fine.push(K[n-1]);
+  const len=[0];for(let i=1;i<fine.length;i++)len.push(len[i-1]+Math.hypot(fine[i][0]-fine[i-1][0],fine[i][1]-fine[i-1][1]));
+  const T=len[len.length-1],at=u=>{const d=Math.min(T,Math.max(0,u*T));let i=1;while(i<len.length-1&&len[i]<d)i++;const f=(d-len[i-1])/((len[i]-len[i-1])||1),A=fine[i-1],B=fine[i],L=Math.hypot(B[0]-A[0],B[1]-A[1])||1;
+    return {x:A[0]+(B[0]-A[0])*f,y:A[1]+(B[1]-A[1])*f,nx:-(B[1]-A[1])/L,ny:(B[0]-A[0])/L}};
+  /* out along the C and back, swapping sides twice on the way */
+  const P=[];
+  for(let j=0;j<M;j++){const t=j/M*2*Math.PI,a=Math.cos(t),s=Math.sin(t),q=at((1-a)/2),a2=a*a,b=s*(a2-.27)*(20+72*a2)*(1-.45*a2*a2*a2);
+    P.push([q.x+q.nx*b,q.y+q.ny*b,t,s])}
+  return P.map((p,j)=>{const a=P[(j+M-1)%M],b=P[(j+1)%M],tx=b[0]-a[0],ty=b[1]-a[1],L=Math.hypot(tx,ty)||1;
+    return {x:p[0],y:p[1],nx:-ty/L,ny:tx/L,g:.3+.7*Math.pow(Math.abs(p[3]),.8),t:p[2]}});
+}
+function ribbon(o){
+  o=o||{};const n=o.n||9,M=160,w=(o.w===undefined?5.2:o.w)*(1+(o.fan||0)),amp=o.amp||0,ph=o.ph||0;
+  const C=RIB_C||(RIB_C=ribCentre(M)),out=[];
+  for(let i=0;i<n;i++){const off=n>1?i/(n-1)*2-1:0;let d='';
+    for(let j=0;j<M;j++){const c=C[j],k=off*w*c.g+(amp?amp*c.g*Math.sin(4*c.t+ph+off*1.3):0);
+      d+=(j?'L':'M')+(c.x+c.nx*k).toFixed(2)+' '+(c.y+c.ny*k).toFixed(2)}
+    out.push(d+'Z')}
+  return out;
+}
+/*END RIBBON*/
+const BEAT={url:'',d:null,cache:new Map(),raf:0,f:0,a:0,ph:0,p:0,src:''};
+const markEl=$('mark'),markG=$('markG'),MARK_N=6;
+markG.innerHTML=ribbon({n:MARK_N}).map(d=>'<path d="'+d+'"/>').join('');
+const markLines=[...markG.children],markRest=markLines.map(l=>l.getAttribute('d'));
 const calm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 async function beatBytes(url){
  try{const r=await fetch(url);if(r.ok)return await r.arrayBuffer()}catch(e){}
@@ -695,15 +727,13 @@ function beatTick(){
   else{const st=curSt(),s=st&&sndOf(st.now),bpm=s&&s.bpm||112,ph=(t*bpm/60)%1;kick=Math.exp(-ph*6);lo=.3+.7*kick;mid=.5+.3*Math.sin(t*5.1);hi=.4+.3*Math.sin(t*8.3+1);BEAT.src='tempo'}
  }
  BEAT.p=on?Math.max(kick,BEAT.p*.86):BEAT.p*.8;
- let still=BEAT.p<.01;
- for(let j=0;j<markBars.length;j++){
-  const dd=Math.abs(j-(markBars.length-1)/2)/((markBars.length-1)/2),v=lo*(1-dd)*(1-dd)+mid*2*dd*(1-dd)+hi*dd*dd;
-  const want=on?.5+v*(.75+dd*1.5):1,cur=BEAT.lv[j]===undefined?1:BEAT.lv[j],nv=cur+(want-cur)*(want>cur?.6:.2);
-  BEAT.lv[j]=nv;if(Math.abs(nv-1)>.01)still=false;
-  markBars[j].style.transform='scaleY('+nv.toFixed(3)+')';
- }
- markEl.style.transform='scale('+(1+.16*BEAT.p).toFixed(3)+')';
- if(!on&&still){BEAT.p=0;BEAT.lv=[];markEl.style.transform='';markBars.forEach(b=>b.style.transform='');return}
+ /* bass spreads the band, the middle and high sounds send a ripple round it, and each hit makes the whole mark swell */
+ const fan=on?lo*.5-.12:0,amp=on?1.2+mid*2.6+hi*2.2:0;
+ BEAT.f+=(fan-BEAT.f)*(fan>BEAT.f?.55:.16);BEAT.a+=(amp-BEAT.a)*(amp>BEAT.a?.5:.14);
+ BEAT.ph+=.09+.22*hi+.12*BEAT.p;
+ if(!on&&BEAT.p<.01&&Math.abs(BEAT.f)<.01&&BEAT.a<.05){BEAT.p=BEAT.f=BEAT.a=0;markEl.style.transform='';markLines.forEach((l,i)=>l.setAttribute('d',markRest[i]));return}
+ const ds=ribbon({n:MARK_N,fan:BEAT.f,amp:BEAT.a,ph:BEAT.ph});for(let i=0;i<MARK_N;i++)markLines[i].setAttribute('d',ds[i]);
+ markEl.style.transform='scale('+(1+.13*BEAT.p).toFixed(3)+')';
  BEAT.raf=requestAnimationFrame(beatTick);
 }
 function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick)}
@@ -1328,7 +1358,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
 })();
-window.__cy={get DB(){return DB},RT,au,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={get DB(){return DB},RT,au,BEAT,ribbon,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>

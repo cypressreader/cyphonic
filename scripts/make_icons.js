@@ -1,17 +1,21 @@
-/* Draws CyPhonic's launcher icon (the waveform tree on Cypress Deep) at every size Android wants.
+/* Draws CyPhonic's launcher icon (the Resonance Ribbon on CyPhonic Deep) at every size Android wants.
    Run once with `npm run icons`; the PNGs it writes to icons/ are committed and copied in at build time. */
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..', 'icons');
-const BARS = [[2, 12.5, 15.5], [4.5, 11.5, 16.5], [7, 10, 18], [9.5, 8.5, 19.5], [12, 6.5, 21.5], [14.5, 4.5, 23.5], [17, 2, 26], [19.5, 4.5, 23.5], [22, 6.5, 21.5], [24.5, 8.5, 19.5], [27, 10, 18], [29.5, 11.5, 16.5], [32, 12.5, 15.5]];
-const mark = (mono) => `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="32"><stop offset="0" stop-color="#4DE6A6"/><stop offset=".55" stop-color="#00B86B"/><stop offset="1" stop-color="#1aa39a"/></linearGradient></defs>
- <g stroke="${mono ? '#fff' : 'url(#g)'}" stroke-width="1.6" stroke-linecap="round" fill="none">${BARS.map(b => `<path d="M${b[0]} ${b[1]}V${b[2]}"/>`).join('')}</g>
- <path d="M17 22c0 4-.6 7-3.5 9.5h7C17.600 29 17 26 17 22Z" fill="${mono ? '#fff' : 'url(#g)'}"/>`;
-/* size: canvas px. scale: how much of the canvas the 34-unit mark fills. shape: none | squircle | circle */
+/* the ribbon is drawn by the same code the app uses, lifted straight out of www/index.html */
+const html = fs.readFileSync(path.join(__dirname, '..', 'www', 'index.html'), 'utf8');
+const ribbon = new Function(html.split('/*RIBBON*/')[1].split('/*END RIBBON*/')[0] + '\nreturn ribbon;')();
+const mark = (mono, n, sw) => `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="20" y1="5" x2="85" y2="95"><stop offset="0" stop-color="#00E5D0"/><stop offset=".5" stop-color="#4DE6A6"/><stop offset="1" stop-color="#00B86B"/></linearGradient></defs>
+ <g stroke="${mono ? '#fff' : 'url(#g)'}" stroke-width="${sw}" stroke-linejoin="round" fill="none">${ribbon({ n }).map(d => `<path d="${d}"/>`).join('')}</g>`;
+/* size: canvas px. scale: how much of the canvas the 100-unit mark fills. shape: none | squircle | circle | full */
 const svg = (size, scale, shape, mono) => {
-  const m = size * scale / 34, off = (size - 34 * m) / 2;
-  const bg = shape === 'circle' ? `<circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="#0A2216"/>` : shape === 'squircle' ? `<rect width="${size}" height="${size}" rx="${size * .22}" fill="#0A2216"/>` : shape === 'full' ? `<rect width="${size}" height="${size}" fill="#0A2216"/>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${bg}<g transform="translate(${off} ${off - size * .01}) scale(${m})">${mark(mono)}</g></svg>`;
+  const m = size * scale / 100, off = (size - 100 * m) / 2;
+  /* fewer, heavier lines on small icons so they stay crisp */
+  const px = size * scale, n = px < 60 ? 5 : px < 110 ? 7 : 9, sw = Math.max(.8, 1.15 / m);
+  const grad = `<defs><radialGradient id="bg" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#12332A"/><stop offset="1" stop-color="#091C16"/></radialGradient></defs>`;
+  const bg = shape === 'circle' ? `${grad}<circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="url(#bg)"/>` : shape === 'squircle' ? `${grad}<rect width="${size}" height="${size}" rx="${size * .22}" fill="url(#bg)"/>` : shape === 'full' ? `${grad}<rect width="${size}" height="${size}" fill="url(#bg)"/>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${bg}<g transform="translate(${off} ${off}) scale(${m})">${mark(mono, n, sw)}</g></svg>`;
 };
 (async () => {
   const b = await chromium.launch(), page = await b.newPage();
@@ -31,7 +35,14 @@ const svg = (size, scale, shape, mono) => {
   }
   await render(path.join(OUT, 'icon-512.png'), 512, .7, 'squircle');
   await render(path.join(OUT, 'icon-192.png'), 192, .7, 'squircle');
-  fs.writeFileSync(path.join(OUT, 'cyphonic-mark.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34">${mark(false)}</svg>\n`);
+  fs.writeFileSync(path.join(OUT, 'cyphonic-mark.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${mark(false, 9, 1)}</svg>\n`);
+  /* the one-colour ribbon for the "now playing" notification */
+  fs.writeFileSync(path.join(__dirname, '..', 'native', 'ic_stat_cyphonic.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<!-- The Resonance Ribbon, one colour, for the "now playing" notification. Written by scripts/make_icons.js. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="100" android:viewportHeight="100">
+${ribbon({ n: 3 }).map(d => `    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4.5" android:strokeLineJoin="round" android:pathData="${d.replace(/L/g, ' L').replace(/ (-?[\d.]+) (-?[\d.]+)/g, ' $1,$2').replace(/^M(-?[\d.]+) /, 'M$1,')}" />`).join('\n')}
+</vector>
+`);
   await b.close();
   console.log('icons written to ' + OUT);
 })();
