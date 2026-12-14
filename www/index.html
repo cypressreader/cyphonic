@@ -84,6 +84,13 @@ img{display:block}
 .lyrNext{display:block;font-size:15px;color:var(--soft);line-height:1.35;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lyrics p{margin:0;padding:6px 0;font-size:19px;line-height:1.4;color:var(--soft);transition:color .2s}
 .lyrics p.on{color:var(--ink);font-weight:600}
+.statcard{display:flex;align-items:center;gap:14px;width:100%;margin:26px 0 0;padding:16px;border-radius:16px;border:1px solid #2a4a3c;background:linear-gradient(120deg,#123b2d,#0f2a2e);color:var(--ink);text-align:left}
+.statcard b{display:block;font-size:17px}.statcard small{display:block;color:var(--soft);font-size:15px}
+.big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 4px}
+.big3 div{background:var(--panel);border-radius:14px;padding:12px}.big3 b{display:block;font-size:26px;line-height:1.1}.big3 span{font-size:14px;color:var(--soft)}
+.tops{list-style:none;margin:0;padding:0}.tops li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 0;font-size:16px}
+.tops li span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tops li small{color:var(--soft);font-size:14px}
+.tops li i{grid-column:1/-1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--emerald),var(--cyan))}
 .sleepchip{display:flex;align-items:center;gap:8px;margin:16px auto 0;min-height:40px;padding:0 16px;border-radius:99px;border:1px solid #2f5143;background:var(--panel);color:var(--soft);font-size:15px}
 .sleepchip svg{color:var(--mint)}
 .hint{text-align:center;font-size:14px;color:var(--soft);margin-top:10px}
@@ -329,6 +336,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    <div id="libSide">
     <h2 class="sec">New from your artists</h2>
     <ul class="list" id="news"></ul>
+    <button class="statcard" id="statsBtn" aria-haspopup="dialog"></button>
     <h2 class="sec" style="margin-top:26px">Recently played</h2><ul class="list" id="history"></ul>
    </div>
   </div>
@@ -384,7 +392,7 @@ const nowMs=()=>Date.now()+(TEST.clockSkew||0);
 
 /* ---------- saved state ---------- */
 const DBK='cyphonic.v1';
-const fresh0=()=>({v:1,stations:[],cur:null,liked:{},disliked:{},tired:{},skipped:{},artists:{},lastPlay:{},hist:[],recent:[],pandora:0,playlists:[],pins:[],groups:[],fresh:null,news:null,skipTip:false,cc:'',banned:{},dl:{},clean:false});
+const fresh0=()=>({v:1,stations:[],cur:null,liked:{},disliked:{},tired:{},skipped:{},artists:{},lastPlay:{},hist:[],recent:[],pandora:0,playlists:[],pins:[],groups:[],stats:{},fresh:null,news:null,skipTip:false,cc:'',banned:{},dl:{},clean:false});
 let DB=fresh0();
 try{const j=JSON.parse(localStorage.getItem(DBK)||'null');if(j&&j.v===1)DB=Object.assign(fresh0(),j)}catch(e){}
 let saveT=0;
@@ -826,7 +834,7 @@ async function playTrack(st,tr,o){
  o=o||{};const my=++tok;
  /* remember what was playing, so Previous can go back to it */
  if(st.now&&st.now.k!==tr.k&&!o.back){st.past=st.past||[];st.past.push(st.now);if(st.past.length>20)st.past.shift()}
- if(!st.now||st.now.k!==tr.k)st.plays=(st.plays||0)+1;
+ if(!st.now||st.now.k!==tr.k){st.plays=(st.plays||0)+1;lsStart(st,tr)}
  st.now=tr;st.when=nowMs();DB.cur=st.id;
  st.queue=(st.queue||[]).filter(q=>q.k!==tr.k);
  au.pause();loadingNow=true;
@@ -1110,7 +1118,7 @@ const icoPause='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentCol
 const icoBusy='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
 let ppState='';
 function renderPreview(){
- lyrTick();
+ lyrTick();lsTick();
  const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,p=au.currentTime||0;
  const lb=au.yt?'Full song':'30-second preview';if($('plabel').textContent!==lb)$('plabel').textContent=lb;
  if(!BEAT.raf)eqDraw();$('ptime').textContent=fmt(p);
@@ -1214,7 +1222,7 @@ $('next').onclick=()=>{
 $('up').onclick=async()=>{
  const st=curSt();if(!st||!st.now)return;const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
  if(DB.liked[k]){delete DB.liked[k];ar.w=Math.max(ar.w-1,0);save();renderPlaying();toast('Thumbs up removed.');return}
- DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];delete DB.skipped[k];
+ DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];delete DB.skipped[k];
  ar.w=Math.max(ar.w,0)+1;save();renderPlaying();
  toast(`Got it. More from ${a} and songs like this one.`);
  if(st.kind==='playlist')return;
@@ -1410,6 +1418,57 @@ function lyrSheet(){
 }
 $('lyr').onclick=()=>{const st=curSt();if(!st||!st.now||!LY.d)return;openSheet(st.now.t,lyrSheet(),$('lyr'),'lyrics');setTimeout(lyrTick,80)};
 
+/* ---------- your listening: minutes, songs, artists, stations, kept by month on this phone (13 months) ---------- */
+const LS={tr:null,sid:'',ms:0,at:0};
+const ymOf=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+function lsTick(){const now=Date.now();if(LS.at&&LS.tr)LS.ms+=Math.min(2500,now-LS.at);LS.at=au.paused?0:now}
+function lsMonth(){const ym=ymOf(nowMs()),S=DB.stats;return S[ym]||(S[ym]={m:0,n:0,up:0,a:{},t:{},s:{}})}
+/* a song counts once it has played 20 seconds; the minutes count either way */
+function lsCommit(){
+ lsTick();const tr=LS.tr,ms=LS.ms;LS.ms=0;if(!tr||ms<1000)return;
+ const M=lsMonth();M.m=Math.round((M.m+ms/60000)*10)/10;
+ if(ms>=20000&&!LS.counted){LS.counted=1;M.n++;M.a[tr.a]=(M.a[tr.a]||0)+1;const t=M.t[tr.k]||(M.t[tr.k]=[tr.t,tr.a,0]);t[2]++;
+  const st=DB.stations.find(x=>x.id===LS.sid);if(st){const v=M.s[st.id]||(M.s[st.id]=[st.name,0]);v[0]=st.name;v[1]++}}
+ const ks=Object.keys(DB.stats).sort();while(ks.length>13)delete DB.stats[ks.shift()];
+ /* keep each month's lists short */
+ const trim=(o,n,f)=>{const e=Object.entries(o);if(e.length>n){e.sort((a,b)=>f(b[1])-f(a[1]));for(const [k] of e.slice(n))delete o[k]}};
+ trim(M.a,60,v=>v);trim(M.t,80,v=>v[2]);trim(M.s,30,v=>v[1]);save();
+}
+function lsStart(st,tr){lsCommit();LS.tr=tr;LS.sid=st.id;LS.counted=0;LS.at=0}
+au.addEventListener('pause',lsTick);au.addEventListener('play',lsTick);
+setInterval(()=>{if(LS.tr&&LS.ms>=60000)lsCommit()},30000);
+addEventListener('pagehide',lsCommit);
+let statM='';
+function statSum(keys){
+ const out={m:0,n:0,up:0,a:{},t:{},s:{}};
+ for(const k of keys){const M=DB.stats[k];if(!M)continue;out.m+=M.m;out.n+=M.n;out.up+=M.up||0;
+  for(const [a,n] of Object.entries(M.a))out.a[a]=(out.a[a]||0)+n;
+  for(const [k2,v] of Object.entries(M.t)){const t=out.t[k2]||(out.t[k2]=[v[0],v[1],0]);t[2]+=v[2]}
+  for(const [k2,v] of Object.entries(M.s)){const t=out.s[k2]||(out.s[k2]=[v[0],0]);t[0]=v[0];t[1]+=v[1]}}
+ return out;
+}
+const hrs=m=>m>=60?Math.floor(m/60)+' h '+Math.round(m%60)+' min':Math.round(m)+' min';
+const monthName=k=>new Date(+k.slice(0,4),+k.slice(5)-1,15).toLocaleDateString('en-US',{month:'long',year:'numeric'});
+function statsSheet(){
+ const ks=Object.keys(DB.stats).sort().reverse(),now=ymOf(nowMs()),yr=now.slice(0,4);
+ if(!statM)statM=now;
+ const yearKeys=ks.filter(k=>k.startsWith(yr));
+ const S=statM==='year'?statSum(yearKeys):statSum([statM]);
+ const tops=(o,f,lab,n)=>{const e=Object.values(o).sort((a,b)=>f(b)-f(a)).slice(0,n);if(!e.length)return '';const mx=f(e[0])||1;
+  return `<ol class="tops">${e.map(v=>`<li><span>${lab(v)}</span><small>${f(v)===1?'1 play':f(v)+' plays'}</small><i style="width:${Math.max(4,Math.round(f(v)/mx*100))}%"></i></li>`).join('')}</ol>`};
+ const A=Object.entries(S.a).map(([a,n])=>[a,n]);
+ const chips=[...(yearKeys.length>1||new Date().getMonth()===11?[['year','This year']]:[]),...ks.slice(0,6).map(k=>[k,k===now?'This month':new Date(+k.slice(0,4),+k.slice(5)-1,15).toLocaleDateString('en-US',{month:'short'})])];
+ if(!ks.length)return `<section><p class="sub">Nothing yet. Once you’ve listened for a while, your minutes, top artists, songs and stations show up here, month by month. It all stays on this phone.</p></section>`;
+ return `<section><div class="chips" role="group" aria-label="Which month">${chips.map(([k,l])=>`<button class="chip${statM===k?' on':''}" data-o="statm" data-m="${k}" aria-pressed="${statM===k}">${l}</button>`).join('')}</div></section>
+ <section><h3>${statM==='year'?'Your '+yr+' in music':esc(monthName(statM))}</h3><div class="big3"><div><b>${S.m>=60?Math.floor(S.m/60):Math.round(S.m)}</b><span>${S.m>=60?'hours':'minutes'}</span></div><div><b>${S.n}</b><span>${S.n===1?'song':'songs'}</span></div><div><b>${S.up}</b><span>thumbs up</span></div></div><p class="fine">${hrs(S.m)} of listening.</p></section>
+ ${A.length?`<section><h3>Top artists</h3>${tops(A,v=>v[1],v=>esc(v[0]),5)}</section>`:''}
+ ${Object.keys(S.t).length?`<section><h3>Top songs</h3>${tops(S.t,v=>v[2],v=>`${esc(v[0])} <small>· ${esc(v[1])}</small>`,5)}</section>`:''}
+ ${Object.keys(S.s).length?`<section><h3>Top stations</h3>${tops(S.s,v=>v[1],v=>esc(v[0]),3)}</section>`:''}
+ <p class="fine">Counted on this phone only, from songs you listened to for at least 20 seconds.</p>`;
+}
+function statsCard(){const M=DB.stats[ymOf(nowMs())];$('statsBtn').innerHTML=`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="color:var(--mint);flex:none"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span><b>Your listening</b><small>${M&&M.m>=1?'This month: '+hrs(M.m)+', '+M.n+(M.n===1?' song':' songs'):'Your minutes, top artists and songs, month by month'}</small></span>`}
+$('statsBtn').onclick=()=>{lsCommit();statM='';openSheet('Your listening',statsSheet(),$('statsBtn'),'stats')};
+
 /* ---------- station settings ---------- */
 function varietyIdeas(st){
  const rt=rtOf(st),seeds=new Set(st.seeds.map(s=>artistKey(s.a))),cnt=new Map();
@@ -1517,6 +1576,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='station'){openSheet(st.name,stationSheet(),$('stBtn'),'station');return}
  if(act==='stimp'&&stIn){stImport(stIn);return}
  if(act==='sendst'&&st){closeSheet();sendStation(st);return}
+ if(act==='statm'){statM=o.dataset.m;resheet(statsSheet());return}
  if(act==='golib'){closeSheet();location.hash='stations';return}
  {const sg=e.target.closest('[data-swg]');if(sg){swGrp=swGrp===sg.dataset.swg?'':sg.dataset.swg;resheet(switchSheet());return}}
  if(libAct(act,o))return;
@@ -2012,6 +2072,7 @@ function switchSheet(){
  <div class="btns" style="margin-top:18px"><button class="btn" data-o="golib">Open your whole library</button></div>`;
 }
 function renderStations(){
+ statsCard();
  $('moods').innerHTML=`<h2 class="sec">Mood stations</h2><p class="sub" style="margin:0 0 4px">${moodSeeds().length>=2?'Your favorite artists, steered by energy.':'Give a thumbs up to songs by 2 artists and these open.'}</p><div class="chips" style="margin-bottom:22px">${MOODS.map(m=>`<button class="chip" data-mood="${m[0]}" title="${esc(m[3])}">${m[1]}</button>`).join('')}</div>`;
  const f=DB.fresh,warm=warmArtists().length;
  $('fresh').innerHTML=`<h2 class="sec">Fresh finds</h2><p>New songs from artists you’ve thumbed up and artists like them. A new mix every Friday.</p><ul class="list">${
@@ -2255,7 +2316,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it&&!ytWanted()){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
 })();
-window.__cy={TINT,SLEEP,LY,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={TINT,SLEEP,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>

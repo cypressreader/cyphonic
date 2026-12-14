@@ -1286,6 +1286,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await shot(page, 'lyrics');
     await ctx.close();
   };
+  tests['your listening, month by month'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
+    await page.click('#statsBtn'); ok(/Nothing yet/.test(await text(page, '#sheetBody')), 'before any listening it explains itself'); await page.click('#sheetClose');
+    await page.goto(page.url().split('#')[0] + '#start'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    await page.click('#up');
+    /* pretend the song played 3 minutes */
+    await S(page, () => { window.__cy.LS.ms = 180000; window.__cy.lsCommit(); });
+    await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
+    ok(/This month: 3 min, 1 song/.test(await text(page, '#statsBtn')), 'the library shows this month: ' + await text(page, '#statsBtn'));
+    await page.click('#statsBtn'); await page.waitForSelector('#sheet.show .big3');
+    const b = await text(page, '#sheetBody');
+    ok(/3\s*minutes/.test(b) && /1\s*song/.test(b) && /1\s*thumbs up/.test(b), 'minutes, songs and thumbs up: ' + b.slice(0, 160).replace(/\n/g, ' '));
+    ok(/Top artists[\s\S]*Fleetwood Mac/.test(b) && /Top songs[\s\S]*Dreams/.test(b) && /Top stations[\s\S]*Dreams radio/.test(b), 'top artists, songs and stations');
+    await shot(page, 'listening');
+    await ctx.close();
+  };
   tests['sleep timer, smooth song changes, same volume'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
     await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
