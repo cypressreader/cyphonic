@@ -1310,18 +1310,20 @@ function toast(msg,undo,alt){
 }
 function hideToast(){$('toast').classList.remove('show')}
 let opener=null,sheetKind='';
+/* shTok: a sheet closed before its opening frame must not come back when that frame runs */
+let shTok=0;
 function openSheet(title,html,from,kind){
- opener=from||document.activeElement;sheetKind=kind||'';
+ opener=from||document.activeElement;sheetKind=kind||'';const my=++shTok;
  $('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;$('sheet').scrollTop=0;
  $('sheet').hidden=false;
- requestAnimationFrame(()=>{$('sheet').classList.add('show');$('scrim').classList.add('show')});
+ requestAnimationFrame(()=>{if(my!==shTok)return;$('sheet').classList.add('show');$('scrim').classList.add('show')});
  document.body.style.overflow='hidden';
  setTimeout(()=>{if(sheetOpen())$('sheetClose').focus({preventScroll:true})},40);backState();
 }
 const sheetOpen=()=>sheetKind!=='';
 function closeSheet(){
  if(sheetKind==='tune')tuneStop();
- sheetKind='';
+ sheetKind='';shTok++;
  $('sheet').classList.remove('show');$('scrim').classList.remove('show');document.body.style.overflow='';
  setTimeout(()=>{if(!$('sheet').classList.contains('show'))$('sheet').hidden=true},260);
  if(opener&&opener.focus&&document.contains(opener))opener.focus({preventScroll:true});backState();
