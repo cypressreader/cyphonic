@@ -1,3 +1,7 @@
+2.7
+- New name: CyPhonic is now CyRen. Your stations, thumbs and playlists stay just as they were.
+- New progress bar: a wake in dust. Tiny pills show how loud each part of the song is, with a wave that rolls along at the playhead and calms down behind it, like the wake behind a boat.
+
 2.6
 - New progress bar: a capsule equalizer. Each column is a slice of the song; when the song reaches it, it rises to how loud that part is and settles. Loud parts glow cyan, quiet ones deep green.
 - Tap or drag the bar to jump to any part of the song (arrow keys work too).

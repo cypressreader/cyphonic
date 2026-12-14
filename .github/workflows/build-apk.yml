@@ -1,7 +1,7 @@
-# CyPhonic: tests the app, builds the Android APK and publishes it under "Releases".
+# CyRen (formerly CyPhonic): tests the app, builds the Android APK and publishes it under "Releases".
 # Set up the same way as CyPress: every push to main that changes the app makes a new release,
 # and the app's own "Check for updates" button installs it on the phone.
-name: Build CyPhonic APK
+name: Build CyRen APK
 
 on:
   push:
@@ -25,7 +25,7 @@ env:
   # update check always sees a GitHub build as newer. (Run 1 is build 101, run 2 is build 102...)
   RUN: ${{ github.run_number }}
   # Shown to people as the version. Must match APP_LABEL in www/index.html.
-  APP_LABEL: "2.6"
+  APP_LABEL: "2.7"
 
 jobs:
   test:
@@ -188,7 +188,7 @@ jobs:
           fi
           # the finished app must never ask for location, contacts, the microphone or the camera
           if "$BT/aapt2" dump permissions cyphonic.apk | grep -iE "LOCATION|CONTACTS|RECORD_AUDIO|CAMERA"; then
-            echo "::error title=Unexpected permission::The finished app asks for a permission CyPhonic does not need (see the line above)."
+            echo "::error title=Unexpected permission::The finished app asks for a permission CyRen does not need (see the line above)."
             exit 1
           fi
 
@@ -210,7 +210,7 @@ jobs:
             # only this version's section, so the app's update box shows what is new, not the whole history
             awk -v L="$APP_LABEL" '$0""==L""{p=1;next} p&&/^[0-9]+\.[0-9]+[a-z]?$/{exit} p' whats-new.txt >> notes.txt
           fi
-          if [ ! -s notes.txt ]; then echo "CyPhonic build ${BUILD_NUMBER}" >> notes.txt; fi
+          if [ ! -s notes.txt ]; then echo "CyRen build ${BUILD_NUMBER}" >> notes.txt; fi
           if [ -n "${SIGN_SHA256:-}" ]; then
             {
               echo ""
@@ -219,10 +219,10 @@ jobs:
             } >> notes.txt
           fi
           gh release delete "$TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
-          gh release create "$TAG" cyphonic.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CyPhonic v${APP_LABEL} (build ${BUILD_NUMBER})" --notes-file notes.txt --latest
+          gh release create "$TAG" cyphonic.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CyRen v${APP_LABEL} (build ${BUILD_NUMBER})" --notes-file notes.txt --latest
           {
-            echo "### CyPhonic v${APP_LABEL} (build ${BUILD_NUMBER}) is published"
+            echo "### CyRen v${APP_LABEL} (build ${BUILD_NUMBER}) is published"
             echo ""
-            echo "On the phone: open CyPhonic, tap the settings button at the top right, then **Check for updates**."
+            echo "On the phone: open CyRen, tap the settings button at the top right, then **Check for updates**."
             echo "First time: download **cyphonic.apk** from https://github.com/${GITHUB_REPOSITORY}/releases/latest and open it."
           } >> "$GITHUB_STEP_SUMMARY"

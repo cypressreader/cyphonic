@@ -1,4 +1,6 @@
-# CyPhonic
+# CyRen
+
+_Formerly CyPhonic. The app id (`com.cyphonic.app`), the signing key alias, the repository and `cyphonic.apk` keep the old name on purpose, so installed copies keep updating._
 
 Sound & Discovery. A free personal radio app for Android (built for the Samsung Z Fold).
 

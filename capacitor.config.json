@@ -1,6 +1,6 @@
 {
   "appId": "com.cyphonic.app",
-  "appName": "CyPhonic",
+  "appName": "CyRen",
   "webDir": "www",
   "server": {
     "androidScheme": "https"

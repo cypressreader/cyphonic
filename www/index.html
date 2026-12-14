@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#091C16">
-<title>CyPhonic</title>
+<title>CyRen</title>
 <style>
 @font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -61,7 +61,7 @@ img{display:block}
 .pp.busy svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .pbar{flex:1}
-.eq{display:block;width:100%;height:44px;touch-action:none;cursor:pointer;border-radius:6px}
+.eq{display:block;width:100%;height:46px;touch-action:none;cursor:pointer;border-radius:6px}
 .eq:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
 .ptime{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);margin-top:5px;font-variant-numeric:tabular-nums}
 .controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:360px;margin:20px auto 0}
@@ -184,7 +184,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
 <div class="app" id="app">
  <div class="backdrop" aria-hidden="true"><div class="blur" id="blur"></div></div>
  <header class="top">
-  <div class="brand"><span class="markbox" aria-hidden="true"><canvas id="ring"></canvas><img id="mark" src="logo.png" width="34" height="34" alt=""></span><span>CyPhonic<small>SOUND &amp; DISCOVERY</small></span></div>
+  <div class="brand"><span class="markbox" aria-hidden="true"><canvas id="ring"></canvas><img id="mark" src="logo.png" width="34" height="34" alt=""></span><span>CyRen<small>SOUND &amp; DISCOVERY</small></span></div>
   <button class="gear" id="gear" aria-label="About and updates" aria-haspopup="dialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
  </header>
 
@@ -193,7 +193,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    <div>
     <div class="hero">
      <h1 id="h-start">Start a station</h1>
-     <p>Search a song or artist. CyPhonic fills the station with songs that sound like it, then learns from your thumbs and skips.</p>
+     <p>Search a song or artist. CyRen fills the station with songs that sound like it, then learns from your thumbs and skips.</p>
     </div>
     <div class="search">
      <label for="q">Song or artist</label>
@@ -250,7 +250,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    </aside>
   </div>
   <div id="npOff" hidden>
-   <div class="hero"><h1>Nothing playing yet</h1><p>Start a station from a song or an artist and CyPhonic takes it from there.</p></div>
+   <div class="hero"><h1>Nothing playing yet</h1><p>Start a station from a song or an artist and CyRen takes it from there.</p></div>
    <a class="btn solid" href="#start" style="text-decoration:none;margin-top:14px">Start a station</a>
   </div>
  </section>
@@ -295,11 +295,11 @@ nav a[aria-current=page] svg{color:var(--mint)}
 
 <script>
 'use strict';
-/* ================= CyPhonic =================
+/* ================= CyRen =================
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='2.6';
+const APP_LABEL='2.7';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -674,7 +674,7 @@ async function expand(st){
 function requeue(st){st.queue=(st.queue||[]).filter(q=>q.tag==='thumb'||q.tag==='variety');fillQueue(st)}
 
 /* ---------- player ----------
-   A station plays each song in full from YouTube when CyPhonic finds it there (inside the Android app, and while "Full songs from YouTube" is on).
+   A station plays each song in full from YouTube when CyRen finds it there (inside the Android app, and while "Full songs from YouTube" is on).
    Otherwise, or when no YouTube copy will play, it plays Apple's 30-second preview. "au" looks the same to the rest of the app either way. */
 const ap=new Audio();ap.preload='auto';
 let AWAY=false;/* the app is out of sight (Android says so: the web view itself is kept "visible", so the music is not paused) */
@@ -745,7 +745,7 @@ const au=(()=>{
   clearInterval(Y.tick);Y.tick=0;
   if(s===0){if(Y.end)return;Y.end=true;Y.want=false;fire('timeupdate');fire('ended');return}
   if(s===3){fire('waiting');return}
-  /* paused by something other than CyPhonic (Android, a phone call): show it as paused. A pause CyPhonic asked for can arrive late, after the next song has started: that one is ignored */
+  /* paused by something other than CyRen (Android, a phone call): show it as paused. A pause CyRen asked for can arrive late, after the next song has started: that one is ignored */
   if(s===2&&Y.self){Y.self=false;return}
   if(s===2&&Y.want){Y.want=false;clearTimeout(Y.stall);fire('pause')}
  }
@@ -853,7 +853,7 @@ function advance(st,o){
   const rt=rtOf(st);
   if(st.kind==='playlist'){wantPlay=false;renderPlaying();toast('That’s the end of this mix. A new one comes on Friday.');return false}
   if(rt.loading||rt.expanding){const was=st.now;loadingNow=true;renderPreview();setTimeout(()=>{if(curSt()===st&&st.now===was)advance(st,o)},700);return true}
-  wantPlay=false;renderPlaying();toast('CyPhonic couldn’t find more songs for this station just now. Try Add variety, or check your connection.');return false;
+  wantPlay=false;renderPlaying();toast('CyRen couldn’t find more songs for this station just now. Try Add variety, or check your connection.');return false;
  }
  playTrack(st,nx);return true;
 }
@@ -940,10 +940,11 @@ async function beatLoad(url,k,pre){
   if(k&&CACHE.get('snd2',k)===undefined){CACHE.set('snd2',k,beatMeasure(d)||0);const st=curSt();if(st&&st.now&&st.now.k===k)renderSound()}
  }catch(e){}
 }
-/* The progress bar: an equalizer of fine capsules. Each column is a slice of the song; when the song reaches it, it rises
-   to that slice's loudness and settles. Loud is cyan, quiet deep green, and older columns get narrower. For a preview the
-   loudness is heard from the preview itself; for a full song from YouTube it is a sketch drawn from the song's energy. */
-const EQ={cv:$('eq'),px:0,ph:0,key:'',hk:'',v:null,hit:null},EQSTOP=[[174,100,46],[155,74,60],[156,52,40],[158,45,27]];
+/* The progress bar: a wake in dust. The played part is drawn as tiny pills in columns, as tall as the song is loud there,
+   with a wave rolling through them like the wake behind a boat: biggest and liveliest at the playhead, smaller and almost
+   still toward the start. Loud is cyan, quiet deep green. The wave keeps time with the song, so it stops when the song does.
+   For a preview the loudness is heard from the preview itself; for a full song from YouTube it is a sketch from its energy. */
+const EQ={cv:$('eq'),px:0,ph:0,key:'',v:null},EQSTOP=[[174,100,46],[155,74,60],[156,52,40],[158,45,27]];
 const eqTone=a=>{const q=clamp(1-(a-.3)/.6,0,1)*2.997,i=Math.floor(q),f=q-i,A=EQSTOP[i],B=EQSTOP[i+1],m=j=>(A[j]+(B[j]-A[j])*f).toFixed(0);return 'hsl('+m(0)+' '+m(1)+'% '+m(2)+'%)'};
 function eqShape(n,tr){
  const bd=!au.yt&&BEAT.d,key=(tr&&tr.k)+'|'+n+'|'+!!bd;if(EQ.key===key)return EQ.v;
@@ -956,26 +957,20 @@ function eqShape(n,tr){
  let m=0;for(let i=0;i<n;i++)m=Math.max(m,v[i]);for(let i=0;i<n;i++)v[i]=Math.max(.12,m>0?v[i]/m*top:0);
  EQ.key=key;EQ.v=v;return v;
 }
-/* draws the bar; true while a column is still moving */
+/* draws the bar; true while the wave is rolling */
 function eqDraw(){
  if(hid())return false;const cv=EQ.cv,w=cv.clientWidth,hc=cv.clientHeight;if(!w||!hc)return false;
  const dpr=Math.min(3,window.devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(hc*dpr);if(EQ.px!==pw||EQ.ph!==ph){cv.width=EQ.px=pw;cv.height=EQ.ph=ph}
  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,hc);
  const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,t=au.currentTime||0,p=d?clamp(t/d,0,1):0;
- const st=curSt(),tr=st&&st.now,n=Math.max(16,Math.floor(w/8)),g=w/n,v=eqShape(n,tr),now=performance.now(),hk=(tr&&tr.k)+'|'+n;
- if(EQ.hk!==hk){EQ.hk=hk;EQ.hit=new Float64Array(n).fill(Infinity)}
- const H=EQ.hit,nw=[];for(let i=0;i<n;i++){const on=d>0&&(i+.5)/n<=p;if(on&&H[i]===Infinity)nw.push(i);else if(!on)H[i]=Infinity}
- /* columns jumped over, or played while away, get their true age; only the newest one rises */
- const still=calm()||hid()||au.paused;nw.forEach((i,j)=>{H[i]=still||j<nw.length-1?now-Math.max(1.5,(p-(i+.5)/n)*d)*1000:now});
- const cap=(x,y,cw)=>{const l=x-cw/2,tp=y-1.2;if(c.roundRect)c.roundRect(l,tp,cw,2.4,1.2);else c.rect(l,tp,cw,2.4)};
- const base=hc-2.5,full=hc-5;let moving=false;
- for(let i=0;i<n;i++){const x=i*g+g/2;c.beginPath();
-  if(H[i]===Infinity){c.fillStyle='#1F3A30';cap(x,base,g*.7);c.fill();continue}
-  const e=(now-H[i])/1000;if(e<4)moving=true;
-  const s=e<.22?1-Math.pow(1-e/.22,3):.62+.38*Math.exp(-(e-.22)*2.2),k=Math.max(1,Math.round(Math.max(2,v[i]*full*s)/3.6));
-  c.fillStyle=eqTone(v[i]);const cw=Math.max(1.5,g*(.8-.3*(1-Math.exp(-e/22))));for(let j=0;j<k;j++)cap(x,base-j*3.6,cw);c.fill()}
+ const st=curSt(),tr=st&&st.now,g=2.2,n=Math.max(16,Math.floor(w/g)),v=eqShape(n,tr),xs=w*p,T=calm()?0:t,base=hc-2,full=hc-5;
+ const sm=u=>{u=clamp(u,0,1);return u*u*(3-2*u)},pill=(x,y)=>{if(c.roundRect)c.roundRect(x-.8,y-.6,1.6,1.2,.6);else c.rect(x-.8,y-.6,1.6,1.2)};
+ c.fillStyle='#1F3A30';c.beginPath();for(let x=xs+4;x<w;x+=3.6)pill(x,base);c.fill();/* the part still to come: a faint dotted floor */
+ for(let i=0;i<n;i++){const x=i*g+g/2;if(x>xs)break;const b=xs-x,a=v[i];
+  const env=.3+.7*Math.exp(-b/38),mv=.05+.95*Math.exp(-b/40),h=Math.min(full,1.45*a*full*env*(.55+.45*mv*Math.sin(x*.16+T*5)))*sm(b/8)*sm(x/6+.3);
+  const k=Math.max(1,Math.round(h/2));c.fillStyle=eqTone(a);c.beginPath();for(let j=0;j<k;j++)pill(x,base-j*2);c.fill()}
  cv.setAttribute('aria-valuemax',Math.round(d));cv.setAttribute('aria-valuenow',Math.round(t));cv.setAttribute('aria-valuetext',d?fmt(t)+' of '+fmt(d):'Not started');
- return moving;
+ return !au.paused&&!calm();
 }
 {const cv=EQ.cv,seek=v=>{const d=au.duration&&isFinite(au.duration)?au.duration:0;if(!d)return;au.currentTime=clamp(v,0,d-.5);renderPreview()};
  const at=e=>{const r=cv.getBoundingClientRect();seek((e.clientX-r.left)/r.width*(au.duration||0))};
@@ -1140,7 +1135,7 @@ async function openStation(st,fromStart){
  if(!st.now&&DB.cur===st.id){
   const top=[...rt.cands.values()].filter(c=>c.src==='own'&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())).sort((a,b)=>a.rank-b.rank)[0];
   if(top){st.queue=st.queue.filter(q=>q.k!==top.k);st.queue.unshift(top)}
-  fillQueue(st);if(!advance(st)){loadingNow=false;renderPlaying();if(!st.queue.length&&!rt.cands.size){toast(`CyPhonic couldn’t find songs for ${first.a} just now. Check your connection and try again.`);DB.stations=DB.stations.filter(s=>s!==st||s.saved);DB.cur=null;location.hash='start';save()}}}
+  fillQueue(st);if(!advance(st)){loadingNow=false;renderPlaying();if(!st.queue.length&&!rt.cands.size){toast(`CyRen couldn’t find songs for ${first.a} just now. Check your connection and try again.`);DB.stations=DB.stations.filter(s=>s!==st||s.saved);DB.cur=null;location.hash='start';save()}}}
  else{fillQueue(st);renderUpNext()}
  if(sw&&!fromStart)toast(`Playing ${st.name}.`);
  if(fromStart&&st.fresh&&!isAuto(st)&&curSt()===st&&(!TEST.fast||TEST.tuneOffer)){delete st.fresh;setTimeout(()=>{if(curSt()===st&&!sheetOpen()&&!st.tuned&&rtOf(st).cands.size>8&&!$('toast').classList.contains('show'))toast('New station. Want to tune it? Hear four songs and say which fit.',null,{label:'Tune it',fn:()=>tuneAct('tune')})},TEST.fast?600:9000)}
@@ -1160,7 +1155,7 @@ const pastOf=st=>(st&&st.past||[]).filter(t=>t&&!DB.disliked[t.k]&&!(st.no&&st.n
 /* Play on: Android's own list of speakers, earbuds and the car (the Android app only) */
 if(N()&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())$('outBtn').hidden=false;
 $('outBtn').onclick=()=>{const n=N();if(!n||!n.outputs)return;
- n.outputs().then(r=>{if(r&&r.how==='bluetooth')toast('Choose a speaker in Bluetooth settings, then come back to CyPhonic.')})
+ n.outputs().then(r=>{if(r&&r.how==='bluetooth')toast('Choose a speaker in Bluetooth settings, then come back to CyRen.')})
   .catch(()=>toast('Android wouldn’t open the speaker list. Swipe down and use the sound panel instead.'))};
 $('prev').onclick=()=>{
  const st=curSt();if(!st||!st.now)return;
@@ -1178,7 +1173,7 @@ $('next').onclick=()=>{
  if(!early||st.kind==='playlist'||DB.liked[tr.k])return;/* moving on from a song you thumbed up is not a 'no' */
  /* a skip in the first few seconds is a clearer no than one late in the song */
  DB.skipped[tr.k]=(DB.skipped[tr.k]||0)+(quick?1.5:1);A(artistKey(tr.a)).w-=quick?.3:.2;save();
- if(!DB.skipTip){DB.skipTip=true;toast('Skips count as a soft no. CyPhonic leans away a little and bans nothing.')}
+ if(!DB.skipTip){DB.skipTip=true;toast('Skips count as a soft no. CyRen leans away a little and bans nothing.')}
 };
 $('up').onclick=async()=>{
  const st=curSt();if(!st||!st.now)return;const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
@@ -1330,7 +1325,7 @@ function stationSheet(){
  <section><h3>How far it roams</h3><p class="sub" id="nearSub">${NEAR[(st.near||2)-1][1]}.</p><div class="dial"><label for="near">Range: <output id="nOut">${NEAR[(st.near||2)-1][0]}</output></label><input type="range" id="near" min="1" max="3" step="1" value="${st.near||2}"><div class="ends"><span>Stay close</span><span>Wander</span></div></div></section>
  <section><h3>Add variety</h3><p class="sub">Add another artist to widen the station.</p><div class="chips">${seeds}</div><div class="chips" id="variety">${add}</div>
  <label for="vIn" class="sub" style="display:block;margin:14px 0 0">Or type any artist</label><div class="field"><input id="vIn" autocomplete="off" placeholder="Artist name" enterkeyhint="done"><button class="btn" data-o="addvar">Add</button></div></section>
- ${save}<section><h3>What CyPhonic has learned</h3><p class="sub">From your thumbs, skips and hidden songs, matched by both fans and sound (tempo and energy). It learns only from your own listening, and it stays on this phone.</p>
+ ${save}<section><h3>What CyRen has learned</h3><p class="sub">From your thumbs, skips and hidden songs, matched by both fans and sound (tempo and energy). It learns only from your own listening, and it stays on this phone.</p>
  <div class="learn">
   <div><span>Playing more</span><span>${list(warm,'Nothing yet. Thumb up a song to warm its artist.')}</span></div>
   <div><span>Playing less</span><span>${list(cool,'Nothing yet. A thumbs down cools that artist.')}</span></div>
@@ -1349,7 +1344,7 @@ function optionsSheet(){
  <button class="opt" data-o="tired"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg><span><b>I’m tired of this song</b><small>Hide ${esc(tr.t)} for a month. It isn’t a thumbs down.</small></span></button>
  <button class="opt" data-o="ban"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg><span><b>Never play this artist</b><small>Keep ${esc(tr.a)} off this station, or off every station</small></span></button>
  <button class="opt" data-o="seedthis"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span><b>Start a station from this song</b><small>A new station built around ${esc(tr.t)}</small></span></button>
- <button class="opt" data-o="station"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span><b>${st.kind==='playlist'?'Playlist details':'Station settings'}</b><small>${st.kind==='playlist'?'When it updates, and saving it for Apple Music':`${esc(MODES[st.mode][0])} mode, ${ENERGY[st.energy-1].toLowerCase()} energy, and what CyPhonic has learned`}</small></span></button>
+ <button class="opt" data-o="station"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span><b>${st.kind==='playlist'?'Playlist details':'Station settings'}</b><small>${st.kind==='playlist'?'When it updates, and saving it for Apple Music':`${esc(MODES[st.mode][0])} mode, ${ENERGY[st.energy-1].toLowerCase()} energy, and what CyRen has learned`}</small></span></button>
  </div>`;
 }
 $('opts').onclick=()=>{if(curSt()&&curSt().now)openSheet('Options',optionsSheet(),$('opts'),'options')};
@@ -1363,7 +1358,7 @@ async function addVariety(name){
  await loadSeed(st,seed,'variety');
  const rt=rtOf(st),ex=new Set(st.queue.map(q=>q.k));if(st.now)ex.add(st.now.k);
  const mine=[...rt.cands.values()].filter(c=>c.tag==='variety'&&artistKey(c.a)===artistKey(name)&&scoreC(st,c,{ex,last:'',cnt:{},relax:true})>0);
- if(!mine.length){st.seeds=st.seeds.filter(s=>s!==seed);save();if(sheetKind==='station')resheet(stationSheet());toast(`CyPhonic couldn’t find songs by ${name}. Check the spelling and try again.`);return}
+ if(!mine.length){st.seeds=st.seeds.filter(s=>s!==seed);save();if(sheetKind==='station')resheet(stationSheet());toast(`CyRen couldn’t find songs by ${name}. Check the spelling and try again.`);return}
  const pick=mine[0];seed.a=pick.a;
  st.queue=st.queue.filter(q=>q.k!==pick.k);st.queue.unshift(pick);save();
  if(curSt()===st){renderUpNext();if(sheetKind==='station')resheet(stationSheet())}
@@ -1503,7 +1498,7 @@ function playlistSheet(p){
  const T=plTracks(p),n=T.length,done=p.done||{},left=T.filter(t=>!done[keyOf(t.t,t.a)]).length;
  const rows=T.map((t,i)=>plEdit&&!p.auto?`<li style="display:flex;align-items:center;gap:6px"><span style="flex:1;min-width:0;padding:6px 0"><b style="font-weight:500;display:block">${esc(t.t)}</b><small style="color:var(--soft)">${esc(t.a)}</small></span><button style="${mini}" data-o="plup" data-i="${i}" aria-label="Move ${esc(t.t)} up" ${i?'':'disabled'}>↑</button><button style="${mini}" data-o="pldown" data-i="${i}" aria-label="Move ${esc(t.t)} down" ${i<n-1?'':'disabled'}>↓</button><button style="${mini}" data-o="plrm" data-i="${i}" aria-label="Remove ${esc(t.t)}">${svgX}</button></li>`
   :`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0" data-am="${esc(songLink(t))}"><span><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span></button></li>`).join('');
- return `<section><p class="sub">${n===1?'1 song':n+' songs'}${p.auto?'. Every song you give a thumbs up joins this playlist by itself':p.kind==='liked'?' you gave a thumbs up':p.kind==='heard'?' this station played for you':''}${p.auto?'':', saved '+esc(new Date(p.ts).toLocaleDateString([],{month:'long',day:'numeric'}))}. ${appKey()==='apple'?'Apple only lets apps with a paid developer account add playlists to your library':appName()+' only lets apps with a registered developer account add playlists to your library'}, so CyPhonic helps you move it instead.</p>
+ return `<section><p class="sub">${n===1?'1 song':n+' songs'}${p.auto?'. Every song you give a thumbs up joins this playlist by itself':p.kind==='liked'?' you gave a thumbs up':p.kind==='heard'?' this station played for you':''}${p.auto?'':', saved '+esc(new Date(p.ts).toLocaleDateString([],{month:'long',day:'numeric'}))}. ${appKey()==='apple'?'Apple only lets apps with a paid developer account add playlists to your library':appName()+' only lets apps with a registered developer account add playlists to your library'}, so CyRen helps you move it instead.</p>
  <div class="btns"><button class="btn solid" data-o="along" data-id="${p.id}" ${n?'':'disabled'}>${left&&left<n?`Keep adding to ${esc(appName())} (${left} left)`:`Add them to ${esc(appName())} one by one`}</button></div>
  <div class="btns" style="margin-top:10px"><button class="btn" data-o="plshare" data-id="${p.id}">Share the list</button><button class="btn" data-o="plplain" data-id="${p.id}">Copy for import tools</button><button class="btn" data-o="plcsv" data-id="${p.id}">Save as a file</button></div>
  <p class="fine" style="margin-top:10px">Tap a song to open it in ${appName()}. “Copy for import tools” copies Artist - Title lines: paste them into a free playlist mover such as TuneMyMusic or Soundiiz and it builds the whole playlist in ${appName()}.</p></section>
@@ -1547,7 +1542,7 @@ function alongSheet(p){
  <section><button class="btn" data-o="alreset" ${nd?'':'disabled'}>Start over</button> <button class="btn" data-o="alback">Back to the playlist</button></section>`;
  if(i<0)return `<section><h3 id="alHead">All ${n} done</h3><p class="sub">Every song in ${esc(p.name)} has been opened in ${esc(appName())}.</p></section>${list}`;
  const t=T[i];
- return `<section><h3 id="alHead">Song ${nd+1} of ${n}</h3><p class="sub">Open it, add it to a playlist in ${esc(appName())}, then come back. CyPhonic keeps your place.</p>
+ return `<section><h3 id="alHead">Song ${nd+1} of ${n}</h3><p class="sub">Open it, add it to a playlist in ${esc(appName())}, then come back. CyRen keeps your place.</p>
  <p style="margin:14px 0 2px;font-size:20px;font-weight:600" id="alTitle">${esc(t.t)}</p><p class="sub" style="margin:0 0 14px">${esc(t.a)}</p>
  <div class="btns"><button class="btn solid" data-o="algo" data-i="${i}">Open in ${esc(appName())}</button><button class="btn" data-o="alskip" data-i="${i}">Skip this one</button></div></section>${list}`;
 }
@@ -1564,7 +1559,7 @@ function alongAct(act,o){
  return true;
 }
 const csvCell=s=>'"'+String(s||'').replace(/"/g,'""')+'"';
-function playlistText(p){return p.name+' (from CyPhonic)\n\n'+plTracks(p).map((t,i)=>`${i+1}. ${t.t} – ${t.a}`).join('\n')+'\n'}
+function playlistText(p){return p.name+' (from CyRen)\n\n'+plTracks(p).map((t,i)=>`${i+1}. ${t.t} – ${t.a}`).join('\n')+'\n'}
 function playlistCsv(p){return 'Track name,Artist name,Album,Apple Music link\r\n'+plTracks(p).map(t=>[t.t,t.a,t.alb,amLink(t)].map(csvCell).join(',')).join('\r\n')+'\r\n'}
 const b64=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=0x8000)o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(o)};
 async function sharePlaylist(id,how){
@@ -1591,12 +1586,12 @@ async function sharePlaylist(id,how){
 /* ---------- Pandora favorites: songs you type in ---------- */
 let pandora=[],psug=[],psT=0,psN=0;
 function pandoraSheet(){
- return `<section><p class="sub">Type a few songs you thumbed up on Pandora. CyPhonic starts every new station already knowing them.</p>
+ return `<section><p class="sub">Type a few songs you thumbed up on Pandora. CyRen starts every new station already knowing them.</p>
  <label for="pIn" class="sub" style="display:block;margin:0">Song or artist</label>
  <div class="field"><input id="pIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Try Holocene" enterkeyhint="done"><button class="btn" data-o="addp">Add</button></div>
  <ul class="sugg" id="pSug"></ul>
  <div class="chips" style="margin-top:14px">${pandora.map((x,i)=>`<span class="chip">${esc(x.a?x.t+' – '+x.a:x.t)}<button class="rm" data-rm="${i}" aria-label="Remove ${esc(x.t)}">${svgX}</button></span>`).join('')}</div></section>
- <section><button class="btn solid" data-o="teach" ${pandora.length?'':'disabled'}>Teach CyPhonic${pandora.length?` (${pandora.length} song${pandora.length>1?'s':''})`:''}</button></section>`;
+ <section><button class="btn solid" data-o="teach" ${pandora.length?'':'disabled'}>Teach CyRen${pandora.length?` (${pandora.length} song${pandora.length>1?'s':''})`:''}</button></section>`;
 }
 function pandoraSuggest(v){
  v=v.trim();clearTimeout(psT);const my=++psN;
@@ -1614,7 +1609,7 @@ async function addPandora(){
  if(hit&&(norm(hit.t)===norm(v)||norm(hit.t+' '+hit.a).includes(norm(v))||norm(hit.a+' '+hit.t).includes(norm(v))))pandora.push({t:hit.t,a:hit.a,it:hit});
  else{/* typed faster than the suggestions: look it up once */
   let s=null;try{s=(await itSearch(v,3,true))[0]}catch(e){}
-  if(s)pandora.push({t:s.t,a:s.a,it:s});else{toast(`CyPhonic couldn’t find “${v}”. Try the song title and the artist.`);return}
+  if(s)pandora.push({t:s.t,a:s.a,it:s});else{toast(`CyRen couldn’t find “${v}”. Try the song title and the artist.`);return}
  }
  psug=[];if(sheetKind==='pandora'){resheet(pandoraSheet());$('pIn').focus()}
 }
@@ -1622,14 +1617,14 @@ function teach(){
  const n=pandora.length;if(!n)return;
  pandora.forEach(x=>{const k=keyOf(x.t,x.a);if(!DB.liked[k]){DB.liked[k]={t:x.t,a:x.a,r:'',art:x.it?x.it.art:'',ts:nowMs(),src:'pandora',it:x.it||null};const ar=touchArtist(x.a,x.it);ar.w=Math.max(ar.w,0)+1}delete DB.disliked[k]});
  DB.pandora+=n;pandora=[];save();closeSheet();renderStart();
- toast(`CyPhonic now knows ${n} song${n>1?'s':''} you loved on Pandora. New stations will start from them.`);
+ toast(`CyRen now knows ${n} song${n>1?'s':''} you loved on Pandora. New stations will start from them.`);
 }
 $('pandoraBtn').onclick=()=>{psug=[];openSheet('Your Pandora favorites',pandoraSheet(),$('pandoraBtn'),'pandora')};
 
 /* ---------- New station screen ---------- */
 let sT=0,sN=0,sRes=[];
 function renderStart(){
- $('pandoraText').textContent=DB.pandora?`CyPhonic knows ${DB.pandora} song${DB.pandora>1?'s':''} you loved on Pandora. Add more any time.`:'Type in a few songs you thumbed up on Pandora, so new stations start out knowing what you like.';
+ $('pandoraText').textContent=DB.pandora?`CyRen knows ${DB.pandora} song${DB.pandora>1?'s':''} you loved on Pandora. Add more any time.`:'Type in a few songs you thumbed up on Pandora, so new stations start out knowing what you like.';
  $('recentBlock').hidden=!DB.recent.length;
  $('recent').innerHTML=DB.recent.map(r=>`<button class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join('');
  const likes=Object.entries(DB.liked).sort((a,b)=>b[1].ts-a[1].ts).slice(0,5);
@@ -1720,7 +1715,7 @@ function renderStations(){
   f&&f.tracks.length?f.tracks.map(t=>`<li><button class="row" data-fresh="${esc(t.k)}"><span class="thumb">${thumbOf(t)}</span><span class="meta"><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span>${svgPlay}</button></li>`).join(''):
   `<li class="empty">${!warm?'Thumb up a few songs and your first mix shows up here.':f?'Nothing new from your artists this week. Check back Friday.':'Your first mix is on its way.'}</li>`}</ul>`;
  const news=DB.news&&DB.news.items||[];
- $('news').innerHTML=newsBusy&&!news.length?loadRow('Checking for new songs…'):news.map((n,i)=>`<li><button class="row" data-news="${i}"><span class="thumb">${thumbOf(n)}</span><span class="meta"><b>New song: ${esc(n.t)}</b><small>${esc(n.a)} · ${esc(new Date(n.d+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric'}))}</small></span>${svgPlay}</button></li>`).join('')||`<li class="empty">${warm?'No new songs from your artists lately.':'Thumb up a song and CyPhonic watches for new music from that artist.'}</li>`;
+ $('news').innerHTML=newsBusy&&!news.length?loadRow('Checking for new songs…'):news.map((n,i)=>`<li><button class="row" data-news="${i}"><span class="thumb">${thumbOf(n)}</span><span class="meta"><b>New song: ${esc(n.t)}</b><small>${esc(n.a)} · ${esc(new Date(n.d+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric'}))}</small></span>${svgPlay}</button></li>`).join('')||`<li class="empty">${warm?'No new songs from your artists lately.':'Thumb up a song and CyRen watches for new music from that artist.'}</li>`;
  const sts=DB.stations.filter(s=>s.kind!=='playlist').sort((a,b)=>b.when-a.when);
  $('stations').innerHTML=sts.map(s=>{const n=Object.values(DB.liked).filter(l=>l.sid===s.id).length,on=s.id===DB.cur;
   const sd=s.seeds[0],art=sd.it&&sd.it.art||(s.now&&s.now.it&&artistKey(s.now.a)===artistKey(sd.a)?s.now.it.art:'');
@@ -1748,9 +1743,9 @@ function aboutSheet(){
  const av=NU&&NU.code>NU.cur;
  const line=NUBUSY?esc(NUBUSY):av?`Version ${esc(NU.label||NU.code)} is ready to install`:NU?'You have the latest version':v;
  const stores=[['US','United States'],['GB','United Kingdom'],['CA','Canada'],['AU','Australia'],['MX','Mexico'],['DE','Germany'],['FR','France'],['ES','Spain'],['JP','Japan']];
- return `<section><h3>CyPhonic updates</h3><div class="kv"><span><small id="appv">${line}</small>${NU&&!NUBUSY?`<small>${v}</small>`:''}</span><button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button></div>
+ return `<section><h3>CyRen updates</h3><div class="kv"><span><small id="appv">${line}</small>${NU&&!NUBUSY?`<small>${v}</small>`:''}</span><button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button></div>
  ${av&&NU.notes?`<p class="fine" style="white-space:pre-line;margin-top:8px">${esc(NU.notes)}</p>`:''}</section>
- <section><h3>How it works</h3><p class="sub">CyPhonic is free and has no account. ListenBrainz suggests songs that fans of your station also play. AcousticBrainz adds tempo and energy where it has measured the song. Apple’s public song search finds each song, its artwork and the link to it in Apple Music. The song itself plays in full from YouTube when CyPhonic finds it there, or as Apple’s 30-second preview when it doesn’t.</p>
+ <section><h3>How it works</h3><p class="sub">CyRen is free and has no account. ListenBrainz suggests songs that fans of your station also play. AcousticBrainz adds tempo and energy where it has measured the song. Apple’s public song search finds each song, its artwork and the link to it in Apple Music. The song itself plays in full from YouTube when CyRen finds it there, or as Apple’s 30-second preview when it doesn’t.</p>
  <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Full songs from YouTube</b><small>${natHttp()?'When it’s off, or a song isn’t on YouTube, you hear Apple’s 30-second preview.':'Works in the Android app. Here, songs play as Apple’s 30-second previews.'}</small></span><input type="checkbox" name="yt" id="ytSw" ${DB.yt!==false?'checked':''} ${natHttp()?'':'disabled'} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  <label class="sub" for="appSel" style="display:block;margin-bottom:4px">My music app</label>
  <select id="appSel" name="app" style="height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${Object.keys(APPS).map(k=>`<option value="${k}" ${appKey()===k?'selected':''}>${APPS[k][0]}</option>`).join('')}</select>
@@ -1758,10 +1753,10 @@ function aboutSheet(){
  <label class="sub" for="ccSel" style="display:block;margin-bottom:4px">Apple Music country</label>
  <select id="ccSel" name="cc" style="height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${stores.map(([c,n])=>`<option value="${c}" ${cc()===c?'selected':''}>${n}</option>`).join('')}${stores.some(s=>s[0]===cc())?'':`<option value="${esc(cc())}" selected>${esc(cc())}</option>`}</select></section>
  <section><h3>Your taste</h3><label class="kv" style="cursor:pointer"><span><b style="font-weight:500">Skip explicit songs</b><small>Leaves out songs Apple marks as explicit.</small></span><input type="checkbox" name="clean" id="cleanSw" ${DB.clean?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
- <p class="sub" style="margin-top:10px">See the artists CyPhonic plays more and less, and everything you’ve blocked. Change any of it.</p><button class="btn" data-o="taste">Open Your taste</button></section>
- <section><h3>Back up</h3><p class="sub">Everything lives only on this phone. A backup file holds your stations, thumbs, playlists and what CyPhonic has learned, so a new phone or a reinstall doesn’t lose them.</p>
+ <p class="sub" style="margin-top:10px">See the artists CyRen plays more and less, and everything you’ve blocked. Change any of it.</p><button class="btn" data-o="taste">Open Your taste</button></section>
+ <section><h3>Back up</h3><p class="sub">Everything lives only on this phone. A backup file holds your stations, thumbs, playlists and what CyRen has learned, so a new phone or a reinstall doesn’t lose them.</p>
  <div class="btns"><button class="btn" data-o="backup">Save a backup file</button><button class="btn" data-o="restore">Restore from a file</button></div><input type="file" id="restoreIn" accept="application/json,.json,text/plain" hidden></section>
- <section><h3>Start over</h3><p class="sub">Clears your stations, thumbs, history and everything CyPhonic has learned on this phone.</p><button class="btn" data-o="forget">Clear everything</button></section>`;
+ <section><h3>Start over</h3><p class="sub">Clears your stations, thumbs, history and everything CyRen has learned on this phone.</p><button class="btn" data-o="forget">Clear everything</button></section>`;
 }
 /* ---------- Your taste: what was learned and what is blocked, all of it changeable ---------- */
 const songName=k=>DB.dl[k]||DB.hist.find(h=>h.k===k)||{t:k.split('|')[1]||k,a:k.split('|')[0]};
@@ -1860,7 +1855,7 @@ function tuneAct(act,o){
  toast(yes+no?`Tuned. ${yes?yes+' to play more like':''}${yes&&no?', ':''}${no?no+' kept off this station':''}.`:'Nothing changed.');
  return true;
 }
-$('gear').onclick=()=>{openSheet('About CyPhonic',aboutSheet(),$('gear'),'about');if(!NU)updateCheck(false)};
+$('gear').onclick=()=>{openSheet('About CyRen',aboutSheet(),$('gear'),'about');if(!NU)updateCheck(false)};
 const reAbout=()=>{if(sheetKind==='about')resheet(aboutSheet())};
 let forgetArm=0,restorePend=null;
 async function backupNow(){
@@ -1875,7 +1870,7 @@ function restoreRead(file){
  const r=new FileReader();
  r.onerror=()=>toast('That file couldn’t be read.');
  r.onload=()=>{let j=null;try{j=JSON.parse(String(r.result))}catch(e){}
-  if(!j||j.app!=='cyphonic'||!j.db||j.db.v!==1||!Array.isArray(j.db.stations)){toast('That isn’t a CyPhonic backup file.');return}
+  if(!j||j.app!=='cyphonic'||!j.db||j.db.v!==1||!Array.isArray(j.db.stations)){toast('That isn’t a CyRen backup file.');return}
   restorePend=j.db;const d=j.when?new Date(j.when).toLocaleDateString([],{month:'long',day:'numeric',year:'numeric'}):'an earlier day';
   toast(`Backup from ${d}: ${j.db.stations.length} stations, ${Object.keys(j.db.liked||{}).length} thumbs-up songs. It replaces what is on this phone.`,null,{label:'Restore it',fn:restoreDo})};
  r.readAsText(file);
@@ -1900,7 +1895,7 @@ async function updateCheck(manual){
   NU={cur:+APPINFO.versionCode,code,label:((String(j.name||'').match(/v(\d+(?:\.\d+)+)/)||[])[1])||'',notes:String(j.body||'').trim(),
    url:'https://github.com/'+CP_REPO+'/releases/download/'+j.tag_name+'/'+(asset?asset.name:'cyphonic.apk'),got:NU&&NU.code===code?NU.got:0};
   reAbout();
-  if(code>NU.cur){if(!manual&&sheetKind!=='about')toast(`CyPhonic ${NU.label||code} is ready. Open the gear to update.`)}
+  if(code>NU.cur){if(!manual&&sheetKind!=='about')toast(`CyRen ${NU.label||code} is ready. Open the gear to update.`)}
   else if(manual)toast('You have the latest version.');
   return NU;
  }catch(e){reAbout();if(manual)toast(e&&e.status===404?'No update has been published yet.':'Couldn’t check for updates. Are you online?');return null}
@@ -1918,7 +1913,7 @@ async function updateTap(){
   }
   NUBUSY='Opening the installer…';reAbout();
   await nuWait(n.install(),3e4);
-  NUBUSY=false;reAbout();toast('Tap Update when Android asks. CyPhonic will restart.');
+  NUBUSY=false;reAbout();toast('Tap Update when Android asks. CyRen will restart.');
  }catch(e){
   NUBUSY=false;const m=String(e&&e.message||e);reAbout();
   if(/NEEDS_PERMISSION/.test(m))toast('Turn on “Allow from this source”, go back, then tap Update now.');
