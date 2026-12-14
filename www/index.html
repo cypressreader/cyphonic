@@ -662,7 +662,7 @@ function ringDraw(on){
  const cv=RING.cv,box=cv.getBoundingClientRect();if(!box.width)return;/* not on screen: nothing to draw */
  const px=Math.round(box.width*Math.min(3,window.devicePixelRatio||1));if(RING.px!==px){cv.width=cv.height=RING.px=px}
  const c=cv.getContext('2d'),R=px/2,n=RING.n;c.clearRect(0,0,px,px);c.lineCap='round';c.lineWidth=Math.max(1.5,px*.034);
- for(let i=0;i<n;i++){const a=i/n*6.2832-1.5708,v=RING.lev[i],r0=R*.7,r1=r0+R*(.02+.2*Math.min(1,v));
+ for(let i=0;i<n;i++){const a=i/n*6.2832-1.5708,v=RING.lev[i],r0=R*.7,r1=r0+R*(.02+.18*Math.min(1,v));
   const h=RING.hue+14*Math.sin(i/n*6.2832*2+BEAT.ph*.5);
   c.beginPath();c.moveTo(R+Math.cos(a)*r0,R+Math.sin(a)*r0);c.lineTo(R+Math.cos(a)*r1,R+Math.sin(a)*r1);
   c.strokeStyle='hsl('+h.toFixed(0)+' 88% '+(on?(52+14*BEAT.p).toFixed(0):'46')+'%)';c.globalAlpha=on?.5+.5*Math.min(1,v*1.4):.4;c.stroke()}

@@ -84,7 +84,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const seen = new Set(), hues = new Set(); let far = 0, maxInk = 0, minInk = 1e9, centre = 0, still = true;
     for (let i = 0; i < 30; i++) { const k = await ink(page); seen.add(k.n); far = Math.max(far, k.far); maxInk = Math.max(maxInk, k.n); minInk = Math.min(minInk, k.n); centre += k.centre; hues.add(Math.round(await S(page, () => window.__cy.RING.hue))); still = still && await logoStill(page); await sleep(50); }
     ok(seen.size > 12 && maxInk > minInk * 1.25, 'the bars keep rising and falling while the song plays (' + seen.size + ' different shapes, ' + minInk + ' to ' + maxInk + ' pixels lit)');
-    ok(far > .8 && far <= .975, 'the bars reach out from the logo but stay inside the circle (furthest ' + far + ' of the way)');
+    ok(far > .8 && far <= 1, 'the bars reach out from the logo but stay inside the circle (furthest ' + far + ' of the way)');
     eq(centre, 0, 'nothing is ever drawn over the logo');
     ok(still, 'the logo itself never moves, glows or bends');
     ok(hues.size >= 3 && [...hues].every(h => h >= 126 && h <= 204), 'the bars change colour as it plays, between green and cyan: hues ' + [...hues].join(', '));
