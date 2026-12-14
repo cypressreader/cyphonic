@@ -1,3 +1,7 @@
+2.6
+- New progress bar: a capsule equalizer. Each column is a slice of the song; when the song reaches it, it rises to how loud that part is and settles. Loud parts glow cyan, quiet ones deep green.
+- Tap or drag the bar to jump to any part of the song (arrow keys work too).
+
 2.5
 - Play on: a new speaker button at the end of the progress bar opens Android's list of speakers, earbuds and car audio, so you can switch where the music plays.
 

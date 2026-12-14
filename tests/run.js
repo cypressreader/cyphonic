@@ -79,7 +79,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(d && Math.abs(d.hop - .02) < .002 && d.n > 250, 'the preview was measured every 20 ms: ' + JSON.stringify(d));
     ok(d && d.hits >= 20 && d.hits <= 28, 'it found the 24 thumps in the 6-second test song: ' + (d && d.hits));
     const g = await S(page, () => { const b = document.querySelector('.markbox').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(), m = document.getElementById('mark').getBoundingClientRect(), c = document.getElementById('ring').getBoundingClientRect(), n = document.querySelector('.brand > span:last-child').getBoundingClientRect(), a = document.getElementById('art');
-      return { w: b.width, inBar: b.top >= h.top - 1 && b.bottom <= h.bottom + 1 && b.left >= 0, logoMid: Math.abs((m.left + m.right) / 2 - (b.left + b.right) / 2) < 1.5 && Math.abs((m.top + m.bottom) / 2 - (b.top + b.bottom) / 2) < 1.5, logoW: m.width, ringFills: Math.abs(c.width - b.width) <= 2, bars: window.__cy.RING.n, nameClear: n.left >= b.right, logos: document.querySelectorAll('img[src="logo.png"]').length, onArt: !!document.querySelector('.badge, #mark2') || a.parentElement.querySelectorAll('canvas').length > 0, barH: h.height }; });
+      return { w: b.width, inBar: b.top >= h.top - 1 && b.bottom <= h.bottom + 1 && b.left >= 0, logoMid: Math.abs((m.left + m.right) / 2 - (b.left + b.right) / 2) < 1.5 && Math.abs((m.top + m.bottom) / 2 - (b.top + b.bottom) / 2) < 1.5, logoW: m.width, ringFills: Math.abs(c.width - b.width) <= 2, bars: window.__cy.RING.n, nameClear: n.left >= b.right, logos: document.querySelectorAll('img[src="logo.png"]').length, onArt: !!document.querySelector('.badge, #mark2') || [...a.parentElement.querySelectorAll('canvas')].some(c => { const r = c.getBoundingClientRect(), q = a.getBoundingClientRect(); return r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; }), barH: h.height }; });
     ok(g.w >= 52 && g.inBar && g.nameClear, 'the logo and its ring sit top left, inside the top bar, clear of the name: ' + JSON.stringify(g));
     ok(g.logoMid && g.logoW >= 32 && g.ringFills && g.bars === 40, 'the logo is centred inside a ring of 40 bars');
     ok(g.logos === 1 && !g.onArt, 'the logo appears once only, and nothing sits on the album art');
@@ -1032,6 +1032,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     let st0 = await last();
     ok(st0.on && st0.playing && st0.artist === 'Fleetwood Mac' && st0.liked === false, 'Android is given the song, artist, album art and that it is playing: ' + JSON.stringify(st0));
     await S(page, () => window.cyMedia('pause')); await page.waitForFunction(() => window.__cy.au.paused);
+    await page.waitForFunction(() => window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1].playing === false, null, { timeout: 3000 }).catch(() => {});
     st0 = await last(); ok(st0.on === true && st0.playing === false, 'Pause from the lock screen pauses, and the notification stays so it can be started again');
     await S(page, () => window.cyMedia('pause')); ok(await S(page, () => window.__cy.au.paused), 'a second Pause does not start it');
     await S(page, () => window.cyMedia('play')); await page.waitForFunction(() => !window.__cy.au.paused); ok(true, 'Play from the lock screen resumes');
@@ -1202,8 +1203,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(s1.q.length >= 1 && /Dreams$/.test(s1.q[0]), 'YouTube was searched for the artist and the song: ' + s1.q[0]);
     ok(s1.box && s1.box.w >= 200 && s1.box.h >= 200 && s1.box.op === '0' && s1.box.hidden === 'true' && s1.box.tab === -1, 'YouTube’s player is the size it needs, out of sight and out of the way of the keyboard and screen readers: ' + JSON.stringify(s1.box));
     ok(!s1.apple, 'Apple’s preview is not playing underneath');
-    await page.waitForFunction(() => /^[1-9]/.test(document.getElementById('ptime').textContent) || parseFloat(document.getElementById('prog').style.width) > 0, null, { timeout: 4000 }).catch(() => {});
-    ok(await S(page, () => parseFloat(document.getElementById('prog').style.width) >= 0), 'the progress bar follows the song');
+    await page.waitForFunction(() => +document.getElementById('eq').getAttribute('aria-valuenow') > 0, null, { timeout: 4000 }).catch(() => {});
+    ok(await S(page, () => +document.getElementById('eq').getAttribute('aria-valuenow') > 0), 'the progress bar follows the song');
+    await S(page, () => { window.__cy.au.currentTime = 120; }); await page.waitForTimeout(400); await page.waitForTimeout(SHOTS ? 3000 : 0); await shot(page, 'full-song-eq');
+    ok(await S(page, () => { const c = document.getElementById('eq'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i + 1] > 90) lit++; return lit > 0; }), 'played columns of the equalizer are lit');
+    {
+      const before = await S(page, () => window.__cy.au.currentTime);
+      await page.focus('#eq'); await page.keyboard.press('ArrowRight');
+      ok(await S(page, b => window.__cy.au.currentTime > b + 5, before), 'the arrow key moves through the song');
+    }
     /* the next song was looked up ahead of time */
     await page.waitForFunction(() => window.__yt.search.length >= 2, null, { timeout: 6000 }).catch(() => {});
     ok((await S(page, () => window.__yt.search.length)) >= 2, 'the next song is found on YouTube before this one ends');

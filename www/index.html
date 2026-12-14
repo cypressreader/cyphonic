@@ -61,8 +61,8 @@ img{display:block}
 .pp.busy svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .pbar{flex:1}
-.track{height:5px;border-radius:9px;background:rgb(255 255 255/.18);overflow:hidden}
-.track div{height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--cyan))}
+.eq{display:block;width:100%;height:44px;touch-action:none;cursor:pointer;border-radius:6px}
+.eq:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
 .ptime{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);margin-top:5px;font-variant-numeric:tabular-nums}
 .controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:360px;margin:20px auto 0}
 .ctl{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font-size:14px;line-height:1.25;color:var(--soft);text-align:center}
@@ -230,7 +230,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
     <div class="sound" id="sound"></div>
     <div class="preview">
      <button class="pp" id="pp" aria-label="Play preview"></button>
-     <div class="pbar"><div class="track"><div id="prog"></div></div><div class="ptime"><span id="ptime">0:00</span><span id="plabel">30-second preview</span></div></div>
+     <div class="pbar"><canvas class="eq" id="eq" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas><div class="ptime"><span id="ptime">0:00</span><span id="plabel">30-second preview</span></div></div>
      <button class="out" id="outBtn" aria-label="Play on a speaker or headphones" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="10" height="18" rx="2"/><circle cx="10" cy="14.5" r="2.5"/><path d="M10 7.5h.01"/><path d="M18.5 9a5 5 0 0 1 0 6"/><path d="M21 6.5a9 9 0 0 1 0 11"/></svg></button>
     </div>
     <div class="controls">
@@ -299,7 +299,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='2.5';
+const APP_LABEL='2.6';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -940,6 +940,48 @@ async function beatLoad(url,k,pre){
   if(k&&CACHE.get('snd2',k)===undefined){CACHE.set('snd2',k,beatMeasure(d)||0);const st=curSt();if(st&&st.now&&st.now.k===k)renderSound()}
  }catch(e){}
 }
+/* The progress bar: an equalizer of fine capsules. Each column is a slice of the song; when the song reaches it, it rises
+   to that slice's loudness and settles. Loud is cyan, quiet deep green, and older columns get narrower. For a preview the
+   loudness is heard from the preview itself; for a full song from YouTube it is a sketch drawn from the song's energy. */
+const EQ={cv:$('eq'),px:0,ph:0,key:'',hk:'',v:null,hit:null},EQSTOP=[[174,100,46],[155,74,60],[156,52,40],[158,45,27]];
+const eqTone=a=>{const q=clamp(1-(a-.3)/.6,0,1)*2.997,i=Math.floor(q),f=q-i,A=EQSTOP[i],B=EQSTOP[i+1],m=j=>(A[j]+(B[j]-A[j])*f).toFixed(0);return 'hsl('+m(0)+' '+m(1)+'% '+m(2)+'%)'};
+function eqShape(n,tr){
+ const bd=!au.yt&&BEAT.d,key=(tr&&tr.k)+'|'+n+'|'+!!bd;if(EQ.key===key)return EQ.v;
+ const v=new Float32Array(n);let top=1;
+ if(bd){for(let i=0;i<n;i++){const a=Math.floor(i/n*bd.n),b=Math.max(a+1,Math.floor((i+1)/n*bd.n));let t=0;for(let f=a;f<b;f++)t+=bd.lo[f]*1.6+bd.mid[f]+bd.hi[f]*.6;v[i]=t/(b-a)}}
+ else{/* the same song always gets the same sketch: a quieter start, three louder stretches, a fade at the end */
+  let h=7;for(const c of String(tr&&tr.k||''))h=(h*31+c.charCodeAt(0))>>>0;const r=()=>(h=(Math.imul(h,1103515245)+12345)>>>0)/4294967296;
+  const s=sndOf(tr),pk=[.15+.15*r(),.42+.15*r(),.68+.15*r()];top=.6+.04*(s&&s.en||5);
+  for(let i=0;i<n;i++){const x=(i+.5)/n,c=pk.reduce((a,q)=>a+Math.exp(-((x-q)**2)/.006),0);v[i]=(.3+.35*Math.min(1,x*6)+.35*c)*(x>.92?Math.max(.25,(1-x)*12):1)*(.72+.28*r())}}
+ let m=0;for(let i=0;i<n;i++)m=Math.max(m,v[i]);for(let i=0;i<n;i++)v[i]=Math.max(.12,m>0?v[i]/m*top:0);
+ EQ.key=key;EQ.v=v;return v;
+}
+/* draws the bar; true while a column is still moving */
+function eqDraw(){
+ if(hid())return false;const cv=EQ.cv,w=cv.clientWidth,hc=cv.clientHeight;if(!w||!hc)return false;
+ const dpr=Math.min(3,window.devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(hc*dpr);if(EQ.px!==pw||EQ.ph!==ph){cv.width=EQ.px=pw;cv.height=EQ.ph=ph}
+ const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,hc);
+ const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,t=au.currentTime||0,p=d?clamp(t/d,0,1):0;
+ const st=curSt(),tr=st&&st.now,n=Math.max(16,Math.floor(w/8)),g=w/n,v=eqShape(n,tr),now=performance.now(),hk=(tr&&tr.k)+'|'+n;
+ if(EQ.hk!==hk){EQ.hk=hk;EQ.hit=new Float64Array(n).fill(Infinity)}
+ const H=EQ.hit,nw=[];for(let i=0;i<n;i++){const on=d>0&&(i+.5)/n<=p;if(on&&H[i]===Infinity)nw.push(i);else if(!on)H[i]=Infinity}
+ /* columns jumped over, or played while away, get their true age; only the newest one rises */
+ const still=calm()||hid()||au.paused;nw.forEach((i,j)=>{H[i]=still||j<nw.length-1?now-Math.max(1.5,(p-(i+.5)/n)*d)*1000:now});
+ const cap=(x,y,cw)=>{const l=x-cw/2,tp=y-1.2;if(c.roundRect)c.roundRect(l,tp,cw,2.4,1.2);else c.rect(l,tp,cw,2.4)};
+ const base=hc-2.5,full=hc-5;let moving=false;
+ for(let i=0;i<n;i++){const x=i*g+g/2;c.beginPath();
+  if(H[i]===Infinity){c.fillStyle='#1F3A30';cap(x,base,g*.7);c.fill();continue}
+  const e=(now-H[i])/1000;if(e<4)moving=true;
+  const s=e<.22?1-Math.pow(1-e/.22,3):.62+.38*Math.exp(-(e-.22)*2.2),k=Math.max(1,Math.round(Math.max(2,v[i]*full*s)/3.6));
+  c.fillStyle=eqTone(v[i]);const cw=Math.max(1.5,g*(.8-.3*(1-Math.exp(-e/22))));for(let j=0;j<k;j++)cap(x,base-j*3.6,cw);c.fill()}
+ cv.setAttribute('aria-valuemax',Math.round(d));cv.setAttribute('aria-valuenow',Math.round(t));cv.setAttribute('aria-valuetext',d?fmt(t)+' of '+fmt(d):'Not started');
+ return moving;
+}
+{const cv=EQ.cv,seek=v=>{const d=au.duration&&isFinite(au.duration)?au.duration:0;if(!d)return;au.currentTime=clamp(v,0,d-.5);renderPreview()};
+ const at=e=>{const r=cv.getBoundingClientRect();seek((e.clientX-r.left)/r.width*(au.duration||0))};
+ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);at(e);cv.onpointermove=at});
+ cv.addEventListener('pointerup',()=>{cv.onpointermove=null});cv.addEventListener('pointercancel',()=>{cv.onpointermove=null});
+ cv.addEventListener('keydown',e=>{const k=e.key,t=au.currentTime||0;const v=k==='ArrowRight'||k==='ArrowUp'?t+10:k==='ArrowLeft'||k==='ArrowDown'?t-10:k==='Home'?0:k==='End'?(au.duration||0)-1:null;if(v!==null){e.preventDefault();seek(v)}})}
 function beatTick(){
  BEAT.raf=0;
  const on=!au.paused&&!au.ended&&!hid()&&!calm();
@@ -954,7 +996,7 @@ function beatTick(){
  BEAT.ph+=.05+.1*hi+.08*BEAT.p;
  /* the colour slides from green (127) through the logo's own mint to cyan-blue (203) and back, about every 8 beats */
  if(on)RING.hue=165+38*Math.sin(au.currentTime*.42);
- let still=!on&&BEAT.p<.01;
+ let still=!on&&BEAT.p<.01;if(eqDraw())still=false;
  for(let i=0,n=RING.n;i<n;i++){const d=Math.abs(((i/n)*2+.5)%2-1),want=on?(lo*(1-d)*(1-d)+mid*2.6*d*(1-d)+hi*d*d)*(.65+.35*Math.sin(i*2.3+BEAT.ph*3)):0;
   RING.lev[i]+=(want-RING.lev[i])*(want>RING.lev[i]?.6:.14);if(RING.lev[i]>.01)still=false}
  if(still){RING.lev.fill(0);BEAT.p=0;ringDraw(false);return}
@@ -1040,7 +1082,7 @@ let ppState='';
 function renderPreview(){
  const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,p=au.currentTime||0;
  const lb=au.yt?'Full song':'30-second preview';if($('plabel').textContent!==lb)$('plabel').textContent=lb;
- $('prog').style.width=(d?clamp(p/d*100,0,100):0)+'%';$('ptime').textContent=fmt(p);
+ if(!BEAT.raf)eqDraw();$('ptime').textContent=fmt(p);
  const busy=wantPlay&&(loadingNow||(!au.paused&&au.readyState<3&&!au.ended));
  const s=busy?'busy':(au.paused||!wantPlay)?'play':'pause';
  if(s+au.yt!==ppState){ppState=s+au.yt;const b=$('pp');b.classList.toggle('busy',s==='busy');b.innerHTML=s==='busy'?icoBusy:s==='play'?icoPlay:icoPause;b.setAttribute('aria-label',s==='busy'?'Finding the song':(s==='play'?'Play':'Pause')+(au.yt?'':' preview'))}
