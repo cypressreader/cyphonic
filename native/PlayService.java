@@ -49,6 +49,15 @@ public class PlayService extends Service {
     private long posMs = 0, posAt = 0, durMs = 0;
     private Bitmap art;
     private final Handler main = new Handler(Looper.getMainLooper());
+    /** True while the service runs, so the Home Screen widget knows its buttons can reach the music. */
+    static volatile boolean alive = false;
+
+    /** A button press for the service (the notification's and the widget's buttons). */
+    static PendingIntent press(Context c, String cmd) {
+        Intent i = new Intent(c, PlayService.class).setAction(ACT + cmd);
+        int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        return Build.VERSION.SDK_INT >= 26 ? PendingIntent.getForegroundService(c, cmd.hashCode(), i, fl) : PendingIntent.getService(c, cmd.hashCode(), i, fl);
+    }
 
     static void update(Context c, boolean on, boolean playing, String title, String artist, String art, boolean liked, double pos, double dur) {
         try {
@@ -75,6 +84,7 @@ public class PlayService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        PlayService.alive = true;
         String action = intent == null ? null : intent.getAction();
         boolean alive = true;
         if (action != null && action.startsWith(ACT)) {
@@ -208,12 +218,11 @@ public class PlayService extends Service {
         if (durMs > 0) mb.putLong(MediaMetadata.METADATA_KEY_DURATION, durMs);
         if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
         session.setMetadata(mb.build());
+        CyWidget.push(this, title, artist, playing, liked, art, true);
     }
 
     private Notification.Action button(int icon, String label, String cmd) {
-        Intent i = new Intent(this, PlayService.class).setAction(ACT + cmd);
-        int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent pi = Build.VERSION.SDK_INT >= 26 ? PendingIntent.getForegroundService(this, cmd.hashCode(), i, fl) : PendingIntent.getService(this, cmd.hashCode(), i, fl);
+        PendingIntent pi = press(this, cmd);
         return new Notification.Action.Builder(Icon.createWithResource(this, icon), label, pi).build();
     }
 
@@ -324,6 +333,8 @@ public class PlayService extends Service {
             // ignore
         }
         cancelNote();
+        PlayService.alive = false;
+        CyWidget.push(this, title, artist, false, liked, art, false);
         super.onDestroy();
     }
 

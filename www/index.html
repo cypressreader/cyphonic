@@ -366,7 +366,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='3.3';
+const APP_LABEL='3.4';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1337,7 +1337,7 @@ function backState(){const n=N();if(n&&n.backState)try{n.backState({open:(!$('sh
    One number, worked out a few times a second while a song plays. An iPhone doesn't let a web page change the volume,
    so there these settings are shown as Android only and the sleep timer simply stops the music. ---------- */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const SLEEP={at:0,end:false};
+const SLEEP={at:0,end:false},WAKE={at:0};
 /* how loud to play this song so it matches the others: AcousticBrainz measured many songs (replay gain, in dB).
    Only turning down is possible, so loud songs come down toward quiet ones. YouTube already turns its loudest videos
    down to about -4 dB, so a full song is never counted louder than that. A song nobody measured gets a middle setting. */
@@ -1352,6 +1352,8 @@ function volTick(){
  const t=au.currentTime||0,d=au.duration,now=nowMs();let f=1;
  if(DB.smooth!==false){f=Math.min(1,t/1.5);if(d>0&&isFinite(d))f=Math.min(f,Math.max(0,(d-t)/2.5))}
  if(SLEEP.at){if(now>=SLEEP.at){sleepStop();return}f*=Math.min(1,(SLEEP.at-now)/12000)}
+ /* the wake-up alarm starts quietly and reaches full volume over a minute */
+ if(WAKE.at){const r=(now-WAKE.at)/60000;if(r>=1)WAKE.at=0;else f*=.15+.85*Math.max(0,r)}
  const v=Math.round(levelOf()*f*100)/100;if(Math.abs((au.volume??1)-v)>=.01)au.volume=v;
 }
 function volSync(){clearInterval(volT);volT=0;if(!au.paused){volTick();volT=setInterval(volTick,120)}}
@@ -1375,8 +1377,36 @@ function sleepSheet(){
  const on=SLEEP.end?'end':SLEEP.at?'on':'';
  return `<section><p class="sub">${on==='end'?'The music stops when this song ends.':on?`The music stops in ${sleepLeft()}${IOS?'':', fading out over the last few seconds'}.`:'Stop the music after a while, so you can fall asleep to it.'}</p>
  <div class="chips" role="group" aria-label="Stop the music">${[[15,'15 minutes'],[30,'30 minutes'],[45,'45 minutes'],[60,'1 hour'],['end','End of this song']].map(([v,l])=>`<button class="chip" data-o="sleep" data-m="${v}">${l}</button>`).join('')}</div>
- ${on?'<button class="btn" data-o="sleep" data-m="0" style="margin-top:16px">Turn off the sleep timer</button>':''}</section>`;
+ ${on?'<button class="btn" data-o="sleep" data-m="0" style="margin-top:16px">Turn off the sleep timer</button>':''}</section>${N()?`<section><h3>Wake up</h3><p class="sub">${DB.wake&&DB.wake.on?`Alarm set for ${hhmm(DB.wake.h,DB.wake.m)}.`:'Have Cyren play a station in the morning.'}</p><button class="btn" data-o="wakesheet">Wake up to a station</button></section>`:''}`;
 }
+/* wake up to a station (Android): Android's alarm clock opens Cyren at that time every day and the station starts quietly */
+const hhmm=(h,m)=>new Date(2000,0,1,h,m).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+function wakeSheet(){
+ const w=DB.wake||{},sts=DB.stations.filter(s=>s.kind!=='playlist'),t=String(w.h??7).padStart(2,'0')+':'+String(w.m??0).padStart(2,'0');
+ if(!sts.length)return '<section><p class="sub">Start a station first. Then Cyren can wake you up to it.</p></section>';
+ return `<section><p class="sub">${w.on?`Cyren wakes you at <b>${hhmm(w.h,w.m)}</b> every day.`:'Cyren opens and plays a station at this time every day.'} It starts quietly and gets louder over a minute. Keep the phone’s media volume up.</p>
+ <label class="sub" for="wkTime" style="display:block;margin:12px 0 4px">Time</label><input type="time" id="wkTime" value="${t}" style="height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">
+ <label class="sub" for="wkSt" style="display:block;margin:12px 0 4px">Station</label><select id="wkSt" style="height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${sts.map(s=>`<option value="${esc(s.id)}" ${s.id===(w.sid||DB.cur)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
+ <div class="btns" style="margin-top:16px"><button class="btn solid" data-o="wkon">${w.on?'Save the alarm':'Set the alarm'}</button>${w.on?'<button class="btn" data-o="wkoff">Turn off the alarm</button>':''}</div></section>`;
+}
+function wakeArm(){const n=N(),w=DB.wake;if(!n||!n.alarm)return Promise.resolve(null);return n.alarm({on:!!(w&&w.on),h:w?w.h:7,m:w?w.m:0}).catch(()=>null)}
+function wakeAct(act){
+ if(act==='wakesheet'){openSheet('Wake up to a station',wakeSheet(),null,'wake');return true}
+ if(act==='wkoff'){DB.wake=Object.assign({},DB.wake,{on:false});save();wakeArm();closeSheet();toast('Alarm off.');return true}
+ if(act!=='wkon')return false;
+ const v=($('wkTime').value||'').match(/^(\d\d):(\d\d)/);if(!v){toast('Choose a time first.');return true}
+ DB.wake={on:true,h:+v[1],m:+v[2],sid:$('wkSt').value};save();closeSheet();
+ wakeArm().then(r=>toast(r&&r.at?`Cyren wakes you at ${hhmm(DB.wake.h,DB.wake.m)}${new Date(r.at).getDate()===new Date().getDate()?' today':' tomorrow'}, then every day.`:'The alarm couldn’t be set on this phone.'));
+ return true;
+}
+/* the alarm or the widget opened the app */
+window.cyLaunch=cmd=>{
+ if(cmd==='wake'){const w=DB.wake||{},st=DB.stations.find(s=>s.id===w.sid&&s.kind!=='playlist')||curSt()||DB.stations[0];if(!st)return;
+  WAKE.at=nowMs();au.volume=.15;if(sheetOpen())closeSheet();
+  if(st.id===DB.cur&&st.now){location.hash='playing';if(au.paused)togglePlay()}else openStation(st);
+  toast('Good morning. Tap pause to stop the alarm.');return}
+ if(cmd==='play'){const st=curSt();if(!st)return;if(st.now){location.hash='playing';if(au.paused)togglePlay()}else openStation(st)}
+};
 $('sleepChip').onclick=()=>openSheet('Sleep timer',sleepSheet(),$('sleepChip'),'sleep');
 
 /* ---------- lyrics, from LRCLIB (free, no key). With a full song the timed lines move along with it; a 30-second
@@ -1581,6 +1611,7 @@ $('sheetBody').addEventListener('click',e=>{
  {const sg=e.target.closest('[data-swg]');if(sg){swGrp=swGrp===sg.dataset.swg?'':sg.dataset.swg;resheet(switchSheet());return}}
  if(libAct(act,o))return;
  if(act==='tired'){tiredOf();return}
+ if(wakeAct(act))return;
  if(act==='sleepsheet'){openSheet('Sleep timer',sleepSheet(),$('opts'),'sleep');return}
  if(act==='sleep'){const m=o.dataset.m;sleepSet(m==='end'?'end':+m);closeSheet();return}
  if(act==='ban'){banArtist();return}
@@ -2121,6 +2152,7 @@ function aboutSheet(){
  <p class="fine" style="margin:6px 0 14px">Where “Open in…” and the songs in a saved playlist take you.</p>
  <label class="sub" for="ccSel" style="display:block;margin-bottom:4px">Apple Music country</label>
  <select id="ccSel" name="cc" style="height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${stores.map(([c,n])=>`<option value="${c}" ${cc()===c?'selected':''}>${n}</option>`).join('')}${stores.some(s=>s[0]===cc())?'':`<option value="${esc(cc())}" selected>${esc(cc())}</option>`}</select></section>
+ ${N()?`<section><h3>Wake up</h3><p class="sub">${DB.wake&&DB.wake.on?`Cyren wakes you at ${hhmm(DB.wake.h,DB.wake.m)} every day.`:'Have Cyren play a station at the same time every morning.'}</p><button class="btn" data-o="wakesheet">Wake up to a station</button></section>`:''}
  <section><h3>Your taste</h3><label class="kv" style="cursor:pointer"><span><b style="font-weight:500">Skip explicit songs</b><small>Leaves out songs Apple marks as explicit.</small></span><input type="checkbox" name="clean" id="cleanSw" ${DB.clean?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  <p class="sub" style="margin-top:10px">See the artists Cyren plays more and less, and everything you’ve blocked. Change any of it.</p><button class="btn" data-o="taste">Open Your taste</button></section>
  <section><h3>Back up</h3><p class="sub">Everything lives only on this phone. A backup file holds your stations, thumbs, playlists and what Cyren has learned, so a new phone or a reinstall doesn’t lose them.</p>
@@ -2315,8 +2347,9 @@ addEventListener('hashchange',route);
  route();
  if(st&&st.now&&st.now.it&&!ytWanted()){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
+ const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.cmd)window.cyLaunch(r.cmd)}).catch(()=>{})}
 })();
-window.__cy={TINT,SLEEP,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>

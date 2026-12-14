@@ -137,6 +137,29 @@ public class CyPhonicPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Wake up to a station: sets (or clears) the daily alarm. Answers with when it rings next (ms, 0 when off). */
+    @PluginMethod
+    public void alarm(PluginCall call) {
+        try {
+            boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+            int h = call.getInt("h", 7), m = call.getInt("m", 0);
+            JSObject r = new JSObject();
+            r.put("at", CyAlarm.save(getContext(), on, h, m));
+            call.resolve(r);
+        } catch (Throwable t) {
+            call.reject("The alarm could not be set: " + t.getMessage());
+        }
+    }
+
+    /** What opened the app, once: "wake" (the alarm), "play" (the widget's Play button), or nothing. */
+    @PluginMethod
+    public void launchCmd(PluginCall call) {
+        JSObject r = new JSObject();
+        String c = MainActivity.takeCmd();
+        r.put("cmd", c == null ? "" : c);
+        call.resolve(r);
+    }
+
     /** Android 13 and later hide the "now playing" notification until you allow notifications. Asked once, at the first song. */
     private void askForNotificationsOnce(boolean on) {
         try {

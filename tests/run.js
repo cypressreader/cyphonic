@@ -1342,6 +1342,49 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.au.paused) && (await title(page)) === t0, 'end of this song: it stops instead of going on to the next');
     await ctx.close();
   };
+  tests['wake up to a station (Android)'] = async () => {
+    const nativeInit = () => {
+      const log = window.__native = { calls: [], cmd: '' };
+      const P = (name, fn) => (a) => { log.calls.push([name, a]); return Promise.resolve(fn ? fn(a) : undefined); };
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { CyPhonic: {
+        info: P('info', () => ({ versionCode: 3, versionName: '1.0' })), playing: P('playing'), backState: P('backState'), outputs: P('outputs'),
+        alarm: P('alarm', a => ({ at: a.on ? Date.now() + 3600e3 : 0 })), launchCmd: P('launchCmd', () => { const c = log.cmd; log.cmd = ''; return { cmd: c }; }) } } };
+    };
+    const { ctx, page } = await open({ native: nativeInit, mock: { audioSeconds: 30 } });
+    await startSong(page, 'dreams', 'Dreams');
+    await page.click('#gear'); await page.waitForSelector('#sheet.show');
+    await page.locator('#sheetBody [data-o=wakesheet]').click();
+    await page.waitForSelector('#wkTime');
+    await page.fill('#wkTime', '06:45'); await page.locator('#sheetBody [data-o=wkon]').click();
+    await page.waitForFunction(() => /wakes you at/.test(document.getElementById('toastMsg').textContent), null, { timeout: 3000 });
+    const al = await S(page, () => window.__native.calls.filter(c => c[0] === 'alarm').pop()[1]);
+    ok(al.on && al.h === 6 && al.m === 45, 'setting the alarm hands the time to Android: ' + JSON.stringify(al));
+    ok(await S(page, () => window.__cy.DB.wake.sid === window.__cy.DB.cur), 'for the station that was playing');
+    /* the alarm opens the app */
+    await page.click('#pp'); await page.waitForFunction(() => window.__cy.au.paused, null, { timeout: 3000 });
+    await S(page, () => window.cyLaunch('wake'));
+    await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
+    const v = await S(page, () => window.__cy.au.volume);
+    ok(v < .4, 'the station plays, starting quietly: ' + v);
+    ok(/Good morning/.test(await toastText(page)), 'with a good-morning message');
+    await S(page, () => { window.__cy.WAKE.at = Date.now() - 61000; window.__cy.volTick(); });
+    await page.waitForFunction(() => window.__cy.au.volume > .9, null, { timeout: 4000 }).catch(() => {});
+    const v2 = await S(page, () => [window.__cy.au.volume, window.__cy.WAKE.at, window.__cy.au.currentTime, window.__cy.au.duration]);
+    ok(v2[0] > .9 && !v2[1], 'after a minute it is at full volume: ' + v2);
+    /* after a restart, the alarm is set again, and a widget Play tap starts the last station */
+    await S(page, () => { window.__cy.saveNow(); });
+    await page.addInitScript(() => { if (window.__native) window.__native.cmd = 'play'; });
+    await page.reload(); await sleep(600);
+    ok(await S(page, () => window.__native.calls.some(c => c[0] === 'alarm' && c[1].on)), 'on start the alarm is set again');
+    await S(page, () => window.cyLaunch('play'));
+    await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 }).catch(() => {});
+    ok(await S(page, () => !window.__cy.au.paused && location.hash === '#playing'), 'the widget’s Play starts the last station');
+    /* turning it off */
+    await page.click('#gear'); await page.waitForSelector('#sheet.show'); await page.locator('#sheetBody [data-o=wakesheet]').click();
+    await page.locator('#sheetBody [data-o=wkoff]').click();
+    ok(await S(page, () => window.__native.calls.filter(c => c[0] === 'alarm').pop()[1].on === false && !window.__cy.DB.wake.on), 'Turn off clears it with Android');
+    await ctx.close();
+  };
   tests['the web version: full songs through the site'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500, ytRelay: '/relay' } });
     const asked = [];

@@ -12,12 +12,21 @@ Sound & Discovery. A free personal radio app for Android (built for the Samsung 
 - **The progress bar:** a plain bar drawn on a canvas, colored from the album art the way the background is (since 3.3, in the
   app and on the web alike). The app asks for no microphone or "record audio" permission, and the build fails if one appears.
   When no YouTube copy plays, or "Full songs from YouTube" is off in settings, Apple's 30-second preview plays instead.
+- **Library (since 3.4):** pinned favorites (up to 8), your own groups, sort, filter and search, rename, and a "Playing from"
+  switcher on the player. A station can be sent as a link (`cypressreader.com/Cyren/#st=…`, the seeds and settings only).
+- **Lyrics:** LRCLIB (free, no key). Timed lyrics move with full YouTube songs.
+- **Volume:** smooth song changes (a short fade, on by default) and "Same volume for every song" (off by default), which uses
+  AcousticBrainz's replay-gain measurement. An iPhone doesn't let a web page change the volume, so both are Android only.
+- **Sleep timer, wake-up alarm and widget:** the sleep timer works everywhere. In the Android app, "Wake up to a station" uses
+  Android's alarm clock (`CyAlarm`, set again after a restart) and a Home Screen widget (`CyWidget`) shows the song with
+  Thumbs down, Play/Pause, Next and Thumbs up.
+- **Your listening:** minutes, songs, top artists and stations for each month, kept on the phone.
 - No paid keys, no accounts, no Apple Developer membership.
 
 ## Layout
 
 - `www/index.html` is the whole app.
-- `native/` holds the small Android pieces (background playback, in-app updater, share, and `CyWebView`, which keeps YouTube playing with the screen off).
+- `native/` holds the small Android pieces (background playback, in-app updater, share, the wake-up alarm, the Home Screen widget, and `CyWebView`, which keeps YouTube playing with the screen off).
 - `scripts/prepare_android.py` applies them to the generated Capacitor project.
 - `tests/run.js` runs the app in a browser with recorded service answers: `npm ci && node tests/run.js`.
   `node tests/run.js --live --only=live:` checks the real ListenBrainz and AcousticBrainz services.

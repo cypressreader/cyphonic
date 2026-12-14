@@ -74,13 +74,15 @@ if not re.fullmatch(r'\d+', BUILD):
 # --- 1. CyPhonic's Android code -----------------------------------------------------------
 if not os.path.isfile(os.path.join(PKG_DIR, 'MainActivity.java')):
     die('MainActivity.java was not where Capacitor normally puts it (%s). Is the app id still com.cyphonic.app?' % PKG_DIR)
-for name in ('MainActivity.java', 'CyPhonicPlugin.java', 'PlayService.java', 'CyWebView.java'):
+for name in ('MainActivity.java', 'CyPhonicPlugin.java', 'PlayService.java', 'CyWebView.java', 'CyAlarm.java', 'CyWidget.java'):
     copy(os.path.join(NATIVE, name), os.path.join(PKG_DIR, name))
 # the screen layout, so the app's web view is CyWebView (keeps YouTube playing with the screen off)
 copy(os.path.join(NATIVE, 'capacitor_bridge_layout_main.xml'), os.path.join(RES, 'layout', 'capacitor_bridge_layout_main.xml'))
 # the thumbs up and down buttons on the now-playing notification and the lock screen
-for f in sorted(glob.glob(os.path.join(NATIVE, 'drawable', '*.xml'))):
-    copy(f, os.path.join(RES, 'drawable', os.path.basename(f)))
+# plus the Home Screen widget's layout and its entry in Android's widget picker
+for kind in ('drawable', 'layout', 'xml'):
+    for f in sorted(glob.glob(os.path.join(NATIVE, kind, '*.xml'))):
+        copy(f, os.path.join(RES, kind, os.path.basename(f)))
 stat = sorted(glob.glob(os.path.join(ROOT, 'icons', 'stat', 'drawable-*dpi', 'ic_stat_cyphonic.png')))
 if len(stat) != 5:
     die('Expected 5 notification icons in icons/stat, found %d. Run `npm run icons`.' % len(stat))
@@ -106,7 +108,7 @@ if 'enableOnBackInvokedCallback' not in man:
     if n != 1:
         die('Could not find <application> in AndroidManifest.xml.')
 open(MANIFEST, 'w', encoding='utf-8').write(man)
-for need in ('REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'com.cyphonic.app.PlayService', '.fileprovider'):
+for need in ('REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'com.cyphonic.app.PlayService', 'com.cyphonic.app.CyWidget', 'com.cyphonic.app.CyAlarm', 'USE_EXACT_ALARM', '.fileprovider'):
     if need not in man:
         die('AndroidManifest.xml is missing %s after preparing it.' % need)
 say('manifest prepared')

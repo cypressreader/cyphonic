@@ -1,5 +1,7 @@
 package com.cyphonic.app;
 
+import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,6 +24,52 @@ public class MainActivity extends BridgeActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private OnBackPressedCallback backCallback;
     private volatile boolean pageOpen = true;
+    /** What the alarm or the widget asked for ("wake", "play"), until the page picks it up. */
+    private static volatile String launchCmd = null;
+
+    static String takeCmd() {
+        String c = launchCmd;
+        launchCmd = null;
+        return c;
+    }
+
+    /** The alarm or the widget opened Cyren. The wake-up alarm also lights the screen and shows over the lock screen. */
+    private void readCmd(Intent i, boolean running) {
+        // opened again from the recent apps list: the old alarm or tap is not a new request
+        if (i != null && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        String cmd = i == null ? null : i.getStringExtra("cy_cmd");
+        if (cmd == null || !cmd.matches("[a-z]{2,10}")) return;
+        i.removeExtra("cy_cmd");
+        if ("wake".equals(cmd)) {
+            try {
+                if (Build.VERSION.SDK_INT >= 27) {
+                    setShowWhenLocked(true);
+                    setTurnScreenOn(true);
+                }
+                CyAlarm.arm(this);
+            } catch (Throwable t) {
+                Log.w(TAG, "wake: " + t);
+            }
+        }
+        launchCmd = cmd;
+        if (!running) return;
+        try {
+            WebView wv = getBridge().getWebView();
+            if (wv != null) wv.evaluateJavascript("window.cyLaunch&&window.cyLaunch(" + quote(takeCmd()) + ")", null);
+        } catch (Throwable t) {
+            // the page asks for it when it starts
+        }
+    }
+
+    private static String quote(String s) {
+        return s == null ? "null" : "'" + s + "'";
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        readCmd(intent, true);
+    }
 
     /** The page says whether it has anything open for Back to close; when it has not, Android handles Back itself. */
     public void pageBack(final boolean open) {
@@ -57,6 +105,7 @@ public class MainActivity extends BridgeActivity {
         } catch (Throwable t) {
             Log.w(TAG, "back hook failed: " + t);
         }
+        readCmd(getIntent(), false);
     }
 
     /** Tells the page when it goes out of sight and comes back: the web view itself always says it is in sight (see CyWebView). */
@@ -79,6 +128,8 @@ public class MainActivity extends BridgeActivity {
     public void onStop() {
         super.onStop();
         tellAway(true);
+        // shown over the lock screen only for the alarm itself
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(false);
     }
 
     /** Asks the page "window.cyBack()". True means the page closed something; otherwise Back does what it always does. */

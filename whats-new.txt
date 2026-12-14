@@ -1,3 +1,15 @@
+3.4
+- Your stations now live in a Library. Pin up to 8 favorites to the top, put stations into your own groups, sort them, filter them and search them. Press and hold (or tap ⋯) on any station to rename it, pin it, group it or remove it.
+- Tap "Playing from" on the player to jump between your pinned and recent stations.
+- Send a station to someone as a link. When they open it, Cyren offers to add it to their library.
+- Lyrics show under the controls when they're available. With full songs, they move along with the music. You can turn them off in settings.
+- Sleep timer: stop the music after 15, 30, 45 or 60 minutes, or at the end of the song. It fades out gently.
+- Wake up to a station: Cyren plays a station at the time you choose every morning, starting quietly.
+- A Home Screen widget: the song and its cover, with Thumbs down, Play/Pause, Next and Thumbs up. Press and hold on the Home Screen, tap Widgets, then find Cyren.
+- Smooth song changes: each song fades out at the end and the next fades in.
+- Same volume for every song: an option in settings, off unless you turn it on.
+- Your listening: your minutes, songs, top artists and stations, month by month, in the Library.
+
 3.3
 - The bar under the song is now the same simple bar as the iPhone version: it takes its colors from the album art, like the background does.
 - The wave is gone, and so is the question about letting it "record audio". Cyren no longer asks for that permission at all.
