@@ -24,7 +24,7 @@ img{display:block}
 .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:21px;letter-spacing:-.01em}
 .brand small{display:block;font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--soft);margin-top:1px}
 .brand span{line-height:1.05}
-#mark{transform-origin:50% 50%;will-change:transform,filter;flex:none;display:block}
+#mark{flex:none;display:block}
 .top .gear{margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgb(0 0 0/.2);display:grid;place-items:center;color:var(--soft)}
 .view{display:none;max-width:1100px;margin:0 auto;padding:8px 20px 24px}
 .view.on{display:block}
@@ -41,8 +41,9 @@ img{display:block}
 .stbtn b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stbtn .mode{font-size:14px}
 .artwrap{position:relative;width:min(100%,320px);margin:0 auto}
-.badge{position:absolute;right:-10px;bottom:-14px;width:92px;height:92px;border-radius:50%;background:rgb(9 28 22/.86);border:1px solid var(--line);box-shadow:0 8px 22px rgb(0 0 0/.5);display:grid;place-items:center;pointer-events:none}
-.badge img{width:70px;height:70px;display:block;will-change:transform,filter}
+.badge{position:absolute;right:-10px;bottom:-14px;width:104px;height:104px;border-radius:50%;background:rgb(9 28 22/.9);border:1px solid var(--line);box-shadow:0 8px 22px rgb(0 0 0/.5);display:grid;place-items:center;pointer-events:none}
+.badge img{width:52px;height:52px;display:block;grid-area:1/1}
+.badge canvas{width:100%;height:100%;display:block;grid-area:1/1}
 .art{width:100%;aspect-ratio:1;margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.45);background:#141a16}
 .art img,.art svg,.thumb img,.thumb svg{display:block;width:100%;height:100%;object-fit:cover}
 .info{text-align:center;margin-top:20px}
@@ -175,10 +176,6 @@ nav a[aria-current=page] svg{color:var(--mint)}
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
- <filter id="rip1" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence id="rip1n" type="fractalNoise" baseFrequency=".03 .05" numOctaves="1" seed="4" result="n"/><feDisplacementMap id="rip1d" in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>
- <filter id="rip2" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence id="rip2n" type="fractalNoise" baseFrequency=".016 .026" numOctaves="1" seed="4" result="n"/><feDisplacementMap id="rip2d" in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>
-</defs></svg>
 <div class="app" id="app">
  <div class="backdrop" aria-hidden="true"><div class="blur" id="blur"></div></div>
  <header class="top">
@@ -223,7 +220,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    <div>
     <button class="stbtn" id="stBtn" aria-haspopup="dialog"><span>Playing from</span><b><span id="stName"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b><span class="mode" id="stMode"></span></button>
     <div class="artwrap"><div class="art" id="art"></div>
-     <div class="badge" aria-hidden="true"><img id="mark2" src="logo.png" alt=""></div>
+     <div class="badge" aria-hidden="true"><canvas id="ring"></canvas><img id="mark2" src="logo.png" alt=""></div>
     </div>
     <div class="info"><h2 id="title"></h2><p id="artist"></p></div>
     <p class="why" id="why"></p>
@@ -296,7 +293,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview.
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='1.6';
+const APP_LABEL='1.7';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -661,10 +658,20 @@ au.addEventListener('waiting',renderPreview);au.addEventListener('playing',rende
 /* ---------- the logo moves with the music ----------
    The preview is read a second time, apart from playback, and measured: how loud the low, middle and high sounds are every 20 ms, and where the hits land.
    While the song plays, the logo follows those numbers at the player's own clock, so it stays in step. If the preview can't be read, the logo keeps time from the song's tempo instead. */
-const BEAT={url:'',d:null,cache:new Map(),raf:0,f:0,a:0,ph:0,p:0,src:''};
-/* two logos move: the small one beside the name, and the larger one on the corner of the album art.
-   Each is the real logo picture: it swells on a hit, glows with the bass, sways a little, and a ripple runs through its lines with the higher sounds. */
-const MARKS=[['mark','rip1',.5],['mark2','rip2',1.7]].map(([e,f,k])=>({el:$(e),f,k,n:$(f+'n'),d:$(f+'d')}));
+const BEAT={url:'',d:null,cache:new Map(),raf:0,ph:0,p:0,src:''};
+/* The logo itself never moves. On Now playing it sits inside a ring of small bars that rise and fall with the music:
+   bass at the top and bottom of the ring, the higher sounds at the sides. The bars' colour drifts between cyan and green and brightens on a hit. */
+const RING={cv:$('ring'),n:56,lev:new Float32Array(56),hue:165,px:0};
+function ringDraw(on){
+ const cv=RING.cv,box=cv.getBoundingClientRect();if(!box.width)return;/* not on screen: nothing to draw */
+ const px=Math.round(box.width*Math.min(3,window.devicePixelRatio||1));if(RING.px!==px){cv.width=cv.height=RING.px=px}
+ const c=cv.getContext('2d'),R=px/2,n=RING.n;c.clearRect(0,0,px,px);c.lineCap='round';c.lineWidth=Math.max(1.5,px*.024);
+ for(let i=0;i<n;i++){const a=i/n*6.2832-1.5708,v=RING.lev[i],r0=R*.69,r1=r0+R*(.03+.22*Math.min(1,v));
+  const h=RING.hue+14*Math.sin(i/n*6.2832*2+BEAT.ph*.5);
+  c.beginPath();c.moveTo(R+Math.cos(a)*r0,R+Math.sin(a)*r0);c.lineTo(R+Math.cos(a)*r1,R+Math.sin(a)*r1);
+  c.strokeStyle='hsl('+h.toFixed(0)+' 88% '+(on?(52+14*BEAT.p).toFixed(0):'46')+'%)';c.globalAlpha=on?.5+.5*Math.min(1,v*1.4):.4;c.stroke()}
+ c.globalAlpha=1;
+}
 const calm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 async function beatBytes(url){
  try{const r=await fetch(url);if(r.ok)return await r.arrayBuffer()}catch(e){}
@@ -710,19 +717,17 @@ function beatTick(){
   else{const st=curSt(),s=st&&sndOf(st.now),bpm=s&&s.bpm||112,ph=(t*bpm/60)%1;kick=Math.exp(-ph*6);lo=.3+.7*kick;mid=.5+.3*Math.sin(t*5.1);hi=.4+.3*Math.sin(t*8.3+1);BEAT.src='tempo'}
  }
  BEAT.p=on?Math.max(kick,BEAT.p*.86):BEAT.p*.8;
- const glow=on?lo:0,rip=on?.25+mid*.9+hi*1.1:0;
- BEAT.f+=(glow-BEAT.f)*(glow>BEAT.f?.55:.16);BEAT.a+=(rip-BEAT.a)*(rip>BEAT.a?.5:.14);
  BEAT.ph+=.05+.1*hi+.08*BEAT.p;
- if(!on&&BEAT.p<.01&&BEAT.f<.01&&BEAT.a<.02){BEAT.p=BEAT.f=BEAT.a=0;MARKS.forEach(m=>{m.el.style.transform='';m.el.style.filter='';m.d.setAttribute('scale','0')});return}
- const sway=Math.sin(BEAT.ph)*(1.2+3.2*BEAT.a),sc=1+.13*BEAT.p;
- for(const m of MARKS){if(!m.el.getClientRects().length)continue;/* not on screen: nothing to draw */
-  m.el.style.transform='scale('+sc.toFixed(3)+') rotate('+sway.toFixed(2)+'deg)';
-  m.d.setAttribute('scale',(BEAT.a*1.5*m.k).toFixed(2));
-  m.n.setAttribute('seed',1+Math.floor(BEAT.ph*1.6)%40);
-  m.el.style.filter='url(#'+m.f+') drop-shadow(0 0 '+(1+BEAT.f*4*m.k).toFixed(1)+'px rgb(77 230 166/'+(.1+.32*BEAT.f).toFixed(2)+'))'}
+ /* the colour slides from green (127) through the logo's own mint to cyan-blue (203) and back, about every 8 beats */
+ if(on)RING.hue=165+38*Math.sin(au.currentTime*.42);
+ let still=!on&&BEAT.p<.01;
+ for(let i=0,n=RING.n;i<n;i++){const d=Math.abs(((i/n)*2+.5)%2-1),want=on?(lo*(1-d)*(1-d)+mid*2.6*d*(1-d)+hi*d*d)*(.65+.35*Math.sin(i*2.3+BEAT.ph*3)):0;
+  RING.lev[i]+=(want-RING.lev[i])*(want>RING.lev[i]?.6:.14);if(RING.lev[i]>.01)still=false}
+ if(still){RING.lev.fill(0);BEAT.p=0;ringDraw(false);return}
+ ringDraw(true);
  BEAT.raf=requestAnimationFrame(beatTick);
 }
-function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick)}
+function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick);else if(!BEAT.raf)ringDraw(false)}
 au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);document.addEventListener('visibilitychange',beatGo);
 function togglePlay(){
  const st=curSt();if(!st||!st.now)return;
@@ -805,6 +810,7 @@ function renderUpNext(){
  $('upnote').textContent=st.kind==='playlist'?'':'No song repeats within 3 hours, and no artist plays twice in a row.';
 }
 function renderPlaying(){
+ if(!BEAT.raf)requestAnimationFrame(()=>{if(!BEAT.raf)ringDraw(false)});/* the still ring, when nothing is playing */
  const st=curSt(),on=!!(st&&st.now);
  $('npOn').hidden=!on;$('npOff').hidden=on;
  $('app').classList.toggle('playing',on&&curView==='playing');
@@ -1373,7 +1379,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
 })();
-window.__cy={get DB(){return DB},RT,au,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={get DB(){return DB},RT,au,BEAT,RING,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>

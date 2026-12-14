@@ -1,3 +1,6 @@
+1.7
+- The logo now stays perfectly still. On Now playing, a ring of small bars around it rises and falls with the music, and the bars' colour drifts between cyan and green.
+
 1.6
 - The real CyPhonic logo, exactly as designed, on the app icon, beside the name, on Now Playing and in the notification.
 - It still moves with the music: it swells on the beat, glows with the bass, sways, and a ripple runs through its lines.
