@@ -1,0 +1,19 @@
+{
+  "name": "cyphonic",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CyPhonic: a free personal radio app (Sound & Discovery), packaged as an Android app",
+  "scripts": {
+    "test": "node tests/run.js",
+    "test:live": "node tests/run.js --live",
+    "icons": "node scripts/make_icons.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0",
+    "playwright": "^1.56.0"
+  }
+}

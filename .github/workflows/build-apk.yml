@@ -1,0 +1,218 @@
+# CyPhonic: tests the app, builds the Android APK and publishes it under "Releases".
+# Set up the same way as CyPress: every push to main that changes the app makes a new release,
+# and the app's own "Check for updates" button installs it on the phone.
+name: Build CyPhonic APK
+
+on:
+  push:
+    branches: [main]
+    # notes and the tests' own screenshots never change the app, so they do not publish a release
+    paths-ignore:
+      - "*.md"
+      - "tests/shots/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One build at a time, so two quick pushes can never publish out of order.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # Build numbers start at 101, above any build made by hand before the first release, so the app's
+  # update check always sees a GitHub build as newer. (Run 1 is build 101, run 2 is build 102...)
+  RUN: ${{ github.run_number }}
+  # Shown to people as the version. Must match APP_LABEL in www/index.html.
+  APP_LABEL: "1.0"
+
+jobs:
+  test:
+    name: Test the app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Check the version label here matches the app
+        run: |
+          grep -q "APP_LABEL='${APP_LABEL}'" www/index.html || { echo "::error title=Version label::APP_LABEL in this workflow (${APP_LABEL}) is not the APP_LABEL in www/index.html"; exit 1; }
+          grep -qF "const CP_REPO='';" www/index.html || { echo "::error title=Update placeholder::www/index.html must keep the empty CP_REPO placeholder; the build fills it in."; exit 1; }
+      - name: Run every test (stand-in services, so the result is the same every time)
+        run: node tests/run.js --shots
+      - name: Ask the real ListenBrainz once (a warning only, so their bad day never blocks a release)
+        continue-on-error: true
+        run: node tests/run.js --live --only=live:
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: tests/shots/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  build:
+    name: Build and publish
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Get the files
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Work out the build number
+        run: echo "BUILD_NUMBER=$((RUN + 100))" >> "$GITHUB_ENV"
+
+      - name: Check the signing key is set up
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::error title=Signing key missing::Add the two secrets KEYSTORE_BASE64 and KEYSTORE_PASSWORD (Settings, then Secrets and variables, then Actions), then press Re-run all jobs."
+            exit 1
+          fi
+
+      - name: Check the build number is higher than the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Phones update only to a higher number, so a lower one would publish an update nobody can install.
+          if ! TAGS=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' 2>/dev/null); then
+            echo "::warning title=Could not check earlier releases::Skipping the build number check."
+            exit 0
+          fi
+          MAX=0
+          for t in $TAGS; do
+            n="${t//[!0-9]/}"
+            if [ -n "$n" ] && [ "${#n}" -lt 9 ] && [ "$n" -gt "$MAX" ]; then MAX="$n"; fi
+          done
+          echo "Newest release number so far: ${MAX}. This build: ${BUILD_NUMBER}."
+          if [ "$BUILD_NUMBER" -lt "$MAX" ]; then
+            echo "::error title=Build number too low::This build is number ${BUILD_NUMBER} but release ${MAX} already exists, so phones would never be offered it."
+            exit 1
+          fi
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Capacitor
+        run: npm ci --no-audit --no-fund
+
+      - name: Create the Android project
+        run: npx cap add android
+
+      - name: Add CyPhonic's Android code, icon and version number
+        run: python3 scripts/prepare_android.py
+
+      - name: Check the web app knows where to look for updates
+        run: |
+          if ! grep -qF "const CP_REPO='${GITHUB_REPOSITORY}';" www/index.html; then
+            echo "::error title=Update address not set::www/index.html does not carry this repository's name, so the app could never find updates."
+            exit 1
+          fi
+
+      - name: Copy the app into the Android project
+        run: npx cap sync android
+
+      - name: Accept the Android licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build the app
+        run: |
+          cd android
+          chmod +x gradlew
+          if ./gradlew assembleRelease --no-daemon; then
+            echo "Build finished."
+          else
+            echo "::warning title=Build failed::Trying the same build once more (a download may have hiccuped)."
+            sleep 30
+            ./gradlew assembleRelease --no-daemon
+          fi
+
+      - name: Sign the app
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/cyphonic.keystore"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          UNSIGNED=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          if [ -z "$UNSIGNED" ]; then echo "::error::The build finished but no app file was produced."; exit 1; fi
+          "$BT/zipalign" -f -P 16 "$UNSIGNED" "$RUNNER_TEMP/aligned.apk" || "$BT/zipalign" -f -p 4 "$UNSIGNED" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/cyphonic.keystore" --ks-pass env:KS_PASS --ks-key-alias cyphonic --out cyphonic.apk "$RUNNER_TEMP/aligned.apk"
+          rm -f "$RUNNER_TEMP/cyphonic.keystore"
+          "$BT/apksigner" verify --print-certs cyphonic.apk | tee "$RUNNER_TEMP/certs.txt"
+          SHA=$(grep -m1 -i 'certificate SHA-256 digest' "$RUNNER_TEMP/certs.txt" | sed 's/.*: *//' | tr -d ' ' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          echo "SIGN_SHA256=${SHA}" >> "$GITHUB_ENV"
+          BADGE=$("$BT/aapt2" dump badging cyphonic.apk | head -3 || true)
+          echo "$BADGE"
+          if ! echo "$BADGE" | grep -q "versionCode='${BUILD_NUMBER}'"; then
+            echo "::error title=Version number check::The app file does not report version code ${BUILD_NUMBER}: phones could not update to it."
+            exit 1
+          fi
+          if ! echo "$BADGE" | grep -q "name='com.cyphonic.app'"; then
+            echo "::error title=App id check::The app file is not com.cyphonic.app."
+            exit 1
+          fi
+          # the finished app must never ask for location, contacts, the microphone or the camera
+          if "$BT/aapt2" dump permissions cyphonic.apk | grep -iE "LOCATION|CONTACTS|RECORD_AUDIO|CAMERA"; then
+            echo "::error title=Unexpected permission::The finished app asks for a permission CyPhonic does not need (see the line above)."
+            exit 1
+          fi
+
+      - name: Keep the signed app with the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyphonic-apk
+          path: cyphonic.apk
+          retention-days: 30
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="v${BUILD_NUMBER}"
+          : > notes.txt
+          if [ -f whats-new.txt ]; then
+            # only this version's section, so the app's update box shows what is new, not the whole history
+            awk -v L="$APP_LABEL" '$0""==L""{p=1;next} p&&/^[0-9]+\.[0-9]+[a-z]?$/{exit} p' whats-new.txt >> notes.txt
+          fi
+          if [ ! -s notes.txt ]; then echo "CyPhonic build ${BUILD_NUMBER}" >> notes.txt; fi
+          if [ -n "${SIGN_SHA256:-}" ]; then
+            {
+              echo ""
+              echo "Check your download: this app's signing fingerprint (SHA-256) is"
+              echo "${SIGN_SHA256}"
+            } >> notes.txt
+          fi
+          gh release delete "$TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create "$TAG" cyphonic.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CyPhonic v${APP_LABEL} (build ${BUILD_NUMBER})" --notes-file notes.txt --latest
+          {
+            echo "### CyPhonic v${APP_LABEL} (build ${BUILD_NUMBER}) is published"
+            echo ""
+            echo "On the phone: open CyPhonic, tap the settings button at the top right, then **Check for updates**."
+            echo "First time: download **cyphonic.apk** from https://github.com/${GITHUB_REPOSITORY}/releases/latest and open it."
+          } >> "$GITHUB_STEP_SUMMARY"

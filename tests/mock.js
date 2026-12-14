@@ -1,0 +1,144 @@
+/* Stand-ins for the free services, so every test run is the same and Apple and ListenBrainz are not bothered.
+   The ListenBrainz answers in fixtures/ are real ones, recorded once. Apple's are generated in the same shape
+   the iTunes Search API uses (trackName, artistName, previewUrl, artworkUrl100, trackViewUrl...). */
+const fs = require('fs');
+const path = require('path');
+const F = n => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', n), 'utf8'));
+
+const DREAMS = '248cc9d1-97ea-493e-84d4-4c5ec718683b', LIH = 'b85f7f6d-813a-4ebc-8a1d-5998ab02be9a';
+const FM = 'bd13909f-1c29-4c27-a874-d4aaf27c5b1a', TAME = '63aa26c3-d59b-4da4-84ac-716b54f1ef4d';
+const simrec = { [DREAMS]: F('simrec-dreams.json'), [LIH]: F('simrec-letithappen.json') };
+const simart = { [FM]: F('simart-fleetwood.json'), [TAME]: F('simart-tame.json') };
+
+const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[’'`‘]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const ascii = s => String(s).replace(/[’‘]/g, "'").replace(/‐/g, '-');
+
+/* the catalogue: every real song named in the recorded ListenBrainz answers, plus the two seeds */
+const CAT = [];
+const seen = new Set();
+function add(t, a, r) { const k = norm(a) + '|' + norm(t); if (seen.has(k)) return; seen.add(k); CAT.push({ t, a, r }); }
+add('Dreams', 'Fleetwood Mac', DREAMS); add('Let It Happen', 'Tame Impala', LIH);
+add('Go Your Own Way', 'Fleetwood Mac', 'f0000000-0000-4000-8000-000000000001');
+add('The Chain', 'Fleetwood Mac', 'f0000000-0000-4000-8000-000000000002');
+add('The Less I Know the Better', 'Tame Impala', 'f0000000-0000-4000-8000-000000000003');
+add('Holocene', 'Bon Iver', 'f0000000-0000-4000-8000-000000000004');
+add('Skinny Love', 'Bon Iver', 'f0000000-0000-4000-8000-000000000005');
+for (const id of [DREAMS, LIH]) for (const x of simrec[id]) add(x.recording_name, x.artist_credit_name, x.recording_mbid);
+
+const opts = { audioSeconds: 1.2, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] };
+
+function wav(seconds) {
+  const rate = 8000, n = Math.round(rate * seconds), b = Buffer.alloc(44 + n);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40);
+  b.fill(128, 44); return b;
+}
+/* a tiny one-colour PNG, a different colour per song, standing in for album art */
+function png(seed) {
+  const zlib = require('zlib'), h = hash(seed), rgb = [h & 255, (h >> 8) & 255, (h >> 16) & 255];
+  const crc = buf => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let r = 0xFFFFFFFF; for (const x of buf) r = t[(r ^ x) & 255] ^ (r >>> 8); return (r ^ 0xFFFFFFFF) >>> 0; };
+  const chunk = (tag, data) => { const body = Buffer.concat([Buffer.from(tag), data]), len = Buffer.alloc(4), c = Buffer.alloc(4); len.writeUInt32BE(data.length); c.writeUInt32BE(crc(body)); return Buffer.concat([len, body, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(8, 0); ihdr.writeUInt32BE(8, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array(8).fill(Buffer.from(rgb)))]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(8).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
+}
+const GENRES = ['Rock', 'Pop', 'Alternative', 'Singer/Songwriter', 'Dance', 'Hard Rock', 'Folk'];
+function itItem(t, a, extra) {
+  const id = hash(norm(a) + '|' + norm(t)) % 900000000 + 1000;
+  return Object.assign({
+    wrapperType: 'track', kind: 'song', trackId: id, artistId: hash(norm(a)) % 90000000 + 100, trackName: ascii(t), artistName: ascii(a),
+    collectionName: ascii(t) + ' - Album', previewUrl: opts.noPreviewFor.has(norm(t)) ? undefined : 'https://audio.test/' + id + '.wav',
+    artworkUrl100: 'https://art.test/' + id + '/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/us/album/x/' + id + '?i=' + id + '&uo=4',
+    primaryGenreName: GENRES[hash(norm(a)) % GENRES.length], releaseDate: '1999-01-01T08:00:00Z', trackTimeMillis: 240000
+  }, extra || {});
+}
+function artistSongs(name) {
+  const na = norm(name), real = CAT.filter(c => norm(c.a) === na);
+  const disp = real[0] ? real[0].a : name, out = real.map(c => itItem(c.t, c.a));
+  for (let i = 1; out.length < 40; i++) out.push(itItem(disp + ' Album Track ' + i, disp));
+  return out;
+}
+const RADIOHEAD = ['Creep', 'Karma Police', 'No Surprises', 'High and Dry', 'Fake Plastic Trees', 'Paranoid Android', 'Weird Fishes/Arpeggi', 'Let Down', 'Just', 'Reckoner'];
+function itunes(u) {
+  opts.itunesCalls.push(u.pathname + u.search);
+  if (opts.itunesDown) return { status: 403, body: '' };
+  const P = u.searchParams, limit = +(P.get('limit') || 50);
+  if (u.pathname === '/lookup') {
+    const aid = +P.get('id'), all = new Map(CAT.map(c => [hash(norm(c.a)) % 90000000 + 100, c.a]));
+    const a = all.get(aid) || 'Unknown Artist', day = n => new Date(Date.now() - n * 864e5).toISOString();
+    const res = [{ wrapperType: 'artist', artistName: a, artistId: aid },
+      itItem(a + ' New Single', a, { releaseDate: day(6) }), itItem(a + ' Older Song', a, { releaseDate: day(400) })];
+    return { json: { resultCount: res.length, results: res } };
+  }
+  const term = P.get('term') || '';
+  let res;
+  if (P.get('attribute') === 'artistTerm') {
+    res = norm(term) === 'radiohead' ? RADIOHEAD.map(t => itItem(t, 'Radiohead')).concat(artistSongs('Radiohead')) : norm(term) === 'nobody at all xyz' ? [] : artistSongs(term);
+  } else if (opts.echo) {
+    const w = term.trim().split(/\s+/); res = [];
+    for (let i = 1; i < w.length; i++) res.push(itItem(w.slice(i).join(' '), w.slice(0, i).join(' ')));
+  } else {
+    const toks = norm(term).split(' ').filter(Boolean);
+    res = CAT.filter(c => { const hay = ' ' + norm(c.a) + ' ' + norm(c.t) + ' '; return toks.every(x => hay.includes(' ' + x) ); }).map(c => itItem(c.t, c.a));
+    /* a fresh release looked up by "artist release name" */
+    const m = /^(.*) New Album$/.exec(term.trim()); if (m) res.unshift(itItem(m[1] + ' Brand New Song', m[1], { collectionName: 'New Album', releaseDate: new Date(Date.now() - 3 * 864e5).toISOString() }));
+    const g = /^(.+?) (\1 Album Track \d+)$/.exec(term.trim()); if (g) res.unshift(itItem(g[2], g[1]));
+    const n = /^(.+?) (\1 (New Single|Brand New Song))$/.exec(term.trim()); if (n) res.unshift(itItem(n[2], n[1]));
+  }
+  return { json: { resultCount: Math.min(res.length, limit), results: res.slice(0, limit) } };
+}
+function rotated(id) { const base = simrec[DREAMS].concat(simrec[LIH]), s = hash(id) % base.length; return base.slice(s).concat(base.slice(0, s)).filter((x, i) => i % 3 === hash(id) % 3).slice(0, 60); }
+function listenbrainz(u) {
+  opts.lbCalls.push(u.host + u.pathname + u.search);
+  if (opts.lbDown) return { status: 503, json: { error: 'busy' } };
+  const P = u.searchParams;
+  if (u.pathname === '/recording-search/json') {
+    const toks = norm(P.get('query')).split(' ').filter(Boolean);
+    const hit = CAT.filter(c => { const hay = ' ' + norm(c.a) + ' ' + norm(c.t) + ' '; return toks.every(x => hay.includes(' ' + x)); }).slice(0, 10);
+    return { json: hit.map(c => ({ recording_name: c.t, recording_mbid: c.r, release_name: 'x', release_mbid: null, artist_credit_name: c.a, artist_credit_id: 1 })) };
+  }
+  if (u.pathname === '/similar-recordings/json') { const id = P.get('recording_mbids'); return { json: simrec[id] || rotated(id) }; }
+  if (u.pathname === '/similar-artists/json') { return { json: simart[P.get('artist_mbids')] || simart[FM] }; }
+  if (u.pathname === '/1/metadata/recording/') {
+    const id = P.get('recording_mbids'), c = CAT.find(x => x.r === id);
+    const am = id === DREAMS || (c && norm(c.a) === 'fleetwood mac') ? FM : id === LIH || (c && norm(c.a) === 'tame impala') ? TAME : 'a0000000-0000-4000-8000-' + String(hash(c ? c.a : id)).padStart(12, '0');
+    return { json: { [id]: { artist: { name: c ? c.a : '', artists: [{ name: c ? c.a : '', artist_mbid: am }] }, recording: { name: c ? c.t : '' } } } };
+  }
+  if (u.pathname === '/1/explore/fresh-releases/') {
+    const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    const rel = (a, lc) => ({ artist_credit_name: a, artist_mbids: [], release_name: 'New Album', release_date: day(4), listen_count: lc, release_group_primary_type: 'Album' });
+    return { json: { payload: { releases: F('fresh-sample.json').payload.releases.concat([rel('Stevie Nicks', 50), rel('Eagles', 900), rel('America', 20), rel('Elton John', 300), rel('Somebody Unrelated', 99999), rel('Fleetwood Mac', 10)]) } } };
+  }
+  return { status: 404, json: {} };
+}
+function acousticbrainz(u) {
+  if (opts.abDown) return { status: 500, json: {} };
+  const out = { mbid_mapping: {} };
+  for (const id of (u.searchParams.get('recording_ids') || '').split(';')) {
+    const h = hash(id); if (h % 5 === 0) continue; /* one song in five has never been measured */
+    out[id] = { 0: { rhythm: { bpm: 70 + h % 90, danceability: .9 + (h % 60) / 100 }, lowlevel: { average_loudness: .08 + ((h >> 8) % 88) / 100 } } };
+  }
+  return { json: out };
+}
+
+async function install(context, o) {
+  Object.assign(opts, { audioSeconds: 1.2, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] }, o || {});
+  const cors = { 'access-control-allow-origin': '*' };
+  const send = (route, r) => route.fulfill({ status: r.status || 200, headers: cors, contentType: 'application/json', body: r.body != null ? r.body : JSON.stringify(r.json) });
+  await context.route(/^https:\/\/itunes\.apple\.com\//, r => send(r, itunes(new URL(r.request().url()))));
+  await context.route(/^https:\/\/audio\.test\//, r => {
+    const body = wav(opts.audioSeconds), rg = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || '');
+    if (!rg) return r.fulfill({ status: 200, headers: { ...cors, 'accept-ranges': 'bytes' }, contentType: 'audio/wav', body });
+    const a = +rg[1], b = rg[2] ? +rg[2] : body.length - 1;
+    r.fulfill({ status: 206, headers: { ...cors, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${b}/${body.length}` }, contentType: 'audio/wav', body: body.subarray(a, b + 1) });
+  });
+  await context.route(/^https:\/\/art\.test\//, r => r.fulfill({ status: 200, headers: cors, contentType: 'image/png', body: png(r.request().url().split('/')[3]) }));
+  await context.route(/^https:\/\/coverartarchive\.org\//, r => r.fulfill({ status: 404, body: '' }));
+  if (!opts.live) {
+    await context.route(/^https:\/\/(labs\.)?api\.listenbrainz\.org\//, r => send(r, listenbrainz(new URL(r.request().url()))));
+    await context.route(/^https:\/\/acousticbrainz\.org\//, r => send(r, acousticbrainz(new URL(r.request().url()))));
+  }
+  return opts;
+}
+module.exports = { install, opts, CAT, norm, DREAMS, LIH };

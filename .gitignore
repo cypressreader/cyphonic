@@ -1,0 +1,6 @@
+node_modules/
+android/
+tests/shots/
+*.keystore
+*.apk
+.DS_Store

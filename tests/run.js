@@ -1,0 +1,551 @@
+/* CyPhonic's tests: the real page in a real browser (Chromium), driven the way a person uses it.
+   node tests/run.js            every test, with stand-in services (see mock.js)
+   node tests/run.js --live     also asks the real ListenBrainz and AcousticBrainz (Apple stays a stand-in)
+   node tests/run.js --shots    also saves screenshots to tests/shots/ */
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const mock = require('./mock');
+const WWW = path.join(__dirname, '..', 'www');
+const LIVE = process.argv.includes('--live'), SHOTS = process.argv.includes('--shots');
+const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
+const TYPES = { '.html': 'text/html; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.json': 'application/json' };
+let native = false;
+const server = http.createServer((q, s) => {
+  const p = path.join(WWW, decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/, '/index.html'));
+  if (!p.startsWith(WWW) || !fs.existsSync(p)) { s.writeHead(404); return s.end(); }
+  let body = fs.readFileSync(p);
+  if (p.endsWith('index.html') && native) body = Buffer.from(body.toString('utf8').replace("const CP_REPO='';", "const CP_REPO='cypressreader/cyphonic';"));
+  s.writeHead(200, { 'content-type': TYPES[path.extname(p)] || 'application/octet-stream' }); s.end(body);
+});
+let pass = 0, failed = [];
+const ok = (c, m) => { if (c) { pass++; } else { failed.push(m); console.log('   FAIL: ' + m); } };
+const eq = (a, b, m) => ok(a === b, `${m} (got ${JSON.stringify(a)}, wanted ${JSON.stringify(b)})`);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const BASE = 'http://127.0.0.1:' + server.address().port + '/';
+  const px = process.env.HTTPS_PROXY || process.env.https_proxy;
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'], ...(LIVE && px ? { proxy: { server: px, bypass: '127.0.0.1' } } : {}) });
+  const errors = [];
+  async function open(o) {
+    o = o || {};
+    native = !!o.native;
+    const ctx = await browser.newContext({ viewport: o.viewport || { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, locale: 'en-US' });
+    const m = await mock.install(ctx, o.mock);
+    await ctx.addInitScript(t => { window.__CYTEST = t; }, Object.assign({ fast: true }, o.test || {}));
+    if (o.native) await ctx.addInitScript(o.native);
+    if (o.store) await ctx.addInitScript(s => { if (!localStorage.getItem('cyphonic.v1')) localStorage.setItem('cyphonic.v1', s); }, JSON.stringify(o.store));
+    const page = await ctx.newPage();
+    page.on('pageerror', e => { errors.push(String(e)); console.log('   PAGE ERROR: ' + e); });
+    page.on('console', c => { if (c.type() === 'error' && !/Failed to load resource|net::ERR/.test(c.text()) && !(LIVE && /blocked by CORS policy/.test(c.text()))) { errors.push(c.text()); console.log('   CONSOLE: ' + c.text()); } });
+    await page.goto(BASE + (o.hash || ''));
+    return { ctx, page, m };
+  }
+  const text = (page, sel) => page.locator(sel).innerText();
+  const title = page => page.locator('#title').innerText();
+  const toastText = page => page.locator('#toastMsg').innerText();
+  const S = (page, fn, arg) => page.evaluate(fn, arg);
+  const queue = page => S(page, () => window.__cy.curSt().queue.map(q => ({ k: q.k, t: q.t, a: q.a, tag: q.tag, src: q.src, rank: q.rank })));
+  async function search(page, q) { await page.fill('#q', q); await page.waitForSelector('#results [data-pick], #results .empty', { timeout: 8000 }); }
+  async function startSong(page, q, name) { await page.goto(page.url().split('#')[0] + '#start'); await search(page, q); await page.locator('#results .row', { hasText: name }).first().click(); await page.waitForFunction(n => document.getElementById('title').textContent === n, name, { timeout: 8000 }); }
+  const waitTitleChange = (page, from, ms) => page.waitForFunction(f => { const t = document.getElementById('title').textContent; return t && t !== f && t !== 'Tuning in…'; }, from, { timeout: ms || 8000 });
+  const waitQueue = (page, n) => page.waitForFunction(n => { const s = window.__cy.curSt(); return s && s.queue.length >= n; }, n || 6, { timeout: 10000 });
+  const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true }); await page.screenshot({ path: path.join(__dirname, 'shots', name + '.png') }); } };
+  const noOverflow = async (page, label) => { const o = await S(page, () => document.scrollingElement.scrollWidth - window.innerWidth); ok(o <= 0, label + ': the page is wider than the screen by ' + o + 'px'); };
+
+  const tests = {};
+  tests['first run, search, start a song station, it plays'] = async () => {
+    const { ctx, page, m } = await open();
+    await page.waitForSelector('#v-start.on');
+    ok(/CyPhonic/.test(await text(page, '.brand')) && /SOUND & DISCOVERY/.test(await text(page, '.brand')), 'brand and tagline show');
+    eq(await S(page, () => getComputedStyle(document.body).backgroundColor), 'rgb(11, 18, 14)', 'Night Slate background');
+    ok(/Inter/.test(await S(page, () => getComputedStyle(document.body).fontFamily)), 'Inter font');
+    ok(await S(page, () => document.fonts.ready.then(() => document.fonts.check('600 17px Inter'))), 'the bundled Inter font loads');
+    await noOverflow(page, 'start'); await shot(page, 'phone-start');
+    await search(page, 'fleetwood mac');
+    const rows = await page.locator('#results .row').allInnerTexts();
+    ok(rows.some(r => /Fleetwood Mac\s+Artist station\s+Artist/.test(r)), 'an artist row is offered: ' + rows[0]);
+    ok(rows.some(r => /Dreams\s+Fleetwood Mac\s+Song/.test(r)), 'a song row is offered');
+    await page.locator('#results .row', { hasText: 'Dreams' }).first().click();
+    await page.waitForSelector('#v-playing.on');
+    await page.waitForFunction(() => document.getElementById('title').textContent === 'Dreams');
+    eq(await text(page, '#artist'), 'Fleetwood Mac', 'artist shows');
+    eq(await text(page, '#stName'), 'Dreams radio', 'station name');
+    ok(/Familiar mode · Balanced energy/.test(await text(page, '#stMode')), 'mode line');
+    ok(/The song this station started from/.test(await text(page, '#why')), 'why line for the seed song');
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.1, null, { timeout: 6000 });
+    ok(true, 'the preview is really playing');
+    ok(/audio\.test/.test(await S(page, () => window.__cy.au.src)), 'audio comes from the preview address Apple gave');
+    ok(/600x600bb/.test(await S(page, () => document.querySelector('#art img').src)), 'large album art is shown');
+    ok(/600x600bb/.test(await S(page, () => document.getElementById('blur').style.backgroundImage)), 'the backdrop is the album art itself');
+    const bd = await S(page, () => { const b = document.querySelector('.backdrop'), a = getComputedStyle(b, '::after').backgroundImage; return { f: getComputedStyle(document.getElementById('blur')).filter, a, bg: getComputedStyle(document.getElementById('app')).backgroundColor }; });
+    ok(/blur\(60px\)/.test(bd.f) && /rgb\(0, 0, 0\)\s*100%/.test(bd.a) && bd.bg === 'rgb(0, 0, 0)', 'backdrop is blurred and fades to black, not green: ' + JSON.stringify(bd));
+    await waitQueue(page, 6);
+    const q = await queue(page);
+    eq(q.length, 6, 'six songs are lined up');
+    ok(q.every((x, i) => (i ? q[i - 1].a : 'Fleetwood Mac') !== x.a), 'no artist twice in a row in Up next: ' + q.map(x => x.a).join(' / '));
+    eq(await page.locator('#upnext .row').count(), 6, 'Up next shows six rows');
+    await page.waitForFunction(() => /BPM/.test(document.getElementById('sound').textContent), null, { timeout: 6000 }).catch(() => {});
+    const snd = await text(page, '#sound');
+    ok(/\d+ BPM/.test(snd) && /Energy \d+ of 10/.test(snd) && /\d+% sound match/.test(snd), 'tempo, energy and sound match show: ' + snd.replace(/\n/g, ' | '));
+    ok(m.lbCalls.some(c => /similar-recordings/.test(c)) && m.lbCalls.some(c => /recording-search/.test(c)), 'ListenBrainz was asked for similar songs');
+    ok(m.itunesCalls.every(c => !/key=|token=/i.test(c)), 'no key is sent to Apple');
+    await noOverflow(page, 'playing'); await shot(page, 'phone-playing');
+    /* it moves on by itself */
+    const t1 = await title(page);
+    await waitTitleChange(page, t1, 8000);
+    const t2 = await title(page);
+    ok(t2 !== t1, 'moved on to the next song by itself: ' + t2);
+    await waitTitleChange(page, t2, 8000);
+    const t3 = await title(page);
+    ok(t3 !== t2 && t3 !== t1, 'and again: ' + t3);
+    await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
+    ok(/Fans of .+ often play this|most-played|Listeners of|warmed/.test(await text(page, '#why')), 'why line for a suggested song: ' + await text(page, '#why'));
+    const h = await S(page, () => window.__cy.DB.hist.map(x => x.t));
+    ok(h.length >= 3 && h[h.length - 1] === 'Dreams', 'history keeps what played: ' + h.join(', '));
+    /* pause and resume (on a full-length preview) */
+    m.audioSeconds = 30; await waitTitleChange(page, await title(page), 8000); await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.1 && window.__cy.au.duration > 20, null, { timeout: 8000 });
+    await page.click('#pp'); await page.waitForFunction(() => window.__cy.au.paused);
+    eq(await page.getAttribute('#pp', 'aria-label'), 'Play preview', 'pause button turns into play');
+    const held = await title(page); await sleep(1800);
+    eq(await title(page), held, 'paused means paused: it does not move on');
+    await page.click('#pp'); await page.waitForFunction(() => !window.__cy.au.paused);
+    await ctx.close();
+  };
+
+  tests['thumbs, skips, tired, undo'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    /* skip early = soft no */
+    await page.click('#next'); await waitTitleChange(page, 'Dreams');
+    ok(/Skips count as a soft no/.test(await toastText(page)), 'first skip explains itself');
+    eq(await S(page, () => Object.keys(window.__cy.DB.skipped).length), 1, 'the skip is remembered');
+    const song = await title(page), artist = await text(page, '#artist');
+    /* thumbs up */
+    await page.click('#up');
+    eq(await page.getAttribute('#up', 'aria-pressed'), 'true', 'thumb up shows pressed');
+    await page.waitForFunction(() => window.__cy.curSt().queue[0] && window.__cy.curSt().queue[0].tag === 'thumb', null, { timeout: 8000 });
+    ok(/is up next/.test(await toastText(page)), 'toast names the song that is up next: ' + await toastText(page));
+    ok(/From your thumbs up/.test(await page.locator('#upnext .row').first().innerText()), 'Up next marks the song from your thumbs up');
+    eq(await S(page, a => window.__cy.DB.artists[window.__cy.norm(a)].w, artist), 1, 'the artist is warmed');
+    await page.click('#next'); await waitTitleChange(page, song);
+    ok(new RegExp('Because you liked ' + song.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await text(page, '#why')), 'why line says because you liked it: ' + await text(page, '#why'));
+    /* thumbs down, then undo */
+    const bad = await title(page), badArtist = await text(page, '#artist');
+    await page.click('#down'); await waitTitleChange(page, bad);
+    ok(/won’t play again/.test(await toastText(page)), 'thumbs down toast');
+    ok(await S(page, () => Object.keys(window.__cy.DB.disliked).length === 1), 'the song is banned');
+    ok(await S(page, a => window.__cy.DB.artists[window.__cy.norm(a)].w < 0, badArtist), 'the artist is cooled');
+    ok((await queue(page)).every(x => x.t !== bad), 'the banned song is not in Up next');
+    await page.click('#toastBtn');
+    await page.waitForFunction(b => document.getElementById('title').textContent === b, bad);
+    ok(await S(page, () => Object.keys(window.__cy.DB.disliked).length === 0), 'Undo takes the ban back');
+    /* thumbs down for real: never comes back */
+    await page.click('#down'); await waitTitleChange(page, bad); await sleep(300);
+    /* tired of this song */
+    const tired = await title(page);
+    await page.click('#opts'); await page.waitForSelector('#sheet.show');
+    ok(new RegExp('Hide ' + tired.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' for a month').test(await text(page, '#sheetBody')), 'options sheet names the song');
+    await page.locator('[data-o=tired]').click(); await waitTitleChange(page, tired);
+    ok(/is hidden until/.test(await toastText(page)), 'tired toast gives the date');
+    const until = await S(page, () => Object.values(window.__cy.DB.tired)[0] - Date.now());
+    ok(until > 29 * 864e5 && until < 31 * 864e5, 'hidden for about a month');
+    ok(!(await S(page, () => Object.keys(window.__cy.DB.disliked))).some(k => k.endsWith('|' + mock.norm(tired))), 'tired is not a thumbs down');
+    /* play a lot of songs: banned and tired ones never return, nothing repeats, no artist twice in a row */
+    const seenT = [await S(page, () => window.__cy.curSt().now.k)], arts = [await text(page, '#artist')];
+    for (let i = 0; i < 45; i++) {
+      const cur = await title(page);
+      await page.waitForFunction(() => window.__cy.au.readyState >= 1 && !window.__cy.au.seeking, null, { timeout: 8000 });
+      await S(page, () => { window.__cy.au.currentTime = 25; }); await page.waitForFunction(() => window.__cy.au.currentTime >= 20, null, { timeout: 5000 });   /* past 20 seconds, so Next is not a skip */
+      await page.click('#next'); await waitTitleChange(page, cur, 10000);
+      seenT.push(await S(page, () => window.__cy.curSt().now.k)); arts.push(await text(page, '#artist'));
+    }
+    eq(new Set(seenT).size, seenT.length, 'no song repeats across 46 songs');
+    ok(!seenT.some(k => k.endsWith('|' + mock.norm(bad)) || k.endsWith('|' + mock.norm(tired))), 'banned and tired songs stay away');
+    const twice = arts.filter((a, i) => i && a === arts[i - 1]);
+    eq(twice.length, 0, 'no artist plays twice in a row (' + twice.join(',') + ')');
+    const cooledIdx = arts.map((a, i) => a === badArtist ? i : -1).filter(i => i >= 0);
+    ok(cooledIdx.length <= 2, 'the cooled artist comes up less: ' + cooledIdx.length + ' of 46');
+    eq(await S(page, () => Object.keys(window.__cy.DB.skipped).length), 1, 'songs heard past 20 seconds are not counted as skips');
+    /* the 3-hour rule itself */
+    const r = await S(page, () => { const c = window.__cy, st = c.curSt(), k = st.now.k, cand = c.RT[st.id].cands.get(k); const ctx = { ex: new Set(), last: '', cnt: {}, relax: true };
+      const now = c.scoreC(st, cand, ctx); c.DB.lastPlay[k] = Date.now() - 3.1 * 3600e3; const later = c.scoreC(st, cand, ctx); return { now, later }; });
+    ok(r.now === -1 && r.later > 0, 'a song waits 3 hours before it can play again');
+    await ctx.close();
+  };
+
+  tests['station settings: modes, energy dial, add variety, what it learned'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, noRandom: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await sleep(600);
+    await page.click('#stBtn'); await page.waitForSelector('#sheet.show');
+    const body = await text(page, '#sheetBody');
+    for (const w of ['Station mode', 'Familiar', 'Discovery', 'Deep cuts', 'Energy', 'Mellow', 'Upbeat', 'Add variety', 'Save as a playlist', 'What CyPhonic has learned', 'No repeats', 'ListenBrainz']) ok(body.includes(w), 'station sheet has "' + w + '"');
+    await shot(page, 'phone-station-sheet');
+    const fam = await queue(page);
+    ok(fam.filter(x => x.src === 'fans' && x.rank < 40 || x.src === 'own' && x.rank < 12 || x.src === 'sim').length >= 5, 'Familiar favours the closest songs: ' + fam.map(x => x.src + x.rank).join(' '));
+    /* Deep cuts */
+    await page.locator('.modes label', { hasText: 'Deep cuts' }).click();
+    ok(/Deep cuts mode/.test(await toastText(page)), 'mode toast');
+    const deep = await queue(page);
+    ok(deep.filter(x => (x.src === 'own' && x.rank >= 10) || (x.src === 'fans' && x.rank >= 35) || (x.src === 'sim' && x.rank >= 8)).length >= 5, 'Deep cuts picks lesser-played songs: ' + deep.map(x => x.src + x.rank).join(' '));
+    ok(/Deep cuts mode/.test(await text(page, '#stMode')), 'mode line updates');
+    const own = deep.find(x => x.src === 'own');
+    if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
+      ok(/Deep cut: a lesser-played Fleetwood Mac song/.test(await text(page, '#why')), 'deep cut why line: ' + await text(page, '#why')); await page.click('#stBtn'); await page.waitForSelector('#sheet.show'); }
+    /* Discovery */
+    await page.locator('.modes label', { hasText: 'Discovery' }).click();
+    const disc = await queue(page);
+    const known = await S(page, () => Object.entries(window.__cy.DB.artists).filter(([k, a]) => a.p >= 2 || a.w > 0).map(x => x[0]));
+    ok(disc.filter(x => !known.includes(mock.norm(x.a).replace(/^the /, ''))).length >= 5, 'Discovery brings artists you have not played');
+    ok(disc.every(x => x.a !== 'Fleetwood Mac'), 'Discovery steps away from the seed artist');
+    /* energy dial */
+    const avg = async () => S(page, () => { const c = window.__cy, q = c.curSt().queue.map(x => c.sndOf(x)).filter(Boolean); return q.reduce((a, b) => a + b.en, 0) / q.length; });
+    await page.locator('.modes label', { hasText: 'Familiar' }).click();
+    await page.locator('#energy').fill('1'); await page.locator('#energy').dispatchEvent('change');
+    ok(/Mellow energy\. Up next has changed/.test(await toastText(page)), 'energy toast');
+    const mellow = await avg();
+    await page.locator('#energy').fill('5'); await page.locator('#energy').dispatchEvent('change');
+    const upbeat = await avg();
+    ok(mellow < 4 && upbeat > 7 && upbeat - mellow >= 3, `the energy dial steers the station (mellow ${mellow.toFixed(1)}, upbeat ${upbeat.toFixed(1)})`);
+    ok(/Upbeat energy/.test(await text(page, '#stMode')), 'energy shows in the mode line');
+    await page.locator('#energy').fill('3'); await page.locator('#energy').dispatchEvent('change');
+    /* add variety: a suggestion chip */
+    const chip = page.locator('#variety [data-var]').first(); const name = (await chip.innerText()).replace(/^Add /, '').trim();
+    await chip.click();
+    await page.waitForFunction(() => /You’ll hear them in the mix/.test(document.getElementById('toastMsg').textContent), null, { timeout: 10000 });
+    ok(new RegExp('Added ' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await toastText(page)), 'variety toast: ' + await toastText(page));
+    let q = await queue(page);
+    ok(q[0].tag === 'variety' && q[0].a === name, 'the added artist comes up next');
+    ok((await page.locator('.chip.seed').allInnerTexts()).some(t => t.trim() === name), 'the added artist shows as part of the station');
+    ok(/Added variety/.test(await page.locator('#upnext .row').first().innerText()), 'Up next marks added variety');
+    /* add variety: typed */
+    await page.fill('#vIn', 'Radiohead'); await page.locator('[data-o=addvar]').click();
+    await page.waitForFunction(() => /Added Radiohead/.test(document.getElementById('toastMsg').textContent), null, { timeout: 10000 });
+    q = await queue(page); eq(q[0].a, 'Radiohead', 'typed artist comes up next');
+    await page.fill('#vIn', 'Nobody At All Xyz'); await page.locator('[data-o=addvar]').click();
+    await page.waitForFunction(() => /couldn’t find songs by/.test(document.getElementById('toastMsg').textContent), null, { timeout: 10000 });
+    eq(await page.locator('.chip.seed').count(), 3, 'an artist that cannot be found is not added');
+    await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, '');
+    await page.waitForFunction(() => /variety/.test(document.getElementById('why').textContent), null, { timeout: 5000 }).catch(() => {});
+    ok(/From the variety you added: Radiohead/.test(await text(page, '#why')), 'variety why line: ' + await text(page, '#why'));
+    /* remove a variety artist */
+    await page.click('#stBtn'); await page.waitForSelector('#sheet.show');
+    await page.locator('[data-unseed]').last().click();
+    eq(await page.locator('.chip.seed').count(), 2, 'a variety artist can be removed');
+    /* what it has learned */
+    await page.click('#sheetClose'); await page.click('#up'); await sleep(300); await page.click('#stBtn');
+    const learned = await text(page, '.learn');
+    ok(/Playing more\s+\S/.test(learned) && !/Nothing yet\. Thumb up/.test(learned), 'learned: playing more lists the warmed artist');
+    await ctx.close();
+  };
+
+  tests['save as playlist and export'] = async () => {
+    const calls = [];
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await sleep(500);
+    await page.click('#stBtn'); await page.locator('[data-o=save]').click();
+    await page.waitForSelector('.pl li');
+    eq(await page.locator('.pl li').count(), 25, 'the playlist has 25 songs');
+    ok(/Saved Dreams radio as a 25-song playlist/.test(await toastText(page)), 'save toast');
+    ok(/Dreams/.test(await page.locator('.pl li').first().innerText()), 'it starts with the song that is playing');
+    const pl = await S(page, () => window.__cy.DB.playlists[0]);
+    eq(new Set(pl.tracks.map(t => t.t + t.a)).size, 25, 'no song twice in the playlist');
+    ok(pl.tracks.every((t, i) => !i || t.a !== pl.tracks[i - 1].a), 'no artist twice in a row in the playlist');
+    await page.locator('[data-o=plshare]').click(); await sleep(300);
+    const exp = await S(page, () => window.__lastExport);
+    ok(/^Dreams radio \(from CyPhonic\)/.test(exp.data) && (exp.data.match(/^\d+\. .+ – .+$/gm) || []).length === 25, 'the shared list has 25 numbered lines');
+    const dl = page.waitForEvent('download');
+    await page.locator('[data-o=plcsv]').click();
+    const d = await dl; ok(/Dreams-radio\.csv/.test(d.suggestedFilename()), 'a CSV file is saved: ' + d.suggestedFilename());
+    const csv = fs.readFileSync(await d.path(), 'utf8').trim().split('\r\n');
+    ok(csv[0] === 'Track name,Artist name,Album,Apple Music link' && csv.length === 26 && csv.slice(1).every(l => /music\.apple\.com/.test(l)), 'the CSV has a heading, 25 rows and Apple Music links');
+    await shot(page, 'phone-playlist');
+    await page.click('#sheetClose'); await page.goto(page.url().split('#')[0] + '#stations');
+    ok(/Playlist saved/.test(await text(page, '#stations')), 'the station is marked as saved');
+    await page.locator('#playlists .row').first().click(); await page.waitForSelector('.pl li');
+    eq(await page.locator('.pl li').count(), 25, 'saved playlists reopen from the Stations screen');
+    const pop = ctx.waitForEvent('page'); await page.locator('.pl li button').first().click();
+    const np = await pop; ok(/music\.apple\.com/.test(np.url()), 'tapping a playlist song opens Apple Music: ' + np.url()); await np.close();
+    await ctx.close();
+  };
+
+  tests['artist station, saved stations, history, Pandora favorites, restart'] = async () => {
+    const { ctx, page, m } = await open({ mock: { audioSeconds: 30 } });
+    await page.goto(page.url().split('#')[0] + '#start'); await search(page, 'tame impala');
+    await page.locator('#results .row', { hasText: 'Artist station' }).first().click();
+    await page.waitForFunction(() => document.getElementById('artist').textContent === 'Tame Impala' && document.getElementById('title').textContent !== 'Tuning in…', null, { timeout: 10000 });
+    eq(await text(page, '#stName'), 'Tame Impala radio', 'artist station name');
+    ok(/One of Tame Impala’s most-played songs/.test(await text(page, '#why')), 'artist station starts with a best-known song: ' + await text(page, '#why'));
+    await waitQueue(page, 6); await sleep(800);
+    await page.waitForFunction(() => window.__cy.curSt().queue.some(q => q.src === 'fans'), null, { timeout: 8000 });
+    ok(m.lbCalls.some(c => /similar-artists/.test(c)), 'similar artists were asked from ListenBrainz');
+    await page.waitForFunction(() => [...window.__cy.RT[window.__cy.curSt().id].cands.values()].some(c => c.src === 'sim'), null, { timeout: 12000 });
+    ok(true, 'songs by similar artists join the pool');
+    await page.click('#up');
+    /* a second station, then switch between them */
+    await startSong(page, 'holocene', 'Holocene');
+    await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
+    const st = await page.locator('#stations .row').allInnerTexts();
+    eq(st.length, 2, 'both stations are saved');
+    ok(/Holocene radio[\s\S]*Playing/.test(st[0]) && /Tame Impala radio[\s\S]*1 thumbs up/.test(st[1]), 'stations list: playing first, thumbs counted: ' + st.join(' || ').replace(/\n/g, ' '));
+    const hist = await page.locator('#history .row').allInnerTexts();
+    ok(hist.length >= 2 && /Holocene/.test(hist[0]) && /Tame Impala radio/.test(hist[1]), 'recently played lists songs with their station');
+    ok(await page.locator('#history .row').nth(1).locator('svg[aria-label="Thumbs up"]').count() === 1, 'history marks the thumbs up');
+    await noOverflow(page, 'stations'); await shot(page, 'phone-stations');
+    await page.locator('#stations .row', { hasText: 'Tame Impala radio' }).click();
+    await page.waitForFunction(() => document.getElementById('stName').textContent === 'Tame Impala radio' && document.getElementById('artist').textContent === 'Tame Impala');
+    ok(/Playing Tame Impala radio/.test(await toastText(page)), 'switching stations says so');
+    /* Pandora favorites */
+    await page.goto(page.url().split('#')[0] + '#start');
+    ok(/Type in a few songs you thumbed up on Pandora/.test(await text(page, '#pandoraText')), 'Pandora card invites');
+    await page.click('#pandoraBtn'); await page.waitForSelector('#sheet.show');
+    await page.fill('#pIn', 'skinny'); await page.waitForSelector('#pSug button');
+    await page.locator('#pSug button', { hasText: 'Skinny Love' }).click();
+    await page.fill('#pIn', 'Hotel California'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelectorAll('#sheetBody .chip').length === 2, null, { timeout: 6000 });
+    await page.fill('#pIn', 'zzzz qqqq nothing'); await page.locator('[data-o=addp]').click();
+    await page.waitForFunction(() => /couldn’t find/.test(document.getElementById('toastMsg').textContent), null, { timeout: 6000 });
+    ok(/Teach CyPhonic \(2 songs\)/.test(await text(page, '[data-o=teach]')), 'teach button counts the songs');
+    await page.locator('#sheetBody .chip .rm').first().click();
+    ok(/Teach CyPhonic \(1 song\)/.test(await text(page, '[data-o=teach]')), 'a song can be removed before teaching');
+    await page.fill('#pIn', 'skinny love'); await page.waitForSelector('#pSug button'); await page.locator('#pSug button').first().click();
+    await page.locator('[data-o=teach]').click();
+    ok(/now knows 2 songs you loved on Pandora/.test(await toastText(page)), 'teach toast');
+    ok(/CyPhonic knows 2 songs you loved on Pandora/.test(await text(page, '#pandoraText')), 'Pandora card remembers');
+    const liked = await page.locator('#liked .row').allInnerTexts();
+    ok(liked.some(l => /Skinny Love[\s\S]*from Pandora/.test(l)) && liked.some(l => /Hotel California/.test(l)), 'the Pandora songs are in "Start from something you liked"');
+    ok(await S(page, () => window.__cy.DB.artists['eagles'].w === 1 && window.__cy.DB.artists['bon iver'].w === 1), 'their artists are warmed for every station');
+    ok((await page.locator('#recent .chip').allInnerTexts()).join('|').includes('Tame Impala'), 'recent searches are kept');
+    await page.locator('#liked .row', { hasText: 'Hotel California' }).click();
+    await page.waitForFunction(() => document.getElementById('title').textContent === 'Hotel California');
+    eq(await text(page, '#stName'), 'Hotel California radio', 'a liked song starts its own station');
+    await waitQueue(page, 6);
+    /* close and reopen the app */
+    await S(page, () => window.__cy.saveNow());
+    const before = { t: await title(page), q: (await queue(page)).map(x => x.k) };
+    await page.goto(page.url().split('#')[0]); await page.waitForSelector('#v-playing.on');
+    eq(await title(page), before.t, 'after a restart the same song is waiting');
+    ok(await S(page, () => window.__cy.au.paused), 'it waits paused');
+    eq((await queue(page)).map(x => x.k).join(), before.q.join(), 'Up next is the same after a restart');
+    eq(await page.locator('#upnext .row').count(), 6, 'Up next is drawn after a restart');
+    await page.click('#pp'); await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 6000 });
+    ok(true, 'play resumes it');
+    await page.click('#next'); await waitTitleChange(page, before.t);
+    await page.goto(page.url().split('#')[0] + '#stations');
+    eq(await page.locator('#stations .row').count(), 3, 'all three stations survive the restart');
+    /* remove a station, undo */
+    await page.goto(page.url().split('#')[0] + '#playing'); await page.click('#stBtn'); await page.locator('[data-o=delst]').click();
+    await page.waitForSelector('#v-stations.on'); eq(await page.locator('#stations .row').count(), 2, 'a station can be removed');
+    await page.click('#toastBtn'); eq(await page.locator('#stations .row').count(), 3, 'and brought back with Undo');
+    await ctx.close();
+  };
+
+  tests['Fresh finds and New from your artists'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await page.goto(page.url().split('#')[0] + '#stations');
+    ok(/Thumb up a few songs and your first mix shows up here/.test(await text(page, '#fresh')), 'Fresh finds explains itself before any thumbs');
+    ok(/watches for new music/.test(await text(page, '#news')), 'New from your artists explains itself');
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await page.click('#up'); await sleep(500);
+    await page.goto(page.url().split('#')[0] + '#stations');
+    await page.waitForSelector('#news [data-news]', { timeout: 10000 });
+    ok(/New song: Fleetwood Mac New Single[\s\S]*Fleetwood Mac/.test(await text(page, '#news')), 'a new song from a thumbed-up artist is listed: ' + (await text(page, '#news')).replace(/\n/g, ' '));
+    await page.waitForSelector('#fresh [data-fresh]', { timeout: 15000 });
+    const fr = await page.locator('#fresh [data-fresh]').allInnerTexts();
+    ok(fr.length >= 3 && /Fleetwood Mac/.test(fr[0]), 'Fresh finds lists new songs, your own artists first: ' + fr.join(' | ').replace(/\n/g, ' '));
+    ok(fr.some(x => /Eagles|Stevie Nicks|America|Elton John/.test(x)), 'and artists like them');
+    ok(!fr.some(x => /Somebody Unrelated/.test(x)), 'but not unrelated artists');
+    ok(await S(page, () => window.__cy.DB.fresh.week === window.__cy.fridayKey()), 'the mix is filed under this week’s Friday');
+    await shot(page, 'phone-fresh');
+    await page.locator('#fresh [data-fresh]').nth(1).click();
+    await page.waitForSelector('#v-playing.on'); await page.waitForFunction(() => document.getElementById('stName').textContent === 'Fresh finds');
+    ok(/New this week from/.test(await text(page, '#why')), 'Fresh finds why line');
+    ok(/Updated every Friday/.test(await text(page, '#stMode')), 'Fresh finds says when it updates');
+    const left = await page.locator('#upnext .row').count(); eq(left, fr.length - 2, 'the rest of the mix is up next');
+    await page.click('#stBtn'); ok(/A new mix every Friday/.test(await text(page, '#sheetBody')) && !/Station mode/.test(await text(page, '#sheetBody')), 'playlist details sheet');
+    await page.locator('[data-o=save]').click(); await page.waitForSelector('.pl li'); eq(await page.locator('.pl li').count(), fr.length - 1, 'Fresh finds saves as a playlist');
+    await page.click('#sheetClose');
+    /* next Friday a new mix is built */
+    const calls = await S(page, () => { const c = window.__cy; c.DB.fresh.week = 'old'; c.DB.news.day = 'old'; return 1; });
+    await page.goto(page.url().split('#')[0] + '#stations'); await sleep(200); await page.goto(page.url().split('#')[0] + '#stations');
+    await page.waitForFunction(() => window.__cy.DB.fresh.week === window.__cy.fridayKey(), null, { timeout: 15000 });
+    ok(true, 'a stale mix is rebuilt');
+    /* new song row starts a station from it */
+    await page.waitForSelector('#news [data-news]');
+    await page.locator('#news [data-news]').first().click();
+    await page.waitForFunction(() => /New Single/.test(document.getElementById('title').textContent), null, { timeout: 8000 });
+    ok(true, 'tapping a new song plays it');
+    await ctx.close();
+  };
+
+  tests['when the services misbehave'] = async () => {
+    /* Apple down: search still works through ListenBrainz, and the player says what is wrong */
+    let { ctx, page, m } = await open({ mock: { itunesDown: true } });
+    await search(page, 'dreams fleetwood');
+    ok(/Dreams/.test(await text(page, '#results')), 'with Apple down, search falls back to ListenBrainz');
+    await page.locator('#results .row', { hasText: 'Dreams' }).first().click();
+    await page.waitForFunction(() => /Couldn’t reach Apple’s previews|Apple isn’t answering/.test(document.getElementById('toastMsg').textContent), null, { timeout: 15000 });
+    ok(true, 'a clear message when previews cannot be reached: ' + await toastText(page));
+    ok(await S(page, () => window.__cy.au.paused), 'and it stops rather than spinning forever');
+    m.itunesDown = false; await sleep(200);
+    await page.click('#pp'); await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    ok(true, 'tapping play recovers once Apple answers again');
+    await ctx.close();
+    /* everything down */
+    ({ ctx, page, m } = await open({ mock: { itunesDown: true, lbDown: true } }));
+    await page.fill('#q', 'dreams'); await page.waitForSelector('#results .empty', { timeout: 15000 });
+    ok(/Search isn’t answering/.test(await text(page, '#results')), 'offline search says so');
+    await ctx.close();
+    /* ListenBrainz down: the station still plays the artist's own songs */
+    ({ ctx, page, m } = await open({ mock: { lbDown: true, audioSeconds: 30 } }));
+    await startSong(page, 'dreams', 'Dreams');
+    await page.waitForFunction(() => window.__cy.curSt().queue.length >= 1, null, { timeout: 10000 });
+    await page.click('#next'); await waitTitleChange(page, 'Dreams');
+    eq(await text(page, '#artist'), 'Fleetwood Mac', 'with ListenBrainz down the station keeps going on the artist’s own songs');
+    eq(await text(page, '#sound'), (await text(page, '#sound')), 'no crash drawing sound chips');
+    await ctx.close();
+    /* no tempo data: chips fall back to a genre estimate, clearly marked */
+    ({ ctx, page, m } = await open({ mock: { abDown: true, audioSeconds: 30 } }));
+    await startSong(page, 'dreams', 'Dreams'); await sleep(800);
+    const snd = await text(page, '#sound');
+    ok(/Energy about \d+ of 10/.test(snd) && !/BPM/.test(snd) && !/match/.test(snd), 'without measurements only an estimate shows: ' + snd.replace(/\n/g, ' | '));
+    await ctx.close();
+    /* a song Apple has no preview for is passed over silently */
+    ({ ctx, page, m } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, noRandom: true } }));
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const q0 = await queue(page); m.noPreviewFor.add(mock.norm(q0[0].t)); m.noPreviewFor.add(mock.norm(q0[1].t));
+    await S(page, () => { const c = window.__cy; c.curSt().queue.slice(0, 2).forEach(q => { delete q.it; c.CACHE.ns('it')[q.k] && delete c.CACHE.ns('it')[q.k]; }); });
+    await page.click('#next'); await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05 && document.getElementById('title').textContent !== 'Dreams', null, { timeout: 8000 });
+    const got = await title(page);
+    ok(got !== q0[0].t && got !== q0[1].t, 'songs without a preview are skipped: now playing ' + got);
+    await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 }); ok(true, 'and the music keeps going');
+    await ctx.close();
+  };
+
+  tests['Android app pieces: updates, Apple Music, share, back button'] = async () => {
+    const nativeInit = () => {
+      const log = window.__native = { calls: [], version: 3, latest: 7 };
+      const P = (name, fn) => (a) => { log.calls.push([name, a]); return Promise.resolve(fn ? fn(a) : undefined); };
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { CyPhonic: {
+        info: P('info', () => ({ versionCode: log.version, versionName: '1.0', appId: 'com.cyphonic.app', canInstall: true })),
+        progress: P('progress', () => ({ received: 50, total: 100, busy: true })),
+        download: P('download', () => new Promise(r => setTimeout(() => r({ size: 5e6 }), 500))),
+        install: P('install'), openUrl: P('openUrl'), shareText: P('shareText'), shareFile: P('shareFile'), playing: P('playing'), backState: P('backState') } } };
+    };
+    const { ctx, page } = await open({ native: nativeInit, mock: { audioSeconds: 30 } });
+    let latest = 7;
+    await ctx.route(/^https:\/\/api\.github\.com\//, r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json',
+      body: JSON.stringify({ tag_name: 'v' + latest, name: 'CyPhonic v1.1 (build ' + latest + ')', body: '- Louder waveform tree', assets: [{ name: 'cyphonic.apk' }] }) }));
+    await page.click('#gear'); await page.waitForSelector('#sheet.show');
+    await page.waitForFunction(() => /ready to install/.test(document.getElementById('sheetBody').textContent), null, { timeout: 8000 });
+    ok(/Version 1\.1 is ready to install/.test(await text(page, '#sheetBody')) && /Louder waveform tree/.test(await text(page, '#sheetBody')), 'the About sheet offers the newer version with its notes');
+    eq(await text(page, '#appchk'), 'Update now', 'the button becomes Update now');
+    await page.click('#appchk');
+    await page.waitForFunction(() => /Downloading… 50%/.test(document.getElementById('sheetBody').textContent), null, { timeout: 5000 });
+    ok(true, 'download progress shows');
+    await page.waitForFunction(() => window.__native.calls.some(c => c[0] === 'install'), null, { timeout: 8000 });
+    const dl = await S(page, () => window.__native.calls.find(c => c[0] === 'download')[1].url);
+    eq(dl, 'https://github.com/cypressreader/cyphonic/releases/download/v7/cyphonic.apk', 'it downloads the APK from this app’s GitHub release');
+    ok(/Tap Update when Android asks/.test(await toastText(page)), 'then hands over to Android’s installer');
+    /* already up to date */
+    latest = 3; await S(page, () => { window.__native.calls.length = 0; });
+    await page.click('#sheetClose'); await page.reload(); await page.click('#gear'); await page.waitForSelector('#sheet.show');
+    await page.waitForFunction(() => /You have the latest version/.test(document.getElementById('sheetBody').textContent), null, { timeout: 8000 });
+    eq(await text(page, '#appchk'), 'Check for updates', 'the button reads Check for updates');
+    await page.click('#appchk'); await page.waitForFunction(() => /You have the latest version/.test(document.getElementById('toastMsg').textContent), null, { timeout: 8000 });
+    ok(/Version 1\.0 \(build 3\)/.test(await text(page, '#sheetBody')), 'the installed version is shown');
+    ok(!(await S(page, () => window.__native.calls.some(c => c[0] === 'download'))), 'nothing is downloaded when up to date');
+    await page.click('#sheetClose');
+    /* Open in Apple Music, keep-alive, back button, share */
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    await page.waitForFunction(() => window.__native.calls.some(c => c[0] === 'playing' && c[1].on === true && c[1].title === 'Dreams'), null, { timeout: 6000 });
+    ok(true, 'the app tells Android it is playing (so it can keep going with the screen off)');
+    await page.click('#openAM');
+    await page.waitForFunction(() => window.__native.calls.some(c => c[0] === 'openUrl'));
+    ok(/^https:\/\/music\.apple\.com\/.+\?i=\d+/.test(await S(page, () => window.__native.calls.find(c => c[0] === 'openUrl')[1].url)), 'Open in Apple Music hands Android the song’s Apple Music link');
+    ok(await S(page, () => window.__cy.au.paused), 'the preview pauses when the full song opens');
+    await page.click('#opts'); await page.waitForSelector('#sheet.show');
+    eq(await S(page, () => window.cyBack()), true, 'Back closes an open sheet');
+    await page.waitForFunction(() => !document.getElementById('sheet').classList.contains('show'));
+    await page.goto(page.url().split('#')[0] + '#stations');
+    eq(await S(page, () => window.cyBack()), true, 'Back returns to Now playing'); await page.waitForSelector('#v-playing.on');
+    eq(await S(page, () => window.cyBack()), false, 'Back on Now playing leaves the app');
+    await page.click('#stBtn'); await page.locator('[data-o=save]').click(); await page.waitForSelector('.pl li');
+    await page.locator('[data-o=plshare]').click(); await page.locator('[data-o=plcsv]').click(); await sleep(200);
+    const sh = await S(page, () => window.__native.calls.filter(c => /^share/.test(c[0])).map(c => [c[0], c[1].name || c[1].title, (c[1].data || c[1].text).length]));
+    ok(sh.length === 2 && sh[0][0] === 'shareText' && sh[1][0] === 'shareFile' && /\.csv$/.test(sh[1][1]), 'the playlist goes to Android’s share sheet as text and as a file: ' + JSON.stringify(sh));
+    const csv = await S(page, () => { const c = window.__native.calls.find(c => c[0] === 'shareFile')[1]; return new TextDecoder().decode(Uint8Array.from(atob(c.data), x => x.charCodeAt(0))); });
+    ok(/^Track name,Artist name/.test(csv) && csv.includes('"Dreams","Fleetwood Mac"'), 'the shared file decodes to the playlist');
+    /* clear everything needs two taps */
+    await page.click('#sheetClose'); await page.click('#gear'); await page.locator('[data-o=forget]').click();
+    ok(/once more to confirm/.test(await toastText(page)) && await S(page, () => window.__cy.DB.stations.length === 1), 'Clear everything asks for a second tap');
+    await page.locator('[data-o=forget]').click(); await page.waitForSelector('#v-start.on');
+    ok(await S(page, () => window.__cy.DB.stations.length === 0 && localStorage.getItem('cyphonic.c.it') === null), 'then it clears everything');
+    await ctx.close();
+  };
+
+  tests['fits the Fold: cover screen, inner screen, big text'] = async () => {
+    for (const [name, vp] of [['cover-344', { width: 344, height: 882 }], ['inner-fold', { width: 768, height: 870 }], ['inner-landscape', { width: 870, height: 720 }]]) {
+      const { ctx, page } = await open({ viewport: vp, mock: { audioSeconds: 30 } });
+      await noOverflow(page, name + ' start'); await shot(page, name + '-start');
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await sleep(700);
+      await noOverflow(page, name + ' playing'); await shot(page, name + '-playing');
+      const two = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), s = document.querySelector('.side').getBoundingClientRect(); return s.left > a.right - 10; });
+      eq(two, vp.width >= 680, name + ': Up next sits beside the player on the inner screen, below it on the cover screen');
+      const small = await S(page, () => [...document.querySelectorAll('#v-playing button, nav a, .gear')].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return [b.id || b.className || b.textContent.trim().slice(0, 12), Math.round(r.width), Math.round(r.height)]; }).filter(x => x[1] < 44 || x[2] < 44));
+      eq(small.length, 0, name + ': every button is at least 44px to tap ' + JSON.stringify(small));
+      const tiny = await S(page, () => [...document.querySelectorAll('#app *, nav *')].filter(e => e.offsetParent && e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13 && !e.closest('.brand')).map(e => e.textContent.trim().slice(0, 20)));
+      eq(tiny.length, 0, name + ': no text smaller than 13px ' + JSON.stringify(tiny));
+      await page.click('#stBtn'); await page.waitForSelector('#sheet.show'); await sleep(350);
+      const sh = await S(page, () => { const r = document.getElementById('sheet').getBoundingClientRect(); return { l: r.left, r: innerWidth - r.right, t: r.top, b: innerHeight - r.bottom }; });
+      ok(sh.l >= 0 && sh.r >= 0 && sh.t >= 0 && sh.b >= -1, name + ': the sheet stays on screen ' + JSON.stringify(sh));
+      await shot(page, name + '-sheet');
+      await page.click('#sheetClose');
+      await page.goto(page.url().split('#')[0] + '#stations'); await sleep(300); await noOverflow(page, name + ' stations'); await shot(page, name + '-stations');
+      await ctx.close();
+    }
+    /* contrast of the soft text on the darkest and lightest surfaces it sits on */
+    const lum = c => { const v = c.map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    ok(cr([183, 202, 190], [17, 36, 25]) >= 4.5 && cr([244, 250, 246], [11, 18, 14]) >= 7 && cr([4, 20, 12], [0, 184, 107]) >= 4.5 && cr([11, 18, 14], [77, 230, 166]) >= 4.5, 'text colours are easy to read against their backgrounds');
+  };
+
+  if (LIVE) tests['LIVE: the real ListenBrainz and AcousticBrainz answer the app from a browser'] = async () => {
+    const { ctx, page } = await open({ mock: { live: true, echo: true, audioSeconds: 30 }, test: { fast: true } });
+    const seen = []; page.on('response', r => { if (/listenbrainz|acousticbrainz/.test(r.url())) seen.push(r.status() + ' ' + r.url().replace(/\?.*/, '')); });
+    await S(page, () => { location.hash = 'start'; });
+    await page.fill('#q', 'Fleetwood Mac Dreams'); await page.waitForSelector('#results [data-pick]', { timeout: 15000 });
+    await page.locator('#results .row', { hasText: /Dreams\s*Fleetwood Mac\s*Song/ }).first().click();
+    await page.waitForFunction(() => document.getElementById('title').textContent === 'Dreams', null, { timeout: 15000 });
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.queue.filter(q => q.src === 'fans').length >= 3; }, null, { timeout: 60000 });
+    const q = await queue(page);
+    console.log('   live Up next: ' + q.map(x => x.t + ' – ' + x.a).join(' | '));
+    ok(q.filter(x => x.src === 'fans').length >= 3, 'real ListenBrainz similar songs fill the station');
+    await page.waitForFunction(() => /BPM/.test(document.getElementById('sound').textContent), null, { timeout: 30000 }).catch(() => {});
+    const snd = (await text(page, '#sound')).replace(/\n/g, ' | '); console.log('   live sound chips for Dreams: ' + snd);
+    ok(/\d+ BPM/.test(snd) && /Energy \d+ of 10/.test(snd), 'real AcousticBrainz tempo and energy show for Dreams');
+    await page.waitForFunction(() => window.__cy.RT[window.__cy.curSt().id].sim.length > 5, null, { timeout: 30000 }).catch(() => {});
+    const sim = await S(page, () => window.__cy.RT[window.__cy.curSt().id].sim.slice(0, 8).map(x => x[0]));
+    console.log('   live similar artists: ' + sim.join(', '));
+    ok(sim.length > 5, 'real ListenBrainz similar artists arrive');
+    await page.click('#up');
+    await page.waitForFunction(() => window.__cy.curSt().queue[0] && window.__cy.curSt().queue[0].tag === 'thumb', null, { timeout: 30000 });
+    ok(true, 'a thumbs up pulls in more like it from the real service');
+    console.log('   live calls: ' + [...new Set(seen)].join('\n               '));
+    ok(seen.every(s => /^200 /.test(s)), 'every ListenBrainz and AcousticBrainz call answered 200 without a key');
+    await ctx.close();
+  };
+
+  for (const [name, fn] of Object.entries(tests)) {
+    if (ONLY && !name.toLowerCase().includes(ONLY.toLowerCase())) continue;
+    console.log('\n• ' + name);
+    const before = failed.length, t0 = Date.now();
+    try { await fn(); } catch (e) { failed.push(name + ': ' + (e.message || e).split('\n')[0]); console.log('   CRASH: ' + (e.stack || e).split('\n').slice(0, 6).join('\n   ')); }
+    console.log(failed.length === before ? `   ok (${((Date.now() - t0) / 1000).toFixed(1)}s)` : '   ✗');
+  }
+  ok(errors.length === 0, 'no script errors in any test: ' + errors.slice(0, 3).join(' ; '));
+  await browser.close(); server.close();
+  console.log(`\n${pass} checks passed, ${failed.length} failed`);
+  if (failed.length) { console.log(failed.map(f => ' - ' + f).join('\n')); process.exit(1); }
+})();

@@ -1,0 +1,6 @@
+1.0
+- The first CyPhonic. Start a station from any song or artist.
+- Thumbs up and down, skips, "I'm tired of this song", Familiar, Discovery and Deep cuts modes, Add variety and the Mellow to Upbeat energy dial all steer what plays next.
+- Every song says why it was picked, with tempo and energy where free data has it.
+- 30-second previews that move on by themselves, and Open in Apple Music for the full song.
+- Saved stations, recent history, weekly Fresh finds, New from your artists, Pandora favorites, and saving a station as a playlist list.
