@@ -26,7 +26,7 @@ add('Holocene', 'Bon Iver', 'f0000000-0000-4000-8000-000000000004');
 add('Skinny Love', 'Bon Iver', 'f0000000-0000-4000-8000-000000000005');
 for (const id of [DREAMS, LIH]) for (const x of simrec[id]) add(x.recording_name, x.artist_credit_name, x.recording_mbid);
 
-const opts = { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] };
+const opts = { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] };
 
 function wav(seconds) {
   const rate = 8000, n = Math.round(rate * seconds), b = Buffer.alloc(44 + n);
@@ -53,7 +53,8 @@ function itItem(t, a, extra) {
     wrapperType: 'track', kind: 'song', trackId: id, artistId: hash(norm(a)) % 90000000 + 100, trackName: ascii(t), artistName: ascii(a),
     collectionName: ascii(t) + ' - Album', previewUrl: opts.noPreviewFor.has(norm(t)) ? undefined : 'https://audio.test/' + id + '.wav',
     artworkUrl100: 'https://art.test/' + id + '/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/us/album/x/' + id + '?i=' + id + '&uo=4',
-    primaryGenreName: GENRES[hash(norm(a)) % GENRES.length], releaseDate: '1999-01-01T08:00:00Z', trackTimeMillis: 240000
+    primaryGenreName: GENRES[hash(norm(a)) % GENRES.length], releaseDate: opts.years ? (1962 + hash(norm(t) + 'y') % 62) + '-06-01T08:00:00Z' : '1999-01-01T08:00:00Z', trackTimeMillis: 240000,
+    trackExplicitness: opts.explicit && hash(norm(t) + 'x') % 3 === 0 ? 'explicit' : 'notExplicit'
   }, extra || {});
 }
 function artistSongs(name) {
@@ -104,9 +105,15 @@ function listenbrainz(u) {
   if (u.pathname === '/similar-recordings/json') { const id = P.get('recording_mbids'); return { json: simrec[id] || rotated(id) }; }
   if (u.pathname === '/similar-artists/json') { return { json: simart[P.get('artist_mbids')] || simart[FM] }; }
   if (u.pathname === '/1/metadata/recording/') {
-    const id = P.get('recording_mbids'), c = CAT.find(x => x.r === id);
-    const am = id === DREAMS || (c && norm(c.a) === 'fleetwood mac') ? FM : id === LIH || (c && norm(c.a) === 'tame impala') ? TAME : 'a0000000-0000-4000-8000-' + String(hash(c ? c.a : id)).padStart(12, '0');
-    return { json: { [id]: { artist: { name: c ? c.a : '', artists: [{ name: c ? c.a : '', artist_mbid: am }] }, recording: { name: c ? c.t : '' } } } };
+    const out = {};
+    for (const id of (P.get('recording_mbids') || '').split(',')) {
+      const c = CAT.find(x => x.r === id);
+      const am = id === DREAMS || (c && norm(c.a) === 'fleetwood mac') ? FM : id === LIH || (c && norm(c.a) === 'tame impala') ? TAME : 'a0000000-0000-4000-8000-' + String(hash(c ? c.a : id)).padStart(12, '0');
+      /* with opts.years ListenBrainz knows the first-release year of six songs in seven */
+      const rec = { name: c ? c.t : '' }; if (opts.years && hash(id + 'q') % 7) rec.first_release_date = (1962 + hash(id + 'y') % 62) + '-06-01';
+      out[id] = { artist: { name: c ? c.a : '', artists: [{ name: c ? c.a : '', artist_mbid: am }] }, recording: rec };
+    }
+    return { json: out };
   }
   if (u.pathname === '/1/explore/fresh-releases/') {
     const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
@@ -126,7 +133,7 @@ function acousticbrainz(u) {
 }
 
 async function install(context, o) {
-  Object.assign(opts, { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] }, o || {});
+  Object.assign(opts, { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] }, o || {});
   const cors = { 'access-control-allow-origin': '*' };
   const send = (route, r) => route.fulfill({ status: r.status || 200, headers: cors, contentType: 'application/json', body: r.body != null ? r.body : JSON.stringify(r.json) });
   await context.route(/^https:\/\/itunes\.apple\.com\//, r => send(r, itunes(new URL(r.request().url()))));

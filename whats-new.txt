@@ -1,3 +1,15 @@
+2.0
+- Era: in Station settings, keep a station to one period, from the 60s to the last 2 years.
+- How far it roams: Stay close keeps to the station's own kind of music, Wander lets it go anywhere. New stations start on Balanced.
+- Never play this artist: in a song's options. It blocks the artist on this station, with one more tap for every station, and Undo if you pressed it by mistake.
+- Thumbs down now means "not on this station". Tap Never play it on the message to block the song everywhere.
+- Your taste: in settings. See the artists played more and less, blocked artists and thumbs-down songs, and change any of them.
+- Skip explicit songs: a switch in settings.
+- Liked songs radio: on the Stations screen once you have 3 thumbs-up songs.
+- Rediscover: now and then a station brings back a song you liked over a month ago.
+- It learns from listening: a song heard to the end counts a little for its artist, and a very quick skip counts more against a song.
+- Better at finding the original recording instead of a remaster, re-recording or sped-up version.
+
 1.9
 - Previous button: go back to a song you missed. It sits to the left of the play button, and Next takes you forward again to where you were.
 
