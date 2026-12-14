@@ -422,6 +422,9 @@ function saveNow(){clearTimeout(saveT);
  DB.hist.length=Math.min(DB.hist.length,200);
  const out=Object.assign({},DB,{stations:DB.stations.map(s=>Object.assign({},s,{queue:(s.queue||[]).slice(0,8)}))});
  try{localStorage.setItem(DBK,JSON.stringify(out))}catch(e){CACHE.drop();try{localStorage.setItem(DBK,JSON.stringify(out))}catch(e2){}}
+ try{const st=curSt();if(st)poolSave(st)}catch(e){}
+ /* pools of stations that are gone */
+ try{const ids=new Set(DB.stations.map(s=>s.id));for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith(POOL)&&!ids.has(k.slice(POOL.length)))localStorage.removeItem(k)}}catch(e){}
 }
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
@@ -610,7 +613,13 @@ function sndOf(tr){
 
 /* ---------- stations ---------- */
 const RT={};/* what is only kept while the app is open: each station's pool of candidate songs */
-const rtOf=st=>RT[st.id]||(RT[st.id]={cands:new Map(),done:new Set(),sim:[],simBy:'',expanded:new Set(),loading:0,simDone:new Set()});
+const rtOf=st=>RT[st.id]||(RT[st.id]=poolLoad(st,{cands:new Map(),done:new Set(),sim:[],simBy:'',expanded:new Set(),loading:0,simDone:new Set()}));
+/* each station's pool of songs is kept on the phone, so a station opened after a restart plays at once; its seeds refresh it in the background */
+const POOL='cyphonic.pool.';
+function poolLoad(st,rt){try{const j=JSON.parse(localStorage.getItem(POOL+st.id)||'null');if(j&&nowMs()-j.ts<7*DAY){for(const c of j.c)rt.cands.set(c.k,c);rt.sim=j.sim||[];rt.simBy=j.sb||'';rt.restored=true}}catch(e){}return rt}
+function poolSave(st){const rt=RT[st.id];if(!rt||!rt.cands.size||rt.savedN===rt.cands.size||st.kind==='playlist')return;
+ const c=[...rt.cands.values()].filter(x=>!x.dead).sort((a,b)=>(a.rank||0)-(b.rank||0)).slice(0,180).map(lite);
+ try{localStorage.setItem(POOL+st.id,JSON.stringify({ts:nowMs(),c,sim:rt.sim.slice(0,30),sb:rt.simBy}));rt.savedN=rt.cands.size}catch(e){}}
 const isAuto=st=>!!(st&&/^(liked$|mood:|mix:)/.test(st.sk||''));
 const curSt=()=>DB.stations.find(s=>s.id===DB.cur)||null;
 const A=k=>DB.artists[k]||(DB.artists[k]={n:'',w:0,p:0});
@@ -868,7 +877,7 @@ const au=(()=>{
  for(const n of ['play','pause','ended','error','timeupdate','waiting','playing'])ap.addEventListener(n,()=>{if(!me.yt)fire(n)});
  function ytOff(){fadeEnd();if(!me.yt)return;me.yt=false;Y.to=-1;Y.want=false;Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;Y.cued='';if(Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
  /* a video that never starts (it is blocked here, or the network is gone) counts as one that won't play */
- function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen;Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&Y.s!==1&&Y.s!==2)nextVideo()},TEST.ytStall||25000)}
+ function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen;Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&Y.s!==1&&Y.s!==2){if(navigator.onLine===false)armStall();else nextVideo()}},TEST.ytStall||25000)}
  function ytCue(play){
   const g=Y.gen,id=Y.ids[Y.i];
   ytApi().then(YT=>{if(g!==Y.gen||!me.yt)return;
@@ -907,7 +916,7 @@ const au=(()=>{
  }
  function nextVideo(){if(!me.yt)return;if(++Y.i<Y.ids.length){Y.s=-1;ytCue(Y.want);return}giveUp()}
  /* no YouTube copy would play: the preview plays instead, and this song is not looked for on YouTube again for a while */
- function giveUp(){const want=Y.want,fb=Y.fb,k=Y.k;ytOff();if(me.onYtFail)try{me.onYtFail(k)}catch(e){}
+ function giveUp(){const want=Y.want,fb=Y.fb,k=Y.k;ytOff();if(me.onYtFail&&navigator.onLine!==false)try{me.onYtFail(k)}catch(e){}
   if(!fb){Y.err={code:4};fire('error');return}
   ap.src=fb;if(want)ap.play().catch(()=>{})}
  return me;
@@ -948,7 +957,8 @@ async function playTrack(st,tr,o){
  /* have the next song's preview found before this one ends */
  const nx=st.queue[0];if(nx&&!nx.it)ensureIT(nx,false).then(x=>{if(x&&ytWanted())ytFind(nx,x).catch(()=>{});if(!x){nx.dead=true;st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(curSt()===st)renderUpNext()}).catch(()=>{});
  /* the song after this one is measured ahead of time, when nothing has measured it yet */
- if(nx&&nx.it&&nx.it.prev&&!sndReal(nx))setTimeout(()=>{if(my===tok&&!hid())beatLoad(nx.it.prev,nx.k,true)},TEST.fast?300:6000);
+ /* the next 3 songs are measured ahead (tempo, energy, loudness), on Wi-Fi or cellular, unless the phone is saving power */
+ setTimeout(()=>{if(my===tok){pwrCheck();measureAhead(st,my)}},TEST.fast?300:6000);
  if(tr.r)loadSound([tr.r]).then(()=>{if(my===tok)renderSound()});
  else resolveSong(tr.t,tr.a).then(r=>{if(r){tr.r=r;return loadSound([r])}}).then(()=>{if(my===tok)renderSound()}).catch(()=>{});
 }
@@ -997,7 +1007,14 @@ function ytFind(tr,it){
  ytBusy.set(tr.k,p);return p;
 }
 au.onYtFail=k=>{if(k)CACHE.set('ytx',k,1)};
+/* ---------- no connection: hold the song, say so, and carry on from the same spot when the phone is back online ---------- */
+const NET={wait:false,at:0};
+function netWait(st){if(!st||!st.now)return;if(!NET.wait){NET.wait=true;NET.at=au.currentTime||0;toast('No connection. Cyren is holding your song and will carry on when you’re back online.')}loadingNow=false;renderPlaying()}
+addEventListener('online',()=>{if(!NET.wait)return;NET.wait=false;const st=curSt();if(st&&st.now&&wantPlay){NET.resume=NET.at;playTrack(st,st.now,{back:true})}});
+addEventListener('offline',()=>{const st=curSt();if(st&&st.now&&wantPlay&&!au.paused)toast('No connection. The song plays as far as it has loaded, then Cyren waits for you to be back online.')});
+au.addEventListener('playing',()=>{if(NET.resume){const t=NET.resume;NET.resume=0;if(t>2)au.currentTime=t}});
 function playFail(st,why){
+ if(why==='net'&&navigator.onLine===false&&wantPlay){netWait(st);return}
  fails++;wantPlay=false;loadingNow=false;renderPlaying();
  toast(why==='net'?'Couldn’t reach Apple’s previews. Check your connection, then tap play.':'That preview wouldn’t play. Tap play to try the next song.');
 }
@@ -1016,6 +1033,11 @@ function advance(st,o){
  }
  playTrack(st,nx,{blend:o.blend||0});return true;
 }
+let PWR=false;function pwrCheck(){const n=N();if(n&&n.power)n.power().then(r=>{PWR=!!(r&&r.saver)}).catch(()=>{})}
+async function measureAhead(st,my){
+ for(const q of (st.queue||[]).slice(0,3)){if(my!==tok||PWR)return;if(sndReal(q))continue;
+  let it=q.it;if(!it){try{it=await ensureIT(q,false)}catch(e){return}}
+  if(it&&it.prev&&my===tok)await beatLoad(it.prev,q.k,true)}}
 /* hearing a song to the end counts a little in its artist's favor. It never does the work of a thumbs up. */
 const nudge=(a,by,st)=>{const ar=A(artistKey(a)),w0=ar.w;if(ar.w<.9)ar.w=Math.min(.9,ar.w+by);stTaste(st,artistKey(a),ar.w-w0)};
 function songDone(st,blend){if(SLEEP.end){sleepStop();return}if(st.now&&st.kind!=='playlist')nudge(st.now.a,.06,st);advance(st,{blend})}
@@ -1041,7 +1063,7 @@ function blendTick(){
  if(end<d-.5&&t>=end){leftTok=tok;songDone(st,0)}
 }
 au.addEventListener('timeupdate',blendTick);
-au.addEventListener('error',()=>{if(!au.getAttribute('src'))return;const st=curSt();if(!st||!wantPlay)return;if(++fails>4){fails=0;playFail(st,'net')}else advance(st,{quiet:true})});
+au.addEventListener('error',()=>{if(!au.getAttribute('src'))return;const st=curSt();if(!st||!wantPlay)return;if(navigator.onLine===false){netWait(st);return}if(++fails>4){fails=0;playFail(st,'net')}else advance(st,{quiet:true})});
 au.addEventListener('timeupdate',renderPreview);
 au.addEventListener('play',()=>{renderPreview();keepAlive()});
 au.addEventListener('pause',()=>{renderPreview();keepAlive()});
@@ -1288,7 +1310,7 @@ async function openStation(st,fromStart){
  else if(!st.now){st.now=null;loadingNow=true;wantPlay=true;showFinding(st)}
  if(needLoad){
   const ps=st.seeds.map((s,i)=>loadSeed(st,s,i&&!isAuto(st)?'variety':''));
-  await ps[0];
+  if(!(rt.restored&&rt.cands.size>20))await ps[0];
  }
  if(!st.now&&DB.cur===st.id){
   const top=[...rt.cands.values()].filter(c=>c.src==='own'&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())).sort((a,b)=>a.rank-b.rank)[0];
@@ -2537,7 +2559,7 @@ addEventListener('hashchange',route);
  setTimeout(()=>updateCheck(false),4000);
  const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.cmd)window.cyLaunch(r.cmd)}).catch(()=>{})}
 })();
-window.__cy={dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={NET,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>

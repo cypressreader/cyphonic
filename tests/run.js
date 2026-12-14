@@ -1375,6 +1375,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(true, 'tapping it starts the mix');
     await ctx.close();
   };
+  /* speed and staying power: tap to music, a restart, a lost connection */
+  tests['speed: tap to music, restart, lost connection'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await page.waitForSelector('#v-start.on'); await search(page, 'dreams');
+    const t0 = Date.now(); await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 8000 });
+    const ms = Date.now() - t0;
+    ok(ms < 2000, 'tap a song to music in under 2 seconds (stand-in services): ' + ms + ' ms');
+    /* a restart: the station's pool comes back with it, so it plays at once */
+    await waitQueue(page, 4);
+    const n0 = await S(page, () => { const c = window.__cy, st = c.curSt(); c.saveNow(); return c.RT[st.id].cands.size; });
+    await page.reload(); await page.waitForSelector('.view.on');
+    const n1 = await S(page, () => { const c = window.__cy, st = c.curSt(); return c.RT[st.id] ? c.RT[st.id].cands.size : (c.fillQueue(st), c.RT[st.id].cands.size); });
+    ok(n1 >= Math.min(n0, 180) - 2 && n1 > 0 && await S(page, () => { const c = window.__cy; return !!c.RT[c.curSt().id].restored; }), 'the pool comes back from the phone: ' + n1 + ' of ' + n0);
+    /* a lost connection: the song is held, not skipped, and carries on when the phone is back online */
+    await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on');
+    await page.click('#pp'); await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 6000 }).catch(() => {});
+    const k = await S(page, () => window.__cy.curSt().now.k);
+    await S(page, () => { Object.defineProperty(navigator, 'onLine', { get: () => window.__off ? false : true, configurable: true }); window.__off = true; window.__cy.au.dispatchEvent(new Event('error')); });
+    await sleep(300);
+    eq(await S(page, () => window.__cy.curSt().now.k), k, 'offline, a failing song is held, not skipped');
+    ok(/No connection/.test(await toastText(page)), 'and Cyren says it is waiting: ' + await toastText(page));
+    await S(page, () => { window.__off = false; dispatchEvent(new Event('online')); });
+    await page.waitForFunction(() => !window.__cy.NET.wait && !window.__cy.au.paused, null, { timeout: 6000 });
+    eq(await S(page, () => window.__cy.curSt().now.k), k, 'back online, the same song carries on');
+    await ctx.close();
+  };
   tests['lyrics'] = async () => {
     let r = await ytOpen(); let { ctx, page } = r; const asked = [];
     await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => { const u = new URL(x.request().url()); asked.push(u.searchParams.get('track_name'));

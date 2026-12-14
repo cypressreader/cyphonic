@@ -42,10 +42,10 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] u4 "New playlist" button in Library, "Add to playlist" on song rows
 - [x] u5 Thumbs up: burst + buzz + "More like this coming up"
 - [x] u6 Start opens on "Made for you": daily mixes per taste, Fresh finds, then stations
-- [ ] p2 Save each station's pool with it; refresh in the background
-- [ ] p3 Lost connection: hold, "Waiting for a connection", resume by itself
-- [ ] p4 Measure the next 3 songs ahead. CHANGE: on cellular too, except when the phone is in power saving
-- [ ] p5 Test: tap a station -> music in under 2 s with the stand-in services
+- [x] p2 Save each station's pool with it; refresh in the background
+- [x] p3 Lost connection: hold, "Waiting for a connection", resume by itself
+- [x] p4 Measure the next 3 songs ahead. CHANGE: on cellular too, except when the phone is in power saving
+- [x] p5 Test: tap a station -> music in under 2 s with the stand-in services
 - [ ] w1 Playlists play in Cyren (in order / shuffle) + "Start a station from this". CHANGE: the "add to" button names the music app the reader chose, not always Apple Music
 - [ ] w2 Save a backup / Restore (one file)
 - [ ] w3 Android share menu: share a song from another app -> station
