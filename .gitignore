@@ -4,3 +4,4 @@ tests/shots/
 *.keystore
 *.apk
 .DS_Store
+build/
