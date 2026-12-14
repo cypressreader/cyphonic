@@ -1,3 +1,6 @@
+3.1
+- The wave under the song is now one smooth, solid wave instead of tiny dots: tallest at the playhead, with ripples rolling back behind it like a boat's wake.
+
 3.0
 - The notification now shows the song moving: a bar with the time played and the time left. Drag it to jump around the song, from the notification or the lock screen.
 - Thumbs up and thumbs down are on the notification and the lock screen too, so you can steer the station without opening the app.

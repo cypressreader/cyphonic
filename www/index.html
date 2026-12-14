@@ -298,7 +298,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='3.0';
+const APP_LABEL='3.1';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -926,8 +926,8 @@ async function beatLoad(url,k,pre){
   if(k&&CACHE.get('snd2',k)===undefined){CACHE.set('snd2',k,beatMeasure(d)||0);const st=curSt();if(st&&st.now&&st.now.k===k)renderSound()}
  }catch(e){}
 }
-/* The progress bar: a wake in dust. The played part is drawn as tiny pills in columns, as tall as the song is loud there,
-   with a wave rolling through them like the wake behind a boat: biggest and liveliest at the playhead, smaller and almost
+/* The progress bar: a wake. The played part is drawn as one solid wave, as tall as the song is loud there,
+   with ripples rolling through it like the wake behind a boat: biggest and liveliest at the playhead, smaller and almost
    still toward the start. Loud is cyan, quiet deep green. The wave keeps time with the song, so it stops when the song does.
    For a preview the loudness is heard from the preview itself; for a full song from YouTube it is a sketch from its energy. */
 const EQ={cv:$('eq'),px:0,ph:0,key:'',v:null},EQSTOP=[[174,100,46],[155,74,60],[156,52,40],[158,45,27]];
@@ -989,10 +989,12 @@ function eqDraw(){
  const live=visLive()&&!calm(),now=performance.now(),dt=Math.min(.1,(now-(EQ.lt||now))/1000);EQ.lt=now;if(live&&!au.paused)EQ.wph=(EQ.wph||0)+dt*(2.5+6*VIS.l);const T=calm()?0:live?EQ.wph/5:t;
  const sm=u=>{u=clamp(u,0,1);return u*u*(3-2*u)},pill=(x,y)=>{if(c.roundRect)c.roundRect(x-.8,y-.6,1.6,1.2,.6);else c.rect(x-.8,y-.6,1.6,1.2)};
  c.fillStyle='#1F3A30';c.beginPath();for(let x=xs+4;x<w;x+=3.6)pill(x,base);c.fill();/* the part still to come: a faint dotted floor */
- for(let i=0;i<n;i++){const x=i*g+g/2;if(x>xs)break;const b=xs-x,a=v[i];
-  const env=.3+.7*Math.exp(-b/38),mv=.05+.95*Math.exp(-b/40),h=Math.min(full,1.45*a*full*env*(.55+.45*mv*Math.sin(x*.16+T*5)))*sm(b/8)*sm(x/6+.3);
-  let hh=h;if(live){const near=Math.exp(-b/7);hh=Math.min(full,(h+(1.45*full*Math.max(.12,VIS.l)*sm(b/8)-h)*near)*(1+.35*VIS.kick*Math.exp(-b/18)))}
-  const k=Math.max(1,Math.round(hh/2));c.fillStyle=eqTone(a);c.beginPath();for(let j=0;j<k;j++)pill(x,base-j*2);c.fill()}
+ /* the played part: one smooth, solid wave, colored along its length by how loud the song is there */
+ if(xs>1){const at=x=>{const q=clamp(x/g-.5,0,n-1),i=Math.floor(q),f=q-i;return v[i]+(v[Math.min(n-1,i+1)]-v[i])*f};
+  const y=x=>{const b=xs-x,a=at(x),env=.3+.7*Math.exp(-b/38),mv=.05+.95*Math.exp(-b/40);let h=Math.min(full,1.35*a*full*env*(.55+.45*mv*Math.sin(x*.16+T*5)));
+   if(live)h=Math.min(full,(h+(1.35*full*Math.max(.12,VIS.l)-h)*Math.exp(-b/7))*(1+.35*VIS.kick*Math.exp(-b/18)));return base-h*sm(b/8)*sm(x/6+.3)};
+  const gr=c.createLinearGradient(0,0,w,0);for(let i=0;i<=16;i++)gr.addColorStop(i/16,eqTone(v[Math.min(n-1,Math.floor(i/16*n))]));
+  c.beginPath();c.moveTo(0,base);for(let x=0;x<xs;x+=1.5)c.lineTo(x,y(x));c.lineTo(xs,y(xs));c.lineTo(xs,base);c.closePath();c.fillStyle=gr;c.fill()}
  cv.setAttribute('aria-valuemax',Math.round(d));cv.setAttribute('aria-valuenow',Math.round(t));cv.setAttribute('aria-valuetext',d?fmt(t)+' of '+fmt(d):'Not started');
  return !au.paused&&!calm();
 }
