@@ -26,13 +26,16 @@ add('Holocene', 'Bon Iver', 'f0000000-0000-4000-8000-000000000004');
 add('Skinny Love', 'Bon Iver', 'f0000000-0000-4000-8000-000000000005');
 for (const id of [DREAMS, LIH]) for (const x of simrec[id]) add(x.recording_name, x.artist_credit_name, x.recording_mbid);
 
-const opts = { audioSeconds: 1.2, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] };
+const opts = { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] };
 
 function wav(seconds) {
   const rate = 8000, n = Math.round(rate * seconds), b = Buffer.alloc(44 + n);
   b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
   b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40);
-  b.fill(128, 44); return b;
+  b.fill(128, 44);
+  /* a drum-like thump four times a second (silence when opts.silentAudio), so the logo has a beat to follow */
+  if (!opts.silentAudio) for (let i = 0; i < n; i++) { const t = (i / rate) % 0.25; b[44 + i] = 128 + Math.round(110 * Math.exp(-t * 30) * Math.sin(2 * Math.PI * 90 * t)); }
+  return b;
 }
 /* a tiny one-colour PNG, a different colour per song, standing in for album art */
 function png(seed) {
@@ -123,7 +126,7 @@ function acousticbrainz(u) {
 }
 
 async function install(context, o) {
-  Object.assign(opts, { audioSeconds: 1.2, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] }, o || {});
+  Object.assign(opts, { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] }, o || {});
   const cors = { 'access-control-allow-origin': '*' };
   const send = (route, r) => route.fulfill({ status: r.status || 200, headers: cors, contentType: 'application/json', body: r.body != null ? r.body : JSON.stringify(r.json) });
   await context.route(/^https:\/\/itunes\.apple\.com\//, r => send(r, itunes(new URL(r.request().url()))));

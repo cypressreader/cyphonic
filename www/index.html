@@ -24,6 +24,8 @@ img{display:block}
 .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:21px;letter-spacing:-.01em}
 .brand small{display:block;font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--soft);margin-top:1px}
 .brand span{line-height:1.05}
+#mark{overflow:visible;transform-origin:50% 62%;will-change:transform}
+#mark .bars path{transform-box:fill-box;transform-origin:50% 50%}
 .top .gear{margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgb(0 0 0/.2);display:grid;place-items:center;color:var(--soft)}
 .view{display:none;max-width:1100px;margin:0 auto;padding:8px 20px 24px}
 .view.on{display:block}
@@ -171,7 +173,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
 <div class="app" id="app">
  <div class="backdrop" aria-hidden="true"><div class="blur" id="blur"></div></div>
  <header class="top">
-  <div class="brand"><svg width="30" height="34" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="32"><stop offset="0" stop-color="#4DE6A6"/><stop offset=".55" stop-color="#00B86B"/><stop offset="1" stop-color="#1aa39a"/></linearGradient></defs><g stroke="url(#lg)" stroke-width="1.5" stroke-linecap="round" fill="none"><path d="M2.0 12.5V15.5"/><path d="M4.5 11.5V16.5"/><path d="M7.0 10.0V18.0"/><path d="M9.5 8.5V19.5"/><path d="M12.0 6.5V21.5"/><path d="M14.5 4.5V23.5"/><path d="M17.0 2.0V26.0"/><path d="M19.5 4.5V23.5"/><path d="M22.0 6.5V21.5"/><path d="M24.5 8.5V19.5"/><path d="M27.0 10.0V18.0"/><path d="M29.5 11.5V16.5"/><path d="M32.0 12.5V15.5"/></g><path d="M17 22c0 4-.6 7-3.5 9.5h7C17.6 29 17 26 17 22Z" fill="url(#lg)"/></svg><span>CyPhonic<small>SOUND &amp; DISCOVERY</small></span></div>
+  <div class="brand"><svg id="mark" width="30" height="34" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="32"><stop offset="0" stop-color="#4DE6A6"/><stop offset=".55" stop-color="#00B86B"/><stop offset="1" stop-color="#1aa39a"/></linearGradient></defs><g class="bars" stroke="url(#lg)" stroke-width="1.5" stroke-linecap="round" fill="none"><path d="M2.0 12.5V15.5"/><path d="M4.5 11.5V16.5"/><path d="M7.0 10.0V18.0"/><path d="M9.5 8.5V19.5"/><path d="M12.0 6.5V21.5"/><path d="M14.5 4.5V23.5"/><path d="M17.0 2.0V26.0"/><path d="M19.5 4.5V23.5"/><path d="M22.0 6.5V21.5"/><path d="M24.5 8.5V19.5"/><path d="M27.0 10.0V18.0"/><path d="M29.5 11.5V16.5"/><path d="M32.0 12.5V15.5"/></g><path d="M17 22c0 4-.6 7-3.5 9.5h7C17.6 29 17 26 17 22Z" fill="url(#lg)"/></svg><span>CyPhonic<small>SOUND &amp; DISCOVERY</small></span></div>
   <button class="gear" id="gear" aria-label="About and updates" aria-haspopup="dialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
  </header>
 
@@ -281,7 +283,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview.
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='1.0';
+const APP_LABEL='1.1';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -608,7 +610,7 @@ async function playTrack(st,tr,o){
  touchArtist(tr.a,it).p++;
  DB.lastPlay[tr.k]=nowMs();startedAt=nowMs();
  if(!DB.hist.length||DB.hist[0].k!==tr.k||DB.hist[0].sid!==st.id)DB.hist.unshift({k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',art:it.art,sid:st.id,sn:st.name,ts:nowMs()});
- au.src=it.prev;
+ au.src=it.prev;beatLoad(it.prev);
  if(wantPlay)au.play().catch(e=>{if(my===tok&&e&&e.name==='NotAllowedError'){wantPlay=false;renderPreview()}});
  renderPlaying();mediaMeta(tr,it);keepAlive();
  fillQueue(st);renderUpNext();save();
@@ -642,6 +644,70 @@ au.addEventListener('timeupdate',renderPreview);
 au.addEventListener('play',()=>{renderPreview();keepAlive()});
 au.addEventListener('pause',()=>{renderPreview();keepAlive()});
 au.addEventListener('waiting',renderPreview);au.addEventListener('playing',renderPreview);
+
+/* ---------- the logo moves with the music ----------
+   The preview is read a second time, apart from playback, and measured: how loud the low, middle and high sounds are every 20 ms, and where the hits land.
+   While the song plays, the logo's bars follow those numbers at the player's own clock, so it stays in step. If the preview can't be read, the logo keeps time from the song's tempo instead. */
+const BEAT={url:'',d:null,cache:new Map(),raf:0,lv:[],p:0,src:''};
+const markEl=$('mark'),markBars=[...markEl.querySelectorAll('.bars path')];
+const calm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+async function beatBytes(url){
+ try{const r=await fetch(url);if(r.ok)return await r.arrayBuffer()}catch(e){}
+ const C=window.Capacitor,H=C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.CapacitorHttp;if(!H)return null;
+ const r=await H.request({url,method:'GET',responseType:'arraybuffer'});
+ if(!(r.status>=200&&r.status<300)||typeof r.data!=='string')return null;
+ const b=atob(r.data),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer;
+}
+function beatScan(ab){
+ const x=ab.getChannelData(0),sr=ab.sampleRate,hop=Math.max(1,Math.round(sr*.02)),n=Math.floor(x.length/hop);if(n<10)return null;
+ const a1=1-Math.exp(-2*Math.PI*160/sr),a2=1-Math.exp(-2*Math.PI*2000/sr);
+ const lo=new Float32Array(n),mid=new Float32Array(n),hi=new Float32Array(n),fx=new Float32Array(n);
+ let l1=0,l2=0;
+ for(let f=0;f<n;f++){let sl=0,sm=0,sh=0;const o=f*hop;
+  for(let i=0;i<hop;i++){const v=x[o+i];l1+=a1*(v-l1);l2+=a2*(v-l2);const m=l2-l1,h=v-l2;sl+=l1*l1;sm+=m*m;sh+=h*h}
+  lo[f]=Math.sqrt(sl/hop);mid[f]=Math.sqrt(sm/hop);hi[f]=Math.sqrt(sh/hop)}
+ const top=(arr,q)=>{const s=Float32Array.from(arr).sort();return s[Math.min(s.length-1,Math.floor(s.length*q))]};
+ const tl=top(lo,.95),tm=top(mid,.95),th=top(hi,.95);if(Math.max(tl,tm,th)<1e-4)return null;
+ const nz=(arr,t)=>{const k=t>1e-5?1/t:0;for(let i=0;i<n;i++)arr[i]=Math.min(1.15,arr[i]*k)};nz(lo,tl);nz(mid,tm);nz(hi,th);
+ let pv=0;for(let f=0;f<n;f++){const e=lo[f]*1.6+mid[f]+hi[f]*.6;fx[f]=Math.max(0,e-pv);pv=pv*.6+e*.4}
+ const tf=top(fx,.97);for(let f=0;f<n;f++)fx[f]=tf>1e-5?Math.min(1,fx[f]/tf):0;
+ return {n,hop:hop/sr,lo,mid,hi,fx};
+}
+async function beatLoad(url){
+ BEAT.url=url;BEAT.d=BEAT.cache.get(url)||null;
+ if(BEAT.cache.has(url)||calm())return;
+ BEAT.cache.set(url,null);if(BEAT.cache.size>4)BEAT.cache.delete(BEAT.cache.keys().next().value);
+ try{
+  const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!OC)return;
+  const buf=await beatBytes(url);if(!buf)return;
+  const d=beatScan(await new OC(1,1,22050).decodeAudioData(buf));
+  if(BEAT.cache.has(url))BEAT.cache.set(url,d);
+  if(BEAT.url===url)BEAT.d=d;
+ }catch(e){}
+}
+function beatTick(){
+ BEAT.raf=0;
+ const on=!au.paused&&!au.ended&&!document.hidden&&!calm();
+ let lo=0,mid=0,hi=0,kick=0;
+ if(on){
+  const t=au.currentTime,d=BEAT.d;
+  if(d){const i=Math.min(d.n-1,Math.max(0,Math.floor((t+.03)/d.hop)));lo=d.lo[i];mid=d.mid[i];hi=d.hi[i];kick=d.fx[i];BEAT.src='sound'}
+  else{const st=curSt(),s=st&&sndOf(st.now),bpm=s&&s.bpm||112,ph=(t*bpm/60)%1;kick=Math.exp(-ph*6);lo=.3+.7*kick;mid=.5+.3*Math.sin(t*5.1);hi=.4+.3*Math.sin(t*8.3+1);BEAT.src='tempo'}
+ }
+ BEAT.p=on?Math.max(kick,BEAT.p*.86):BEAT.p*.8;
+ let still=BEAT.p<.01;
+ for(let j=0;j<markBars.length;j++){
+  const dd=Math.abs(j-(markBars.length-1)/2)/((markBars.length-1)/2),v=lo*(1-dd)*(1-dd)+mid*2*dd*(1-dd)+hi*dd*dd;
+  const want=on?.5+v*(.75+dd*1.5):1,cur=BEAT.lv[j]===undefined?1:BEAT.lv[j],nv=cur+(want-cur)*(want>cur?.6:.2);
+  BEAT.lv[j]=nv;if(Math.abs(nv-1)>.01)still=false;
+  markBars[j].style.transform='scaleY('+nv.toFixed(3)+')';
+ }
+ markEl.style.transform='scale('+(1+.16*BEAT.p).toFixed(3)+')';
+ if(!on&&still){BEAT.p=0;BEAT.lv=[];markEl.style.transform='';markBars.forEach(b=>b.style.transform='');return}
+ BEAT.raf=requestAnimationFrame(beatTick);
+}
+function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick)}
+au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);document.addEventListener('visibilitychange',beatGo);
 function togglePlay(){
  const st=curSt();if(!st||!st.now)return;
  if(wantPlay&&(loadingNow||!au.paused)){wantPlay=false;au.pause();renderPreview();return}
@@ -1239,7 +1305,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
 })();
-window.__cy={get DB(){return DB},RT,au,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={get DB(){return DB},RT,au,BEAT,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>

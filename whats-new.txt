@@ -1,3 +1,6 @@
+1.1
+- The CyPhonic logo now moves with the music: its bars follow the bass, middle and high sounds of the song that's playing, and it bumps on the beat.
+
 1.0
 - The first CyPhonic. Start a station from any song or artist.
 - Thumbs up and down, skips, "I'm tired of this song", Familiar, Discovery and Deep cuts modes, Add variety and the Mellow to Upbeat energy dial all steer what plays next.

@@ -55,6 +55,55 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const noOverflow = async (page, label) => { const o = await S(page, () => document.scrollingElement.scrollWidth - window.innerWidth); ok(o <= 0, label + ': the page is wider than the screen by ' + o + 'px'); };
 
   const tests = {};
+  tests['the logo moves with the music'] = async () => {
+    const bars = page => S(page, () => [...document.querySelectorAll('#mark .bars path')].map(b => b.style.transform));
+    const start = async (o) => {
+      const r = await open(o); const { page } = r;
+      await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+      await page.locator('#results .row', { hasText: 'Song' }).first().click();
+      await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 8000 });
+      return r;
+    };
+    /* 1: the preview's own sound drives it */
+    let { ctx, page } = await start({ mock: { audioSeconds: 6 } });
+    eq((await bars(page)).length, 13, 'the logo has its 13 bars');
+    await page.waitForFunction(() => window.__cy.BEAT.d && window.__cy.BEAT.src === 'sound', null, { timeout: 8000 }).catch(() => {});
+    const d = await S(page, () => { const d = window.__cy.BEAT.d; if (!d) return null; let hits = 0; for (let i = 1; i < d.n; i++) if (d.fx[i] > .6 && d.fx[i - 1] <= .6) hits++; return { n: d.n, hop: d.hop, hits }; });
+    ok(d && Math.abs(d.hop - .02) < .002 && d.n > 250, 'the preview was measured every 20 ms: ' + JSON.stringify(d));
+    ok(d && d.hits >= 20 && d.hits <= 28, 'it found the 24 thumps in the 6-second test song: ' + (d && d.hits));
+    const seen = new Set(); let maxScale = 1;
+    for (let i = 0; i < 25; i++) { (await bars(page)).forEach(x => seen.add(x)); maxScale = Math.max(maxScale, await S(page, () => parseFloat((/scale\(([\d.]+)\)/.exec(document.getElementById('mark').style.transform) || [0, 1])[1]))); await sleep(40); }
+    ok(seen.size > 20, 'the bars keep changing while the song plays (' + seen.size + ' different shapes seen)');
+    ok(maxScale > 1.08, 'the whole logo bumps on a hit (grew to ' + maxScale + ')');
+    const box = await S(page, () => { const r = document.querySelector('.brand span').getBoundingClientRect(); return r.left; });
+    await sleep(120);
+    eq(await S(page, () => document.querySelector('.brand span').getBoundingClientRect().left), box, 'the name beside the logo does not shift');
+    await noOverflow(page, 'logo moving'); await shot(page, 'logo-moving');
+    /* pause: it settles back to the still logo and stops working */
+    await S(page, () => window.__cy.au.pause());
+    await page.waitForFunction(() => !window.__cy.BEAT.raf && !document.getElementById('mark').style.transform, null, { timeout: 4000 }).catch(() => {});
+    ok((await bars(page)).every(x => !x) && !(await S(page, () => window.__cy.BEAT.raf)), 'paused: the logo is still again and the animation has stopped');
+    await S(page, () => window.__cy.au.play());
+    await page.waitForFunction(() => document.getElementById('mark').style.transform, null, { timeout: 4000 }).catch(() => {});
+    ok(!!(await S(page, () => document.getElementById('mark').style.transform)), 'play again: it moves again');
+    await ctx.close();
+    /* 2: a preview with nothing to measure: it keeps time from the tempo instead */
+    ({ ctx, page } = await start({ mock: { audioSeconds: 6, silentAudio: true } }));
+    await sleep(600);
+    eq(await S(page, () => window.__cy.BEAT.src), 'tempo', 'silent preview: the logo falls back to the song\'s tempo');
+    const s2 = new Set(); for (let i = 0; i < 10; i++) { (await bars(page)).forEach(x => s2.add(x)); await sleep(40); }
+    ok(s2.size > 8, 'and still moves');
+    await ctx.close();
+    /* 3: someone who asked their phone for less motion gets a still logo */
+    ({ ctx, page } = await open());
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0, null, { timeout: 8000 });
+    await sleep(400);
+    ok((await bars(page)).every(x => !x) && !(await S(page, () => window.__cy.BEAT.d)), 'reduce-motion setting: the logo stays still and the preview is not read twice');
+    await ctx.close();
+  };
   tests['first run, search, start a song station, it plays'] = async () => {
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on');
