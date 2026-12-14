@@ -52,7 +52,28 @@ public class CyPhonicPlugin extends Plugin {
     /** The running page, so the lock-screen and notification buttons can reach it. */
     private static volatile CyPhonicPlugin self;
 
-    /** Passes a lock-screen or notification button press (play, pause, toggle, next, prev, like) to the page. False when no page is running. */
+    /** Dragging the bar on the notification or the lock screen: the page jumps to that many seconds into the song. */
+    static void seek(final double secs) {
+        final CyPhonicPlugin p = self;
+        if (p == null || Double.isNaN(secs) || secs < 0) return;
+        try {
+            final android.webkit.WebView wv = p.getBridge().getWebView();
+            wv.post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        wv.evaluateJavascript("window.cyMedia&&window.cyMedia('seek'," + String.format(Locale.US, "%.2f", secs) + ")", null);
+                    } catch (Throwable t) {
+                        // the page has gone
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            // nothing to move
+        }
+    }
+
+    /** Passes a lock-screen or notification button press (play, pause, toggle, next, prev, like, down) to the page. False when no page is running. */
     static boolean media(final String cmd) {
         final CyPhonicPlugin p = self;
         if (p == null || cmd == null || !cmd.matches("[a-z]{2,10}")) return false;
@@ -116,7 +137,9 @@ public class CyPhonicPlugin extends Plugin {
         askForNotificationsOnce(on);
         // "playing" tells a paused song from no song at all; older pages only sent "on", meaning the music is sounding
         boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", on));
-        PlayService.update(getContext(), on, playing, call.getString("title", ""), call.getString("artist", ""), call.getString("art", ""), Boolean.TRUE.equals(call.getBoolean("liked", false)));
+        Double pos = call.getDouble("pos"), dur = call.getDouble("dur");
+        PlayService.update(getContext(), on, playing, call.getString("title", ""), call.getString("artist", ""), call.getString("art", ""), Boolean.TRUE.equals(call.getBoolean("liked", false)),
+            pos == null ? 0 : pos, dur == null ? 0 : dur);
         call.resolve();
     }
 

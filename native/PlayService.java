@@ -20,6 +20,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.InputStream;
@@ -38,15 +39,18 @@ public class PlayService extends Service {
     private static final int NOTE_ID = 7;
     private static final String ACT = "com.cyphonic.app.media.";
     private static final String LIKE = "com.cyphonic.app.media.like";
+    private static final String DOWN = "com.cyphonic.app.media.down";
 
     private PowerManager.WakeLock wake;
     private MediaSession session;
     private String title = "", artist = "", artUrl = "", artWanted = "";
     private boolean playing = false, liked = false;
+    /* where the song is: the position (ms) when the page last said, the clock then, and the song's length (ms, 0 unknown) */
+    private long posMs = 0, posAt = 0, durMs = 0;
     private Bitmap art;
     private final Handler main = new Handler(Looper.getMainLooper());
 
-    static void update(Context c, boolean on, boolean playing, String title, String artist, String art, boolean liked) {
+    static void update(Context c, boolean on, boolean playing, String title, String artist, String art, boolean liked, double pos, double dur) {
         try {
             Intent i = new Intent(c, PlayService.class);
             if (!on) {
@@ -56,6 +60,8 @@ public class PlayService extends Service {
             i.putExtra("state", true);
             i.putExtra("playing", playing);
             i.putExtra("liked", liked);
+            i.putExtra("pos", pos);
+            i.putExtra("dur", dur);
             i.putExtra("title", title == null ? "" : title);
             i.putExtra("artist", artist == null ? "" : artist);
             i.putExtra("art", art == null ? "" : art);
@@ -76,12 +82,17 @@ public class PlayService extends Service {
             // takes the likely outcome, so that a song started again from the lock screen keeps the app alive from the first second.
             String cmd = action.substring(ACT.length());
             alive = CyPhonicPlugin.media(cmd);
+            posMs = nowPos();
+            posAt = SystemClock.elapsedRealtime();
             if ("toggle".equals(cmd)) playing = !playing;
             else if ("next".equals(cmd) || "prev".equals(cmd) || "play".equals(cmd)) playing = true;
             else if ("pause".equals(cmd)) playing = false;
         } else if (intent != null && intent.getBooleanExtra("state", false)) {
             playing = intent.getBooleanExtra("playing", false);
             liked = intent.getBooleanExtra("liked", false);
+            posMs = Math.max(0, Math.round(intent.getDoubleExtra("pos", 0) * 1000));
+            posAt = SystemClock.elapsedRealtime();
+            durMs = Math.max(0, Math.round(intent.getDoubleExtra("dur", 0) * 1000));
             title = str(intent.getStringExtra("title"));
             artist = str(intent.getStringExtra("artist"));
             String a = str(intent.getStringExtra("art"));
@@ -125,6 +136,12 @@ public class PlayService extends Service {
         return START_NOT_STICKY;
     }
 
+    /** Where the song is now: Android moves the bar along by itself from the last position the page gave. */
+    private long nowPos() {
+        long p = posMs + (playing && posAt > 0 ? SystemClock.elapsedRealtime() - posAt : 0);
+        return durMs > 0 ? Math.min(p, durMs) : p;
+    }
+
     private static String str(String s) {
         return s == null ? "" : s;
     }
@@ -154,25 +171,41 @@ public class PlayService extends Service {
             }
 
             @Override
+            public void onSeekTo(long pos) {
+                // dragging the bar on the notification or the lock screen
+                CyPhonicPlugin.seek(pos / 1000.0);
+                posMs = Math.max(0, pos);
+                posAt = SystemClock.elapsedRealtime();
+                try { publish(); } catch (Throwable t) { }
+            }
+
+            @Override
             public void onCustomAction(String action, Bundle extras) {
                 if (LIKE.equals(action)) CyPhonicPlugin.media("like");
+                else if (DOWN.equals(action)) CyPhonicPlugin.media("down");
             }
         });
         session.setActive(true);
     }
 
-    /** Tells Android what is playing: this is what the lock screen, the cover screen and car displays show. */
+    /** Tells Android what is playing: this is what the lock screen, the cover screen and car displays show. With the
+        position, the speed and the song's length, Android draws the moving bar and the time left, and lets you drag it.
+        Thumbs down and thumbs up sit in the two spare button spaces. */
     private void publish() {
+        long acts = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
+            | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
+        if (durMs > 0) acts |= PlaybackState.ACTION_SEEK_TO;
         PlaybackState.Builder sb = new PlaybackState.Builder()
-            .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
-                | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
-            .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, playing ? 1f : 0f)
+            .setActions(acts)
+            .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, posMs, playing ? 1f : 0f, posAt > 0 ? posAt : SystemClock.elapsedRealtime())
+            .addCustomAction(new PlaybackState.CustomAction.Builder(DOWN, "Thumbs down", R.drawable.ic_cy_thumb_down).build())
             .addCustomAction(new PlaybackState.CustomAction.Builder(LIKE, liked ? "Remove thumbs up" : "Thumbs up",
-                liked ? android.R.drawable.btn_star_big_on : android.R.drawable.btn_star_big_off).build());
+                liked ? R.drawable.ic_cy_thumb_up_on : R.drawable.ic_cy_thumb_up).build());
         session.setPlaybackState(sb.build());
         MediaMetadata.Builder mb = new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title.isEmpty() ? "Cyren" : title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, artist);
+        if (durMs > 0) mb.putLong(MediaMetadata.METADATA_KEY_DURATION, durMs);
         if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
         session.setMetadata(mb.build());
     }
@@ -204,11 +237,12 @@ public class PlayService extends Service {
             .setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setColor(0xFF00B86B)
+            .addAction(button(R.drawable.ic_cy_thumb_down, "Thumbs down", "down"))
             .addAction(button(android.R.drawable.ic_media_previous, "Previous", "prev"))
             .addAction(button(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Pause" : "Play", "toggle"))
             .addAction(button(android.R.drawable.ic_media_next, "Next", "next"))
-            .addAction(button(liked ? android.R.drawable.btn_star_big_on : android.R.drawable.btn_star_big_off, liked ? "Remove thumbs up" : "Thumbs up", "like"))
-            .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
+            .addAction(button(liked ? R.drawable.ic_cy_thumb_up_on : R.drawable.ic_cy_thumb_up, liked ? "Remove thumbs up" : "Thumbs up", "like"))
+            .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(1, 2, 3));
         if (art != null) b.setLargeIcon(art);
         return b.build();
     }

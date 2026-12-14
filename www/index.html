@@ -299,7 +299,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='2.9';
+const APP_LABEL='3.0';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -864,7 +864,7 @@ au.addEventListener('error',()=>{if(!au.getAttribute('src'))return;const st=curS
 au.addEventListener('timeupdate',renderPreview);
 au.addEventListener('play',()=>{renderPreview();keepAlive()});
 au.addEventListener('pause',()=>{renderPreview();keepAlive()});
-au.addEventListener('waiting',renderPreview);au.addEventListener('playing',renderPreview);
+au.addEventListener('waiting',renderPreview);au.addEventListener('playing',()=>{renderPreview();keepAlive(true)});
 
 /* ---------- the logo moves with the music ----------
    The preview is read a second time, apart from playback, and measured: how loud the low, middle and high sounds are every 20 ms, and where the hits land.
@@ -1010,7 +1010,7 @@ function eqDraw(){
  cv.setAttribute('aria-valuemax',Math.round(d));cv.setAttribute('aria-valuenow',Math.round(t));cv.setAttribute('aria-valuetext',d?fmt(t)+' of '+fmt(d):'Not started');
  return !au.paused&&!calm();
 }
-{const cv=EQ.cv,seek=v=>{const d=au.duration&&isFinite(au.duration)?au.duration:0;if(!d)return;au.currentTime=clamp(v,0,d-.5);renderPreview()};
+{const cv=EQ.cv,seek=v=>{const d=au.duration&&isFinite(au.duration)?au.duration:0;if(!d)return;au.currentTime=clamp(v,0,d-.5);renderPreview();clearTimeout(EQ.kt);EQ.kt=setTimeout(()=>keepAlive(true),400)};
  const at=e=>{const r=cv.getBoundingClientRect();seek((e.clientX-r.left)/r.width*(au.duration||0))};
  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);at(e);cv.onpointermove=at});
  cv.addEventListener('pointerup',()=>{cv.onpointermove=null});cv.addEventListener('pointercancel',()=>{cv.onpointermove=null});
@@ -1050,9 +1050,13 @@ function togglePlay(){
 }
 /* tells Android what is playing, for the lock screen and the notification. "on" is "there is a song", "playing" is "it is sounding". */
 let kaLast='',kaOn='';/* kaOn: the song whose notification is showing, so a pause at 0:00 keeps it */
-function keepAlive(){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{const m={on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:!au.paused,title:tr?tr.t:'',artist:tr?tr.a:'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[tr.k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast)return;kaLast=key;n.playing(m).catch(()=>{})}catch(e){}}
+/* what Android shows on the notification and the lock screen. The position goes only with a change (play, pause, a jump,
+   a new song): Android moves the bar along by itself from there. force: send the position even if nothing else changed */
+function keepAlive(force){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{const du=au.duration,m={dur:du>0&&isFinite(du)?Math.round(du*10)/10:0,on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:!au.paused,title:tr?tr.t:'',artist:tr?tr.a:'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[tr.k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast&&force!==true)return;kaLast=key;n.playing(Object.assign({pos:Math.round((au.currentTime||0)*10)/10},m)).catch(()=>{})}catch(e){}}
 /* buttons on the lock screen, the notification, headphones and the car arrive here */
-window.cyMedia=cmd=>{const st=curSt();if(!st||!st.now)return;
+window.cyMedia=(cmd,v)=>{const st=curSt();if(!st||!st.now)return;
+ if(cmd==='seek'){const d=au.duration;if(d>0&&isFinite(d)&&v>=0){au.currentTime=clamp(+v,0,d-.5);renderPreview();setTimeout(()=>keepAlive(true),300)}return}
+ if(cmd==='down'){$('down').click();return}
  if(cmd==='next')$('next').click();else if(cmd==='prev')$('prev').click();
  else if(cmd==='toggle'||(cmd==='play'&&au.paused)||(cmd==='pause'&&!au.paused))togglePlay();
  else if(cmd==='like'){$('up').click();keepAlive()}};

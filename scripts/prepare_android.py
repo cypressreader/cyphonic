@@ -78,6 +78,9 @@ for name in ('MainActivity.java', 'CyPhonicPlugin.java', 'PlayService.java', 'Cy
     copy(os.path.join(NATIVE, name), os.path.join(PKG_DIR, name))
 # the screen layout, so the app's web view is CyWebView (keeps YouTube playing with the screen off)
 copy(os.path.join(NATIVE, 'capacitor_bridge_layout_main.xml'), os.path.join(RES, 'layout', 'capacitor_bridge_layout_main.xml'))
+# the thumbs up and down buttons on the now-playing notification and the lock screen
+for f in sorted(glob.glob(os.path.join(NATIVE, 'drawable', '*.xml'))):
+    copy(f, os.path.join(RES, 'drawable', os.path.basename(f)))
 stat = sorted(glob.glob(os.path.join(ROOT, 'icons', 'stat', 'drawable-*dpi', 'ic_stat_cyphonic.png')))
 if len(stat) != 5:
     die('Expected 5 notification icons in icons/stat, found %d. Run `npm run icons`.' % len(stat))
