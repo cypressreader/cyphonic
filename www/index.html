@@ -283,7 +283,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview.
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='1.2';
+const APP_LABEL='1.3';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -944,7 +944,14 @@ function varietyIdeas(st){
 }
 function stationSheet(){
  const st=curSt();if(!st)return '';
- const save=`<section><h3>Save as a playlist</h3><p class="sub">${st.kind==='playlist'?`Keep this mix as a list you can add to ${appName()}.`:`Turn the next 25 songs into a playlist for ${appName()}.`}</p><button class="btn solid" data-o="save">${st.saved?'Save a new playlist':'Save as a playlist'}</button></section>`;
+ const nl=likedOn(st).length;
+ const save=st.kind==='playlist'?`<section><h3>Save as a playlist</h3><p class="sub">Keep this mix as a list you can add to ${appName()}.</p><button class="btn solid" data-o="save">Save this mix</button></section>`
+ :`<section><h3>Save as a playlist</h3>
+ <p class="sub" id="saveLikedSub">${nl?`<b>Your thumbs-up songs:</b> the ${nl===1?'one song':nl+' songs'} you’ve given a thumbs up on this station.`:'<b>Your thumbs-up songs:</b> none on this station yet. Give a song a thumbs up and it can be saved here.'}</p>
+ <button class="btn ${nl?'solid':''}" data-o="savelikes" ${nl?'':'disabled'}>Save my thumbs-up songs${nl?` (${nl})`:''}</button>
+ <p class="sub" style="margin-top:16px"><b>What’s coming up:</b> the song playing now and the next 24 this station would play. You haven’t heard most of them yet.</p>
+ <button class="btn" data-o="save">Save the next 25 songs</button>
+ <p class="fine" style="margin-top:10px">Either one becomes a list you can add to ${appName()}.</p></section>`;
  if(st.kind==='playlist')return `<section><h3>Fresh finds</h3><p class="sub">A new mix every Friday, built from the artists you’ve thumbed up and artists like them.</p></section>${save}`;
  const likes=Object.values(DB.liked).map(l=>l.r&&sndOf({r:l.r})).filter(s=>s&&s.bpm);
  const yours=likes.length>=2?(()=>{const b=Math.round(likes.reduce((x,y)=>x+y.bpm,0)/likes.length/5)*5,e=likes.reduce((x,y)=>x+y.en,0)/likes.length;return `Around ${b} BPM, ${e<4?'low':e<7?'medium':'high'} energy`})():'Not enough thumbs yet';
@@ -1000,6 +1007,7 @@ async function addVariety(name){
 $('sheetBody').addEventListener('click',e=>{
  const o=e.target.closest('[data-o]'),st=curSt(),act=o&&o.dataset.o;
  if(act==='save'){savePlaylist(st);return}
+ if(act==='savelikes'){savePlaylist(st,true);return}
  if(act==='addp'){addPandora();return}
  if(act==='teach'){teach();return}
  if(act==='station'){openSheet(st.name,stationSheet(),$('stBtn'),'station');return}
@@ -1047,16 +1055,20 @@ function build25(st){
  while(out.length<25){const c=pickOne(st,ex,last,cnt);if(!c)break;push(c)}
  return out;
 }
-function savePlaylist(st){
- const tracks=build25(st);if(!tracks.length){toast('There aren’t any songs to save yet.');return}
- const p={id:'p'+nowMs().toString(36),name:st.name,ts:nowMs(),tracks:tracks.map(t=>({t:t.t,a:t.a,url:t.it?t.it.url:'',alb:t.it?t.it.alb:''}))};
- DB.playlists.unshift(p);st.saved=true;save();
+/* the songs given a thumbs up while this station was playing, newest first */
+function likedOn(st){return Object.keys(DB.liked).map(k=>Object.assign({k},DB.liked[k])).filter(l=>l.sid===st.id).sort((a,b)=>b.ts-a.ts)}
+function savePlaylist(st,likes){
+ const rt=rtOf(st);
+ const tracks=likes?likedOn(st).map(l=>{const c=rt.cands.get(l.k);return {t:l.t,a:l.a,it:l.it||(c&&c.it)||(st.now&&st.now.k===l.k&&st.now.it)||null}}):build25(st);
+ if(!tracks.length){toast(likes?'No thumbs-up songs on this station yet.':'There aren’t any songs to save yet.');return}
+ const p={id:'p'+nowMs().toString(36),name:likes?st.name+': thumbs up':st.name,kind:likes?'liked':'next',ts:nowMs(),tracks:tracks.map(t=>({t:t.t,a:t.a,url:t.it?t.it.url:'',alb:t.it?t.it.alb:''}))};
+ DB.playlists.unshift(p);if(!likes)st.saved=true;save();
  openSheet(p.name,playlistSheet(p),$('stBtn'),'playlist');
  toast(`Saved ${p.name} as a ${p.tracks.length}-song playlist.`);
 }
 const amLink=t=>t.url||'https://music.apple.com/search?term='+encodeURIComponent(t.a+' '+t.t);
 function playlistSheet(p){
- return `<section><p class="sub">${p.tracks.length} songs, saved ${esc(new Date(p.ts).toLocaleDateString([],{month:'long',day:'numeric'}))}. ${appKey()==='apple'?'Apple only lets apps with a paid developer account add playlists to your library':appName()+' only lets apps with a registered developer account add playlists to your library'}, so CyPhonic gives you the list instead.</p>
+ return `<section><p class="sub">${p.tracks.length===1?'1 song':p.tracks.length+' songs'}${p.kind==='liked'?' you gave a thumbs up':''}, saved ${esc(new Date(p.ts).toLocaleDateString([],{month:'long',day:'numeric'}))}. ${appKey()==='apple'?'Apple only lets apps with a paid developer account add playlists to your library':appName()+' only lets apps with a registered developer account add playlists to your library'}, so CyPhonic gives you the list instead.</p>
  <div class="btns"><button class="btn solid" data-o="plshare" data-id="${p.id}">Share the list</button><button class="btn" data-o="plcsv" data-id="${p.id}">Save as a file</button></div>
  <p class="fine" style="margin-top:10px">Tap a song to open it in ${appName()} and add it. The file (CSV) works with free playlist import tools.</p></section>
  <section><ol class="pl">${p.tracks.map(t=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0" data-am="${esc(songLink(t))}"><span><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span></button></li>`).join('')}</ol></section>
@@ -1219,7 +1231,7 @@ function renderStations(){
   const sd=s.seeds[0],art=sd.it&&sd.it.art||(s.now&&s.now.it&&artistKey(s.now.a)===artistKey(sd.a)?s.now.it.art:'');
   return `<li><button class="row" data-st="${esc(s.id)}"><span class="thumb">${thumbOf({a:sd.a,art})}</span><span class="meta"><b>${esc(s.name)}</b><small>${esc(s.seeds.map(x=>x.type==='song'?x.t:x.a).join(' + '))} · ${MODES[s.mode][0]}${s.saved?' · Playlist saved':''}${n?` · ${n} thumbs up`:''}</small></span>${on?'<span class="pill">Playing</span>':`<small class="ico">${esc(whenText(s.when))}</small>`}</button></li>`}).join('')||'<li class="empty">Stations you start are kept here.</li>';
  $('plBlock').hidden=!DB.playlists.length;
- $('playlists').innerHTML=DB.playlists.map(p=>`<li><button class="row" data-pl="${esc(p.id)}"><span class="thumb">${tile(p.name)}</span><span class="meta"><b>${esc(p.name)}</b><small>${p.tracks.length} songs · ${esc(whenText(p.ts))}</small></span></button></li>`).join('');
+ $('playlists').innerHTML=DB.playlists.map(p=>`<li><button class="row" data-pl="${esc(p.id)}"><span class="thumb">${tile(p.name)}</span><span class="meta"><b>${esc(p.name)}</b><small>${p.tracks.length===1?'1 song':p.tracks.length+' songs'}${p.kind==='liked'?' you gave a thumbs up':p.kind==='next'?' from what was coming up':''} · ${esc(whenText(p.ts))}</small></span></button></li>`).join('');
  $('history').innerHTML=DB.hist.slice(0,14).map((h,i)=>{const k=h.k;
   const mark=DB.liked[k]?svgUp:DB.disliked[k]?svgDn:DB.tired[k]>nowMs()?'<small class="ico">Resting</small>':DB.skipped[k]?'<small class="ico">Skipped</small>':'';
   return `<li><button class="row" data-h="${i}"><span class="thumb">${thumbOf(h)}</span><span class="meta"><b>${esc(h.t)}</b><small>${esc(h.a)} · ${esc(h.sn||'')} · ${esc(whenText(h.ts))}</small></span>${mark}</button></li>`}).join('')||'<li class="empty">Songs you play show here.</li>';

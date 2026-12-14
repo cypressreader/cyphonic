@@ -151,6 +151,54 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(b.in && b.lines < 30, 'the YouTube Music label fits on one line inside the button on the cover screen: ' + JSON.stringify(b));
     await c.ctx.close();
   };
+  tests['playlists: thumbs-up songs, and the next 25'] = async () => {
+    const { ctx, page } = await open();
+    await page.waitForSelector('#v-start.on');
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    await page.click('#stBtn'); await page.waitForSelector('[data-o="savelikes"]');
+    ok(await page.locator('[data-o="savelikes"]').isDisabled(), 'no thumbs up yet: the thumbs-up button is switched off');
+    ok(/none on this station yet/.test(await text(page, '#saveLikedSub')), 'and it says why');
+    eq((await page.locator('[data-o="save"]').innerText()).trim(), 'Save the next 25 songs', 'the other button says what it saves');
+    ok(/You haven’t heard most of them yet/.test(await text(page, '#sheetBody')), 'and explains these are songs still to come');
+    await page.click('#sheetClose');
+    /* thumbs up three songs, thumbs down one, skip one */
+    const liked = [];
+    for (let i = 0; i < 3; i++) { liked.push(await title(page)); await page.click('#up'); const t = await title(page); await page.click('#next'); await waitTitleChange(page, t, 8000); }
+    const bad = await title(page); await page.click('#down'); await waitTitleChange(page, bad, 8000);
+    const skipped = await title(page); await page.click('#next'); await waitTitleChange(page, skipped, 8000);
+    await page.click('#stBtn'); await page.waitForSelector('[data-o="savelikes"]');
+    eq((await page.locator('[data-o="savelikes"]').innerText()).trim(), 'Save my thumbs-up songs (3)', 'the button counts the thumbs-up songs');
+    await page.locator('[data-o="savelikes"]').click(); await page.waitForSelector('.pl li');
+    const got = await S(page, () => [...document.querySelectorAll('.pl li b')].map(b => b.textContent));
+    eq(got.join(' | '), liked.slice().reverse().join(' | '), 'the playlist is exactly the thumbs-up songs, newest first');
+    ok(!got.includes(bad) && !got.includes(skipped), 'the thumbs-down and skipped songs are not in it');
+    eq(await S(page, () => document.getElementById('sheetTitle') ? document.getElementById('sheetTitle').textContent : document.querySelector('.sheet h2').textContent), 'Dreams radio: thumbs up', 'it is named after the station');
+    ok(/Saved Dreams radio: thumbs up as a 3-song playlist/.test(await toastText(page)), 'a message confirms it');
+    const links = await S(page, () => [...document.querySelectorAll('.pl [data-am]')].map(b => b.dataset.am));
+    ok(links.every(l => /^https:\/\/music\.apple\.com\/.+\?i=\d+/.test(l)), 'each song carries its exact Apple Music link: ' + links[0]);
+    const dl = page.waitForEvent('download'); await page.locator('[data-o="plcsv"]').click(); const d = await dl;
+    const csv = fs.readFileSync(await d.path(), 'utf8').trim().split('\r\n');
+    eq(csv.length, 4, 'the file has the 3 songs and a heading');
+    await page.click('#sheetClose');
+    /* removing a thumbs up takes the song out of the next save */
+    await S(page, () => { const D = window.__cy.DB, k = Object.keys(D.liked)[0]; delete D.liked[k]; });
+    await page.click('#stBtn'); await page.waitForSelector('[data-o="savelikes"]');
+    eq((await page.locator('[data-o="savelikes"]').innerText()).trim(), 'Save my thumbs-up songs (2)', 'the count follows your thumbs');
+    /* the next 25 still works and is marked differently */
+    await page.locator('[data-o="save"]').click(); await page.waitForSelector('.pl li');
+    eq(await page.locator('.pl li').count(), 25, 'Save the next 25 songs saves 25');
+    await page.click('#sheetClose'); await page.goto(page.url().split('#')[0] + '#stations');
+    const rows = await page.locator('#playlists .row').allInnerTexts();
+    ok(rows.length === 2 && /25 songs from what was coming up/.test(rows[0]) && /3 songs you gave a thumbs up/.test(rows[1]), 'the Stations screen tells the two kinds apart: ' + rows.join(' / ').replace(/\n/g, ' '));
+    await shot(page, 'phone-two-playlists');
+    /* a second station has its own thumbs */
+    await page.goto(page.url().split('#')[0] + '#start'); await startSong(page, 'let it happen', 'Let It Happen'); await waitQueue(page, 3);
+    await page.click('#stBtn'); await page.waitForSelector('[data-o="savelikes"]');
+    ok(await page.locator('[data-o="savelikes"]').isDisabled(), 'thumbs from another station are not counted here');
+    await sleep(500); await S(page, () => document.querySelector('[data-o="savelikes"]').closest('section').scrollIntoView());
+    await noOverflow(page, 'station sheet'); await shot(page, 'phone-save-choices');
+    await ctx.close();
+  };
   tests['first run, search, start a song station, it plays'] = async () => {
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on');

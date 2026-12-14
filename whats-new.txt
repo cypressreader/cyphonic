@@ -1,3 +1,7 @@
+1.3
+- Save your thumbs-up songs as a playlist: tap the station name, then "Save my thumbs-up songs".
+- The other playlist button now says what it does: "Save the next 25 songs" (what the station would play next).
+
 1.2
 - New "My music app" setting (the button at the top right): choose Apple Music, Spotify or YouTube Music. "Open in…" and the songs in a saved playlist then open in that app.
 
