@@ -53,6 +53,9 @@ img{display:block}
 .sound span{font-size:14px;color:var(--soft);border:1px solid rgb(255 255 255/.18);border-radius:99px;padding:2px 10px}
 .sound span.m{color:var(--bg);background:var(--mint);border-color:var(--mint);font-weight:600}
 .preview{display:flex;align-items:center;gap:12px;max-width:360px;margin:20px auto 0}
+.prev{width:46px;height:46px;border-radius:50%;border:1.5px solid #4a6a57;background:none;color:var(--ink);display:grid;place-items:center;flex:none}
+.prev[disabled]{opacity:.35}
+.prev:active{border-color:var(--mint)}
 .pp{width:56px;height:56px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;flex:none}
 .pp:active{background:#fff}
 .pp.busy svg{animation:spin 1s linear infinite}
@@ -222,6 +225,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
     <p class="why" id="why"></p>
     <div class="sound" id="sound"></div>
     <div class="preview">
+     <button class="prev" id="prev" aria-label="Previous song" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 9 12l10 7V5Z"/><path d="M5 5v14" stroke-linecap="round"/></svg></button>
      <button class="pp" id="pp" aria-label="Play preview"></button>
      <div class="pbar"><div class="track"><div id="prog"></div></div><div class="ptime"><span id="ptime">0:00</span><span id="plabel">30-second preview</span></div></div>
     </div>
@@ -289,7 +293,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview.
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='1.8';
+const APP_LABEL='1.9';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -605,6 +609,8 @@ let wantPlay=false,tok=0,fails=0,loadingNow=false,startedAt=0;
 function fmt(x){x=Math.max(0,Math.floor(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
 async function playTrack(st,tr,o){
  o=o||{};const my=++tok;
+ /* remember what was playing, so Previous can go back to it */
+ if(st.now&&st.now.k!==tr.k&&!o.back){st.past=st.past||[];st.past.push(st.now);if(st.past.length>20)st.past.shift()}
  st.now=tr;st.when=nowMs();DB.cur=st.id;
  st.queue=(st.queue||[]).filter(q=>q.k!==tr.k);
  au.pause();loadingNow=true;
@@ -739,7 +745,7 @@ function mediaMeta(tr,it){
  if(!('mediaSession' in navigator))return;
  try{navigator.mediaSession.metadata=new MediaMetadata({title:tr.t,artist:tr.a,album:it.alb||'',artwork:it.art?[{src:bigArt(it.art),sizes:'600x600',type:'image/jpeg'}]:[]});
   navigator.mediaSession.setActionHandler('play',togglePlay);navigator.mediaSession.setActionHandler('pause',togglePlay);
-  navigator.mediaSession.setActionHandler('nexttrack',()=>$('next').click())}catch(e){}
+  navigator.mediaSession.setActionHandler('nexttrack',()=>$('next').click());navigator.mediaSession.setActionHandler('previoustrack',()=>$('prev').click())}catch(e){}
 }
 
 /* ---------- drawing ---------- */
@@ -806,6 +812,7 @@ function renderUpNext(){
  $('upnote').textContent=st.kind==='playlist'?'':'No song repeats within 3 hours, and no artist plays twice in a row.';
 }
 function renderPlaying(){
+ {const s0=curSt();$('prev').disabled=!pastOf(s0).length}
  if(!BEAT.raf)requestAnimationFrame(()=>{if(!BEAT.raf)ringDraw(false)});/* the still ring, when nothing is playing */
  const st=curSt(),on=!!(st&&st.now);
  $('npOn').hidden=!on;$('npOff').hidden=on;
@@ -862,6 +869,15 @@ function showFinding(st){
 }
 
 /* ---------- thumbs, skips, tired ---------- */
+/* Previous: back to the song before this one. The song you were on waits at the front of the line, so Next returns to it. */
+const pastOf=st=>(st&&st.past||[]).filter(t=>t&&!DB.disliked[t.k]&&!(DB.tired[t.k]>nowMs())&&!t.dead);
+$('prev').onclick=()=>{
+ const st=curSt();if(!st||!st.now)return;
+ st.past=pastOf(st);const back=st.past.pop();
+ if(!back){renderPlaying();toast('There’s no earlier song on this station yet.');return}
+ const cur=st.now;st.queue=(st.queue||[]).filter(q=>q.k!==cur.k&&q.k!==back.k);st.queue.unshift(cur);
+ wantPlay=true;playTrack(st,back,{back:true});
+};
 $('next').onclick=()=>{
  const st=curSt();if(!st||!st.now)return;const tr=st.now;wantPlay=true;
  const early=(au.currentTime||0)<20&&!au.ended;

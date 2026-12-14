@@ -270,6 +270,55 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/3 songs from every station/.test(await text(page, '#likedAll')), 'liked songs are remembered');
     await ctx.close();
   };
+  tests['Previous: go back to a song you missed'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 90 } });
+    await page.waitForSelector('#v-start.on');
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    ok(await page.locator('#prev').isDisabled(), 'on the first song there is nothing to go back to, so Previous is switched off');
+    const box = await S(page, () => { const r = document.getElementById('prev').getBoundingClientRect(), p = document.getElementById('pp').getBoundingClientRect(); return { w: r.width, h: r.height, left: r.right <= p.left, row: Math.abs((r.top + r.bottom) / 2 - (p.top + p.bottom) / 2) < 2 }; });
+    ok(box.w >= 44 && box.h >= 44 && box.left && box.row, 'Previous sits left of the play button and is big enough to tap: ' + JSON.stringify(box));
+    eq(await page.locator('#prev').getAttribute('aria-label'), 'Previous song', 'it is labelled for screen readers');
+    /* play through three songs */
+    const seq = [await title(page)];
+    for (let i = 0; i < 2; i++) { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t, 8000); seq.push(await title(page)); }
+    await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 6000 }).catch(() => {});
+    ok(!(await page.locator('#prev').isDisabled()), 'after moving on, Previous is switched on');
+    const skipsBefore = await S(page, () => JSON.stringify(window.__cy.DB.skipped));
+    /* back one */
+    await page.click('#prev'); await waitTitleChange(page, seq[2], 8000);
+    eq(await title(page), seq[1], 'Previous goes back to the song before');
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime < 3, null, { timeout: 6000 }).catch(() => {});
+    ok(await S(page, () => !window.__cy.au.paused && window.__cy.au.currentTime < 3), 'and it plays from its start');
+    ok(new RegExp(seq[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await page.locator('#upnext .row').first().innerText()), 'the song you left is first in Up next');
+    eq(await S(page, () => JSON.stringify(window.__cy.DB.skipped)), skipsBefore, 'going back does not count as a skip');
+    /* back again, to the very first */
+    await page.click('#prev'); await waitTitleChange(page, seq[1], 8000);
+    eq(await title(page), seq[0], 'Previous again reaches the first song');
+    ok(await page.locator('#prev').isDisabled(), 'and then switches off');
+    /* forward returns the way you came */
+    await page.click('#next'); await waitTitleChange(page, seq[0], 8000);
+    eq(await title(page), seq[1], 'Next goes forward again to the second song');
+    await page.click('#next'); await waitTitleChange(page, seq[1], 8000);
+    eq(await title(page), seq[2], 'and then to the third, where you were');
+    const q = await S(page, () => { const s = window.__cy.curSt(); const ks = [s.now.k].concat(s.queue.map(x => x.k)); return { n: ks.length, uniq: new Set(ks).size }; });
+    eq(q.n, q.uniq, 'no song is lined up twice afterwards');
+    /* a song you gave a thumbs down is not offered again by Previous */
+    const bad = await title(page); await page.click('#down'); await waitTitleChange(page, bad, 8000);
+    await page.click('#prev'); await page.waitForFunction(b => { const t = document.getElementById('title').textContent; return t && t !== 'Tuning in…'; }, null, { timeout: 4000 }); await sleep(300);
+    ok((await title(page)) !== bad, 'Previous skips over a song you gave a thumbs down: now on ' + await title(page));
+    /* still works after closing and reopening the app */
+    await S(page, () => window.__cy.saveNow()); const before = await S(page, () => (window.__cy.curSt().past || []).length);
+    await page.reload(); await page.waitForSelector('#prev');
+    eq(await S(page, () => (window.__cy.curSt().past || []).length), before, 'the songs to go back to are remembered');
+    await ctx.close();
+    /* cover screen: the row still fits */
+    const c = await open({ viewport: { width: 344, height: 800 }, mock: { audioSeconds: 90 } });
+    await c.page.waitForSelector('#v-start.on'); await startSong(c.page, 'dreams', 'Dreams');
+    const r = await S(c.page, () => { const a = document.getElementById('prev').getBoundingClientRect(), b = document.querySelector('.pbar').getBoundingClientRect(); return { on: a.left >= 0, bar: b.width, right: b.right <= innerWidth }; });
+    ok(r.on && r.bar >= 140 && r.right, 'cover screen: Previous, play and the progress bar all fit: ' + JSON.stringify(r));
+    await noOverflow(c.page, 'cover with Previous'); await shot(c.page, 'cover-previous');
+    await c.ctx.close();
+  };
   tests['first run, search, start a song station, it plays'] = async () => {
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on');

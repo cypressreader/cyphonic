@@ -1,3 +1,6 @@
+1.9
+- Previous button: go back to a song you missed. It sits to the left of the play button, and Next takes you forward again to where you were.
+
 1.8
 - The logo is back to one place, top left. The ring of small bars that follows the music is now around it there, and the album art is clear again.
 
