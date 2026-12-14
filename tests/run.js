@@ -985,9 +985,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         info: P('info', () => ({ versionCode: log.version, versionName: '1.0', appId: 'com.cyphonic.app', canInstall: true })),
         progress: P('progress', () => ({ received: 50, total: 100, busy: true })),
         download: P('download', () => new Promise(r => setTimeout(() => r({ size: 5e6 }), 500))),
-        install: P('install'), openUrl: P('openUrl'), shareText: P('shareText'), shareFile: P('shareFile'), playing: P('playing'), backState: P('backState') } } };
+        install: P('install'), outputs: P('outputs', () => ({ how: log.outHow || 'switcher' })), openUrl: P('openUrl'), shareText: P('shareText'), shareFile: P('shareFile'), playing: P('playing'), backState: P('backState') } } };
     };
     const { ctx, page } = await open({ native: nativeInit, mock: { audioSeconds: 30 } });
+    /* Play on: Android's own speaker list */
+    await startSong(page, 'dreams', 'Dreams');
+    const ob = await S(page, () => { const b = document.getElementById('outBtn'), r = b.getBoundingClientRect(), p = document.querySelector('.preview').getBoundingClientRect(); return { shown: !b.hidden && r.width >= 44 && r.height >= 44, inRow: r.top >= p.top && r.bottom <= p.bottom + 1, name: b.getAttribute('aria-label') }; });
+    ok(ob.shown && ob.inRow, 'in the app, a Play on button sits at the end of the progress row, big enough to tap: ' + JSON.stringify(ob));
+    eq(ob.name, 'Play on a speaker or headphones', 'it is named for screen readers');
+    await page.click('#outBtn'); await sleep(100);
+    ok(await S(page, () => window.__native.calls.some(c => c[0] === 'outputs')), 'tapping it opens Android’s speaker list');
+    await S(page, () => { window.__native.outHow = 'bluetooth'; }); await page.click('#outBtn');
+    await page.waitForFunction(() => /Bluetooth settings/.test(document.getElementById('toastMsg').textContent), null, { timeout: 3000 });
+    ok(true, 'on an older phone that only has Bluetooth settings, it says what to do there');
+    await page.goto(page.url().split('#')[0] + '#start');
     let latest = 7;
     await ctx.route(/^https:\/\/api\.github\.com\//, r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json',
       body: JSON.stringify({ tag_name: 'v' + latest, name: 'CyPhonic v1.1 (build ' + latest + ')', body: '- Louder waveform tree', assets: [{ name: 'cyphonic.apk' }] }) }));
@@ -1256,6 +1267,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const plain = await S(page, () => ({ yt: !!window.YT, boxes: document.querySelectorAll('.ytbox').length, off: document.getElementById('ytSw').disabled, src: window.__cy.au.src, label: document.getElementById('plabel').textContent }));
     ok(!plain.yt && plain.boxes === 0 && /audio\.test/.test(plain.src), 'in a plain browser YouTube is never loaded: ' + JSON.stringify(plain));
     ok(plain.off, 'and the switch is greyed out');
+    ok(await S(page, () => document.getElementById('outBtn').hidden), 'and there is no Play on button, which only the app can do');
     eq(plain.label, '30-second preview', 'and the player says it is a preview');
     await ctx.close();
   };

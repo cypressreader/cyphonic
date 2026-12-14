@@ -147,6 +147,52 @@ public class CyPhonicPlugin extends Plugin {
         }
     }
 
+    /**
+     * Opens Android's own "Play on" list, where you choose a Bluetooth speaker, earbuds or the car.
+     * Android 14 and later have one built in; Android 11 to 13 open it from the system; older phones get Bluetooth settings.
+     * Answers how it opened: "switcher", "dialog" or "bluetooth".
+     */
+    @PluginMethod
+    public void outputs(final PluginCall call) {
+        final Context c = getContext();
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                if (android.media.MediaRouter2.getInstance(c).showSystemOutputSwitcher()) {
+                    call.resolve(how("switcher"));
+                    return;
+                }
+            } catch (Throwable t) {
+                // fall through to the older way
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                Intent i = new Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG");
+                i.setPackage("com.android.systemui");
+                i.putExtra("package_name", c.getPackageName());
+                c.sendBroadcast(i);
+                call.resolve(how("dialog"));
+                return;
+            } catch (Throwable t) {
+                // fall through to Bluetooth settings
+            }
+        }
+        try {
+            Intent i = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            c.startActivity(i);
+            call.resolve(how("bluetooth"));
+        } catch (Exception e) {
+            call.reject("Could not open the speaker list: " + e.getMessage());
+        }
+    }
+
+    private static JSObject how(String h) {
+        JSObject o = new JSObject();
+        o.put("how", h);
+        return o;
+    }
+
     // ---------------------------------------------------------------- updates
 
     @SuppressWarnings("deprecation")

@@ -1,3 +1,6 @@
+2.5
+- Play on: a new speaker button at the end of the progress bar opens Android's list of speakers, earbuds and car audio, so you can switch where the music plays.
+
 2.4
 - Back now sits right beside Next, in the row of buttons under the song.
 
