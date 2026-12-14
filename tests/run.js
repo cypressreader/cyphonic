@@ -1158,6 +1158,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await r.ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => { r.apiCalls = (r.apiCalls || 0) + 1; x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }); });
     return r;
   }
+  tests['the web version: full songs through the site, a bar in the album’s colors'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500, ytRelay: '/relay' } });
+    const asked = [];
+    await ctx.route(/\/relay$/, r => { const d = JSON.parse(r.request().postData() || '{}'); asked.push(d.query); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ytAnswer(d.query, d.query)) }); });
+    await ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }));
+    await ctx.addInitScript(() => { window.__yt = { search: [], loads: [], blocked: new Set() }; });
+    await page.reload();
+    ok(await S(page, () => document.documentElement.classList.contains('web')), 'a plain browser gets the web look');
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 }).catch(() => {});
+    const s = await S(page, () => ({ src: window.__cy.au.src, label: document.getElementById('plabel').textContent, h: document.getElementById('eq').getBoundingClientRect().height }));
+    ok(asked.length >= 1, 'YouTube is searched through the site, not from the phone: ' + asked[0]);
+    ok(/^https:\/\/www\.youtube\.com\/watch\?v=/.test(s.src), 'the whole song plays from YouTube: ' + s.src);
+    eq(s.label, 'Full song', 'and says so');
+    await S(page, () => { window.__cy.au.currentTime = 120; }); await page.waitForTimeout(500);
+    const t = await S(page, () => { const c = document.getElementById('eq'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) n++; return { k: window.__cy.TINT.k, c: window.__cy.TINT.c, n, now: +c.getAttribute('aria-valuenow') }; });
+    ok(/art\.test/.test(t.k) && t.c.every(c => /^hsl\(\d+ \d+% \d+%\)$/.test(c)) && t.c[0] !== t.c[1], 'the bar takes its colors from the album art: ' + JSON.stringify(t));
+    ok(t.n > 50 && t.now >= 119, 'the bar is drawn up to where the song is');
+    await shot(page, 'web-bar');
+    await ctx.close();
+  };
   tests['full songs from YouTube'] = async () => {
     /* 1: choosing the right video from a search answer */
     let { ctx, page } = await open({});

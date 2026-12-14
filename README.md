@@ -24,6 +24,13 @@ Sound & Discovery. A free personal radio app for Android (built for the Samsung 
 - `tests/run.js` runs the app in a browser with recorded service answers: `npm ci && node tests/run.js`.
   `node tests/run.js --live --only=live:` checks the real ListenBrainz and AcousticBrainz services.
 
+## Web version
+
+The same `www/index.html` also runs in a browser at https://cypressreader.com/Cyren/ (made for an iPhone: Safari, Share, Add to Home Screen).
+`worker/cyren-worker.js` is a Cloudflare Worker on the `cypressreader.com/Cyren*` route: it serves `www/` from this repo's main branch and relays the YouTube search the browser cannot make itself (`POST /Cyren/api/yt`).
+Pushing to main updates the web version straight away; the worker only needs deploying again if `worker/cyren-worker.js` changes.
+On the web, the bar under the song is a plain bar in the album art's colors. Full songs stop when an iPhone's screen locks; Apple's 30-second previews keep going.
+
 ## Builds
 
 Every push to `main` runs the tests, builds a signed APK and publishes it as a GitHub Release.

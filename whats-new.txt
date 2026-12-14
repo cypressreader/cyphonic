@@ -1,3 +1,6 @@
+3.2
+- Cyren now works on an iPhone too, at cypressreader.com/Cyren. Open it in Safari and add it to the Home Screen. It plays whole songs, and the bar under the song takes its colors from the album art.
+
 3.1
 - The wave under the song is now one smooth, solid wave instead of tiny dots: tallest at the playhead, with ripples rolling back behind it like a boat's wake.
 
