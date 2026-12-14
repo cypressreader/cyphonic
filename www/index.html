@@ -54,9 +54,6 @@ img{display:block}
 .sound span{font-size:14px;color:var(--soft);border:1px solid rgb(255 255 255/.18);border-radius:99px;padding:2px 10px}
 .sound span.m{color:var(--bg);background:var(--mint);border-color:var(--mint);font-weight:600}
 .preview{display:flex;align-items:center;gap:12px;max-width:360px;margin:20px auto 0}
-.prev{width:46px;height:46px;border-radius:50%;border:1.5px solid #4a6a57;background:none;color:var(--ink);display:grid;place-items:center;flex:none}
-.prev[disabled]{opacity:.35}
-.prev:active{border-color:var(--mint)}
 .pp{width:56px;height:56px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;flex:none}
 .pp:active{background:#fff}
 .pp.busy svg{animation:spin 1s linear infinite}
@@ -65,10 +62,11 @@ img{display:block}
 .track{height:5px;border-radius:9px;background:rgb(255 255 255/.18);overflow:hidden}
 .track div{height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--cyan))}
 .ptime{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);margin-top:5px;font-variant-numeric:tabular-nums}
-.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:360px;margin:20px auto 0}
+.controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:360px;margin:20px auto 0}
 .ctl{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font-size:14px;line-height:1.25;color:var(--soft);text-align:center}
-.ctl span.c{width:58px;height:58px;border-radius:50%;border:1.5px solid #4a6a57;display:grid;place-items:center;color:var(--ink);transition:background .2s,border-color .2s}
+.ctl span.c{width:min(58px,15vw);height:min(58px,15vw);border-radius:50%;border:1.5px solid #4a6a57;display:grid;place-items:center;color:var(--ink);transition:background .2s,border-color .2s}
 .ctl:active span.c{border-color:var(--mint)}
+.ctl[disabled]{opacity:.35}
 .ctl[aria-pressed=true] span.c{background:var(--mint);color:var(--bg);border-color:var(--mint)}
 .primary{display:flex;align-items:center;justify-content:center;gap:10px;margin:22px auto 0;min-height:52px;padding:0 26px;border-radius:99px;border:0;background:var(--ink);color:var(--bg);font-weight:600;font-size:17px}
 .primary svg{width:28px;height:28px;padding:5px;border-radius:50%;background:var(--emerald);color:#fff}
@@ -229,13 +227,13 @@ nav a[aria-current=page] svg{color:var(--mint)}
     <p class="why" id="why"></p>
     <div class="sound" id="sound"></div>
     <div class="preview">
-     <button class="prev" id="prev" aria-label="Previous song" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 9 12l10 7V5Z"/><path d="M5 5v14" stroke-linecap="round"/></svg></button>
      <button class="pp" id="pp" aria-label="Play preview"></button>
      <div class="pbar"><div class="track"><div id="prog"></div></div><div class="ptime"><span id="ptime">0:00</span><span id="plabel">30-second preview</span></div></div>
     </div>
     <div class="controls">
      <button class="ctl" id="down" aria-pressed="false"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/></svg></span>Not for me</button>
      <button class="ctl" id="up" aria-pressed="false"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/></svg></span>More like this</button>
+     <button class="ctl" id="prev" disabled><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 9 12l10 7V5Z"/><path d="M5 5v14" stroke-linecap="round"/></svg></span>Back</button>
      <button class="ctl" id="next"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 7-10 7V5Z"/><path d="M19 5v14" stroke-linecap="round"/></svg></span>Next</button>
      <button class="ctl" id="opts" aria-haspopup="dialog"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></span>Options</button>
     </div>
@@ -298,7 +296,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='2.3';
+const APP_LABEL='2.4';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';

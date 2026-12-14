@@ -277,9 +277,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForSelector('#v-start.on');
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     ok(await page.locator('#prev').isDisabled(), 'on the first song there is nothing to go back to, so Previous is switched off');
-    const box = await S(page, () => { const r = document.getElementById('prev').getBoundingClientRect(), p = document.getElementById('pp').getBoundingClientRect(); return { w: r.width, h: r.height, left: r.right <= p.left, row: Math.abs((r.top + r.bottom) / 2 - (p.top + p.bottom) / 2) < 2 }; });
-    ok(box.w >= 44 && box.h >= 44 && box.left && box.row, 'Previous sits left of the play button and is big enough to tap: ' + JSON.stringify(box));
-    eq(await page.locator('#prev').getAttribute('aria-label'), 'Previous song', 'it is labelled for screen readers');
+    const box = await S(page, () => { const r = document.querySelector('#prev .c').getBoundingClientRect(), p = document.querySelector('#next .c').getBoundingClientRect(); return { w: r.width, h: r.height, left: r.right <= p.left && p.left - r.right < 40, row: Math.abs((r.top + r.bottom) / 2 - (p.top + p.bottom) / 2) < 2 }; });
+    ok(box.w >= 44 && box.h >= 44 && box.left && box.row, 'Back sits just left of Next, in the same row, and is big enough to tap: ' + JSON.stringify(box));
+    eq((await page.locator('#prev').innerText()).trim(), 'Back', 'it is labelled Back, for people and screen readers');
+    ok(await S(page, () => document.getElementById('prev').nextElementSibling.id === 'next'), 'Back sits right beside Next');
     /* play through three songs */
     const seq = [await title(page)];
     for (let i = 0; i < 2; i++) { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t, 8000); seq.push(await title(page)); }

@@ -1,3 +1,6 @@
+2.4
+- Back now sits right beside Next, in the row of buttons under the song.
+
 2.3
 - Full songs: each song now plays all the way through from YouTube, instead of a 30-second preview. CyPhonic picks the artist's own upload or the official audio, the same length as the song, and skips covers, live versions and remixes.
 - If YouTube has no copy that will play, you hear Apple's 30-second preview, so the radio never stops.
