@@ -1,3 +1,22 @@
+4.7
+- Settings is a short list now, with a page for each thing. Station settings shows the three dials first; the rest is under More.
+- Your taste is tidy however much you like and dislike: four short cards, "See all", search, sort, and Edit to remove several at once. Skips fade after two months.
+- The ⋯ menu is grouped (This song, This station, Cyren) and holds Sleep timer, Wake up and Settings. Tap the artist's name to start their radio.
+- Simpler words everywhere: Like and Dislike, shorter messages, "New music / Energy / Range" on the dials.
+- Home and Library are cleaner: moods on Home, saved stations first in Library, and the Fold's big screen is filled properly. Type sizes, corners and spacing are consistent.
+- My Cyren knows the time: when you have played enough at this time of day, "Morning" or "Late night" comes first.
+- Play the album: on This song and in the ⋯ menu. It plays in order, then your station carries on.
+- Three quick skips bring the station "Back to basics": the artist it began with and songs you liked. Undo is there.
+- Tap a producer or songwriter on This song to hear what they made. "Other versions" plays the same song by other artists.
+- Type a kind of music, like "shoegaze", for its radio.
+- Around the world: tap a country for today's top songs or a decade, from the 1960s to the 2010s.
+- Artist to artist: a path from one artist to another, a few songs at each stop. Forgotten favorites: songs you loved and haven't heard in months.
+- A song tapped in history, liked songs or news makes a station that is only kept if you stay with it.
+- Car mode: tap the station name for the next station. Up next: each song has a menu for "Play next" and "Remove".
+- The Android app saves a backup by itself every week; restore it from Settings, Backup and reset. Backups no longer hold your ListenBrainz key.
+- If full songs stop coming through, Settings says so in one line.
+- Easier to use: bigger tap areas, clearer contrast, Undo stays until you have seen it.
+
 4.6
 - Menus and settings are cleaner: each section sits in its own soft card, with a short heading and at most a line of explanation.
 - The ⋯ menu shows just the name of each option.
