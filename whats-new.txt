@@ -1,3 +1,22 @@
+3.5
+- Songs blend into each other like a DJ mix. Choose how long in Settings under "Blend songs" (Off, 3, 6 or 12 seconds). Songs from the same album play straight through with no fade.
+- The next song loads while this one plays, so the change is instant, and long videos no longer end on a silent or talking tail.
+- Same volume for every song is now on by default, and works even for songs that haven't been measured anywhere.
+- Pause and play fade gently instead of cutting off.
+- Stations plan their songs like a DJ: they build, peak and take a breather, stay true to the song or artist you started from, and favor songs in keys that flow into each other.
+- Thumbs up and down now teach just the station you gave them on. A skip counts for more the sooner it comes.
+- A slider from "Songs I know" to "Surprise me" replaces the three modes, with a "Deep cuts" switch for lesser-played songs.
+- Swipe the cover to skip, or tap it for the lyrics.
+- Drag songs in Up next to reorder them, or swipe one sideways to take it out.
+- A "New playlist" button in the Library. Playlists now play inside Cyren: Play, Shuffle, tap any song, or start a station from one.
+- Made for you on the Start screen: daily mixes built from the artists you like.
+- Shuffle my stations: one station that mixes all of yours.
+- Search your listening history by words or station, grouped by day.
+- Share a song to Cyren from another app (Spotify, YouTube, Shazam and more) and a station starts from it.
+- Send what you listen to to ListenBrainz: connect your free account in Settings.
+- A thumbs up gives a small buzz you can feel. A half-folded Fold shows a small radio layout.
+- Stations open instantly after a restart, and a lost connection pauses the song instead of skipping it.
+
 3.4
 - Your stations now live in a Library. Pin up to 8 favorites to the top, put stations into your own groups, sort them, filter them and search them. Press and hold (or tap ⋯) on any station to rename it, pin it, group it or remove it.
 - Tap "Playing from" on the player to jump between your pinned and recent stations.
