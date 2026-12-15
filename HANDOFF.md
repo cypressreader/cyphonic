@@ -1,7 +1,9 @@
 # Handoff
 
 ## Active state (15 Dec 2026, 12:15 AM Pacific)
-- **Live:** version 4.0, build 138 — https://github.com/cypressreader/cyphonic/releases/download/v138/cyphonic.apk
+- **Live:** version 4.1, build 139 — https://github.com/cypressreader/cyphonic/releases/download/v139/cyphonic.apk
+  (15 Dec, 7:34 AM Pacific). `main` = `claude/next`. Full suite: 685 passed, 0 failed.
+- Before it: version 4.0, build 138 — https://github.com/cypressreader/cyphonic/releases/download/v138/cyphonic.apk
   (15 Dec, 1:15 AM Pacific). `main` = `claude/next`.
 - Before it: version 3.9, build 137 — https://github.com/cypressreader/cyphonic/releases/download/v137/cyphonic.apk
   (15 Dec, 12:28 AM Pacific). `main` = `claude/next`. Full suite: 666 passed, 0 failed.
@@ -15,7 +17,7 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## In 4.1 (David said Build, 15 Dec)
+## In 4.1 (built 15 Dec, build 139, 7:34 AM Pacific)
 - Option A from the "Progress bar" tab: `#outBtn` (speaker) lives in the top bar beside settings (shown only on the player),
   `#openAM` beside the three dots in `.info`; the progress bar has the full row. With the speaker showing, the station
   name sits between the icons (`.playing:has(#outBtn:not([hidden])) #stBtn`).
@@ -159,7 +161,7 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-0. Whatever David reports from 4.0 (Auto look following the phone, status bar icons in light, cover colors on real covers).
+0. Whatever David reports from 4.1 (the small player sitting on the tabs, the speaker button in the top bar, Auto look following the phone, status bar icons in light, cover colors on real covers).
 1. Whatever David reports from 3.9 on the Fold and in the Tesla (album art, the step buttons, car mode, the small player swipes).
 2. If the Tesla still shows no cover: ask whether Spotify shows one there (if not, it is the phone's AVRCP setting).
 3. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
