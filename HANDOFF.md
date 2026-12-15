@@ -11,8 +11,8 @@
   4. Fold inner screen, after David's Apple Music iPad shot: square cover kept, the whole screen behind it is the cover
      blurred into a glow (CSS block "4.8" before `.search label`; `.backdrop .blur` shown again on wide screens).
      **WAITING on David to pick one of 10 styles**: https://claude.ai/artifact/6qsUUGoqFZzfFAmEVELe1p (built now = 1, Soft glow).
-     Each style's CSS override is in the scratchpad's variants.json (lost with the container); rebuild from the page's
-     descriptions if needed. David dislikes the Design canvas type: use plain artifact pages like this one.
+     Each style's CSS override (added inside @media(min-width:680px)) is in `review/tablet-styles.json`; key order = the page's
+     numbers 1-10. David dislikes the Design canvas type: use plain artifact pages like this one.
 - Tests: full suite 804 passed; the 2 fails were test assumptions, fixed and rerun clean. New: "every menu opened
   from another menu goes back to it", "the cover color follows every song".
 
