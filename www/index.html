@@ -180,6 +180,7 @@ button.row:active{background:rgb(77 230 166/.08)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chip{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:16px;display:inline-flex;align-items:center;gap:6px}
 .chip.seed{background:none}
+.grip{flex:none;width:10px;height:16px;opacity:.45;background:radial-gradient(circle,var(--soft) 1.3px,transparent 1.6px) 0 0/5px 5.4px}
 .unq{flex:none;width:44px;height:44px;border:0;background:none;color:var(--soft);display:grid;place-items:center;border-radius:50%}
 .chip.on{background:var(--emerald);border-color:var(--emerald);color:var(--on);font-weight:600}
 .toast{flex-wrap:wrap}.toast p{min-width:60%}
@@ -331,6 +332,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .car{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;grid-template-rows:auto auto 1.25fr 1fr 1fr;gap:12px;padding:calc(14px + var(--st)) 16px calc(16px + var(--sb))}
 .car[hidden]{display:none}
 .carTop{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+#carSt{display:block;width:100%;min-height:56px;margin-bottom:8px;padding:0 16px;border:0;border-radius:8px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:22px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#carSt:not(:disabled)::after{content:' ›';color:var(--soft)}#carSt:disabled{background:none;opacity:1}
 .carInfo p{color:var(--soft);font-size:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.carInfo h2{font-size:30px;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.carInfo #carA{font-size:22px}
 .carRow{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
 .cb{min-height:72px;border-radius:24px;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center}
@@ -510,9 +512,9 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
     <button class="lyr" id="lyr" hidden><span class="lyrH">Lyrics</span><span class="lyrNow" id="lyrNow"></span><span class="lyrNext" id="lyrNext"></span></button>
     <button class="sleepchip" id="sleepChip" hidden aria-haspopup="dialog"></button>
    </div>
-   <aside class="side" aria-label="Up next, lyrics and about this song">
-    <div class="tabs" role="tablist" aria-label="More about this song" id="tabs"><button role="tab" id="tabUp" data-tab="Up" aria-selected="true" aria-controls="pUp">Up next</button><button role="tab" id="tabLy" data-tab="Ly" aria-selected="false" aria-controls="pLy" tabindex="-1">Lyrics</button><button role="tab" id="tabAb" data-tab="Ab" aria-selected="false" aria-controls="pAb" tabindex="-1">About</button></div>
-    <div id="pUp" role="tabpanel" aria-labelledby="tabUp"><ol class="list" id="upnext"></ol><p class="note" id="upnote"></p></div>
+   <aside class="side" aria-label="Up next and about this song">
+    <div class="tabs" role="tablist" aria-label="More about this song" id="tabs"><button role="tab" id="tabUp" data-tab="Up" aria-selected="true" aria-controls="pUp">Up next</button><button role="tab" id="tabLy" data-tab="Ly" aria-selected="false" aria-controls="pLy" tabindex="-1" hidden>Lyrics</button><button role="tab" id="tabAb" data-tab="Ab" aria-selected="false" aria-controls="pAb" tabindex="-1">This song</button></div>
+    <div id="pUp" role="tabpanel" aria-labelledby="tabUp"><ol class="list" id="upnext"></ol></div>
     <div id="pLy" role="tabpanel" aria-labelledby="tabLy" tabindex="0" hidden></div>
     <div id="pAb" role="tabpanel" aria-labelledby="tabAb" hidden><div id="abTop"></div><div class="sound" id="sound"></div><div id="abMore"></div></div>
    </aside>
@@ -570,7 +572,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 
 <div class="car" id="car" role="dialog" aria-modal="true" aria-label="Car mode" hidden>
  <div class="carTop"><span>Car mode</span><button class="chip" id="carExit">Exit</button></div>
- <div class="carInfo"><p id="carSt"></p><h2 id="carT"></h2><p id="carA"></p></div>
+ <div class="carInfo"><button id="carSt" aria-label="Next station"></button><h2 id="carT"></h2><p id="carA"></p></div>
  <button class="cb w" id="carPP" aria-label="Play"></button>
  <div class="carRow"><button class="cb" id="carPrev" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 9 12l10 7V5Z"/><path d="M5 5v14" stroke-linecap="round"/></svg></button><button class="cb" id="carNext" aria-label="Next"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 7-10 7V5Z"/><path d="M19 5v14" stroke-linecap="round"/></svg></button></div>
  <div class="carRow"><button class="cb" id="carDown" aria-label="Dislike"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/></svg></button><button class="cb" id="carUp" aria-label="Like" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/></svg></button></div>
@@ -1510,9 +1512,9 @@ function renderUpNext(){
   const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
   const sd=sideOf(st,s),deep=modeOf(st)==='deep'&&((s.src==='own'&&s.rank>=10)||(s.src==='sim'&&s.rank>=8));
   const pill=ar&&ar.w<0?lab(' cool','❄','Playing less'):s.tag==='thumb'?lab('','♥','Liked'):s.tag==='variety'?lab('','✦','Added variety'):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
-  return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${esc(s.a)}</small>${pill}</span></button>${st.kind==='playlist'?'':`<button class="unq" data-unq="${esc(s.k)}" aria-label="Take ${esc(s.t)} out of Up next">${svgX}</button>`}</li>`}).join('');
+  return `<li style="display:flex;align-items:center;gap:6px">${st.kind==='playlist'?'':'<span class="grip" aria-hidden="true"></span>'}<button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${esc(s.a)}</small>${pill}</span></button>${st.kind==='playlist'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}</li>`}).join('');
  $('upnext').innerHTML=rows||(rt.loading||rt.expanding?loadRow('Finding songs for this station…'):st.kind==='playlist'?`<li class="empty">${st.id==='fresh'?'That’s the whole mix.':'That’s the end of the playlist.'}</li>`:'<li class="empty">Nothing lined up yet.</li>');
- $('upnote').textContent=st.kind==='playlist'?'':'Tap to play. Hold to move. Swipe to remove.';
+
 }
 /* the player fits one screen: the cover shrinks (never below 140px) until the buttons clear the tab bar */
 function fitArt(){fitArt0();const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`}
@@ -1733,17 +1735,23 @@ function upMove(st,from,to){if(from===to||from<0||to<0||to>=Math.min(6,st.queue.
   e.preventDefault();g.li.style.transition='none';g.li.style.transform=g.mode==='drag'?`translateY(${g.dy}px)`:`translateX(${g.dx}px)`;if(g.mode==='swipe')g.li.style.opacity=String(1-Math.min(.7,Math.abs(g.dx)/250))});
  const end=ok=>{if(!g)return;clearTimeout(g.t);const {li,mode,dx,dy}=g;g=null;li.classList.remove('drag');li.style.transition='';li.style.transform='';li.style.opacity='';if(!mode)return;
   upJust=Date.now();const st=curSt();if(!st||!ok)return;const rows=[...U.children],i=rows.indexOf(li);
-  if(mode==='swipe'){if(Math.abs(dx)>90){const x=li.querySelector('.unq');upJust=0;if(x)x.click();upJust=Date.now()}return}
+  if(mode==='swipe'){if(Math.abs(dx)>90){const x=li.querySelector('.unq');if(x)upOut(curSt(),x.dataset.uqm);upJust=Date.now()}return}
   const h=li.offsetHeight||56;upMove(st,i,clamp(i+Math.round(dy/h),0,rows.length-1))};
  U.addEventListener('pointerup',()=>end(true));U.addEventListener('pointercancel',()=>end(false));
  U.addEventListener('keydown',e=>{if(!e.altKey||!/^Arrow(Up|Down)$/.test(e.key))return;const b=e.target.closest('[data-k]'),st=curSt();if(!b||!st)return;e.preventDefault();
   const i=st.queue.findIndex(q=>q.k===b.dataset.k);upMove(st,i,i+(e.key==='ArrowUp'?-1:1));const nb=U.querySelector(`[data-k="${CSS.escape(b.dataset.k)}"]`);if(nb)nb.focus()})}
-$('upnext').onclick=e=>{if(Date.now()-upJust<400)return;const st=curSt(),x=e.target.closest('[data-unq]');
- if(x&&st){const k=x.dataset.unq,i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0],was=DB.skipped[k];
+let upK='';
+$('upnext').onclick=e=>{if(Date.now()-upJust<400)return;const st=curSt(),x=e.target.closest('[data-uqm]');
+ if(x&&st){const tr=st.queue.find(q=>q.k===x.dataset.uqm);if(!tr)return;upK=tr.k;
+  openSheet(tr.t,`<section class="rows"><button class="srow nav" data-o="upfirst"><b>Play next</b></button><button class="srow nav" data-o="upout"><b>Remove from Up next</b></button></section>`,x,'upmore');return}
+ const b=e.target.closest('[data-k]');if(!b||!st)return;const tr=st.queue.find(q=>q.k===b.dataset.k);if(tr){wantPlay=true;playTrack(st,tr)}};
+function upFirst(st,k){const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0];st.queue.unshift(tr);save();renderUpNext();toast(`${tr.t} plays next.`)}
+function upOut(st,k){
+ {if(!st)return;const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0],was=DB.skipped[k];
   /* taking a song out before it plays is a soft no, the same as half a skip, and it won't be lined up again today */
   DB.skipped[k]=(was||0)+.5;DB.lastPlay[k]=nowMs();fillQueue(st);renderUpNext();
   toast(`${tr.t} is out of Up next.`,()=>{if(was)DB.skipped[k]=was;else delete DB.skipped[k];delete DB.lastPlay[k];st.queue=st.queue.filter(q=>q.k!==k);st.queue.splice(i,0,tr);save();renderUpNext()});return}
- const b=e.target.closest('[data-k]');if(!b||!st)return;const tr=st.queue.find(q=>q.k===b.dataset.k);if(tr){wantPlay=true;playTrack(st,tr)}};
+}
 
 /* ---------- toast and sheets ---------- */
 let tt;
@@ -1955,7 +1963,7 @@ $('npCar').onclick=()=>$('carBtn').click();
 $('npOut').onclick=()=>$('outBtn').click();
 let lastV='';$('npClose').onclick=()=>{location.hash=lastV||'start'};
 
-$('lyr').onclick=()=>{const st=curSt();if(!st||!st.now||!LY.d)return;tabGo('Ly',true);setTimeout(lyrTick,80)};
+$('lyr').onclick=()=>{const st=curSt();if(!st||!st.now||!LY.d)return;lyOn(true)};
 
 
 /* ---------- 3.9: mode buttons on the player; Up next, Lyrics and About as tabs; the small player; car mode ---------- */
@@ -1981,7 +1989,7 @@ function tabGo(k,show){
  if(show)$('tabs').scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});
 }
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)tabGo(b.dataset.tab,true)};
-$('tabs').addEventListener('keydown',e=>{const L=['Up','Ly','Ab'],i=L.indexOf(tabOn),j=e.key==='ArrowRight'?(i+1)%3:e.key==='ArrowLeft'?(i+2)%3:e.key==='Home'?0:e.key==='End'?2:-1;if(j<0)return;e.preventDefault();tabGo(L[j]);$('tab'+L[j]).focus()});
+$('tabs').addEventListener('keydown',e=>{const L=['Up','Ab'],i=Math.max(0,L.indexOf(tabOn)),j=e.key==='ArrowRight'||e.key==='ArrowLeft'?1-i:e.key==='Home'?0:e.key==='End'?1:-1;if(j<0)return;e.preventDefault();tabGo(L[j]);$('tab'+L[j]).focus()});
 function renderLy(){
  const st=curSt(),tr=st&&st.now,p=$('pLy');if(!tr){p.innerHTML='';return}
  p.innerHTML=DB.lyr===false?'<p class="note" style="margin-top:0">Lyrics are turned off. Turn them on in Settings.</p>':LY.k===tr.k&&LY.d?lyrSheet():LY.k===tr.k&&LY.got?'<p class="note" style="margin-top:0">No lyrics were found for this song.</p>':loadRowP('Looking for the words…');
@@ -2020,7 +2028,7 @@ $('pAb').addEventListener('click',e=>{const a=e.target.closest('a[data-wiki]');i
 function renderMini(){
  const st=curSt(),tr=st&&st.now,on=!!tr&&curView!=='playing';
  $('mini').hidden=!on;$('app').classList.toggle('hasmini',on);$('carBtn').hidden=!tr;
- if(!$('car').hidden){if(!tr)carOff();else{$('carSt').textContent=st.name;$('carT').textContent=tr.t;$('carA').textContent=tr.a;$('carUp').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('carPrev').disabled=!pastOf(st).length}}
+ if(!$('car').hidden){if(!tr)carOff();else{$('carSt').textContent=st.name;$('carSt').setAttribute('aria-label',st.name+'. Next station');$('carSt').disabled=carList().length<2;$('carT').textContent=tr.t;$('carA').textContent=tr.a;$('carUp').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('carPrev').disabled=!pastOf(st).length}}
  if(!on)return;
 
  const art=tr.it&&tr.it.art||'';if($('miniArt').dataset.k!==tr.k+art){$('miniArt').dataset.k=tr.k+art;$('miniArt').innerHTML=thumbOf(tr)}
@@ -2046,6 +2054,9 @@ function carAwake(on){const n=N();if(n&&n.awake){n.awake({on}).catch(()=>{});ret
 function carOn(){const st=curSt();if(!st||!st.now)return;if(sheetOpen())closeSheet();carFrom=document.activeElement;$('car').hidden=false;document.body.style.overflow='hidden';ppState='';renderPlaying();renderMini();renderPreview();carAwake(true);$('carPP').focus({preventScroll:true});backState()}
 function carOff(){if($('car').hidden)return;$('car').hidden=true;document.body.style.overflow='';carAwake(false);if(carFrom&&carFrom.focus&&document.contains(carFrom))carFrom.focus({preventScroll:true});backState()}
 $('carBtn').onclick=carOn;$('carExit').onclick=carOff;
+/* car mode: the station name is a big button that steps to the next pinned station (or the next saved one) */
+const carList=()=>{const p=DB.pins.map(id=>DB.stations.find(x=>x.id===id)).filter(Boolean);return p.length>1?p:DB.stations.filter(x=>!isAuto(x)&&x.kind!=='playlist')};
+$('carSt').onclick=()=>{const L=carList(),i=L.findIndex(x=>x.id===DB.cur),x=L[(i+1)%L.length];if(x&&x.id!==DB.cur)openStation(x)};
 $('carPP').onclick=togglePlay;$('carNext').onclick=()=>$('next').click();$('carPrev').onclick=()=>$('prev').click();$('carUp').onclick=()=>{$('up').click();renderMini()};$('carDown').onclick=()=>$('down').click();
 $('car').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();carOff();return}if(e.key!=='Tab')return;const L=[...$('car').querySelectorAll('button:not([disabled])')],i=L.indexOf(document.activeElement);e.preventDefault();L[(i+(e.shiftKey?L.length-1:1))%L.length].focus()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('car').hidden)carAwake(true)});
@@ -2294,6 +2305,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='update'){updateTap();return}
  if(act==='lbtok'){lbConnect();return}
  if(act==='setp'){setPg=o.dataset.pg||'';$('sheetTitle').textContent=SETP[setPg]||'Settings';$('sheetBody').innerHTML=aboutSheet();$('sheet').scrollTop=0;const f=$('sheetBody').querySelector(setPg?'.sback':'.srow.nav');if(f)f.focus({preventScroll:true});return}
+ if(act==='upfirst'||act==='upout'){closeSheet();(act==='upfirst'?upFirst:upOut)(st,upK);return}
  if(act==='stp'){stPg=o.dataset.pg||'';$('sheetBody').innerHTML=stationSheet();$('sheet').scrollTop=0;const f=$('sheetBody').querySelector('.sback,button');if(f)f.focus({preventScroll:true});return}
  if(act==='lbopen'){openUrl('https://listenbrainz.org/settings/');return}
  if(act==='lbpaste'){const put=t=>{if(t&&$('lbTok')){$('lbTok').value=String(t).trim();lbConnect()}else{toast('Nothing to paste. Hold the box and choose Paste.');if($('lbTok'))$('lbTok').focus()}};try{navigator.clipboard.readText().then(put,()=>put(''))}catch(e){put('')}return}
@@ -3429,6 +3441,9 @@ addEventListener('hashchange',route);
 /* start-up: the last station comes back paused, ready to play */
 (function boot(){
  const st=curSt();try{skipFade()}catch(e){}
+ /* the web version asks the browser to keep its data; in Safari (not on the Home Screen) it says once how to keep it */
+ if(!N()){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+  if(IOS&&!navigator.standalone&&!DB.a2hs&&DB.stations.length){DB.a2hs=1;save();setTimeout(()=>toast('Add Cyren to your Home Screen so your stations are kept.'),1500)}}
  if(st&&st.now){st.queue=st.queue||[];if(st.kind!=='playlist')st.seeds.forEach((s,i)=>loadSeed(st,s,seedTag(st,i)))}
  else if(st&&!st.now)DB.cur=null;
  renderApp();

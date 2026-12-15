@@ -70,6 +70,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => !document.getElementById('sheet').hidden && document.getElementById('sheet').classList.contains('show')), 'the second sheet is on screen');
     await ctx.close();
   };
+  tests['a full phone: saving frees room first, and says so once if it still cannot'] = async () => {
+    const { ctx, page } = await open();
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    /* room for the stations but not while the caches are there */
+    const r1 = await S(page, () => { const real = Storage.prototype.setItem; window.__full = k => /^cyphonic\.c\./.test(k) || Object.keys(localStorage).some(x => /^cyphonic\.c\./.test(x)); Storage.prototype.setItem = function (k, v) { if (window.__full(k)) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); };
+      window.__cy.CACHE.flush(); localStorage.removeItem('cyphonic.v1'); window.__cy.saveNow(); return { saved: Object.keys(localStorage).filter(k => !/^cyphonic\.(c|pool)\./.test(k)).some(k => /Dreams/.test(localStorage.getItem(k))), told: /space for Cyren is full/.test(document.getElementById('toastMsg').textContent) }; });
+    ok(r1.saved && !r1.told, 'with the caches dropped the stations are saved, and nothing is said: ' + JSON.stringify(r1));
+    const r2 = await S(page, () => { window.__full = () => true; window.__cy.saveNow(); window.__cy.saveNow(); return document.getElementById('toastMsg').textContent; });
+    ok(/space for Cyren is full/.test(r2), 'when nothing fits, Cyren says so: ' + r2);
+    await ctx.close();
+  };
+  tests['car mode: the station name steps to the next station'] = async () => {
+    const { ctx, page } = await open();
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
+    await startSong(page, 'holocene', 'Holocene'); await waitQueue(page, 4);
+    await S(page, () => carOn()); await page.waitForSelector('#car:not([hidden])');
+    const a = await text(page, '#carSt'), bb = await page.locator('#carSt').boundingBox();
+    ok(bb.height >= 56 && !(await page.locator('#carSt').isDisabled()), 'the station name is a big button: ' + a);
+    await page.click('#carSt'); await page.waitForFunction(a => document.getElementById('carSt').textContent !== a, a, { timeout: 8000 });
+    ok(await page.locator('#car').isVisible() && (await text(page, '#carSt')) !== a, 'a tap moves to the other station and stays in car mode: ' + await text(page, '#carSt'));
+    await ctx.close();
+  };
   tests['tour: every sheet'] = async () => {
     if (!SHOTS || !/tour/.test(ONLY)) return;
     const { ctx, page } = await open();
@@ -561,8 +583,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     /* take a song out of Up next */
     const q0 = await queue(page);
-    const xb = await S(page, () => { const r = document.querySelector('#upnext [data-unq]').getBoundingClientRect(); return { width: r.width, height: r.height }; }); ok(xb.width >= 44 && xb.height >= 44, 'the cross in Up next is big enough to tap');
-    await page.locator('#upnext [data-unq]').first().click();
+    const xb = await S(page, () => { const r = document.querySelector('#upnext [data-uqm]').getBoundingClientRect(); return { width: r.width, height: r.height }; }); ok(xb.width >= 44 && xb.height >= 44, 'the More button in Up next is big enough to tap');
+    /* Play next, without press-and-hold */
+    await page.locator('#upnext [data-uqm]').nth(2).click(); await page.locator('#sheetBody [data-o=upfirst]').click(); await sleep(400);
+    eq((await queue(page))[0].t, q0[2].t, 'Play next moves a song to the top of Up next');
+    for (let i = 0; i < 2; i++) { await page.locator('#upnext [data-uqm]').nth(2).click(); await page.locator('#sheetBody [data-o=upfirst]').click(); await sleep(400); }
+    eq((await queue(page)).slice(0, 3).map(x => x.t).join('|'), q0.slice(0, 3).map(x => x.t).join('|'), 'and twice more puts the first three back as they were');
+    ok(!(await page.locator('#upnote').count()), 'no paragraph of instructions under Up next');
+    await page.locator('#upnext [data-uqm]').first().click(); await page.locator('#sheetBody [data-o=upout]').click(); await sleep(400);
     ok(new RegExp(q0[0].t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' is out of Up next').test(await toastText(page)), 'a message confirms the song was taken out');
     const q1 = await queue(page);
     ok(q1.every(x => x.k !== q0[0].k) && q1.length === 6 && q1[0].k === q0[1].k, 'it is gone, the next song moved up and the list refilled');
@@ -1675,9 +1703,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/About the song/.test(ab) && /Fleetwood Mac/.test(ab) && /Wikipedia/.test(ab), 'and tells its story, with where it came from');
     ok(await page.locator('#pUp').isHidden() && await page.getAttribute('#tabAb', 'aria-selected') === 'true', 'one tab shows at a time');
     await shot(page, 'v39-about');
-    await page.click('#tabLy'); await page.waitForFunction(() => /No lyrics/.test(document.getElementById('pLy').innerText), null, { timeout: 6000 });
+    ok(await page.locator('#tabLy').isHidden() && /This song/.test(await text(page, '#tabAb')), 'two tabs: Up next and This song');
+    await page.click('#lyBtn'); await page.waitForFunction(() => /No lyrics/.test(document.getElementById('lyv').innerText), null, { timeout: 6000 }); await page.click('#lyv');
     ok(true, 'Lyrics says so when there are none');
-    await page.focus('#tabLy'); await page.keyboard.press('ArrowLeft');
+    await page.focus('#tabAb'); await page.keyboard.press('ArrowLeft');
     ok(await page.getAttribute('#tabUp', 'aria-selected') === 'true' && await page.locator('#upnext').isVisible(), 'the arrow keys move between tabs');
     await S(page, () => { window.__cy.au.currentTime = 2; window.cyMedia('ff'); });
     ok(await S(page, () => window.__cy.au.currentTime > 15), 'a car or headset can step 15 seconds forward');
