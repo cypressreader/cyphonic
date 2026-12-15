@@ -1,8 +1,8 @@
 # Handoff
 
 ## Active state (14 Dec 2026, 4:06 PM Pacific)
-- **Live:** version 3.5, build 133 — https://github.com/cypressreader/cyphonic/releases/download/v133/cyphonic.apk
-  (14 Dec, 4:38 PM Pacific). `main` = `claude/next`. Full test suite: 569 passed, 0 failed.
+- **Live:** version 3.6, build 134 — https://github.com/cypressreader/cyphonic/releases/download/v134/cyphonic.apk
+  (14 Dec, 5:12 PM Pacific). `main` = `claude/next`. Full test suite: 581 passed, 0 failed. 3.5 (build 133) before it.
 - **3.5 added:** all 29 expert-review items (list under "In 3.5" below). First 3.5 build (132) failed the energy dial
   test; fixed (`itGot`) and rebuilt as 133.
 - **3.4 added:** Library (pins up to 8, groups, sort/filter/search, rename, press-and-hold or ⋯ menu, "Playing from"
