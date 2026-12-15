@@ -1,0 +1,82 @@
+[
+ {
+  "title": "One word for a thumbs up",
+  "area": "Whole app, notification, widget",
+  "problem": "The same action has seven names: the player buttons are read out as 'More like this' and 'Not for me', the notification and widget say 'Thumbs up' and 'Thumbs down', and the text says 'thumbs up' (22 places), 'thumbs-up songs' (8), 'thumbed up', 'Thumb up a song', 'Liked songs', 'songs you love' and 'Songs you added'. The Library row under the heading 'Liked songs' is called 'All your thumbs-up songs'.",
+  "idea": "Use 'Like' for the action and 'Liked songs' for the list everywhere (the why-line you approved already says 'You liked this'). Exact swaps: buttons, notification and widget 'Like' / 'Dislike' / 'Remove like'; 'All your thumbs-up songs' becomes 'Liked songs' with 'N songs'; 'Save my thumbs-up songs (3)' becomes 'Save liked songs (3)'; 'Thumbs-down songs / Songs you turned away' becomes 'Disliked songs' with no second line; 'Thumbs up removed.' becomes 'Like removed.'; 'Thumb up a song to warm its artist.' becomes 'Like a song to hear more of its artist.'; 'Give a thumbs up to songs by 2 artists and mood stations open.' becomes 'Like songs by 2 artists to open moods.'; 'Start from songs you love' card, its 'Add songs I liked' button, the 'Songs you love' sheet and 'Teach Cyren (3 songs)' become 'Songs you already like', 'Add songs', 'Add songs you like' and 'Save 3 songs'.",
+  "why": "One word learned once; a new person never wonders whether 'liked', 'loved' and 'thumbs up' are three different lists.",
+  "effort": "M",
+  "impact": "H",
+  "evidence": "www/index.html:484-488 (More like this / Not for me), 2810 (All your thumbs-up songs under Liked songs), 2136-2137, 2874, 1624, 2156, 2939, 452-455, 2518; native/PlayService.java:224-268; native/CyWidget.java:76; native/layout/cy_widget.xml:60,87"
+ },
+ {
+  "title": "First visit: one job, one sentence",
+  "area": "Home and Library with no stations yet",
+  "problem": "A brand-new person sees a 24-word paragraph, then a search box, and the only bright green button on the screen is 'Add songs I liked' (a side task), so the eye goes to the wrong thing. In Library the first-day screen has a 27-word paragraph under Mood stations, a 'Play My Cyren' button that only answers 'Start a station first...', and four empty lines ('Stations you start are kept here.', 'Songs you play show here.') with nothing to tap.",
+  "idea": "Home: keep the heading 'Start a station', cut the paragraph to 'Type a song or artist. Cyren plays music like it.', drop the separate 'Song or artist' label from view (keep it for screen readers) and make the hint text 'Song or artist'; make 'Add songs' a plain gray button until the first station exists. Library when empty: hide 'Play My Cyren', the mood row, Playlists, Your listening and Recently played, and show one line 'No stations yet' with a green button 'Start a station'. Mood line when locked: 'Like songs by 2 artists to open these.' Nothing-playing screen: 'Nothing playing' and the same button, no sentence.",
+  "why": "The first screen says what to do in nine words and the only green button on any empty screen is the thing to do next.",
+  "effort": "M",
+  "impact": "H",
+  "evidence": "www/index.html:432-433, 436-438, 454-455, 503-505, 517, 2799, 2808, 2815, 2645; pictures /tmp/claude-0/s/441600044224/scratchpad/review/copy/first-390.png and /tmp/claude-0/s/441600044224/scratchpad/review/copy/first-lib-390.png"
+ },
+ {
+  "title": "Take the workshop words out",
+  "area": "Settings, This station, Up next, About tab",
+  "problem": "Words from the workings still reach the screen: a Settings card headed just 'ListenBrainz' asking for a 'token' before saying what ListenBrainz is; 'Around 130 BPM' and '85% sound match'; 'Thumb up a song to warm its artist', 'A thumbs down cools that artist' and the 'Cooled' tag in Up next; 'Resting' for hidden songs; 'Not measured yet'; and a 45-word 'How it works' paragraph naming five services.",
+  "idea": "Settings card: heading 'Better suggestions (optional)', switch 'Share my plays with ListenBrainz', small line 'A free music site. Its picks get better as it learns your plays.', box label 'ListenBrainz key', help 'Copy it from listenbrainz.org, Settings.' and toasts 'Paste your key first.' / 'That key didn't work. Copy it again from listenbrainz.org.' About tab: '130 beats a minute' and 'Fits this station: 85%'; when nothing is known hide 'How it sounds' instead of 'Not measured yet'. Station: 'Your sound: Mid-tempo, medium energy'; 'Resting' becomes 'Hidden for a month'; 'Cooled' becomes 'Playing less' (the same words as Your taste). 'How it works' becomes 'Free. No account. Everything stays on this phone.' with the five credits as one small line at the very bottom: 'Music data: ListenBrainz, AcousticBrainz, Apple, YouTube, LRCLIB'.",
+  "why": "Nobody has to know what a token, BPM or 'warmed' is to use a radio.",
+  "effort": "S",
+  "impact": "H",
+  "evidence": "www/index.html:2839-2841, 2078-2082, 1466, 1982, 2143, 2156-2161, 1488, 2812, 2842; pictures tour-settings.png, tour-station.png"
+ },
+ {
+  "title": "Shorten the pop-up messages",
+  "area": "Pop-up messages and the Up next note",
+  "problem": "Many pop-ups are two full sentences that vanish before they can be read, and several explain how Cyren thinks rather than what happened. The note under Up next is 30 words on every visit.",
+  "idea": "Exact swaps. 'Got it. More from X and songs like this one.' becomes 'More like this coming.' / 'Skips count as a soft no. Cyren leans away a little and bans nothing.' becomes nothing at all (a skip needs no message). / 'No connection. Cyren is holding your song and will carry on when you're back online.' becomes 'Offline. Music resumes when you're back.' / 'New station. Want to tune it? Hear four songs and say which fit.' becomes 'New station.' with the button 'Tune it'. / 'Liked songs is now a playlist with 12 songs. It adds every new thumbs up by itself.' becomes 'Liked songs is now a playlist.' / 'Cyren now knows 3 songs you love. New stations will start from them.' becomes '3 songs added.' / 'Link copied. When your friend opens it, Cyren makes a station from both of your tastes.' becomes 'Link copied.' / 'X won't play on any station. Your taste, in settings, can undo this.' becomes 'X blocked.' with Undo. / 'Every song plays at about the same volume, starting now.' and the other switch confirmations: remove, the switch already shows it. / Up next note becomes 'Tap to play. Hold to move. Swipe to remove.' and the no-repeat rule stays only in This station.",
+  "why": "A pop-up that fits on one line gets read; the Undo button stays the star.",
+  "effort": "S",
+  "impact": "H",
+  "evidence": "www/index.html:1629, 1620, 1215-1217, 1569, 2362, 2544, 3142, 1667, 2309-2311, 1491; picture tour-options.png (a four-line pop-up covering three menu rows)"
+ },
+ {
+  "title": "Fix '1 stations' and other counts",
+  "area": "Backup, Tune, weekly tile",
+  "problem": "Restoring a backup with one station says 'Backup from Dec 9: 1 stations, 1 thumbs-up songs. It replaces what is on this phone.' The Tune result reads 'Tuned. 1 to play more like, 2 kept off this station.', which is not a sentence, and the weekly tile would say '1 songs'.",
+  "idea": "Backup: 'Backup from Dec 9: 1 station, 1 liked song. Replace what's on this phone?' with the button 'Restore'. Tune: 'Tuned: 1 song fits, 2 don't.' Weekly tile: use '1 song' / 'N songs' like every other row. 'You can pin 8. Unpin one first.' becomes 'Only 8 can be pinned. Unpin one first.'",
+  "why": "Small grammar slips are the first thing that makes an app feel unfinished.",
+  "effort": "S",
+  "impact": "M",
+  "evidence": "www/index.html:3253, 3233, 2931, 2759"
+ },
+ {
+  "title": "One name per screen and per dial",
+  "area": "Station settings, Your taste, Settings",
+  "problem": "The same screen is called 'Station settings', 'This station', 'Settings for Dreams radio' and, in the Library menu, 'Tune this station' (which inside means the four-song test, a different thing). The taste screen is 'Your taste', 'What Cyren has learned', 'See and change your taste' and 'Open Your taste'. 'Balanced' is the middle of three different dials, so the pop-up 'Balanced: ...' does not say which; the first dial is 'Familiar or adventurous' on its card, 'mode' in menus, and its steps have two sets of names (Familiar / Balanced / Discovery chips, and Songs you know / Mostly familiar / Adventurous / Surprise me). The gear is read out as 'About and updates' but opens 'Settings'; the reset card is headed 'Start over' with the button 'Clear everything'.",
+  "idea": "Use 'Station settings' in all four places and keep 'Tune it' only for the four-song test (Library menu row: 'Station settings', no second line). Use 'Your taste' as the heading on the station card too, with the button 'Edit your taste'. Name the three dials 'New music', 'Energy' and 'Range' with distinct middles: 'Some new' / 'Medium' / 'Nearby', and use the same step names on the chips and the slider (Familiar, Mostly familiar, Some new, Adventurous, Surprise me). Gear label 'Settings'. Reset card heading and button both 'Erase everything'.",
+  "why": "When a thing has one name, the menu, the heading and the pop-up all point to the same place.",
+  "effort": "M",
+  "impact": "M",
+  "evidence": "www/index.html:2182, 2787, 2722 and 2767 (menu row 'Tune this station' opens settings), 2147-2148, 2154, 2163, 2857, 581, 693, 891, 1935, 425, 2860; pictures tour-station.png, tour-switch.png"
+ },
+ {
+  "title": "Errors that say what to do next",
+  "area": "Backup, alarm, updates, forms",
+  "problem": "Several messages stop at the bad news: 'That file couldn't be read.', 'That isn't a Cyren backup file.', 'The alarm couldn't be set on this phone.', 'Couldn't read this app's version.', 'Updates are checked inside the Android app.' Others scold for an empty box: 'It needs a name.', 'A playlist needs a name.', 'Choose a time first.' And erasing everything is confirmed by a pop-up, 'Tap Clear everything once more to confirm', that can fade before it is read.",
+  "idea": "Swaps: 'Couldn't open that file. Pick the one named cyren-backup.' (use the real file name) / 'That's not a Cyren backup. Pick the file Cyren saved.' / 'Couldn't set the alarm. Allow alarms for Cyren in Android settings.' / 'Couldn't check for updates. Try again.' / on the web version hide the 'Check for updates' button rather than explain. For empty boxes, keep the Add, Rename and 'Set the alarm' buttons gray until something is typed, so no message is needed. For erasing, change the button itself to 'Tap again to erase everything' for five seconds.",
+  "why": "Every dead end becomes one tap to fix, and nobody is told off for an empty box.",
+  "effort": "S",
+  "impact": "M",
+  "evidence": "www/index.html:3249, 3251, 1826, 3268, 3267, 2761, 2232, 2225, 1824, 3262"
+ },
+ {
+  "title": "Tidy labels, capitals and buttons",
+  "area": "Home, Library, Settings, sheets",
+  "problem": "Small mismatches add up: 'in Settings' and 'in settings' both appear, as do 'Library' and 'your library'; 'Open Your taste' has a stray capital; the brand line 'SOUND & DISCOVERY' and 'ALL YOUR STATIONS' are the only all-capitals text; the moods run Wind down to Workout on Home and Workout to Wind down in Library; Home tiles say 'Top songs right now' ten times in a row; some buttons are not actions ('Everywhere', 'Fits', 'Done', 'Lately'); many lines point at a '⋯' symbol; and several cards carry a sentence the heading already says ('Calmer or livelier.', 'Songs from one period.', 'They never play.', 'Shows the line being sung.', 'Fade between songs.').",
+  "idea": "Always 'Settings' and 'Library' with a capital. Remove 'SOUND & DISCOVERY' and the 'All your stations' eyebrow; My Cyren keeps one line, 'All your stations, one mix'. Same mood order in both places (Wind down, Focus, Drive, Workout). Around the world: rename the shelf 'Top songs around the world' and drop the line under each country. Buttons: 'Block everywhere', 'Keep' / 'Drop' (with 'Hear it'), 'Save' for the Tune sheet, 'Recent' for 'Lately'. Replace '⋯' in text with 'the More button'. Delete the five echo lines listed above, and shorten 'One line of lyrics under the song' to 'Show the current lyric', 'Same volume for every song' to 'Even volume', 'Where \"Open in...\" and saved playlists go.' to nothing (the label 'My music app' is enough).",
+  "why": "Fewer words on every card, and nothing that looks like two people wrote it.",
+  "effort": "S",
+  "impact": "M",
+  "evidence": "www/index.html:1960 (settings lowercase) vs 2078, 2505 and 3153 (your library), 2857, 422, 438, 2026 vs 2903, 3182, 2872, 3208-3211, 2789, 2788 and 2226 and 2688 (⋯), 2149-2150, 2872, 2845-2848, 2851; pictures main-start-390-full.png, tour-settings.png"
+ }
+]

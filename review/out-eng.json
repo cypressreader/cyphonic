@@ -1,0 +1,72 @@
+[
+ {
+  "title": "Storage can fill up and saving fails silently",
+  "area": "Saving your thumbs, stations and history",
+  "problem": "Everything is kept in one small browser store with a limit of about 5 MB, and nothing measures how full it is. Each station keeps its own pool of up to 180 songs forever (about 70 KB each, never cleared while the station exists, even when a week old and no longer used), each station also saves 28 recent songs in full, and the answer caches alone can pass 2 MB. With 50 stations that is past the limit. When a save does not fit, the app throws away every cache, tries once more, and if that fails too it says nothing: thumbs and new stations from that point are gone the next time the app restarts.",
+  "idea": "When a save does not fit, first delete the pools of stations not played lately (and always delete pools older than a week), then retry; if it still fails, show one line: 'Your phone's space for Cyren is full. Save a backup.' Also store only the song name and artist for a station's past songs, not the full details. Add one test that fills the store and checks nothing is lost quietly.",
+  "why": "A heavy user never loses months of thumbs without being told.",
+  "effort": "M",
+  "impact": "H",
+  "evidence": "www/index.html:608-617 (saveNow: second failed write is swallowed), :620-629 (caches capped by count, not size; 'top' 50 artists x up to 50 songs is about 1.1 MB), :813-815 (pools saved, stale ones never removed), :1132 (20 past songs per station kept in full); no storage-full test in tests/run.js"
+ },
+ {
+  "title": "Back up automatically, not only by hand",
+  "area": "Settings, Back up",
+  "problem": "The only backup is a button David has to remember to press. If the saved data ever fails to read at start-up (a half-written save, a browser glitch), the app quietly starts blank and the next save writes over the old data, with no copy kept. The backup file also carries the ListenBrainz password token in plain text.",
+  "idea": "In the Android app, write a backup file by itself once a week to the phone's own app folder (keep the last three) and offer 'Restore last week's' in Settings. If the saved data cannot be read at start-up, set the unreadable copy aside under another name instead of overwriting it. Leave the ListenBrainz token out of backup files.",
+  "why": "A bad day costs a week at most, instead of every thumb and station since the app was installed.",
+  "effort": "M",
+  "impact": "H",
+  "evidence": "www/index.html:603 (a failed read falls through to an empty start), :3239-3246 (backupNow is manual and includes all of DB, token included), :2856-2857 (the only entry point)"
+ },
+ {
+  "title": "Tell David when full songs stop working",
+  "area": "Full songs from YouTube",
+  "problem": "Full songs rely on an unofficial YouTube search that the app calls while describing itself as a YouTube web page from December 2024, and on a player kept invisible on screen. YouTube can refuse either at any time. When it does, every song quietly becomes a 30-second preview and nothing in the app says why; failed searches are also retried on every single song.",
+  "idea": "Keep a count of the last 20 songs: how many played in full. If it drops to almost none while online, show one line in Settings ('Full songs aren't coming through. Check for an update.') and pause the YouTube lookups for an hour instead of asking on every song. Make the December 2024 stamp something the build sets to the current month.",
+  "why": "The app's main promise breaking becomes a known, fixable event rather than a mystery.",
+  "effort": "M",
+  "impact": "H",
+  "evidence": "www/index.html:1205-1206 (clientVersion '2.20241201.00.00'), :1149 (errors swallowed, preview plays), :52 (.ytbox opacity 0), :1122 (giveUp); worker/cyren-worker.js:25 (same stamp)"
+ },
+ {
+  "title": "Check the real services every morning",
+  "area": "Tests and build",
+  "problem": "The real ListenBrainz and AcousticBrainz are asked only when a build happens, and only as a warning; Apple's song search and YouTube are never tried for real. The station engine also depends on two experimental ListenBrainz addresses with long recipe names typed into the app; if ListenBrainz renames them, stations stop finding similar songs. David would find out by the app going quiet.",
+  "idea": "Add a small daily job on GitHub that asks each real service one question the app asks (similar songs for one known song, one Apple search, one YouTube search run through the app's own picker, one lyric) and emails on failure.",
+  "why": "A change at a free service is known the same morning, before a drive, not during one.",
+  "effort": "S",
+  "impact": "M",
+  "evidence": ".github/workflows/build-apk.yml:52-54 (live check only on build, warning only, no schedule); tests/run.js:3 ('Apple stays a stand-in'), tests/mock.js:172 (YouTube blocked in tests); www/index.html:578-579 (ALG_R, ALG_A), :762, :768"
+ },
+ {
+  "title": "Close the web version's open YouTube relay",
+  "area": "Web version (cypressreader.com/Cyren)",
+  "problem": "The small relay that searches YouTube for the web version answers anyone on the internet, as often as they like. It runs on the free plan, whose daily allowance is shared with the CyPress site on the same account, so someone hammering it could take both the web Cyren and CyPress's own service down for the day, or get the relay's address blocked by YouTube.",
+  "idea": "Have the relay answer only requests that come from the Cyren page itself (check the Origin header is cypressreader.com) and add Cloudflare's free rate-limit rule for /Cyren/api/yt (for example 30 a minute per visitor).",
+  "why": "A stranger cannot use up the free allowance or get the relay banned.",
+  "effort": "S",
+  "impact": "M",
+  "evidence": "worker/cyren-worker.js:14-29 (no origin check, no limit), :50; README.md:37"
+ },
+ {
+  "title": "Web version goes live before tests pass",
+  "area": "Web version (iPhone)",
+  "problem": "The Android app is only built after every test passes, but the web version is served straight from the newest code within two minutes of a push. A build that fails its tests (it has happened: 3.5 and 4.5) is already running on the iPhone.",
+  "idea": "Have the build, after the tests pass, move a 'web' marker to that version, and point the worker at the marker instead of at the newest code.",
+  "why": "The iPhone only ever gets versions that passed the same tests as the Android app.",
+  "effort": "S",
+  "impact": "M",
+  "evidence": "worker/cyren-worker.js:11 (RAW points at main), :38 (two-minute cache); .github/workflows/build-apk.yml:31,66 (tests gate only the APK); HANDOFF.md ('First 3.5 build (132) failed', 'The 4.5 build first failed')"
+ },
+ {
+  "title": "iPhone can erase everything after a week away",
+  "area": "Web version (iPhone)",
+  "problem": "Safari deletes a website's saved data after seven days without a visit unless the site was added to the Home Screen. Cyren never asks the browser to keep its data, and never mentions this, so a week off on the iPhone can mean all stations and thumbs are gone.",
+  "idea": "On the web version, ask the browser to keep the data (one built-in call at start-up) and, when Cyren is opened in Safari rather than from the Home Screen, show a single line once: 'Add Cyren to your Home Screen so your stations are kept.'",
+  "why": "The iPhone version stops being the one place data can vanish with no mistake by anyone.",
+  "effort": "S",
+  "impact": "M",
+  "evidence": "www/index.html:601-603 (localStorage only; no navigator.storage.persist anywhere in the file); https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/ (7-day cap on script-writable storage)"
+ }
+]

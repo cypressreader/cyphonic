@@ -1,0 +1,102 @@
+[
+  {
+    "title": "My Cyren that knows what time it is",
+    "area": "Home: My Cyren card and mood chips",
+    "problem": "My Cyren always opens on \"Anything\", so 7 AM on a Monday and 11 PM on a Saturday get the same mix unless David taps a chip. The app never looks at the clock, though it already remembers what he played and when.",
+    "idea": "Let the first chip pick itself from his own history: the stations and energy he usually plays at this hour and day (calm weekday mornings, upbeat Friday evenings). Show it as one short word on the chip, such as \"Morning\" or \"Late night\", and keep \"Anything\" one tap away.",
+    "why": "One Play button that is right for the moment is the single most-used feature on the big services, and here it needs no new data source at all.",
+    "effort": "S",
+    "impact": "H",
+    "evidence": "www/index.html:442 (My Cyren card), :2644 shuffleStations; the file never reads the hour (0 matches for getHours). Reference: https://newsroom.spotify.com/2023-09-12/ever-changing-playlist-daylist-music-for-all-day/"
+  },
+  {
+    "title": "Play the whole album",
+    "area": "Player: About tab and the ... menu",
+    "problem": "When a station plays a song David loves, the About tab names the album and year but there is no way to hear the rest of it. He has to leave for another app.",
+    "idea": "Add \"Play the album\" on the About tab and in the ... menu. It plays the album in order, start to finish with no fades (the app already skips fades inside one album), then drops back into the station he came from.",
+    "why": "Radio finds the song, the album is the reward, and Apple's free song search already hands over the full track list in one request.",
+    "effort": "S",
+    "impact": "H",
+    "evidence": "www/index.html:1978 renderAb shows album and year only; no album play exists (0 matches). Checked today, no key: https://itunes.apple.com/lookup?id=1440838039&entity=song returns every track of the album in order."
+  },
+  {
+    "title": "Three quick skips: the station changes course",
+    "area": "Player: Next button",
+    "problem": "Each skip is counted on its own. When David skips three songs in a row within seconds, the station is clearly off for his mood, but it keeps serving from the same plan and he has to open settings to fix it.",
+    "idea": "After three fast skips in a row, quietly rebuild Up next: pull back toward the station's starting artist and songs he has liked there, for the next handful of songs only. Show one small line, \"Back to basics\", with Undo. No sheet, no question.",
+    "why": "The station repairs itself at the exact moment he is annoyed, instead of asking him to go and tune it.",
+    "effort": "S",
+    "impact": "H",
+    "evidence": "www/index.html:1613-1616 (skipWeight scores one skip at a time; nothing tracks skips in a row)"
+  },
+  {
+    "title": "Tap a producer or songwriter for a station",
+    "area": "Player: About tab",
+    "problem": "The About tab already lists who wrote and produced the song, but the names are dead text. A listener who notices the same producer behind three favorites cannot follow that thread.",
+    "idea": "Make each name a tap target that starts a station of songs that person wrote or produced, across every artist they worked with. The line under the artist says \"Produced by Rick Rubin\".",
+    "why": "It is a kind of discovery none of the big services offer as radio, and it comes from data the app already fetches for this screen.",
+    "effort": "M",
+    "impact": "H",
+    "evidence": "www/index.html:1974-1977 (credits fetched from MusicBrainz, shown as plain names). Checked today, no key: musicbrainz.org/ws/2/artist/<id>?inc=recording-rels returned 1,140 songs produced by Rick Rubin. Caution: MusicBrainz answered \"busy\" on about half my requests today, so save results on the phone and hide the tap when it fails."
+  },
+  {
+    "title": "Type a kind of music, not only artists",
+    "area": "Home: search box",
+    "problem": "The search box says \"Song or artist\". Typing \"shoegaze\", \"bossa nova\" or \"lo-fi\" finds a song with that word in its name instead of a station of that kind of music.",
+    "idea": "When the typed words match a known kind of music, offer it as the first result (\"Shoegaze radio\") and build the station from ListenBrainz's free list of songs carrying that tag. Mix in his own taste using the existing \"How far it roams\" setting.",
+    "why": "It opens thousands of small genres with zero new screens: the box he already uses simply understands more.",
+    "effort": "M",
+    "impact": "H",
+    "evidence": "www/index.html:438 (search box); only 20-odd Apple chart genres are used today (:3074 genreTop). Checked today, no key: https://api.listenbrainz.org/1/lb-radio/tags?tag=shoegaze&operator=or&pop_begin=0&pop_end=100&count=5 returns songs. Do NOT build on the newer /1/explore/lb-radio \"prompt\" address: today it answers 401 and demands an account token."
+  },
+  {
+    "title": "Around the world gets a time machine",
+    "area": "Home: Around the world shelf",
+    "problem": "Around the world only plays what is on the charts in each country this week, which is mostly the same global pop. The fun part, Brazil in the 1970s or Japan in the 1980s, is missing.",
+    "idea": "After tapping a country, show the same decade steps the Era setting already uses (60s to now). Picking one starts a station of artists from that country who began in that decade.",
+    "why": "It is the most playful discovery idea on the web (radiooooo's whole product) and it reuses a shelf and a control Cyren already has.",
+    "effort": "M",
+    "impact": "M",
+    "evidence": "www/index.html:3105 chartOf (today's charts only); screenshot light/main-start-390-full.png. Reference: https://radiooooo.com . Checked today, no key: a MusicBrainz search for artists from Brazil who started 1960-1979 returned 40 for one style alone; a typed city works the same way (Seattle returned Pearl Jam, Soundgarden, Alice in Chains, Mudhoney)."
+  },
+  {
+    "title": "Other versions of this song",
+    "area": "Player: ... menu",
+    "problem": "Cyren works hard to play the original and skip covers and live takes. That is right for radio, but it means a listener never gets to hear the great covers of a song he loves.",
+    "idea": "Add \"Other versions\" to the ... menu: a short station of the same song by different artists, best known first, then back to the station. Hide the option when a song has none.",
+    "why": "A cover of a song he already loves is the easiest possible way to meet a new artist.",
+    "effort": "M",
+    "impact": "M",
+    "evidence": "whats-new.txt 2.3 (\"skips covers, live versions and remixes\"); www/index.html:1974 already asks MusicBrainz for the song's underlying work. Checked today, no key: musicbrainz.org/ws/2/recording?work=<id> lists 522 recordings of Leonard Cohen's \"Hallelujah\" by Brandi Carlile, Beirut, Bob Dylan and more."
+  },
+  {
+    "title": "From this artist to that one",
+    "area": "Home: Explore shelf, beside Rabbit hole",
+    "problem": "Rabbit hole wanders with no destination, so it can drift somewhere David does not care about. There is no way to say \"take me from here to there\".",
+    "idea": "Add a tile that asks for two artists and plays a short trip between them, one stepping-stone artist every two songs, using the same trail of stops Rabbit hole already draws under the song.",
+    "why": "A trip with an ending is a small story he will want to finish, and it reuses the Rabbit hole trail and the similar-artist lists the app already loads.",
+    "effort": "M",
+    "impact": "M",
+    "evidence": "www/index.html:3030-3043 (rabbitStart, rabbitStep, rabbitGo). Reference: Plexamp's Sonic Adventure, https://support.plex.tv/articles/sonic-analysis-music/ . Checked today, no key: labs.api.listenbrainz.org/similar-artists returns up to 100 neighbors per artist, enough to find a path in a few hops."
+  },
+  {
+    "title": "Forgotten favorites tile",
+    "area": "Home: Made for you",
+    "problem": "A heavy user with hundreds of thumbs up has songs he loved a year ago and has not heard since. Today one may resurface now and then, and only on the station where it was liked.",
+    "idea": "Add one Made for you tile, \"Forgotten favorites\": songs he liked or played a lot that have not played in three months or more, across every station. Hide it until there are at least 15.",
+    "why": "For someone months in, rediscovering his own past favorites lands better than anything new, and it needs no outside data at all.",
+    "effort": "S",
+    "impact": "M",
+    "evidence": "www/index.html:979-981 (rediscover: only songs liked on that same station, older than 30 days, one at a time)"
+  },
+  {
+    "title": "Album birthdays from your artists",
+    "area": "Home: Made for you",
+    "problem": "Home has nothing tied to today's date, so there is little reason to open it on a day when the weekly playlist has not changed.",
+    "idea": "When an album by one of his top artists turns 10, 20, 25, 30, 40 or 50 this week, show one tile: the cover with \"30 years\" on it. Tapping plays the album (see \"Play the whole album\"). No tile on weeks with no birthday.",
+    "why": "A cover he recognizes with a round number on it is a tap nobody resists, and it shows up rarely enough to stay special.",
+    "effort": "S",
+    "impact": "M",
+    "evidence": "Checked today, no key: https://itunes.apple.com/lookup?id=290242959&entity=album returns every album by an artist with its release date. Depends on the album idea above."
+  }
+]

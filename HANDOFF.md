@@ -21,6 +21,16 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
+## Waiting on David: the big review (15 Dec)
+- Eight reviewers (settings, taste lists, discovery ideas, getting around, look, wording, ease of use, under the hood)
+  gave 61 recommendations. Raw findings with file:line evidence: `review/out-*.json` (ids on the page are
+  `<tab>-<n>`, n = position in the file; `review/skip.json` lists the duplicates left off the page).
+- David answers on https://claude.ai/artifact/HKVBiL7btAgmY9XLi5rbtD (Accept / Accept with changes / Deny).
+  His answers are in the page's database: `db_list` slug `8426f9d1-d66c-42b6-ae11-a659bb7cceaa`, collection
+  `decisions` (doc id = rec id; `choice` yes|change|no, `note`). Build only what he accepted, then wait for "Build".
+- Warnings from the discovery research: ListenBrainz `/1/explore/lb-radio` now needs a token (don't use; the older
+  `/1/lb-radio/tags` and `/artist` work); MusicBrainz answered 503 on about half the requests (cache, hide on failure).
+
 ## Built as 4.6 (v145, 10:44 AM Pacific)
 - Sheets cleanup (David, 15 Dec: "Every menu / setting / anything that gives information should look clean, modern
   and organized"): each `.sheet section` is a soft card (`--card`; `--panel` redefined inside so buttons/chips/inputs
