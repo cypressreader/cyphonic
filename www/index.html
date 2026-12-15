@@ -436,7 +436,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
    </div>
    <div>
     <div class="block card" id="pandoraCard">
-     <h2 class="sec">Start from your Pandora favorites</h2>
+     <h2 class="sec">Start from songs you love</h2>
      <p id="pandoraText"></p>
      <button class="btn solid" id="pandoraBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add songs I liked</button>
     </div>
@@ -2145,7 +2145,7 @@ function stationSheet(){
   <div><span>Skipped</span><span>${nsk?`${nsk} song${nsk>1?'s':''}, a gentle nudge only`:'No skips yet. A skip counts as a soft no.'}</span></div>
   <div><span>Resting</span><span>${list(rest,'No songs hidden.')}</span></div>
   <div><span>Your sound</span><span>${yours}</span></div>
-  <div><span>From Pandora</span><span>${DB.pandora?DB.pandora+' song'+(DB.pandora>1?'s':''):'None added yet'}</span></div>
+  <div><span>Songs you added</span><span>${DB.pandora?DB.pandora+' song'+(DB.pandora>1?'s':''):'None added yet'}</span></div>
  </div><button class="btn" data-o="taste" style="margin-top:14px">See and change your taste</button></section>
  <section><h3>No repeats</h3><p class="sub">A song waits at least 3 hours before it plays again, and no artist plays twice in a row.</p><p class="fine">Song suggestions come from ListenBrainz. Tempo and energy come from AcousticBrainz where it has measured the song.</p>
  <button class="btn" data-o="delst" style="margin-top:14px">Remove this station</button></section>`;
@@ -2161,7 +2161,7 @@ function optionsSheet(){
  ${st.kind!=='playlist'?`<button class="opt" data-o="sendst">${icShare}<span><b>Send this station to someone</b><small>A link that opens ${esc(st.name)} in Cyren, on any phone</small></span></button>`:''}
  <button class="opt" data-o="seedthis"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span><b>Start a station from this song</b><small>A new station built around ${esc(tr.t)}</small></span></button>
  ${st.kind!=='playlist'||st.id!=='disc'?`<button class="opt" data-o="rabbit">${MOODI('<path d="M12 12a1 1 0 1 1 1-1 3 3 0 0 1-3 3 5 5 0 0 1-5-5 7 7 0 0 1 7-7 9 9 0 0 1 9 9"/>').replace('<svg ','<svg width="22" height="22" ')}<span><b>Start a rabbit hole from this song</b><small>A station that wanders, one artist at a time</small></span></button>`:''}
- <button class="opt" data-o="station"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span><b>${st.kind==='playlist'?'Playlist details':'Station settings'}</b><small>${st.kind==='playlist'?'When it updates, and saving it for Apple Music':`${esc(advName(st))} mode, ${ENERGY[st.energy-1].toLowerCase()} energy, and what Cyren has learned`}</small></span></button>
+ <button class="opt" data-o="station"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span><b>${st.kind==='playlist'?'Playlist details':'Station settings'}</b><small>${st.kind==='playlist'?'When it updates, and saving it for '+esc(appName()):`${esc(advName(st))} mode, ${ENERGY[st.energy-1].toLowerCase()} energy, and what Cyren has learned`}</small></span></button>
  <button class="opt" data-o="settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span><b>Settings</b><small>Lyrics, blending songs, your music app, backups and updates</small></span></button>
  </div>`;
 }
@@ -2334,7 +2334,7 @@ function likedSheet(){
  return `<section><p class="sub" id="likedCount">${L.length===1?'1 song':L.length+' songs'} you’ve given a thumbs up, newest first.</p>
  <div class="btns"><button class="btn solid" data-o="saveall">${DB.playlists.some(p=>p.auto)?'Open the Liked songs playlist':'Make this a playlist'}</button></div>
  <p class="fine" style="margin-top:10px">Tap a song for a station that starts with it. The arrow opens it in ${appName()}. Remove takes away its thumbs up.</p></section>
- <section><ul class="likes">${L.map(l=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(l.t)}" data-pa="${esc(l.a)}"><span><b>${esc(l.t)}</b><small>${esc(l.a)}${l.src==='pandora'?' · from Pandora':names[l.sid]?' · '+esc(names[l.sid]):''}</small></span></button>${openB(songLink({t:l.t,a:l.a,url:likeUrl(l)}),l.t)}<button class="btn" style="min-height:44px;padding:0 14px;font-size:14px;flex:none" data-o="unlike" data-k="${esc(l.k)}" aria-label="Remove ${esc(l.t)} from liked songs">Remove</button></li>`).join('')}</ul></section>`;
+ <section><ul class="likes">${L.map(l=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(l.t)}" data-pa="${esc(l.a)}"><span><b>${esc(l.t)}</b><small>${esc(l.a)}${l.src==='pandora'?' · added by you':names[l.sid]?' · '+esc(names[l.sid]):''}</small></span></button>${openB(songLink({t:l.t,a:l.a,url:likeUrl(l)}),l.t)}<button class="btn" style="min-height:44px;padding:0 14px;font-size:14px;flex:none" data-o="unlike" data-k="${esc(l.k)}" aria-label="Remove ${esc(l.t)} from liked songs">Remove</button></li>`).join('')}</ul></section>`;
 }
 function saveAllLiked(){
  if(!likedAll().length)return;
@@ -2493,7 +2493,7 @@ function stOffer(x){stIn=x;openSheet('A station for you',`<section><p class="sub
 /* ---------- Pandora favorites: songs you type in ---------- */
 let pandora=[],psug=[],psT=0,psN=0;
 function pandoraSheet(){
- return `<section><p class="sub">Type a few songs you thumbed up on Pandora. Cyren starts every new station already knowing them.</p>
+ return `<section><p class="sub">Type a few songs you love. Cyren starts every new station already knowing them.</p>
  <label for="pIn" class="sub" style="display:block;margin:0">Song or artist</label>
  <div class="field"><input id="pIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Try Holocene" enterkeyhint="done"><button class="btn" data-o="addp">Add</button></div>
  <ul class="sugg" id="pSug"></ul>
@@ -2524,18 +2524,18 @@ function teach(){
  const n=pandora.length;if(!n)return;
  pandora.forEach(x=>{const k=keyOf(x.t,x.a);if(!DB.liked[k]){DB.liked[k]={t:x.t,a:x.a,r:'',art:x.it?x.it.art:'',ts:nowMs(),src:'pandora',it:x.it||null};const ar=touchArtist(x.a,x.it);ar.w=Math.max(ar.w,0)+1}delete DB.disliked[k]});
  DB.pandora+=n;pandora=[];save();closeSheet();renderStart();
- toast(`Cyren now knows ${n} song${n>1?'s':''} you loved on Pandora. New stations will start from them.`);
+ toast(`Cyren now knows ${n} song${n>1?'s':''} you love. New stations will start from them.`);
 }
-$('pandoraBtn').onclick=()=>{psug=[];openSheet('Your Pandora favorites',pandoraSheet(),$('pandoraBtn'),'pandora')};
+$('pandoraBtn').onclick=()=>{psug=[];openSheet('Songs you love',pandoraSheet(),$('pandoraBtn'),'pandora')};
 
 /* ---------- New station screen ---------- */
 let sT=0,sN=0,sRes=[];
 function renderStart(){
- $('pandoraText').textContent=DB.pandora?`Cyren knows ${DB.pandora} song${DB.pandora>1?'s':''} you loved on Pandora. Add more any time.`:'Type in a few songs you thumbed up on Pandora, so new stations start out knowing what you like.';
+ $('pandoraText').textContent=DB.pandora?`Cyren knows ${DB.pandora} song${DB.pandora>1?'s':''} you love. Add more any time.`:'Type in a few songs you love, so new stations start out knowing what you like.';
  $('recentBlock').hidden=!DB.recent.length;renderHome();renderMfy();discWarm();
  $('recent').innerHTML=DB.recent.map(r=>`<button class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join('');
  const likes=Object.entries(DB.liked).sort((a,b)=>b[1].ts-a[1].ts).slice(0,5);
- $('liked').innerHTML=likes.map(([k,l])=>`<li><button class="row" data-like="${esc(k)}"><span class="thumb">${thumbOf({a:l.a,art:l.art})}</span><span class="meta"><b>${esc(l.t)}</b><small>${esc(l.a)}${l.src==='pandora'?' · from Pandora':''}</small></span>${svgPlay}</button></li>`).join('')||'<li class="empty">Songs you thumb up show here.</li>';$('likedStart').hidden=!likes.length;
+ $('liked').innerHTML=likes.map(([k,l])=>`<li><button class="row" data-like="${esc(k)}"><span class="thumb">${thumbOf({a:l.a,art:l.art})}</span><span class="meta"><b>${esc(l.t)}</b><small>${esc(l.a)}${l.src==='pandora'?' · added by you':''}</small></span>${svgPlay}</button></li>`).join('')||'<li class="empty">Songs you thumb up show here.</li>';$('likedStart').hidden=!likes.length;
 }
 function doSearch(){
  const v=$('q').value.trim();clearTimeout(sT);const my=++sN;

@@ -21,6 +21,13 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
+## On claude/next, not built yet
+- No other music service named in the app (David, 15 Dec: "We don't need to mention Pandora at all or any other music
+  player"). The Pandora card is "Start from songs you love"; its sheet, toast, "added by you" labels and the stats row
+  are reworded (code names like `DB.pandora` stay). "Saving it for Apple Music" uses the reader's chosen app.
+  Kept on purpose: "Open in <chosen app>" (the reader picks it) and the How it works credits (Apple's song search,
+  YouTube, LRCLIB), which say where songs and data come from. Full suite 718 passed, 0 failed.
+
 ## In 4.3 (built 15 Dec, build 141, 9:00 AM Pacific) — Player A (David picked it, 15 Dec; page https://claude.ai/artifact/GXRSaqFTMx7UQmiQa2Esar)
 - Phone (max-width 679): cover edge to edge from the top (`fitArt0` phone branch sets its height to what the song,
   buttons and icon row leave; spare room on tall screens goes into `--xg` gaps), `#npClose` chevron (goes to `lastV`),
