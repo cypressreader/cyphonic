@@ -1,3 +1,11 @@
+4.3
+- A cleaner player, with the album cover as the star. On your phone the cover now runs edge to edge from the top, with one "Playing from" line on it.
+- Car mode, speaker, lyrics and Up next are one row of icons at the bottom. Up next, Lyrics and About are just below the player; the Up next icon takes you there.
+- Familiar, Balanced, Discovery and Deep cuts moved to the sheet that opens when you tap "Playing from".
+- "Open in Apple Music" (or your music app) and Settings are in the ⋯ menu. The arrow at the top left closes the player.
+- Lyrics: tap the cover or the lyrics icon and the words take the cover's place, following the song. Tap the words to bring the cover back. Nothing on the player changes size anymore as lines change.
+- New setting: "One line of lyrics under the song" keeps the line being sung showing below the artist.
+
 4.2
 - Names are never cut off with "..." anymore. Long song, artist and playlist names wrap onto another line.
 - The station name at the top of the player stays on one line, shrinking a little if it has to, and has more room beside the speaker button. When space is tight, the line under it shows just the energy (the Familiar / Discovery bar below shows the rest).
