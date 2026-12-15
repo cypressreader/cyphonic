@@ -1,3 +1,9 @@
+4.4
+- On a tablet or the Fold's big screen, the player uses the room: a bigger album cover, "Playing from" clear of the status bar, and the buttons spread down to the bottom instead of leaving empty space.
+- Names on the big screen wrap between words instead of breaking letter by letter. Jump back in keeps two across unless the screen is very wide.
+- The bar under the song takes its colors from the album cover again.
+- Cyren no longer names other music services on its own cards. "Start from songs you love" is where you add songs you like.
+
 4.3
 - A cleaner player, with the album cover as the star. On your phone the cover now runs edge to edge from the top, with one "Playing from" line on it.
 - Car mode, speaker, lyrics and Up next are one row of icons at the bottom. Up next, Lyrics and About are just below the player; the Up next icon takes you there.
