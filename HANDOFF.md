@@ -1,9 +1,10 @@
 # Handoff
 
 ## Active state (14 Dec 2026, 4:06 PM Pacific)
-- **Live:** version 3.4, build 131 — https://github.com/cypressreader/cyphonic/releases/download/v131/cyphonic.apk
-  `claude/next` holds all 29 expert-review items (see Unreleased), NOT built. Full test suite on it: 568 passed, 0 failed.
-  David said Build: 3.5 pushed to main; waiting for the "Build Cyren APK" run.
+- **Live:** version 3.5, build 133 — https://github.com/cypressreader/cyphonic/releases/download/v133/cyphonic.apk
+  (14 Dec, 4:38 PM Pacific). `main` = `claude/next`. Full test suite: 569 passed, 0 failed.
+- **3.5 added:** all 29 expert-review items (list under "In 3.5" below). First 3.5 build (132) failed the energy dial
+  test; fixed (`itGot`) and rebuilt as 133.
 - **3.4 added:** Library (pins up to 8, groups, sort/filter/search, rename, press-and-hold or ⋯ menu, "Playing from"
   switcher), send a station by link (`/Cyren/#st=...`), lyrics from LRCLIB, sleep timer, wake up to a station
   (Android alarm clock, ramps up over a minute), Home Screen widget, smooth song changes (on by default), same volume for
@@ -16,7 +17,7 @@
 - New (14 Dec): the blend and loading-ahead on the phone; half-folded layout (device-posture / viewport segments, untested anywhere); the thumbs-up buzz.
 - Samsung notification layout; the iPhone web version of the new features (no fades/volume/alarm there by design).
 
-## Unreleased on `claude/next` (14 Dec) — all 29 expert-review items, not built yet
+## In 3.5 (built 14 Dec, build 133) — all 29 expert-review items
 - First: seeking jumps once on release; pinned tiles wider on the Fold with a mint ring on the playing one.
 - Playback: next song loaded ahead in a second hidden player; "Blend songs" (Off/3/6/12 s, default 6; album tracks play
   straight through); long YouTube uploads end where Apple's length says; soft pause/play; "Same volume" now ON by default
@@ -33,7 +34,6 @@
 - Fixed on the way: the energy dial off center let a song in before it was measured; once measured far off (4+), Cyren
   swaps it once (`dialVet`), including when the estimate comes from the genre the moment Apple's details arrive (`itGot`).
   Found as a 1-in-5 test failure; it also failed the first 3.5 build. Guard proven to fail without the fix.
-- Needs a version bump (APP_LABEL in both places + whats-new.txt section at the TOP) when David says Build.
 
 ## Expert review backlog (David approved all 29 on 14 Dec; page: https://claude.ai/artifact/CZaxZNHe2praRFdVoWMCj4)
 Tick each when done on `claude/next`. Order: playback core, then station brain, then screens, then extras.
@@ -68,7 +68,7 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-1. Wait for David's "Build" (everything above is done and tested).
+1. Whatever David reports from trying 3.5 on the Fold (see the waiting-on-phone list).
 2. Whatever David reports from trying 3.4 on the Fold.
 2. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
 
