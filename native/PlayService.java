@@ -43,7 +43,7 @@ public class PlayService extends Service {
 
     private PowerManager.WakeLock wake;
     private MediaSession session;
-    private String title = "", artist = "", artUrl = "", artWanted = "";
+    private String title = "", artist = "", album = "", artUrl = "", artWanted = "";
     private boolean playing = false, liked = false;
     /* where the song is: the position (ms) when the page last said, the clock then, and the song's length (ms, 0 unknown) */
     private long posMs = 0, posAt = 0, durMs = 0;
@@ -59,7 +59,7 @@ public class PlayService extends Service {
         return Build.VERSION.SDK_INT >= 26 ? PendingIntent.getForegroundService(c, cmd.hashCode(), i, fl) : PendingIntent.getService(c, cmd.hashCode(), i, fl);
     }
 
-    static void update(Context c, boolean on, boolean playing, String title, String artist, String art, boolean liked, double pos, double dur) {
+    static void update(Context c, boolean on, boolean playing, String title, String artist, String album, String art, boolean liked, double pos, double dur) {
         try {
             Intent i = new Intent(c, PlayService.class);
             if (!on) {
@@ -73,6 +73,7 @@ public class PlayService extends Service {
             i.putExtra("dur", dur);
             i.putExtra("title", title == null ? "" : title);
             i.putExtra("artist", artist == null ? "" : artist);
+            i.putExtra("album", album == null ? "" : album);
             i.putExtra("art", art == null ? "" : art);
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
             else c.startService(i);
@@ -105,6 +106,7 @@ public class PlayService extends Service {
             durMs = Math.max(0, Math.round(intent.getDoubleExtra("dur", 0) * 1000));
             title = str(intent.getStringExtra("title"));
             artist = str(intent.getStringExtra("artist"));
+            album = str(intent.getStringExtra("album"));
             String a = str(intent.getStringExtra("art"));
             if (!a.equals(artUrl)) {
                 artUrl = a;
@@ -190,6 +192,17 @@ public class PlayService extends Service {
             }
 
             @Override
+            public void onFastForward() {
+                // a car or headset that can only step through a song, not drag its bar
+                CyPhonicPlugin.media("ff");
+            }
+
+            @Override
+            public void onRewind() {
+                CyPhonicPlugin.media("rw");
+            }
+
+            @Override
             public void onCustomAction(String action, Bundle extras) {
                 if (LIKE.equals(action)) CyPhonicPlugin.media("like");
                 else if (DOWN.equals(action)) CyPhonicPlugin.media("down");
@@ -204,7 +217,7 @@ public class PlayService extends Service {
     private void publish() {
         long acts = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
             | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
-        if (durMs > 0) acts |= PlaybackState.ACTION_SEEK_TO;
+        if (durMs > 0) acts |= PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND;
         PlaybackState.Builder sb = new PlaybackState.Builder()
             .setActions(acts)
             .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, posMs, playing ? 1f : 0f, posAt > 0 ? posAt : SystemClock.elapsedRealtime())
@@ -216,7 +229,9 @@ public class PlayService extends Service {
             .putString(MediaMetadata.METADATA_KEY_TITLE, title.isEmpty() ? "Cyren" : title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, artist);
         if (durMs > 0) mb.putLong(MediaMetadata.METADATA_KEY_DURATION, durMs);
-        if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+        // the album too: a car that looks covers up by itself (and a phone that sends them over Bluetooth) goes by it
+        if (!album.isEmpty()) mb.putString(MediaMetadata.METADATA_KEY_ALBUM, album).putString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST, artist);
+        if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art).putBitmap(MediaMetadata.METADATA_KEY_ART, art);
         session.setMetadata(mb.build());
         CyWidget.push(this, title, artist, playing, liked, art, true);
     }

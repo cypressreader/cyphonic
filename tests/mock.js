@@ -172,6 +172,12 @@ async function install(context, o) {
   await context.route(/^https:\/\/www\.youtube\.com\/(iframe_api|youtubei\/)/, r => r.abort());
   await context.route(/^https:\/\/coverartarchive\.org\//, r => r.fulfill({ status: 404, body: '' }));
   /* lyrics: none, unless a test puts its own answer first */
+  /* About tab: Wikipedia knows "Dreams" as a song and Fleetwood Mac as a band; MusicBrainz knows who wrote and produced it */
+  await context.route(/^https:\/\/en\.wikipedia\.org\//, r => { const q = new URL(r.request().url()).searchParams.get('gsrsearch') || '';
+    const pages = /dreams/i.test(q) && /song/.test(q) ? { 1: { index: 1, title: 'Dreams (Fleetwood Mac song)', description: '1977 single by Fleetwood Mac', extract: 'Dreams is a song by the British-American rock band Fleetwood Mac.', fullurl: 'https://en.wikipedia.org/wiki/Dreams_(Fleetwood_Mac_song)' } }
+      : /music$/.test(q) ? { 2: { index: 1, title: q.replace(/ music$/, ''), description: 'American rock band', extract: q.replace(/ music$/, '') + ' is a band.', fullurl: 'https://en.wikipedia.org/wiki/X' } } : {};
+    r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ query: { pages } }) }); });
+  await context.route(/^https:\/\/musicbrainz\.org\//, r => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ relations: [{ type: 'producer', artist: { name: 'Ken Caillat' } }, { type: 'performance', work: { relations: [{ type: 'writer', artist: { name: 'Stevie Nicks' } }] } }] }) }));
   await context.route(/^https:\/\/lrclib\.net\//, r => r.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: '{"code":404}' }));
   if (!opts.live) {
     await context.route(/^https:\/\/(labs\.)?api\.listenbrainz\.org\//, r => send(r, listenbrainz(new URL(r.request().url()))));

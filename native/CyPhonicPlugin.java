@@ -157,6 +157,23 @@ public class CyPhonicPlugin extends Plugin {
     }
 
     /** The page reports play and pause, with the song, so the "now playing" notification can keep the app alive. */
+    /** Car mode: the screen stays on while it is open. */
+    @PluginMethod
+    public void awake(final PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        final android.app.Activity a = getActivity();
+        if (a != null) a.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (on) a.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    else a.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } catch (Throwable t) { }
+            }
+        });
+        call.resolve();
+    }
+
     @PluginMethod
     public void playing(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
@@ -164,7 +181,7 @@ public class CyPhonicPlugin extends Plugin {
         // "playing" tells a paused song from no song at all; older pages only sent "on", meaning the music is sounding
         boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", on));
         Double pos = call.getDouble("pos"), dur = call.getDouble("dur");
-        PlayService.update(getContext(), on, playing, call.getString("title", ""), call.getString("artist", ""), call.getString("art", ""), Boolean.TRUE.equals(call.getBoolean("liked", false)),
+        PlayService.update(getContext(), on, playing, call.getString("title", ""), call.getString("artist", ""), call.getString("album", ""), call.getString("art", ""), Boolean.TRUE.equals(call.getBoolean("liked", false)),
             pos == null ? 0 : pos, dur == null ? 0 : dur);
         call.resolve();
     }

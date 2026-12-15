@@ -1,3 +1,14 @@
+3.9
+- The player is rebuilt around the song. Thumbs down, Back, a big Play button, Next and thumbs up sit in one row. The Cyren logo bar steps aside on this screen.
+- Familiar, Balanced, Discovery and Deep cuts are now buttons right under the controls, so you can change how adventurous a station is in one tap.
+- Up next, Lyrics and About are three tabs under the player. About is new: the album and year, how the song sounds, who wrote and produced it, and a few lines about it from Wikipedia.
+- "Open in Apple Music" (or the music app you chose) is now the small arrow button beside the progress bar. Options moved to the three dots beside the song name.
+- Home (the old "New station" tab) opens with My Cyren: one Play button that mixes all your stations into an endless stream. The chips under it steer the mood: Anything, Wind down, Focus, Drive or Workout. It replaces "Shuffle my stations".
+- Jump back in: the last four stations and playlists you played, right on Home.
+- A small player follows you on Home and Library, with thumbs down, thumbs up and Play. Tap it to open the player. Swipe it left for the next song, right for the one before.
+- Car mode: tap the car button at the top for five huge buttons (Play, Back, Next and the two thumbs). The screen stays on while it's open.
+- In the car over Bluetooth: Cyren now also sends the album name, which some cars (Tesla among them) use to find the cover, and it answers a car's step-forward and step-back buttons by moving 15 seconds.
+
 3.8
 - Your weekly discovery: every Monday, a playlist of up to 30 songs by artists you've never played, each picked because fans of your favorites play it. It's the first tile under Made for you.
 - Hidden gems: your favorite artists' lesser-known songs, plus small artists their fans like. Up next marks them "◇ Deep cut".

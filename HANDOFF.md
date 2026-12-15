@@ -1,6 +1,7 @@
 # Handoff
 
-## Active state (14 Dec 2026, 4:06 PM Pacific)
+## Active state (15 Dec 2026, 12:15 AM Pacific)
+- **On `claude/next`, not built:** version 3.9 (see "In 3.9"). `main` is still 3.8.
 - **Live:** version 3.8, build 136 — https://github.com/cypressreader/cyphonic/releases/download/v136/cyphonic.apk
   (14 Dec, 7:17 PM Pacific). `main` = `claude/next`. Full test suite: 621 passed, 0 failed. Before it: 3.7 (135), 3.6 (134).
 - **3.5 added:** all 29 expert-review items (list under "In 3.5" below). First 3.5 build (132) failed the energy dial
@@ -10,6 +11,31 @@
   (Android alarm clock, ramps up over a minute), Home Screen widget, smooth song changes (on by default), same volume for
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
+
+## In 3.9 (on `claude/next`, NOT built yet: waiting for David's "Build") — the redesign from the app study
+David, 15 Dec: "Add them all in a way all the experts agree, the mini player should have a thumbs down as well. If you
+swipe on the miniplayer it should skip back or forward." Study page: https://claude.ai/artifact/AZRK5txmRrMY93tsBKtHLT
+- Player: one row `#down #prev #pp #next #up` (labels are `.vh`), `#opts` is the dots beside the title, `#openAM` is the
+  arrow button in `.preview` (its hint is `.vh`), `.brand` hidden while `.playing`, `#stBtn` pulled up between the car
+  button and the gear on phones. Mode buttons `#modes` (`renderModes`, `PMODES`: adv 20/50/80 + deep switch).
+- Tabs in the aside (`#tabs`, `tabGo`, `tabOn`): `#pUp` (Up next), `#pLy` (`renderLy`, replaces the lyrics sheet; `#lyr` and
+  a cover tap open it), `#pAb` (`renderAb`: album/year/genre, `#sound` chips moved here, `creditsOf` = MusicBrainz
+  recording rels by `tr.r`, `wikiOf` = Wikipedia search, song first then artist; caches `cred`/`wiki`, 90 days, fetched
+  only when the tab opens). `fitArt` now keeps the tab row above the nav on one column.
+- Home: `renderHome` — `.warm` hides the hero once there is a station or a like; `#myc` My Cyren (the `shuffle` station
+  renamed, works from 1 station, `DB.mym` + `MYM` moods set its energy, live if it is playing); `#jbi` Jump back in
+  (last 4 of `libAll`, current first). The Shuffle tile left Made for you; Library's button says "Play My Cyren".
+- Small player `#mini` (`renderMini`, shown off the player view): `#miniDown #miniUp #miniPP`, tap opens the player,
+  pointer swipe 60px+ left = next, right = back. Its `bottom` is set from the nav's height.
+- Car mode `#car` (`carOn/carOff`, `#carBtn` in the top bar while a song is on): dialog with focus trap, Escape and
+  Android Back close it; screen kept on by the new plugin method `awake` (web: Wake Lock).
+- Tesla (David, 15 Dec: no album art, can't drag the bar on the car's screen): `keepAlive` sends `album`; `PlayService`
+  sets ALBUM, ALBUM_ARTIST and ART beside ALBUM_ART, and answers fast-forward/rewind (`cyMedia('ff'|'rw')`, 15 s).
+  Honest limits: over Bluetooth a phone only sends covers with AVRCP 1.6 (Developer options on the phone), and Bluetooth
+  has no "drag to a position" command, so the car's bar may stay display-only. Needs David's car to confirm.
+- Asked 15 Dec, answered no for now: AirPlay (Apple gives Android apps no way in) and Google Cast (full songs play in
+  YouTube's own player, which can't be handed to a Cast device; only 30-second previews could be).
+- Tests: new "3.9: player layout..." (46 checks); mock answers Wikipedia and MusicBrainz. Full suite: 666 passed, 0 failed.
 
 ## In 3.8 (built 14 Dec, build 136, 7:17 PM Pacific) — discovery
 David asked for discovery ideas 1-7, 9, 10 (mockups: https://claude.ai/artifact/CdQWH6V3LE93BeQMUBYaEr) "in a way all the
@@ -108,8 +134,9 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-1. Whatever David reports from trying 3.8 on the Fold (discovery shelves, country charts in the app, the rabbit hole trail).
-2. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
+1. David says "Build" → ship 3.9 (run the full suite and the local Android build check first if not already green).
+2. Then whatever he reports from 3.9 on the Fold and in the Tesla.
+3. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
 
 ## Dead ends (don't retry)
 - YouTube's player endpoint returns LOGIN_REQUIRED from a data center, so loudness comes from AcousticBrainz instead.
