@@ -177,6 +177,9 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
+- Waiting on David's pick: player cleanup (A full-bleed cover / B big square cover) and lyrics (1 tap cover = full
+  words / 2 one line / 3 words on cover / 4 scroll-down card). Page: https://claude.ai/artifact/5Va9YeMUDp6UMesShg1NAB
+  (inspired by his Apple Music shot, 15 Dec). The 4.3 lyrics-box fix on claude/next is not built; the redesign replaces that box.
 0. Whatever David reports from 4.2 (the station name at the top of the player, wrapped names in lists) and 4.1 (the small player sitting on the tabs, the speaker button in the top bar, Auto look following the phone, status bar icons in light, cover colors on real covers).
 1. Whatever David reports from 3.9 on the Fold and in the Tesla (album art, the step buttons, car mode, the small player swipes).
 2. If the Tesla still shows no cover: ask whether Spotify shows one there (if not, it is the phone's AVRCP setting).
