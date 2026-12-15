@@ -21,7 +21,7 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## Built as 4.6
+## Built as 4.6 (v145, 10:44 AM Pacific)
 - Sheets cleanup (David, 15 Dec: "Every menu / setting / anything that gives information should look clean, modern
   and organized"): each `.sheet section` is a soft card (`--card`; `--panel` redefined inside so buttons/chips/inputs
   fill), headings 16px/600, subs 14px; Options rows show only icon + name (`#sheet[data-k=options] .opt small` hidden,
