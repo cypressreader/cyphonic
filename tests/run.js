@@ -80,6 +80,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         await page.setViewportSize({ width: 390, height: 844 }); await S(page, () => closeSheet()); await sleep(250);
       } catch (e) { console.log('   (tour) ' + n + ': ' + String(e).split('\n')[0]); }
     }
+    /* the main screens too, on the phone and on the Fold's inner screen */
+    for (const [w, h] of [[390, 844], [884, 904]]) {
+      await page.setViewportSize({ width: w, height: h });
+      for (const v of ['start', 'stations', 'playing']) {
+        await page.goto(page.url().split('#')[0] + '#' + v); await sleep(700);
+        await shot(page, 'main-' + v + '-' + w);
+        if (v !== 'playing') { await page.screenshot({ path: path.join(__dirname, 'shots', 'main-' + v + '-' + w + '-full.png'), fullPage: true }); }
+      }
+      await S(page, () => window.scrollTo(0, 9999)); await sleep(300); await shot(page, 'main-playing-below-' + w);
+    }
+    await page.setViewportSize({ width: 390, height: 844 }); await S(page, () => window.scrollTo(0, 0));
+    await page.click('#npCar').catch(() => {}); await sleep(500); await shot(page, 'main-car-390');
     await ctx.close();
   };
   tests['the logo, and the bar that moves with the song'] = async () => {
