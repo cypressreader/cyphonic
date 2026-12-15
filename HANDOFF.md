@@ -69,7 +69,6 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 
 ## Next
 1. Whatever David reports from trying 3.5 on the Fold (see the waiting-on-phone list).
-2. Whatever David reports from trying 3.4 on the Fold.
 2. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
 
 ## Dead ends (don't retry)
