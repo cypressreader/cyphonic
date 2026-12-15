@@ -1,6 +1,6 @@
 # Handoff
 
-## Active state (15 Dec 2026, 12:15 AM Pacific)
+## Active state (15 Dec 2026, 7:40 AM Pacific)
 - **Live:** version 4.1, build 139 — https://github.com/cypressreader/cyphonic/releases/download/v139/cyphonic.apk
   (15 Dec, 7:34 AM Pacific). `main` = `claude/next`. Full suite: 685 passed, 0 failed.
 - Before it: version 4.0, build 138 — https://github.com/cypressreader/cyphonic/releases/download/v138/cyphonic.apk
