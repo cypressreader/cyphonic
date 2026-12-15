@@ -157,6 +157,35 @@ public class CyPhonicPlugin extends Plugin {
     }
 
     /** The page reports play and pause, with the song, so the "now playing" notification can keep the app alive. */
+    /** The look: dark or light. Sets the colors behind the page and the status bar icons, and says whether the phone is in dark mode. */
+    @PluginMethod
+    public void look(final PluginCall call) {
+        final boolean light = Boolean.TRUE.equals(call.getBoolean("light", false));
+        final android.app.Activity a = getActivity();
+        JSObject r = new JSObject();
+        try {
+            int ui = getContext().getApplicationContext().getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+            r.put("night", ui == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        } catch (Throwable t) { }
+        if (a != null) a.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    android.view.Window w = a.getWindow();
+                    int c = light ? 0xFFFFFFFF : 0xFF121212;
+                    w.getDecorView().setBackgroundColor(c);
+                    getBridge().getWebView().setBackgroundColor(c);
+                    androidx.core.view.WindowInsetsControllerCompat ic =
+                            androidx.core.view.WindowCompat.getInsetsController(w, w.getDecorView());
+                    ic.setAppearanceLightStatusBars(light);
+                    ic.setAppearanceLightNavigationBars(light);
+                } catch (Throwable t) { }
+            }
+        });
+        call.resolve(r);
+    }
+
     /** Car mode: the screen stays on while it is open. */
     @PluginMethod
     public void awake(final PluginCall call) {

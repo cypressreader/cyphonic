@@ -33,7 +33,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   async function open(o) {
     o = o || {};
     native = !!o.native;
-    const ctx = await browser.newContext({ viewport: o.viewport || { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, locale: 'en-US' });
+    const ctx = await browser.newContext({ viewport: o.viewport || { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, locale: 'en-US', colorScheme: o.colorScheme || process.env.LOOK || 'dark' });
     const m = await mock.install(ctx, o.mock);
     await ctx.addInitScript(t => { window.__CYTEST = t; }, Object.assign({ fast: true }, o.test || {}));
     if (o.native) await ctx.addInitScript(o.native);
@@ -598,7 +598,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on');
     ok(/Cyren/.test(await text(page, '.brand')) && /SOUND & DISCOVERY/.test(await text(page, '.brand')), 'brand and tagline show');
-    eq(await S(page, () => getComputedStyle(document.body).backgroundColor), 'rgb(9, 28, 22)', 'CyPhonic Deep background');
+    eq(await S(page, () => getComputedStyle(document.body).backgroundColor), process.env.LOOK === 'light' ? 'rgb(255, 255, 255)' : 'rgb(18, 18, 18)', 'the page takes the look’s background');
     ok(/Inter/.test(await S(page, () => getComputedStyle(document.body).fontFamily)), 'Inter font');
     ok(await S(page, () => document.fonts.ready.then(() => document.fonts.check('600 17px Inter'))), 'the bundled Inter font loads');
     await noOverflow(page, 'start'); await shot(page, 'phone-start');
@@ -618,8 +618,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/audio\.test/.test(await S(page, () => window.__cy.au.src)), 'audio comes from the preview address Apple gave');
     ok(/600x600bb/.test(await S(page, () => document.querySelector('#art img').src)), 'large album art is shown');
     ok(/600x600bb/.test(await S(page, () => document.getElementById('blur').style.backgroundImage)), 'the backdrop is the album art itself');
-    const bd = await S(page, () => { const b = document.querySelector('.backdrop'), a = getComputedStyle(b, '::after').backgroundImage; return { f: getComputedStyle(document.getElementById('blur')).filter, a, bg: getComputedStyle(document.getElementById('app')).backgroundColor }; });
-    ok(/blur\(60px\)/.test(bd.f) && /rgb\(0, 0, 0\)\s*100%/.test(bd.a) && bd.bg === 'rgb(0, 0, 0)', 'backdrop is blurred and fades to black, not green: ' + JSON.stringify(bd));
+    const bd = await S(page, () => getComputedStyle(document.querySelector('.backdrop')).backgroundImage);
+    ok(/^linear-gradient/.test(bd) && /rgb\((18, 18, 18|255, 255, 255)\) 78%\)$/.test(bd) && !/rgb\((18, 18, 18|255, 255, 255)\) 0(%|px)/.test(bd), 'the player is washed in a color that fades into the page: ' + bd);
     await waitQueue(page, 6);
     const q = await queue(page);
     eq(q.length, 6, 'six songs are lined up');
@@ -1494,6 +1494,48 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await ctx.close();
     }
   };
+  tests['4.0: the look follows the phone, or stays light or dark; soft-corner buttons and a joined bar'] = async () => {
+    const look = p => S(p, () => [document.documentElement.dataset.look || 'dark', getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body).color]);
+    const d = await open({ mock: { audioSeconds: 30 }, viewport: { width: 374, height: 860 }, colorScheme: 'dark' }), page = d.page; await page.waitForSelector('#v-start.on');
+    eq((await look(page)).join('|'), 'dark|rgb(18, 18, 18)|rgb(255, 255, 255)', 'a phone in dark mode gets the dark look');
+    await page.emulateMedia({ colorScheme: 'light' }); await sleep(200);
+    eq((await look(page)).join('|'), 'light|rgb(255, 255, 255)|rgb(18, 18, 18)', 'when the phone turns light, Auto follows it');
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    await page.click('#gear'); await page.waitForSelector('.seg3');
+    eq(await text(page, '#sheetTitle'), 'Settings', 'the sheet is called Settings');
+    eq((await page.locator('.seg3 [role=radio]').allInnerTexts()).join(' '), 'Auto Light Dark', 'Appearance offers Auto, Light and Dark');
+    eq(await page.locator('.seg3 [aria-checked=true]').innerText(), 'Auto', 'Auto is the choice to begin with');
+    await page.click('.seg3 [data-m=dark]'); await sleep(200);
+    eq((await look(page))[0], 'dark', 'Dark holds on a light phone');
+    eq(await page.locator('.seg3 [aria-checked=true]').innerText(), 'Dark', 'the choice shows as picked');
+    await noOverflow(page, 'Settings'); await shot(page, 'v40-settings-dark');
+    await page.click('.seg3 [data-m=light]'); await sleep(200); await page.emulateMedia({ colorScheme: 'dark' }); await sleep(200);
+    eq((await look(page))[0], 'light', 'Light holds on a dark phone');
+    await shot(page, 'v40-settings-light');
+    await page.click('#sheetClose'); await sleep(350);
+    /* every pair of words and background on the player and Home can be read in both looks */
+    const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    const pairs = () => S(page, () => { const rgb = s => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number); const cs = getComputedStyle(document.documentElement);
+      const probe = v => { const i = document.createElement('i'); i.style.color = v; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return rgb(c); };
+      return { bg: probe('var(--bg)'), panel: probe('var(--panel)'), ink: probe('var(--ink)'), soft: probe('var(--soft)'), acc: probe('var(--acc)'), mint: probe('var(--mint)'), on: probe('var(--on)') }; });
+    for (const m of ['light', 'dark']) {
+      await page.click('#gear'); await page.waitForSelector('.seg3'); await page.click('.seg3 [data-m=' + m + ']'); await sleep(150); await page.click('#sheetClose'); await sleep(350);
+      const c = await pairs();
+      ok(ratio(c.ink, c.bg) >= 7 && ratio(c.soft, c.bg) >= 4.5 && ratio(c.soft, c.panel) >= 4.5 && ratio(c.acc, c.bg) >= 4.5 && ratio(c.on, c.mint) >= 4.5, m + ': words, quiet words and green words are readable on their backgrounds: ' + [ratio(c.ink, c.bg), ratio(c.soft, c.bg), ratio(c.soft, c.panel), ratio(c.acc, c.bg), ratio(c.on, c.mint)].map(v => v.toFixed(1)).join(' '));
+      await shot(page, 'v40-player-' + m);
+    }
+    await page.reload(); await page.waitForSelector('nav'); await page.click('nav a[href="#start"]'); await page.waitForSelector('#mycMoods .chip');
+    eq((await look(page))[0], 'dark', 'the choice is remembered after the app restarts');
+    /* shapes */
+    eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip')).borderRadius), '6px', 'mood buttons have the small corners of the covers, not a pill');
+    eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip.on')).backgroundColor), 'rgb(77, 230, 166)', 'the picked mood is filled mint');
+    await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#modes button');
+    ok(await S(page, () => { const m = document.getElementById('modes'), b = [...m.children].map(x => x.getBoundingClientRect()); return getComputedStyle(m).gap.startsWith('0') && b.every((r, i) => !i || Math.abs(r.left - b[i - 1].right) < 1) && b.every(r => r.height >= 44); }), 'the four modes are one joined bar, each part still big enough to tap');
+    eq(await S(page, () => getComputedStyle(document.querySelector('#modes [aria-pressed=true]')).backgroundColor), 'rgb(255, 255, 255)', 'the picked mode is the filled part');
+    await noOverflow(page, 'player'); await d.ctx.close();
+  };
+
   tests['3.9: player layout, modes, tabs and About, Home, small player with swipes, car mode'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 }, viewport: { width: 374, height: 860 } });
     await page.waitForSelector('#v-start.on');

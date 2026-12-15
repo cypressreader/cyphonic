@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class MainActivity extends BridgeActivity {
 
     private static final String TAG = "CyPhonic";
-    private static final int NIGHT_SLATE = 0xFF091C16;
+    private static final int NIGHT_SLATE = 0xFF121212;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private OnBackPressedCallback backCallback;
     private volatile boolean pageOpen = true;

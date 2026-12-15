@@ -1,3 +1,11 @@
+4.0
+- A new look, the same in every corner of the app: near-black instead of dark green, small square-ish corners on covers, tiles and buttons, and bolder headings.
+- The player, the small player and the My Cyren card now take their color from the cover of the song that is playing.
+- Light mode. Settings has a new Appearance choice: Auto follows your phone's light or dark setting, or keep Cyren Light or Dark.
+- The rounded pill buttons are gone. Library filters and My Cyren moods are soft rectangles; the player's four modes are one joined bar.
+- The player's buttons lost their rings, and Play is one big mint button.
+- "About Cyren" is now called Settings.
+
 3.9
 - The player is rebuilt around the song. Thumbs down, Back, a big Play button, Next and thumbs up sit in one row. The Cyren logo bar steps aside on this screen.
 - Familiar, Balanced, Discovery and Deep cuts are now buttons right under the controls, so you can change how adventurous a station is in one tap.

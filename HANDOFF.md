@@ -13,6 +13,21 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
+## In 4.0 (on `claude/next`, NOT built; waiting for David's "Build") — the cover-led look, light mode
+David picked option B from the look options page (https://claude.ai/artifact/MP5ybMveorJjVrBsgHUb7Z), plus a light mode
+with Auto / Light / Dark, button style 1 (soft rectangle) for filters and moods and style 3 (joined bar) for the player's modes.
+- Colors are all variables in `:root` and `:root[data-look=light]` (`--bg --panel --line --line2 --ink --soft --acc --on
+  --sheet --sw --veil --tb --cool --cv`). `--acc` is green TEXT (darker in light); `--mint` is green FILL with `--on` text.
+  `--cv` is the cover's color (`setCv`, set in `artTint`; from the saved station tint at start in `renderHome`).
+- The look: `lookPref` (localStorage `cyphonic.look`, absent = auto), `applyLook`, `setLook`; a one-line script in `<head>`
+  sets it before first paint. Android: plugin method `look({light})` colors the window and status bar icons and returns
+  `night` (the phone's dark mode), which Auto trusts over the web view's own answer.
+- The override block is the last thing in `<style>` ("4.0: one look"). Font stayed Inter (the mock used Manrope; not
+  bundled, to keep the app small).
+- Settings sheet (was "About Cyren") opens with Appearance (`.seg3`, a radiogroup).
+- Tests run in dark unless `LOOK=light node tests/run.js`. New test "4.0: the look follows the phone...".
+- Not seen on a phone: Auto following the phone, status bar icons turning dark in light mode, cover colors on real covers.
+
 ## In 3.9 (built 15 Dec, build 137, 12:28 AM Pacific) — the redesign from the app study
 David, 15 Dec: "Add them all in a way all the experts agree, the mini player should have a thumbs down as well. If you
 swipe on the miniplayer it should skip back or forward." Study page: https://claude.ai/artifact/AZRK5txmRrMY93tsBKtHLT
@@ -135,6 +150,7 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
+0. 4.0 is ready on `claude/next`; on "Build": fast-forward main, push, give the APK link.
 1. Whatever David reports from 3.9 on the Fold and in the Tesla (album art, the step buttons, car mode, the small player swipes).
 2. If the Tesla still shows no cover: ask whether Spotify shows one there (if not, it is the phone's AVRCP setting).
 3. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
