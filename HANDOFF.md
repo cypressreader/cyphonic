@@ -69,7 +69,7 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 ## Next
 1. Wait for David's "Build" (everything above is done and tested).
 2. Whatever David reports from trying 3.4 on the Fold.
-2. Not planned (said no): offline listening, Android Auto, accounts.
+2. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
 
 ## Dead ends (don't retry)
 - YouTube's player endpoint returns LOGIN_REQUIRED from a data center, so loudness comes from AcousticBrainz instead.
