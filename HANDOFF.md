@@ -1,7 +1,9 @@
 # Handoff
 
-## Active state (15 Dec 2026, 7:40 AM Pacific)
-- **Live:** version 4.1, build 139 — https://github.com/cypressreader/cyphonic/releases/download/v139/cyphonic.apk
+## Active state (15 Dec 2026, 7:56 AM Pacific)
+- **Live:** version 4.2, build 140 — https://github.com/cypressreader/cyphonic/releases/download/v140/cyphonic.apk
+  (15 Dec, 7:56 AM Pacific). `main` = `claude/next`. Full suite: 709 passed, 0 failed.
+- Before it: version 4.1, build 139 — https://github.com/cypressreader/cyphonic/releases/download/v139/cyphonic.apk
   (15 Dec, 7:34 AM Pacific). `main` = `claude/next`. Full suite: 685 passed, 0 failed.
 - Before it: version 4.0, build 138 — https://github.com/cypressreader/cyphonic/releases/download/v138/cyphonic.apk
   (15 Dec, 1:15 AM Pacific). `main` = `claude/next`.
@@ -17,7 +19,7 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## On claude/next, not built yet
+## In 4.2 (built 15 Dec, build 140, 7:56 AM Pacific)
 - No text is cut off with "..." (David, 15 Dec, screenshot of "Your weekly di..."). Lists, tiles, lyrics, car mode:
   every ellipsis / two-line clamp now wraps (block "4.2: no text is cut off" at the end of `<style>`).
 - The station name on the player: David found wrapping it to 3 lines "very cluttered". Now `fitSt` shrinks it from
@@ -170,7 +172,7 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-0. Whatever David reports from 4.1 (the small player sitting on the tabs, the speaker button in the top bar, Auto look following the phone, status bar icons in light, cover colors on real covers).
+0. Whatever David reports from 4.2 (the station name at the top of the player, wrapped names in lists) and 4.1 (the small player sitting on the tabs, the speaker button in the top bar, Auto look following the phone, status bar icons in light, cover colors on real covers).
 1. Whatever David reports from 3.9 on the Fold and in the Tesla (album art, the step buttons, car mode, the small player swipes).
 2. If the Tesla still shows no cover: ask whether Spotify shows one there (if not, it is the phone's AVRCP setting).
 3. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
