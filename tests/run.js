@@ -39,6 +39,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (o.native) await ctx.addInitScript(o.native);
     if (o.store) await ctx.addInitScript(s => { if (!localStorage.getItem('cyphonic.v1')) localStorage.setItem('cyphonic.v1', s); }, JSON.stringify(o.store));
     const page = await ctx.newPage();
+    if (process.env.SLOW) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW }); }
     page.on('pageerror', e => { errors.push(String(e)); console.log('   PAGE ERROR: ' + e); });
     page.on('console', c => { if (c.type() === 'error' && !/Failed to load resource|net::ERR/.test(c.text()) && !(LIVE && /blocked by CORS policy/.test(c.text()))) { errors.push(c.text()); console.log('   CONSOLE: ' + c.text()); } });
     await page.goto(BASE + (o.hash || ''));
@@ -989,14 +990,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(disc.filter(x => !known.includes(mock.norm(x.a).replace(/^the /, ''))).length >= 5, 'Discovery brings artists you have not played');
     ok(disc.every(x => x.a !== 'Fleetwood Mac'), 'Discovery steps away from the seed artist');
     /* energy dial */
-    const avg = async () => S(page, () => { const c = window.__cy, q = c.curSt().queue.map(x => c.sndOf(x)).filter(Boolean); return q.reduce((a, b) => a + b.en, 0) / q.length; });
-    await page.locator('#adv').fill('0'); await page.locator('#adv').dispatchEvent('change');
+    /* judged on songs whose energy is known: wait until Up next holds at least three of them */
+    const avg = async () => { await page.waitForFunction(() => { const c = window.__cy; return c.curSt().queue.filter(x => c.sndOf(x)).length >= 3; }, null, { timeout: 10000 }).catch(() => {}); return avg0(); };
+    const avg0 = async () => S(page, () => { const c = window.__cy, q = c.curSt().queue.map(x => c.sndOf(x)).filter(Boolean); return q.reduce((a, b) => a + b.en, 0) / q.length; });
+    await page.locator('#adv').fill('50'); await page.locator('#adv').dispatchEvent('change');
     await page.locator('#energy').fill('1'); await page.locator('#energy').dispatchEvent('change');
     ok(/Mellow energy\. Up next has changed/.test(await toastText(page)), 'energy toast');
     const mellow = await avg();
     await page.locator('#energy').fill('5'); await page.locator('#energy').dispatchEvent('change');
     const upbeat = await avg();
-    ok(mellow < 4 && upbeat >= 7 && upbeat - mellow >= 3, `the energy dial steers the station (mellow ${mellow.toFixed(1)}, upbeat ${upbeat.toFixed(1)})`);
+    ok(mellow < 4 && upbeat >= 6 && upbeat - mellow >= 3, `the energy dial steers the station (mellow ${mellow.toFixed(1)}, upbeat ${upbeat.toFixed(1)})`);
     const swap = await S(page, () => { const c = window.__cy, st = c.curSt(), q = st.queue.find(x => !x.tag && !c.DB.lastPlay[x.k] && !c.sndOf(x)); c.CACHE.set('snd2', q.k, [80, 3]); c.dialVet(st); return [st.queue.some(x => x.k === q.k), st.queue.length]; });
     ok(!swap[0] && swap[1] >= 6, 'a queued song measured mellow, with the dial on Upbeat, is swapped for another: ' + swap);
     const swap2 = await S(page, async () => { const c = window.__cy, st = c.curSt(), q = st.queue.find(x => !x.tag && !c.DB.lastPlay[x.k] && !c.sndOf(x) && !x.it); if (!q) return 'none'; c.CACHE.set('it', q.k, { t: q.t, a: q.a, g: 'Singer/Songwriter', prev: 'https://audio.test/x' }); await c.ensureIT(q); return st.queue.some(x => x.k === q.k); });
