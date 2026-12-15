@@ -17,6 +17,11 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
+## On claude/next, not built yet
+- No text is cut off with "..." anywhere (David, 15 Dec, screenshot of "Your weekly di..."): a block at the end of
+  `<style>` ("4.2: no text is cut off") turns every ellipsis / two-line clamp into wrapping. Test "4.2: no text is cut
+  off..." (long station name on short phone, Fold cover, Fold inner; scans the page for cut-off text, hidden `.vh` labels excepted).
+
 ## In 4.1 (built 15 Dec, build 139, 7:34 AM Pacific)
 - Option A from the "Progress bar" tab: `#outBtn` (speaker) lives in the top bar beside settings (shown only on the player),
   `#openAM` beside the three dots in `.info`; the progress bar has the full row. With the speaker showing, the station

@@ -367,6 +367,9 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .seg3 button[aria-checked=true]{background:var(--mint);color:var(--on);font-weight:800}
 :root[data-look=light] .art,:root[data-look=light] .mini{box-shadow:0 8px 22px rgb(0 0 0/.18)}
 :root[data-look=light] input[role=switch]:checked::before{background:var(--on)}
+/* 4.2: no text is cut off with "..." (David, 15 Dec); long names wrap onto more lines instead */
+.stbtn b span,.stbtn .mode,.lyrNext,.tops li span:first-child,.gcard span:last-child,.stile small,.reord span,.meta b,.meta small,.jt b,.jt small,.mgo b,.mgo small,.carInfo p,.ptile b,.stile b,.carInfo h2{white-space:normal;overflow:visible;text-overflow:clip;display:block;-webkit-line-clamp:none;overflow-wrap:anywhere}
+.stbtn b span,.stbtn .mode{text-align:center;text-wrap:balance}
 </style>
 </head>
 <body>

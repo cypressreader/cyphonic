@@ -1496,6 +1496,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await ctx.close();
     }
   };
+  tests['4.2: no text is cut off with "..."; a long station name wraps and the player still fits'] = async () => {
+    for (const [w, h, name] of [[360, 640, 'short phone'], [374, 860, 'Fold cover screen'], [884, 904, 'Fold inner screen']]) {
+      const { ctx, page } = await open({ viewport: { width: w, height: h }, mock: { audioSeconds: 30 } });
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+      await S(page, () => { const st = window.__cy.curSt(); st.name = 'Your weekly discovery from fans of everything'; window.__cy.renderUpNext(); document.getElementById('stName').textContent = st.name; });
+      await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(400);
+      const cut = await S(page, () => [...document.querySelectorAll('body *')].filter(e => (getComputedStyle(e).textOverflow === 'ellipsis' && e.clientWidth > 1) || (e.offsetParent && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'hidden' && e.textContent.trim() && !e.children.length)).map(e => (e.id || e.className) + ': ' + e.textContent.trim().slice(0, 20)));
+      ok(!cut.length, `${name}: nothing is cut off with "..." ` + JSON.stringify(cut));
+      const r = await S(page, () => { const n = document.getElementById('stName'), b = document.getElementById('stBtn').getBoundingClientRect(), g = document.getElementById('gear') || document.querySelector('header button:last-of-type'); const c = document.querySelector('#v-playing .controls').getBoundingClientRect(), nav = document.querySelector('nav').getBoundingClientRect(); return { full: n.textContent, lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight || 20)), w: Math.round(b.width), left: Math.round(b.left), right: Math.round(b.right), gap: Math.round(nav.top - c.bottom), sy: scrollY }; });
+      ok(r.left >= 0 && r.right <= w, `${name}: the station name stays on screen ` + JSON.stringify(r));
+      ok(r.gap >= 0 && r.sy === 0, `${name}: the player buttons still sit above the tab bar (${r.gap}px to spare)`);
+      await shot(page, 'wrap-' + w + 'x' + h);
+      await ctx.close();
+    }
+  };
   tests['4.0: the look follows the phone, or stays light or dark; soft-corner buttons and a joined bar'] = async () => {
     const look = p => S(p, () => [document.documentElement.dataset.look || 'dark', getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body).color]);
     const d = await open({ mock: { audioSeconds: 30 }, viewport: { width: 374, height: 860 }, colorScheme: 'dark' }), page = d.page; await page.waitForSelector('#v-start.on');
