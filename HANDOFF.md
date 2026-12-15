@@ -22,6 +22,12 @@
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
 ## Building the review (David answered 15 Dec: 59 accepted, 2 denied)
+
+**Progress (15 Dec, afternoon):** 19 of 59 built and tested on `claude/next` (ticked in `review/DECISIONS.md`), NOT built for the phone yet - next version is 4.7 when David says Build. Full suite 728/0 in dark and light after this batch.
+- Done: Settings is a short list with a page each (`setPg`, `SETP`, rows `[data-o=setp][data-pg=play|lyrics|look|app|lb|backup|about]`); station settings is the dials plus More / Save as a playlist / Your taste (`stPg`, `#stMore`); the three-dot menu is grouped (This song / This station / Cyren) and holds Sleep timer, Wake up, Settings; artist name opens "Start <artist> radio"; toasts wait for undo; history keeps 3000 and shows 150 at a time; storage-full fallback in `saveNow`.
+- Half done: engine-1 (the code is in, its storage-full test is not written), look-7 (search box done; placeholder and spacing not).
+- Tests: `gear(page, pg)` opens a Settings page; `openSt(page, 'save')` opens the save page and opens More.
+- Next batches, in order: Your taste (taste-1,2,3,5,6,7,8), wording (words-1,2,3,4,6,7,8), flow/look/access leftovers, discovery 1-9, engine 2,3,4,6,7.
 - The checklist is `review/DECISIONS.md`: tick each item when built and tested. Work in batches, commit each, full suite before a Build.
 
 ### How the review was made
