@@ -167,7 +167,8 @@ button.row:active{background:rgb(77 230 166/.08)}
 #v-playing.tight .why,#v-playing.tight .nu{display:none}#v-playing.tight .stbtn{margin-bottom:4px}#v-playing.tight .info{margin-top:10px}#v-playing.tight .preview,#v-playing.tight .controls{margin-top:12px}
 #upnext .meta .pill{display:block;margin-top:3px;padding:0;background:none;border-radius:0;color:var(--acc);font-size:13px;font-weight:500}#upnext .meta .pill.cool{color:var(--cool)}
 .pill.cool{background:var(--panel);color:var(--ink)}
-.ico{flex:none;color:var(--soft);font-size:14px}
+.stile.world{position:relative}
+.ico{flex:none;color:var(--soft);font-size:14px}.tm{font-size:13px;white-space:nowrap;margin-left:6px}.hrt{color:var(--acc)}
 .note{font-size:14px;color:var(--soft);margin-top:18px}
 .hero{padding:20px 0 8px}
 .hero h1{font-size:32px}
@@ -185,6 +186,8 @@ button.row:active{background:rgb(77 230 166/.08)}
 .chip.on{background:var(--emerald);border-color:var(--emerald);color:var(--on);font-weight:600}
 .toast{flex-wrap:wrap}.toast p{min-width:60%}
 .block{margin-top:26px}
+/* Home: on the phone the wide shelves sit between the top part and the 'songs you like' column; on a wide screen they run the full width below both */
+@media(max-width:679px){#v-start.on{display:flex;flex-direction:column;width:100%;min-width:0}#v-start>.startgrid{display:contents}#v-start>.startgrid>:first-child{order:1}#v-start>.startwide{order:2}#v-start>.startgrid>:last-child{order:3}#v-start>.startgrid>*,#v-start>.startwide{min-width:0;max-width:100%}}
 .kind{font-size:13px;color:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 7px;flex:none}
 .empty{color:var(--soft);padding:14px 0}
 .cols{display:grid;gap:30px}
@@ -269,8 +272,8 @@ nav a[aria-current=page] svg{color:var(--acc)}
  .np{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}
  .side{padding-top:58px}
  .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
- #moods .shelf{grid-template-columns:repeat(4,minmax(0,1fr))}
  .pins,.shelf{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));overflow:visible;margin:8px 0 22px;padding:0}
+ #moods .shelf{grid-template-columns:repeat(4,minmax(0,1fr))}
  .hero h1{font-size:40px}
  .startgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:36px;align-items:start}
  .sheet{bottom:auto;top:50%;border-radius:18px;transform:translateY(-40%);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
@@ -462,11 +465,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
      <div class="chips" role="group" aria-label="Mood for My Cyren" id="mycMoods"></div>
     </div>
     <div class="block" id="jbi" hidden><h2 class="sec">Jump back in</h2><div class="jgrid" id="jbiTiles"></div></div>
-    <div class="block" id="mfy" hidden><h2 class="sec">Made for you</h2><div class="shelf" id="mfyTiles"></div></div>
     <div class="block" id="moods" hidden></div>
-    <div class="block" id="xpl" hidden><h2 class="sec">Explore</h2><div class="shelf" id="xplTiles"></div></div>
-    <div class="block" id="riseB" hidden><h2 class="sec">Rising artists</h2><div class="shelf round" id="riseTiles"></div></div>
-    <div class="block" id="world"><h2 class="sec">Top songs around the world</h2><div class="shelf" id="worldTiles"></div></div>
    </div>
    <div>
     <div class="block card" id="pandoraCard">
@@ -483,6 +482,12 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
      <ul class="list" id="liked"></ul>
     </div>
    </div>
+  </div>
+  <div class="startwide">
+    <div class="block" id="mfy" hidden><h2 class="sec">Made for you</h2><div class="shelf" id="mfyTiles"></div></div>
+    <div class="block" id="xpl" hidden><h2 class="sec">Explore</h2><div class="shelf" id="xplTiles"></div></div>
+    <div class="block" id="riseB" hidden><h2 class="sec">Rising artists</h2><div class="shelf round" id="riseTiles"></div></div>
+    <div class="block" id="world"><h2 class="sec">Top songs around the world</h2><div class="shelf" id="worldTiles"></div></div>
   </div>
  </section>
 
@@ -1512,8 +1517,8 @@ function renderUpNext(){
   const ar=DB.artists[artistKey(s.a)];
   const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
   const sd=sideOf(st,s),deep=modeOf(st)==='deep'&&((s.src==='own'&&s.rank>=10)||(s.src==='sim'&&s.rank>=8));
-  const pill=ar&&ar.w<0?lab(' cool','❄','Playing less'):s.tag==='thumb'?lab('','♥','Liked'):s.tag==='variety'?lab('','✦','Added variety'):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
-  return `<li style="display:flex;align-items:center;gap:6px">${st.kind==='playlist'?'':'<span class="grip" aria-hidden="true"></span>'}<button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${esc(s.a)}</small>${pill}</span></button>${st.kind==='playlist'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}</li>`}).join('');
+  const pill=ar&&ar.w<0?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':s.tag==='variety'?lab('','✦','Added variety'):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
+  return `<li style="display:flex;align-items:center;gap:6px">${st.kind==='playlist'?'':'<span class="grip" aria-hidden="true"></span>'}<button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${esc(s.a)}${s.tag==='thumb'?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}</li>`}).join('');
  $('upnext').innerHTML=rows||(rt.loading||rt.expanding?loadRow('Finding songs for this station…'):st.kind==='playlist'?`<li class="empty">${st.id==='fresh'?'That’s the whole mix.':'That’s the end of the playlist.'}</li>`:'<li class="empty">Nothing lined up yet.</li>');
 
 }
@@ -2482,7 +2487,7 @@ function histRows(){
   const d=new Date(h.ts),t=new Date(),y=new Date(t-DAY),lab=d.toDateString()===t.toDateString()?'Today':d.toDateString()===y.toDateString()?'Yesterday':d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
   if(lab!==day){day=lab;out+=`<li class="fine" style="padding:12px 0 2px;border:0">${esc(lab)}</li>`}
   const on=!!DB.liked[h.k];
-  out+=`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(h.t)}" data-pa="${esc(h.a)}"><span><b>${esc(h.t)}</b><small>${esc(h.a)} · ${esc(d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</small></span></button><button class="btn" style="min-height:44px;min-width:44px;padding:0 10px;flex:none" data-o="hlike" data-i="${i}" aria-pressed="${on}" aria-label="Like ${esc(h.t)}">${on?'♥':'♡'}</button>${openB(songLink(trackOf(h)),h.t)}<button class="btn" style="min-height:44px;min-width:44px;padding:0 10px;flex:none" data-o="hadd" data-i="${i}" aria-label="Add ${esc(h.t)} to a playlist"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></li>`});
+  out+=`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(h.t)}" data-pa="${esc(h.a)}"><span><b>${esc(h.t)}</b><small>${esc(h.a)}</small></span></button><button class="btn" style="min-height:44px;min-width:44px;padding:0 10px;flex:none" data-o="hlike" data-i="${i}" aria-pressed="${on}" aria-label="Like ${esc(h.t)}">${on?'♥':'♡'}</button>${openB(songLink(trackOf(h)),h.t)}<button class="btn" style="min-height:44px;min-width:44px;padding:0 10px;flex:none" data-o="hadd" data-i="${i}" aria-label="Add ${esc(h.t)} to a playlist"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></li>`});
  if(more)out+=`<li style="border:0;padding-top:12px"><button class="btn" data-o="hmore">Show ${Math.min(more,150)} older</button></li>`;
  return out||'<li class="empty">Nothing in your history matches.</li>'}
 /* ---------- add-along: move a playlist into your music app one song at a time, without losing your place ---------- */
@@ -2884,14 +2889,14 @@ function renderStations(){
  const cap=!stAll&&!libQ&&sts.length>8;
  $('stations').innerHTML=(cap?sts.slice(0,8):sts).map(s=>{const n=Object.values(DB.liked).filter(l=>l.sid===s.id).length,on=s.id===DB.cur;
   const sd=s.seeds[0],art=sd.it&&sd.it.art||(s.now&&s.now.it&&artistKey(s.now.a)===artistKey(sd.a)?s.now.it.art:'');
-  return `<li class="lrow"><button class="row" data-st="${esc(s.id)}"><span class="thumb">${thumbOf({a:sd.a,art})}</span><span class="meta"><b>${esc(s.name)}</b><small>${esc(s.seeds.map(x=>x.type==='song'?x.t:x.a).join(' + '))} · ${advName(s)}${s.saved?' · Playlist saved':''}${n?` · ${n} liked`:''}</small></span>${on?'<span class="nowb inl" aria-hidden="true"><i></i><i></i><i></i></span><span class="vh">Playing</span>':`<small class="ico">${esc(whenText(s.when))}</small>`}</button>${moreBtn(s)}</li>`}).join('')+(cap?`<li style="padding-top:10px"><button class="btn" data-stall="1">Show all ${sts.length}</button></li>`:'')||`<li class="empty">${libQ?'No stations match.':'Stations you start are kept here.'}</li>`;
+  return `<li class="lrow"><button class="row" data-st="${esc(s.id)}"><span class="thumb">${thumbOf({a:sd.a,art})}</span><span class="meta"><b>${esc(s.name)}</b><small>${esc(s.seeds.map(x=>x.type==='song'?x.t:x.a).join(' + '))} · ${advName(s)}${s.saved?' · Playlist saved':''}</small></span>${n?`<small class="ico tm"><span aria-hidden="true">♥ </span>${n}<span class="vh"> liked</span></small>`:''}${on?'<span class="nowb inl" aria-hidden="true"><i></i><i></i><i></i></span><span class="vh">Playing</span>':`<small class="ico tm">${esc(whenText(s.when))}</small>`}</button>${moreBtn(s)}</li>`}).join('')+(cap?`<li style="padding-top:10px"><button class="btn" data-stall="1">Show all ${sts.length}</button></li>`:'')||`<li class="empty">${libQ?'No stations match.':'Stations you start are kept here.'}</li>`;
  const nLiked=Object.keys(DB.liked).length;
  $('likedAll').innerHTML=nLiked?`<li><button class="row" data-likes="1" aria-haspopup="dialog"><span class="thumb">${tile('Liked songs')}</span><span class="meta"><b>Liked songs</b><small>${nLiked===1?'1 song':nLiked+' songs'}</small></span></button></li>${nLiked>=3?`<li><button class="row" data-likedradio="1"><span class="thumb">${tile('Liked radio')}</span><span class="meta"><b>Liked songs radio</b><small>Mixed with new songs like them</small></span>${svgPlay}</button></li>`:''}`:'<li class="empty">Every song you like collects here.</li>';
  $('plBlock').hidden=false;
  $('playlists').innerHTML=libSort(DB.playlists.filter(libMatch)).map(p=>`<li class="lrow"><button class="row" data-pl="${esc(p.id)}"><span class="thumb">${tile(p.name)}</span><span class="meta"><b>${esc(p.name)}</b><small>${plTracks(p).length===1?'1 song':plTracks(p).length+' songs'}${p.auto?' · keeps itself up to date':(p.kind==='liked'?' you liked':p.kind==='next'?' from what was coming up':p.kind==='heard'?' you heard':'')+' · '+esc(whenText(p.ts))}</small></span></button>${moreBtn(p)}</li>`).join('');
  $('history').innerHTML=DB.hist.slice(0,14).map((h,i)=>{const k=h.k;
   const mark=DB.liked[k]?svgUp:DB.disliked[k]?svgDn:DB.tired[k]>nowMs()?'<small class="ico">Hidden for a month</small>':DB.skipped[k]?'<small class="ico">Skipped</small>':'';
-  return `<li><button class="row" data-h="${i}"><span class="thumb">${thumbOf(h)}</span><span class="meta"><b>${esc(h.t)}</b><small>${esc(h.a)} · ${esc(h.sn||'')} · ${esc(whenText(h.ts))}</small></span>${mark}</button></li>`}).join('')+(DB.hist.length?`<li><button class="row" data-hall="1" aria-haspopup="dialog"><span class="meta"><b>See all your history</b><small>${DB.hist.length===1?'1 song':'The last '+DB.hist.length+' songs'}, with Add to a playlist</small></span></button></li>`:'')||'<li class="empty">Songs you play show here.</li>';
+  return `<li><button class="row" data-h="${i}"><span class="thumb">${thumbOf(h)}</span><span class="meta"><b>${esc(h.t)}</b><small>${esc(h.a)}${h.sn&&h.sid!==DB.cur?' · '+esc(h.sn):''}</small></span>${mark}<small class="ico tm">${esc(whenText(h.ts))}</small></button></li>`}).join('')+(DB.hist.length?`<li><button class="row" data-hall="1" aria-haspopup="dialog"><span class="meta"><b>All history</b><small>${DB.hist.length===1?'1 song':DB.hist.length.toLocaleString()+' songs'}</small></span></button></li>`:'')||'<li class="empty">Songs you play show here.</li>';
  libRender();
 }
 $('moods').onclick=e=>{const b=e.target.closest('[data-mood]');if(b)moodStation(b.dataset.mood)};
@@ -3316,7 +3321,7 @@ function renderExplore(){
  $('xpl').hidden=!h.length;$('xplTiles').innerHTML=h.join('');
  const R=DB.rise&&DB.rise.list||[];
  $('riseB').hidden=!R.length;$('riseTiles').innerHTML=R.map(r=>`<button class="stile" data-rise="${esc(r.a)}"><span class="cov">${r.art?`<img src="${esc(bigArt(r.art).replace('600x600','300x300'))}" alt="" loading="lazy" data-fb="${esc(r.a)}">`:tile(r.a)}</span><span><b>${esc(r.a)}</b><small>First songs in ${r.y}</small></span></button>`).join('');
- $('worldTiles').innerHTML=WORLD.map(w=>`<button class="stile mood world" data-world="${w[0]}" style="--m1:${w[2]};--m2:${w[3]}"><span class="cov" aria-hidden="true"><span>${esc(w[1])}</span></span><span><b>${esc(w[1])}</b></span></button>`).join('');
+ $('worldTiles').innerHTML=WORLD.map(w=>`<button class="stile mood world" data-world="${w[0]}" style="--m1:${w[2]};--m2:${w[3]}"><span class="cov" aria-hidden="true"><span>${esc(w[1])}</span></span><span class="vh"><b>${esc(w[1])}</b></span></button>`).join('');
 }
 $('xplTiles').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const v=b.dataset.x;
  if(v==='rabbit'){const s=rabbitSeed();if(s)rabbitStart(s);return}
