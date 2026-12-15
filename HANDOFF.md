@@ -21,7 +21,7 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## On claude/next, not built yet
+## Built as 4.4 (v142, 15 Dec 9:28 AM Pacific)
 - No other music service named in the app (David, 15 Dec: "We don't need to mention Pandora at all or any other music
   player"). The Pandora card is "Start from songs you love"; its sheet, toast, "added by you" labels and the stats row
   are reworded (code names like `DB.pandora` stay). "Saving it for Apple Music" uses the reader's chosen app.
