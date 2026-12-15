@@ -1,21 +1,18 @@
 # Handoff
 
-## Active state (15 Dec 2026, 3:30 PM Pacific)
-- **Live:** version 4.7, build 147 — https://github.com/cypressreader/cyphonic/releases/download/v147/cyphonic.apk
-  (15 Dec, 3:21 PM Pacific). `main` = `claude/next` (plus one notes-only commit on `claude/next`). Full suite: 788 passed,
-  0 failed (dark, light, and dark with the CPU slowed 4x: `SLOW=4 node tests/run.js`).
-- 4.7 is the whole expert review: all 59 items David accepted (details under "Building the review"). 4.4, 4.5, 4.6
-  (builds 142-145) came between; see "Built as 4.6" and whats-new.txt.
-- The web version (cypressreader.com/Cyren) serves the `web` branch, which the build moves after tests pass. Worker
-  `cyren` redeployed 15 Dec.
-- The morning services check runs daily from 16 Dec, 6:40 AM Pacific; an open issue labeled `services` means one is down.
-- Nothing is in progress. Waiting for David's findings from 4.7 on his phone.
-
-## Next 3 tasks
-1. David's feedback on 4.7 from the phone: the weekly backup and "Restore the backup from <date>" (only tested against a
-   stand-in), credits / Other versions / country decades on a real network (MusicBrainz is often busy).
-2. Look at the first morning services check (Actions, "Check the real services") and confirm it ran clean.
-3. If a decade station says "Few songs fit this station's era", consider loosening the era filter on `wd:` stations.
+## Active state (15 Dec 2026, 4:50 PM Pacific)
+- **Live:** 4.7, build 147 — https://github.com/cypressreader/cyphonic/releases/download/v147/cyphonic.apk
+- **On `claude/next`, not built (next is 4.8; bump APP_LABEL in index.html + build-apk.yml, whats-new.txt at TOP):**
+  1. Back arrow for any sheet opened from another sheet (`shStack`, `shBack`, `SHRE`, `#sheetBack` in the sheet header);
+     the phone's Back (`cyBack`) steps back the same way; on a Settings page the arrow goes up a level first (`.sback`).
+  2. Your taste "Playing less" showed "1797229153810 dislikes": `tDis` summed dislike timestamps; now counts (`tHas`).
+  3. Black-and-white covers: the progress bar is gray (`artTint` sets TINT.c to grays) instead of Cyren green.
+     David's "lost the color again" was a B&W cover (Cigarettes After Sex), not a bug in the tint code.
+  4. Fold inner screen: cover runs to the top/left edges and fades like the phone (CSS block "4.8" before `.search label`;
+     `fitArt0` adds the 20px bleed `bl`). **WAITING on David to pick A (fades bottom + right) or B (bottom only)** —
+     pictures in `review/tablet/` (not committed). Built now = A. For B, drop the second gradient in the mask.
+- Tests: full suite 804 passed; the 2 fails were test assumptions, fixed and rerun clean. New: "every menu opened
+  from another menu goes back to it", "the cover color follows every song".
 
 ## Earlier builds
 - Version 4.3, build 141 — https://github.com/cypressreader/cyphonic/releases/download/v141/cyphonic.apk

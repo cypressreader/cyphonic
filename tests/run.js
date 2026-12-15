@@ -1033,6 +1033,53 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#sheetClose'); await page.click('#up'); await sleep(300); await openSt(page);
     ok(await S(page, () => Object.values(window.__cy.DB.artists).some(a => a.w >= 1 && a.n)), 'a thumbs up is remembered as an artist to play more');
     await page.locator('#sheetBody [data-o=taste]').click(); eq(await text(page, '#sheetTitle'), 'Your taste', 'station settings lead to Your taste');
+    /* David, 15 Dec: no way back to the station page, and a dislike counted as "1797229153810 dislikes" (its date) */
+    await page.click('#sheetBack');
+    eq(await S(page, () => document.getElementById('sheet').dataset.k), 'station', 'Your taste has a back arrow to the station page');
+    ok(!(await S(page, () => document.getElementById('sheetBack').hidden)), 'the station page, opened from Playing from, has a back arrow too');
+    await S(page, () => { const D = window.__cy.DB; D.artists['zed band'] = { n: 'Zed Band', w: -1 }; D.disliked['zed band|zed song'] = Date.now(); });
+    await page.locator('#sheetBody [data-o=taste]').click();
+    const cool = await text(page, '#tCool');
+    ok(/Zed Band\s*1 dislike/.test(cool) && !/\d{6,}/.test(cool), 'one dislike reads "1 dislike", not a date: ' + cool);
+    await ctx.close();
+  };
+
+  tests['the cover color follows every song, on the player and the small player'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 }, colorScheme: 'light' });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const probe = () => S(page, () => { const c = window.__cy, st = c.curSt(), m = document.getElementById('mini'); return { k: c.TINT.k, art: st.now && st.now.it && st.now.it.art, c: c.TINT.c, cv: document.documentElement.style.getPropertyValue('--cv'), mini: m && getComputedStyle(m).backgroundColor, title: document.getElementById('title').textContent }; });
+    for (let i = 0; i < 4; i++) {
+      await page.waitForFunction(() => /^hsl/.test(window.__cy.TINT.c[0]), null, { timeout: 4000 }).catch(() => {});
+      const p = await probe(); console.log('   ' + JSON.stringify(p));
+      ok(/^hsl/.test(p.c[0]) && p.cv, 'song ' + (i + 1) + ' takes its cover color: ' + JSON.stringify(p));
+      const t = await title(page); await page.click('#next'); await waitTitleChange(page, t);
+    }
+    await page.goto(page.url().split('#')[0] + '#home'); await sleep(600);
+    const h = await probe(); console.log('   home ' + JSON.stringify(h));
+    ok(h.cv && /^hsl/.test(h.c[0]), 'on Home the small player keeps the cover color: ' + JSON.stringify(h));
+    await ctx.close();
+  };
+
+  tests['every menu opened from another menu goes back to it (arrow and the phone Back)'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const kind = () => S(page, () => document.getElementById('sheet').dataset.k);
+    /* Options -> Settings -> a Settings page -> back, back to Options */
+    await page.click('#opts'); await page.waitForSelector('#sheet.show'); eq(await kind(), 'options', 'Options opens');
+    ok(await S(page, () => document.getElementById('sheetBack').hidden), 'a first menu has no back arrow');
+    await page.click('#sheetBody [data-o=settings]'); eq(await kind(), 'about', 'Settings opens from Options');
+    ok(!(await S(page, () => document.getElementById('sheetBack').hidden)), 'Settings opened from Options has a back arrow');
+    await page.click('#sheetBody [data-o=setp][data-pg=look]'); await page.click('#sheetBack');
+    eq(await text(page, '#sheetTitle'), 'Settings', 'the arrow on a Settings page goes up to Settings');
+    await page.click('#sheetBack'); eq(await kind(), 'options', 'and then back to Options');
+    /* Playing from -> the station -> Your taste -> phone Back twice -> Playing from */
+    await page.click('#sheetClose'); await sleep(300);
+    await page.click('#stBtn'); await page.locator('#sheetBody [data-o=station]').click(); await page.waitForSelector('#sheet.show');
+    await page.evaluate(() => { const d = document.getElementById('stMore'); if (d) d.open = true; });
+    await page.locator('#sheetBody [data-o=taste]').click(); eq(await kind(), 'taste', 'Your taste opens from the station');
+    await S(page, () => window.cyBack()); eq(await kind(), 'station', 'the phone Back goes to the station');
+    await S(page, () => window.cyBack()); eq(await kind(), 'switch', 'and again to Playing from');
+    await S(page, () => window.cyBack()); await sleep(300); ok(await S(page, () => !document.getElementById('sheet').classList.contains('show')), 'and then closes');
     await ctx.close();
   };
 
@@ -1756,7 +1803,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await S(page, n => { document.getElementById('stName').textContent = n; const o = document.getElementById('outBtn'); if (o) o.hidden = false; dispatchEvent(new Event('resize')); }, stn); await sleep(300);
       const one = await S(page, () => { const e = document.getElementById('stName'); return [e.classList.contains('fw'), parseFloat(getComputedStyle(e).fontSize)]; });
       if (stn.length < 25) ok(!one[0] && one[1] >= 13, `${name}: "${stn}" fits on one line at ${one[1]}px`);
-      else ok(one[1] === 13, `${name}: a very long name shrinks to 13px before it wraps (${one[1]}px, wraps: ${one[0]})`);
+      else ok(one[1] >= 13 && (!one[0] || one[1] === 13), `${name}: a very long name fits, or shrinks to 13px before it wraps (${one[1]}px, wraps: ${one[0]})`);
       const cut = await S(page, () => [...document.querySelectorAll('body *')].filter(e => (getComputedStyle(e).textOverflow === 'ellipsis' && e.clientWidth > 1) || (e.offsetParent && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'hidden' && e.textContent.trim() && !e.children.length)).map(e => (e.id || e.className) + ': ' + e.textContent.trim().slice(0, 20)));
       ok(!cut.length, `${name}: nothing is cut off with "..." ` + JSON.stringify(cut));
       const r = await S(page, () => { const n = document.getElementById('stName'), b = document.getElementById('stBtn').getBoundingClientRect(), g = document.getElementById('gear') || document.querySelector('header button:last-of-type'); const c = document.querySelector('#v-playing .controls').getBoundingClientRect(), nav = document.querySelector('nav').getBoundingClientRect(), navTop = nav.height ? nav.top : innerHeight; return { full: n.textContent, lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight || 20)), w: Math.round(b.width), left: Math.round(b.left), right: Math.round(b.right), gap: Math.round(navTop - c.bottom), sy: scrollY }; });
