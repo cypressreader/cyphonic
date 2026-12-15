@@ -1,3 +1,7 @@
+3.6
+- The player fits on one screen. The album cover shrinks just enough that the buttons always sit above the tab bar, on the cover screen and the inner screen, so you never scroll to reach them.
+- Up next shows whole song names. The note saying why a song is there (♥ From your thumbs up, ✦ Added variety, ❄ Cooled) is now small text under the artist instead of a green button.
+
 3.5
 - Songs blend into each other like a DJ mix. Choose how long in Settings under "Blend songs" (Off, 3, 6 or 12 seconds). Songs from the same album play straight through with no fade.
 - The next song loads while this one plays, so the change is instant, and long videos no longer end on a silent or talking tail.

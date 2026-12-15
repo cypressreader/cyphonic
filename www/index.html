@@ -142,9 +142,9 @@ button.row:active{background:rgb(77 230 166/.08)}
 .meta b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .meta small{display:block;font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{font-size:13px;color:var(--bg);background:var(--mint);border-radius:99px;padding:2px 9px;flex:none;font-weight:600}
-/* in Up next the label sits under the artist, so the title and artist keep the whole row */
+/* in Up next the label is plain text under the artist (it says why the song is here; it isn't a button) */
 #v-playing.tight .why,#v-playing.tight .sound{display:none}#v-playing.tight .stbtn{margin-bottom:4px}#v-playing.tight .info{margin-top:10px}#v-playing.tight .preview,#v-playing.tight .controls{margin-top:12px}
-#upnext .meta .pill{display:inline-block;margin-top:4px;font-size:12px;padding:1px 8px}
+#upnext .meta .pill{display:block;margin-top:3px;padding:0;background:none;border-radius:0;color:var(--mint);font-size:13px;font-weight:500}#upnext .meta .pill.cool{color:#8fb8ff}
 .pill.cool{background:#26392e;color:var(--ink)}
 .ico{flex:none;color:var(--soft);font-size:14px}
 .note{font-size:14px;color:var(--soft);margin-top:18px}
@@ -386,7 +386,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='3.5';
+const APP_LABEL='3.6';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1277,7 +1277,8 @@ function renderUpNext(){
  const st=curSt();if(!st)return;const rt=rtOf(st);
  const rows=(st.queue||[]).slice(0,6).map(s=>{
   const ar=DB.artists[artistKey(s.a)];
-  const pill=ar&&ar.w<0?'<span class="pill cool">Cooled</span>':s.tag==='thumb'?'<span class="pill">From your thumbs up</span>':s.tag==='variety'?'<span class="pill">Added variety</span>':'';
+  const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
+  const pill=ar&&ar.w<0?lab(' cool','❄','Cooled'):s.tag==='thumb'?lab('','♥','From your thumbs up'):s.tag==='variety'?lab('','✦','Added variety'):'';
   return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${esc(s.a)}</small>${pill}</span></button>${st.kind==='playlist'?'':`<button class="unq" data-unq="${esc(s.k)}" aria-label="Take ${esc(s.t)} out of Up next">${svgX}</button>`}</li>`}).join('');
  $('upnext').innerHTML=rows||(rt.loading||rt.expanding?loadRow('Finding songs for this station…'):st.kind==='playlist'?`<li class="empty">${st.id==='fresh'?'That’s the whole mix.':'That’s the end of the playlist.'}</li>`:'<li class="empty">Nothing lined up yet.</li>');
  $('upnote').textContent=st.kind==='playlist'?'':'Tap a song to play it now. Press and hold to move it, or swipe it away. No song repeats within 3 hours, and no artist plays twice in a row.';
