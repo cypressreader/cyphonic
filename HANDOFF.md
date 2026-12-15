@@ -22,6 +22,9 @@
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
 ## Built as 4.5
+- How far it roams: five steps (`st.r5`, helper `rng(st)`; old `st.near` 1/2/3 reads as 1/3/5; off-genre weight
+  .2/.45/.75 for steps 2/3/4; share links carry `g`). The 4.5 build first failed on a test that lost its wait
+  for the first-listen mark (fixed).
 - The why-line under the artist is a few words and never repeats the artist (David, 15 Dec: "least writing as
   possible... Less is more"; he approved the table): Started this station, Variety you added, Since you liked X,
   You liked this, An old favorite, A fan favorite, More from them, Deep cut, For fans of X, Close to X,

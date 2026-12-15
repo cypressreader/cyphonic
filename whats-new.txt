@@ -1,5 +1,6 @@
 4.5
 - The line under the artist is shorter: "For fans of Tame Impala", "Since you liked…", "A fan favorite", "Deep cut", "Variety you added". It no longer says "New to you".
+- "How far it roams" has five steps instead of three: Stay close, Mostly close, Balanced, Roam and Wander. Your stations keep the setting they had.
 
 4.4
 - On a tablet or the Fold's big screen, the player uses the room: a bigger album cover, "Playing from" clear of the status bar, and the buttons spread down to the bottom instead of leaving empty space.

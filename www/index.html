@@ -678,7 +678,9 @@ const REDO=/\b(re-?recorded|re-?recording|remaster(ed)?|\d{4} version)\b/i, HITS
 const GFAM=[[/hip.?hop|rap/i,'hiphop'],[/r&b|soul|funk|motown|disco/i,'soul'],[/country|americana|bluegrass|folk|singer/i,'country'],[/electronic|dance|house|techno|edm|dubstep|trance/i,'dance'],[/jazz|blues/i,'jazz'],[/classical|opera|soundtrack|score/i,'classical'],[/latin|reggaeton|salsa|mexicano|urbano/i,'latin'],[/reggae|ska|dancehall/i,'reggae'],[/christian|gospel/i,'gospel'],[/rock|alternative|metal|punk|grunge|new wave/i,'rock'],[/pop/i,'pop']];
 const fam=g=>{for(const [re,f] of GFAM)if(re.test(g))return f;return String(g||'').toLowerCase()};
 const ERAS=[['','Any year'],['1960','60s and earlier'],['1970','70s'],['1980','80s'],['1990','90s'],['2000','00s'],['2010','10s'],['2020','20s'],['new','Last 2 years']];
-const NEAR=[['Stay close','Only songs in the same kind of music as the station’s first artist'],['Balanced','Mostly the same kind of music, with a few neighbours'],['Wander','Anything fans also play, whatever the genre']];
+const NEAR=[['Stay close','Only songs in the same kind of music as the station’s first artist'],['Mostly close','Nearly all the same kind of music'],['Balanced','Mostly the same kind of music, with a few neighbors'],['Roam','A good mix of nearby styles'],['Wander','Anything fans also play, whatever the genre']];
+/* 4.6: how far it roams has five steps (st.r5); a station from before keeps its place: its old 1/2/3 is 1/3/5 */
+const rng=st=>st.r5||[0,1,3,5][st.near||2];
 /* the year a song first came out: from ListenBrainz where it knows (the original release), otherwise the date Apple lists */
 const yearOf=c=>{const y=c&&c.r?CACHE.get('yr',c.r):0;return y||(c&&c.it&&c.it.d?+c.it.d.slice(0,4)||0:0)};
 function eraY(st,y){if(st.era==='new')return y>=new Date(nowMs()).getFullYear()-2;const e=+st.era;return e===1960?y<1970:y>=e&&y<e+10}
@@ -687,10 +689,10 @@ function fits(st,c){
  if(st.era){const y=yearOf(c);if(y&&!eraY(st,y))return false}
  const it=c.it;if(!it)return true;
  if(DB.clean&&it.x)return false;
- if((st.near||2)===1&&st.g&&it.g&&fam(it.g)!==st.g)return false;
+ if(rng(st)===1&&st.g&&it.g&&fam(it.g)!==st.g)return false;
  return true}
 /* a song in line that can't be judged yet: its year or Apple's details are still unknown */
-const unsure=(st,c)=>!c.it&&!c.dead&&((st.era&&!yearOf(c))||DB.clean||(st.near||2)===1);
+const unsure=(st,c)=>!c.it&&!c.dead&&((st.era&&!yearOf(c))||DB.clean||rng(st)===1);
 async function loadYears(ids){
  ids=[...new Set(ids.filter(r=>r&&CACHE.get('yr',r)===undefined))].slice(0,400);
  for(let i=0;i<ids.length;i+=25){
@@ -701,7 +703,7 @@ async function loadYears(ids){
  }
 }
 const bannedA=(st,ak)=>!!(DB.banned[ak]||(st&&st.ban&&st.ban[ak]));
-const hasFilter=st=>!!(DB.clean||st.era||(st.near||2)===1);
+const hasFilter=st=>!!(DB.clean||st.era||rng(st)===1);
 function pickIT(list,t,a){
  const nt=norm(t),na=artistKey(a);let best=null,bs=0;
  for(const s of list){
@@ -916,7 +918,7 @@ function scoreC(st,c,ctx){
  const aw=st.aw?(ar?ar.w:0)*.4+(st.aw[ak]||0):ar?ar.w:0;w*=aw>0?1+Math.min(aw,3)*.3:Math.pow(.4,Math.min(-aw,3));
  w*=Math.pow(.55,DB.skipped[k]||0);
  if(DB.liked[k])w*=1.2;
- if((st.near||2)===2&&st.g&&c.it&&c.it.g&&fam(c.it.g)!==st.g)w*=.45;
+ {const k=[1,1,.2,.45,.75,1][rng(st)];if(k<1&&st.g&&c.it&&c.it.g&&fam(c.it.g)!==st.g)w*=k}
  if(st.era&&!yearOf(c))w*=.2;
  /* the arc: each slot has an energy to aim for (the dial, off center, sets a fixed one); a song nobody has measured is neither favored nor shut out */
  const s=sndOf(c),real=!!(s&&!s.est);
@@ -2139,7 +2141,7 @@ function stationSheet(){
  <label class="kv" style="cursor:pointer;margin-top:10px"><span><b style="font-weight:500">Deep cuts</b><small>Lesser-played songs from the artists on this station</small></span><input type="checkbox" role="switch" id="deep" ${modeOf(st)==='deep'?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label></section>
  <section><h3>Energy</h3><p class="sub">Slide the station calmer or livelier without starting over.</p><div class="dial"><label for="energy">Energy: <output id="eOut">${ENERGY[st.energy-1]}</output></label><input type="range" id="energy" min="1" max="5" step="1" value="${st.energy}"><div class="ends"><span>Mellow</span><span>Upbeat</span></div></div></section>
  <section><h3>Era</h3><p class="sub">Keep this station to songs released in one period.</p><div class="chips" role="group" aria-label="Era">${ERAS.map(([v,l])=>`<button class="chip${(st.era||'')===v?' on':''}" data-era="${v}" aria-pressed="${(st.era||'')===v}">${l}</button>`).join('')}</div><p class="fine" style="margin-top:10px">Goes by the year a song first came out where ListenBrainz knows it, and by Apple’s release date otherwise.</p></section>
- <section><h3>How far it roams</h3><p class="sub" id="nearSub">${NEAR[(st.near||2)-1][1]}.</p><div class="dial"><label for="near">Range: <output id="nOut">${NEAR[(st.near||2)-1][0]}</output></label><input type="range" id="near" min="1" max="3" step="1" value="${st.near||2}"><div class="ends"><span>Stay close</span><span>Wander</span></div></div></section>
+ <section><h3>How far it roams</h3><p class="sub" id="nearSub">${NEAR[rng(st)-1][1]}.</p><div class="dial"><label for="near">Range: <output id="nOut">${NEAR[rng(st)-1][0]}</output></label><input type="range" id="near" min="1" max="5" step="1" value="${rng(st)}"><div class="ends"><span>Stay close</span><span>Wander</span></div></div></section>
  <section><h3>Add variety</h3><p class="sub">Add another artist to widen the station.</p><div class="chips">${seeds}</div><div class="chips" id="variety">${add}</div>
  <label for="vIn" class="sub" style="display:block;margin:14px 0 0">Or type any artist</label><div class="field"><input id="vIn" autocomplete="off" placeholder="Artist name" enterkeyhint="done"><button class="btn" data-o="addvar">Add</button></div></section>
  ${save}<section><h3>What Cyren has learned</h3><p class="sub">From your thumbs, skips and hidden songs, matched by both fans and sound (tempo and energy). It learns only from your own listening, and it stays on this phone.</p>
@@ -2297,7 +2299,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.name==='clean'){DB.clean=e.target.checked;save();if(st&&st.kind!=='playlist'){misfit=0;requeue(st);renderUpNext()}toast(DB.clean?'Songs Apple marks as explicit will be skipped.':'Explicit songs are allowed again.');return}
  if(!st)return;
  if(e.target.id==='energy'){st.energy=+e.target.value;requeue(st);renderPlaying();toast(`${ENERGY[st.energy-1]} energy. Up next has changed to match.`);return}
- if(e.target.id==='near'){st.near=+e.target.value;misfit=0;requeue(st);renderPlaying();toast(`${NEAR[st.near-1][0]}: ${NEAR[st.near-1][1].toLowerCase()}.`);return}
+ if(e.target.id==='near'){st.r5=+e.target.value;misfit=0;requeue(st);renderPlaying();toast(`${NEAR[st.r5-1][0]}: ${NEAR[st.r5-1][1].toLowerCase()}.`);return}
  if(e.target.id==='adv'){st.adv=+e.target.value;st.mode=modeOf(st);requeue(st);renderPlaying();simExpand(st);toast(`${advName(st)}: ${advSub(st)} Up next has changed.`);return}
  if(e.target.id==='deep'){st.deep=e.target.checked;if(typeof st.adv!=='number')st.adv=Math.round(advOf(st)*100);st.mode=modeOf(st);requeue(st);renderPlaying();toast(st.deep?'Deep cuts on: lesser-played songs from these artists.':'Deep cuts off.');return}
 });
@@ -2468,13 +2470,13 @@ async function sharePlaylist(id,how){
 const STLINK='https://cypressreader.com/Cyren/#st=';
 const b64u=x=>btoa(unescape(encodeURIComponent(x))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const unb64u=x=>decodeURIComponent(escape(atob(x.replace(/-/g,'+').replace(/_/g,'/'))));
-function stLink(st){const o={n:st.name,s:st.seeds.map(x=>x.type==='song'?{t:x.t,a:x.a}:{a:x.a}),m:modeOf(st),e:st.energy,v:Math.round(advOf(st)*100)};if(st.deep)o.d=1;if(st.near)o.r=st.near;if(st.era)o.y=st.era;return STLINK+b64u(JSON.stringify(o))}
+function stLink(st){const o={n:st.name,s:st.seeds.map(x=>x.type==='song'?{t:x.t,a:x.a}:{a:x.a}),m:modeOf(st),e:st.energy,v:Math.round(advOf(st)*100)};if(st.deep)o.d=1;if(st.near)o.r=st.near;if(st.r5)o.g=st.r5;if(st.era)o.y=st.era;return STLINK+b64u(JSON.stringify(o))}
 function stParse(txt){
  const m=/#st=([A-Za-z0-9_-]{8,4000})/.exec(String(txt||''));if(!m)return null;
  try{const j=JSON.parse(unb64u(m[1])),cut=v=>String(v||'').trim().slice(0,200);
   const seeds=(Array.isArray(j.s)?j.s:[]).slice(0,6).filter(x=>x&&cut(x.a)).map(x=>cut(x.t)?{type:'song',t:cut(x.t),a:cut(x.a)}:{type:'artist',a:cut(x.a)});
   if(!seeds.length)return null;
-  return {name:cut(j.n).slice(0,60)||(seeds[0].t||seeds[0].a)+' radio',seeds,mode:MODES[j.m]?j.m:'familiar',adv:typeof j.v==='number'?clamp(Math.round(j.v),0,100):j.m==='discovery'?100:0,deep:!!(j.d||j.m==='deep'),energy:clamp(Math.round(+j.e||3),1,5),near:[1,2,3].includes(j.r)?j.r:0,era:ERAS.some(e=>e[0]&&e[0]===j.y)?j.y:''};
+  return {name:cut(j.n).slice(0,60)||(seeds[0].t||seeds[0].a)+' radio',seeds,mode:MODES[j.m]?j.m:'familiar',adv:typeof j.v==='number'?clamp(Math.round(j.v),0,100):j.m==='discovery'?100:0,deep:!!(j.d||j.m==='deep'),energy:clamp(Math.round(+j.e||3),1,5),near:[1,2,3].includes(j.r)?j.r:0,r5:[1,2,3,4,5].includes(j.g)?j.g:0,era:ERAS.some(e=>e[0]&&e[0]===j.y)?j.y:''};
  }catch(e){return null}
 }
 async function sendStation(st){
@@ -2488,7 +2490,7 @@ async function sendStation(st){
 function stImport(x){
  const sk='l|'+x.seeds.map(s=>s.type==='song'?keyOf(s.t,s.a):artistKey(s.a)).join('+');
  let st=DB.stations.find(s=>s.sk===sk);
- if(!st){st={id:'s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),sk,name:x.name,seeds:x.seeds,mode:x.mode,adv:x.adv,deep:x.deep,aw:{},energy:x.energy,when:nowMs(),now:null,queue:[],saved:false,fresh:1};if(x.near)st.near=x.near;if(x.era)st.era=x.era;DB.stations.push(st)}
+ if(!st){st={id:'s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),sk,name:x.name,seeds:x.seeds,mode:x.mode,adv:x.adv,deep:x.deep,aw:{},energy:x.energy,when:nowMs(),now:null,queue:[],saved:false,fresh:1};if(x.near)st.near=x.near;if(x.r5)st.r5=x.r5;if(x.era)st.era=x.era;DB.stations.push(st)}
  if(sheetOpen())closeSheet();wantPlay=true;openStation(st,true);toast(`${st.name} is in your library now.`);
 }
 let stIn=null;
@@ -3314,7 +3316,7 @@ addEventListener('hashchange',route);
  setTimeout(()=>updateCheck(false),4000);
  const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.cmd)window.cyLaunch(r.cmd);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
 })();
-window.__cy={NET,fitLyr,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
+window.__cy={NET,rng,fitLyr,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
 </script>
 </body>
 </html>

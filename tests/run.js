@@ -61,6 +61,27 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const noOverflow = async (page, label) => { const o = await S(page, () => document.scrollingElement.scrollWidth - window.innerWidth); ok(o <= 0, label + ': the page is wider than the screen by ' + o + 'px'); };
 
   const tests = {};
+  /* not a check: with --shots --only=tour, a picture of every sheet (for reviewing how they look) */
+  tests['tour: every sheet'] = async () => {
+    if (!SHOTS || !/tour/.test(ONLY)) return;
+    const { ctx, page } = await open();
+    await startSong(page, 'dreams', 'Dreams');
+    for (let i = 0; i < 3; i++) { const t = await title(page); await page.click('#up').catch(() => {}); await page.click('#next'); await waitTitleChange(page, t, 10000).catch(() => {}); }
+    await page.click('#down').catch(() => {});
+    const L = [['options', "openSheet('Options',optionsSheet(),null,'opts')"], ['switch', "openSheet('Switch station',switchSheet(),null,'switch')"], ['station', "openSheet('This station',stationSheet(),null,'station')"],
+      ['tune', "openSheet('Tune this station',tuneSheet(),null,'tune')"], ['settings', "openSheet('Settings',aboutSheet(),null,'about')"], ['sleep', "openSheet('Sleep timer',sleepSheet(),null,'sleep')"],
+      ['wake', "openSheet('Wake up to a station',wakeSheet(),null,'wake')"], ['stats', "openSheet('Your listening',statsSheet(),null,'stats')"], ['taste', "openSheet('Your taste',tasteSheet(),null,'taste')"],
+      ['liked', "openSheet('Liked songs',likedSheet(),null,'liked')"], ['history', "openSheet('Listening history',histSheet(),null,'hist')"], ['love', "openSheet('Songs you love',pandoraSheet(),null,'pandora')"],
+      ['blend', "openSheet('Blend with a friend',blendSheet(),null,'blend')"], ['pins', "openSheet('Pinned',pinSheet(),null,'pins')"], ['addto', "openSheet('Add to a playlist',addToSheet(),null,'addto')"]];
+    for (const [n, js] of L) {
+      try { await page.evaluate(js); await page.waitForSelector('#sheet.show'); await sleep(350);
+        const h = await S(page, () => document.getElementById('sheetBody').scrollHeight + 120);
+        await page.setViewportSize({ width: 390, height: Math.min(3000, Math.max(844, h)) }); await sleep(200); await shot(page, 'tour-' + n);
+        await page.setViewportSize({ width: 390, height: 844 }); await S(page, () => closeSheet()); await sleep(250);
+      } catch (e) { console.log('   (tour) ' + n + ': ' + String(e).split('\n')[0]); }
+    }
+    await ctx.close();
+  };
   tests['the logo, and the bar that moves with the song'] = async () => {
     const start = async (o) => {
       const r = await open(o); const { page } = r;
@@ -334,7 +355,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('#near').fill('1'); await page.locator('#near').dispatchEvent('change');
     ok(/Stay close/.test(await toastText(page)), 'Stay close confirms it');
     ok(await settled(() => { const c = window.__cy, st = c.curSt(), q = st.queue; return q.length >= 3 && q.every(x => x.it && c.fam(x.it.g) === st.g); }), 'Stay close keeps Up next to the station’s own kind of music');
-    await page.locator('#near').fill('3'); await page.locator('#near').dispatchEvent('change');
+    eq(await S(page, () => document.getElementById('near').max), '5', 'the range has five steps');
+    await page.locator('#near').fill('4'); await page.locator('#near').dispatchEvent('change');
+    ok(/^Roam/.test(await toastText(page)), 'a step between Balanced and Wander: ' + await toastText(page));
+    eq(await S(page, () => { const st = window.__cy.curSt(), r5 = st.r5; delete st.r5; st.near = 3; const v = window.__cy.rng(st); st.r5 = r5; delete st.near; return v; }), 5, 'a station saved as Wander before stays Wander');
+    await page.locator('#near').fill('5'); await page.locator('#near').dispatchEvent('change');
     await page.click('#sheetClose');
     /* clean lyrics */
     await gear(page); await page.waitForSelector('#cleanSw'); await page.locator('#cleanSw').check();
@@ -1712,6 +1737,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'wk' && s.now; }, null, { timeout: 8000 });
     ok(/^For fans of /.test(await text(page, '#why')) && !/new to you/i.test(await text(page, '#v-playing')), 'the player says who it is for, and never "new to you": ' + await text(page, '#why'));
     eq(await modeLine(page), 'New every Monday', 'the player says when it changes');
+    await page.waitForFunction(() => { const n = window.__cy.curSt().now; return n && n.nu; }, null, { timeout: 8000 });
     /* 10. that first listen is counted as a discovery */
     await S(page, () => { window.__cy.LS.ms = 60000; window.__cy.lsCommit(); });
     await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
