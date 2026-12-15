@@ -132,9 +132,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.au.paused), 'the preview pauses when the song opens elsewhere');
     /* playlists follow the setting */
     await openSt(page); await page.locator('[data-o="save"]').click(); await page.waitForSelector('.pl li');
-    ok(/open it in Spotify/.test(await text(page, '#sheetBody')) && !/Apple/.test(await S(page, () => document.querySelector('#sheetBody section').textContent)), 'the playlist sheet talks about Spotify');
-    const links = await S(page, () => [...document.querySelectorAll('.pl [data-am]')].map(b => b.dataset.am));
-    ok(links.length === 25 && links.every(l => /^https:\/\/open\.spotify\.com\/search\/[^?#]+$/.test(l)), 'all 25 playlist songs link to Spotify');
+    ok(/Add to Spotify/.test(await text(page, '#sheetBody')) && !/Apple/.test(await text(page, '#sheetBody')), 'the playlist sheet talks about Spotify, never Apple Music');
+    await page.locator('[data-o=along]').click(); await page.waitForSelector('[data-o=algo]');
+    { const pop = ctx.waitForEvent('page'); await page.locator('[data-o=algo]').click(); const np = await pop; u = np.url(); await np.close(); }
+    ok(/^https:\/\/open\.spotify\.com\/search\/[^?#]+$/.test(u), 'adding the songs one by one opens them in Spotify: ' + u);
     await page.click('#sheetClose');
     ok(/Songs will open in YouTube Music/.test(await choose('ytm')), 'choosing YouTube Music confirms it');
     eq((await text(page, '#openAM')).trim(), 'Open in YouTube Music', 'the button now says YouTube Music');
@@ -469,7 +470,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* history */
     await page.locator('#history [data-hall]').click(); await page.waitForSelector('#histList li');
     ok(await page.locator('#histList li').count() >= 3, 'Listening history lists what was played');
-    ok((await page.locator('#histList li').first().innerText()).includes(s3), 'newest first');
+    ok(/Today/.test(await page.locator('#histList li').first().innerText()) && (await page.locator('#histList li:has(button)').first().innerText()).includes(s3), 'grouped by day, newest first');
     await noOverflow(page, 'history'); await shot(page, 'history');
     await page.locator('#histList [data-o=hadd]').first().click(); await page.waitForSelector('#addList [data-o=addto]'); await page.locator('#addList [data-o=addto]').click();
     eq(JSON.stringify((await pls())[0].t), JSON.stringify([s2, s1, s3]), 'a song from history can be added to a playlist');
@@ -749,6 +750,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('#energy').fill('5'); await page.locator('#energy').dispatchEvent('change');
     const upbeat = await avg();
     ok(mellow < 4 && upbeat >= 7 && upbeat - mellow >= 3, `the energy dial steers the station (mellow ${mellow.toFixed(1)}, upbeat ${upbeat.toFixed(1)})`);
+    const swap = await S(page, () => { const c = window.__cy, st = c.curSt(), q = st.queue.find(x => !x.tag && !c.DB.lastPlay[x.k] && !c.sndOf(x)); c.CACHE.set('snd2', q.k, [80, 3]); c.dialVet(st); return [st.queue.some(x => x.k === q.k), st.queue.length]; });
+    ok(!swap[0] && swap[1] >= 6, 'a queued song measured mellow, with the dial on Upbeat, is swapped for another: ' + swap);
     ok(/Upbeat energy/.test(await text(page, '#stMode')), 'energy shows in the mode line');
     await page.locator('#energy').fill('3'); await page.locator('#energy').dispatchEvent('change');
     /* add variety: a suggestion chip */
@@ -807,8 +810,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/Playlist saved/.test(await text(page, '#stations')), 'the station is marked as saved');
     await page.locator('#playlists .row').first().click(); await page.waitForSelector('.pl li');
     eq(await page.locator('.pl li').count(), 25, 'saved playlists reopen from the Stations screen');
-    const pop = ctx.waitForEvent('page'); await page.locator('.pl li button').first().click();
-    const np = await pop; ok(/music\.apple\.com/.test(np.url()), 'tapping a playlist song opens Apple Music: ' + np.url()); await np.close();
+    await page.locator('.pl li button').nth(2).click();
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.kind === 'playlist' && s.now && s.now.t === window.__cy.DB.playlists[0].tracks[2].t; }, null, { timeout: 8000 });
+    ok(true, 'tapping a playlist song plays the playlist from there, inside Cyren');
     await ctx.close();
   };
 
@@ -1320,8 +1324,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const k = await S(page, () => { const c = window.__cy; return [c.camelot('C', 'major'), c.camelot('A', 'minor'), c.camelot('G', 'major'), c.camelot('F#', 'minor'), c.keyFit(20, 8), c.keyFit(20, 21), c.keyFit(8, 11), c.keyFit(0, 8)]; });
     eq(k.slice(0, 4).join(','), '20,8,21,11', 'keys on the DJ wheel: C major 8B, A minor 8A, G major 9B, F# minor 11A');
     eq(k.slice(4).join(','), '1,1,0.85,1', 'a relative key or the next one along mixes; far keys are nudged down; unknown is neutral');
-    const sk = await S(page, () => { const f = window.__cy.skipWeight; return [f(3, 240), f(12, 240), f(40, 240), f(100, 240), f(150, 240), f(220, 240), f(25, 30)]; });
-    eq(sk.join(','), '1.5,1,0.5,0.25,0.1,0,0', 'a skip counts less the later it comes; a preview heard past 20 s is not a skip: ' + sk);
+    const sk = await S(page, () => { const f = window.__cy.skipWeight; return [f(3, 240), f(12, 240), f(40, 240), f(100, 240), f(150, 240), f(220, 240), f(25, 30), f(0, 240)]; });
+    eq(sk.join(','), '1.5,1,0.5,0.25,0.1,0,0,1', 'a skip counts less the later it comes; a preview heard past 20 s is not a skip; one before the song starts is a plain skip: ' + sk);
     const arc = await S(page, () => { const c = window.__cy, st = { energy: 3, seeds: [], ai: 0 }; const out = []; const was = c.curSt(); st.seeds = was.seeds; st.id = was.id; for (let i = 0; i < 8; i++) { st.ai = i; out.push(c.arcTarget(st)); } return out; });
     ok(arc[0] === null || (arc[5] > arc[0] && arc[7] < arc[5]), 'the arc builds to a peak, then takes a breather: ' + arc);
     const tw = await S(page, () => { const c = window.__cy, D = c.DB, a = D.stations[0], b = JSON.parse(JSON.stringify(a)); b.id = 'other'; b.aw = {}; D.stations.push(b); a.aw = a.aw || {};
@@ -1400,6 +1404,73 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { window.__off = false; dispatchEvent(new Event('online')); });
     await page.waitForFunction(() => !window.__cy.NET.wait && !window.__cy.au.paused, null, { timeout: 6000 });
     eq(await S(page, () => window.__cy.curSt().now.k), k, 'back online, the same song carries on');
+    await ctx.close();
+  };
+  /* the power user's list: playlists that play, shuffle, history search, the share menu, ListenBrainz */
+  tests['power user: playlists, shuffle, history, share, ListenBrainz'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    const sent = [];
+    await ctx.route(/^https:\/\/api\.listenbrainz\.org\/1\/(validate-token|submit-listens)/, r => {
+      const q = r.request(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST' };
+      if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+      if (/validate-token/.test(q.url())) { const ok = q.headers().authorization === 'Token good'; return r.fulfill({ status: 200, headers: h, contentType: 'application/json', body: JSON.stringify(ok ? { valid: true, user_name: 'listener' } : { valid: false }) }); }
+      if (globalThis.__lbOff) return r.abort();
+      sent.push(JSON.parse(q.postData())); r.fulfill({ status: 200, headers: h, contentType: 'application/json', body: '{"status":"ok"}' });
+    });
+    await page.waitForSelector('#v-start.on');
+    /* the share menu: what other apps send */
+    const w = await S(page, () => ['I used Shazam to discover Stand by Me by Ben E. King. https://www.shazam.com/track/1', 'Dreams - song and lyrics by Fleetwood Mac | Spotify', 'Ben E. King - Stand by Me', 'Holocene'].map(x => window.__cy.shareWords(x)));
+    eq(w[0].t + '/' + w[0].a, 'Stand by Me/Ben E. King', 'a Shazam share is read as song and artist');
+    eq(w[1].t + '/' + w[1].a, 'Dreams/Fleetwood Mac', 'a Spotify share too');
+    eq(w[2].t + '/' + w[2].a, 'Stand by Me/Ben E. King', 'and "artist - song"');
+    eq(w[3].q, 'Holocene', 'a bare name is searched as it is');
+    await S(page, () => window.cyShare('I used Shazam to discover Holocene by Bon Iver. https://www.shazam.com/track/1'));
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.seeds[0].t === 'Holocene' && s.now; }, null, { timeout: 8000 });
+    ok(true, 'a shared song starts a station from it');
+    /* a playlist plays in order, inside Cyren */
+    await S(page, () => { const D = window.__cy.DB; D.playlists.unshift({ id: 'pt', name: 'Mine', kind: 'mine', ts: Date.now(), tracks: [{ t: 'The Chain', a: 'Fleetwood Mac' }, { t: 'Holocene', a: 'Bon Iver' }, { t: 'Skinny Love', a: 'Bon Iver' }] }); });
+    await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
+    await page.click('[data-pl="pt"]'); await page.click('[data-o=plplay]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.kind === 'playlist' && s.now && s.now.t === 'The Chain'; }, null, { timeout: 8000 });
+    eq(await S(page, () => window.__cy.curSt().queue.map(x => x.t).join('|')), 'Holocene|Skinny Love', 'Play starts at the top, and the rest wait in order');
+    await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
+    await page.click('[data-pl="pt"]'); await page.click('[data-o=plstation]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.name === 'Mine radio'; }, null, { timeout: 8000 });
+    eq(await S(page, () => window.__cy.curSt().seeds.length), 3, 'a station from a playlist is seeded with its songs');
+    /* Shuffle my stations: one station from the seeds of the others */
+    await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
+    await page.click('[data-shuffle]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'shuffle' && s.now; }, null, { timeout: 8000 });
+    ok(await S(page, () => window.__cy.curSt().seeds.length) >= 2, 'Shuffle my stations mixes the seeds of your stations');
+    /* history: by day, searchable */
+    await S(page, () => { const c = window.__cy; c.DB.hist.push({ k: 'old', t: 'Go Your Own Way', a: 'Fleetwood Mac', sid: 'zz', sn: 'Old', ts: Date.now() - 3 * 864e5 }); });
+    await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
+    await page.click('[data-hall]'); await page.waitForSelector('#histList');
+    ok(/Today/.test(await text(page, '#histList')), 'history is grouped by day');
+    await page.fill('#hQ', 'own way'); await sleep(100);
+    eq(await page.locator('#histList button[data-am]').count(), 1, 'searching history finds the one song');
+    await page.fill('#hQ', 'zzzz'); await sleep(100);
+    ok(/Nothing in your history matches/.test(await text(page, '#histList')), 'and says when nothing matches');
+    await page.click('#sheetClose');
+    /* ListenBrainz: connect, then a full song heard long enough is sent once */
+    await page.click('#gear'); await page.fill('#lbTok', 'bad'); await page.click('[data-o=lbtok]'); await sleep(300);
+    ok(/didn’t work/.test(await toastText(page)), 'a wrong token is refused');
+    await page.fill('#lbTok', 'good'); await page.click('[data-o=lbtok]');
+    await page.waitForFunction(() => window.__cy.DB.lbu === 'listener', null, { timeout: 5000 });
+    ok(/Connected as listener/.test(await text(page, '#sheet')), 'Settings shows the account');
+    await page.click('#sheetClose');
+    const fake = (heard, full) => S(page, ([h, f]) => { const L = window.__cy.LS; L.tr = { t: 'Dreams', a: 'Fleetwood Mac', it: { ms: 254000, alb: 'Rumours' } }; L.full = f; L.heard = h; L.sent = 0; L.t0 = 1.7e12; window.__cy.lbDue(); }, [heard, full]);
+    await fake(100000, 1); await sleep(300); eq(sent.length, 0, 'not sent before half the song');
+    await fake(130000, 0); await sleep(300); eq(sent.length, 0, 'a 30-second preview is never sent');
+    await fake(130000, 1); await sleep(500);
+    eq(sent.length, 1, 'past half the song, it is sent');
+    ok(sent[0] && sent[0].listen_type === 'single' && sent[0].payload[0].track_metadata.track_name === 'Dreams' && sent[0].payload[0].track_metadata.release_name === 'Rumours' && sent[0].payload[0].listened_at === 1.7e9, 'as one listen, with its album and start time');
+    await S(page, () => window.__cy.lbDue()); await sleep(300); eq(sent.length, 1, 'and only once');
+    globalThis.__lbOff = true; await fake(250000, 1); await sleep(400);
+    eq(await S(page, () => window.__cy.DB.lbq.length), 1, 'with no signal, the listen waits');
+    globalThis.__lbOff = false; await fake(250000, 1); await sleep(500);
+    ok(sent.length === 2 && sent[1].listen_type === 'import' && sent[1].payload.length === 2, 'and goes with the next one');
+    eq(await S(page, () => window.__cy.DB.lbq.length), 0, 'leaving nothing waiting');
     await ctx.close();
   };
   tests['lyrics'] = async () => {

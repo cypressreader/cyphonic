@@ -15,11 +15,23 @@
 - New (14 Dec): the blend and loading-ahead on the phone; half-folded layout (device-posture / viewport segments, untested anywhere); the thumbs-up buzz.
 - Samsung notification layout; the iPhone web version of the new features (no fades/volume/alarm there by design).
 
-## Unreleased on `claude/next` (14 Dec)
-- Seeking: dragging the progress bar jumps once on release (was a YouTube seek per finger move); the shown time holds the
-  target until YouTube catches up. Test: "dragging the progress bar jumps once".
-- Pinned tiles: wider on big screens (min 230px), current one marked with a thin mint ring, more room below.
-- Offered David (no answer yet): a "New playlist" button; iPhone screen-off playback only possible with previews.
+## Unreleased on `claude/next` (14 Dec) — all 29 expert-review items, not built yet
+- First: seeking jumps once on release; pinned tiles wider on the Fold with a mint ring on the playing one.
+- Playback: next song loaded ahead in a second hidden player; "Blend songs" (Off/3/6/12 s, default 6; album tracks play
+  straight through); long YouTube uploads end where Apple's length says; soft pause/play; "Same volume" now ON by default
+  and measures loudness itself when AcousticBrainz has none.
+- Station brain: DJ arc over each hour, seed fingerprint (years, energy, core artists), Camelot key matching,
+  per-station thumbs (`st.aw`), skips weighed by when they come, a Familiar↔Discovery slider plus "Deep cuts".
+- Screens: swipe the cover, Up next reorder/swipe away, New playlist, Made for you (daily mixes), half-fold layout, buzz.
+- Speed: a station's song pool survives a restart; offline holds the song instead of skipping; measuring 3 songs ahead
+  (also on cellular, not in power saving).
+- Power user: playlists play inside Cyren (Play / Shuffle / Start a station from it); Shuffle my stations; history search
+  by words and station, grouped by day; Android share menu → station; ListenBrainz listens (on by default once a token
+  is entered in Settings; 4 min or half a full song; queued offline). Backup/restore already existed.
+- Fixed on the way: a skip before a song started counted as nothing (my station-brain rewrite); back to a plain skip.
+- Fixed on the way: the energy dial off center let a song in before it was measured; once measured far off (4+), Cyren
+  swaps it once (`dialVet`). Found as a 1-in-5 test failure.
+- Needs a version bump (APP_LABEL in both places + whats-new.txt section at the TOP) when David says Build.
 
 ## Expert review backlog (David approved all 29 on 14 Dec; page: https://claude.ai/artifact/CZaxZNHe2praRFdVoWMCj4)
 Tick each when done on `claude/next`. Order: playback core, then station brain, then screens, then extras.
@@ -46,15 +58,15 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] p3 Lost connection: hold, "Waiting for a connection", resume by itself
 - [x] p4 Measure the next 3 songs ahead. CHANGE: on cellular too, except when the phone is in power saving
 - [x] p5 Test: tap a station -> music in under 2 s with the stand-in services
-- [ ] w1 Playlists play in Cyren (in order / shuffle) + "Start a station from this". CHANGE: the "add to" button names the music app the reader chose, not always Apple Music
-- [ ] w2 Save a backup / Restore (one file)
-- [ ] w3 Android share menu: share a song from another app -> station
-- [ ] w4 Shuffle my stations
-- [ ] w5 ListenBrainz listens. CHANGE: on by default (it still needs the reader's free ListenBrainz token to send)
-- [ ] w6 Search history by station and day, thumbs on each row
+- [x] w1 Playlists play in Cyren (in order / shuffle) + "Start a station from this". CHANGE: the "add to" button names the music app the reader chose, not always Apple Music
+- [x] w2 Save a backup / Restore (one file) (already existed: Settings, "Save a backup file")
+- [x] w3 Android share menu: share a song from another app -> station
+- [x] w4 Shuffle my stations
+- [x] w5 ListenBrainz listens. CHANGE: on by default (it still needs the reader's free ListenBrainz token to send)
+- [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-1. The expert review backlog above, in that order.
+1. Wait for David's "Build" (everything above is done and tested).
 2. Whatever David reports from trying 3.4 on the Fold.
 2. Not planned (said no): offline listening, Android Auto, accounts.
 

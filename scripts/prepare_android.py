@@ -103,12 +103,20 @@ if 'com.cyphonic.app.PlayService' not in man:
         die('The generated AndroidManifest.xml does not look as expected.')
     man = man.replace('</application>', service.group(1).rstrip() + '\n    </application>', 1)
     man = man.replace('</manifest>', '\n'.join(p.rstrip() for p in perms) + '\n</manifest>', 1)
+# Cyren in Android's share menu: share a song from another app and a station starts from it
+if 'android.intent.action.SEND' not in man:
+    if man.count('</activity>') < 1:
+        die('Could not find the main activity in AndroidManifest.xml.')
+    share = ('        <intent-filter>\n            <action android:name="android.intent.action.SEND" />\n'
+             '            <category android:name="android.intent.category.DEFAULT" />\n'
+             '            <data android:mimeType="text/plain" />\n        </intent-filter>\n        ')
+    man = man.replace('</activity>', share + '</activity>', 1)
 if 'enableOnBackInvokedCallback' not in man:
     man, n = re.subn(r'<application\b', '<application\n        android:enableOnBackInvokedCallback="true"', man, count=1)
     if n != 1:
         die('Could not find <application> in AndroidManifest.xml.')
 open(MANIFEST, 'w', encoding='utf-8').write(man)
-for need in ('REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'com.cyphonic.app.PlayService', 'com.cyphonic.app.CyWidget', 'com.cyphonic.app.CyAlarm', 'USE_EXACT_ALARM', '.fileprovider'):
+for need in ('android.intent.action.SEND', 'REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'com.cyphonic.app.PlayService', 'com.cyphonic.app.CyWidget', 'com.cyphonic.app.CyAlarm', 'USE_EXACT_ALARM', '.fileprovider'):
     if need not in man:
         die('AndroidManifest.xml is missing %s after preparing it.' % need)
 say('manifest prepared')

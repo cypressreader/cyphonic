@@ -33,6 +33,33 @@ public class MainActivity extends BridgeActivity {
         return c;
     }
 
+    /** Text shared to Cyren from another app (a song link, or "Artist - Title"): it starts a station. */
+    private static volatile String shared = null;
+
+    static String takeShared() {
+        String s = shared;
+        shared = null;
+        return s;
+    }
+
+    private void readShare(Intent i, boolean running) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
+        if ((i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        String t = i.getStringExtra(Intent.EXTRA_TEXT), sub = i.getStringExtra(Intent.EXTRA_SUBJECT);
+        String all = ((sub == null ? "" : sub + "\n") + (t == null ? "" : t)).trim();
+        i.setAction(Intent.ACTION_MAIN);
+        if (all.isEmpty()) return;
+        if (all.length() > 600) all = all.substring(0, 600);
+        shared = all;
+        if (!running) return;
+        try {
+            WebView wv = getBridge().getWebView();
+            if (wv != null) wv.evaluateJavascript("window.cyShare&&window.cyShare(" + org.json.JSONObject.quote(takeShared()) + ")", null);
+        } catch (Throwable e) {
+            // the page asks for it when it starts
+        }
+    }
+
     /** The alarm or the widget opened Cyren. The wake-up alarm also lights the screen and shows over the lock screen. */
     private void readCmd(Intent i, boolean running) {
         // opened again from the recent apps list: the old alarm or tap is not a new request
@@ -69,6 +96,7 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         readCmd(intent, true);
+        readShare(intent, true);
     }
 
     /** The page says whether it has anything open for Back to close; when it has not, Android handles Back itself. */
@@ -106,6 +134,7 @@ public class MainActivity extends BridgeActivity {
             Log.w(TAG, "back hook failed: " + t);
         }
         readCmd(getIntent(), false);
+        readShare(getIntent(), false);
     }
 
     /** Tells the page when it goes out of sight and comes back: the web view itself always says it is in sight (see CyWebView). */

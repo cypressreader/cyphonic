@@ -189,6 +189,8 @@ public class CyPhonicPlugin extends Plugin {
         JSObject r = new JSObject();
         String c = MainActivity.takeCmd();
         r.put("cmd", c == null ? "" : c);
+        String sh = MainActivity.takeShared();
+        r.put("share", sh == null ? "" : sh);
         call.resolve(r);
     }
 
