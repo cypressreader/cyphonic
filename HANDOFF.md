@@ -1,8 +1,8 @@
 # Handoff
 
 ## Active state (14 Dec 2026, 4:06 PM Pacific)
-- **Live:** version 3.7, build 135 — https://github.com/cypressreader/cyphonic/releases/download/v135/cyphonic.apk
-  (14 Dec, 5:40 PM Pacific). `main` = `claude/next`. Full test suite: 582 passed, 0 failed. Before it: 3.6 (134), 3.5 (133).
+- **Live:** version 3.8, build 136 — https://github.com/cypressreader/cyphonic/releases/download/v136/cyphonic.apk
+  (14 Dec, 7:17 PM Pacific). `main` = `claude/next`. Full test suite: 621 passed, 0 failed. Before it: 3.7 (135), 3.6 (134).
 - **3.5 added:** all 29 expert-review items (list under "In 3.5" below). First 3.5 build (132) failed the energy dial
   test; fixed (`itGot`) and rebuilt as 133.
 - **3.4 added:** Library (pins up to 8, groups, sort/filter/search, rename, press-and-hold or ⋯ menu, "Playing from"
@@ -11,9 +11,9 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## 3.8 on `claude/next`, NOT built yet (14 Dec, 7:06 PM Pacific) — discovery
+## In 3.8 (built 14 Dec, build 136, 7:17 PM Pacific) — discovery
 David asked for discovery ideas 1-7, 9, 10 (mockups: https://claude.ai/artifact/CdQWH6V3LE93BeQMUBYaEr) "in a way all the
-experts agree". Full suite 621 passed, 0 failed; new test "discovery: ..." (40 checks, steady over 4 runs). Waiting for "Build".
+experts agree". Full suite 621 passed, 0 failed; new test "discovery: ..." (40 checks, steady over 4 runs). Built as 136.
 - Weekly discovery (`loadWeekly`, `DB.wk`, Monday key): up to 30 songs, artists never played (`isNewA`), from fans of
   liked songs and warm artists' top songs; an artist several favorites point to ranks first; one per artist; favorites take turns.
 - ListenBrainz playlists (`loadLbPl`, `DB.lbpl`, needs `DB.lbu`): newest Weekly Exploration / Weekly Jams / Daily Jams /
@@ -108,7 +108,7 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-1. Build 3.8 when David says "Build". Then whatever he reports from the phone (see the waiting-on-phone list).
+1. Whatever David reports from trying 3.8 on the Fold (discovery shelves, country charts in the app, the rabbit hole trail).
 2. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
 
 ## Dead ends (don't retry)
