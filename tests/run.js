@@ -172,7 +172,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('[data-o="savelikes"]').isDisabled(), 'no thumbs up yet: the thumbs-up button is switched off');
     ok(/none on this station yet/.test(await text(page, '#saveLikedSub')), 'and it says why');
     eq((await page.locator('[data-o="save"]').innerText()).trim(), 'Save the next 25 songs', 'the other button says what it saves');
-    ok(/most of it new to you/.test(await text(page, '#sheetBody')), 'and explains these are songs still to come');
+    ok(/what it would play from here/.test(await text(page, '#sheetBody')), 'and explains these are songs still to come');
     await page.click('#sheetClose');
     /* thumbs up three songs, thumbs down one, skip one */
     const liked = [];
@@ -616,7 +616,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await text(page, '#artist'), 'Fleetwood Mac', 'artist shows');
     eq(await text(page, '#stName'), 'Dreams radio', 'station name');
     ok(/Mostly familiar · Balanced energy/.test(await modeLine(page)), 'mode line: ' + await modeLine(page));
-    ok(/The song this station started from/.test(await text(page, '#why')), 'why line for the seed song');
+    ok(/^Started this station$/.test(await text(page, '#why')), 'why line for the seed song');
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.1, null, { timeout: 6000 });
     ok(true, 'the preview is really playing');
     ok(/audio\.test/.test(await S(page, () => window.__cy.au.src)), 'audio comes from the preview address Apple gave');
@@ -644,7 +644,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const t3 = await title(page);
     ok(t3 !== t2 && t3 !== t1, 'and again: ' + t3);
     await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
-    ok(/Fans of .+ often play this|most-played|Listeners of|warmed/.test(await text(page, '#why')), 'why line for a suggested song: ' + await text(page, '#why'));
+    ok(/^(For fans of .+|A fan favorite|More from them)$/.test(await text(page, '#why')), 'why line for a suggested song: ' + await text(page, '#why'));
     const h = await S(page, () => window.__cy.DB.hist.map(x => x.t));
     ok(h.length >= 3 && h[h.length - 1] === 'Dreams', 'history keeps what played: ' + h.join(', '));
     /* pause and resume (on a full-length preview) */
@@ -673,7 +673,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/From your thumbs up/.test(await page.locator('#upnext .row').first().innerText()), 'Up next marks the song from your thumbs up');
     eq(await S(page, a => window.__cy.DB.artists[window.__cy.norm(a)].w, artist), 1, 'the artist is warmed');
     await page.click('#next'); await waitTitleChange(page, song);
-    ok(new RegExp('Because you liked ' + song.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await text(page, '#why')), 'why line says because you liked it: ' + await text(page, '#why'));
+    ok(new RegExp('Since you liked ' + song.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await text(page, '#why')), 'why line says because you liked it: ' + await text(page, '#why'));
     /* thumbs down, then undo */
     const bad = await title(page), badArtist = await text(page, '#artist');
     await page.click('#down'); await waitTitleChange(page, bad);
@@ -736,7 +736,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/Deep cuts · /.test(await modeLine(page)), 'mode line updates');
     const own = deep.find(x => x.src === 'own');
     if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
-      ok(/Deep cut: a lesser-played Fleetwood Mac song/.test(await text(page, '#why')), 'deep cut why line: ' + await text(page, '#why')); await openSt(page); await page.waitForSelector('#sheet.show'); }
+      ok(/^Deep cut$/.test(await text(page, '#why')), 'deep cut why line: ' + await text(page, '#why')); await openSt(page); await page.waitForSelector('#sheet.show'); }
     /* Discovery */
     await page.locator('#deep').uncheck();
     await page.locator('#adv').fill('100'); await page.locator('#adv').dispatchEvent('change');
@@ -778,7 +778,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await page.locator('.chip.seed').count(), 3, 'an artist that cannot be found is not added');
     await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, '');
     await page.waitForFunction(() => /variety/.test(document.getElementById('why').textContent), null, { timeout: 5000 }).catch(() => {});
-    ok(/From the variety you added: Radiohead/.test(await text(page, '#why')), 'variety why line: ' + await text(page, '#why'));
+    ok(/^Variety you added$/.test(await text(page, '#why')), 'variety why line: ' + await text(page, '#why'));
     /* remove a variety artist */
     await openSt(page); await page.waitForSelector('#sheet.show');
     await page.locator('[data-unseed]').last().click();
@@ -828,7 +828,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('#results .row', { hasText: 'Artist station' }).first().click();
     await page.waitForFunction(() => document.getElementById('artist').textContent === 'Tame Impala' && document.getElementById('title').textContent !== 'Tuning in…', null, { timeout: 10000 });
     eq(await text(page, '#stName'), 'Tame Impala radio', 'artist station name');
-    ok(/One of Tame Impala’s most-played songs/.test(await text(page, '#why')), 'artist station starts with a best-known song: ' + await text(page, '#why'));
+    ok(/^A fan favorite$/.test(await text(page, '#why')), 'artist station starts with a best-known song: ' + await text(page, '#why'));
     await waitQueue(page, 6); await sleep(800);
     await page.waitForFunction(() => window.__cy.curSt().queue.some(q => q.src === 'fans'), null, { timeout: 8000 });
     ok(m.lbCalls.some(c => /similar-artists/.test(c)), 'similar artists were asked from ListenBrainz');
@@ -912,7 +912,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await shot(page, 'phone-fresh');
     await page.locator('#fresh [data-fresh]').nth(1).click();
     await page.waitForSelector('#v-playing.on'); await page.waitForFunction(() => document.getElementById('stName').textContent === 'Fresh finds');
-    ok(/New this week from/.test(await text(page, '#why')), 'Fresh finds why line');
+    ok(/^Out this week$/.test(await text(page, '#why')), 'Fresh finds why line');
     ok(/Updated every Friday/.test(await modeLine(page)), 'Fresh finds says when it updates');
     const left = await page.locator('#upnext .row').count(); eq(left, fr.length - 2, 'the rest of the mix is up next');
     await openSt(page); ok(/A new mix every Friday/.test(await text(page, '#sheetBody')) && !/Station mode/.test(await text(page, '#sheetBody')), 'playlist details sheet');
@@ -1710,19 +1710,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/New Monday/.test(await text(page, '#mfyTiles [data-mfy=wk]')), 'the tile says it is new each Monday');
     await page.click('#mfyTiles [data-mfy=wk]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'wk' && s.now; }, null, { timeout: 8000 });
-    ok(await S(page, () => (document.getElementById('nu').offsetParent ? 1 : 0) + (/New to you/.test(document.getElementById('why').textContent) ? 1 : 0)) === 1 && /Fans of/.test(await text(page, '#why')), 'the player says the artist is new to you once, not twice: ' + await text(page, '#why'));
+    ok(/^For fans of /.test(await text(page, '#why')) && !/new to you/i.test(await text(page, '#v-playing')), 'the player says who it is for, and never "new to you": ' + await text(page, '#why'));
     eq(await modeLine(page), 'New every Monday', 'the player says when it changes');
-    await page.waitForFunction(() => !document.getElementById('nu').hidden, null, { timeout: 8000 });
-    ok(true, 'the player marks an artist heard for the first time');
     /* 10. that first listen is counted as a discovery */
     await S(page, () => { window.__cy.LS.ms = 60000; window.__cy.lsCommit(); });
     await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
     ok(/1 new artist/.test(await text(page, '#statsBtn')), 'Your listening counts the new artist: ' + await text(page, '#statsBtn'));
     await page.click('#statsBtn'); await page.waitForSelector('#sheet.show .disc');
-    ok(/Artists you discovered[\s\S]*1\s*artist new to you this month/.test(await text(page, '#sheetBody')), 'Your listening lists the artists you discovered');
+    ok(/Artists you discovered[\s\S]*1\s*new artist this month/.test(await text(page, '#sheetBody')), 'Your listening lists the artists you discovered');
     await page.click('[data-o=playdisc]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'disc' && s.now; }, null, { timeout: 8000 });
-    ok(/You found/.test(await text(page, '#why')), 'Play my discoveries plays the songs that introduced them');
+    ok(/^How you found them$/.test(await text(page, '#why')), 'Play my discoveries plays the songs that introduced them');
     /* 2. ListenBrainz's playlists, once connected */
     await S(page, async () => { window.__cy.DB.lbu = 'listener'; await window.__cy.loadLbPl(); });
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mfyTiles [data-mfy="lb:exploration"]');
@@ -1779,7 +1777,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* 7. Around the world: the newer chart where it answers, the older feed where it doesn't */
     await page.goto(page.url().split('#')[0] + '#start'); await page.click('#worldTiles [data-world=jp]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:jp' && s.now; }, null, { timeout: 8000 });
-    ok(/Number \d+ in Japan right now/.test(await text(page, '#why')), 'a country chart says where each song stands: ' + await text(page, '#why'));
+    ok(/^#\d+ in Japan$/.test(await text(page, '#why')), 'a country chart says where each song stands: ' + await text(page, '#why'));
     await page.goto(page.url().split('#')[0] + '#start'); await page.click('#worldTiles [data-world=br]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:br' && s.now; }, null, { timeout: 8000 });
     ok(m.charts.includes('mt:jp') && m.charts.includes('br'), 'charts: ' + m.charts.join(','));

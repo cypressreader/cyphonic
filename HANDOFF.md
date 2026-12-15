@@ -21,6 +21,13 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
+## Built as 4.5
+- The why-line under the artist is a few words and never repeats the artist (David, 15 Dec: "least writing as
+  possible... Less is more"; he approved the table): Started this station, Variety you added, Since you liked X,
+  You liked this, An old favorite, A fan favorite, More from them, Deep cut, For fans of X, Close to X,
+  Rabbit hole · via X / · stop N, Out this week, #N in Japan, From <playlist>, How you found them. "New to you" is
+  gone everywhere (the #nu badge, the Up next pill, the weekly tile); stats say "N new artists this month".
+
 ## Built as 4.4 (v142, 15 Dec 9:28 AM Pacific)
 - No other music service named in the app (David, 15 Dec: "We don't need to mention Pandora at all or any other music
   player"). The Pandora card is "Start from songs you love"; its sheet, toast, "added by you" labels and the stats row

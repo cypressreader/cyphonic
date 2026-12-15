@@ -461,7 +461,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
     <button class="stbtn" id="stBtn" aria-haspopup="dialog"><span>Playing from</span><b><span id="stName"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b><span class="mode" id="stMode"></span></button>
     <div class="art" id="art"></div>
     <div class="lyv" id="lyv" hidden></div>
-    <div class="info"><div><h2 id="title"></h2><p id="artist"></p><p class="nu" id="nu" hidden><span aria-hidden="true">✧ </span>New to you</p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
+    <div class="info"><div><h2 id="title"></h2><p id="artist"></p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
     <p class="why" id="why"></p>
     <p class="ly1" id="ly1" hidden aria-live="off"></p>
     <div class="trail" id="trail" role="group" aria-label="Rabbit hole trail" hidden></div>
@@ -560,7 +560,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='4.4';
+const APP_LABEL='4.5';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1425,20 +1425,20 @@ function whenText(ts){const d=new Date(ts),n=new Date(nowMs());const day=x=>new 
  if(diff<=0)return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});if(diff===1)return 'Yesterday';if(diff<7)return d.toLocaleDateString([],{weekday:'long'});if(diff<14)return 'Last week';return d.toLocaleDateString([],{month:'short',day:'numeric'})}
 function whyText(st,tr){
  const a=tr.a,ar=DB.artists[artistKey(a)];
- if(st.kind==='playlist')return tr.why||(st.id==='wk'?`New to you. Fans of ${tr.by} play ${a}`:st.id==='fresh'?`New this week from ${a}`:/^lb:/.test(st.id)?`From your ListenBrainz ${st.name}`:`From ${st.name}`);
+ if(st.kind==='playlist')return tr.why||(st.id==='wk'?`For fans of ${tr.by}`:st.id==='fresh'?'Out this week':/^lb:/.test(st.id)?`From ${st.name}`:`From ${st.name}`);
  if(st.blend&&!tr.tag&&sideOf(st,tr))return sideOf(st,tr);
- if(st.trail&&!tr.tag){const h=st.trail[st.trail.length-1];return tr.src==='own'&&artistKey(a)===artistKey(h)?`Rabbit hole, stop ${st.trail.length}: ${a}`:tr.src==='own'?`Rabbit hole: ${a}`:`Rabbit hole: fans of ${tr.by} also play ${a}`}
- if(tr.again)return 'Rediscover: you gave this a thumbs up a while ago';
- if(tr.src==='liked')return 'One of your thumbs-up songs';
- if(tr.tag==='thumb')return `Because you liked ${tr.by}`;
- if(tr.tag==='variety')return `From the variety you added: ${a}`;
- if(tr.src==='seed')return 'The song this station started from';
+ if(st.trail&&!tr.tag){const h=st.trail[st.trail.length-1];return tr.src==='own'&&artistKey(a)===artistKey(h)?`Rabbit hole · stop ${st.trail.length}`:tr.src==='own'?'Rabbit hole':`Rabbit hole · via ${tr.by}`}
+ if(tr.again)return 'An old favorite';
+ if(tr.src==='liked')return 'You liked this';
+ if(tr.tag==='thumb')return `Since you liked ${tr.by}`;
+ if(tr.tag==='variety')return 'Variety you added';
+ if(tr.src==='seed')return 'Started this station';
  const known=ar&&(ar.p>=2||ar.w>0);
- if(tr.src==='own')return modeOf(st)==='deep'&&tr.rank>=10?`Deep cut: a lesser-played ${a} song`:tr.rank<12?`One of ${a}’s most-played songs`:`More from ${a}`;
- if(st.mode==='discovery'&&!known)return `Discovery pick: a new artist close to ${tr.src==='sim'?tr.by:st.seeds[0].a}`;
- if(tr.src==='sim')return modeOf(st)==='deep'&&tr.rank>=8?`Deep cut: a lesser-played ${a} song`:`Listeners of ${tr.by} also play ${a}`;
- if(ar&&ar.w>=1&&!DB.liked[tr.k])return `Your thumbs up warmed ${a}. Fans of ${tr.by} play this too`;
- return `Fans of ${tr.by} often play this`;
+ if(tr.src==='own')return modeOf(st)==='deep'&&tr.rank>=10?'Deep cut':tr.rank<12?'A fan favorite':'More from them';
+ if(st.mode==='discovery'&&!known)return `Close to ${tr.src==='sim'?tr.by:st.seeds[0].a}`;
+ if(tr.src==='sim')return modeOf(st)==='deep'&&tr.rank>=8?'Deep cut':`For fans of ${tr.by}`;
+ if(ar&&ar.w>=1&&!DB.liked[tr.k])return `For fans of ${tr.by}`;
+ return `For fans of ${tr.by}`;
 }
 function matchPct(st,tr){
  const s=sndOf(tr);if(!s||s.est||!s.bpm)return null;
@@ -1471,7 +1471,7 @@ function renderUpNext(){
   const ar=DB.artists[artistKey(s.a)];
   const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
   const sd=sideOf(st,s),deep=modeOf(st)==='deep'&&((s.src==='own'&&s.rank>=10)||(s.src==='sim'&&s.rank>=8));
-  const pill=ar&&ar.w<0?lab(' cool','❄','Cooled'):s.tag==='thumb'?lab('','♥','From your thumbs up'):s.tag==='variety'?lab('','✦','Added variety'):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&isNewA(artistKey(s.a))?lab('','✧','New to you'):'';
+  const pill=ar&&ar.w<0?lab(' cool','❄','Cooled'):s.tag==='thumb'?lab('','♥','From your thumbs up'):s.tag==='variety'?lab('','✦','Added variety'):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
   return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${esc(s.a)}</small>${pill}</span></button>${st.kind==='playlist'?'':`<button class="unq" data-unq="${esc(s.k)}" aria-label="Take ${esc(s.t)} out of Up next">${svgX}</button>`}</li>`}).join('');
  $('upnext').innerHTML=rows||(rt.loading||rt.expanding?loadRow('Finding songs for this station…'):st.kind==='playlist'?`<li class="empty">${st.id==='fresh'?'That’s the whole mix.':'That’s the end of the playlist.'}</li>`:'<li class="empty">Nothing lined up yet.</li>');
  $('upnote').textContent=st.kind==='playlist'?'':'Tap a song to play it now. Press and hold to move it, or swipe it away. No song repeats within 3 hours, and no artist plays twice in a row.';
@@ -1516,9 +1516,8 @@ function renderPlaying(){
  $('stMode').textContent=st.kind==='playlist'?(st.sub||(st.id==='fresh'?'Updated every Friday':st.shuf?'Playlist · shuffled':'Playlist')):`${modeOf(st)==='deep'?'Deep cuts · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=st.kind==='playlist'?'':`${ENERGY[st.energy-1]} energy`;fitSt();
  const art=tr.it&&tr.it.art?bigArt(tr.it.art):'';
  if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.a)}">`:tile(tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';artTint(art)}
- $('title').textContent=tr.t;$('artist').textContent=tr.a;$('nu').hidden=!tr.nu;renderTrail();
- /* the badge above already says "New to you": the reason under it does not say it again */
- $('why').innerHTML=svgSpark+'<span>'+esc(tr.nu?'New to you · '+whyText(st,tr).replace(/^New to you\.\s*/,''):whyText(st,tr))+'</span>';
+ $('title').textContent=tr.t;$('artist').textContent=tr.a;renderTrail();
+  $('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+'</span>';
  $('up').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('down').setAttribute('aria-pressed','false');
  renderModes();renderSound();renderPreview();renderUpNext();keepAlive();
  if(TABK!==tr.k){TABK=tr.k;if(tabOn==='Ly')renderLy();if(tabOn==='Ab')renderAb()}
@@ -1560,7 +1559,7 @@ function showFinding(st){
  $('npOn').hidden=false;$('npOff').hidden=true;$('app').classList.toggle('playing',curView==='playing');
  $('stName').textContent=st.name;$('stMode').textContent=`${modeOf(st)==='deep'?'Deep cuts · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=`${ENERGY[st.energy-1]} energy`;fitSt();
  $('art').dataset.k='';$('art').innerHTML=tile(st.seeds[0].a);$('blur').style.backgroundImage='none';
- $('title').textContent='Tuning in…';$('artist').textContent=st.seeds[0].a;$('nu').hidden=true;renderTrail();$('why').innerHTML='';$('sound').innerHTML='';
+ $('title').textContent='Tuning in…';$('artist').textContent=st.seeds[0].a;renderTrail();$('why').innerHTML='';$('sound').innerHTML='';
  $('upnext').innerHTML=loadRow('Finding songs for this station…');renderPreview();
 }
 
@@ -2097,7 +2096,7 @@ function statsSheet(){
  if(!ks.length)return `<section><p class="sub">Nothing yet. Once you’ve listened for a while, your minutes, top artists, songs and stations show up here, month by month. It all stays on this phone.</p></section>`;
  return `<section><div class="chips" role="group" aria-label="Which month">${chips.map(([k,l])=>`<button class="chip${statM===k?' on':''}" data-o="statm" data-m="${k}" aria-pressed="${statM===k}">${l}</button>`).join('')}</div></section>
  <section><h3>${statM==='year'?'Your '+yr+' in music':esc(monthName(statM))}</h3><div class="big3"><div><b>${S.m>=60?Math.floor(S.m/60):Math.round(S.m)}</b><span>${S.m>=60?'hours':'minutes'}</span></div><div><b>${S.n}</b><span>${S.n===1?'song':'songs'}</span></div><div><b>${S.up}</b><span>thumbs up</span></div></div><p class="fine">${hrs(S.m)} of listening.</p></section>
- ${(D=>D.length?`<section><h3>Artists you discovered</h3><p class="disc"><b>${D.length}</b><span>${D.length===1?'artist':'artists'} new to you ${statM==='year'?'this year':statM===now?'this month':'that month'}</span></p><ul class="likes">${D.slice(0,5).map(v=>`<li><span style="flex:1;min-width:0"><b style="font-weight:500;display:block">${esc(v[0])}</b><small>Found with ${esc(v[1])}</small></span></li>`).join('')}</ul><div class="btns" style="margin-top:10px"><button class="btn solid" data-o="playdisc">Play my discoveries</button></div></section>`:'')(discList(S))}
+ ${(D=>D.length?`<section><h3>Artists you discovered</h3><p class="disc"><b>${D.length}</b><span>${D.length===1?'new artist':'new artists'} ${statM==='year'?'this year':statM===now?'this month':'that month'}</span></p><ul class="likes">${D.slice(0,5).map(v=>`<li><span style="flex:1;min-width:0"><b style="font-weight:500;display:block">${esc(v[0])}</b><small>Found with ${esc(v[1])}</small></span></li>`).join('')}</ul><div class="btns" style="margin-top:10px"><button class="btn solid" data-o="playdisc">Play my discoveries</button></div></section>`:'')(discList(S))}
  ${A.length?`<section><h3>Top artists</h3>${tops(A,v=>v[1],v=>esc(v[0]),5)}</section>`:''}
  ${Object.keys(S.t).length?`<section><h3>Top songs</h3>${tops(S.t,v=>v[2],v=>`${esc(v[0])} <small>· ${esc(v[1])}</small>`,5)}</section>`:''}
  ${Object.keys(S.s).length?`<section><h3>Top stations</h3>${tops(S.s,v=>v[1],v=>esc(v[0]),3)}</section>`:''}
@@ -2122,7 +2121,7 @@ function stationSheet(){
  <p class="sub" style="margin-top:16px"><b>From this station’s songs:</b> choose how many, then which.</p>
  <div class="chips" role="group" aria-label="How many songs">${[10,25,50].map(n=>`<button class="chip${saveN===n?' on':''}" data-n="${n}" aria-pressed="${saveN===n}">${n} songs</button>`).join('')}</div>
  <div class="btns" style="margin-top:12px"><button class="btn" data-o="saveheard">Save songs I’ve heard here</button><button class="btn" data-o="save">Save the next ${saveN} songs</button></div>
- <p class="fine" style="margin-top:10px">“Heard” is what this station already played for you. “Next” is what it would play from here, most of it new to you.</p>
+ <p class="fine" style="margin-top:10px">“Heard” is what this station already played for you. “Next” is what it would play from here.</p>
  <p class="fine" style="margin-top:10px">Either one becomes a list you can add to ${appName()}.</p></section>`;
  if(st.kind==='playlist'&&st.id!=='fresh'){const p=DB.playlists.find(x=>'pl_'+x.id===st.id);return `<section><h3>${esc(st.name)}</h3><p class="sub">Playing your playlist${st.shuf?', shuffled':', in order'}.</p>${p?`<div class="btns"><button class="btn" data-o="plstation" data-id="${esc(p.id)}">Start a station from it</button></div>`:''}</section>`}
  if(st.kind==='playlist')return `<section><h3>Fresh finds</h3><p class="sub">A new mix every Friday, built from the artists you’ve thumbed up and artists like them.</p></section>${save}`;
@@ -2915,7 +2914,7 @@ function renderMfy(){
  const artOf=l=>{const out=[];for(const a of l){const t=CACHE.get('top',artistKey(a));if(t&&t[0]&&t[0].art)out.push(t[0].art);if(out.length>=4)break}return out};
  const h=mx.map(m=>T('mix:'+m.f,m.name,dayPick(m.arts.slice(0,12),3,m.f.length).join(', '),artOf(dayPick(m.arts.slice(0,12),4,m.f.length)))).join('')+(fr?T('fresh','Fresh finds','New this week from your artists',f.tracks.slice(0,4).map(t=>t.it&&t.it.art).filter(Boolean)):'');
  const w=DB.wk&&DB.wk.week===mondayKey()&&DB.wk.tracks,arts=l=>l.map(t=>t.it&&t.it.art||caaUrl(t.caa)).filter(Boolean);
- const wk=w&&w.length?`<button class="stile" data-mfy="wk"><span class="pa"><span class="cov q">${arts(w.slice(0,4)).map(a=>`<img src="${esc(a)}" alt="" loading="lazy">`).join('')||tile('Weekly')}</span><span class="newb">New Monday</span></span><span><b>Your weekly discovery</b><small>${w.length} songs by artists new to you</small></span></button>`:'';
+ const wk=w&&w.length?`<button class="stile" data-mfy="wk"><span class="pa"><span class="cov q">${arts(w.slice(0,4)).map(a=>`<img src="${esc(a)}" alt="" loading="lazy">`).join('')||tile('Weekly')}</span><span class="newb">New Monday</span></span><span><b>Your weekly discovery</b><small>${w.length} songs</small></span></button>`:'';
  const gem=warmArtists().length>=2?GT('data-mfy="gems"','Hidden gems','Deep cuts and small artists','#d8b43c','#5a4410',DI.gems):'';
  const lbp=(DB.lbu&&DB.lbpl&&DB.lbpl.list||[]).map(p=>{const c=CACHE.get('lbpl',p.m);const a=c?arts(c.slice(0,4)):[];return a.length>=4?T('lb:'+p.id,p.name,p.sub,a):GT(`data-mfy="lb:${p.id}"`,p.name,p.sub,'#eb743b','#6a2a10',DI.lb)}).join('');
 const h2=wk+h+gem+lbp;
@@ -2990,7 +2989,7 @@ async function loadWeekly(){
 
 /* 2. ListenBrainz's own playlists for you (once you've connected): the newest of each kind, looked at once a day.
    The songs are fetched when you tap one. */
-const LBK=[['exploration','Weekly Exploration','Songs new to you, from ListenBrainz'],['weekly-jams','Weekly Jams','Your favorites, from ListenBrainz'],['daily-jams','Daily Jams','A new mix each day, from ListenBrainz'],['top-discoveries','Top Discoveries','Your year’s finds, from ListenBrainz']];
+const LBK=[['exploration','Weekly Exploration','Songs to explore, from ListenBrainz'],['weekly-jams','Weekly Jams','Your favorites, from ListenBrainz'],['daily-jams','Daily Jams','A new mix each day, from ListenBrainz'],['top-discoveries','Top Discoveries','Your year’s finds, from ListenBrainz']];
 async function loadLbPl(){
  if(!DB.lbu||(DB.lbpl&&DB.lbpl.day===dayKey()&&DB.lbpl.u===DB.lbu))return;
  try{const j=await getJSON(LB+'/user/'+encodeURIComponent(DB.lbu)+'/playlists/createdfor?count=50');
@@ -3098,7 +3097,7 @@ function chartOf(c){return cached('chart',c,DAY,async()=>{
 async function playWorld(c){
  const w=WORLD.find(x=>x[0]===c);if(!w)return;let L=[];
  try{L=await chartOf(c)}catch(e){}
- const T=L.map((x,i)=>mkTrack(x.t,x.a,{art:x.art,cc:c.toUpperCase(),src:'world',why:`Number ${i+1} in ${w[1]} right now`})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]&&!BADVER.test(t.t));
+ const T=L.map((x,i)=>mkTrack(x.t,x.a,{art:x.art,cc:c.toUpperCase(),src:'world',why:`#${i+1} in ${w[1]}`})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]&&!BADVER.test(t.t));
  if(!T.length){toast(`Apple didn’t send the ${w[1]} chart just now. Try again in a moment.`);return}
  playMix('world:'+c,'Top songs in '+w[1],T,'','Updated every day');
 }
@@ -3150,8 +3149,8 @@ function sideOf(st,c){const s=bSide(st,c),b=st&&st.blend;return s==='b'?'You bot
 function discList(S){return Object.values(S.d||{}).sort((a,b)=>b[3]-a[3])}
 function playDisc(){
  const S=statM==='year'?statSum(Object.keys(DB.stats).filter(k=>k.startsWith(ymOf(nowMs()).slice(0,4)))):statSum([statM||ymOf(nowMs())]);
- const T=discList(S).map(v=>mkTrack(v[1],v[0],{src:'disc',why:`You found ${v[0]} with this song`}));
- closeSheet();playMix('disc','Your discoveries',T,'','Artists new to you');
+ const T=discList(S).map(v=>mkTrack(v[1],v[0],{src:'disc',why:'How you found them'}));
+ closeSheet();playMix('disc','Your discoveries',T,'','Artists you found');
 }
 
 /* the Start screen's discovery shelves. Tiles show only when they have something behind them. */
