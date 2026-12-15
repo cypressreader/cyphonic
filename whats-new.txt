@@ -1,3 +1,11 @@
+3.7
+- Pinned stations look like album covers: a big square picture with the name underneath. On the cover screen you swipe through them; on the inner screen they sit in a grid. The station playing has small moving sound bars.
+- Made for you, the station switcher and mood stations use the same square tiles. Mood stations each have their own color and icon.
+- Sections with nothing in them yet (Fresh finds, Liked songs, New from your artists) stay hidden until they do.
+- A playlist opens with Play and Shuffle, then a tidy list of everything else you can do with it.
+- Settings use on/off switches.
+- Tapping a song in your history or liked songs plays it in Cyren, as a station that starts with that song. The arrow next to it still opens it in your music app.
+
 3.6
 - The player fits on one screen. The album cover shrinks just enough that the buttons always sit above the tab bar, on the cover screen and the inner screen, so you never scroll to reach them.
 - Up next shows whole song names. The note saying why a song is there (♥ From your thumbs up, ✦ Added variety, ❄ Cooled) is now small text under the artist instead of a green button.

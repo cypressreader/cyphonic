@@ -11,11 +11,18 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## Unreleased on `claude/next` (after 3.6)
+## In 3.7 (built 14 Dec) — the cohesion pass
 - Pinned tiles redone Pandora-style (David: "looks unprofessional"): square cover, name under it, subtitle
   (Station / Playlist · N songs / Now playing in mint), sound-bars badge on the playing one (still when paused, none
   with reduced motion), no ring. Phone: a sideways-swipe shelf of 136px tiles; 680px+: a grid of 150px+ tiles.
 - Saved stations: the green "Playing" pill is now the same sound bars (with hidden text "Playing" for screen readers).
+- Made for you, the switcher (`.stile`) and mood stations (`MOODC` colors + icons) are square tiles like the pins
+  (`.shelf` = the pins' phone shelf). Empty Fresh finds / Liked songs / New from your artists / "Start from something
+  you liked" are hidden; the cold mood line says what will fill them. `.empty` aligned (padding 0).
+- Playlist sheet: summary + Play/Shuffle, then an `.opt` icon list (station, add to app, share, copy, save, reorder,
+  remove), songs, rename. Settings checkboxes are `role=switch` toggles (group picker stays a checkbox).
+- History and Liked-songs taps start a station from the song (`data-play`); an arrow button opens the music app; Add is
+  a + icon.
 
 ## In 3.6 (built 14 Dec)
 - Up next: the green label (From your thumbs up / Added variety / Cooled) sits under the artist, so names get the row.

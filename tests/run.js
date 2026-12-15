@@ -213,7 +213,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForSelector('#v-start.on');
     const home = page.url().split('#')[0];
     await page.goto(home + '#stations');
-    ok(/Every song you give a thumbs up collects here/.test(await text(page, '#likedAll')), 'before any thumbs up, the Stations screen says what will collect there');
+    ok(await page.locator('#likedBox').isHidden() && /liked songs, a new mix every Friday/.test(await text(page, '#moods')), 'before any thumbs up, Liked songs stays hidden and the mood line says what will collect');
     await page.goto(home + '#start');
     /* two stations, thumbs up on each */
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
@@ -892,8 +892,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['Fresh finds and New from your artists'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
     await page.goto(page.url().split('#')[0] + '#stations');
-    ok(/Thumb up a few songs and your first mix shows up here/.test(await text(page, '#fresh')), 'Fresh finds explains itself before any thumbs');
-    ok(/watches for new music/.test(await text(page, '#news')), 'New from your artists explains itself');
+    ok(await page.locator('#fresh').isHidden() && await page.locator('#newsBox').isHidden(), 'before any thumbs, Fresh finds and New from your artists stay out of the way');
+    ok(/a new mix every Friday and news from your artists/.test(await text(page, '#moods')), 'and the mood line says they are coming');
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await page.click('#up'); await sleep(500);
     await page.goto(page.url().split('#')[0] + '#stations');
     await page.waitForSelector('#news [data-news]', { timeout: 10000 });
@@ -1453,7 +1453,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await page.locator('#histList button[data-am]').count(), 1, 'searching history finds the one song');
     await page.fill('#hQ', 'zzzz'); await sleep(100);
     ok(/Nothing in your history matches/.test(await text(page, '#histList')), 'and says when nothing matches');
-    await page.click('#sheetClose');
+    await page.fill('#hQ', 'own way'); await sleep(100); await page.locator('#histList [data-play]').first().click();
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.seeds[0].t === 'Go Your Own Way' && s.now; }, null, { timeout: 8000 });
+    ok(true, 'tapping a song in history plays it in Cyren, as a station that starts with it');
     /* ListenBrainz: connect, then a full song heard long enough is sent once */
     await page.click('#gear'); await page.fill('#lbTok', 'bad'); await page.click('[data-o=lbtok]'); await sleep(300);
     ok(/didn’t work/.test(await toastText(page)), 'a wrong token is refused');
