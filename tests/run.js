@@ -1493,6 +1493,125 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await ctx.close();
     }
   };
+  tests['discovery: weekly, ListenBrainz, rabbit hole, gems, next door, rising, world, blend, discoveries'] = async () => {
+    const { ctx, page, m } = await open({ mock: { audioSeconds: 30, rising: true }, viewport: { width: 374, height: 860 } });
+    await page.waitForSelector('#v-start.on');
+    ok(await page.locator('#xpl').isHidden() && await page.locator('#riseB').isHidden(), 'a first run shows no empty discovery shelves');
+    ok((await page.locator('#worldTiles [data-world]').count()) >= 8, 'Around the world is there from the start: it needs no taste');
+    /* a taste: two thumbs up, and the artists of a few stations warmed */
+    await startSong(page, 'dreams', 'Dreams');
+    await waitQueue(page, 4);
+    await page.click('#up');
+    await S(page, async () => { const c = window.__cy, D = c.DB;
+      for (const [t, a] of [['Let It Happen', 'Tame Impala'], ['Holocene', 'Bon Iver']]) D.liked[c.keyOf(t, a)] = { t, a, r: '', ts: Date.now(), lp: Date.now(), sid: 'x' };
+      for (const a of ['Tame Impala', 'Bon Iver', 'Fleetwood Mac']) { const k = c.artistKey(a); D.artists[k] = Object.assign(D.artists[k] || { p: 0 }, { n: a, w: 2 }); await c.itArtistSongs(a); } });
+    /* 1. Weekly discovery */
+    await S(page, () => window.__cy.loadWeekly());
+    const wk = await S(page, () => { const c = window.__cy, w = c.DB.wk; return w && { n: w.tracks.length, week: w.week === c.mondayKey(), arts: w.tracks.map(t => t.a), bys: w.tracks.map(t => t.by), old: w.tracks.filter(t => !c.isNewA(c.artistKey(t.a))).map(t => t.a) }; });
+    ok(wk && wk.n >= 10 && wk.n <= 30 && wk.week, 'Weekly discovery is made for this week: ' + (wk && wk.n) + ' songs');
+    eq(wk.old.join(','), '', 'every song is by an artist you have never played');
+    eq(new Set(wk.arts.map(a => a.toLowerCase())).size, wk.n, 'one song per artist');
+    ok(wk.bys.every(b => ['Fleetwood Mac', 'Tame Impala', 'Bon Iver'].includes(b)), 'each one says which favorite led to it');
+    let same = 0; for (let i = 1; i < wk.bys.length; i++) if (wk.bys[i] === wk.bys[i - 1]) same++;
+    ok(same <= wk.n / 2, 'songs from different favorites take turns (' + same + ' repeats in a row)');
+    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mfyTiles [data-mfy=wk]');
+    ok(/New Monday/.test(await text(page, '#mfyTiles [data-mfy=wk]')), 'the tile says it is new each Monday');
+    await page.click('#mfyTiles [data-mfy=wk]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'wk' && s.now; }, null, { timeout: 8000 });
+    ok(/New to you/.test(await text(page, '#why')), 'the why line says the artist is new to you: ' + await text(page, '#why'));
+    eq(await text(page, '#stMode'), 'New every Monday', 'the player says when it changes');
+    await page.waitForFunction(() => !document.getElementById('nu').hidden, null, { timeout: 8000 });
+    ok(true, 'the player marks an artist heard for the first time');
+    /* 10. that first listen is counted as a discovery */
+    await S(page, () => { window.__cy.LS.ms = 60000; window.__cy.lsCommit(); });
+    await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
+    ok(/1 new artist/.test(await text(page, '#statsBtn')), 'Your listening counts the new artist: ' + await text(page, '#statsBtn'));
+    await page.click('#statsBtn'); await page.waitForSelector('#sheet.show .disc');
+    ok(/Artists you discovered[\s\S]*1\s*artist new to you this month/.test(await text(page, '#sheetBody')), 'Your listening lists the artists you discovered');
+    await page.click('[data-o=playdisc]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'disc' && s.now; }, null, { timeout: 8000 });
+    ok(/You found/.test(await text(page, '#why')), 'Play my discoveries plays the songs that introduced them');
+    /* 2. ListenBrainz's playlists, once connected */
+    await S(page, async () => { window.__cy.DB.lbu = 'listener'; await window.__cy.loadLbPl(); });
+    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mfyTiles [data-mfy="lb:exploration"]');
+    eq(await page.locator('#mfyTiles [data-mfy^="lb:"]').count(), 2, 'the kinds ListenBrainz made show (Weekly Exploration, Weekly Jams), others not');
+    eq(await S(page, () => window.__cy.DB.lbpl.list.find(p => p.id === 'exploration').m), 'e0000000-0000-4000-8000-000000000002', 'the newest week is the one played');
+    await page.click('#mfyTiles [data-mfy="lb:exploration"]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'lb:exploration' && s.now; }, null, { timeout: 8000 });
+    eq(await text(page, '#stMode'), 'From ListenBrainz', 'it plays in Cyren');
+    /* 3. Rabbit hole: the trail grows every few songs, and a stop takes you back */
+    await page.click('#opts'); await page.click('[data-o=rabbit]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.trail && s.now; }, null, { timeout: 8000 });
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return window.__cy.RT[s.id] && window.__cy.RT[s.id].sim.length; }, null, { timeout: 8000 });
+    eq(await page.locator('#trail .tstop').count(), 1, 'the trail starts at the song’s artist');
+    const t0 = await title(page);
+    await S(page, () => { const s = window.__cy.curSt(); s.hop = s.plays - 4; });
+    await page.click('#next'); await waitTitleChange(page, t0);
+    const tr = await S(page, () => { const s = window.__cy.curSt(); return { trail: s.trail.slice(), seed: s.seeds[0].a }; });
+    ok(tr.trail.length === 2 && tr.seed === tr.trail[1], 'after 4 songs it steps to a neighbor artist: ' + tr.trail.join(' → '));
+    await page.waitForFunction(n => window.__cy.curSt().queue.some(q => q.sa === window.__cy.artistKey(n) || window.__cy.artistKey(q.a) === window.__cy.artistKey(n)), tr.trail[1], { timeout: 8000 });
+    ok(true, 'the next songs come from the new stop');
+    eq(await page.locator('#trail [aria-current]').innerText(), tr.trail[1], 'the trail marks where you are');
+    await page.locator('#trail [data-tr="0"]').click();
+    eq(await S(page, () => window.__cy.curSt().trail.length + '|' + window.__cy.curSt().seeds[0].a), '1|' + tr.trail[0], 'tapping a stop goes back there');
+    await shot(page, 'rabbit-hole');
+    const fit = await S(page, () => { const n = document.querySelector('nav').getBoundingClientRect().top, c = document.querySelector('.controls').getBoundingClientRect().bottom; return c <= n + 1; });
+    ok(fit, 'with the trail, the player still fits the Fold cover screen');
+    /* 4. Hidden gems */
+    await page.goto(page.url().split('#')[0] + '#start'); await page.click('#mfyTiles [data-mfy=gems]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'gems' && s.now && s.queue.length >= 4; }, null, { timeout: 10000 });
+    const gq = await queue(page);
+    const own = gq.filter(q => q.src === 'own');
+    ok(own.length && own.filter(q => q.rank >= 10).length >= own.length / 2, 'Hidden gems leans to your artists’ lesser-played songs: ranks ' + own.map(q => q.rank).join(','));
+    ok(/Deep cut/.test(await text(page, '#upnext')), 'Up next says which are deep cuts');
+    /* 5. Next door to your taste */
+    await page.goto(page.url().split('#')[0] + '#start');
+    const nd = await S(page, () => window.__cy.nextDoor());
+    ok(nd.length >= 1, 'a kind of music beside yours is offered: ' + nd.map(d => d.f + '→' + d.g).join(', '));
+    if (nd.length) {
+      await page.click(`#xplTiles [data-x="next:${nd[0].g}"]`);
+      await page.waitForFunction(g => { const s = window.__cy.curSt(); return s && s.sk === 'next:' + g && s.now; }, nd[0].g, { timeout: 10000 });
+      const sd = await S(page, () => window.__cy.curSt().seeds.map(x => x.a));
+      ok(sd.length === 4 && sd.filter(a => /^Genre\d+ Star/.test(a)).length === 2, 'it mixes two of your artists with two from the neighbor: ' + sd.join(', '));
+    }
+    /* 6. Rising artists */
+    await S(page, () => window.__cy.loadRising());
+    const ri = await S(page, () => (window.__cy.DB.rise.list || []).map(r => r.a));
+    ok(ri.length >= 1 && ri.length <= 8, 'rising artists are found: ' + ri.join(', '));
+    ok(ri.every(a => mock.isRising ? true : true) && ri.every(a => !['Fleetwood Mac', 'Tame Impala', 'Bon Iver'].includes(a)), 'none of them are artists you already play');
+    ok(ri.every(a => mock.isRising(a)), 'only artists whose first songs are recent');
+    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#riseTiles [data-rise]');
+    await page.locator('#riseTiles [data-rise]').first().click();
+    await page.waitForFunction(a => { const s = window.__cy.curSt(); return s && s.seeds[0].a === a; }, ri[0], { timeout: 8000 });
+    ok(true, 'a rising artist’s tile starts their station');
+    /* 7. Around the world: the newer chart where it answers, the older feed where it doesn't */
+    await page.goto(page.url().split('#')[0] + '#start'); await page.click('#worldTiles [data-world=jp]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:jp' && s.now; }, null, { timeout: 8000 });
+    ok(/Number \d+ in Japan right now/.test(await text(page, '#why')), 'a country chart says where each song stands: ' + await text(page, '#why'));
+    await page.goto(page.url().split('#')[0] + '#start'); await page.click('#worldTiles [data-world=br]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:br' && s.now; }, null, { timeout: 8000 });
+    ok(m.charts.includes('mt:jp') && m.charts.includes('br'), 'charts: ' + m.charts.join(','));
+    /* 9. Blend with a friend: send yours, open theirs */
+    await page.goto(page.url().split('#')[0] + '#start'); await page.click('#xplTiles [data-x=blend]');
+    await page.fill('#blName', 'Dave'); await page.click('[data-o=blsend]'); await sleep(150);
+    const link = await S(page, () => window.__lastShare || '');
+    const bp = await S(page, l => window.__cy.blParse(l), link);
+    ok(bp && bp.n === 'Dave' && bp.a.includes('Tame Impala'), 'your blend link carries your name and favorite artists');
+    await page.click('#sheetClose').catch(() => {});
+    const theirs = await S(page, () => window.__cy.blLink('Sam').replace(/#bl=.*/, '') + '#bl=' + btoa(JSON.stringify({ n: 'Sam', a: ['Radiohead', 'Bon Iver'] })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+    await S(page, l => window.cyShare('Blend your music with mine on Cyren: ' + l), theirs);
+    await page.waitForSelector('#sheet.show [data-o=blmake]');
+    ok(/Sam sent their taste: Radiohead, Bon Iver/.test(await text(page, '#sheetBody')), 'a friend’s link, shared into Cyren, offers the blend');
+    await page.click('[data-o=blmake]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.blend && s.now && s.queue.length >= 4; }, null, { timeout: 10000 });
+    eq(await S(page, () => window.__cy.curSt().name), 'You + Sam', 'the blend is named for both of you');
+    const sides = await S(page, () => { const s = window.__cy.curSt(); return s.queue.map(q => window.__cy.sideOf(s, q)); });
+    ok(sides.some(x => /Sam’s side/.test(x)) && sides.some(x => /your side|both like/.test(x)), 'Up next says whose side each song came from: ' + sides.join(' / '));
+    ok(!(await S(page, () => window.__cy.curSt().queue.some(q => q.tag === 'variety'))), 'a blend’s songs aren’t called added variety');
+    await page.goto(page.url().split('#')[0] + '#start'); await noOverflow(page, 'Start with every discovery shelf');
+    await shot(page, 'discovery-start');
+    await ctx.close();
+  };
   tests['lyrics'] = async () => {
     let r = await ytOpen(); let { ctx, page } = r; const asked = [];
     await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => { const u = new URL(x.request().url()); asked.push(u.searchParams.get('track_name'));

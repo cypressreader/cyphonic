@@ -1,3 +1,15 @@
+3.8
+- Your weekly discovery: every Monday, a playlist of up to 30 songs by artists you've never played, each picked because fans of your favorites play it. It's the first tile under Made for you.
+- Hidden gems: your favorite artists' lesser-known songs, plus small artists their fans like. Up next marks them "◇ Deep cut".
+- Once ListenBrainz is connected, its own playlists for you (Weekly Exploration, Weekly Jams and more) show under Made for you and play in Cyren.
+- New Explore shelf on the Start screen:
+  - Rabbit hole: a station that wanders to a new artist every 4 songs. The trail under the song shows each stop; tap one to go back there. You can also start one from Options on any song.
+  - Next door to your taste: the kind of music right beside what you play most, mixed with your own artists.
+  - Blend with a friend: send a link with your favorite artists. When your friend opens it, Cyren makes one station from both tastes, and Up next says whose side each song came from.
+- Rising artists: new artists your fans play, whose first songs came out in the last two years.
+- Around the world: the top songs right now in Brazil, Japan, Nigeria, South Korea and more.
+- "New to you" shows under the artist the first time you hear them. Your listening counts the artists you discovered each month and can play the songs that introduced you.
+
 3.7
 - Pinned stations look like album covers: a big square picture with the name underneath. On the cover screen you swipe through them; on the inner screen they sit in a grid. The station playing has small moving sound bars.
 - Made for you, the station switcher and mood stations use the same square tiles. Mood stations each have their own color and icon.

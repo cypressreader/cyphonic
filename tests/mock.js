@@ -26,7 +26,7 @@ add('Holocene', 'Bon Iver', 'f0000000-0000-4000-8000-000000000004');
 add('Skinny Love', 'Bon Iver', 'f0000000-0000-4000-8000-000000000005');
 for (const id of [DREAMS, LIH]) for (const x of simrec[id]) add(x.recording_name, x.artist_credit_name, x.recording_mbid);
 
-const opts = { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] };
+const opts = { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] };
 
 function wav(seconds) {
   const rate = 8000, n = Math.round(rate * seconds), b = Buffer.alloc(44 + n);
@@ -57,10 +57,13 @@ function itItem(t, a, extra) {
     trackExplicitness: opts.explicit && hash(norm(t) + 'x') % 3 === 0 ? 'explicit' : 'notExplicit'
   }, extra || {});
 }
+/* with opts.rising, every other artist (by name) is new: all their songs came out last year */
+const isRising = a => hash(norm(a) + 'rise') % 2 === 0;
 function artistSongs(name) {
   const na = norm(name), real = CAT.filter(c => norm(c.a) === na);
-  const disp = real[0] ? real[0].a : name, out = real.map(c => itItem(c.t, c.a));
-  for (let i = 1; out.length < 40; i++) out.push(itItem(disp + ' Album Track ' + i, disp));
+  const disp = real[0] ? real[0].a : name, x = opts.rising && isRising(disp) ? { releaseDate: (new Date().getFullYear() - 1) + '-03-01T08:00:00Z' } : undefined;
+  const out = real.map(c => itItem(c.t, c.a, x));
+  for (let i = 1; out.length < 40; i++) out.push(itItem(disp + ' Album Track ' + i, disp, x));
   return out;
 }
 const RADIOHEAD = ['Creep', 'Karma Police', 'No Surprises', 'High and Dry', 'Fake Plastic Trees', 'Paranoid Android', 'Weird Fishes/Arpeggi', 'Let Down', 'Just', 'Reckoner'];
@@ -74,6 +77,13 @@ function itunes(u) {
     const res = [{ wrapperType: 'artist', artistName: a, artistId: aid },
       itItem(a + ' New Single', a, { releaseDate: day(6) }), itItem(a + ' Older Song', a, { releaseDate: day(400) })];
     return { json: { resultCount: res.length, results: res } };
+  }
+  const ch = /^\/([a-z]{2})\/rss\/topsongs\/limit=\d+(?:\/genre=(\d+))?\/json$/.exec(u.pathname);
+  if (ch) {
+    const L = ch[2] ? Array.from({ length: 12 }, (_, i) => ({ t: 'Hit ' + (i + 1), a: 'Genre' + ch[2] + ' Star ' + (i + 1) }))
+      : CAT.slice(hash(ch[1]) % 40).slice(0, 25).map(c => ({ t: c.t, a: c.a }));
+    opts.charts.push(ch[1] + (ch[2] ? ':' + ch[2] : ''));
+    return { json: { feed: { entry: L.map(x => ({ 'im:name': { label: ascii(x.t) }, 'im:artist': { label: ascii(x.a) }, 'im:image': [{ label: 'https://art.test/' + hash(x.t) + '/170x170bb.png' }] })) } } };
   }
   const term = P.get('term') || '';
   let res;
@@ -115,6 +125,14 @@ function listenbrainz(u) {
     }
     return { json: out };
   }
+  if (/^\/1\/user\/[^/]+\/playlists\/createdfor$/.test(u.pathname)) {
+    const pl = (t, id, d) => ({ playlist: { title: t, identifier: 'https://listenbrainz.org/playlist/' + id, date: d } });
+    return { json: { playlists: [pl('Weekly Exploration for listener, week of 2026-12-07 Mon', 'e0000000-0000-4000-8000-000000000002', '2026-12-07T00:00:00Z'), pl('Weekly Exploration for listener, week of 2026-11-30 Mon', 'e0000000-0000-4000-8000-000000000001', '2026-11-30T00:00:00Z'), pl('Weekly Jams for listener, week of 2026-12-07 Mon', 'e0000000-0000-4000-8000-000000000003', '2026-12-07T00:00:00Z'), pl('Top Missed Recordings of 2025 for listener', 'e0000000-0000-4000-8000-000000000009', '2026-01-01T00:00:00Z')] } };
+  }
+  if (/^\/1\/playlist\/[0-9a-f-]+$/.test(u.pathname)) {
+    const id = u.pathname.split('/').pop(), L = CAT.slice(hash(id) % 30).slice(0, 20);
+    return { json: { playlist: { title: 'x', track: L.map(c => ({ title: c.t, creator: c.a, identifier: ['https://musicbrainz.org/recording/' + c.r], extension: { 'https://musicbrainz.org/doc/jspf#track': { additional_metadata: {} } } })) } } };
+  }
   if (u.pathname === '/1/explore/fresh-releases/') {
     const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
     const rel = (a, lc) => ({ artist_credit_name: a, artist_mbids: [], release_name: 'New Album', release_date: day(4), listen_count: lc, release_group_primary_type: 'Album' });
@@ -133,10 +151,16 @@ function acousticbrainz(u) {
 }
 
 async function install(context, o) {
-  Object.assign(opts, { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, itunesCalls: [], lbCalls: [], log: [] }, o || {});
+  Object.assign(opts, { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] }, o || {});
   const cors = { 'access-control-allow-origin': '*' };
   const send = (route, r) => route.fulfill({ status: r.status || 200, headers: cors, contentType: 'application/json', body: r.body != null ? r.body : JSON.stringify(r.json) });
   await context.route(/^https:\/\/itunes\.apple\.com\//, r => send(r, itunes(new URL(r.request().url()))));
+  await context.route(/^https:\/\/rss\.marketingtools\.apple\.com\//, r => {
+    const c = (/\/v2\/([a-z]{2})\//.exec(r.request().url()) || [])[1];
+    if (c !== 'jp') return r.fulfill({ status: 404, body: '' });
+    opts.charts.push('mt:' + c);
+    send(r, { json: { feed: { results: CAT.slice(5, 25).map(x => ({ name: ascii(x.t), artistName: ascii(x.a), artworkUrl100: 'https://art.test/' + hash(x.t) + '/100x100bb.jpg' })) } } });
+  });
   await context.route(/^https:\/\/audio\.test\//, r => {
     const body = wav(opts.audioSeconds), rg = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || '');
     if (!rg) return r.fulfill({ status: 200, headers: { ...cors, 'accept-ranges': 'bytes' }, contentType: 'audio/wav', body });
@@ -155,4 +179,4 @@ async function install(context, o) {
   }
   return opts;
 }
-module.exports = { install, opts, CAT, norm, DREAMS, LIH };
+module.exports = { install, opts, CAT, norm, DREAMS, LIH, isRising };

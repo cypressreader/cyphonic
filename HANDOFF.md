@@ -11,6 +11,26 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
+## 3.8 on `claude/next`, NOT built yet (14 Dec, 7:06 PM Pacific) — discovery
+David asked for discovery ideas 1-7, 9, 10 (mockups: https://claude.ai/artifact/CdQWH6V3LE93BeQMUBYaEr) "in a way all the
+experts agree". Full suite 621 passed, 0 failed; new test "discovery: ..." (40 checks, steady over 4 runs). Waiting for "Build".
+- Weekly discovery (`loadWeekly`, `DB.wk`, Monday key): up to 30 songs, artists never played (`isNewA`), from fans of
+  liked songs and warm artists' top songs; an artist several favorites point to ranks first; one per artist; favorites take turns.
+- ListenBrainz playlists (`loadLbPl`, `DB.lbpl`, needs `DB.lbu`): newest Weekly Exploration / Weekly Jams / Daily Jams /
+  Top Discoveries; songs fetched on tap (`lbTracks`, cache `lbpl`).
+- Rabbit hole (`rabbitStart/Step/Go`, `st.trail`, `HOP`=4): steps to one of the top 3 similar artists of the current stop;
+  `#trail` on the player; tapping a stop goes back. Options → "Start a rabbit hole from this song".
+- Hidden gems (`gemsStation`, sk `gems`, deep). Next door (`nextDoor`, `NEXT`, Apple genre chart `genreTop`; 2 of yours + 2 of theirs).
+- Rising artists (`loadRising`, `DB.rise`, weekly, low-priority Apple lookups): first song within 2 years.
+- Around the world (`WORLD`, `chartOf`): Apple's newer most-played chart (works in the Android app; it sends no CORS header,
+  so the iPhone web version falls back to the older iTunes top-songs feed). Songs are looked up in that country's store (`tr.cc`).
+- Blend (`#bl=` links, `blParse/blOffer/blMake`, `st.blend`): seeds alternate; `bSide` makes the two sides take turns in
+  scoring; `sideOf` labels Up next. Share intake (`cyShare`) now also opens station and blend links.
+- Discoveries: `tr.nu` on an artist's first play, `#nu` under the artist, `M.d` per month in stats, "Play my discoveries".
+- Mixes play through `playMix` (Fresh finds too); `st.sub` is the player's line under the station name.
+- Also fixed: the "Deep cut" why-line never showed for the Deep cuts switch (it checked `st.mode`, not `modeOf`).
+- To see on the phone: all of the above, especially charts in the app (newer feed) and the trail on the cover screen.
+
 ## In 3.7 (built 14 Dec) — the cohesion pass
 - Pinned tiles redone Pandora-style (David: "looks unprofessional"): square cover, name under it, subtitle
   (Station / Playlist · N songs / Now playing in mint), sound-bars badge on the playing one (still when paused, none
@@ -88,7 +108,7 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-1. Whatever David reports from trying 3.5 on the Fold (see the waiting-on-phone list).
+1. Build 3.8 when David says "Build". Then whatever he reports from the phone (see the waiting-on-phone list).
 2. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
 
 ## Dead ends (don't retry)
