@@ -1,8 +1,9 @@
 # Handoff
 
-## Active state (14 Dec 2026, 3:05 PM Pacific)
+## Active state (14 Dec 2026, 4:06 PM Pacific)
 - **Live:** version 3.4, build 131 — https://github.com/cypressreader/cyphonic/releases/download/v131/cyphonic.apk
-  `main` = `claude/next` (nothing unreleased). Full test suite: 509 passed, 0 failed.
+  `claude/next` holds all 29 expert-review items (see Unreleased), NOT built. Full test suite on it: 568 passed, 0 failed.
+  Waiting for David's "Build" (bump APP_LABEL to 3.5 in both places + whats-new.txt section at the TOP).
 - **3.4 added:** Library (pins up to 8, groups, sort/filter/search, rename, press-and-hold or ⋯ menu, "Playing from"
   switcher), send a station by link (`/Cyren/#st=...`), lyrics from LRCLIB, sleep timer, wake up to a station
   (Android alarm clock, ramps up over a minute), Home Screen widget, smooth song changes (on by default), same volume for
