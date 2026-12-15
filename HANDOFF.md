@@ -1,7 +1,9 @@
 # Handoff
 
 ## Active state (15 Dec 2026, 12:15 AM Pacific)
-- **Live:** version 3.9, build 137 — https://github.com/cypressreader/cyphonic/releases/download/v137/cyphonic.apk
+- **Live:** version 4.0, build 138 — https://github.com/cypressreader/cyphonic/releases/download/v138/cyphonic.apk
+  (15 Dec, 1:15 AM Pacific). `main` = `claude/next`.
+- Before it: version 3.9, build 137 — https://github.com/cypressreader/cyphonic/releases/download/v137/cyphonic.apk
   (15 Dec, 12:28 AM Pacific). `main` = `claude/next`. Full suite: 666 passed, 0 failed.
 - Before it: version 3.8, build 136 — https://github.com/cypressreader/cyphonic/releases/download/v136/cyphonic.apk
   (14 Dec, 7:17 PM Pacific). `main` = `claude/next`. Full test suite: 621 passed, 0 failed. Before it: 3.7 (135), 3.6 (134).
@@ -13,7 +15,7 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## In 4.0 (on `claude/next`, NOT built; waiting for David's "Build") — the cover-led look, light mode
+## In 4.0 (built 15 Dec, build 138, 1:15 AM Pacific) — the cover-led look, light mode
 David picked option B from the look options page (https://claude.ai/artifact/MP5ybMveorJjVrBsgHUb7Z), plus a light mode
 with Auto / Light / Dark, button style 1 (soft rectangle) for filters and moods and style 3 (joined bar) for the player's modes.
 - Colors are all variables in `:root` and `:root[data-look=light]` (`--bg --panel --line --line2 --ink --soft --acc --on
@@ -150,7 +152,7 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-0. 4.0 is ready on `claude/next`; on "Build": fast-forward main, push, give the APK link.
+0. Whatever David reports from 4.0 (Auto look following the phone, status bar icons in light, cover colors on real covers).
 1. Whatever David reports from 3.9 on the Fold and in the Tesla (album art, the step buttons, car mode, the small player swipes).
 2. If the Tesla still shows no cover: ask whether Spotify shows one there (if not, it is the phone's AVRCP setting).
 3. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
