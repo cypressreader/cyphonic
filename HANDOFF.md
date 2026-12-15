@@ -31,7 +31,8 @@
   is entered in Settings; 4 min or half a full song; queued offline). Backup/restore already existed.
 - Fixed on the way: a skip before a song started counted as nothing (my station-brain rewrite); back to a plain skip.
 - Fixed on the way: the energy dial off center let a song in before it was measured; once measured far off (4+), Cyren
-  swaps it once (`dialVet`). Found as a 1-in-5 test failure.
+  swaps it once (`dialVet`), including when the estimate comes from the genre the moment Apple's details arrive (`itGot`).
+  Found as a 1-in-5 test failure; it also failed the first 3.5 build. Guard proven to fail without the fix.
 - Needs a version bump (APP_LABEL in both places + whats-new.txt section at the TOP) when David says Build.
 
 ## Expert review backlog (David approved all 29 on 14 Dec; page: https://claude.ai/artifact/CZaxZNHe2praRFdVoWMCj4)

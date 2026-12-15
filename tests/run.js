@@ -752,6 +752,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(mellow < 4 && upbeat >= 7 && upbeat - mellow >= 3, `the energy dial steers the station (mellow ${mellow.toFixed(1)}, upbeat ${upbeat.toFixed(1)})`);
     const swap = await S(page, () => { const c = window.__cy, st = c.curSt(), q = st.queue.find(x => !x.tag && !c.DB.lastPlay[x.k] && !c.sndOf(x)); c.CACHE.set('snd2', q.k, [80, 3]); c.dialVet(st); return [st.queue.some(x => x.k === q.k), st.queue.length]; });
     ok(!swap[0] && swap[1] >= 6, 'a queued song measured mellow, with the dial on Upbeat, is swapped for another: ' + swap);
+    const swap2 = await S(page, async () => { const c = window.__cy, st = c.curSt(), q = st.queue.find(x => !x.tag && !c.DB.lastPlay[x.k] && !c.sndOf(x) && !x.it); if (!q) return 'none'; c.CACHE.set('it', q.k, { t: q.t, a: q.a, g: 'Singer/Songwriter', prev: 'https://audio.test/x' }); await c.ensureIT(q); return st.queue.some(x => x.k === q.k); });
+    eq(swap2, false, 'and so is one whose genre says mellow, the moment Apple tells Cyren its genre');
     ok(/Upbeat energy/.test(await text(page, '#stMode')), 'energy shows in the mode line');
     await page.locator('#energy').fill('3'); await page.locator('#energy').dispatchEvent('change');
     /* add variety: a suggestion chip */

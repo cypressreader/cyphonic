@@ -545,16 +545,18 @@ function pickIT(list,t,a){
 async function ensureIT(tr,hi){
  if(tr.it)return tr.it;
  const hit=CACHE.get('it',tr.k,60*DAY);
- if(hit!==undefined){if(hit)tr.it=hit;return hit||null}
+ if(hit!==undefined){if(hit){tr.it=hit;itGot(tr)}return hit||null}
  /* ListenBrainz writes curly quotes and long titles; Apple's search likes them plain */
  const plain=x=>String(x).replace(/[’‘]/g,"'").replace(/[‐‑–—]/g,'-');
  let found=await itSearch(plain(tr.a+' '+tr.t),8,hi!==false).then(l=>pickIT(l,tr.t,tr.a)||null);
  const short=plain(tr.t).replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').trim();
  if(!found&&short&&short!==plain(tr.t))found=await itSearch(plain(tr.a)+' '+short,8,hi!==false).then(l=>pickIT(l,short,tr.a)||null);
  CACHE.set('it',tr.k,found||0);
- if(found)tr.it=found;
+ if(found){tr.it=found;itGot(tr)}
  return found;
 }
+/* a queued song's genre gives its energy a first estimate: the dial gets another look */
+function itGot(tr){const st=curSt();if(st&&st.energy&&st.energy!==3&&(st.queue||[]).includes(tr))dialVet(st)}
 const bigArt=u=>u?u.replace(/\/\d+x\d+bb\./,'/600x600bb.'):'';
 
 /* ---------- ListenBrainz (free, no key) ---------- */
@@ -786,10 +788,10 @@ function rediscover(st,ex){
  const c=addCand(st,mkTrack(l.t,l.a,{r:l.r||'',src:'thumb',by:l.t,rank:0}));c.again=1;
  return scoreC(st,c,{ex,last:'',cnt:{},relax:true})>0?c:null;
 }
-/* the energy dial, off center: a song Cyren chose before it was measured, that turns out far from the dial, is swapped once */
+/* the energy dial, off center: a song Cyren chose before its energy was known (measured, or guessed from its genre), that turns out far from the dial, is swapped once */
 function dialVet(st){
  if(!st||!st.energy||st.energy===3||st.kind==='playlist')return;const t=ETARGET[st.energy-1];
- const off=(st.queue||[]).filter(q=>{if(q.tag||q.dialed||DB.lastPlay[q.k])return false;const s=sndOf(q);return s&&!s.est&&Math.abs(s.en-t)>=4});
+ const off=(st.queue||[]).filter(q=>{if(q.tag||q.dialed||DB.lastPlay[q.k])return false;const s=sndOf(q);return s&&Math.abs(s.en-t)>=4});
  if(!off.length)return;off.forEach(q=>q.dialed=1);st.queue=st.queue.filter(q=>!off.includes(q));fillQueue(st);if(curSt()===st)renderUpNext()}
 /* era, range and clean lyrics are judged on what Apple says about a song, so songs in line are looked up ahead of time and the ones that don't fit are replaced */
 async function vet(st){
@@ -2664,7 +2666,7 @@ addEventListener('hashchange',route);
  setTimeout(()=>updateCheck(false),4000);
  const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.cmd)window.cyLaunch(r.cmd);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
 })();
-window.__cy={NET,dialVet,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={NET,dialVet,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>
