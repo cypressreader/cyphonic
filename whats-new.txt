@@ -1,3 +1,7 @@
+4.2
+- Names are never cut off with "..." anymore. Long song, artist and playlist names wrap onto another line.
+- The station name at the top of the player stays on one line, shrinking a little if it has to, and has more room beside the speaker button. When space is tight, the line under it shows just the energy (the Familiar / Discovery bar below shows the rest).
+
 4.1
 - The progress bar now has the full width of the player. "Open in Apple Music" (or your music app) moved beside the three dots at the song's name, and the speaker button moved to the top bar beside settings.
 - "New to you" no longer shows twice under a song in Your weekly discovery.
