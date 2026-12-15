@@ -1,3 +1,8 @@
+4.1
+- The progress bar now has the full width of the player. "Open in Apple Music" (or your music app) moved beside the three dots at the song's name, and the speaker button moved to the top bar beside settings.
+- "New to you" no longer shows twice under a song in Your weekly discovery.
+- The small player on Home and Library now sits right on top of the bottom tabs instead of floating above them.
+
 4.0
 - A new look, the same in every corner of the app: near-black instead of dark green, small square-ish corners on covers, tiles and buttons, and bolder headings.
 - The player, the small player and the My Cyren card now take their color from the cover of the song that is playing.

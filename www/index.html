@@ -357,6 +357,9 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .tabs button[aria-selected=true]{border-bottom-color:var(--ink)}
 .mycard{border-radius:8px;color:var(--ink);background:var(--panel);background:linear-gradient(135deg,color-mix(in srgb,var(--cv) 60%,var(--bg)),color-mix(in srgb,var(--cv) 22%,var(--bg)))}
 .mycard button{background:var(--mint);color:var(--on)}
+/* 4.1: the progress bar has its row to itself. Where the sound goes sits in the top bar; "Open in..." sits by the song's name */
+.app:not(.playing) #outBtn{display:none}.info{gap:0}
+@media(max-width:679px){.playing:has(#outBtn:not([hidden])) #stBtn{width:calc(100% - 158px);max-width:none;margin-left:54px;margin-right:104px}}
 /* the small player hangs off the top of the tab bar, so it sits right on it whatever the phone's bottom edge is */
 .mini{position:absolute;bottom:calc(100% + 6px);border:0;border-radius:8px;background:var(--panel);background:color-mix(in srgb,var(--cv) 38%,var(--panel))}.mgo small{color:var(--ink);opacity:.8}
 .cb{border:0;border-radius:12px}
@@ -372,6 +375,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
  <header class="top">
   <div class="brand"><span class="markbox" aria-hidden="true"><img id="mark" src="logo.png" width="34" height="34" alt=""></span><span>Cyren<small>SOUND &amp; DISCOVERY</small></span></div>
   <button class="gear" id="carBtn" aria-label="Car mode" aria-haspopup="dialog" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11M5 11h14a2 2 0 0 1 2 2v4H3v-4a2 2 0 0 1 2-2ZM6 17v2M18 17v2"/><path d="M7.5 14h.01M16.5 14h.01"/></svg></button>
+  <button class="gear" id="outBtn" aria-label="Play on a speaker or headphones" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="10" height="18" rx="2"/><circle cx="10" cy="14.5" r="2.5"/><path d="M10 7.5h.01"/><path d="M18.5 9a5 5 0 0 1 0 6"/><path d="M21 6.5a9 9 0 0 1 0 11"/></svg></button>
   <button class="gear" id="gear" aria-label="About and updates" aria-haspopup="dialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
  </header>
 
@@ -421,13 +425,11 @@ nav a[aria-current=page] svg{color:var(--acc)}
    <div>
     <button class="stbtn" id="stBtn" aria-haspopup="dialog"><span>Playing from</span><b><span id="stName"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b><span class="mode" id="stMode"></span></button>
     <div class="art" id="art"></div>
-    <div class="info"><div><h2 id="title"></h2><p id="artist"></p><p class="nu" id="nu" hidden><span aria-hidden="true">✧ </span>New to you</p></div><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
+    <div class="info"><div><h2 id="title"></h2><p id="artist"></p><p class="nu" id="nu" hidden><span aria-hidden="true">✧ </span>New to you</p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
     <p class="why" id="why"></p>
     <div class="trail" id="trail" role="group" aria-label="Rabbit hole trail" hidden></div>
     <div class="preview">
      <div class="pbar"><canvas class="eq" id="eq" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas><div class="ptime"><span id="ptime">0:00</span><span id="plabel">30-second preview</span></div></div>
-     <button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button>
-     <button class="out" id="outBtn" aria-label="Play on a speaker or headphones" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="10" height="18" rx="2"/><circle cx="10" cy="14.5" r="2.5"/><path d="M10 7.5h.01"/><path d="M18.5 9a5 5 0 0 1 0 6"/><path d="M21 6.5a9 9 0 0 1 0 11"/></svg></button>
     </div>
     <p class="vh" id="openHint">Plays the full song in the Apple Music app</p>
     <div class="controls">
@@ -520,7 +522,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='4.0';
+const APP_LABEL='4.1';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1461,7 +1463,8 @@ function renderPlaying(){
  const art=tr.it&&tr.it.art?bigArt(tr.it.art):'';
  if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.a)}">`:tile(tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';artTint(art)}
  $('title').textContent=tr.t;$('artist').textContent=tr.a;$('nu').hidden=!tr.nu;renderTrail();
- $('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+'</span>';
+ /* the badge above already says "New to you": the reason under it does not say it again */
+ $('why').innerHTML=svgSpark+'<span>'+esc(tr.nu?whyText(st,tr).replace(/^New to you\.\s*/,''):whyText(st,tr))+'</span>';
  $('up').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('down').setAttribute('aria-pressed','false');
  renderModes();renderSound();renderPreview();renderUpNext();keepAlive();
  if(TABK!==tr.k){TABK=tr.k;if(tabOn==='Ly')renderLy();if(tabOn==='Ab')renderAb()}

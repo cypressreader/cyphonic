@@ -15,6 +15,13 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
+## In 4.1 (David said Build, 15 Dec)
+- Option A from the "Progress bar" tab: `#outBtn` (speaker) lives in the top bar beside settings (shown only on the player),
+  `#openAM` beside the three dots in `.info`; the progress bar has the full row. With the speaker showing, the station
+  name sits between the icons (`.playing:has(#outBtn:not([hidden])) #stBtn`).
+- The small player is a child of `<nav>` (`bottom:calc(100% + 6px)`); on his phone it floated about 50px above the tabs.
+- "New to you" showed twice in Your weekly discovery (badge + reason line); the reason drops the prefix when the badge shows.
+
 ## In 4.0 (built 15 Dec, build 138, 1:15 AM Pacific) — the cover-led look, light mode
 David picked option B from the look options page (https://claude.ai/artifact/MP5ybMveorJjVrBsgHUb7Z), plus a light mode
 with Auto / Light / Dark, button style 1 (soft rectangle) for filters and moods and style 3 (joined bar) for the player's modes.
@@ -152,10 +159,6 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-0. **Waiting on David's letter** (15 Dec): where "Open in Apple Music" and the speaker button go on the player, options A-D on
-   the "Progress bar" tab of https://claude.ai/artifact/MP5ybMveorJjVrBsgHUb7Z (pick offered: A, speaker in the top bar, open-in beside the three dots).
-   Then bump to 4.1 with it. Already on `claude/next`, not built: the small player now lives inside `<nav>`
-   (`position:absolute;bottom:calc(100% + 6px)`), because on his phone it floated about 50px above the tabs.
 0. Whatever David reports from 4.0 (Auto look following the phone, status bar icons in light, cover colors on real covers).
 1. Whatever David reports from 3.9 on the Fold and in the Tesla (album art, the step buttons, car mode, the small player swipes).
 2. If the Tesla still shows no cover: ask whether Spotify shows one there (if not, it is the phone's AVRCP setting).
