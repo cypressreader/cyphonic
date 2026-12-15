@@ -251,6 +251,10 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .sugg button small{color:var(--soft)}
 .likes{list-style:none;margin:0;padding:0}
 .likes li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.tbar{flex:none;width:64px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}.tbar i{display:block;height:100%;background:var(--mint);border-radius:2px}
+.tck{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:48px;cursor:pointer}.tck input{width:22px;height:22px;flex:none;accent-color:var(--mint)}.tck span{flex:1;min-width:0}.tck b{font-weight:500;display:block}
+.tn{font-weight:400;color:var(--soft);margin-left:4px}
+.tact{position:sticky;bottom:0;display:flex;gap:8px;flex-wrap:wrap;padding:10px 0;background:var(--sheet)}.tact:empty{display:none}.tact .btn{flex:1 1 auto}
 .likes li small{color:var(--soft);display:block;font-size:15px}
 .pl{list-style:decimal;margin:0;padding:0 0 0 1.9em}
 .pl li{padding:7px 0;border-bottom:1px solid var(--line);font-size:16px}
@@ -1634,7 +1638,7 @@ $('next').onclick=()=>{
  const pos=au.currentTime||0,d=au.duration>0&&isFinite(au.duration)?au.duration:0,k=au.ended?0:skipWeight(pos,d);
  if(!advance(st))return;
  if(!k||st.kind==='playlist'||DB.liked[tr.k])return;/* moving on from a song you thumbed up is not a 'no' */
- DB.skipped[tr.k]=(DB.skipped[tr.k]||0)+k;const ar=A(artistKey(tr.a));ar.w-=.2*k;stTaste(st,artistKey(tr.a),-.2*k);save();
+ DB.skipped[tr.k]=(DB.skipped[tr.k]||0)+k;const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs();stTaste(st,artistKey(tr.a),-.2*k);save();
  if(!DB.skipTip){DB.skipTip=true;toast('Skips count as a soft no. Cyren leans away a little and bans nothing.')}
 };
 $('up').onclick=async()=>{
@@ -1768,7 +1772,7 @@ function closeSheet(){
  if(sheetKind==='tune')tuneStop();
  sheetKind='';shTok++;
  $('sheet').classList.remove('show');$('scrim').classList.remove('show');document.body.style.overflow='';
- setTimeout(()=>{if(!$('sheet').classList.contains('show'))$('sheet').hidden=true},260);
+ setTimeout(()=>{if(!sheetOpen())$('sheet').hidden=true},260);/* not if another sheet opened meanwhile */
  if(opener&&opener.focus&&document.contains(opener))opener.focus({preventScroll:true});backState();
 }
 const resheet=html=>{const y=$('sheet').scrollTop;$('sheetBody').innerHTML=html;$('sheet').scrollTop=y};
@@ -2308,6 +2312,7 @@ $('sheetBody').addEventListener('click',e=>{
 $('sheetBody').addEventListener('input',e=>{
  if(e.target.id==='energy'){$('eOut').textContent=ENERGY[e.target.value-1]}
  if(e.target.id==='hQ'){$('histList').innerHTML=histRows();return}
+ if(e.target.id==='tQ'){tN=50;$('tList').innerHTML=tRows();$('tBar').innerHTML=tBar();return}
  if(e.target.id==='adv'){const x={adv:+e.target.value};$('aOut').textContent=advName(x);$('aSub').textContent=advSub(x)}
  if(e.target.id==='near'){$('nOut').textContent=NEAR[e.target.value-1][0];$('nearSub').textContent=NEAR[e.target.value-1][1]+'.'}
  if(e.target.id==='pIn'){pandoraSuggest(e.target.value)}
@@ -2324,6 +2329,7 @@ $('sheetBody').addEventListener('keydown',e=>{
 });
 $('sheetBody').addEventListener('change',e=>{
  const st=curSt();
+ if(e.target.dataset.tk!=null){if(e.target.checked)tSel[e.target.dataset.tk]=1;else delete tSel[e.target.dataset.tk];$('tBar').innerHTML=tBar();return}
  if(e.target.dataset.gpick&&gPick){if(e.target.checked)gPick.add(e.target.dataset.gpick);else gPick.delete(e.target.dataset.gpick);return}
  if(e.target.id==='hSt'){$('histList').innerHTML=histRows();return}
  if(e.target.id==='restoreIn'){const f=e.target.files&&e.target.files[0];if(f)restoreRead(f);return}
@@ -2373,12 +2379,14 @@ const amLink=t=>t.url||'https://music.apple.com/search?term='+encodeURIComponent
 /* every thumbs-up song, from every station, newest first */
 function likedAll(){return Object.keys(DB.liked).map(k=>Object.assign({k},DB.liked[k])).sort((a,b)=>b.ts-a.ts)}
 const likeUrl=l=>l.url||(l.it&&l.it.url)||'',likeAlb=l=>l.alb||(l.it&&l.it.alb)||'';
+const likedRow=l=>{const body=`<span><b>${esc(l.t)}</b><small>${esc(l.a)}${l.src==='pandora'?' · added by you':''}</small></span>`;
+ return tEdit?`<li><label class="tck"><input type="checkbox" data-tk="${esc(l.k)}" ${tSel[l.k]?'checked':''}>${body}</label></li>`:`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(l.t)}" data-pa="${esc(l.a)}">${body}</button>${openB(songLink({t:l.t,a:l.a,url:likeUrl(l)}),l.t)}</li>`};
 function likedSheet(){
- const L=likedAll(),names={};DB.stations.forEach(s=>names[s.id]=s.name);
- if(!L.length)return '<section><p class="sub">No thumbs-up songs yet. Give a song a thumbs up while it plays and it collects here.</p></section>';
- return `<section><p class="sub" id="likedCount">${L.length===1?'1 song':L.length+' songs'} you’ve given a thumbs up, newest first.</p>
+ const L=likedAll();tPg='liked';
+ if(!L.length)return '<section><p class="sub">No liked songs yet. Like a song while it plays and it collects here.</p></section>';
+ return `<section><p class="sub" id="likedCount">${L.length===1?'1 song':L.length.toLocaleString()+' songs'}</p>
  <div class="btns"><button class="btn solid" data-o="saveall">${DB.playlists.some(p=>p.auto)?'Open the Liked songs playlist':'Make this a playlist'}</button></div></section>
- <section><ul class="likes">${L.map(l=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(l.t)}" data-pa="${esc(l.a)}"><span><b>${esc(l.t)}</b><small>${esc(l.a)}${l.src==='pandora'?' · added by you':''}</small></span></button>${openB(songLink({t:l.t,a:l.a,url:likeUrl(l)}),l.t)}<button class="btn" style="min-height:44px;padding:0 14px;font-size:14px;flex:none" data-o="unlike" data-k="${esc(l.k)}" aria-label="Remove ${esc(l.t)} from liked songs">Remove</button></li>`).join('')}</ul></section>`;
+ ${tList('liked songs','',[['new','Newest'],['az','A to Z'],['st','By station']])}`;
 }
 function saveAllLiked(){
  if(!likedAll().length)return;
@@ -2857,7 +2865,7 @@ $('moods').onclick=e=>{const b=e.target.closest('[data-mood]');if(b)moodStation(
 $('fresh').onclick=e=>{const b=e.target.closest('[data-fresh]');if(b)playFresh(b.dataset.fresh)};
 $('news').onclick=e=>{const b=e.target.closest('[data-news]');if(!b)return;const n=DB.news.items[+b.dataset.news];if(n)startStation({type:'song',t:n.t,a:n.a,it:n.it})};
 $('stations').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;const st=DB.stations.find(s=>s.id===b.dataset.st);if(!st)return;if(st.id===DB.cur&&st.now){location.hash='playing';return}openStation(st)};
-$('likedAll').onclick=e=>{if(e.target.closest('[data-likedradio]')){likedRadio();return}const b=e.target.closest('[data-likes]');if(b)openSheet('Liked songs',likedSheet(),b,'liked')};
+$('likedAll').onclick=e=>{if(e.target.closest('[data-likedradio]')){likedRadio();return}const b=e.target.closest('[data-likes]');if(b){tOpen('liked');openSheet('Liked songs',likedSheet(),b,'liked')}};
 $('plBlock').addEventListener('click',e=>{const b=e.target.closest('[data-newpl]');if(!b)return;
  openSheet('New playlist',`<section><label for="npMake" class="sub" style="display:block;margin:0">Playlist name</label><div class="field"><input id="npMake" autocomplete="off" maxlength="60" placeholder="Road trip" enterkeyhint="done"><button class="btn solid" data-o="plmake">Make it</button></div><p class="fine" style="margin-top:10px">Add songs from ⋯ on any song, or from your history.</p></section>`,b,'newpl');
  setTimeout(()=>{const i=$('npMake');if(i)i.focus()},60)});
@@ -2901,29 +2909,83 @@ function aboutSheet(){
 }
 /* ---------- Your taste: what was learned and what is blocked, all of it changeable ---------- */
 const songName=k=>DB.dl[k]||DB.hist.find(h=>h.k===k)||{t:k.split('|')[1]||k,a:k.split('|')[0]};
+let tPg='',tScope='all',tSort='',tN=50,tEdit=false,tSel={};
+const TP={more:'Playing more',less:'Playing less',ban:'Blocked artists',no:'Disliked songs'},TEMPTY={more:'Like a song to hear more of its artist.',less:'Nothing yet.',ban:'No artists blocked.',no:'No disliked songs.'},TID={more:'tWarm',less:'tCool',ban:'tBans',no:'tNos'};
+const tCnt=(o,k)=>{let n=0;for(const x in o)if(x.startsWith(k+'|'))n+=typeof o[x]==='number'?o[x]:1;return n};
+const tDis=k=>tCnt(DB.disliked,k)+DB.stations.reduce((n,s)=>n+tCnt(s.no||{},k),0);
+const tOpen=pg=>{tPg=pg||'';tSort='';tN=50;tEdit=false;tSel={}};
+function tasteData(){
+ const c=curSt(),st=tScope==='st'&&c&&c.kind!=='playlist'&&!isAuto(c)?c:null,D={more:[],less:[],ban:[],no:[]},num=(n,one,many)=>n===1?one:n+' '+many;
+ const why=(k,up)=>{if(up){const n=tCnt(DB.liked,k);return n?num(n,'1 liked song','liked songs'):''}const d=tDis(k),sk=Math.round(tCnt(DB.skipped,k));return [d&&num(d,'1 dislike','dislikes'),sk&&(sk===1?'Skipped once':'Skipped '+sk+' times')].filter(Boolean).join(' · ')};
+ const art=(k,n,w,sid)=>({k,n,w:Math.abs(w),sid:sid||'',sn:'',sub:why(k,w>0)});
+ if(st){for(const k in st.aw||{}){const w=st.aw[k],n=(DB.artists[k]||{}).n;if(n&&!DB.banned[k]&&!(st.ban||{})[k])(w>=.5?D.more:w<=-.3?D.less:[]).push(art(k,n,w,st.id))}
+  for(const k in st.ban||{})D.ban.push({k,n:st.ban[k],sid:st.id,sn:''});for(const k in st.no||{})D.no.push({k,sid:st.id,sn:'',n:st.no[k].t,sub:st.no[k].a})}
+ else{for(const k in DB.artists){const a=DB.artists[k];if(a.n&&!DB.banned[k])(a.w>=1?D.more:a.w<=-.5?D.less:[]).push(art(k,a.n,a.w))}
+  for(const k in DB.banned)D.ban.push({k,n:DB.banned[k].n,sid:'',sn:''});
+  for(const k in DB.disliked){const x=songName(k);D.no.push({k,sid:'',sn:'',n:x.t,sub:x.a})}
+  DB.stations.forEach(x=>{for(const k in x.ban||{})D.ban.push({k,n:x.ban[k],sid:x.id,sn:x.name,sub:'Only on '+x.name});for(const k in x.no||{})D.no.push({k,sid:x.id,sn:x.name,n:x.no[k].t,sub:x.no[k].a+' · only on '+x.name})})}
+ D.more.sort((a,b)=>b.w-a.w);D.less.sort((a,b)=>b.w-a.w);D.ban.reverse();D.no.reverse();return D}
+const tId=x=>x.k+'\n'+(x.sid||'');
+function tRow(x,pg,mx){
+ const bar=mx?`<i class="tbar" aria-hidden="true"><i style="width:${Math.round(clamp(x.w/mx,.1,1)*100)}%"></i></i>`:'';
+ const body=`<span style="flex:1;min-width:0;padding:8px 0"><b style="font-weight:500;display:block">${esc(x.n)}</b>${x.sub?`<small>${esc(x.sub)}</small>`:''}</span>${bar}`;
+ return tEdit&&tPg===pg?`<li><label class="tck"><input type="checkbox" data-tk="${esc(tId(x))}" ${tSel[tId(x)]?'checked':''}>${body}</label></li>`:`<li>${body}</li>`}
+/* the rows of one full list: what the search box and the sort pill leave, 50 at a time */
+function tItems(){
+ const q=norm(($('tQ')||{}).value||'');let L=tPg==='liked'?likedAll().map(l=>Object.assign({n:l.t,sub:l.a,sn:(DB.stations.find(x=>x.id===l.sid)||{}).name||''},l)):tasteData()[tPg]||[];
+ if(q)L=L.filter(x=>norm(x.n+' '+(x.sub||'')).includes(q));
+ if(tSort==='az')L=L.slice().sort((a,b)=>a.n.localeCompare(b.n));
+ if(tSort==='st')L=L.slice().sort((a,b)=>(a.sn||'').localeCompare(b.sn||''));
+ return L}
+function tRows(){
+ const L=tItems(),mx=tPg==='more'||tPg==='less'?Math.max(1,...L.map(x=>x.w)):0;
+ const row=tPg==='liked'?likedRow:x=>tRow(x,tPg,mx);
+ return (L.slice(0,tN).map(row).join('')||`<li class="empty">${($('tQ')||{}).value?'Nothing matches.':TEMPTY[tPg]||'Nothing here.'}</li>`)+(L.length>tN?`<li style="border:0;padding-top:12px"><button class="btn" data-o="tmore">Show ${Math.min(L.length-tN,50)} more</button></li>`:'')}
+function tBar(){
+ if(!tEdit)return '';const n=Object.keys(tSel).length,L=tItems(),all=L.length&&L.every(x=>tSel[tPg==='liked'?x.k:tId(x)]);
+ const b=(a,l,cls)=>`<button class="btn ${cls||'solid'}" data-o="tdo" data-a="${a}" ${n?'':'disabled'}>${l}${n?' '+n:''}</button>`;
+ return `<button class="btn" data-o="tall">${all?'Select none':'Select all'}</button>${tPg==='liked'?b('unlike','Remove'):tPg==='ban'?b('unban','Unblock')+(Object.keys(tSel).some(k=>k.split('\n')[1])?`<button class="btn" data-o="tdo" data-a="banall">Block everywhere</button>`:''):tPg==='no'?b('undis','Allow'):b('tforget','Forget')}`}
+function tList(title,back,sorts){
+ if(!tSort)tSort=sorts[0][0];
+ return `${back}<section><div class="field"><input id="tQ" type="search" autocomplete="off" placeholder="Search" aria-label="Search ${esc(title)}" style="flex:1 1 auto"><button class="btn" data-o="tedit" aria-pressed="${tEdit}" style="flex:none">${tEdit?'Done':'Edit'}</button></div>
+ <div class="chips" role="group" aria-label="Sort" style="margin-top:10px">${sorts.map(([k,l])=>`<button class="chip${tSort===k?' on':''}" data-o="tsort" data-s="${k}" aria-pressed="${tSort===k}">${l}</button>`).join('')}</div>
+ <ul class="likes" id="tList" style="margin-top:6px">${tRows()}</ul>${tPg==='less'&&!tEdit&&Object.keys(DB.skipped).length?`<button class="btn" data-o="tdo" data-a="skips" style="margin-top:14px">Forget all skips</button>`:''}</section><div class="tact" id="tBar">${tBar()}</div>`}
 function tasteSheet(){
- const ents=Object.entries(DB.artists).filter(([k,a])=>a.n&&!DB.banned[k]);
- const chip=([k,a])=>`<span class="chip seed">${esc(a.n)}<button class="rm" data-o="tforget" data-k="${esc(k)}" aria-label="Forget what was learned about ${esc(a.n)}">${svgX}</button></span>`;
- const warm=ents.filter(e=>e[1].w>=1).sort((x,y)=>y[1].w-x[1].w).slice(0,40),cool=ents.filter(e=>e[1].w<=-.5).sort((x,y)=>x[1].w-y[1].w).slice(0,40);
- const bans=Object.entries(DB.banned).map(([k,b])=>({k,n:b.n,sid:''}));
- const nos=Object.keys(DB.disliked).map(k=>Object.assign({k,sid:''},songName(k)));
- DB.stations.forEach(s=>{for(const k in s.ban||{})bans.push({k,n:s.ban[k],sid:s.id,sn:s.name});for(const k in s.no||{})nos.push({k,sid:s.id,sn:s.name,t:s.no[k].t,a:s.no[k].a})});
- const btn=(o,x,l,al)=>`<button class="btn" style="min-height:44px;padding:0 14px;font-size:14px;flex:none" data-o="${o}" data-k="${esc(x.k)}" data-sid="${esc(x.sid)}" aria-label="${esc(al)}">${l}</button>`;
- const row=(x,main,sub,btns)=>`<li><span style="flex:1;min-width:0;padding:8px 0"><b style="font-weight:500;display:block">${esc(main)}</b><small>${esc(sub)}</small></span>${btns}</li>`;
- return `<section><h3>Playing more</h3><p class="sub">From your thumbs up.</p><div class="chips" id="tWarm">${warm.map(chip).join('')||'<p class="fine">Nothing yet. Thumb up a song to warm its artist.</p>'}</div></section>
- <section><h3>Playing less</h3><p class="sub">From thumbs down and skips.</p><div class="chips" id="tCool">${cool.map(chip).join('')||'<p class="fine">Nothing yet.</p>'}</div></section>
- <section><h3>Blocked artists</h3><p class="sub">They never play.</p><ul class="likes" id="tBans">${bans.map(x=>row(x,x.n,x.sid?'Only on '+x.sn:'On every station',(x.sid?btn('banall',x,'Everywhere','Block '+x.n+' on every station'):'')+btn('unban',x,'Unblock','Unblock '+x.n))).join('')||'<li class="empty">No artists blocked. “Never play this artist” is in a song’s options.</li>'}</ul></section>
- <section><h3>Thumbs-down songs</h3><p class="sub">Songs you turned away.</p><ul class="likes" id="tNos">${nos.map(x=>row(x,x.t,x.a+' · '+(x.sid?'Not on '+x.sn:'Never plays'),btn('undis',x,'Allow','Allow '+x.t+' again'))).join('')||'<li class="empty">No songs thumbed down.</li>'}</ul></section>`;
-}
+ const D=tasteData(),c=curSt(),canSt=c&&c.kind!=='playlist'&&!isAuto(c);if(!canSt)tScope='all';
+ if(tPg&&TP[tPg])return tList(TP[tPg],`<button class="sback" data-o="tpg" data-pg="">${svgBack}Your taste</button>`,tPg==='more'||tPg==='less'?[['top','Strongest'],['az','A to Z']]:tScope==='st'?[['new','Newest'],['az','A to Z']]:[['new','Newest'],['az','A to Z'],['st','By station']]);
+ const card=pg=>{const L=D[pg],mx=pg==='more'||pg==='less'?Math.max(1,...L.map(x=>x.w)):0;
+  return `<section><h3>${TP[pg]}${L.length?` <small class="tn">${L.length.toLocaleString()}</small>`:''}</h3><ul class="likes" id="${TID[pg]}">${L.slice(0,5).map(x=>tRow(x,'',mx)).join('')||`<li class="empty">${TEMPTY[pg]}</li>`}</ul>${L.length?`<button class="srow nav" data-o="tpg" data-pg="${pg}"><b>${L.length>5?'See all '+L.length.toLocaleString():'Edit'}</b>${svgChev}</button>`:''}</section>`};
+ return `${canSt?`<div class="chips" role="group" aria-label="Taste for" style="margin:0 0 12px"><button class="chip${tScope==='all'?' on':''}" data-o="tscope" data-s="all" aria-pressed="${tScope==='all'}">Everywhere</button><button class="chip${tScope==='st'?' on':''}" data-o="tscope" data-s="st" aria-pressed="${tScope==='st'}">This station</button></div>`:''}${['more','less','ban','no'].map(card).join('')}`}
+/* every taste change can be taken back: keep what it touches, and put it back on Undo */
+const tSnap=()=>JSON.stringify([DB.artists,DB.banned,DB.disliked,DB.dl,DB.skipped,DB.stations.map(x=>[x.id,x.ban||{},x.no||{},x.aw||{}])]);
+const tBack=j=>{const [a,b,d,l,k,S]=JSON.parse(j);DB.artists=a;DB.banned=b;DB.disliked=d;DB.dl=l;DB.skipped=k;S.forEach(([id,bn,no,aw])=>{const x=DB.stations.find(y=>y.id===id);if(x){x.ban=bn;x.no=no;x.aw=aw}})};
+/* skips fade: an artist only ever skipped, never disliked, goes back to neutral 60 days after the last skip */
+function skipFade(){const now=nowMs();for(const k in DB.artists){const a=DB.artists[k];if(!(a.w<0)||tDis(k)){delete a.sk;continue}if(!a.sk){a.sk=now;continue}
+  if(now-a.sk>60*DAY){a.w=0;delete a.sk;for(const x in DB.skipped)if(x.startsWith(k+'|'))delete DB.skipped[x];DB.stations.forEach(x=>{if(x.aw&&x.aw[k]<0)delete x.aw[k]})}}}
 function tasteAct(act,o){
- if(act==='taste'){openSheet('Your taste',tasteSheet(),null,'taste');return true}
- if(!/^(tforget|unban|banall|undis)$/.test(act))return false;
- const k=o.dataset.k,s=DB.stations.find(x=>x.id===o.dataset.sid);
- if(act==='tforget'){const a=DB.artists[k];if(a){a.w=0;toast(`Forgot what was learned about ${a.n}.`)}}
- if(act==='unban'){const n=s?s.ban[k]:DB.banned[k].n;if(s)delete s.ban[k];else delete DB.banned[k];toast(`${n} can play again.`)}
- if(act==='banall'&&s){const n=s.ban[k];delete s.ban[k];DB.banned[k]={n,ts:nowMs()};DB.stations.forEach(x=>{x.queue=(x.queue||[]).filter(q=>artistKey(q.a)!==k)});toast(`${n} is blocked on every station.`)}
- if(act==='undis'){const n=s?s.no[k].t:songName(k).t;if(s)delete s.no[k];else{delete DB.disliked[k];delete DB.dl[k]}toast(`${n} can play again.`)}
- save();resheet(tasteSheet());const c=curSt();if(c&&c.kind!=='playlist'){fillQueue(c);renderUpNext()}
+ if(act==='taste'){tOpen('');openSheet('Your taste',tasteSheet(),null,'taste');return true}
+ if(!/^(tpg|tscope|tsort|tedit|tall|tmore|tdo)$/.test(act))return false;
+ const liked=sheetKind==='liked',draw=()=>{if(liked){$('tList').innerHTML=tRows();$('tBar').innerHTML=tBar();$('sheetBody').querySelectorAll('[data-o=tsort]').forEach(b=>{const on=b.dataset.s===tSort;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});const e=$('sheetBody').querySelector('[data-o=tedit]');e.textContent=tEdit?'Done':'Edit';e.setAttribute('aria-pressed',tEdit)}else{const q=($('tQ')||{}).value||'';resheet(tasteSheet());if(q&&$('tQ')){$('tQ').value=q;$('tList').innerHTML=tRows();$('tBar').innerHTML=tBar()}}};
+ if(act==='tpg'){tOpen(o.dataset.pg);resheet(tasteSheet());$('sheet').scrollTop=0;const f=$('sheetBody').querySelector('.sback,button');if(f)f.focus({preventScroll:true});return true}
+ if(act==='tscope'){tScope=o.dataset.s;resheet(tasteSheet());return true}
+ if(act==='tsort'){tSort=o.dataset.s;tN=50;draw();return true}
+ if(act==='tedit'){tEdit=!tEdit;tSel={};draw();return true}
+ if(act==='tmore'){tN+=50;$('tList').innerHTML=tRows();return true}
+ if(act==='tall'){const L=tItems(),id=x=>liked?x.k:tId(x),all=L.every(x=>tSel[id(x)]);tSel={};if(!all)L.forEach(x=>tSel[id(x)]=1);draw();return true}
+ const a=o.dataset.a,ids=Object.keys(tSel),n=ids.length,num=(one,many)=>n===1?one:n+' '+many;
+ if(a==='unlike'){const was=ids.map(k=>[k,DB.liked[k]]).filter(x=>x[1]),ws=was.map(([k,l])=>{const ar=touchArtist(l.a,l.it),w=ar.w;delete DB.liked[k];ar.w=Math.max(ar.w-1,0);return [ar,w]});
+  const again=()=>{save();tSel={};if(sheetKind==='liked')resheet(likedSheet());renderStations();renderStart();if(curSt())renderPlaying()};again();
+  toast(was.length===1?`${was[0][1].t} removed.`:`${was.length} songs removed.`,()=>{was.forEach(([k,l])=>DB.liked[k]=l);ws.forEach(([ar,w])=>ar.w=w);again()});return true}
+ const snap=tSnap();let msg='',name='';
+ if(a==='skips'){DB.skipped={};for(const k in DB.artists){const x=DB.artists[k];if(x.w<0&&!tDis(k)){x.w=0;delete x.sk;DB.stations.forEach(y=>{if(y.aw&&y.aw[k]<0)delete y.aw[k]})}}msg='Skips forgotten.'}
+ else ids.forEach(id=>{const [k,sid]=id.split('\n'),s=DB.stations.find(x=>x.id===sid);
+  if(a==='tforget'){const x=DB.artists[k];if(!x)return;name=x.n;if(s){if(s.aw)delete s.aw[k]}else{x.w=0;delete x.sk}}
+  if(a==='unban'){name=s?s.ban[k]:(DB.banned[k]||{}).n;if(s)delete s.ban[k];else delete DB.banned[k]}
+  if(a==='banall'&&s){name=s.ban[k];delete s.ban[k];DB.banned[k]={n:name,ts:nowMs()};DB.stations.forEach(x=>{x.queue=(x.queue||[]).filter(q=>artistKey(q.a)!==k)})}
+  if(a==='undis'){name=s?s.no[k].t:songName(k).t;if(s)delete s.no[k];else{delete DB.disliked[k];delete DB.dl[k]}}});
+ msg=msg||(a==='tforget'?num(`Forgot ${name}.`,'artists forgotten.'):a==='unban'?num(`${name} unblocked.`,'artists unblocked.'):a==='banall'?num(`${name} blocked everywhere.`,'artists blocked everywhere.'):num(`${name} allowed.`,'songs allowed.'));
+ const done=()=>{save();tSel={};if(sheetKind==='taste')resheet(tasteSheet());const c=curSt();if(c&&c.kind!=='playlist'){fillQueue(c);renderUpNext()}};
+ if(!tasteData()[tPg].length)tEdit=false;done();toast(msg,()=>{tBack(snap);done()});
  return true;
 }
 /* Liked songs radio: a station grown from all your thumbs-up songs, a different handful each time */
@@ -3360,7 +3422,7 @@ function route(){
 addEventListener('hashchange',route);
 /* start-up: the last station comes back paused, ready to play */
 (function boot(){
- const st=curSt();
+ const st=curSt();try{skipFade()}catch(e){}
  if(st&&st.now){st.queue=st.queue||[];if(st.kind!=='playlist')st.seeds.forEach((s,i)=>loadSeed(st,s,seedTag(st,i)))}
  else if(st&&!st.now)DB.cur=null;
  renderApp();

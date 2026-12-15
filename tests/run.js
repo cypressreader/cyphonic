@@ -62,19 +62,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   const tests = {};
   /* not a check: with --shots --only=tour, a picture of every sheet (for reviewing how they look) */
+  tests['a sheet opened right after another closes still shows'] = async () => {
+    const { ctx, page } = await open();
+    await startSong(page, 'dreams', 'Dreams');
+    await page.click('#opts'); await page.waitForSelector('#sheet.show');
+    await S(page, () => { closeSheet(); openSheet('Sleep timer', sleepSheet(), null, 'sleep'); }); await sleep(600);
+    ok(await S(page, () => !document.getElementById('sheet').hidden && document.getElementById('sheet').classList.contains('show')), 'the second sheet is on screen');
+    await ctx.close();
+  };
   tests['tour: every sheet'] = async () => {
     if (!SHOTS || !/tour/.test(ONLY)) return;
     const { ctx, page } = await open();
     await startSong(page, 'dreams', 'Dreams');
     for (let i = 0; i < 3; i++) { const t = await title(page); await page.click('#up').catch(() => {}); await page.click('#next'); await waitTitleChange(page, t, 10000).catch(() => {}); }
     await page.click('#down').catch(() => {});
-    const L = [['options', "openSheet('Options',optionsSheet(),null,'options')"], ['switch', "openSheet('Switch station',switchSheet(),null,'switch')"], ['station', "openSheet('This station',stationSheet(),null,'station')"],
+    await page.evaluate(() => { const D = window.__cy.DB; for (let i = 0; i < 120; i++) { const n = 'Artist Number ' + i, k = n.toLowerCase(); D.artists[k] = { n, w: i % 3 ? 1 + (i % 7) : -1 - (i % 4) * .5, p: 0 }; if (i < 40) D.banned['blocked band ' + i] = { n: 'Blocked Band ' + i, ts: Date.now() }; if (i < 80) { D.disliked[k + '|song ' + i] = 1; D.dl[k + '|song ' + i] = { t: 'Song ' + i, a: n }; D.liked[k + '|good song ' + i] = { t: 'Good Song ' + i, a: n, ts: Date.now() - i * 1e5, sid: D.cur }; if (i % 5 === 0) D.skipped[k + '|skip ' + i] = 3; } } });
+    const L = [['taste-more', "tOpen('more');openSheet('Your taste',tasteSheet(),null,'taste')"], ['taste-less', "tOpen('less');openSheet('Your taste',tasteSheet(),null,'taste')"], ['taste-edit', "tOpen('no');tEdit=true;tSel={};openSheet('Your taste',tasteSheet(),null,'taste')"], ['liked-all', "tOpen('liked');openSheet('Liked songs',likedSheet(),null,'liked')"], ['options', "openSheet('Options',optionsSheet(),null,'options')"], ['switch', "openSheet('Switch station',switchSheet(),null,'switch')"], ['station', "openSheet('This station',stationSheet(),null,'station')"],
       ['tune', "openSheet('Tune this station',tuneSheet(),null,'tune')"], ['settings', "openSheet('Settings',aboutSheet(),null,'about')"], ['sleep', "openSheet('Sleep timer',sleepSheet(),null,'sleep')"],
-      ['wake', "openSheet('Wake up to a station',wakeSheet(),null,'wake')"], ['stats', "openSheet('Your listening',statsSheet(),null,'stats')"], ['taste', "openSheet('Your taste',tasteSheet(),null,'taste')"],
+      ['wake', "openSheet('Wake up to a station',wakeSheet(),null,'wake')"], ['stats', "openSheet('Your listening',statsSheet(),null,'stats')"], ['taste', "tOpen('');openSheet('Your taste',tasteSheet(),null,'taste')"],
       ['liked', "openSheet('Liked songs',likedSheet(),null,'liked')"], ['history', "openSheet('Listening history',histSheet(),null,'hist')"], ['love', "openSheet('Songs you love',pandoraSheet(),null,'pandora')"],
       ['blend', "openSheet('Blend with a friend',blendSheet(),null,'blend')"], ['pins', "openSheet('Pinned',pinSheet(),null,'pins')"], ['addto', "openSheet('Add to a playlist',addToSheet(),null,'addto')"]];
     for (const [n, js] of L) {
-      try { await page.evaluate(js); await page.waitForSelector('#sheet.show'); await sleep(350);
+      try { await page.evaluate(js); await page.waitForSelector('#sheet.show', { timeout: 4000 }); await sleep(350);
         const h = await S(page, () => document.getElementById('sheetBody').scrollHeight + 120);
         await page.setViewportSize({ width: 390, height: Math.min(3000, Math.max(844, h)) }); await sleep(200); await shot(page, 'tour-' + n);
         await page.setViewportSize({ width: 390, height: 844 }); await S(page, () => closeSheet()); await sleep(250);
@@ -265,16 +274,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq((await S(page, () => [...document.querySelectorAll('.likes li b')].map(b => b.textContent))).join(' | '), liked.slice().reverse().join(' | '), 'newest first');
     ok(!/radio/.test(rows[0]), 'each row is just the song and artist: ' + rows[0].replace(/\n/g, ' '));
     const sizes = await S(page, () => [...document.querySelectorAll('.likes button')].map(b => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
-    ok(sizes.every(x => x >= 44), 'song and Remove buttons are big enough to tap: ' + Math.min(...sizes));
+    ok(sizes.every(x => x >= 44), 'the buttons on a liked song are big enough to tap: ' + Math.min(...sizes));
     await noOverflow(page, 'liked songs sheet'); await sleep(450); await shot(page, 'phone-liked-songs');
     /* tap a song: opens in the music app */
     const pop = ctx.waitForEvent('page'); await page.locator('.likes li button[data-am]').first().click(); const np = await pop;
     ok(/^https:\/\/music\.apple\.com\/.+\?i=\d+/.test(np.url()), 'tapping a liked song opens its exact Apple Music link: ' + np.url()); await np.close();
     /* remove one, then undo */
     const gone = liked[liked.length - 1];
-    await page.locator('.likes [data-o="unlike"]').first().click();
+    await page.locator('[data-o=tedit]').click(); await page.locator('#tList input[type=checkbox]').first().check(); await page.locator('[data-o=tdo]').click();
     eq(await page.locator('.likes li').count(), 2, 'Remove takes the song off the list');
-    ok(new RegExp('Thumbs up removed from ' + gone.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await toastText(page)), 'a message says which song: ' + await toastText(page));
+    ok(new RegExp(gone.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' removed').test(await toastText(page)), 'a message says which song: ' + await toastText(page));
     ok(/2 songs/.test(await text(page, '#likedCount')) && /2 songs from every station/.test(await text(page, '#likedAll')), 'the counts follow');
     eq(await S(page, () => document.getElementById('up').getAttribute('aria-pressed')), 'false', 'and the thumbs-up button on Now playing is cleared for that song');
     await page.locator('#toastBtn').click();
@@ -398,16 +407,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => Object.keys(window.__cy.DB.disliked).length === 1 && !Object.keys(window.__cy.curSt().no).length), 'the thumbs down now holds on every station');
     await gear(page); await page.locator('[data-o=taste]').click(); await page.waitForSelector('#tBans');
     eq(await text(page, '#sheetTitle'), 'Your taste', 'Your taste opens from settings');
-    ok(new RegExp(artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s\\S]*On every station').test(await text(page, '#tBans')), 'Your taste lists the blocked artist and where it is blocked');
-    ok(new RegExp(bad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s\\S]*Never plays').test(await text(page, '#tNos')), 'and the thumbs-down song');
-    const bb = await page.locator('#tBans [data-o=unban]').boundingBox(); ok(bb.height >= 44, 'Unblock is big enough to tap');
+    ok((await text(page, '#tBans')).includes(artist), 'Your taste lists the blocked artist');
+    ok((await text(page, '#tNos')).includes(bad), 'and the disliked song');
+    eq(await page.locator('#sheetBody .btn').count(), 0, 'the summary has no button on every row');
     await noOverflow(page, 'Your taste'); await shot(page, 'taste');
-    await page.locator('#tBans [data-o=unban]').click();
-    ok(/can play again/.test(await toastText(page)), 'Unblock confirms it');
+    /* a full list: Edit, tick, one button for all of them, and Undo */
+    await page.locator('[data-o=tpg][data-pg=ban]').click(); await page.waitForSelector('#tQ'); await page.locator('[data-o=tedit]').click();
+    await page.locator('#tList input[type=checkbox]').first().check();
+    const bb = await page.locator('[data-o=tdo]').boundingBox(); ok(bb.height >= 44, 'Unblock is big enough to tap');
+    eq((await page.locator('[data-o=tdo]').innerText()).trim(), 'Unblock 1', 'the button counts what is ticked');
+    await page.locator('[data-o=tdo]').click();
+    ok(/unblocked\.$/.test(await toastText(page)), 'Unblock confirms it: ' + await toastText(page));
     ok(await S(page, () => !Object.keys(window.__cy.DB.banned).length), 'the block is lifted');
-    await page.locator('#tNos [data-o=undis]').click();
-    ok(await S(page, () => !Object.keys(window.__cy.DB.disliked).length), 'Allow takes back the thumbs down');
-    ok(/No artists blocked/.test(await text(page, '#tBans')) && /No songs thumbed down/.test(await text(page, '#tNos')), 'both lists are empty again');
+    await page.locator('#toastBtn').click();
+    ok(await S(page, () => Object.keys(window.__cy.DB.banned).length === 1), 'Undo puts the block back');
+    await page.locator('[data-o=tedit]').click(); await page.locator('[data-o=tall]').click(); await page.locator('[data-o=tdo]').click();
+    ok(await S(page, () => !Object.keys(window.__cy.DB.banned).length), 'Select all, then Unblock, lifts it again');
+    await page.locator('#sheetBody .sback').click(); await page.locator('[data-o=tpg][data-pg=no]').click(); await page.fill('#tQ', 'zzzz');
+    ok(/Nothing matches/.test(await text(page, '#tList')), 'the search box narrows the list');
+    await page.fill('#tQ', ''); await page.locator('[data-o=tedit]').click(); await page.locator('[data-o=tall]').click(); await page.locator('[data-o=tdo]').click();
+    ok(await S(page, () => !Object.keys(window.__cy.DB.disliked).length), 'Allow takes back the dislike');
+    await page.locator('#sheetBody .sback').click();
+    ok(/No artists blocked/.test(await text(page, '#tBans')) && /No disliked songs/.test(await text(page, '#tNos')), 'both lists are empty again');
     await page.click('#sheetClose');
     /* learning from listening */
     const w = await S(page, () => { const c = window.__cy, a = c.DB.artists[c.norm(c.curSt().now.a)]; a.w = 0; const now = c.curSt().now.a; c.au.dispatchEvent(new Event('ended')); return [now, c.DB.artists[c.norm(now)].w]; });
@@ -1124,7 +1145,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       eq(small.length, 0, name + ': every button is at least 44px to tap ' + JSON.stringify(small));
       const tiny = await S(page, () => [...document.querySelectorAll('#app *, nav *')].filter(e => e.offsetParent && e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13 && !e.closest('.brand')).map(e => e.textContent.trim().slice(0, 20)));
       eq(tiny.length, 0, name + ': no text smaller than 13px ' + JSON.stringify(tiny));
-      await openSt(page); await page.waitForSelector('#sheet.show'); await sleep(350);
+      await openSt(page); await page.waitForSelector('#sheet.show', { timeout: 4000 }); await sleep(350);
       const sh = await S(page, () => { const r = document.getElementById('sheet').getBoundingClientRect(); return { l: r.left, r: innerWidth - r.right, t: r.top, b: innerHeight - r.bottom }; });
       ok(sh.l >= 0 && sh.r >= 0 && sh.t >= 0 && sh.b >= -1, name + ': the sheet stays on screen ' + JSON.stringify(sh));
       await shot(page, name + '-sheet');
