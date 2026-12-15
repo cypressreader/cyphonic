@@ -1198,9 +1198,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('[data-o=mpin]').click();
     eq(await page.locator('#libTop .ptile').count(), 1, 'Sunday jazz is pinned at the top');
     await page.locator('#stations .lrow', { hasText: 'Motown' }).locator('.more').click(); await page.locator('[data-o=mpin]').click();
-    eq((await page.locator('#libTop .ptile').allInnerTexts()).join('|'), 'Sunday jazz|Motown mornings', 'pins keep their order');
+    eq((await page.locator('#libTop .ptile b').allInnerTexts()).join('|'), 'Sunday jazz|Motown mornings', 'pins keep their order');
     await page.locator('[data-pinedit]').click(); await page.locator('[data-o=pdown][data-i="0"]').click(); await page.click('#sheetClose');
-    eq((await page.locator('#libTop .ptile').allInnerTexts()).join('|'), 'Motown mornings|Sunday jazz', 'and can be reordered');
+    eq((await page.locator('#libTop .ptile b').allInnerTexts()).join('|'), 'Motown mornings|Sunday jazz', 'and can be reordered');
     /* rename */
     await page.locator('#stations .lrow', { hasText: 'Sunday jazz' }).locator('.more').click(); await page.locator('[data-o=mren]').click();
     await page.fill('#mrIn', 'Sunday morning jazz'); await page.press('#mrIn', 'Enter');

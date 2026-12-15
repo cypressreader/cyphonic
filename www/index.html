@@ -116,11 +116,19 @@ img{display:block}
 .cov{position:relative;display:grid;overflow:hidden;background:var(--c,#16211b)}
 .cov.q{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
 .cov img,.cov svg{width:100%;height:100%;object-fit:cover;display:block}
-.pins{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 22px}
-.ptile{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 10px 0 0;border-radius:12px;border:0;overflow:hidden;text-align:left;color:var(--ink);font-weight:600;font-size:15px;line-height:1.25;background:linear-gradient(100deg,var(--c,#16211b) -80%,var(--panel) 60%)}
-.ptile .cov{width:56px;height:56px;flex:none}
-.ptile span:last-child{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.ptile[aria-current=true]{box-shadow:inset 0 0 0 1.5px var(--mint)}
+/* pinned: square covers with the name underneath (a shelf you swipe on a phone, a grid on a big screen) */
+.pins{display:grid;grid-auto-flow:column;grid-auto-columns:136px;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:20px;margin:8px -20px 22px;padding:2px 20px 6px;scrollbar-width:none}
+.pins::-webkit-scrollbar{display:none}
+.ptile{display:flex;flex-direction:column;gap:8px;min-width:0;padding:0;border:0;background:none;text-align:left;color:var(--ink);scroll-snap-align:start}
+.ptile .pa{position:relative;display:block}
+.ptile .cov{width:100%;height:auto;aspect-ratio:1;border-radius:12px;box-shadow:0 10px 22px -14px var(--c,#000)}
+.ptile b{font-weight:600;font-size:15px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ptile small{display:block;font-size:13px;color:var(--soft);margin-top:2px}
+.ptile[aria-current=true] small{color:var(--mint)}
+.nowb{position:absolute;left:8px;bottom:8px;display:flex;align-items:flex-end;gap:2px;height:22px;padding:5px 6px;border-radius:8px;background:rgb(0 0 0/.55)}
+.nowb i{width:3px;background:var(--mint);border-radius:1px;animation:nowb 1s ease-in-out infinite alternate}
+.nowb i:nth-child(1){height:40%}.nowb i:nth-child(2){height:100%;animation-delay:-.4s}.nowb i:nth-child(3){height:65%;animation-delay:-.7s}
+@keyframes nowb{to{transform:scaleY(.35)}}.aupaused .nowb i{animation-play-state:paused}.nowb i{transform-origin:bottom}
 .ghead{display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px}.ghead h2{margin:0}
 .ghead button{background:none;border:0;color:var(--mint);font-size:15px;font-weight:600;min-height:44px;padding:0 4px}
 .grow{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
@@ -234,7 +242,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
  .np{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}
  .side{padding-top:58px}
  .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
- .pins{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+ .pins{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));overflow:visible;margin:8px 0 22px;padding:0}
  .hero h1{font-size:40px}
  .startgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:36px;align-items:start}
  .sheet{bottom:auto;top:50%;border-radius:18px;transform:translateY(-40%);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
@@ -252,7 +260,7 @@ nav a[aria-current=page] svg{color:var(--mint)}
  #v-playing .controls{grid-row:3;grid-column:1/-1}
  #v-playing .sleepchip{grid-row:3;grid-column:1/-1;justify-self:end;align-self:start}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}.load i,.pp.busy svg{animation:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}.load i,.nowb i,.pp.busy svg{animation:none!important}}
 </style>
 </head>
 <body>
@@ -1712,6 +1720,8 @@ async function lbConnect(){
  if(!r.j||!r.j.valid){toast('That token didn’t work. Copy it again from your ListenBrainz settings.');return}
  DB.lbt=tk;DB.lbu=r.j.user_name||'';save();reAbout();toast(`Connected to ListenBrainz as ${DB.lbu}.`);lbSend()}
 au.addEventListener('pause',lsTick);au.addEventListener('play',lsTick);
+/* the pinned tile's sound bars hold still while the music is paused */
+au.addEventListener('pause',()=>{if(!wantPlay)document.documentElement.classList.add('aupaused')});au.addEventListener('play',()=>document.documentElement.classList.remove('aupaused'));
 setInterval(()=>{if(LS.tr&&LS.ms>=60000)lsCommit()},30000);
 addEventListener('pagehide',lsCommit);addEventListener('online',()=>{if(DB.lbq&&DB.lbq.length)lbSend()});
 let statM='';
@@ -2296,7 +2306,7 @@ function libRender(){
  const want=x=>libMatch(x)&&(libF==='all'||(libF==='pl')===isPl(x)&&libF!=='mood');
  const pins=DB.pins.map(libGet).filter(x=>x&&want(x));
  let h='';
- if(pins.length)h+=`<div class="ghead"><h2 class="sec">Pinned</h2><button data-pinedit="1">Edit</button></div><div class="pins">${pins.map(x=>`<button class="ptile" data-go="${esc(x.id)}"${tintOf(x)}${x.id===DB.cur?' aria-current="true"':''}>${covOf(x)}<span>${esc(x.name)}</span></button>`).join('')}</div>`;
+ if(pins.length)h+=`<div class="ghead"><h2 class="sec">Pinned</h2><button data-pinedit="1">Edit</button></div><div class="pins">${pins.map(x=>{const on=x.id===DB.cur;return `<button class="ptile" data-go="${esc(x.id)}"${tintOf(x)}${on?' aria-current="true"':''}><span class="pa">${covOf(x)}${on?'<span class="nowb" aria-hidden="true"><i></i><i></i><i></i></span>':''}</span><span><b>${esc(x.name)}</b><small>${on?'Now playing':esc(subOf(x))}</small></span></button>`}).join('')}</div>`;
  for(const g of DB.groups){const L=libSort(g.ids.map(libGet).filter(x=>x&&want(x)));if(!L.length&&(libQ||libF!=='all'))continue;
   h+=`<div class="ghead"><h2 class="sec">${esc(g.name)}</h2><button data-gedit="${esc(g.id)}" aria-label="Edit the group ${esc(g.name)}">Edit</button></div><div class="grow">${L.map(x=>`<button class="gcard" data-go="${esc(x.id)}">${covOf(x)}<span>${esc(x.name)}</span></button>`).join('')||'<p class="empty">Add stations here from their ⋯ menu.</p>'}</div>`}
  $('libTop').innerHTML=h;

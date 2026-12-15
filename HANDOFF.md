@@ -11,6 +11,11 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
+## Unreleased on `claude/next` (after 3.6)
+- Pinned tiles redone Pandora-style (David: "looks unprofessional"): square cover, name under it, subtitle
+  (Station / Playlist · N songs / Now playing in mint), sound-bars badge on the playing one (still when paused, none
+  with reduced motion), no ring. Phone: a sideways-swipe shelf of 136px tiles; 680px+: a grid of 150px+ tiles.
+
 ## In 3.6 (built 14 Dec)
 - Up next: the green label (From your thumbs up / Added variety / Cooled) sits under the artist, so names get the row.
 - Player fits one screen: `fitArt` shrinks the cover (320 down to 140px) until the buttons clear the tab bar; on very
