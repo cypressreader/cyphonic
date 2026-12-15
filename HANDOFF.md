@@ -1,7 +1,9 @@
 # Handoff
 
-## Active state (15 Dec 2026, 7:56 AM Pacific)
-- **Live:** version 4.2, build 140 — https://github.com/cypressreader/cyphonic/releases/download/v140/cyphonic.apk
+## Active state (15 Dec 2026, 9:00 AM Pacific)
+- **Live:** version 4.3, build 141 — https://github.com/cypressreader/cyphonic/releases/download/v141/cyphonic.apk
+  (15 Dec, 9:00 AM Pacific). `main` = `claude/next`. Full suite: 717 passed, 0 failed (dark and light).
+- Before it: version 4.2, build 140 — https://github.com/cypressreader/cyphonic/releases/download/v140/cyphonic.apk
   (15 Dec, 7:56 AM Pacific). `main` = `claude/next`. Full suite: 709 passed, 0 failed.
 - Before it: version 4.1, build 139 — https://github.com/cypressreader/cyphonic/releases/download/v139/cyphonic.apk
   (15 Dec, 7:34 AM Pacific). `main` = `claude/next`. Full suite: 685 passed, 0 failed.
@@ -19,7 +21,7 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## On claude/next, not built yet — Player A (David picked it, 15 Dec; page https://claude.ai/artifact/GXRSaqFTMx7UQmiQa2Esar)
+## In 4.3 (built 15 Dec, build 141, 9:00 AM Pacific) — Player A (David picked it, 15 Dec; page https://claude.ai/artifact/GXRSaqFTMx7UQmiQa2Esar)
 - Phone (max-width 679): cover edge to edge from the top (`fitArt0` phone branch sets its height to what the song,
   buttons and icon row leave; spare room on tall screens goes into `--xg` gaps), `#npClose` chevron (goes to `lastV`),
   one-line `#stBtn` over the cover, bottom tabs hidden on the player (`body:has(.app.playing) nav`). Up next / Lyrics /
@@ -187,10 +189,10 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-- Picked (A + lyrics 1 + 2 as a setting), built on claude/next, not yet a build: player cleanup (A full-bleed cover / B big square cover) and lyrics (1 tap cover = full
+- Built as 4.3 (A + lyrics 1 + 2 as a setting): player cleanup (A full-bleed cover / B big square cover) and lyrics (1 tap cover = full
   words / 2 one line / 3 words on cover / 4 scroll-down card). Page: https://claude.ai/artifact/GXRSaqFTMx7UQmiQa2Esar
   (inspired by his Apple Music shot, 15 Dec). The 4.3 lyrics-box fix on claude/next is not built; the redesign replaces that box.
-0. Whatever David reports from 4.2 (the station name at the top of the player, wrapped names in lists) and 4.1 (the small player sitting on the tabs, the speaker button in the top bar, Auto look following the phone, status bar icons in light, cover colors on real covers).
+0. Whatever David reports from 4.3 (real covers edge to edge, the status bar over the cover, lyrics view on the phone, the ⌄ close button) and 4.2 (the station name at the top of the player, wrapped names in lists) and 4.1 (the small player sitting on the tabs, the speaker button in the top bar, Auto look following the phone, status bar icons in light, cover colors on real covers).
 1. Whatever David reports from 3.9 on the Fold and in the Tesla (album art, the step buttons, car mode, the small player swipes).
 2. If the Tesla still shows no cover: ask whether Spotify shows one there (if not, it is the phone's AVRCP setting).
 3. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
