@@ -8,9 +8,11 @@
   2. Your taste "Playing less" showed "1797229153810 dislikes": `tDis` summed dislike timestamps; now counts (`tHas`).
   3. Black-and-white covers: the progress bar is gray (`artTint` sets TINT.c to grays) instead of Cyren green.
      David's "lost the color again" was a B&W cover (Cigarettes After Sex), not a bug in the tint code.
-  4. Fold inner screen: cover runs to the top/left edges and fades like the phone (CSS block "4.8" before `.search label`;
-     `fitArt0` adds the 20px bleed `bl`). **WAITING on David to pick A (fades bottom + right) or B (bottom only)** —
-     pictures in `review/tablet/` (not committed). Built now = A. For B, drop the second gradient in the mask.
+  4. Fold inner screen, after David's Apple Music iPad shot: square cover kept, the whole screen behind it is the cover
+     blurred into a glow (CSS block "4.8" before `.search label`; `.backdrop .blur` shown again on wide screens).
+     **WAITING on David to pick one of 10 styles**: https://claude.ai/artifact/6qsUUGoqFZzfFAmEVELe1p (built now = 1, Soft glow).
+     Each style's CSS override is in the scratchpad's variants.json (lost with the container); rebuild from the page's
+     descriptions if needed. David dislikes the Design canvas type: use plain artifact pages like this one.
 - Tests: full suite 804 passed; the 2 fails were test assumptions, fixed and rerun clean. New: "every menu opened
   from another menu goes back to it", "the cover color follows every song".
 
