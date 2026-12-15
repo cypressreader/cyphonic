@@ -15,6 +15,7 @@
 - Pinned tiles redone Pandora-style (David: "looks unprofessional"): square cover, name under it, subtitle
   (Station / Playlist · N songs / Now playing in mint), sound-bars badge on the playing one (still when paused, none
   with reduced motion), no ring. Phone: a sideways-swipe shelf of 136px tiles; 680px+: a grid of 150px+ tiles.
+- Saved stations: the green "Playing" pill is now the same sound bars (with hidden text "Playing" for screen readers).
 
 ## In 3.6 (built 14 Dec)
 - Up next: the green label (From your thumbs up / Added variety / Cooled) sits under the artist, so names get the row.
