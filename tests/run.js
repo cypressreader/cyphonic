@@ -98,6 +98,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const home = await S(page, () => window.__cy.curSt().id);
     await page.click('#tabAb'); await page.waitForSelector('#pAb [data-ab=album]');
     await page.waitForSelector('#abVer:not([hidden])', { timeout: 6000 }); ok(true, 'Other versions shows on This song once Cyren knows there are some');
+    await page.waitForSelector('#pAb [data-cr=a-ken]'); await S(page, () => document.getElementById('pAb').scrollIntoView()); await shot(page, 'disc-thissong'); await S(page, () => scrollTo(0, 0));
     await page.click('#pAb [data-ab=album]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'album' && s.now; }, null, { timeout: 8000 });
     const al = await S(page, () => { const s = window.__cy.curSt(); return { n: s.now.t, q: s.queue.map(x => x.t).join(','), back: s.back, why: document.getElementById('why').innerText.trim() }; });
@@ -132,7 +133,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['a kind of music, a country’s decade and a path from one artist to another'] = async () => {
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on'); await search(page, 'shoegaze');
-    ok(/Shoegaze radio A kind of music Radio$/.test((await page.locator('#results .row').first().innerText()).replace(/\s+/g, ' ').trim()), 'typing a kind of music offers its radio first');
+    ok(/Shoegaze radio A kind of music Radio$/.test((await page.locator('#results .row').first().innerText()).replace(/\s+/g, ' ').trim()), 'typing a kind of music offers its radio first'); await shot(page, 'disc-search');
     await page.locator('#results .row').first().click();
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'tag:shoegaze' && s.now; }, null, { timeout: 10000 });
     const tg = await S(page, () => { const s = window.__cy.curSt(); return { name: s.name, n: s.seeds.length }; });
@@ -141,6 +142,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/Couldn’t find Vaporwave/.test(await toastText(page)) && await S(page, () => window.__cy.curSt().sk === 'tag:shoegaze'), 'a kind with nothing behind it says so and changes nothing');
     /* a country: now, or a decade */
     await page.goto(page.url().split('#')[0] + '#start'); await page.click('#worldTiles [data-world=br]'); await page.waitForSelector('#sheet.show [data-o=wdec]');
+    await sleep(350); await shot(page, 'disc-world');
     eq(await page.locator('#sheetBody [data-o=wdec]').count(), 6, 'a country offers six decades beside today’s chart');
     await page.click('#sheetBody [data-o=wdec][data-d="1970"]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'wd:br1970' && s.now; }, null, { timeout: 10000 });
@@ -149,6 +151,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(m.mbCalls.some(c => /country%3ABR/.test(c) && /1970%20TO%201979/.test(c) && /1945%20TO%201954/.test(c)), 'bands by when they formed, people by when they were in their twenties');
     /* artist to artist */
     await page.goto(page.url().split('#')[0] + '#start'); await page.click('#xplTiles [data-x=trip]'); await page.waitForSelector('#tripB');
+    await sleep(350); await shot(page, 'disc-trip');
     ok(await page.locator('[data-o=tripgo]').isDisabled(), 'Start waits for the second artist');
     await page.fill('#tripA', 'Fleetwood Mac'); await page.fill('#tripB', 'Tame Impala'); await page.click('[data-o=tripgo]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.plan && s.now; }, null, { timeout: 12000 });
@@ -180,6 +183,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mycMoods [data-mym]');
     eq(await page.locator('#mycMoods [data-mym]').first().innerText(), 'Anything', 'with little history My Cyren offers the usual moods');
     const part = await S(page, () => { const D = window.__cy.DB, id = D.stations.find(s => /^s\|/.test(s.sk)).id; D.stations.find(s => s.id === id).energy = 2; for (let i = 1; i <= 10; i++) D.hist.push({ k: 'h' + i, t: 'H' + i, a: 'B', sid: id, sn: 'x', ts: Date.now() - i * 7 * 864e5 }); window.renderHome(); const h = new Date().getHours(); return h < 5 ? 'Late night' : h < 11 ? 'Morning' : h < 17 ? 'Afternoon' : h < 22 ? 'Evening' : 'Late night'; });
+    await shot(page, 'disc-home');
     const first = page.locator('#mycMoods [data-mym]').first();
     eq(await first.innerText() + '|' + await first.getAttribute('aria-pressed'), part + '|true', 'with enough history at this hour, the time of day comes first and is chosen');
     eq(await S(page, () => window.nowMood().e), 2, 'and it takes the energy of what you play then');
@@ -203,6 +207,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await S(page, () => window.__native.calls.filter(c => c[0] === 'keepBackup').length), 1, 'and not again until a week has gone by');
     await S(page, () => window.backupNow()); ok(!/secret-key/.test(await S(page, () => window.__lastExport.data)), 'the backup file you save by hand leaves the key out too');
     await gear(page, 'backup'); await page.waitForSelector('#sheetBody [data-o=autorestore]');
+    await shot(page, 'disc-backup');
     ok(/^Restore the backup from \w+ \d+$/.test(await text(page, '[data-o=autorestore]')), 'Settings offers the automatic backup by its date: ' + await text(page, '[data-o=autorestore]'));
     /* the saved data goes bad: it is set aside, and the backup is offered */
     await S(page, () => { window.__cy.saveNow(); localStorage.setItem('cyphonic.v1', '{"v":1,"stations":[{"id":"s1"'); window.__cy.saveNow = () => {}; });

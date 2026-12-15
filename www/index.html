@@ -3210,7 +3210,7 @@ async function creditStation(id,name,kind){
  sideTrip('credit',why,L,'');
 }
 /* a kind of music, typed into search: ListenBrainz's listeners tag songs, and the artists tagged most become the station */
-const TAGS='Shoegaze,Dream pop,Post-punk,Punk,Pop punk,Hardcore,Emo,Grunge,Indie rock,Indie pop,Indie folk,Alternative rock,Classic rock,Hard rock,Psychedelic rock,Progressive rock,Garage rock,Surf rock,Math rock,Post-rock,New wave,Synthpop,Britpop,Metal,Heavy metal,Black metal,Death metal,Thrash metal,Doom metal,Folk,Americana,Bluegrass,Country,Outlaw country,Blues,Soul,Neo soul,Funk,Disco,Motown,R&B,Gospel,Jazz,Bebop,Jazz fusion,Smooth jazz,Swing,Bossa nova,Samba,Salsa,Cumbia,Reggaeton,Latin pop,Mariachi,Flamenco,Tango,Reggae,Dub,Ska,Dancehall,Afrobeat,Afrobeats,Highlife,Amapiano,Hip hop,Trap,Boom bap,Drill,Grime,Lo-fi,Trip hop,House,Deep house,Techno,Trance,Drum and bass,Dubstep,Garage,Ambient,Downtempo,Chillwave,Vaporwave,Synthwave,Electronic,Electropop,Hyperpop,IDM,Industrial,Krautrock,K-pop,J-pop,City pop,Bollywood,Classical,Baroque,Opera,Piano,Soundtrack,Singer-songwriter,Acoustic,Yacht rock,Soft rock,Power pop,Rockabilly,Doo-wop,Celtic,New age'.split(',');
+const TAGS='Rock,Pop,Rap,Indie,Alternative,Dance,Latin,Shoegaze,Dream pop,Post-punk,Punk,Pop punk,Hardcore,Emo,Grunge,Indie rock,Indie pop,Indie folk,Alternative rock,Classic rock,Hard rock,Psychedelic rock,Progressive rock,Garage rock,Surf rock,Math rock,Post-rock,New wave,Synthpop,Britpop,Metal,Heavy metal,Black metal,Death metal,Thrash metal,Doom metal,Folk,Americana,Bluegrass,Country,Outlaw country,Blues,Soul,Neo soul,Funk,Disco,Motown,R&B,Gospel,Jazz,Bebop,Jazz fusion,Smooth jazz,Swing,Bossa nova,Samba,Salsa,Cumbia,Reggaeton,Latin pop,Mariachi,Flamenco,Tango,Reggae,Dub,Ska,Dancehall,Afrobeat,Afrobeats,Highlife,Amapiano,Hip hop,Trap,Boom bap,Drill,Grime,Lo-fi,Trip hop,House,Deep house,Techno,Trance,Drum and bass,Dubstep,Garage,Ambient,Downtempo,Chillwave,Vaporwave,Synthwave,Electronic,Electropop,Hyperpop,IDM,Industrial,Krautrock,K-pop,J-pop,City pop,Bollywood,Classical,Baroque,Opera,Piano,Soundtrack,Singer-songwriter,Acoustic,Yacht rock,Soft rock,Power pop,Rockabilly,Doo-wop,Celtic,New age'.split(',');
 function tagHit(v){const n=String(v).toLowerCase().replace(/\s+radio$/,'').replace(/[\s-]+/g,' ').trim();if(n.length<3)return '';const L=TAGS.map(t=>[t,t.toLowerCase().replace(/-/g,' ')]);return (L.find(x=>x[1]===n)||(n.length>=4&&L.find(x=>x[1].startsWith(n)))||[''])[0]}
 async function tagStation(tag){
  const sk='tag:'+tag.toLowerCase();let st=DB.stations.find(s=>s.sk===sk);
@@ -3551,7 +3551,7 @@ function tuneAct(act,o){
  return true;
 }
 $('gear').onclick=()=>{setPg='';openSheet('Settings',aboutSheet(),$('gear'),'about');if(!NU)updateCheck(false)};
-const reAbout=()=>{if(sheetKind==='about')resheet(aboutSheet())};
+const reAbout=()=>{if(sheetKind==='about'){resheet(aboutSheet());abkFill()}};
 let forgetArm=0,restorePend=null;
 /* a backup holds everything except the ListenBrainz key, which is a password and stays on this phone */
 const backupData=()=>{const d=Object.assign({},DB);delete d.lbt;delete d.lbq;return JSON.stringify({app:'cyphonic',v:1,when:new Date(nowMs()).toISOString(),label:APP_LABEL,db:d})};
@@ -3560,7 +3560,7 @@ const dayStr=t=>new Date(t).toLocaleDateString([],{month:'long',day:'numeric'});
 async function autoBackup(){const n=N();if(!n||!n.keepBackup||BADSTART||!DB.stations.length||nowMs()-(DB.abk||0)<7*DAY)return;try{await n.keepBackup({data:backupData()});DB.abk=nowMs();save()}catch(e){}}
 async function autoPeek(){const n=N();if(!n||!n.lastBackup)return null;try{const b=await n.lastBackup({peek:true});return b&&b.when?b:null}catch(e){return null}}
 async function autoRestore(){const n=N();try{const b=await n.lastBackup({}),j=JSON.parse(b.data);if(!j||j.app!=='cyphonic'||!j.db||j.db.v!==1||!Array.isArray(j.db.stations))throw 0;restorePend=j.db;restoreDo()}catch(e){toast('That backup couldn’t be read.')}}
-async function abkFill(){if(!$('abk'))return;const b=await autoPeek(),el=$('abk');if(b&&el)el.innerHTML=`<div class="btns" style="margin-top:8px"><button class="btn" data-o="autorestore">Restore the backup from ${esc(dayStr(b.when))}</button></div>`}
+async function abkFill(){if(!$('abk'))return;const b=await autoPeek(),el=$('abk');if(b&&el)el.innerHTML=`<div class="btns" style="margin-top:8px"><button class="btn" data-o="autorestore">Restore the backup from ${esc(new Date(b.when).toLocaleDateString([],{month:'short',day:'numeric'}))}</button></div>`}
 async function autoAsk(){const b=await autoPeek();if(!b)return;toast(`Replace what’s on this phone with the backup from ${dayStr(b.when)}?`,null,{label:'Restore',fn:autoRestore})}
 async function badStart(){BADSTART=false;const b=await autoPeek();
  if(b)toast(`Your saved data couldn’t be read. Restore the backup from ${dayStr(b.when)}?`,null,{label:'Restore',fn:autoRestore});
