@@ -92,6 +92,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('#car').isVisible() && (await text(page, '#carSt')) !== a, 'a tap moves to the other station and stays in car mode: ' + await text(page, '#carSt'));
     await ctx.close();
   };
+  tests['a station made by tapping an old song is kept only once it has earned it'] = async () => {
+    const { ctx, page } = await open();
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
+    const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0, 10000);
+    /* from history: a one-off station */
+    await S(page, () => { location.hash = 'stations'; }); await page.waitForSelector('#history [data-h]');
+    await page.locator('#history [data-h="' + await S(page, () => window.__cy.DB.hist.findIndex(h => !window.__cy.DB.stations.some(x => x.seeds && x.seeds[0].t === h.t))) + '"]').click(); await page.waitForSelector('#v-playing.on'); await sleep(500);
+    eq(await S(page, () => window.__cy.DB.stations.length), 2, 'tapping a song in history starts its station');
+    ok(await S(page, () => window.__cy.curSt().tmp === 1), 'which is a one-off for now');
+    await S(page, () => { const D = window.__cy.DB; openStation(D.stations[0]); }); await sleep(600);
+    eq(await S(page, () => window.__cy.DB.stations.length), 1, 'switching away lets it vanish');
+    /* this time it earns its place with a like */
+    await S(page, () => { location.hash = 'stations'; }); await page.waitForSelector('#history [data-h]');
+    await page.locator('#history [data-h="' + await S(page, () => window.__cy.DB.hist.findIndex(h => !window.__cy.DB.stations.some(x => x.seeds && x.seeds[0].t === h.t))) + '"]').click(); await page.waitForSelector('#v-playing.on'); await page.waitForFunction(() => window.__cy.curSt().tmp === 1 && window.__cy.curSt().now); await sleep(400);
+    await page.click('#up'); await sleep(200);
+    await S(page, () => { const D = window.__cy.DB; openStation(D.stations[0]); }); await sleep(600);
+    eq(await S(page, () => window.__cy.DB.stations.length), 2, 'a like keeps it');
+    ok(await S(page, () => window.__cy.DB.stations.every(x => !x.tmp)), 'as an ordinary station');
+    await ctx.close();
+  };
   tests['tour: every sheet'] = async () => {
     if (!SHOTS || !/tour/.test(ONLY)) return;
     const { ctx, page } = await open();
@@ -671,7 +691,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(q[0].t, picks[0], 'the song that fits is up next');
     ok(q.every(x => x.t !== picks[1]) && await S(page, t => Object.values(window.__cy.curSt().no).some(x => x.t === t), picks[1]), 'the one that doesn’t fit is kept off this station');
     /* mood stations */
-    await page.goto(home + '#stations');
+    await page.goto(home + '#start');
     eq(await page.locator('[data-mood]').count(), 4, 'four mood stations are offered');
     await page.locator('[data-mood=workout]').click();
     ok(/Like songs by 2 artists to open moods/.test(await toastText(page)), 'with too few favourites it says what is needed');
@@ -714,7 +734,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(q.length, 6, 'six songs are lined up');
     ok(q.every((x, i) => (i ? q[i - 1].a : 'Fleetwood Mac') !== x.a), 'no artist twice in a row in Up next: ' + q.map(x => x.a).join(' / '));
     eq(await page.locator('#upnext .row').count(), 6, 'Up next shows six rows');
-    await page.waitForFunction(() => /BPM/.test(document.getElementById('sound').textContent), null, { timeout: 6000 }).catch(() => {});
+    await page.waitForFunction(() => /beats a minute/.test(document.getElementById('sound').textContent), null, { timeout: 6000 }).catch(() => {});
     const snd = await text(page, '#sound');
     ok(/\d+ beats a minute/.test(snd) && /Energy \d+ of 10/.test(snd) && /Fits this station: \d+%/.test(snd), 'tempo, energy and sound match show: ' + snd.replace(/\n/g, ' | '));
     ok(m.lbCalls.some(c => /similar-recordings/.test(c)) && m.lbCalls.some(c => /recording-search/.test(c)), 'ListenBrainz was asked for similar songs');
@@ -1198,7 +1218,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const q = await queue(page);
     console.log('   live Up next: ' + q.map(x => x.t + ' – ' + x.a).join(' | '));
     ok(q.filter(x => x.src === 'fans').length >= 3, 'real ListenBrainz similar songs fill the station');
-    await page.waitForFunction(() => /BPM/.test(document.getElementById('sound').textContent), null, { timeout: 30000 }).catch(() => {});
+    await page.waitForFunction(() => /beats a minute/.test(document.getElementById('sound').textContent), null, { timeout: 30000 }).catch(() => {});
     const snd = (await text(page, '#sound')).replace(/\n/g, ' | '); console.log('   live sound chips for Dreams: ' + snd);
     ok(/\d+ BPM/.test(snd) && /Energy \d+ of 10/.test(snd), 'real AcousticBrainz tempo and energy show for Dreams');
     await page.waitForFunction(() => window.__cy.RT[window.__cy.curSt().id].sim.length > 5, null, { timeout: 30000 }).catch(() => {});
@@ -1309,7 +1329,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(400); await S(page, () => scrollTo(0, 0)); await shot(page, 'library');
     /* the switcher */
     await page.goto(page.url().split('#')[0] + '#playing'); await page.click('#stBtn');
-    ok(/Settings for Dreams radio/.test(await text(page, '#sheetBody')), 'Playing from opens the switcher, with this station’s settings first');
+    ok(/Station settings/.test(await text(page, '#sheetBody')), 'Playing from opens the switcher, with this station’s settings first');
     eq(await page.locator('#sheetBody .slbl span').first().innerText(), 'Pinned', 'pins come first');
     await page.locator('[data-swg]').click(); ok(await page.locator('#sheetBody .tiles').last().locator('.stile', { hasText: 'Road trip' }).count() === 1, 'a group opens in place');
     await shot(page, 'switcher');
