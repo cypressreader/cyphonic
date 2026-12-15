@@ -1582,7 +1582,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* the small player */
     ok(await page.locator('#mini').isVisible() && await text(page, '#miniT') === await S(page, () => window.__cy.curSt().now.t), 'the small player shows the song on Home');
     ok(await page.locator('#miniDown').isVisible() && await page.locator('#miniUp').isVisible() && await page.locator('#miniPP').isVisible(), 'with thumbs down, thumbs up and Play');
-    ok(await S(page, () => document.getElementById('mini').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top), 'it sits above the tab bar');
+    ok(await S(page, () => { const g = document.querySelector('nav').getBoundingClientRect().top - document.getElementById('mini').getBoundingClientRect().bottom; return g >= 0 && g <= 10; }), 'it sits right on top of the tab bar');
+    await page.setViewportSize({ width: 374, height: 700 }); await sleep(200);
+    ok(await S(page, () => { const g = document.querySelector('nav').getBoundingClientRect().top - document.getElementById('mini').getBoundingClientRect().bottom; return g >= 0 && g <= 10; }), 'and stays there when the screen changes size');
+    await page.setViewportSize({ width: 374, height: 860 }); await sleep(200);
     await noOverflow(page, 'Home'); await shot(page, 'v39-home');
     const swipe = async dx => { const b = await page.locator('#miniGo').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(x + dx * i / 6, y + 1); await page.mouse.up(); };
     const t0 = await S(page, () => window.__cy.curSt().now.t);

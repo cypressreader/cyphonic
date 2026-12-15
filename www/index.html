@@ -357,7 +357,8 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .tabs button[aria-selected=true]{border-bottom-color:var(--ink)}
 .mycard{border-radius:8px;color:var(--ink);background:var(--panel);background:linear-gradient(135deg,color-mix(in srgb,var(--cv) 60%,var(--bg)),color-mix(in srgb,var(--cv) 22%,var(--bg)))}
 .mycard button{background:var(--mint);color:var(--on)}
-.mini{border:0;border-radius:8px;background:var(--panel);background:color-mix(in srgb,var(--cv) 38%,var(--panel))}.mgo small{color:var(--ink);opacity:.8}
+/* the small player hangs off the top of the tab bar, so it sits right on it whatever the phone's bottom edge is */
+.mini{position:absolute;bottom:calc(100% + 6px);border:0;border-radius:8px;background:var(--panel);background:color-mix(in srgb,var(--cv) 38%,var(--panel))}.mgo small{color:var(--ink);opacity:.8}
 .cb{border:0;border-radius:12px}
 .seg3{display:flex;gap:6px}.seg3 button{flex:1;min-height:44px;border:0;border-radius:6px;background:var(--panel);font-size:15px;font-weight:600;color:var(--ink)}
 .seg3 button[aria-checked=true]{background:var(--mint);color:var(--on);font-weight:800}
@@ -483,13 +484,13 @@ nav a[aria-current=page] svg{color:var(--acc)}
  </section>
 </div>
 
+<nav aria-label="Main">
 <div class="mini" id="mini" hidden>
  <button class="mgo" id="miniGo"><span class="thumb" id="miniArt"></span><span class="meta"><b id="miniT"></b><small id="miniA"></small></span></button>
  <button class="mb" id="miniDown" aria-label="Not for me"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/></svg></button>
  <button class="mb" id="miniUp" aria-label="More like this" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/></svg></button>
  <button class="mb" id="miniPP" aria-label="Play"></button>
 </div>
-<nav aria-label="Main">
  <div class="in">
   <a href="#start" data-v="start"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4z"/></svg>Home</a>
   <a href="#playing" data-v="playing"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Now playing</a>
@@ -1892,7 +1893,7 @@ function renderMini(){
  $('mini').hidden=!on;$('app').classList.toggle('hasmini',on);$('carBtn').hidden=!tr;
  if(!$('car').hidden){if(!tr)carOff();else{$('carSt').textContent=st.name;$('carT').textContent=tr.t;$('carA').textContent=tr.a;$('carUp').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('carPrev').disabled=!pastOf(st).length}}
  if(!on)return;
- {const nv=document.querySelector('nav');$('mini').style.bottom=(nv.offsetHeight+6)+'px'}
+
  const art=tr.it&&tr.it.art||'';if($('miniArt').dataset.k!==tr.k+art){$('miniArt').dataset.k=tr.k+art;$('miniArt').innerHTML=thumbOf(tr)}
  $('miniT').textContent=tr.t;$('miniA').textContent=tr.a;$('miniGo').setAttribute('aria-label',`Now playing: ${tr.t} by ${tr.a}. Open the player`);
  $('miniUp').setAttribute('aria-pressed',!!DB.liked[tr.k]);

@@ -152,6 +152,10 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
+0. **Waiting on David's letter** (15 Dec): where "Open in Apple Music" and the speaker button go on the player, options A-D on
+   the "Progress bar" tab of https://claude.ai/artifact/MP5ybMveorJjVrBsgHUb7Z (pick offered: A, speaker in the top bar, open-in beside the three dots).
+   Then bump to 4.1 with it. Already on `claude/next`, not built: the small player now lives inside `<nav>`
+   (`position:absolute;bottom:calc(100% + 6px)`), because on his phone it floated about 50px above the tabs.
 0. Whatever David reports from 4.0 (Auto look following the phone, status bar icons in light, cover colors on real covers).
 1. Whatever David reports from 3.9 on the Fold and in the Tesla (album art, the step buttons, car mode, the small player swipes).
 2. If the Tesla still shows no cover: ask whether Spotify shows one there (if not, it is the phone's AVRCP setting).
