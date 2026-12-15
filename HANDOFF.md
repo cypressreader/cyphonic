@@ -23,7 +23,7 @@
 
 ## Building the review (David answered 15 Dec: 59 accepted, 2 denied)
 
-**Progress (15 Dec, afternoon):** 26 of 59 (Your taste batch done too: summary cards, full lists with search/sort/Edit/Undo, `tPg`, `tasteData`, `tList`, `skipFade`) built and tested on `claude/next` (ticked in `review/DECISIONS.md`), NOT built for the phone yet - next version is 4.7 when David says Build. Full suite 728/0 in dark and light after this batch.
+**Progress (15 Dec, afternoon):** 33 of 59 (wording batch done: Like / Liked songs everywhere incl. notification and widget, short pop-ups, no switch confirmations, dial names New music / Energy / Range, empty Library is one line, buttons gray until typed via `data-needs`); before that 26 (Your taste batch done too: summary cards, full lists with search/sort/Edit/Undo, `tPg`, `tasteData`, `tList`, `skipFade`) built and tested on `claude/next` (ticked in `review/DECISIONS.md`), NOT built for the phone yet - next version is 4.7 when David says Build. Full suite 728/0 in dark and light after this batch.
 - Done: Settings is a short list with a page each (`setPg`, `SETP`, rows `[data-o=setp][data-pg=play|lyrics|look|app|lb|backup|about]`); station settings is the dials plus More / Save as a playlist / Your taste (`stPg`, `#stMore`); the three-dot menu is grouped (This song / This station / Cyren) and holds Sleep timer, Wake up, Settings; artist name opens "Start <artist> radio"; toasts wait for undo; history keeps 3000 and shows 150 at a time; storage-full fallback in `saveNow`.
 - Half done: engine-1 (the code is in, its storage-full test is not written), look-7 (search box done; placeholder and spacing not).
 - Tests: `gear(page, pg)` opens a Settings page; `openSt(page, 'save')` opens the save page and opens More.

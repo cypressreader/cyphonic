@@ -221,8 +221,8 @@ public class PlayService extends Service {
         PlaybackState.Builder sb = new PlaybackState.Builder()
             .setActions(acts)
             .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, posMs, playing ? 1f : 0f, posAt > 0 ? posAt : SystemClock.elapsedRealtime())
-            .addCustomAction(new PlaybackState.CustomAction.Builder(DOWN, "Thumbs down", R.drawable.ic_cy_thumb_down).build())
-            .addCustomAction(new PlaybackState.CustomAction.Builder(LIKE, liked ? "Remove thumbs up" : "Thumbs up",
+            .addCustomAction(new PlaybackState.CustomAction.Builder(DOWN, "Dislike", R.drawable.ic_cy_thumb_down).build())
+            .addCustomAction(new PlaybackState.CustomAction.Builder(LIKE, liked ? "Remove like" : "Like",
                 liked ? R.drawable.ic_cy_thumb_up_on : R.drawable.ic_cy_thumb_up).build());
         session.setPlaybackState(sb.build());
         MediaMetadata.Builder mb = new MediaMetadata.Builder()
@@ -261,11 +261,11 @@ public class PlayService extends Service {
             .setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setColor(0xFF00B86B)
-            .addAction(button(R.drawable.ic_cy_thumb_down, "Thumbs down", "down"))
+            .addAction(button(R.drawable.ic_cy_thumb_down, "Dislike", "down"))
             .addAction(button(android.R.drawable.ic_media_previous, "Previous", "prev"))
             .addAction(button(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Pause" : "Play", "toggle"))
             .addAction(button(android.R.drawable.ic_media_next, "Next", "next"))
-            .addAction(button(liked ? R.drawable.ic_cy_thumb_up_on : R.drawable.ic_cy_thumb_up, liked ? "Remove thumbs up" : "Thumbs up", "like"))
+            .addAction(button(liked ? R.drawable.ic_cy_thumb_up_on : R.drawable.ic_cy_thumb_up, liked ? "Remove like" : "Like", "like"))
             .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(1, 2, 3));
         if (art != null) b.setLargeIcon(art);
         return b.build();

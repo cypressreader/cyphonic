@@ -73,7 +73,7 @@ public class CyWidget extends AppWidgetProvider {
         v.setImageViewResource(R.id.w_toggle, playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
         v.setContentDescription(R.id.w_toggle, playing ? "Pause" : "Play");
         v.setImageViewResource(R.id.w_up, liked ? R.drawable.ic_cy_thumb_up_on : R.drawable.ic_cy_thumb_up);
-        v.setContentDescription(R.id.w_up, liked ? "Remove thumbs up" : "Thumbs up");
+        v.setContentDescription(R.id.w_up, liked ? "Remove like" : "Like");
         PendingIntent open = CyAlarm.open(c, null);
         v.setOnClickPendingIntent(R.id.w_body, open);
         if (alive && !none) {
