@@ -1,7 +1,24 @@
 # Handoff
 
-## Active state (15 Dec 2026, 9:00 AM Pacific)
-- **Live:** version 4.3, build 141 — https://github.com/cypressreader/cyphonic/releases/download/v141/cyphonic.apk
+## Active state (15 Dec 2026, 3:30 PM Pacific)
+- **Live:** version 4.7, build 147 — https://github.com/cypressreader/cyphonic/releases/download/v147/cyphonic.apk
+  (15 Dec, 3:21 PM Pacific). `main` = `claude/next` (plus one notes-only commit on `claude/next`). Full suite: 788 passed,
+  0 failed (dark, light, and dark with the CPU slowed 4x: `SLOW=4 node tests/run.js`).
+- 4.7 is the whole expert review: all 59 items David accepted (details under "Building the review"). 4.4, 4.5, 4.6
+  (builds 142-145) came between; see "Built as 4.6" and whats-new.txt.
+- The web version (cypressreader.com/Cyren) serves the `web` branch, which the build moves after tests pass. Worker
+  `cyren` redeployed 15 Dec.
+- The morning services check runs daily from 16 Dec, 6:40 AM Pacific; an open issue labeled `services` means one is down.
+- Nothing is in progress. Waiting for David's findings from 4.7 on his phone.
+
+## Next 3 tasks
+1. David's feedback on 4.7 from the phone: the weekly backup and "Restore the backup from <date>" (only tested against a
+   stand-in), credits / Other versions / country decades on a real network (MusicBrainz is often busy).
+2. Look at the first morning services check (Actions, "Check the real services") and confirm it ran clean.
+3. If a decade station says "Few songs fit this station's era", consider loosening the era filter on `wd:` stations.
+
+## Earlier builds
+- Version 4.3, build 141 — https://github.com/cypressreader/cyphonic/releases/download/v141/cyphonic.apk
   (15 Dec, 9:00 AM Pacific). `main` = `claude/next`. Full suite: 717 passed, 0 failed (dark and light).
 - Before it: version 4.2, build 140 — https://github.com/cypressreader/cyphonic/releases/download/v140/cyphonic.apk
   (15 Dec, 7:56 AM Pacific). `main` = `claude/next`. Full suite: 709 passed, 0 failed.
