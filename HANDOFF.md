@@ -11,6 +11,12 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
+## Unreleased on `claude/next` (after 3.5)
+- Up next: the green label (From your thumbs up / Added variety / Cooled) sits under the artist, so names get the row.
+- Player fits one screen: `fitArt` shrinks the cover (320 down to 140px) until the buttons clear the tab bar; on very
+  short screens `.tight` hides the why-line and chips. A ResizeObserver on the player column re-fits. Test:
+  "player fits one screen" (short phone, phone, Fold cover, Fold inner). David's report, 14 Dec, from 3.5 screenshots.
+
 ## Waiting on David's phone (implemented, not yet seen on a device)
 - The widget: looks, buttons while playing, Play when Cyren is closed.
 - The wake-up alarm: screen lights, plays over the lock screen, quiet start; set again after a phone restart.

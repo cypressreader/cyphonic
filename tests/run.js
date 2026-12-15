@@ -1475,6 +1475,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await S(page, () => window.__cy.DB.lbq.length), 0, 'leaving nothing waiting');
     await ctx.close();
   };
+  /* the Fold (14 Dec): the player buttons sat under the tab bar, and Up next labels squeezed the song names */
+  tests['player fits one screen; Up next names keep their room'] = async () => {
+    for (const [w, h, name] of [[360, 640, 'short phone'], [390, 844, 'phone'], [374, 860, 'Fold cover screen'], [884, 904, 'Fold inner screen']]) {
+      const { ctx, page } = await open({ viewport: { width: w, height: h }, mock: { audioSeconds: 30 } });
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+      await S(page, () => { const st = window.__cy.curSt(); st.queue[0].tag = 'thumb'; st.queue[0].by = 'x'; st.queue[1].tag = 'variety'; window.__cy.renderUpNext(); });
+      await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(400);
+      const r = await S(page, () => { const c = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(); return { gap: Math.round(n.top - c.bottom), art: document.getElementById('art').offsetWidth, sy: scrollY }; });
+      ok(r.gap >= 0 && r.sy === 0, `${name}: the player buttons sit above the tab bar without scrolling (${r.gap}px to spare, cover ${r.art}px)`);
+      ok(r.art >= 140, `${name}: the cover stays at least 140px (${r.art}px)`);
+      const m = await S(page, () => [...document.querySelectorAll('#upnext li')].slice(0, 2).map(li => { const b = li.querySelector('.meta b'), row = li.querySelector('.row'); return [b.clientWidth, row.clientWidth, !!li.querySelector('.meta .pill')]; }));
+      ok(m.length === 2 && m.every(([b, row, p]) => p && b >= row * .55), `${name}: in Up next the label sits under the artist and the name keeps the row: ` + JSON.stringify(m));
+      await shot(page, 'fit-' + w + 'x' + h);
+      await ctx.close();
+    }
+  };
   tests['lyrics'] = async () => {
     let r = await ytOpen(); let { ctx, page } = r; const asked = [];
     await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => { const u = new URL(x.request().url()); asked.push(u.searchParams.get('track_name'));

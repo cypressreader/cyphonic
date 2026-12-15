@@ -142,6 +142,9 @@ button.row:active{background:rgb(77 230 166/.08)}
 .meta b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .meta small{display:block;font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{font-size:13px;color:var(--bg);background:var(--mint);border-radius:99px;padding:2px 9px;flex:none;font-weight:600}
+/* in Up next the label sits under the artist, so the title and artist keep the whole row */
+#v-playing.tight .why,#v-playing.tight .sound{display:none}#v-playing.tight .stbtn{margin-bottom:4px}#v-playing.tight .info{margin-top:10px}#v-playing.tight .preview,#v-playing.tight .controls{margin-top:12px}
+#upnext .meta .pill{display:inline-block;margin-top:4px;font-size:12px;padding:1px 8px}
 .pill.cool{background:#26392e;color:var(--ink)}
 .ico{flex:none;color:var(--soft);font-size:14px}
 .note{font-size:14px;color:var(--soft);margin-top:18px}
@@ -1275,10 +1278,19 @@ function renderUpNext(){
  const rows=(st.queue||[]).slice(0,6).map(s=>{
   const ar=DB.artists[artistKey(s.a)];
   const pill=ar&&ar.w<0?'<span class="pill cool">Cooled</span>':s.tag==='thumb'?'<span class="pill">From your thumbs up</span>':s.tag==='variety'?'<span class="pill">Added variety</span>':'';
-  return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span>${pill}</button>${st.kind==='playlist'?'':`<button class="unq" data-unq="${esc(s.k)}" aria-label="Take ${esc(s.t)} out of Up next">${svgX}</button>`}</li>`}).join('');
+  return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${esc(s.a)}</small>${pill}</span></button>${st.kind==='playlist'?'':`<button class="unq" data-unq="${esc(s.k)}" aria-label="Take ${esc(s.t)} out of Up next">${svgX}</button>`}</li>`}).join('');
  $('upnext').innerHTML=rows||(rt.loading||rt.expanding?loadRow('Finding songs for this station…'):st.kind==='playlist'?`<li class="empty">${st.id==='fresh'?'That’s the whole mix.':'That’s the end of the playlist.'}</li>`:'<li class="empty">Nothing lined up yet.</li>');
  $('upnote').textContent=st.kind==='playlist'?'':'Tap a song to play it now. Press and hold to move it, or swipe it away. No song repeats within 3 hours, and no artist plays twice in a row.';
 }
+/* the player fits one screen: the cover shrinks (never below 140px) until the buttons clear the tab bar */
+function fitArt(){
+ const a=$('art'),v=$('v-playing');if(!a||!v.classList.contains('on')||matchMedia('(vertical-viewport-segments:2),(device-posture:folded)').matches){if(a)a.style.width='';return}
+ const c=v.querySelector('.controls'),nav=document.querySelector('nav');if(!c||!a.offsetWidth)return;
+ const max=Math.min(320,a.parentElement.clientWidth),over=c.getBoundingClientRect().bottom+scrollY+12-(innerHeight-(nav?nav.offsetHeight:0));
+ const w=Math.round(Math.max(140,Math.min(max,a.offsetWidth-over)));if(Math.abs(w-a.offsetWidth)>1)a.style.width=w+'px';
+ /* a short screen: the smallest cover still isn't enough, so the why-line and the chips step aside */
+ if(a.offsetWidth-over<140&&!v.classList.contains('tight')){v.classList.add('tight');fitArt()}}
+addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitArt()});if(window.ResizeObserver)new ResizeObserver(()=>fitArt()).observe(document.querySelector('#npOn>div'));
 function renderPlaying(){
  {const s0=curSt();$('prev').disabled=!pastOf(s0).length}
  
@@ -2666,7 +2678,7 @@ addEventListener('hashchange',route);
  setTimeout(()=>updateCheck(false),4000);
  const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.cmd)window.cyLaunch(r.cmd);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
 })();
-window.__cy={NET,dialVet,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
+window.__cy={NET,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews};
 </script>
 </body>
 </html>
