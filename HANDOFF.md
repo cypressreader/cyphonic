@@ -21,7 +21,10 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## Waiting on David: the big review (15 Dec)
+## Building the review (David answered 15 Dec: 59 accepted, 2 denied)
+- The checklist is `review/DECISIONS.md`: tick each item when built and tested. Work in batches, commit each, full suite before a Build.
+
+### How the review was made
 - Eight reviewers (settings, taste lists, discovery ideas, getting around, look, wording, ease of use, under the hood)
   gave 61 recommendations. Raw findings with file:line evidence: `review/out-*.json` (ids on the page are
   `<tab>-<n>`, n = position in the file; `review/skip.json` lists the duplicates left off the page).
