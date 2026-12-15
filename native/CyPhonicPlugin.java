@@ -548,6 +548,74 @@ public class CyPhonicPlugin extends Plugin {
 
     // ---------------------------------------------------------------- sharing a playlist
 
+    /* The weekly backup Cyren makes by itself: a file in the app's own private folder (no permission needed, nothing
+       leaves the phone). The newest three are kept. */
+    private File backupDir() {
+        File dir = new File(getContext().getFilesDir(), "backups");
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
+    }
+
+    private File[] backups() {
+        File[] l = backupDir().listFiles((d, n) -> n.startsWith("cyren-") && n.endsWith(".json"));
+        if (l == null) return new File[0];
+        java.util.Arrays.sort(l, (x, y) -> Long.compare(y.lastModified(), x.lastModified()));
+        return l;
+    }
+
+    @PluginMethod
+    public void keepBackup(PluginCall call) {
+        try {
+            String data = call.getString("data", "");
+            if (data == null || data.length() < 20) {
+                call.reject("Backup failed: nothing to save");
+                return;
+            }
+            String day = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
+            File tmp = new File(backupDir(), "cyren-" + day + ".tmp");
+            try (FileOutputStream os = new FileOutputStream(tmp)) {
+                os.write(data.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            File f = new File(backupDir(), "cyren-" + day + ".json");
+            if (f.exists()) f.delete();
+            if (!tmp.renameTo(f)) {
+                call.reject("Backup failed: could not finish the file");
+                return;
+            }
+            File[] l = backups();
+            for (int i = 3; i < l.length; i++) l[i].delete();
+            JSObject r = new JSObject();
+            r.put("n", Math.min(l.length, 3));
+            call.resolve(r);
+        } catch (Throwable e) {
+            call.reject("Backup failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+    }
+
+    /* The newest automatic backup: when it was made, and (unless peek is set) what is in it. */
+    @PluginMethod
+    public void lastBackup(PluginCall call) {
+        try {
+            File[] l = backups();
+            JSObject r = new JSObject();
+            r.put("n", l.length);
+            if (l.length > 0) {
+                r.put("when", l[0].lastModified());
+                if (!Boolean.TRUE.equals(call.getBoolean("peek", false))) {
+                    byte[] b = new byte[(int) l[0].length()];
+                    try (java.io.FileInputStream in = new java.io.FileInputStream(l[0])) {
+                        int off = 0, n;
+                        while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
+                    }
+                    r.put("data", new String(b, java.nio.charset.StandardCharsets.UTF_8));
+                }
+            }
+            call.resolve(r);
+        } catch (Throwable e) {
+            call.reject("Backup failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+    }
+
     @PluginMethod
     public void shareFile(PluginCall call) {
         try {

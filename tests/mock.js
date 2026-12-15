@@ -26,7 +26,7 @@ add('Holocene', 'Bon Iver', 'f0000000-0000-4000-8000-000000000004');
 add('Skinny Love', 'Bon Iver', 'f0000000-0000-4000-8000-000000000005');
 for (const id of [DREAMS, LIH]) for (const x of simrec[id]) add(x.recording_name, x.artist_credit_name, x.recording_mbid);
 
-const opts = { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] };
+const opts = { mbCalls: [], noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] };
 
 function wav(seconds) {
   const rate = 8000, n = Math.round(rate * seconds), b = Buffer.alloc(44 + n);
@@ -51,7 +51,7 @@ function itItem(t, a, extra) {
   const id = hash(norm(a) + '|' + norm(t)) % 900000000 + 1000;
   return Object.assign({
     wrapperType: 'track', kind: 'song', trackId: id, artistId: hash(norm(a)) % 90000000 + 100, trackName: ascii(t), artistName: ascii(a),
-    collectionName: ascii(t) + ' - Album', previewUrl: opts.noPreviewFor.has(norm(t)) ? undefined : 'https://audio.test/' + id + '.wav',
+    collectionName: ascii(t) + ' - Album', collectionId: hash(norm(a) + '|alb|' + norm(t)) % 900000000 + 5, previewUrl: opts.noPreviewFor.has(norm(t)) ? undefined : 'https://audio.test/' + id + '.wav',
     artworkUrl100: 'https://art.test/' + id + '/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/us/album/x/' + id + '?i=' + id + '&uo=4',
     primaryGenreName: GENRES[hash(norm(a)) % GENRES.length], releaseDate: opts.years ? (1962 + hash(norm(t) + 'y') % 62) + '-06-01T08:00:00Z' : '1999-01-01T08:00:00Z', trackTimeMillis: 240000,
     trackExplicitness: opts.explicit && hash(norm(t) + 'x') % 3 === 0 ? 'explicit' : 'notExplicit'
@@ -71,6 +71,11 @@ function itunes(u) {
   opts.itunesCalls.push(u.pathname + u.search);
   if (opts.itunesDown) return { status: 403, body: '' };
   const P = u.searchParams, limit = +(P.get('limit') || 50);
+  if (u.pathname === '/lookup' && P.get('entity') === 'song' && !P.get('sort')) {
+    /* a whole album, sent out of order the way Apple sometimes does */
+    const res = [{ wrapperType: 'collection', collectionId: +P.get('id') }].concat([3, 1, 4, 2, 5].map(n => itItem('Album Song ' + n, 'Fleetwood Mac', { collectionName: 'Dreams - Album', collectionId: +P.get('id'), trackNumber: n, discNumber: 1 })));
+    return { json: { resultCount: res.length, results: res } };
+  }
   if (u.pathname === '/lookup') {
     const aid = +P.get('id'), all = new Map(CAT.map(c => [hash(norm(c.a)) % 90000000 + 100, c.a]));
     const a = all.get(aid) || 'Unknown Artist', day = n => new Date(Date.now() - n * 864e5).toISOString();
@@ -113,6 +118,8 @@ function listenbrainz(u) {
     return { json: hit.map(c => ({ recording_name: c.t, recording_mbid: c.r, release_name: 'x', release_mbid: null, artist_credit_name: c.a, artist_credit_id: 1 })) };
   }
   if (u.pathname === '/similar-recordings/json') { const id = P.get('recording_mbids'); return { json: simrec[id] || rotated(id) }; }
+  if (u.pathname === '/1/lb-radio/tags') return { json: P.get('tag') === 'vaporwave' ? [] : CAT.slice(2, 40).map(c => ({ recording_mbid: c.r, percent: 1, source: 'recording', tag_count: 3 })) };
+  if (/^\/1\/popularity\//.test(u.pathname)) return { json: [] };
   if (u.pathname === '/similar-artists/json') { return { json: simart[P.get('artist_mbids')] || simart[FM] }; }
   if (u.pathname === '/1/metadata/recording/') {
     const out = {};
@@ -151,8 +158,9 @@ function acousticbrainz(u) {
 }
 
 async function install(context, o) {
-  Object.assign(opts, { audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] }, o || {});
-  const cors = { 'access-control-allow-origin': '*' };
+  opts.mbCalls.length = 0;
+  Object.assign(opts, { noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] }, o || {});
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   const send = (route, r) => route.fulfill({ status: r.status || 200, headers: cors, contentType: 'application/json', body: r.body != null ? r.body : JSON.stringify(r.json) });
   await context.route(/^https:\/\/itunes\.apple\.com\//, r => send(r, itunes(new URL(r.request().url()))));
   await context.route(/^https:\/\/rss\.marketingtools\.apple\.com\//, r => {
@@ -177,7 +185,15 @@ async function install(context, o) {
     const pages = /dreams/i.test(q) && /song/.test(q) ? { 1: { index: 1, title: 'Dreams (Fleetwood Mac song)', description: '1977 single by Fleetwood Mac', extract: 'Dreams is a song by the British-American rock band Fleetwood Mac.', fullurl: 'https://en.wikipedia.org/wiki/Dreams_(Fleetwood_Mac_song)' } }
       : /music$/.test(q) ? { 2: { index: 1, title: q.replace(/ music$/, ''), description: 'American rock band', extract: q.replace(/ music$/, '') + ' is a band.', fullurl: 'https://en.wikipedia.org/wiki/X' } } : {};
     r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ query: { pages } }) }); });
-  await context.route(/^https:\/\/musicbrainz\.org\//, r => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ relations: [{ type: 'producer', artist: { name: 'Ken Caillat' } }, { type: 'performance', work: { relations: [{ type: 'writer', artist: { name: 'Stevie Nicks' } }] } }] }) }));
+  await context.route(/^https:\/\/musicbrainz\.org\//, r => { const u = new URL(r.request().url()), p = u.pathname.replace('/ws/2/', ''); opts.mbCalls.push(p + u.search);
+    const others = CAT.filter(c => norm(c.a) !== 'fleetwood mac'), uniq = [...new Map(others.map(c => [norm(c.a), c])).values()];
+    const j = /^recording\//.test(p) ? { relations: [{ type: 'producer', artist: { name: 'Ken Caillat', id: 'a-ken' } }, { type: 'performance', work: { id: 'w-dreams', relations: [{ type: 'writer', artist: { name: 'Stevie Nicks', id: 'a-stevie' } }] } }] }
+      : p === 'recording' ? { recordings: opts.noVersions ? [] : [{ id: DREAMS, title: 'Dreams', 'artist-credit': [{ name: 'Fleetwood Mac' }] }].concat(uniq.slice(0, 6).map(c => ({ id: c.r, title: 'Dreams', 'artist-credit': [{ name: c.a }] }))) }
+      : /^artist\/a-ken/.test(p) ? { relations: others.slice(0, 12).map(c => ({ type: 'producer', recording: { id: c.r, title: c.t } })).concat([{ type: 'engineer', recording: { id: CAT[0].r } }]) }
+      : /^artist\/a-stevie/.test(p) ? { relations: [{ type: 'writer', work: { id: 'w-1' } }, { type: 'writer', work: { id: 'w-2' } }] }
+      : /^work\//.test(p) ? { relations: others.slice(p.endsWith('1') ? 12 : 20, p.endsWith('1') ? 18 : 26).map(c => ({ type: 'performance', recording: { id: c.r } })) }
+      : p === 'artist' ? { artists: uniq.slice(0, 9).map((c, i) => ({ id: 'a-' + i, name: c.a })) } : {};
+    r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(j) }); });
   await context.route(/^https:\/\/lrclib\.net\//, r => r.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: '{"code":404}' }));
   if (!opts.live) {
     await context.route(/^https:\/\/(labs\.)?api\.listenbrainz\.org\//, r => send(r, listenbrainz(new URL(r.request().url()))));

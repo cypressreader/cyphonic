@@ -1,0 +1,60 @@
+# Every morning: ask each real service one question the app asks (scripts/services-check.js).
+# The app's tests use stand-ins, so a service that changes or stops answering would otherwise be
+# found by ear. When one is down this opens an issue, which GitHub emails; while it stays open,
+# later mornings add a comment instead of a new issue, and the first good morning closes it.
+name: Check the real services
+
+on:
+  schedule:
+    # 6:40 AM Pacific in winter, 7:40 AM in summer
+    - cron: "40 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: services-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Ask every service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium (YouTube's answer is read by the app's own picker)
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Ask each service
+        id: ask
+        shell: bash
+        run: set -o pipefail; node scripts/services-check.js | tee check.log
+      - name: Say so when one is down
+        if: failure() && steps.ask.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="A music service Cyren uses is not answering"
+          BODY="$(printf 'The morning check found:\n\n%s\n\nRun: %s/%s/actions/runs/%s\n' "$(cat services-down.txt 2>/dev/null || tail -20 check.log)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          N=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&labels=services&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$N" ]; then gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${N}/comments" -f body="$BODY" >/dev/null
+          else gh api -X POST "repos/${GITHUB_REPOSITORY}/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=services' >/dev/null; fi
+      - name: Close the note once everything answers again
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&labels=services&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$N" ]; then
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${N}/comments" -f body="Every service answered this morning." >/dev/null
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${N}" -f state=closed >/dev/null
+          fi

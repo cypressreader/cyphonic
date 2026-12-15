@@ -5,3 +5,4 @@ tests/shots/
 *.apk
 .DS_Store
 build/
+services-down.txt

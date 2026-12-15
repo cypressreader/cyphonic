@@ -34,9 +34,13 @@ Sound & Discovery. A free personal radio app for Android (built for the Samsung 
 ## Web version
 
 The same `www/index.html` also runs in a browser at https://cypressreader.com/Cyren/ (made for an iPhone: Safari, Share, Add to Home Screen).
-`worker/cyren-worker.js` is a Cloudflare Worker on the `cypressreader.com/Cyren*` route: it serves `www/` from this repo's main branch and relays the YouTube search the browser cannot make itself (`POST /Cyren/api/yt`).
-Pushing to main updates the web version straight away; the worker only needs deploying again if `worker/cyren-worker.js` changes.
+`worker/cyren-worker.js` is a Cloudflare Worker on the `cypressreader.com/Cyren*` route: it serves `www/` from this repo's `web` marker (a branch the build moves forward only after every test has passed; until it exists, `main` is served) and relays the YouTube search the browser cannot make itself (`POST /Cyren/api/yt`).
+A push to main reaches the web version once its tests pass; a push that fails them leaves the web version as it was. The worker only needs deploying again if `worker/cyren-worker.js` changes.
 Full songs stop when an iPhone's screen locks; Apple's 30-second previews keep going.
+
+## The morning check
+
+`scripts/services-check.js` asks each real service one question the app asks (Apple, ListenBrainz, lyrics, and YouTube read by the app's own picker). `.github/workflows/services-check.yml` runs it every morning; when a service is down it opens an issue, which GitHub emails, and closes it on the first good morning. Run it by hand with `node scripts/services-check.js`.
 
 ## Builds
 

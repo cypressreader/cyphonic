@@ -52,6 +52,17 @@ jobs:
       - name: Ask the real ListenBrainz once (a warning only, so their bad day never blocks a release)
         continue-on-error: true
         run: 'node tests/run.js --live --only=live:'
+      # The web version (cypressreader.com/Cyren) serves whatever the 'web' marker points at, so it only ever gets a version
+      # whose tests have just passed. A failed run leaves the marker, and the web version, where they were.
+      - name: Let the web version have this one
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/web" -f sha="$GITHUB_SHA" -F force=true >/dev/null 2>&1 \
+            || gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref=refs/heads/web -f sha="$GITHUB_SHA" >/dev/null \
+            || { echo "::warning title=Web version not updated::The 'web' marker could not be moved, so cypressreader.com/Cyren still serves the version before this one."; exit 0; }
+          echo "The web version now serves ${GITHUB_SHA}."
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
