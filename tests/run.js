@@ -1517,6 +1517,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await ctx.close();
     }
   };
+  tests['4.3: the lyrics card keeps one height, so the player never resizes as lines change'] = async () => {
+    for (const [w, h, name] of [[360, 640, 'short phone'], [374, 860, 'Fold cover screen']]) {
+      const { ctx, page } = await open({ viewport: { width: w, height: h }, mock: { audioSeconds: 30 } });
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+      await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(400);
+      const seen = [];
+      for (const [now, nx] of [['♪', 'What if I never even see you'], ['What if I never even see you \'cause we\'re both on a stage?', 'Don\'t tell me listen to your song because it isn\'t the same'], ['Hey', ''], ['I don\'t wanna say your love is a waiting game, baby I\'m thinking it over and over', 'And the next one is just as long as that one, it really keeps going on and on']]) {
+        seen.push(await S(page, ([a, b]) => { document.getElementById('lyr').hidden = false; document.getElementById('lyrNow').textContent = a; document.getElementById('lyrNext').textContent = b; window.__cy.fitLyr(); window.__cy.fitArt(); const n = document.getElementById('lyrNow'), x = document.getElementById('lyrNext'); return [Math.round(document.getElementById('lyr').getBoundingClientRect().height), document.getElementById('art').offsetWidth, n.scrollHeight <= n.clientHeight + 1 && x.scrollHeight <= x.clientHeight + 1]; }, [now, nx]));
+      }
+      ok(seen.every(r => r[0] === seen[0][0] && r[1] === seen[0][1]), `${name}: the lyrics card and the cover keep their size: ` + JSON.stringify(seen));
+      ok(seen.every(r => r[2]), `${name}: every line fits its two lines (long ones shrink): ` + JSON.stringify(seen));
+      await ctx.close();
+    }
+  };
   tests['4.0: the look follows the phone, or stays light or dark; soft-corner buttons and a joined bar'] = async () => {
     const look = p => S(p, () => [document.documentElement.dataset.look || 'dark', getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body).color]);
     const d = await open({ mock: { audioSeconds: 30 }, viewport: { width: 374, height: 860 }, colorScheme: 'dark' }), page = d.page; await page.waitForSelector('#v-start.on');

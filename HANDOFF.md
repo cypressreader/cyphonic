@@ -19,6 +19,11 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
+## On claude/next, not built yet
+- The player resized when lyric lines changed (David's recording on 4.1, 15 Dec: the card grew from "♪" to a two-line
+  lyric and the cover shrank). `#lyrNow`/`#lyrNext` now have fixed two-line heights (49px / 41px) and `fitLyr` shrinks
+  a longer line (to 13px). Test "4.3: the lyrics card keeps one height...". Full suite 713 passed, 0 failed.
+
 ## In 4.2 (built 15 Dec, build 140, 7:56 AM Pacific)
 - No text is cut off with "..." (David, 15 Dec, screenshot of "Your weekly di..."). Lists, tiles, lyrics, car mode:
   every ellipsis / two-line clamp now wraps (block "4.2: no text is cut off" at the end of `<style>`).

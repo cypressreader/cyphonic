@@ -369,6 +369,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
 :root[data-look=light] input[role=switch]:checked::before{background:var(--on)}
 /* 4.2: no text is cut off with "..." (David, 15 Dec); long names wrap onto more lines instead */
 .lyrNext,.tops li span:first-child,.gcard span:last-child,.stile small,.reord span,.meta b,.meta small,.jt b,.jt small,.mgo b,.mgo small,.carInfo p,.ptile b,.stile b,.carInfo h2{white-space:normal;overflow:visible;text-overflow:clip;display:block;-webkit-line-clamp:none;overflow-wrap:anywhere}
+#lyrNow{height:49px;overflow:hidden}#lyrNext{height:41px;overflow:hidden}
 .stbtn b span,.stbtn .mode{white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:0;text-align:center}.stbtn .fw{white-space:normal;text-wrap:balance}.stbtn b svg{flex-shrink:0}
 </style>
 </head>
@@ -1452,6 +1453,8 @@ function fitArt(){
  const w=Math.round(Math.max(140,Math.min(max,a.offsetWidth-over)));if(Math.abs(w-a.offsetWidth)>1)a.style.width=w+'px';
  /* a short screen: the smallest cover still isn't enough, so the why-line and the chips step aside */
  if(a.offsetWidth-over<140&&!v.classList.contains('tight')){v.classList.add('tight');fitArt()}}
+/* 4.3: the lyrics card keeps one height (two lines each); a longer line shrinks (to 13px at least) instead of resizing the player */
+const fitLyr=()=>{for(const[i,mx]of[['lyrNow',18],['lyrNext',15]]){const e=$(i);let f=mx;e.style.fontSize='';while(e.scrollHeight>e.clientHeight+1&&f>13)e.style.fontSize=--f+'px'}};
 /* 4.2: the station name shrinks (to 13px at least) to stay on one line, only then wraps; the line under it drops to just the energy (the mode bar shows the rest) */
 const fitSt=()=>{const m=$('stMode');if(m.dataset.f)m.textContent=m.dataset.f;for(const[i,mx]of[['stName',17],['stMode',13]]){const e=$(i);e.classList.remove('fw');let f=mx;if(i==='stMode'&&m.dataset.s&&e.scrollWidth>e.clientWidth+1)e.textContent=m.dataset.s;e.style.fontSize='';while(e.scrollWidth>e.clientWidth+1&&f>13)e.style.fontSize=--f+'px';if(e.scrollWidth>e.clientWidth+1)e.classList.add('fw')}};
 addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitSt();fitArt()});if(window.ResizeObserver)new ResizeObserver(()=>fitArt()).observe(document.querySelector('#npOn>div'));
@@ -1828,6 +1831,7 @@ function lyrTick(){
  if(i===LY.i&&!$('lyr').hidden)return;LY.i=i;$('lyr').hidden=false;
  if(L){const now=i>=0?L[i][1]:'',nx=L.slice(i+1).find(x=>x[1]);$('lyrNow').textContent=now||(i<0?'♪':'♪');$('lyrNext').textContent=nx?nx[1]:''}
  else{const P=lyrLines().filter(x=>x.trim());$('lyrNow').textContent=P[0]||'';$('lyrNext').textContent='Tap for all the words'}
+ fitLyr();
  $('lyr').setAttribute('aria-label','Lyrics: '+($('lyrNow').textContent==='♪'?'music':$('lyrNow').textContent)+'. Show all the words');
  if(tabOn==='Ly'){if(!$('pLy').querySelector('.lyrics'))renderLy();const bx=$('pLy').querySelector('.lyrics');if(bx&&L){const ps=bx.querySelectorAll('p');ps.forEach((p,j)=>p.classList.toggle('on',j===i));if(ps[i])bx.scrollTo({top:ps[i].offsetTop-bx.offsetTop-bx.clientHeight/2+ps[i].offsetHeight/2,behavior:calm()?'auto':'smooth'})}}
 }
@@ -3227,7 +3231,7 @@ addEventListener('hashchange',route);
  setTimeout(()=>updateCheck(false),4000);
  const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.cmd)window.cyLaunch(r.cmd);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
 })();
-window.__cy={NET,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
+window.__cy={NET,fitLyr,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
 </script>
 </body>
 </html>
