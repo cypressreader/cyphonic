@@ -55,6 +55,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   async function startSong(page, q, name) { await page.goto(page.url().split('#')[0] + '#start'); await search(page, q); await page.locator('#results .row', { hasText: name }).first().click(); await page.waitForFunction(n => document.getElementById('title').textContent === n, name, { timeout: 8000 }); }
   const waitTitleChange = (page, from, ms) => page.waitForFunction(f => { const t = document.getElementById('title').textContent; return t && t !== f && t !== 'Tuning in…'; }, from, { timeout: ms || 8000 });
   const waitQueue = (page, n) => page.waitForFunction(n => { const s = window.__cy.curSt(); return s && s.queue.length >= n; }, n || 6, { timeout: 10000 });
+  const modeLine = page => S(page, () => { const m = document.getElementById('stMode'); return m.dataset.f || m.textContent; });
   const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true }); await page.screenshot({ path: path.join(__dirname, 'shots', name + '.png') }); } };
   const noOverflow = async (page, label) => { const o = await S(page, () => document.scrollingElement.scrollWidth - window.innerWidth); ok(o <= 0, label + ': the page is wider than the screen by ' + o + 'px'); };
 
@@ -590,7 +591,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('[data-mood=wind]').click(); await page.waitForSelector('#v-playing.on');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'mood:wind' && s.now && s.queue.length >= 4; }, null, { timeout: 12000 });
     eq(await text(page, '#stName'), 'Wind down', 'the mood station is named for its mood');
-    ok(/Mellow energy/.test(await text(page, '#stMode')), 'and set to mellow');
+    ok(/Mellow energy/.test(await modeLine(page)), 'and set to mellow');
     eq(await S(page, () => window.__cy.DB.stations.filter(s => /^mood:/.test(s.sk)).length), 1, 'one station per mood is kept');
     await ctx.close();
   };
@@ -611,7 +612,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Dreams');
     eq(await text(page, '#artist'), 'Fleetwood Mac', 'artist shows');
     eq(await text(page, '#stName'), 'Dreams radio', 'station name');
-    ok(/Mostly familiar · Balanced energy/.test(await text(page, '#stMode')), 'mode line: ' + await text(page, '#stMode'));
+    ok(/Mostly familiar · Balanced energy/.test(await modeLine(page)), 'mode line: ' + await modeLine(page));
     ok(/The song this station started from/.test(await text(page, '#why')), 'why line for the seed song');
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.1, null, { timeout: 6000 });
     ok(true, 'the preview is really playing');
@@ -729,7 +730,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/Deep cuts on/.test(await toastText(page)), 'deep cuts toast');
     const deep = await queue(page);
     ok(deep.filter(x => (x.src === 'own' && x.rank >= 10) || (x.src === 'fans' && x.rank >= 35) || (x.src === 'sim' && x.rank >= 8)).length >= 5, 'Deep cuts picks lesser-played songs: ' + deep.map(x => x.src + x.rank).join(' '));
-    ok(/Deep cuts · /.test(await text(page, '#stMode')), 'mode line updates');
+    ok(/Deep cuts · /.test(await modeLine(page)), 'mode line updates');
     const own = deep.find(x => x.src === 'own');
     if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
       ok(/Deep cut: a lesser-played Fleetwood Mac song/.test(await text(page, '#why')), 'deep cut why line: ' + await text(page, '#why')); await openSt(page); await page.waitForSelector('#sheet.show'); }
@@ -754,7 +755,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(!swap[0] && swap[1] >= 6, 'a queued song measured mellow, with the dial on Upbeat, is swapped for another: ' + swap);
     const swap2 = await S(page, async () => { const c = window.__cy, st = c.curSt(), q = st.queue.find(x => !x.tag && !c.DB.lastPlay[x.k] && !c.sndOf(x) && !x.it); if (!q) return 'none'; c.CACHE.set('it', q.k, { t: q.t, a: q.a, g: 'Singer/Songwriter', prev: 'https://audio.test/x' }); await c.ensureIT(q); return st.queue.some(x => x.k === q.k); });
     eq(swap2, false, 'and so is one whose genre says mellow, the moment Apple tells Cyren its genre');
-    ok(/Upbeat energy/.test(await text(page, '#stMode')), 'energy shows in the mode line');
+    ok(/Upbeat energy/.test(await modeLine(page)), 'energy shows in the mode line');
     await page.locator('#energy').fill('3'); await page.locator('#energy').dispatchEvent('change');
     /* add variety: a suggestion chip */
     const chip = page.locator('#variety [data-var]').first(); const name = (await chip.innerText()).replace(/^Add /, '').trim();
@@ -908,7 +909,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('#fresh [data-fresh]').nth(1).click();
     await page.waitForSelector('#v-playing.on'); await page.waitForFunction(() => document.getElementById('stName').textContent === 'Fresh finds');
     ok(/New this week from/.test(await text(page, '#why')), 'Fresh finds why line');
-    ok(/Updated every Friday/.test(await text(page, '#stMode')), 'Fresh finds says when it updates');
+    ok(/Updated every Friday/.test(await modeLine(page)), 'Fresh finds says when it updates');
     const left = await page.locator('#upnext .row').count(); eq(left, fr.length - 2, 'the rest of the mix is up next');
     await openSt(page); ok(/A new mix every Friday/.test(await text(page, '#sheetBody')) && !/Station mode/.test(await text(page, '#sheetBody')), 'playlist details sheet');
     await page.locator('[data-o=save]').click(); await page.waitForSelector('.pl li'); eq(await page.locator('.pl li').count(), fr.length - 1, 'Fresh finds saves as a playlist');
@@ -1500,14 +1501,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     for (const [w, h, name] of [[360, 640, 'short phone'], [374, 860, 'Fold cover screen'], [884, 904, 'Fold inner screen']]) {
       const { ctx, page } = await open({ viewport: { width: w, height: h }, mock: { audioSeconds: 30 } });
       await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
-      await S(page, () => { const st = window.__cy.curSt(); st.name = 'Your weekly discovery from fans of everything'; window.__cy.renderUpNext(); document.getElementById('stName').textContent = st.name; });
       await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(400);
+      for (const stn of ['Your weekly discovery', 'Your weekly discovery from fans of everything you have liked']) {
+      await S(page, n => { document.getElementById('stName').textContent = n; const o = document.getElementById('outBtn'); if (o) o.hidden = false; dispatchEvent(new Event('resize')); }, stn); await sleep(300);
+      const one = await S(page, () => { const e = document.getElementById('stName'); return [e.classList.contains('fw'), parseFloat(getComputedStyle(e).fontSize)]; });
+      if (stn.length < 25) ok(!one[0] && one[1] >= 13, `${name}: "${stn}" fits on one line at ${one[1]}px`);
+      else ok(one[1] === 13, `${name}: a very long name shrinks to 13px before it wraps (${one[1]}px, wraps: ${one[0]})`);
       const cut = await S(page, () => [...document.querySelectorAll('body *')].filter(e => (getComputedStyle(e).textOverflow === 'ellipsis' && e.clientWidth > 1) || (e.offsetParent && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'hidden' && e.textContent.trim() && !e.children.length)).map(e => (e.id || e.className) + ': ' + e.textContent.trim().slice(0, 20)));
       ok(!cut.length, `${name}: nothing is cut off with "..." ` + JSON.stringify(cut));
       const r = await S(page, () => { const n = document.getElementById('stName'), b = document.getElementById('stBtn').getBoundingClientRect(), g = document.getElementById('gear') || document.querySelector('header button:last-of-type'); const c = document.querySelector('#v-playing .controls').getBoundingClientRect(), nav = document.querySelector('nav').getBoundingClientRect(); return { full: n.textContent, lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight || 20)), w: Math.round(b.width), left: Math.round(b.left), right: Math.round(b.right), gap: Math.round(nav.top - c.bottom), sy: scrollY }; });
       ok(r.left >= 0 && r.right <= w, `${name}: the station name stays on screen ` + JSON.stringify(r));
       ok(r.gap >= 0 && r.sy === 0, `${name}: the player buttons still sit above the tab bar (${r.gap}px to spare)`);
-      await shot(page, 'wrap-' + w + 'x' + h);
+      await shot(page, 'wrap-' + w + 'x' + h + '-' + stn.length);
+      }
       await ctx.close();
     }
   };
@@ -1568,10 +1574,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await page.locator('#modes button').count(), 4, 'four mode buttons sit under the controls');
     eq(await page.locator('#modes [aria-pressed=true]').innerText(), 'Familiar', 'a new station starts on Familiar');
     await page.click('#modes [data-pm=dis]');
-    ok(await S(page, () => window.__cy.advOf(window.__cy.curSt()) >= .5) && /Adventurous/.test(await text(page, '#stMode')), 'Discovery makes the station adventurous: ' + await text(page, '#stMode'));
+    ok(await S(page, () => window.__cy.advOf(window.__cy.curSt()) >= .5) && /Adventurous/.test(await modeLine(page)), 'Discovery makes the station adventurous: ' + await modeLine(page));
     ok(/new artist/.test(await toastText(page)), 'and says what changed: ' + await toastText(page));
     await page.click('#modes [data-pm=deep]');
-    ok(await S(page, () => window.__cy.curSt().deep === true) && /Deep cuts/.test(await text(page, '#stMode')), 'Deep cuts is a switch beside them');
+    ok(await S(page, () => window.__cy.curSt().deep === true) && /Deep cuts/.test(await modeLine(page)), 'Deep cuts is a switch beside them');
     await page.click('#modes [data-pm=deep]'); await page.click('#modes [data-pm=bal]');
     ok(await S(page, () => { const s = window.__cy.curSt(); return !s.deep && s.adv === 50; }), 'Balanced sets the middle');
     await waitQueue(page, 3);
@@ -1677,7 +1683,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#mfyTiles [data-mfy=wk]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'wk' && s.now; }, null, { timeout: 8000 });
     ok(await S(page, () => (!document.getElementById('nu').hidden ? 1 : 0) + (/New to you/.test(document.getElementById('why').textContent) ? 1 : 0)) === 1 && /Fans of/.test(await text(page, '#why')), 'the player says the artist is new to you once, not twice: ' + await text(page, '#why'));
-    eq(await text(page, '#stMode'), 'New every Monday', 'the player says when it changes');
+    eq(await modeLine(page), 'New every Monday', 'the player says when it changes');
     await page.waitForFunction(() => !document.getElementById('nu').hidden, null, { timeout: 8000 });
     ok(true, 'the player marks an artist heard for the first time');
     /* 10. that first listen is counted as a discovery */
@@ -1696,7 +1702,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await S(page, () => window.__cy.DB.lbpl.list.find(p => p.id === 'exploration').m), 'e0000000-0000-4000-8000-000000000002', 'the newest week is the one played');
     await page.click('#mfyTiles [data-mfy="lb:exploration"]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'lb:exploration' && s.now; }, null, { timeout: 8000 });
-    eq(await text(page, '#stMode'), 'From ListenBrainz', 'it plays in Cyren');
+    eq(await modeLine(page), 'From ListenBrainz', 'it plays in Cyren');
     /* 3. Rabbit hole: the trail grows every few songs, and a stop takes you back */
     await page.click('#opts'); await page.click('[data-o=rabbit]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.trail && s.now; }, null, { timeout: 8000 });

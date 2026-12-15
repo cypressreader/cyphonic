@@ -18,9 +18,13 @@
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
 ## On claude/next, not built yet
-- No text is cut off with "..." anywhere (David, 15 Dec, screenshot of "Your weekly di..."): a block at the end of
-  `<style>` ("4.2: no text is cut off") turns every ellipsis / two-line clamp into wrapping. Test "4.2: no text is cut
-  off..." (long station name on short phone, Fold cover, Fold inner; scans the page for cut-off text, hidden `.vh` labels excepted).
+- No text is cut off with "..." (David, 15 Dec, screenshot of "Your weekly di..."). Lists, tiles, lyrics, car mode:
+  every ellipsis / two-line clamp now wraps (block "4.2: no text is cut off" at the end of `<style>`).
+- The station name on the player: David found wrapping it to 3 lines "very cluttered". Now `fitSt` shrinks it from
+  17px to 13px to stay on one line (wraps only past that, class `.fw`); the line under it drops to just the energy
+  (`#stMode` `data-s`; full wording in `data-f`, which tests read via `modeLine`) since the mode bar shows the rest.
+  With the speaker button, the name gets the whole gap between car and speaker (was ~150px, now ~190px at 374 wide).
+- Test "4.2: no text is cut off..." (3 screens x normal and very long name, speaker shown). Full suite 709 passed, 0 failed.
 
 ## In 4.1 (built 15 Dec, build 139, 7:34 AM Pacific)
 - Option A from the "Progress bar" tab: `#outBtn` (speaker) lives in the top bar beside settings (shown only on the player),

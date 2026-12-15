@@ -359,7 +359,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .mycard button{background:var(--mint);color:var(--on)}
 /* 4.1: the progress bar has its row to itself. Where the sound goes sits in the top bar; "Open in..." sits by the song's name */
 .app:not(.playing) #outBtn{display:none}.info{gap:0}
-@media(max-width:679px){.playing:has(#outBtn:not([hidden])) #stBtn{width:calc(100% - 158px);max-width:none;margin-left:54px;margin-right:104px}}
+@media(max-width:679px){.playing:has(#outBtn:not([hidden])) #stBtn{width:calc(100% - 146px);max-width:none;margin-left:46px;margin-right:100px;padding-left:2px;padding-right:2px}}
 /* the small player hangs off the top of the tab bar, so it sits right on it whatever the phone's bottom edge is */
 .mini{position:absolute;bottom:calc(100% + 6px);border:0;border-radius:8px;background:var(--panel);background:color-mix(in srgb,var(--cv) 38%,var(--panel))}.mgo small{color:var(--ink);opacity:.8}
 .cb{border:0;border-radius:12px}
@@ -368,8 +368,8 @@ nav a[aria-current=page] svg{color:var(--acc)}
 :root[data-look=light] .art,:root[data-look=light] .mini{box-shadow:0 8px 22px rgb(0 0 0/.18)}
 :root[data-look=light] input[role=switch]:checked::before{background:var(--on)}
 /* 4.2: no text is cut off with "..." (David, 15 Dec); long names wrap onto more lines instead */
-.stbtn b span,.stbtn .mode,.lyrNext,.tops li span:first-child,.gcard span:last-child,.stile small,.reord span,.meta b,.meta small,.jt b,.jt small,.mgo b,.mgo small,.carInfo p,.ptile b,.stile b,.carInfo h2{white-space:normal;overflow:visible;text-overflow:clip;display:block;-webkit-line-clamp:none;overflow-wrap:anywhere}
-.stbtn b span,.stbtn .mode{text-align:center;text-wrap:balance}
+.lyrNext,.tops li span:first-child,.gcard span:last-child,.stile small,.reord span,.meta b,.meta small,.jt b,.jt small,.mgo b,.mgo small,.carInfo p,.ptile b,.stile b,.carInfo h2{white-space:normal;overflow:visible;text-overflow:clip;display:block;-webkit-line-clamp:none;overflow-wrap:anywhere}
+.stbtn b span,.stbtn .mode{white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:0;text-align:center}.stbtn .fw{white-space:normal;text-wrap:balance}.stbtn b svg{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -1452,7 +1452,9 @@ function fitArt(){
  const w=Math.round(Math.max(140,Math.min(max,a.offsetWidth-over)));if(Math.abs(w-a.offsetWidth)>1)a.style.width=w+'px';
  /* a short screen: the smallest cover still isn't enough, so the why-line and the chips step aside */
  if(a.offsetWidth-over<140&&!v.classList.contains('tight')){v.classList.add('tight');fitArt()}}
-addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitArt()});if(window.ResizeObserver)new ResizeObserver(()=>fitArt()).observe(document.querySelector('#npOn>div'));
+/* 4.2: the station name shrinks (to 13px at least) to stay on one line, only then wraps; the line under it drops to just the energy (the mode bar shows the rest) */
+const fitSt=()=>{const m=$('stMode');if(m.dataset.f)m.textContent=m.dataset.f;for(const[i,mx]of[['stName',17],['stMode',13]]){const e=$(i);e.classList.remove('fw');let f=mx;if(i==='stMode'&&m.dataset.s&&e.scrollWidth>e.clientWidth+1)e.textContent=m.dataset.s;e.style.fontSize='';while(e.scrollWidth>e.clientWidth+1&&f>13)e.style.fontSize=--f+'px';if(e.scrollWidth>e.clientWidth+1)e.classList.add('fw')}};
+addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitSt();fitArt()});if(window.ResizeObserver)new ResizeObserver(()=>fitArt()).observe(document.querySelector('#npOn>div'));
 function renderPlaying(){
  {const s0=curSt();$('prev').disabled=!pastOf(s0).length}
  
@@ -1462,7 +1464,7 @@ function renderPlaying(){
  if(!on)return;
  const tr=st.now;
  $('stName').textContent=st.name;
- $('stMode').textContent=st.kind==='playlist'?(st.sub||(st.id==='fresh'?'Updated every Friday':st.shuf?'Playlist · shuffled':'Playlist')):`${modeOf(st)==='deep'?'Deep cuts · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;
+ $('stMode').textContent=st.kind==='playlist'?(st.sub||(st.id==='fresh'?'Updated every Friday':st.shuf?'Playlist · shuffled':'Playlist')):`${modeOf(st)==='deep'?'Deep cuts · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=st.kind==='playlist'?'':`${ENERGY[st.energy-1]} energy`;fitSt();
  const art=tr.it&&tr.it.art?bigArt(tr.it.art):'';
  if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.a)}">`:tile(tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';artTint(art)}
  $('title').textContent=tr.t;$('artist').textContent=tr.a;$('nu').hidden=!tr.nu;renderTrail();
@@ -1507,7 +1509,7 @@ async function openStation(st,fromStart){
 }
 function showFinding(st){
  $('npOn').hidden=false;$('npOff').hidden=true;$('app').classList.toggle('playing',curView==='playing');
- $('stName').textContent=st.name;$('stMode').textContent=`${modeOf(st)==='deep'?'Deep cuts · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;
+ $('stName').textContent=st.name;$('stMode').textContent=`${modeOf(st)==='deep'?'Deep cuts · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=`${ENERGY[st.energy-1]} energy`;fitSt();
  $('art').dataset.k='';$('art').innerHTML=tile(st.seeds[0].a);$('blur').style.backgroundImage='none';
  $('title').textContent='Tuning in…';$('artist').textContent=st.seeds[0].a;$('nu').hidden=true;renderTrail();$('why').innerHTML='';$('sound').innerHTML='';
  $('upnext').innerHTML=loadRow('Finding songs for this station…');renderPreview();
