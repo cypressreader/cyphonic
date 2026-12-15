@@ -351,9 +351,9 @@ nav a[aria-current=page] svg{color:var(--acc)}
 #v-playing .sleepchip{background:var(--veil)}
 .out,.ctl span.c{border-color:transparent}.ctl[aria-pressed=true] span.c{background:none;border-color:transparent;color:var(--acc)}.ctl[aria-pressed=true] svg,.mb[aria-pressed=true] svg{fill:currentColor}
 .pp{background:var(--mint);color:var(--on)}
-#modes{gap:0;padding:3px;border-radius:8px;background:var(--veil)}
-#modes button{border:0;border-radius:6px;background:none;font-weight:600;color:var(--ink)}#modes button[aria-pressed=false]{opacity:.75}
-#modes button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:800}
+#modes,#swModes{gap:0;padding:3px;border-radius:8px;background:var(--veil)}
+#modes button,#swModes button{border:0;border-radius:6px;background:none;font-weight:600;color:var(--ink)}#modes button[aria-pressed=false],#swModes button[aria-pressed=false]{opacity:.75}
+#modes button[aria-pressed=true],#swModes button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:800}
 .tabs button[aria-selected=true]{border-bottom-color:var(--ink)}
 .mycard{border-radius:8px;color:var(--ink);background:var(--panel);background:linear-gradient(135deg,color-mix(in srgb,var(--cv) 60%,var(--bg)),color-mix(in srgb,var(--cv) 22%,var(--bg)))}
 .mycard button{background:var(--mint);color:var(--on)}
@@ -371,6 +371,34 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .lyrNext,.tops li span:first-child,.gcard span:last-child,.stile small,.reord span,.meta b,.meta small,.jt b,.jt small,.mgo b,.mgo small,.carInfo p,.ptile b,.stile b,.carInfo h2{white-space:normal;overflow:visible;text-overflow:clip;display:block;-webkit-line-clamp:none;overflow-wrap:anywhere}
 #lyrNow{height:49px;overflow:hidden}#lyrNext{height:41px;overflow:hidden}
 .stbtn b span,.stbtn .mode{white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:0;text-align:center}.stbtn .fw{white-space:normal;text-wrap:balance}.stbtn b svg{flex-shrink:0}
+/* 4.3: Player A (David, 15 Dec, from his Apple Music shot). The cover leads; one line on top; car, speaker, lyrics and
+   Up next in one row of icons; the modes move into the station sheet; lyrics take the cover's place when asked for */
+.playing .top{display:none}#npClose{display:none}
+.stbtn{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:5px;font-size:14px}
+.stbtn b{font-size:15px}#v-playing .stbtn .mode,#v-playing .modes,#lyr,#nu,#openAM{display:none!important}
+#v-playing .np>div:first-child{position:relative}
+.npbar{display:flex;justify-content:space-between;max-width:360px;margin:16px auto 0;padding:0 10px}
+.npbar button{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:var(--soft)}
+.npbar button[hidden]{display:none}.npbar button[aria-pressed=true]{color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,transparent)}
+#v-playing.lyon #art{visibility:hidden}
+.lyv{position:absolute;z-index:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;text-align:left;padding:24px 6px 40px;cursor:pointer;
+ -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent)}
+.lyv[hidden]{display:none}.lyv p{margin:0;padding:5px 0;font-size:25px;line-height:1.22;font-weight:700;color:color-mix(in srgb,var(--ink) 50%,transparent);transition:color .25s}
+.lyv p.on{color:var(--ink)}.lyv .fine{font-size:15px;font-weight:400;line-height:1.45;color:var(--soft);margin-top:14px}
+.ly1{height:36px;display:flex;align-items:center;gap:8px;max-width:360px;margin:6px auto 0;font-size:16px;font-weight:600;line-height:1.15;overflow:hidden}
+.ly1[hidden]{display:none}.ly1 svg{flex:none;color:var(--soft)}
+@media(max-width:679px){
+ .app.playing{padding-bottom:var(--sb)}body:has(.app.playing) nav{display:none}
+ #v-playing{padding-top:0}
+ #npClose{display:grid;place-items:center;position:absolute;left:-12px;top:calc(var(--st) + 8px);width:48px;height:48px;border:0;border-radius:50%;background:none;color:#fff;z-index:2;filter:drop-shadow(0 1px 6px rgb(0 0 0/.55))}
+ .playing #stBtn{position:absolute;z-index:2;top:calc(var(--st) + 8px);left:40px;right:40px;width:auto!important;max-width:none!important;margin:0!important;padding:0 4px;min-height:48px;color:#fff;text-shadow:0 1px 8px rgb(0 0 0/.65)}
+ .playing #stBtn>span:first-child{color:rgb(255 255 255/.82)}.playing #stBtn b{color:#fff}
+ #v-playing #art{width:auto!important;margin:0 -20px;aspect-ratio:auto;height:min(100vw,52dvh);border-radius:0;box-shadow:none;background:none;position:relative}
+ #v-playing #art img,#v-playing #art svg{-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+ #v-playing #art::after{content:"";position:absolute;inset:0 0 auto;height:130px;background:linear-gradient(rgb(0 0 0/.45),transparent);pointer-events:none}
+ #v-playing .lyv{padding:calc(var(--st) + 64px) 24px 40px}
+ #v-playing .info{margin-top:calc(2px + var(--xg,0px))}#v-playing .controls{margin-top:calc(14px + var(--xg,0px))}#v-playing .npbar{margin-top:calc(16px + var(--xg,0px))}#v-playing .side{margin-top:30px}
+}
 </style>
 </head>
 <body>
@@ -427,10 +455,13 @@ nav a[aria-current=page] svg{color:var(--acc)}
  <section class="view" id="v-playing" aria-label="Now playing">
   <div class="np" id="npOn">
    <div>
+    <button class="npx" id="npClose" aria-label="Close the player"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <button class="stbtn" id="stBtn" aria-haspopup="dialog"><span>Playing from</span><b><span id="stName"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b><span class="mode" id="stMode"></span></button>
     <div class="art" id="art"></div>
+    <div class="lyv" id="lyv" hidden></div>
     <div class="info"><div><h2 id="title"></h2><p id="artist"></p><p class="nu" id="nu" hidden><span aria-hidden="true">✧ </span>New to you</p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
     <p class="why" id="why"></p>
+    <p class="ly1" id="ly1" hidden aria-live="off"></p>
     <div class="trail" id="trail" role="group" aria-label="Rabbit hole trail" hidden></div>
     <div class="preview">
      <div class="pbar"><canvas class="eq" id="eq" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas><div class="ptime"><span id="ptime">0:00</span><span id="plabel">30-second preview</span></div></div>
@@ -443,6 +474,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
      <button class="ctl flat" id="next"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 7-10 7V5Z"/><path d="M19 5v14" stroke-linecap="round"/></svg></span><span class="vh">Next</span></button>
      <button class="ctl" id="up" aria-pressed="false"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/></svg></span><span class="vh">More like this</span></button>
     </div>
+    <div class="npbar" role="group" aria-label="Lyrics, car mode, speaker and up next"><button id="lyBtn" aria-pressed="false" aria-label="Lyrics"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 9v3M13 9v3"/></svg></button><button id="npCar" aria-label="Car mode" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11M5 11h14a2 2 0 0 1 2 2v4H3v-4a2 2 0 0 1 2-2ZM5 17v2M19 17v2"/><circle cx="7.5" cy="14" r=".8" fill="currentColor"/><circle cx="16.5" cy="14" r=".8" fill="currentColor"/></svg></button><button id="npOut" aria-label="Play on a speaker or headphones" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="10" height="18" rx="2"/><circle cx="10" cy="14.5" r="3"/><circle cx="10" cy="7" r=".8" fill="currentColor"/><path d="M18 9c1.3 1.6 1.3 4.4 0 6M20.5 7c2.4 2.8 2.4 7.2 0 10"/></svg></button><button id="npUp" aria-label="Up next"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg></button></div>
     <div class="modes" id="modes" role="group" aria-label="How adventurous this station is"></div>
     <button class="lyr" id="lyr" hidden><span class="lyrH">Lyrics</span><span class="lyrNow" id="lyrNow"></span><span class="lyrNext" id="lyrNext"></span></button>
     <button class="sleepchip" id="sleepChip" hidden aria-haspopup="dialog"></button>
@@ -1443,9 +1475,18 @@ function renderUpNext(){
  $('upnote').textContent=st.kind==='playlist'?'':'Tap a song to play it now. Press and hold to move it, or swipe it away. No song repeats within 3 hours, and no artist plays twice in a row.';
 }
 /* the player fits one screen: the cover shrinks (never below 140px) until the buttons clear the tab bar */
-function fitArt(){
- const a=$('art'),v=$('v-playing');if(!a||!v.classList.contains('on')||matchMedia('(vertical-viewport-segments:2),(device-posture:folded)').matches){if(a)a.style.width='';return}
- const tb=$('tabs'),md=$('modes'),nav=document.querySelector('nav'),low=md.offsetHeight?md:v.querySelector('.controls');if(!low||!a.offsetWidth)return;
+function fitArt(){fitArt0();const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`}
+function fitArt0(){
+ const a=$('art'),v=$('v-playing');if(!a||!v.classList.contains('on')||matchMedia('(vertical-viewport-segments:2),(device-posture:folded)').matches){if(a){a.style.width='';a.style.height=''}return}
+ /* 4.3, phone: the cover runs edge to edge from the top and takes whatever the song, buttons and icon row leave */
+ if(matchMedia('(max-width:679px)').matches){const bar=v.querySelector('.npbar');if(!bar||!a.offsetWidth)return;a.style.width='';
+  const xg=parseFloat(v.style.getPropertyValue('--xg'))||0,sb=parseFloat(getComputedStyle(v).paddingBottom)||0,rest=bar.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom+10+sb-3*xg;
+  const h=Math.round(Math.max(170,Math.min(innerWidth*1.15,innerHeight-rest)));if(Math.abs(h-a.offsetHeight)>1)a.style.height=h+'px';
+  /* a tall screen: the room left over goes between the song, the buttons and the icon row, so the row sits at the bottom */
+  const x=Math.max(0,Math.min(70,Math.floor((innerHeight-rest-h)/3)));if(x!==xg)v.style.setProperty('--xg',x+'px');
+  if(innerHeight-rest<170&&!v.classList.contains('tight')){v.classList.add('tight');fitArt0()}return}
+ a.style.height='';
+ const tb=$('tabs'),nav=document.querySelector('nav'),low=v.querySelector('.npbar');if(!low||!a.offsetWidth)return;
  /* one column: the three tabs stay in sight too, unless that would squeeze the cover under 200px (a short screen, or the lyrics line showing) */
  const room=el=>a.offsetWidth-(el.getBoundingClientRect().bottom+scrollY+12-(innerHeight-(nav?nav.offsetHeight:0)));
  const c=tb.getBoundingClientRect().left<=a.getBoundingClientRect().right&&room(tb)>=200?tb:low;
@@ -1456,7 +1497,7 @@ function fitArt(){
 /* 4.3: the lyrics card keeps one height (two lines each); a longer line shrinks (to 13px at least) instead of resizing the player */
 const fitLyr=()=>{for(const[i,mx]of[['lyrNow',18],['lyrNext',15]]){const e=$(i);let f=mx;e.style.fontSize='';while(e.scrollHeight>e.clientHeight+1&&f>13)e.style.fontSize=--f+'px'}};
 /* 4.2: the station name shrinks (to 13px at least) to stay on one line, only then wraps; the line under it drops to just the energy (the mode bar shows the rest) */
-const fitSt=()=>{const m=$('stMode');if(m.dataset.f)m.textContent=m.dataset.f;for(const[i,mx]of[['stName',17],['stMode',13]]){const e=$(i);e.classList.remove('fw');let f=mx;if(i==='stMode'&&m.dataset.s&&e.scrollWidth>e.clientWidth+1)e.textContent=m.dataset.s;e.style.fontSize='';while(e.scrollWidth>e.clientWidth+1&&f>13)e.style.fontSize=--f+'px';if(e.scrollWidth>e.clientWidth+1)e.classList.add('fw')}};
+const fitSt=()=>{const m=$('stMode');if(m.dataset.f)m.textContent=m.dataset.f;for(const[i,mx]of[['stName',15],['stMode',13]]){const e=$(i);e.classList.remove('fw');let f=mx;if(i==='stMode'&&m.dataset.s&&e.scrollWidth>e.clientWidth+1)e.textContent=m.dataset.s;e.style.fontSize='';while(e.scrollWidth>e.clientWidth+1&&f>13)e.style.fontSize=--f+'px';if(e.scrollWidth>e.clientWidth+1)e.classList.add('fw')}};
 addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitSt();fitArt()});if(window.ResizeObserver)new ResizeObserver(()=>fitArt()).observe(document.querySelector('#npOn>div'));
 function renderPlaying(){
  {const s0=curSt();$('prev').disabled=!pastOf(s0).length}
@@ -1472,7 +1513,7 @@ function renderPlaying(){
  if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.a)}">`:tile(tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';artTint(art)}
  $('title').textContent=tr.t;$('artist').textContent=tr.a;$('nu').hidden=!tr.nu;renderTrail();
  /* the badge above already says "New to you": the reason under it does not say it again */
- $('why').innerHTML=svgSpark+'<span>'+esc(tr.nu?whyText(st,tr).replace(/^New to you\.\s*/,''):whyText(st,tr))+'</span>';
+ $('why').innerHTML=svgSpark+'<span>'+esc(tr.nu?'New to you · '+whyText(st,tr).replace(/^New to you\.\s*/,''):whyText(st,tr))+'</span>';
  $('up').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('down').setAttribute('aria-pressed','false');
  renderModes();renderSound();renderPreview();renderUpNext();keepAlive();
  if(TABK!==tr.k){TABK=tr.k;if(tabOn==='Ly')renderLy();if(tabOn==='Ab')renderAb()}
@@ -1522,7 +1563,7 @@ function showFinding(st){
 /* Previous: back to the song before this one. The song you were on waits at the front of the line, so Next returns to it. */
 const pastOf=st=>(st&&st.past||[]).filter(t=>t&&!DB.disliked[t.k]&&!(st.no&&st.no[t.k])&&!bannedA(st,artistKey(t.a))&&fits(st,t)&&!(DB.tired[t.k]>nowMs())&&!t.dead);
 /* Play on: Android's own list of speakers, earbuds and the car (the Android app only) */
-if(N()&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())$('outBtn').hidden=false;
+if(N()&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())$('outBtn').hidden=$('npOut').hidden=false;
 $('outBtn').onclick=()=>{const n=N();if(!n||!n.outputs)return;
  n.outputs().then(r=>{if(r&&r.how==='bluetooth')toast('Choose a speaker in Bluetooth settings, then come back to Cyren.')})
   .catch(()=>toast('Android wouldn’t open the speaker list. Swipe down and use the sound panel instead.'))};
@@ -1535,7 +1576,7 @@ $('outBtn').onclick=()=>{const n=N();if(!n||!n.outputs)return;
   a.style.transition='none';a.style.transform=`translateX(${dx}px) rotate(${dx/45}deg)`;a.style.opacity=String(1-Math.min(.5,Math.abs(dx)/500))});
  const back=()=>{a.style.transition='transform .2s,opacity .2s';a.style.transform='';a.style.opacity=''};
  a.addEventListener('pointerup',()=>{if(x0===null)return;x0=null;const d=dx;
-  if(!side){if(!$('lyr').hidden)$('lyr').click();return}
+  if(!side){lyOn(true);return}
   if(Math.abs(d)<70||calm()){back();if(Math.abs(d)>=70)$(d<0?'next':'prev').click();return}
   a.style.transition='transform .18s ease-in,opacity .18s';a.style.transform=`translateX(${d<0?-130:130}%)`;a.style.opacity='0';
   setTimeout(()=>{$(d<0?'next':'prev').click();a.style.transition='none';a.style.transform=`translateX(${d<0?50:-50}%)`;
@@ -1820,18 +1861,18 @@ const lyrTimed=()=>!!(LY.d&&LY.d.s&&au.yt);
 function lyrLines(){return lyrTimed()?lrcParse(LY.d.s).map(x=>x[1]):String(LY.d&&(LY.d.p||LY.d.s.replace(/^\[[^\]]*\]\s*/gm,''))||'').split('\n')}
 function lyrLoad(tr){
  LY.k=tr.k;LY.d=null;LY.i=-2;LY.got=false;$('lyr').hidden=true;if(DB.lyr===false)return;
- lyricsOf(tr).then(d=>{if(LY.k!==tr.k)return;LY.d=d||null;LY.got=true;LY.i=-2;if(tabOn==='Ly')renderLy();lyrTick()}).catch(()=>{if(LY.k===tr.k){LY.got=true;if(tabOn==='Ly')renderLy()}});
+ lyricsOf(tr).then(d=>{if(LY.k!==tr.k)return;LY.d=d||null;LY.got=true;LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender();lyrTick()}).catch(()=>{if(LY.k===tr.k){LY.got=true;if(tabOn==='Ly')renderLy();lyvRender()}});
 }
 function lyrTick(){
- const st=curSt(),tr=st&&st.now;if(!tr||DB.lyr===false){$('lyr').hidden=true;return}
- if(LY.k!==tr.k){lyrLoad(tr);return}
- if(!LY.d){$('lyr').hidden=true;return}
+ const st=curSt(),tr=st&&st.now;if(!tr||DB.lyr===false){$('lyr').hidden=true;$('ly1').hidden=true;return}
+ if(LY.k!==tr.k){lyrLoad(tr);lyvRender();return}
+ if(!LY.d){$('lyr').hidden=true;$('ly1').hidden=true;return}
  let i=-1,L;
  if(lyrTimed()){L=lrcParse(LY.d.s);const t=(au.currentTime||0)+.3;for(let j=0;j<L.length;j++){if(L[j][0]<=t)i=j;else break}}
  if(i===LY.i&&!$('lyr').hidden)return;LY.i=i;$('lyr').hidden=false;
  if(L){const now=i>=0?L[i][1]:'',nx=L.slice(i+1).find(x=>x[1]);$('lyrNow').textContent=now||(i<0?'♪':'♪');$('lyrNext').textContent=nx?nx[1]:''}
  else{const P=lyrLines().filter(x=>x.trim());$('lyrNow').textContent=P[0]||'';$('lyrNext').textContent='Tap for all the words'}
- fitLyr();
+ fitLyr();ly1Set(L?(i>=0?L[i][1]:'')||'♪':$('lyrNow').textContent);lyvSync(i);
  $('lyr').setAttribute('aria-label','Lyrics: '+($('lyrNow').textContent==='♪'?'music':$('lyrNow').textContent)+'. Show all the words');
  if(tabOn==='Ly'){if(!$('pLy').querySelector('.lyrics'))renderLy();const bx=$('pLy').querySelector('.lyrics');if(bx&&L){const ps=bx.querySelectorAll('p');ps.forEach((p,j)=>p.classList.toggle('on',j===i));if(ps[i])bx.scrollTo({top:ps[i].offsetTop-bx.offsetTop-bx.clientHeight/2+ps[i].offsetHeight/2,behavior:calm()?'auto':'smooth'})}}
 }
@@ -1840,22 +1881,53 @@ function lyrSheet(){
  return `<section><div class="lyrics">${L.map((x,j)=>`<p${timed&&j===LY.i?' class="on"':''}>${esc(x)||'&nbsp;'}</p>`).join('')}</div>
  <p class="fine" style="margin-top:14px">${timed?'The words follow the song.':au.yt?'These lyrics have no timing, so they don’t move with the song.':'A preview starts partway into the song, so the words don’t move with it.'} Lyrics from LRCLIB.</p></section>`;
 }
+/* 4.3: lyrics in the cover's place (tap the cover or the lyrics icon; tap the words to get the cover back), and the
+   optional single line under the song. Neither changes the size of anything on the player. */
+function lyOn(on){const v=$('v-playing');on=!!on;v.classList.toggle('lyon',on);$('lyv').hidden=!on;$('lyBtn').setAttribute('aria-pressed',on);if(on){fitArt();lyvRender()}}
+function lyvRender(){
+ const v=$('lyv'),st=curSt(),tr=st&&st.now;if(v.hidden||!tr)return;
+ if(DB.lyr===false){v.innerHTML='<p class="fine">Lyrics are turned off. You can turn them on in Settings.</p>';return}
+ if(LY.k!==tr.k){lyrLoad(tr)}
+ if(!LY.d){v.innerHTML=`<p class="fine">${LY.k===tr.k&&LY.got?'No lyrics were found for this song.':'Looking for the words…'}</p>`;return}
+ const timed=lyrTimed();
+ v.innerHTML=lyrLines().map(x=>`<p>${esc(x)||'&nbsp;'}</p>`).join('')+`<p class="fine">${timed?'':au.yt?'These lyrics have no timing, so they don’t move with the song. ':'A preview starts partway into the song, so the words don’t move with it. '}Lyrics from LRCLIB.</p>`;
+ LY.vi=-9;lyvSync(timed?LY.i:-1);
+}
+function lyvSync(i){
+ const v=$('lyv');if(v.hidden||!lyrTimed()||i===LY.vi)return;LY.vi=i;const ps=v.querySelectorAll('p:not(.fine)');ps.forEach((p,j)=>p.classList.toggle('on',j===i));
+ const p=ps[i];if(p)v.scrollTo({top:p.offsetTop-v.clientHeight*.35,behavior:calm()?'auto':'smooth'});
+}
+function ly1Set(t){
+ const e=$('ly1');if(!DB.ly1||!LY.d){e.hidden=true;return}e.hidden=false;
+ e.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span></span>';
+ const sp=e.lastChild;sp.textContent=t;let f=16;sp.style.cssText='white-space:nowrap';while(sp.scrollWidth>sp.clientWidth+1&&f>13)sp.style.fontSize=--f+'px';
+ if(sp.scrollWidth>sp.clientWidth+1)sp.style.whiteSpace='normal';
+}
+$('lyBtn').onclick=()=>lyOn(!$('v-playing').classList.contains('lyon'));
+$('lyv').onclick=()=>{if(!String(getSelection()||''))lyOn(false)};
+$('npUp').onclick=()=>tabGo('Up',true);
+$('npCar').onclick=()=>$('carBtn').click();
+$('npOut').onclick=()=>$('outBtn').click();
+let lastV='';$('npClose').onclick=()=>{location.hash=lastV||'start'};
+
 $('lyr').onclick=()=>{const st=curSt();if(!st||!st.now||!LY.d)return;tabGo('Ly',true);setTimeout(lyrTick,80)};
 
 
 /* ---------- 3.9: mode buttons on the player; Up next, Lyrics and About as tabs; the small player; car mode ---------- */
 const PMODES=[['fam','Familiar',20],['bal','Balanced',50],['dis','Discovery',80]];
+function modesHtml(st){const a=advOf(st),on=a<.4?'fam':a<.6?'bal':'dis';
+ return PMODES.map(([k,l])=>`<button data-pm="${k}" aria-pressed="${on===k}">${l}</button>`).join('')+`<button data-pm="deep" aria-pressed="${!!st.deep}">Deep cuts</button>`}
 function renderModes(){
  const st=curSt(),m=$('modes');if(!st||st.kind==='playlist'){m.innerHTML='';return}
- const a=advOf(st),on=a<.4?'fam':a<.6?'bal':'dis';
- m.innerHTML=PMODES.map(([k,l])=>`<button data-pm="${k}" aria-pressed="${on===k}">${l}</button>`).join('')+`<button data-pm="deep" aria-pressed="${!!st.deep}">Deep cuts</button>`;
+ m.innerHTML=modesHtml(st);
 }
-$('modes').onclick=e=>{
+$('sheetBody').addEventListener('click',e=>{if(e.target.closest('#swModes [data-pm]'))pmClick(e)});
+const pmClick=$('modes').onclick=e=>{
  const b=e.target.closest('[data-pm]'),st=curSt();if(!b||!st||st.kind==='playlist')return;const k=b.dataset.pm;
  if(typeof st.adv!=='number')st.adv=Math.round(advOf(st)*100);
  if(k==='deep'){st.deep=!st.deep;st.mode=modeOf(st);requeue(st);renderPlaying();toast(st.deep?'Deep cuts on: lesser-played songs from these artists.':'Deep cuts off.')}
  else{const p=PMODES.find(x=>x[0]===k);if(b.getAttribute('aria-pressed')==='true')return;st.adv=p[2];st.mode=modeOf(st);requeue(st);renderPlaying();simExpand(st);toast(`${advName(st)}: ${advSub(st)} Up next has changed.`)}
- save();const f=$('modes').querySelector(`[data-pm="${k}"]`);if(f)f.focus({preventScroll:true});
+ save();if(sheetKind==='switch')resheet(switchSheet());const f=(sheetKind==='switch'?$('swModes'):$('modes')).querySelector(`[data-pm="${k}"]`);if(f)f.focus({preventScroll:true});
 };
 let tabOn='Up',TABK='';
 function tabGo(k,show){
@@ -2081,6 +2153,7 @@ function stationSheet(){
 function optionsSheet(){
  const st=curSt(),tr=st.now;
  return `<div>
+ <button class="opt" data-o="openam"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span><b>Open in ${esc(appName())}</b><small>${esc($('openHint').textContent)}</small></span></button>
  <button class="opt" data-o="addpl">${svgPlusBig}<span><b>Add to a playlist</b><small>Keep ${esc(tr.t)} in a playlist of your own</small></span></button>
  <button class="opt" data-o="sleepsheet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span><b>Sleep timer</b><small>${SLEEP.end?'Stops after this song':SLEEP.at?'Stops in '+sleepLeft():'Stop the music after 15 minutes, an hour, or this song'}</small></span></button>
  <button class="opt" data-o="tired"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg><span><b>I’m tired of this song</b><small>Hide ${esc(tr.t)} for a month. It isn’t a thumbs down.</small></span></button>
@@ -2089,6 +2162,7 @@ function optionsSheet(){
  <button class="opt" data-o="seedthis"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span><b>Start a station from this song</b><small>A new station built around ${esc(tr.t)}</small></span></button>
  ${st.kind!=='playlist'||st.id!=='disc'?`<button class="opt" data-o="rabbit">${MOODI('<path d="M12 12a1 1 0 1 1 1-1 3 3 0 0 1-3 3 5 5 0 0 1-5-5 7 7 0 0 1 7-7 9 9 0 0 1 9 9"/>').replace('<svg ','<svg width="22" height="22" ')}<span><b>Start a rabbit hole from this song</b><small>A station that wanders, one artist at a time</small></span></button>`:''}
  <button class="opt" data-o="station"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span><b>${st.kind==='playlist'?'Playlist details':'Station settings'}</b><small>${st.kind==='playlist'?'When it updates, and saving it for Apple Music':`${esc(advName(st))} mode, ${ENERGY[st.energy-1].toLowerCase()} energy, and what Cyren has learned`}</small></span></button>
+ <button class="opt" data-o="settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span><b>Settings</b><small>Lyrics, blending songs, your music app, backups and updates</small></span></button>
  </div>`;
 }
 $('opts').onclick=()=>{if(curSt()&&curSt().now)openSheet('Options',optionsSheet(),$('opts'),'options')};
@@ -2118,6 +2192,8 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='saveall'){saveAllLiked();return}
  if(act==='saveheard'){savePlaylist(st,'heard');return}
  const sn=e.target.closest('[data-n]');if(sn&&st){saveN=+sn.dataset.n;resheet(stationSheet());return}
+ if(act==='openam'){closeSheet();$('openAM').click();return}
+ if(act==='settings'){openSheet('Settings',aboutSheet(),$('opts'),'about');if(!NU)updateCheck(false);return}
  if(act==='addpl'){openAddTo(st.now,$('opts'));return}
  if(act==='hadd'){const h=DB.hist[+o.dataset.i];if(h)openAddTo(h);return}
  if(act==='hlike'){const h=DB.hist[+o.dataset.i];if(!h)return;const ak=artistKey(h.a),ar=touchArtist(h.a),w0=ar.w,hs=DB.stations.find(x=>x.id===h.sid);
@@ -2208,6 +2284,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.name==='cc'){DB.cc=e.target.value;save();return}
  if(e.target.name==='app'){DB.app=e.target.value;save();renderApp();toast('Songs will open in '+appName()+'.');return}
  if(e.target.name==='lyr'){DB.lyr=e.target.checked;save();LY.k='';lyrTick();return}
+ if(e.target.name==='ly1'){DB.ly1=e.target.checked;save();LY.i=-2;lyrTick();fitArt();return}
  if(e.target.name==='smooth'){DB.smooth=e.target.checked;save();volTick();return}
  if(e.target.name==='xfade'){DB.xfade=+e.target.value;save();return}
  if(e.target.name==='lb'){DB.lb=e.target.checked;save();return}
@@ -2691,6 +2768,7 @@ function switchSheet(){
  const late=DB.stations.filter(s=>s.kind!=='playlist'&&!pinSet.has(s.id)&&s.id!==(pins.length?'':cur)).sort((a,b)=>b.when-a.when).slice(0,4);
  const g=DB.groups.find(x=>x.id===swGrp);
  return `${st?`<button class="opt" data-o="station">${icTune}<span><b>${st.kind==='playlist'?'About this mix':'Settings for '+esc(st.name)}</b><small>${st.kind==='playlist'?'Save it as a playlist':'Tune it, mode, energy, era, save as a playlist'}</small></span></button>`:''}
+ ${st&&st.kind!=='playlist'?`<div class="modes" id="swModes" role="group" aria-label="How adventurous this station is" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0 0">${modesHtml(st)}</div><p class="fine" style="margin-top:6px">${esc(ENERGY[st.energy-1])} energy</p>`:''}
  ${pins.length?`<div class="slbl"><span>Pinned</span><button data-pinedit="1">Edit</button></div><div class="tiles">${pins.map(T).join('')}</div>`:`<p class="fine" style="margin-top:14px">Pin favorites to see them here: tap ⋯ beside any station in your library.</p>`}
  ${late.length?`<div class="slbl"><span>Lately</span></div><div class="tiles">${late.map(T).join('')}</div>`:''}
  ${DB.groups.length?`<div class="slbl"><span>Your groups</span></div><div class="chips" style="margin-top:0">${DB.groups.map(x=>`<button class="chip${x.id===swGrp?' on':''}" data-swg="${esc(x.id)}" aria-pressed="${x.id===swGrp}">${esc(x.name)} · ${x.ids.filter(libGet).length}</button>`).join('')}</div>${g?`<div class="tiles" style="margin-top:10px">${g.ids.map(libGet).filter(Boolean).map(T).join('')||'<p class="empty">Nothing in this group yet.</p>'}</div>`:''}`:''}
@@ -2745,7 +2823,8 @@ function aboutSheet(){
  ${DB.lbu?`<div class="kv"><span><small>Connected as ${esc(DB.lbu)}</small></span><button class="btn" data-o="lbout">Disconnect</button></div>`:`<label for="lbTok" class="sub" style="display:block;margin:0 0 4px">Your ListenBrainz token</label><div class="field"><input id="lbTok" type="password" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="btn" data-o="lbtok">Connect</button></div><p class="fine" style="margin-top:6px">Sign in at listenbrainz.org, open Settings, and copy your user token.</p>`}</section>
  <section><h3>How it works</h3><p class="sub">Cyren is free and has no account. ListenBrainz suggests songs that fans of your station also play. AcousticBrainz adds tempo and energy where it has measured the song. Apple’s public song search finds each song, its artwork and the link to it in Apple Music. The song itself plays in full from YouTube when Cyren finds it there, or as Apple’s 30-second preview when it doesn’t. Lyrics come from LRCLIB, a free public lyrics library.</p>
  <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Full songs from YouTube</b><small>${natHttp()?'When it’s off, or a song isn’t on YouTube, you hear Apple’s 30-second preview.':ytHttp()?'On an iPhone, full songs stop when the screen locks. Turn this off to keep music going with the screen locked, as Apple’s 30-second previews.':'Works in the Android app. Here, songs play as Apple’s 30-second previews.'}</small></span><input type="checkbox" role="switch" name="yt" id="ytSw" ${DB.yt!==false?'checked':''} ${ytHttp()?'':'disabled'} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
- <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Lyrics</b><small>Show the words under the controls when LRCLIB has them. With full songs they move along with the music.</small></span><input type="checkbox" role="switch" name="lyr" ${DB.lyr!==false?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
+ <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Lyrics</b><small>Tap the cover or the lyrics button to read along when LRCLIB has the words. With full songs they move along with the music.</small></span><input type="checkbox" role="switch" name="lyr" ${DB.lyr!==false?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
+ <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">One line of lyrics under the song</b><small>Keep the line being sung showing below the artist.</small></span><input type="checkbox" role="switch" name="ly1" ${DB.ly1?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Smooth song changes</b><small>${IOS?'Works in the Android app. An iPhone doesn’t let a web page change the volume.':'Each song fades out at the end and the next one fades in.'}</small></span><input type="checkbox" role="switch" name="smooth" ${DB.smooth!==false?'checked':''} ${IOS?'disabled':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  ${IOS?'':`<div class="kv" style="margin-bottom:14px"><span><label for="xfade"><b style="font-weight:500">Blend songs</b></label><small>The next song starts under the last one, like a DJ mix. Songs from one album play straight through.</small></span><select id="xfade" name="xfade" style="min-height:44px;font-size:16px;border-radius:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:0 8px;flex:none">${[0,3,6,12].map(n=>`<option value="${n}" ${blendLen()===n?'selected':''}>${n?n+' seconds':'Off'}</option>`).join('')}</select></div>`}
  <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Same volume for every song</b><small>${IOS?'Works in the Android app. An iPhone doesn’t let a web page change the volume.':'Turns loud songs down to match quieter ones, using AcousticBrainz’s measurements, so you don’t reach for the volume between songs. Music plays a little quieter overall.'}</small></span><input type="checkbox" role="switch" name="level" ${DB.level!==false?'checked':''} ${IOS?'disabled':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
@@ -3210,7 +3289,7 @@ function route(){
  if(/^#st=/.test(location.hash)){const x=stParse(location.hash);history.replaceState(null,'',location.pathname+location.search+'#'+(curSt()&&curSt().now?'playing':'start'));if(x)setTimeout(()=>stOffer(x),50);else setTimeout(()=>toast('That station link didn’t come through whole. Ask for it again.'),50)}
  const st=curSt();
  let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):(st&&(st.now||loadingNow)?'playing':'start');
- curView=v;
+ curView=v;if(v!=='playing')lastV=v;
  VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  $('app').classList.toggle('playing',v==='playing'&&!!(st&&(st.now||loadingNow)));

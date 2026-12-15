@@ -19,10 +19,20 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## On claude/next, not built yet
-- The player resized when lyric lines changed (David's recording on 4.1, 15 Dec: the card grew from "♪" to a two-line
-  lyric and the cover shrank). `#lyrNow`/`#lyrNext` now have fixed two-line heights (49px / 41px) and `fitLyr` shrinks
-  a longer line (to 13px). Test "4.3: the lyrics card keeps one height...". Full suite 713 passed, 0 failed.
+## On claude/next, not built yet — Player A (David picked it, 15 Dec; page https://claude.ai/artifact/GXRSaqFTMx7UQmiQa2Esar)
+- Phone (max-width 679): cover edge to edge from the top (`fitArt0` phone branch sets its height to what the song,
+  buttons and icon row leave; spare room on tall screens goes into `--xg` gaps), `#npClose` chevron (goes to `lastV`),
+  one-line `#stBtn` over the cover, bottom tabs hidden on the player (`body:has(.app.playing) nav`). Up next / Lyrics /
+  About tabs wait below the screen; the `#npUp` icon scrolls to them.
+- All sizes: header hidden on the player; `.npbar` icon row (`#lyBtn` lyrics, `#npCar`, `#npOut` speaker in the app,
+  `#npUp`); modes moved to the Switch station sheet (`#swModes`, `modesHtml`, `pmClick`); `#nu` hidden, why-line says
+  "New to you · reason"; `#openAM` hidden, "Open in <app>" and "Settings" are in the ⋯ menu (`data-o=openam|settings`).
+- Lyrics: tap the cover or `#lyBtn` → `#lyv` covers exactly the cover's box (`lyOn`, `lyvRender`, `lyvSync`); tap the
+  words to go back. Setting "One line of lyrics under the song" (`DB.ly1`, `#ly1`, fixed 36px). The old `#lyr` card is
+  hidden for good (its code still feeds `#ly1`'s fallback text).
+- Tests: `gear(page)` opens Settings from ⋯ when the gear is hidden; lyrics test rewritten; 3.9 layout test updated.
+  Full suite 717 passed, 0 failed (dark and light).
+- Superseded and dropped: the 4.3 lyrics-box test (the box is gone).
 
 ## In 4.2 (built 15 Dec, build 140, 7:56 AM Pacific)
 - No text is cut off with "..." (David, 15 Dec, screenshot of "Your weekly di..."). Lists, tiles, lyrics, car mode:
@@ -177,7 +187,7 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-- Waiting on David's pick: player cleanup (A full-bleed cover / B big square cover) and lyrics (1 tap cover = full
+- Picked (A + lyrics 1 + 2 as a setting), built on claude/next, not yet a build: player cleanup (A full-bleed cover / B big square cover) and lyrics (1 tap cover = full
   words / 2 one line / 3 words on cover / 4 scroll-down card). Page: https://claude.ai/artifact/GXRSaqFTMx7UQmiQa2Esar
   (inspired by his Apple Music shot, 15 Dec). The 4.3 lyrics-box fix on claude/next is not built; the redesign replaces that box.
 0. Whatever David reports from 4.2 (the station name at the top of the player, wrapped names in lists) and 4.1 (the small player sitting on the tabs, the speaker button in the top bar, Auto look following the phone, status bar icons in light, cover colors on real covers).
