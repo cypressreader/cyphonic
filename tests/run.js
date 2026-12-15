@@ -1521,6 +1521,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await ctx.close();
     }
   };
+  tests['4.4: the Fold inner screen uses its room; names never break letter by letter'] = async () => {
+    for (const [w, h] of [[884, 904], [832, 1000]]) {
+      const { ctx, page } = await open({ viewport: { width: w, height: h }, mock: { audioSeconds: 30 } });
+      await page.waitForSelector('#v-start.on');
+      for (const [q, n] of [['holocene', 'Holocene'], ['let it happen', 'Let It Happen'], ['dreams', 'Dreams']]) { await startSong(page, q, n); await waitQueue(page, 3); }
+      await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(500);
+      const p = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), b = document.querySelector('.npbar').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(); return { art: Math.round(a.width), gap: Math.round(n.top - b.bottom), top: Math.round(s.top), sy: scrollY }; });
+      ok(p.art >= 360, `${w}x${h}: the cover is big on the inner screen (${p.art}px)`);
+      ok(p.gap >= 0 && p.gap <= 120 && p.sy === 0, `${w}x${h}: the player fills the column down to the tabs without scrolling: ` + JSON.stringify(p));
+      ok(p.top >= 12, `${w}x${h}: “Playing from” keeps clear of the status bar (${p.top}px from the top)`);
+      await shot(page, 'v44-player-' + w);
+      await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#jbi:not([hidden]) .jt'); await sleep(300);
+      const jt = await S(page, () => [...document.querySelectorAll('#jbi .jt b')].map(b => { const lh = parseFloat(getComputedStyle(b).lineHeight) || 17; return [b.textContent, Math.round(b.getBoundingClientRect().height / lh), Math.round(b.getBoundingClientRect().width)]; }));
+      ok(jt.length && jt.every(([, l, bw]) => l <= 2 && bw >= 90), `${w}x${h}: Jump back in names have room (two lines at most, never one letter at a time): ` + JSON.stringify(jt));
+      await shot(page, 'v44-home-' + w);
+      await ctx.close();
+    }
+  };
   tests['4.0: the look follows the phone, or stays light or dark; soft-corner buttons and a joined bar'] = async () => {
     const look = p => S(p, () => [document.documentElement.dataset.look || 'dark', getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body).color]);
     const d = await open({ mock: { audioSeconds: 30 }, viewport: { width: 374, height: 860 }, colorScheme: 'dark' }), page = d.page; await page.waitForSelector('#v-start.on');
@@ -1949,9 +1967,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/^https:\/\/www\.youtube\.com\/watch\?v=/.test(s.src), 'the whole song plays from YouTube: ' + s.src);
     eq(s.label, 'Full song', 'and says so');
     await S(page, () => { window.__cy.au.currentTime = 120; }); await page.waitForTimeout(500);
-    const t = await S(page, () => { const c = document.getElementById('eq'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) n++; return { k: window.__cy.TINT.k, c: window.__cy.TINT.c, n, now: +c.getAttribute('aria-valuenow') }; });
+    const t = await S(page, () => { const c = document.getElementById('eq'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) n++; const p = x.getImageData(Math.round(c.width * .1), Math.round(c.height / 2), 1, 1).data; return { k: window.__cy.TINT.k, c: window.__cy.TINT.c, n, now: +c.getAttribute('aria-valuenow'), sat: Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2]) }; });
     ok(/art\.test/.test(t.k) && t.c.every(c => /^hsl\(\d+ \d+% \d+%\)$/.test(c)) && t.c[0] !== t.c[1], 'the bar takes its colors from the album art: ' + JSON.stringify(t));
     ok(t.n > 50 && t.now >= 119, 'the bar is drawn up to where the song is');
+    ok(t.sat > 40, 'the played part is drawn in those colors, not plain white: ' + t.sat);
     await shot(page, 'web-bar');
     await ctx.close();
   };

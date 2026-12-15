@@ -27,6 +27,14 @@
   are reworded (code names like `DB.pandora` stay). "Saving it for Apple Music" uses the reader's chosen app.
   Kept on purpose: "Open in <chosen app>" (the reader picks it) and the How it works credits (Apple's song search,
   YouTube, LRCLIB), which say where songs and data come from. Full suite 718 passed, 0 failed.
+- Fold inner screen / tablet (David, 15 Dec, screenshots + video): "Playing from" clears the status bar
+  (`padding-top` at >=680px); the cover may grow to 560px (was 320); room left below the widest cover is spread
+  between song, buttons and icon row (`--xg` in the wide branch of `fitArt0`, as `padding-top`); Jump back in is
+  4 columns only at >=1100px; long words break at word ends first (`overflow-wrap:break-word`, was `anywhere`,
+  which broke names letter by letter). Test '4.4: the Fold inner screen uses its room...'.
+- Progress bar takes the cover's two colors again (gradient from `TINT.c` in `eqDraw`; darkened to 40% lightness
+  in light mode). It had been plain white; the old test only checked `TINT.c`, now it checks the drawn pixel.
+  Dark suite 726 passed, 0 failed.
 
 ## In 4.3 (built 15 Dec, build 141, 9:00 AM Pacific) — Player A (David picked it, 15 Dec; page https://claude.ai/artifact/GXRSaqFTMx7UQmiQa2Esar)
 - Phone (max-width 679): cover edge to edge from the top (`fitArt0` phone branch sets its height to what the song,
