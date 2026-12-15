@@ -21,7 +21,15 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## Built as 4.5
+## On claude/next, not built yet
+- Sheets cleanup (David, 15 Dec: "Every menu / setting / anything that gives information should look clean, modern
+  and organized"): each `.sheet section` is a soft card (`--card`; `--panel` redefined inside so buttons/chips/inputs
+  fill), headings 16px/600, subs 14px; Options rows show only icon + name (`#sheet[data-k=options] .opt small` hidden,
+  text kept for screen readers); most explanations cut to one line (Settings, station, taste, history, liked, blend,
+  pinned, stats); history and liked rows drop the station name. Tour of every sheet: `node tests/run.js --only=tour
+  --shots` (LOOK=light too), pictures `tests/shots/tour-*.png`.
+
+## Built as 4.5 (v144, 10:26 AM Pacific)
 - How far it roams: five steps (`st.r5`, helper `rng(st)`; old `st.near` 1/2/3 reads as 1/3/5; off-genre weight
   .2/.45/.75 for steps 2/3/4; share links carry `g`). The 4.5 build first failed on a test that lost its wait
   for the first-listen mark (fixed).

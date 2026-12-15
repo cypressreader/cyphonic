@@ -68,7 +68,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await startSong(page, 'dreams', 'Dreams');
     for (let i = 0; i < 3; i++) { const t = await title(page); await page.click('#up').catch(() => {}); await page.click('#next'); await waitTitleChange(page, t, 10000).catch(() => {}); }
     await page.click('#down').catch(() => {});
-    const L = [['options', "openSheet('Options',optionsSheet(),null,'opts')"], ['switch', "openSheet('Switch station',switchSheet(),null,'switch')"], ['station', "openSheet('This station',stationSheet(),null,'station')"],
+    const L = [['options', "openSheet('Options',optionsSheet(),null,'options')"], ['switch', "openSheet('Switch station',switchSheet(),null,'switch')"], ['station', "openSheet('This station',stationSheet(),null,'station')"],
       ['tune', "openSheet('Tune this station',tuneSheet(),null,'tune')"], ['settings', "openSheet('Settings',aboutSheet(),null,'about')"], ['sleep', "openSheet('Sleep timer',sleepSheet(),null,'sleep')"],
       ['wake', "openSheet('Wake up to a station',wakeSheet(),null,'wake')"], ['stats', "openSheet('Your listening',statsSheet(),null,'stats')"], ['taste', "openSheet('Your taste',tasteSheet(),null,'taste')"],
       ['liked', "openSheet('Liked songs',likedSheet(),null,'liked')"], ['history', "openSheet('Listening history',histSheet(),null,'hist')"], ['love', "openSheet('Songs you love',pandoraSheet(),null,'pandora')"],
@@ -193,7 +193,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('[data-o="savelikes"]').isDisabled(), 'no thumbs up yet: the thumbs-up button is switched off');
     ok(/none on this station yet/.test(await text(page, '#saveLikedSub')), 'and it says why');
     eq((await page.locator('[data-o="save"]').innerText()).trim(), 'Save the next 25 songs', 'the other button says what it saves');
-    ok(/what it would play from here/.test(await text(page, '#sheetBody')), 'and explains these are songs still to come');
     await page.click('#sheetClose');
     /* thumbs up three songs, thumbs down one, skip one */
     const liked = [];
@@ -252,7 +251,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const rows = await page.locator('.likes li').allInnerTexts();
     eq(rows.length, 3, 'the list has all three');
     eq((await S(page, () => [...document.querySelectorAll('.likes li b')].map(b => b.textContent))).join(' | '), liked.slice().reverse().join(' | '), 'newest first');
-    ok(/Let It Happen radio/.test(rows[0]) && /Dreams radio/.test(rows[2]), 'each song names the station it was liked on: ' + rows[0].replace(/\n/g, ' '));
+    ok(!/radio/.test(rows[0]), 'each row is just the song and artist: ' + rows[0].replace(/\n/g, ' '));
     const sizes = await S(page, () => [...document.querySelectorAll('.likes button')].map(b => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
     ok(sizes.every(x => x >= 44), 'song and Remove buttons are big enough to tap: ' + Math.min(...sizes));
     await noOverflow(page, 'liked songs sheet'); await sleep(450); await shot(page, 'phone-liked-songs');
@@ -371,7 +370,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0, 10000);
     const artist = await text(page, '#artist'), cur = await title(page);
     await page.click('#opts'); await page.waitForSelector('[data-o=ban]');
-    ok(new RegExp('Keep ' + artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' off').test(await text(page, '[data-o=ban]')), 'the option names the artist');
+    ok(new RegExp('Keep ' + artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' off').test(await S(page, () => document.querySelector('[data-o=ban]').textContent)), 'the option names the artist');
     await page.locator('[data-o=ban]').click(); await waitTitleChange(page, cur, 10000);
     ok(/won’t play on this station/.test(await toastText(page)), 'blocking says it is for this station');
     ok(!(await page.locator('#toastBtn').isHidden()), 'with Undo, in case it was pressed by accident');
@@ -715,7 +714,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* tired of this song */
     const tired = await title(page);
     await page.click('#opts'); await page.waitForSelector('#sheet.show');
-    ok(new RegExp('Hide ' + tired.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' for a month').test(await text(page, '#sheetBody')), 'options sheet names the song');
+    ok(new RegExp('Hide ' + tired.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' for a month').test(await S(page, () => document.getElementById('sheetBody').textContent)), 'options sheet names the song');
     await page.locator('[data-o=tired]').click(); await waitTitleChange(page, tired);
     ok(/is hidden until/.test(await toastText(page)), 'tired toast gives the date');
     const until = await S(page, () => Object.values(window.__cy.DB.tired)[0] - Date.now());

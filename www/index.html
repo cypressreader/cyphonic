@@ -400,6 +400,18 @@ nav a[aria-current=page] svg{color:var(--acc)}
  #v-playing .info{margin-top:calc(2px + var(--xg,0px))}#v-playing .controls{margin-top:calc(14px + var(--xg,0px))}#v-playing .npbar{margin-top:calc(16px + var(--xg,0px))}#v-playing .side{margin-top:30px}
 }
 /* 4.4: the Fold's inner screen. The player's top bar is gone, so it keeps clear of the status bar itself */
+/* 4.6: every sheet reads like a settings page: each section a soft card with a short heading, controls filled inside it, rows split by hairlines */
+.sheet{--card:color-mix(in srgb,var(--ink) 5%,var(--sheet))}
+.sheet section{--panel:color-mix(in srgb,var(--ink) 9%,var(--card));background:var(--card);border:0!important;border-radius:16px;padding:16px;margin-top:12px}
+.sheet section:first-of-type{margin-top:8px}
+.sheet h3{font-size:16px;font-weight:600!important;margin-bottom:2px}
+.sheet .sub{font-size:14px;line-height:1.4;margin-bottom:12px}
+.sheet .fine{font-size:13px;line-height:1.4;margin-top:8px}
+.sheet section .chip{border:0;box-shadow:none;border-radius:8px;min-height:40px;font-weight:500}
+.sheet section .chip.on{font-weight:600}.sheet section .chip.seed{background:var(--panel)}
+.sheet section .likes li:last-child{border-bottom:0}
+.sheet .likes li .btn{background:none;min-width:44px!important;padding:0 4px!important}.sheet .likes li{gap:2px}
+.sheet[data-k=options] .opt small{display:none}.sheet[data-k=options] .opt{min-height:52px;align-items:center;padding:12px 2px}.sheet[data-k=options] .opt svg{margin-top:0}
 @media(min-width:680px){.playing #v-playing{padding-top:calc(var(--st) + 12px)}#v-playing .info,#v-playing .controls,#v-playing .npbar{padding-top:var(--xg,0px)}}
 </style>
 </head>
@@ -1723,7 +1735,7 @@ let opener=null,sheetKind='';
 let shTok=0;
 function openSheet(title,html,from,kind){
  opener=from||document.activeElement;sheetKind=kind||'';const my=++shTok;
- $('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;$('sheet').scrollTop=0;
+ $('sheet').dataset.k=kind||'';$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;$('sheet').scrollTop=0;
  $('sheet').hidden=false;
  requestAnimationFrame(()=>{if(my!==shTok)return;$('sheet').classList.add('show');$('scrim').classList.add('show')});
  document.body.style.overflow='hidden';
@@ -2102,7 +2114,7 @@ function statsSheet(){
  ${A.length?`<section><h3>Top artists</h3>${tops(A,v=>v[1],v=>esc(v[0]),5)}</section>`:''}
  ${Object.keys(S.t).length?`<section><h3>Top songs</h3>${tops(S.t,v=>v[2],v=>`${esc(v[0])} <small>· ${esc(v[1])}</small>`,5)}</section>`:''}
  ${Object.keys(S.s).length?`<section><h3>Top stations</h3>${tops(S.s,v=>v[1],v=>esc(v[0]),3)}</section>`:''}
- <p class="fine">Counted on this phone only, from songs you listened to for at least 20 seconds.</p>`;
+ <p class="fine">Songs played for 20 seconds or more.</p>`;
 }
 function statsCard(){const M=DB.stats[ymOf(nowMs())];$('statsBtn').innerHTML=`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="color:var(--acc);flex:none"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span><b>Your listening</b><small>${M&&M.m>=1?'This month: '+hrs(M.m)+', '+M.n+(M.n===1?' song':' songs')+(M.d&&Object.keys(M.d).length?', '+Object.keys(M.d).length+' new '+(Object.keys(M.d).length===1?'artist':'artists'):''):'Your minutes, top artists and songs, month by month'}</small></span>`}
 $('statsBtn').onclick=()=>{lsCommit();statM='';openSheet('Your listening',statsSheet(),$('statsBtn'),'stats')};
@@ -2123,7 +2135,7 @@ function stationSheet(){
  <p class="sub" style="margin-top:16px"><b>From this station’s songs:</b> choose how many, then which.</p>
  <div class="chips" role="group" aria-label="How many songs">${[10,25,50].map(n=>`<button class="chip${saveN===n?' on':''}" data-n="${n}" aria-pressed="${saveN===n}">${n} songs</button>`).join('')}</div>
  <div class="btns" style="margin-top:12px"><button class="btn" data-o="saveheard">Save songs I’ve heard here</button><button class="btn" data-o="save">Save the next ${saveN} songs</button></div>
- <p class="fine" style="margin-top:10px">“Heard” is what this station already played for you. “Next” is what it would play from here.</p>
+ 
  <p class="fine" style="margin-top:10px">Either one becomes a list you can add to ${appName()}.</p></section>`;
  if(st.kind==='playlist'&&st.id!=='fresh'){const p=DB.playlists.find(x=>'pl_'+x.id===st.id);return `<section><h3>${esc(st.name)}</h3><p class="sub">Playing your playlist${st.shuf?', shuffled':', in order'}.</p>${p?`<div class="btns"><button class="btn" data-o="plstation" data-id="${esc(p.id)}">Start a station from it</button></div>`:''}</section>`}
  if(st.kind==='playlist')return `<section><h3>Fresh finds</h3><p class="sub">A new mix every Friday, built from the artists you’ve thumbed up and artists like them.</p></section>${save}`;
@@ -2138,13 +2150,13 @@ function stationSheet(){
  const add=varietyIdeas(st).map(n=>`<button class="chip" data-var="${esc(n)}">${svgPlus}Add ${esc(n)}</button>`).join('');
  return `<section><h3>Tune this station</h3><p class="sub">Hear four songs it might play and say which fit.</p><button class="btn" data-o="tune">Tune it</button></section>
  <section><h3>Familiar or adventurous</h3><p class="sub">How often ${esc(st.name)} reaches past what you know.</p><div class="dial"><label for="adv">${esc(st.name)}: <output id="aOut">${advName(st)}</output></label><input type="range" id="adv" min="0" max="100" step="5" value="${Math.round(advOf(st)*100)}"><div class="ends"><span>Songs I know</span><span>Surprise me</span></div><p class="fine" id="aSub" style="margin-top:6px">${advSub(st)}</p></div>
- <label class="kv" style="cursor:pointer;margin-top:10px"><span><b style="font-weight:500">Deep cuts</b><small>Lesser-played songs from the artists on this station</small></span><input type="checkbox" role="switch" id="deep" ${modeOf(st)==='deep'?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label></section>
- <section><h3>Energy</h3><p class="sub">Slide the station calmer or livelier without starting over.</p><div class="dial"><label for="energy">Energy: <output id="eOut">${ENERGY[st.energy-1]}</output></label><input type="range" id="energy" min="1" max="5" step="1" value="${st.energy}"><div class="ends"><span>Mellow</span><span>Upbeat</span></div></div></section>
- <section><h3>Era</h3><p class="sub">Keep this station to songs released in one period.</p><div class="chips" role="group" aria-label="Era">${ERAS.map(([v,l])=>`<button class="chip${(st.era||'')===v?' on':''}" data-era="${v}" aria-pressed="${(st.era||'')===v}">${l}</button>`).join('')}</div><p class="fine" style="margin-top:10px">Goes by the year a song first came out where ListenBrainz knows it, and by Apple’s release date otherwise.</p></section>
+ <label class="kv" style="cursor:pointer;margin-top:10px"><span><b style="font-weight:500">Deep cuts</b><small>Lesser-played songs</small></span><input type="checkbox" role="switch" id="deep" ${modeOf(st)==='deep'?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label></section>
+ <section><h3>Energy</h3><p class="sub">Calmer or livelier.</p><div class="dial"><label for="energy">Energy: <output id="eOut">${ENERGY[st.energy-1]}</output></label><input type="range" id="energy" min="1" max="5" step="1" value="${st.energy}"><div class="ends"><span>Mellow</span><span>Upbeat</span></div></div></section>
+ <section><h3>Era</h3><p class="sub">Songs from one period.</p><div class="chips" role="group" aria-label="Era">${ERAS.map(([v,l])=>`<button class="chip${(st.era||'')===v?' on':''}" data-era="${v}" aria-pressed="${(st.era||'')===v}">${l}</button>`).join('')}</div></section>
  <section><h3>How far it roams</h3><p class="sub" id="nearSub">${NEAR[rng(st)-1][1]}.</p><div class="dial"><label for="near">Range: <output id="nOut">${NEAR[rng(st)-1][0]}</output></label><input type="range" id="near" min="1" max="5" step="1" value="${rng(st)}"><div class="ends"><span>Stay close</span><span>Wander</span></div></div></section>
- <section><h3>Add variety</h3><p class="sub">Add another artist to widen the station.</p><div class="chips">${seeds}</div><div class="chips" id="variety">${add}</div>
+ <section><h3>Add variety</h3><p class="sub">Widen the station with another artist.</p><div class="chips">${seeds}</div><div class="chips" id="variety">${add}</div>
  <label for="vIn" class="sub" style="display:block;margin:14px 0 0">Or type any artist</label><div class="field"><input id="vIn" autocomplete="off" placeholder="Artist name" enterkeyhint="done"><button class="btn" data-o="addvar">Add</button></div></section>
- ${save}<section><h3>What Cyren has learned</h3><p class="sub">From your thumbs, skips and hidden songs, matched by both fans and sound (tempo and energy). It learns only from your own listening, and it stays on this phone.</p>
+ ${save}<section><h3>What Cyren has learned</h3><p class="sub">From your thumbs, skips and hidden songs. It stays on this phone.</p>
  <div class="learn">
   <div><span>Playing more</span><span>${list(warm,'Nothing yet. Thumb up a song to warm its artist.')}</span></div>
   <div><span>Playing less</span><span>${list(cool,'Nothing yet. A thumbs down cools that artist.')}</span></div>
@@ -2338,9 +2350,8 @@ function likedSheet(){
  const L=likedAll(),names={};DB.stations.forEach(s=>names[s.id]=s.name);
  if(!L.length)return '<section><p class="sub">No thumbs-up songs yet. Give a song a thumbs up while it plays and it collects here.</p></section>';
  return `<section><p class="sub" id="likedCount">${L.length===1?'1 song':L.length+' songs'} you’ve given a thumbs up, newest first.</p>
- <div class="btns"><button class="btn solid" data-o="saveall">${DB.playlists.some(p=>p.auto)?'Open the Liked songs playlist':'Make this a playlist'}</button></div>
- <p class="fine" style="margin-top:10px">Tap a song for a station that starts with it. The arrow opens it in ${appName()}. Remove takes away its thumbs up.</p></section>
- <section><ul class="likes">${L.map(l=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(l.t)}" data-pa="${esc(l.a)}"><span><b>${esc(l.t)}</b><small>${esc(l.a)}${l.src==='pandora'?' · added by you':names[l.sid]?' · '+esc(names[l.sid]):''}</small></span></button>${openB(songLink({t:l.t,a:l.a,url:likeUrl(l)}),l.t)}<button class="btn" style="min-height:44px;padding:0 14px;font-size:14px;flex:none" data-o="unlike" data-k="${esc(l.k)}" aria-label="Remove ${esc(l.t)} from liked songs">Remove</button></li>`).join('')}</ul></section>`;
+ <div class="btns"><button class="btn solid" data-o="saveall">${DB.playlists.some(p=>p.auto)?'Open the Liked songs playlist':'Make this a playlist'}</button></div></section>
+ <section><ul class="likes">${L.map(l=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(l.t)}" data-pa="${esc(l.a)}"><span><b>${esc(l.t)}</b><small>${esc(l.a)}${l.src==='pandora'?' · added by you':''}</small></span></button>${openB(songLink({t:l.t,a:l.a,url:likeUrl(l)}),l.t)}<button class="btn" style="min-height:44px;padding:0 14px;font-size:14px;flex:none" data-o="unlike" data-k="${esc(l.k)}" aria-label="Remove ${esc(l.t)} from liked songs">Remove</button></li>`).join('')}</ul></section>`;
 }
 function saveAllLiked(){
  if(!likedAll().length)return;
@@ -2402,7 +2413,7 @@ function addNew(){
 function histSheet(){
  if(!DB.hist.length)return '<section><p class="sub">Songs you play show here.</p></section>';
  const sts=[...new Map(DB.hist.filter(h=>h.sid).map(h=>[h.sid,h.sn||''])).entries()];
- return `<section><p class="sub">The last ${DB.hist.length===1?'song':DB.hist.length+' songs'} you played, newest first. Tap a song for a station that starts with it. The arrow opens it in ${appName()}, and + adds it to a playlist.</p>
+ return `<section><p class="sub">The last ${DB.hist.length===1?'song':DB.hist.length+' songs'} you played, newest first.</p>
  <div class="field" style="flex-wrap:wrap"><input id="hQ" type="search" autocomplete="off" placeholder="Search songs or artists" aria-label="Search your history" style="flex:1 1 180px">
  <select id="hSt" aria-label="Station" style="min-height:44px;font-size:16px;border-radius:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:0 8px;flex:0 1 auto;max-width:100%"><option value="">Every station</option>${sts.map(([id,n])=>`<option value="${esc(id)}">${esc(n)}</option>`).join('')}</select></div></section>
  <section><ul class="likes" id="histList">${histRows()}</ul></section>`;
@@ -2414,7 +2425,7 @@ function histRows(){
   const d=new Date(h.ts),t=new Date(),y=new Date(t-DAY),lab=d.toDateString()===t.toDateString()?'Today':d.toDateString()===y.toDateString()?'Yesterday':d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
   if(lab!==day){day=lab;out+=`<li class="fine" style="padding:12px 0 2px;border:0">${esc(lab)}</li>`}
   const on=!!DB.liked[h.k];
-  out+=`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(h.t)}" data-pa="${esc(h.a)}"><span><b>${esc(h.t)}</b><small>${esc(h.a)} · ${esc(h.sn||'')} · ${esc(d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</small></span></button><button class="btn" style="min-height:44px;min-width:44px;padding:0 10px;flex:none" data-o="hlike" data-i="${i}" aria-pressed="${on}" aria-label="Thumbs up ${esc(h.t)}">${on?'♥':'♡'}</button>${openB(songLink(trackOf(h)),h.t)}<button class="btn" style="min-height:44px;min-width:44px;padding:0 10px;flex:none" data-o="hadd" data-i="${i}" aria-label="Add ${esc(h.t)} to a playlist"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></li>`});
+  out+=`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(h.t)}" data-pa="${esc(h.a)}"><span><b>${esc(h.t)}</b><small>${esc(h.a)} · ${esc(d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</small></span></button><button class="btn" style="min-height:44px;min-width:44px;padding:0 10px;flex:none" data-o="hlike" data-i="${i}" aria-pressed="${on}" aria-label="Thumbs up ${esc(h.t)}">${on?'♥':'♡'}</button>${openB(songLink(trackOf(h)),h.t)}<button class="btn" style="min-height:44px;min-width:44px;padding:0 10px;flex:none" data-o="hadd" data-i="${i}" aria-label="Add ${esc(h.t)} to a playlist"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></li>`});
  return out||'<li class="empty">Nothing in your history matches.</li>'}
 /* ---------- add-along: move a playlist into your music app one song at a time, without losing your place ---------- */
 let alongId='';
@@ -2726,7 +2737,7 @@ function groupPickSheet(x){
 }
 function pinSheet(){
  const L=DB.pins.map(libGet).filter(Boolean);
- return `<section><p class="sub">The order here is the order on top of your library and in the switcher.</p>${L.map((x,i)=>`<div class="reord"><span>${esc(x.name)}</span><button class="more" data-o="pup" data-i="${i}" aria-label="Move ${esc(x.name)} up" ${i?'':'disabled'}>${ic('<path d="M6 15l6-6 6 6"/>')}</button><button class="more" data-o="pdown" data-i="${i}" aria-label="Move ${esc(x.name)} down" ${i<L.length-1?'':'disabled'}>${ic('<path d="M6 9l6 6 6-6"/>')}</button><button class="more" data-o="punpin" data-i="${i}" aria-label="Unpin ${esc(x.name)}">${svgX}</button></div>`).join('')||'<p class="empty">Nothing pinned.</p>'}</section>`;
+ return `<section><p class="sub">Pinned stations stay on top, in this order.</p>${L.map((x,i)=>`<div class="reord"><span>${esc(x.name)}</span><button class="more" data-o="pup" data-i="${i}" aria-label="Move ${esc(x.name)} up" ${i?'':'disabled'}>${ic('<path d="M6 15l6-6 6 6"/>')}</button><button class="more" data-o="pdown" data-i="${i}" aria-label="Move ${esc(x.name)} down" ${i<L.length-1?'':'disabled'}>${ic('<path d="M6 9l6 6 6-6"/>')}</button><button class="more" data-o="punpin" data-i="${i}" aria-label="Unpin ${esc(x.name)}">${svgX}</button></div>`).join('')||'<p class="empty">Nothing pinned.</p>'}</section>`;
 }
 let gOpen='';
 function groupSheet(g){
@@ -2825,24 +2836,24 @@ function aboutSheet(){
  const lk=lookPref();
  return `<section><h3>Appearance</h3><p class="sub" id="lookSub">Auto follows your phone’s light or dark setting.</p><div class="seg3" role="radiogroup" aria-labelledby="lookSub">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>`<button role="radio" aria-checked="${lk===k}" data-o="look" data-m="${k}">${t}</button>`).join('')}</div></section><section><h3>Cyren updates</h3><div class="kv"><span><small id="appv">${line}</small>${NU&&!NUBUSY?`<small>${v}</small>`:''}</span><button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button></div>
  ${av&&NU.notes?`<p class="fine" style="white-space:pre-line;margin-top:8px">${esc(NU.notes)}</p>`:''}</section>
- <section><h3>ListenBrainz</h3><label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Send what I listen to</b><small>Each full song you hear for 4 minutes, or half its length, goes to your ListenBrainz profile, so its suggestions learn your taste.${DB.lbu?'':' Connect your free ListenBrainz account below to start.'}</small></span><input type="checkbox" role="switch" name="lb" ${DB.lb!==false?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
- ${DB.lbu?`<div class="kv"><span><small>Connected as ${esc(DB.lbu)}</small></span><button class="btn" data-o="lbout">Disconnect</button></div>`:`<label for="lbTok" class="sub" style="display:block;margin:0 0 4px">Your ListenBrainz token</label><div class="field"><input id="lbTok" type="password" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="btn" data-o="lbtok">Connect</button></div><p class="fine" style="margin-top:6px">Sign in at listenbrainz.org, open Settings, and copy your user token.</p>`}</section>
- <section><h3>How it works</h3><p class="sub">Cyren is free and has no account. ListenBrainz suggests songs that fans of your station also play. AcousticBrainz adds tempo and energy where it has measured the song. Apple’s public song search finds each song, its artwork and the link to it in Apple Music. The song itself plays in full from YouTube when Cyren finds it there, or as Apple’s 30-second preview when it doesn’t. Lyrics come from LRCLIB, a free public lyrics library.</p>
- <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Full songs from YouTube</b><small>${natHttp()?'When it’s off, or a song isn’t on YouTube, you hear Apple’s 30-second preview.':ytHttp()?'On an iPhone, full songs stop when the screen locks. Turn this off to keep music going with the screen locked, as Apple’s 30-second previews.':'Works in the Android app. Here, songs play as Apple’s 30-second previews.'}</small></span><input type="checkbox" role="switch" name="yt" id="ytSw" ${DB.yt!==false?'checked':''} ${ytHttp()?'':'disabled'} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
- <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Lyrics</b><small>Tap the cover or the lyrics button to read along when LRCLIB has the words. With full songs they move along with the music.</small></span><input type="checkbox" role="switch" name="lyr" ${DB.lyr!==false?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
- <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">One line of lyrics under the song</b><small>Keep the line being sung showing below the artist.</small></span><input type="checkbox" role="switch" name="ly1" ${DB.ly1?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
- <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Smooth song changes</b><small>${IOS?'Works in the Android app. An iPhone doesn’t let a web page change the volume.':'Each song fades out at the end and the next one fades in.'}</small></span><input type="checkbox" role="switch" name="smooth" ${DB.smooth!==false?'checked':''} ${IOS?'disabled':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
- ${IOS?'':`<div class="kv" style="margin-bottom:14px"><span><label for="xfade"><b style="font-weight:500">Blend songs</b></label><small>The next song starts under the last one, like a DJ mix. Songs from one album play straight through.</small></span><select id="xfade" name="xfade" style="min-height:44px;font-size:16px;border-radius:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:0 8px;flex:none">${[0,3,6,12].map(n=>`<option value="${n}" ${blendLen()===n?'selected':''}>${n?n+' seconds':'Off'}</option>`).join('')}</select></div>`}
- <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Same volume for every song</b><small>${IOS?'Works in the Android app. An iPhone doesn’t let a web page change the volume.':'Turns loud songs down to match quieter ones, using AcousticBrainz’s measurements, so you don’t reach for the volume between songs. Music plays a little quieter overall.'}</small></span><input type="checkbox" role="switch" name="level" ${DB.level!==false?'checked':''} ${IOS?'disabled':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
+ <section><h3>ListenBrainz</h3><label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Send what I listen to</b><small>Shares your plays so its picks learn your taste.${DB.lbu?'':' Connect below.'}</small></span><input type="checkbox" role="switch" name="lb" ${DB.lb!==false?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
+ ${DB.lbu?`<div class="kv"><span><small>Connected as ${esc(DB.lbu)}</small></span><button class="btn" data-o="lbout">Disconnect</button></div>`:`<label for="lbTok" class="sub" style="display:block;margin:0 0 4px">Your ListenBrainz token</label><div class="field"><input id="lbTok" type="password" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="btn" data-o="lbtok">Connect</button></div><p class="fine" style="margin-top:6px">Find it at listenbrainz.org, under Settings.</p>`}</section>
+ <section><h3>How it works</h3><p class="sub">Free, with no account. ListenBrainz suggests songs, AcousticBrainz measures tempo and energy, Apple’s song search finds each song and its artwork, and songs play from YouTube or as Apple’s 30-second previews. Lyrics come from LRCLIB.</p>
+ <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Full songs from YouTube</b><small>${natHttp()?'When it’s off, or a song isn’t on YouTube, you hear Apple’s 30-second preview.':ytHttp()?'On an iPhone, full songs stop when the screen locks. Turn this off to keep music going with the screen locked, as Apple’s 30-second previews.':'Android app only. Here, songs are 30-second previews.'}</small></span><input type="checkbox" role="switch" name="yt" id="ytSw" ${DB.yt!==false?'checked':''} ${ytHttp()?'':'disabled'} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
+ <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Lyrics</b><small>Tap the cover to read along.</small></span><input type="checkbox" role="switch" name="lyr" ${DB.lyr!==false?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
+ <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">One line of lyrics under the song</b><small>Shows the line being sung.</small></span><input type="checkbox" role="switch" name="ly1" ${DB.ly1?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
+ <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Smooth song changes</b><small>${IOS?'Works in the Android app. An iPhone doesn’t let a web page change the volume.':'Fade between songs.'}</small></span><input type="checkbox" role="switch" name="smooth" ${DB.smooth!==false?'checked':''} ${IOS?'disabled':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
+ ${IOS?'':`<div class="kv" style="margin-bottom:14px"><span><label for="xfade"><b style="font-weight:500">Blend songs</b></label><small>Overlap songs like a DJ mix.</small></span><select id="xfade" name="xfade" style="min-height:44px;font-size:16px;border-radius:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:0 8px;flex:none">${[0,3,6,12].map(n=>`<option value="${n}" ${blendLen()===n?'selected':''}>${n?n+' seconds':'Off'}</option>`).join('')}</select></div>`}
+ <label class="kv" style="cursor:pointer;margin-bottom:14px"><span><b style="font-weight:500">Same volume for every song</b><small>${IOS?'Works in the Android app. An iPhone doesn’t let a web page change the volume.':'Evens out loud and quiet songs.'}</small></span><input type="checkbox" role="switch" name="level" ${DB.level!==false?'checked':''} ${IOS?'disabled':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
  <label class="sub" for="appSel" style="display:block;margin-bottom:4px">My music app</label>
  <select id="appSel" name="app" style="height:48px;border-radius:6px;border:0;background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${Object.keys(APPS).map(k=>`<option value="${k}" ${appKey()===k?'selected':''}>${APPS[k][0]}</option>`).join('')}</select>
- <p class="fine" style="margin:6px 0 14px">Where “Open in…” and the songs in a saved playlist take you.</p>
+ <p class="fine" style="margin:6px 0 14px">Where “Open in…” and saved playlists go.</p>
  <label class="sub" for="ccSel" style="display:block;margin-bottom:4px">Apple Music country</label>
  <select id="ccSel" name="cc" style="height:48px;border-radius:6px;border:0;background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${stores.map(([c,n])=>`<option value="${c}" ${cc()===c?'selected':''}>${n}</option>`).join('')}${stores.some(s=>s[0]===cc())?'':`<option value="${esc(cc())}" selected>${esc(cc())}</option>`}</select></section>
  ${N()?`<section><h3>Wake up</h3><p class="sub">${DB.wake&&DB.wake.on?`Cyren wakes you at ${hhmm(DB.wake.h,DB.wake.m)} every day.`:'Have Cyren play a station at the same time every morning.'}</p><button class="btn" data-o="wakesheet">Wake up to a station</button></section>`:''}
  <section><h3>Your taste</h3><label class="kv" style="cursor:pointer"><span><b style="font-weight:500">Skip explicit songs</b><small>Leaves out songs Apple marks as explicit.</small></span><input type="checkbox" role="switch" name="clean" id="cleanSw" ${DB.clean?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label>
- <p class="sub" style="margin-top:10px">See the artists Cyren plays more and less, and everything you’ve blocked. Change any of it.</p><button class="btn" data-o="taste">Open Your taste</button></section>
- <section><h3>Back up</h3><p class="sub">Everything lives only on this phone. A backup file holds your stations, thumbs, playlists and what Cyren has learned, so a new phone or a reinstall doesn’t lose them.</p>
+ <p class="sub" style="margin-top:10px">Artists played more, less or never.</p><button class="btn" data-o="taste">Open Your taste</button></section>
+ <section><h3>Back up</h3><p class="sub">Everything lives on this phone. A backup file carries it to a new one.</p>
  <div class="btns"><button class="btn" data-o="backup">Save a backup file</button><button class="btn" data-o="restore">Restore from a file</button></div><input type="file" id="restoreIn" accept="application/json,.json,text/plain" hidden></section>
  <section><h3>Start over</h3><p class="sub">Clears your stations, thumbs, history and everything Cyren has learned on this phone.</p><button class="btn" data-o="forget">Clear everything</button></section>`;
 }
@@ -2857,9 +2868,9 @@ function tasteSheet(){
  DB.stations.forEach(s=>{for(const k in s.ban||{})bans.push({k,n:s.ban[k],sid:s.id,sn:s.name});for(const k in s.no||{})nos.push({k,sid:s.id,sn:s.name,t:s.no[k].t,a:s.no[k].a})});
  const btn=(o,x,l,al)=>`<button class="btn" style="min-height:44px;padding:0 14px;font-size:14px;flex:none" data-o="${o}" data-k="${esc(x.k)}" data-sid="${esc(x.sid)}" aria-label="${esc(al)}">${l}</button>`;
  const row=(x,main,sub,btns)=>`<li><span style="flex:1;min-width:0;padding:8px 0"><b style="font-weight:500;display:block">${esc(main)}</b><small>${esc(sub)}</small></span>${btns}</li>`;
- return `<section><h3>Playing more</h3><p class="sub">Artists your thumbs up warmed. Tap the cross to forget one.</p><div class="chips" id="tWarm">${warm.map(chip).join('')||'<p class="fine">Nothing yet. Thumb up a song to warm its artist.</p>'}</div></section>
- <section><h3>Playing less</h3><p class="sub">Artists cooled by a thumbs down or by skips. They still play, only less.</p><div class="chips" id="tCool">${cool.map(chip).join('')||'<p class="fine">Nothing yet.</p>'}</div></section>
- <section><h3>Blocked artists</h3><p class="sub">These never play where they are blocked.</p><ul class="likes" id="tBans">${bans.map(x=>row(x,x.n,x.sid?'Only on '+x.sn:'On every station',(x.sid?btn('banall',x,'Everywhere','Block '+x.n+' on every station'):'')+btn('unban',x,'Unblock','Unblock '+x.n))).join('')||'<li class="empty">No artists blocked. “Never play this artist” is in a song’s options.</li>'}</ul></section>
+ return `<section><h3>Playing more</h3><p class="sub">From your thumbs up.</p><div class="chips" id="tWarm">${warm.map(chip).join('')||'<p class="fine">Nothing yet. Thumb up a song to warm its artist.</p>'}</div></section>
+ <section><h3>Playing less</h3><p class="sub">From thumbs down and skips.</p><div class="chips" id="tCool">${cool.map(chip).join('')||'<p class="fine">Nothing yet.</p>'}</div></section>
+ <section><h3>Blocked artists</h3><p class="sub">They never play.</p><ul class="likes" id="tBans">${bans.map(x=>row(x,x.n,x.sid?'Only on '+x.sn:'On every station',(x.sid?btn('banall',x,'Everywhere','Block '+x.n+' on every station'):'')+btn('unban',x,'Unblock','Unblock '+x.n))).join('')||'<li class="empty">No artists blocked. “Never play this artist” is in a song’s options.</li>'}</ul></section>
  <section><h3>Thumbs-down songs</h3><p class="sub">Songs you turned away.</p><ul class="likes" id="tNos">${nos.map(x=>row(x,x.t,x.a+' · '+(x.sid?'Not on '+x.sn:'Never plays'),btn('undis',x,'Allow','Allow '+x.t+' again'))).join('')||'<li class="empty">No songs thumbed down.</li>'}</ul></section>`;
 }
 function tasteAct(act,o){
@@ -3117,7 +3128,7 @@ function blParse(txt){
  try{const j=JSON.parse(unb64u(m[1])),a=(Array.isArray(j.a)?j.a:[]).map(x=>String(x||'').trim().slice(0,100)).filter(Boolean).slice(0,10);
   return a.length?{n:String(j.n||'').trim().slice(0,30),a}:null}catch(e){return null}}
 function blendSheet(){
- return `<section><p class="sub">Send a link with your favorite artists. When your friend opens it in Cyren, they get a station made from both of your tastes, and they can send theirs back the same way. The link holds only artist names.</p>
+ return `<section><p class="sub">Send a friend a link. Opening it makes a station from both your tastes.</p>
  <label for="blName" class="sub" style="display:block;margin:0">Your first name, so they know who it’s from (optional)</label>
  <div class="field"><input id="blName" autocomplete="given-name" maxlength="30" value="${esc(DB.blName||'')}" enterkeyhint="done"></div>
  <div class="btns" style="margin-top:12px"><button class="btn solid" data-o="blsend">${icShare}Share my blend link</button></div></section>`}
