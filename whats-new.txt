@@ -1,3 +1,8 @@
+4.6
+- Menus and settings are cleaner: each section sits in its own soft card, with a short heading and at most a line of explanation.
+- The ⋯ menu shows just the name of each option.
+- Your taste shows artists as neat tags. Listening history and Liked songs show just the song and artist.
+
 4.5
 - The line under the artist is shorter: "For fans of Tame Impala", "Since you liked…", "A fan favorite", "Deep cut", "Variety you added". It no longer says "New to you".
 - "How far it roams" has five steps instead of three: Stay close, Mostly close, Balanced, Roam and Wander. Your stations keep the setting they had.
