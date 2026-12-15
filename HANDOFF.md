@@ -1,8 +1,9 @@
 # Handoff
 
 ## Active state (15 Dec 2026, 12:15 AM Pacific)
-- **On `claude/next`, not built:** version 3.9 (see "In 3.9"). `main` is still 3.8.
-- **Live:** version 3.8, build 136 — https://github.com/cypressreader/cyphonic/releases/download/v136/cyphonic.apk
+- **Live:** version 3.9, build 137 — https://github.com/cypressreader/cyphonic/releases/download/v137/cyphonic.apk
+  (15 Dec, 12:28 AM Pacific). `main` = `claude/next`. Full suite: 666 passed, 0 failed.
+- Before it: version 3.8, build 136 — https://github.com/cypressreader/cyphonic/releases/download/v136/cyphonic.apk
   (14 Dec, 7:17 PM Pacific). `main` = `claude/next`. Full test suite: 621 passed, 0 failed. Before it: 3.7 (135), 3.6 (134).
 - **3.5 added:** all 29 expert-review items (list under "In 3.5" below). First 3.5 build (132) failed the energy dial
   test; fixed (`itGot`) and rebuilt as 133.
@@ -12,7 +13,7 @@
   every song (off by default, uses AcousticBrainz replay gain), "Your listening" month by month, US spellings.
 - Fixed while building: a sheet closed before its opening frame could pop back open (Rename after Enter).
 
-## In 3.9 (on `claude/next`, NOT built yet: waiting for David's "Build") — the redesign from the app study
+## In 3.9 (built 15 Dec, build 137, 12:28 AM Pacific) — the redesign from the app study
 David, 15 Dec: "Add them all in a way all the experts agree, the mini player should have a thumbs down as well. If you
 swipe on the miniplayer it should skip back or forward." Study page: https://claude.ai/artifact/AZRK5txmRrMY93tsBKtHLT
 - Player: one row `#down #prev #pp #next #up` (labels are `.vh`), `#opts` is the dots beside the title, `#openAM` is the
@@ -134,8 +135,8 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - [x] w6 Search history by station and day, thumbs on each row
 
 ## Next
-1. David says "Build" → ship 3.9 (run the full suite and the local Android build check first if not already green).
-2. Then whatever he reports from 3.9 on the Fold and in the Tesla.
+1. Whatever David reports from 3.9 on the Fold and in the Tesla (album art, the step buttons, car mode, the small player swipes).
+2. If the Tesla still shows no cover: ask whether Spotify shows one there (if not, it is the phone's AVRCP setting).
 3. Not planned (said no): offline listening, Android Auto, accounts, an iPhone screen-off mode (it could only play 30-second previews; David, 14 Dec: "no point").
 
 ## Dead ends (don't retry)
