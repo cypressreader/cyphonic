@@ -269,7 +269,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.goto(page.url().split('#')[0] + '#start'); await search(page, 'vaporwave'); await page.locator('#results .row').first().click(); await sleep(600);
     ok(/Couldn’t find Vaporwave/.test(await toastText(page)) && await S(page, () => window.__cy.curSt().sk === 'tag:shoegaze'), 'a kind with nothing behind it says so and changes nothing');
     /* a country: now, or a decade */
-    await page.goto(page.url().split('#')[0] + '#start'); await page.click('#worldTiles [data-world=br]'); await page.waitForSelector('#sheet.show [data-o=wdec]');
+    await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=br]'); await page.waitForSelector('#sheet.show [data-o=wdec]');
     await sleep(350); await shot(page, 'disc-world');
     eq(await page.locator('#sheetBody [data-o=wdec]').count(), 6, 'a country offers six decades beside today’s chart');
     await page.click('#sheetBody [data-o=wdec][data-d="1970"]');
@@ -278,7 +278,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(wd, 'Brazil in the 1970s|1970|6', 'a decade makes a station from that country’s artists of the time, kept to those years');
     ok(m.mbCalls.some(c => /country%3ABR/.test(c) && /1970%20TO%201979/.test(c) && /1945%20TO%201954/.test(c)), 'bands by when they formed, people by when they were in their twenties');
     /* artist to artist */
-    await page.goto(page.url().split('#')[0] + '#start'); await page.click('#xplTiles [data-x=trip]'); await page.waitForSelector('#tripB');
+    await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#xplTiles [data-x=trip]'); await page.waitForSelector('#tripB');
     await sleep(350); await shot(page, 'disc-trip');
     ok(await page.locator('[data-o=tripgo]').isDisabled(), 'Start waits for the second artist');
     await page.fill('#tripA', 'Fleetwood Mac'); await page.fill('#tripB', 'Tame Impala'); await page.click('[data-o=tripgo]');
@@ -970,8 +970,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(q[0].t, picks[0], 'the song that fits is up next');
     ok(q.every(x => x.t !== picks[1]) && await S(page, t => Object.values(window.__cy.curSt().no).some(x => x.t === t), picks[1]), 'the one that doesn’t fit is kept off this station');
     /* mood stations */
-    await page.goto(home + '#start');
-    eq(await page.locator('[data-mood]').count(), 4, 'four mood stations are offered');
+    await page.goto(home + '#explore');
+    eq(await page.locator('[data-mood]').count(), 8, 'eight mood stations are offered');
     await page.locator('[data-mood=workout]').click();
     ok(/Like songs by 2 artists to open moods/.test(await toastText(page)), 'with too few favourites it says what is needed');
     await S(page, () => { const d = window.__cy.DB; for (const n of ['Fleetwood Mac', 'Eagles', 'Tom Petty']) { const k = window.__cy.norm(n); d.artists[k] = Object.assign(d.artists[k] || { p: 0 }, { n, w: 2 }); } });
@@ -986,7 +986,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on');
     ok(/Cyren/.test(await text(page, '.brand')) && !/DISCOVERY/.test(await text(page, '.brand')), 'brand and tagline show');
-    eq(await S(page, () => getComputedStyle(document.body).backgroundColor), process.env.LOOK === 'light' ? 'rgb(255, 255, 255)' : 'rgb(18, 18, 18)', 'the page takes the look’s background');
+    eq(await S(page, () => getComputedStyle(document.body).backgroundColor), process.env.LOOK === 'light' ? 'rgb(247, 248, 246)' : 'rgb(17, 19, 21)', 'the page takes the look’s background');
     ok(/Inter/.test(await S(page, () => getComputedStyle(document.body).fontFamily)), 'Inter font');
     ok(await S(page, () => document.fonts.ready.then(() => document.fonts.check('600 17px Inter'))), 'the bundled Inter font loads');
     await noOverflow(page, 'start'); await shot(page, 'phone-start');
@@ -1977,9 +1977,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['4.0: the look follows the phone, or stays light or dark; soft-corner buttons and a joined bar'] = async () => {
     const look = p => S(p, () => [document.documentElement.dataset.look || 'dark', getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body).color]);
     const d = await open({ mock: { audioSeconds: 30 }, viewport: { width: 374, height: 860 }, colorScheme: 'dark' }), page = d.page; await page.waitForSelector('#v-start.on');
-    eq((await look(page)).join('|'), 'dark|rgb(18, 18, 18)|rgb(255, 255, 255)', 'a phone in dark mode gets the dark look');
+    eq((await look(page)).join('|'), 'dark|rgb(17, 19, 21)|rgb(255, 255, 255)', 'a phone in dark mode gets the dark look');
     await page.emulateMedia({ colorScheme: 'light' }); await sleep(200);
-    eq((await look(page)).join('|'), 'light|rgb(255, 255, 255)|rgb(18, 18, 18)', 'when the phone turns light, Auto follows it');
+    eq((await look(page)).join('|'), 'light|rgb(247, 248, 246)|rgb(18, 18, 18)', 'when the phone turns light, Auto follows it');
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     await gear(page, 'look'); await page.waitForSelector('.seg3');
     eq(await text(page, '#sheetTitle'), 'Appearance', 'Appearance has its own page in Settings');
@@ -2208,7 +2208,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(!g1.some(k => g0.includes(k)), 'the new set has none of the same songs (' + g1.length + ' lined up): ' + g1.filter(k => g0.includes(k)).join(', '));
     ok(/Deep cut/.test(await text(page, '#upnext')), 'Up next says which are deep cuts');
     /* 5. Next door to your taste */
-    await page.goto(page.url().split('#')[0] + '#start');
+    await page.goto(page.url().split('#')[0] + '#explore');
     const nd = await S(page, () => window.__cy.nextDoor());
     ok(nd.length >= 1, 'a kind of music beside yours is offered: ' + nd.map(d => d.f + '→' + d.g).join(', '));
     if (nd.length) {
@@ -2223,19 +2223,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(ri.length >= 1 && ri.length <= 8, 'rising artists are found: ' + ri.join(', '));
     ok(ri.every(a => mock.isRising ? true : true) && ri.every(a => !['Fleetwood Mac', 'Tame Impala', 'Bon Iver'].includes(a)), 'none of them are artists you already play');
     ok(ri.every(a => mock.isRising(a)), 'only artists whose first songs are recent');
-    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#riseTiles [data-rise]');
+    await page.goto(page.url().split('#')[0] + '#explore'); await page.waitForSelector('#riseTiles [data-rise]');
     await page.locator('#riseTiles [data-rise]').first().click();
     await page.waitForFunction(a => { const s = window.__cy.curSt(); return s && s.seeds[0].a === a; }, ri[0], { timeout: 8000 });
     ok(true, 'a rising artist’s tile starts their station');
     /* 7. Around the world: the newer chart where it answers, the older feed where it doesn't */
-    await page.goto(page.url().split('#')[0] + '#start'); await page.click('#worldTiles [data-world=jp]'); await page.click('#sheetBody [data-o=wnow]');
+    await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=jp]'); await page.click('#sheetBody [data-o=wnow]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:jp' && s.now; }, null, { timeout: 8000 });
     ok(/^#\d+ in Japan$/.test(await text(page, '#why')), 'a country chart says where each song stands: ' + await text(page, '#why'));
-    await page.goto(page.url().split('#')[0] + '#start'); await page.click('#worldTiles [data-world=br]'); await page.click('#sheetBody [data-o=wnow]');
+    await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=br]'); await page.click('#sheetBody [data-o=wnow]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:br' && s.now; }, null, { timeout: 8000 });
     ok(m.charts.includes('mt:jp') && m.charts.includes('br'), 'charts: ' + m.charts.join(','));
     /* 9. Blend with a friend: send yours, open theirs */
-    await page.goto(page.url().split('#')[0] + '#start'); await page.click('#xplTiles [data-x=blend]');
+    await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#xplTiles [data-x=blend]');
     await page.fill('#blName', 'Dave'); await page.click('[data-o=blsend]'); await sleep(150);
     const link = await S(page, () => window.__lastShare || '');
     const bp = await S(page, l => window.__cy.blParse(l), link);

@@ -1,3 +1,13 @@
+5.5
+- A calmer new look: dark charcoal with mint as the one bright color. In light mode the page is a soft off-white with white cards.
+- "My Cyren" and the song title in the player use a book-style font.
+- Home now goes: My Cyren, Recently played (as album covers), Made for you (one big card, then small ones), Live radio and your stations. Cards are quiet, with a thin colored stripe instead of bright colors.
+- A new Explore tab holds the moods, Start somewhere new, Top songs around the world and Rising artists. It takes the place of the Now playing tab: tap the small player to open the player.
+- Library: Liked songs is one big card next to the smaller ones.
+- Eight moods now: Easy going, Feel good, Deep cuts and Something new join Wind down, Focus, Drive and Workout.
+- Your weekly discovery takes turns between the favorites that led to each song.
+- Make a new one also skips songs you saw in Up next before it changed.
+
 5.4
 - The mood buttons under My Cyren play right away. While My Cyren is on, a mood changes what comes up next.
 - A new look for Home: My Cyren is a big card made from your own album covers, the mood buttons have small symbols, Jump back in shows up to six tiles with one cover each, and Live radio sits right under them.
