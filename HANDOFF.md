@@ -7,6 +7,11 @@
   no specifics; Cyren has no Explore tab (4th tab = product change); keep one accent (mint or sage); keep his choices
   (no "...", 8px chips, album-colored small player, the wave); bundle the serif font (~40 KB). Suggested order:
   type + colors, then Home, then Library and Now playing. Nothing built from it yet.
+  Then David showed ChatGPT's full chat: it reversed itself (neutral charcoal #111315/#1B1E20/#282D2C, accent
+  #A5CE83, sans, familiar layouts; nav Home/Explore/Library with Now playing opened from the mini player). Side-by-side
+  mock-ups of today / first version / combined (my pick: charcoal + mint, serif only on My Cyren and the song title,
+  one big card + small ones, its Home order, light mode): https://claude.ai/artifact/NL6DD2d4aLzXBZfavY9YuE.
+  Waiting on David's pick.
 - **Live: 5.4, build 156 (https://github.com/cypressreader/cyphonic/releases/download/v156/cyphonic.apk), unseen on a phone:** David said "Do all of it and build" for the redesign
   (proposal https://claude.ai/artifact/Ru8cTZbGfkEKEZk3cP2joW). Done:
   - `tile()` = initials on one of 8 colors (`MONO`, `monoOf` hash); every no-picture cover uses it. No SVG gradients
