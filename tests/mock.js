@@ -194,11 +194,8 @@ async function install(context, o) {
       : /^work\//.test(p) ? { relations: others.slice(p.endsWith('1') ? 12 : 20, p.endsWith('1') ? 18 : 26).map(c => ({ type: 'performance', recording: { id: c.r } })) }
       : p === 'artist' ? { artists: uniq.slice(0, 9).map((c, i) => ({ id: 'a-' + i, name: c.a })) } : {};
     r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(j) }); });
-  /* 4.9: artist facts, live shows and live radio answer empty unless a test says otherwise */
+  /* 4.9: artist facts and live radio answer empty unless a test says otherwise */
   await context.route(/^https:\/\/query\.wikidata\.org\//, r => send(r, { json: { results: { bindings: [] } } }));
-  await context.route(/^https:\/\/archive\.org\//, r => send(r, { json: { response: { docs: [] } } }));
-  /* a concert's songs are served here directly (a redirect to audio.test did not play on the build machine's browser) */
-  await context.route(/^https:\/\/archive\.org\/download\//, r => r.fulfill({ status: 200, headers: { ...cors, 'accept-ranges': 'bytes' }, contentType: 'audio/wav', body: wav(opts.audioSeconds) }));
   await context.route(/radio-browser\.info\//, r => send(r, { json: [] }));
   await context.route(/^https:\/\/lrclib\.net\//, r => r.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: '{"code":404}' }));
   if (!opts.live) {

@@ -427,6 +427,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
    thin light rim; its column is wider and the words under it smaller ("album art could be bigger") */
 @media(min-width:680px) and (not (vertical-viewport-segments:2)) and (not (device-posture:folded)){
  #v-playing .np{grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr)}
+ #v-playing .side{display:flex;flex-direction:column}#v-playing .side>[role=tabpanel]{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
  #v-playing #art{border-radius:12px;box-shadow:0 30px 70px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.14)}
  :root[data-look=light] #v-playing #art{box-shadow:0 30px 70px rgb(0 0 0/.35),0 0 0 1px rgb(0 0 0/.08)}
  #v-playing .info h2{font-size:22px;line-height:1.2}#v-playing .info p{font-size:17px;margin-top:2px}#v-playing .why{font-size:14px;margin-top:6px}
@@ -509,7 +510,6 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
     <div class="block" id="xpl" hidden><h2 class="sec">Explore</h2><div class="shelf" id="xplTiles"></div></div>
     <div class="block" id="riseB" hidden><h2 class="sec">Rising artists</h2><div class="shelf round" id="riseTiles"></div></div>
     <div class="block" id="world"><h2 class="sec">Top songs around the world</h2><div class="shelf" id="worldTiles"></div></div>
-    <div class="block" id="showB"><h2 class="sec">Live shows</h2><p class="note" style="margin:0 0 10px">Whole concerts recorded by fans, free from the Internet Archive. Only some artists allow it.</p><div class="chips" id="showChips"></div></div>
     <div class="block" id="liveB"><h2 class="sec">Live radio</h2><div class="chips" id="liveChips"></div></div>
   </div>
  </section>
@@ -1191,7 +1191,6 @@ async function playTrack(st,tr,o){
  if(!st.now||st.now.k!==tr.k){st.plays=(st.plays||0)+1;lsStart(st,tr);if(st.trail&&st.plays-(st.hop||0)>HOP)rabbitStep(st)}
  st.now=tr;st.when=nowMs();DB.cur=st.id;
  /* a little into the song, find out quietly whether other artists recorded it too (the More menu offers them) */
- if(!tr.file&&navigator.onLine!==false)setTimeout(()=>{if(st.now===tr&&!PWR)showsOf(tr.a).catch(()=>{})},TEST.fast?200:5000);
  clearTimeout(verT);if(st.kind!=='playlist')verT=setTimeout(()=>{if(st.now===tr&&curSt()===st&&!PWR&&navigator.onLine!==false)versionsOf(tr).catch(()=>{})},TEST.fast?300:8000);
  st.queue=(st.queue||[]).filter(q=>q.k!==tr.k);
  if(!o.blend)au.pause();loadingNow=true;
@@ -1569,7 +1568,13 @@ function renderUpNext(){
 
 }
 /* the player fits one screen: the cover shrinks (never below 140px) until the buttons clear the tab bar */
-function fitArt(){fitArt0();const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`}
+function fitArt(){fitArt0();
+ /* 5.1, wide screens: the right side (Up next, lyrics, This song) is as tall as the screen allows and scrolls by itself, so the player stays put */
+ {const sd=document.querySelector('#v-playing .side');if(sd){const wide=$('v-playing').classList.contains('on')&&matchMedia('(min-width:680px)').matches&&!matchMedia('(vertical-viewport-segments:2),(device-posture:folded)').matches;
+  if(!wide)sd.style.height='';else{
+  /* first as tall as the screen, then less whatever still hangs below it (the tab bar's room, the page's padding) */
+  sd.style.height=Math.max(240,Math.floor(innerHeight-(sd.getBoundingClientRect().top+(scrollY||0))))+'px';
+  const over=document.scrollingElement.scrollHeight-innerHeight;if(over>0)sd.style.height=Math.max(240,sd.offsetHeight-over)+'px'}}}const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`}
 function fitArt0(){
  const a=$('art'),v=$('v-playing');if(!a||!v.classList.contains('on')||matchMedia('(vertical-viewport-segments:2),(device-posture:folded)').matches){if(a){a.style.width='';a.style.height=''}return}
  /* 4.3, phone: the cover runs edge to edge from the top and takes whatever the song, buttons and icon row leave */
@@ -2109,37 +2114,19 @@ function factsOf(tr){return cached('facts',artistKey(tr.a),90*DAY,async()=>{
  if(got.P527)out.push(['Members',got.P527.slice(0,8).join(', ')]);
  if(got.P264)out.push(['Labels',got.P264.slice(0,4).join(', ')]);
  return out.length?out:0})}
-/* ---------- live shows: concerts taped with the band's blessing, free at the Internet Archive's Live Music Archive ---------- */
-const IA='https://archive.org';
-function showsOf(a){return cached('shows',artistKey(a),7*DAY,async()=>{
- const q='collection:etree AND mediatype:etree AND creator:"'+String(a).replace(/"/g,'')+'"',ak=artistKey(a),seen=new Set();
- const j=await getJSON(IA+'/advancedsearch.php?q='+encodeURIComponent(q)+'&fl[]=identifier&fl[]=creator&fl[]=date&fl[]=venue&fl[]=coverage&sort[]=downloads+desc&rows=40&output=json',{tries:1,timeout:12000});
- return ((j&&j.response&&j.response.docs)||[]).filter(d=>d.date&&artistKey([].concat(d.creator)[0]||'')===ak&&!seen.has(d.date.slice(0,10))&&seen.add(d.date.slice(0,10)))
-  .slice(0,12).map(d=>({id:d.identifier,d:d.date.slice(0,10),v:[].concat(d.venue||'')[0]||'',w:[].concat(d.coverage||'')[0]||''}))})}
-const showDate=d=>{const x=new Date(d+'T12:00:00');return isNaN(x)?d:x.toLocaleDateString([],{year:'numeric',month:'short',day:'numeric'})};
-function showsSheet(a){a=a||((curSt()||{}).now||{}).a||'';const L=CACHE.get('shows',artistKey(a))||[];
- return `<p class="note" style="margin-top:0">Concerts recorded by fans, with ${esc(a||'the band')}’s blessing, from the Internet Archive’s Live Music Archive. Most played first.</p><div>${L.map(s=>`<button class="opt" data-o="show" data-c="${esc(s.id)}">${icList}<span><b>${esc(s.v||'A live show')}</b><small>${esc([showDate(s.d),s.w].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`}
-async function playShow(id){
- toast('Getting the show…');
- try{const j=await getJSON(IA+'/metadata/'+encodeURIComponent(id),{tries:1,timeout:15000}),m=j&&j.metadata||{},F=j&&j.files||[];
-  const fmt=['VBR MP3','MP3','64Kbps MP3'].find(f=>F.some(x=>x.format===f));if(!fmt)throw 0;
-  const a=[].concat(m.creator||'')[0]||'',d=String(m.date||'').slice(0,10),v=[].concat(m.venue||'')[0]||'',why=['Live',v,showDate(d)].filter(Boolean).join(' · '),art=IA+'/services/img/'+encodeURIComponent(id);
-  const L=F.filter(x=>x.format===fmt).sort((x,y)=>(parseInt(x.track)||0)-(parseInt(y.track)||0)||x.name.localeCompare(y.name));if(!L.length)throw 0;
-  sideTrip('show',`${a} live`,L.map(x=>{const u=IA+'/download/'+encodeURIComponent(id)+'/'+x.name.split('/').map(encodeURIComponent).join('/');
-   return mkTrack(x.title||x.name.replace(/\.mp3$/i,''),a,{k:'show|'+id+'|'+x.name,file:u,it:{prev:u,art,ms:Math.round(ytSecs(x.length)*1000)},why})}),[v,showDate(d)].filter(Boolean).join(' · '));
- }catch(e){toast('Couldn’t get that show just now.')}
-}
 /* ---------- live radio: real stations from radio-browser.info, an open list kept by listeners (no key) ---------- */
 const RB=['https://de1.api.radio-browser.info','https://nl1.api.radio-browser.info','https://at1.api.radio-browser.info'];
 const LIVEG=[['jazz','Jazz'],['classical','Classical'],['rock','Rock'],['indie','Indie'],['pop','Pop'],['electronic','Electronic'],['hip-hop','Hip-hop'],['soul','Soul'],['blues','Blues'],['country','Country'],['ambient','Ambient'],['oldies','Oldies'],['latin','Latin'],['reggae','Reggae'],['metal','Metal'],['news','News']];
-function liveList(q){return cached('live',q,DAY,async()=>{let err;
+function liveList(q){return cached('live2',q,DAY,async()=>{let err;
  for(const h of TEST.radio?[TEST.radio]:RB){try{const j=await getJSON(h+'/json/stations/search?'+q+'&order=clickcount&reverse=true&limit=400&hidebroken=true&is_https=true',{tries:1,timeout:12000}),seen=new Set(),me=cc().toUpperCase();
   /* the most listened-to first, with stations from the listener's own country ahead of the rest */
-  return (Array.isArray(j)?j:[]).filter(s=>/^https:/.test(s.url_resolved||'')&&!s.hls&&/mp3|aac/i.test(s.codec||'')&&s.name&&!seen.has(norm(s.name))&&seen.add(norm(s.name))).sort((a,b)=>(b.countrycode===me)-(a.countrycode===me)).slice(0,120)
+  return (Array.isArray(j)?j:[]).filter(s=>/^https:/.test(s.url_resolved||'')&&!s.hls&&/mp3|aac/i.test(s.codec||'')&&s.name&&!(/tag=news/.test(q)&&/music|hits|house|dance|club|edm|techno|pop|rock|jazz|chart|dj|oldies|country/i.test(s.tags||''))&&!seen.has(norm(s.name))&&seen.add(norm(s.name))).sort((a,b)=>(b.countrycode===me)-(a.countrycode===me)).slice(0,120)
    .map(s=>({u:s.url_resolved,n:s.name.trim(),c:s.country||'',g:String(s.tags||'').split(',').filter(Boolean).slice(0,3).join(', '),f:/^https:/.test(s.favicon||'')?s.favicon:'',h:/^https?:/.test(s.homepage||'')?s.homepage:'',id:s.stationuuid}))}catch(e){err=e}}
  throw err})}
 async function playLive(q,name){
- let L=[];try{L=await liveList(q)}catch(e){toast('Couldn’t reach the radio list just now.');return}
+ /* a kind of music: stations from the listener's own country; the rest of the world only fills in when there are few */
+ let L=[];try{const me=cc().toUpperCase();L=/countrycode=/.test(q)?await liveList(q):await liveList(q+'&countrycode='+me);
+  if(L.length<20){const ks=new Set(L.map(s=>s.id));L=L.concat((await liveList(q)).filter(s=>!ks.has(s.id)))}}catch(e){if(!L.length){toast('Couldn’t reach the radio list just now.');return}}
  if(!L.length){toast('No live stations found for that just now.');return}
  playMix('live',name,L.map(s=>mkTrack(s.n,s.c||'Live radio',{k:'live|'+s.id,file:s.u,live:1,home:s.h,tags:s.g,it:{prev:s.u,art:s.f,ms:0},why:s.g?'Live · '+s.g:'Live'})),'','Live radio · Next for another station');
 }
@@ -2149,7 +2136,6 @@ function renderAb(){
   $('abMore').innerHTML=(tr.home?`<p class="fine" style="margin-top:14px"><a href="${esc(tr.home)}" data-wiki="1">The station’s website</a></p>`:'')+'<p class="fine" style="margin-top:8px">Station list from radio-browser.info.</p>';return}
  const it=tr.it||{},y=yearOf(tr),k=tr.k;
  $('abTop').innerHTML=`<p class="abAlb">${esc(it.alb||tr.t)}</p><p>${esc([tr.a,y||'',it.g||''].filter(Boolean).join(' · '))}</p>${it.alb&&st.id!=='album'?'<div class="chips"><button class="chip" data-ab="album">Play the album</button><button class="chip" data-ab="versions" id="abVer" hidden>Other versions</button></div>':'<div class="chips"><button class="chip" data-ab="versions" id="abVer" hidden>Other versions</button></div>'}<h4 id="abSnd">How it sounds</h4>`;
- if(st.id!=='show')showsOf(tr.a).then(L=>{const s3=curSt();if(L.length&&s3&&s3.now&&s3.now.k===k&&$('abTop').querySelector('.chips'))$('abTop').querySelector('.chips').insertAdjacentHTML('beforeend','<button class="chip" data-ab="shows">Live shows</button>')}).catch(()=>{});
  renderSound();$('abSnd').hidden=!$('sound').innerHTML;
  const m=$('abMore');m.innerHTML=loadRowP('Looking it up…');m.style.marginTop='14px';
  Promise.all([creditsOf(tr).catch(()=>0),wikiOf(tr).catch(()=>0),factsOf(tr).catch(()=>0)]).then(([c,w,f])=>{
@@ -2163,7 +2149,7 @@ function renderAb(){
   m.innerHTML=h+(h?`<p class="fine" style="margin-top:14px">${c?'Credits from MusicBrainz. ':''}${f?'Facts from Wikidata. ':''}${w?'Text from Wikipedia (CC BY-SA).':''}</p>`:'<p class="note" style="margin-top:0">Nothing more is written about this one yet.</p>')});
 }
 $('pAb').addEventListener('click',e=>{const a=e.target.closest('a[data-wiki]');if(a){e.preventDefault();openUrl(a.href);return}
- const b=e.target.closest('[data-ab]');if(b){const v=b.dataset.ab;v==='album'?playAlbum():v==='shows'?openSheet('Live shows',showsSheet(),b,'shows'):playVersions();return}
+ const b=e.target.closest('[data-ab]');if(b){const v=b.dataset.ab;v==='album'?playAlbum():playVersions();return}
  const c=e.target.closest('[data-cr]');if(c)creditStation(c.dataset.cr,c.dataset.cn,c.dataset.ck)});
 /* the small player on Home and Library: tap it for the player, swipe it left for the next song, right for the one before */
 function renderMini(){
@@ -2364,7 +2350,7 @@ function optionsSheet(){
  ${o('ban',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>`,'Never play '+esc(tr.a),`Keep ${esc(tr.a)} off this station, or off every station`)}
  ${o('seedthis',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>`,'Start a station from this song',`A new station built around ${esc(tr.t)}`)}
  ${tr.it&&tr.it.alb&&st.id!=='album'?o('album',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`,'Play the album',esc(tr.it.alb)):''}
- ${CACHE.get('ver',tr.k)&&st.id!=='versions'?o('versions',icList,'Other versions','The same song by other artists'):''}${!tr.live&&(CACHE.get('shows',artistKey(tr.a))||[]).length?o('shows',icList,'Live shows',`Concerts by ${esc(tr.a)}, recorded by fans`):''}
+ ${CACHE.get('ver',tr.k)&&st.id!=='versions'?o('versions',icList,'Other versions','The same song by other artists'):''}
  <p class="ogrp">${pl?'This playlist':'This station'}</p>
  ${o('station',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>`,pl?'Playlist details':'Station settings','')}
  ${pl?'':o('sendst',icShare,'Send this station','')}
@@ -3274,7 +3260,7 @@ function forgotten(){
  return [...out.values()]}
 /* a side trip (an album, other versions, a producer's songs) plays in order, then goes back to the station it left */
 function sideTrip(id,name,T,sub){
- const from=curSt(),back=from?(/^(album|versions|credit|show)$/.test(from.id)?from.back:from.id):'';
+ const from=curSt(),back=from?(/^(album|versions|credit)$/.test(from.id)?from.back:from.id):'';
  playMix(id,name,T,'',sub);const st=curSt();if(back&&back!==id)st.back=back;else delete st.back;save()}
 async function playAlbum(){
  const st=curSt(),tr=st&&st.now,it=tr&&tr.it;if(!it||!it.alb)return;closeSheet();
@@ -3381,8 +3367,6 @@ function discAct(act,o){
  if(act==='album'){playAlbum();return true}
  if(act==='versions'){playVersions();return true}
  if(act==='wnow'){closeSheet();playWorld(o.dataset.c);return true}
- if(act==='show'){closeSheet();playShow(o.dataset.c);return true}
- if(act==='shows'){openSheet('Live shows',showsSheet(),o,'shows');return true}
  if(act==='wdec'){closeSheet();worldDecade(o.dataset.c,+o.dataset.d);return true}
  if(act==='tripgo'){tripStart($('tripA').value,$('tripB').value);return true}
  return false}
@@ -3606,8 +3590,6 @@ function renderExplore(){
  $('xpl').hidden=!h.length;$('xplTiles').innerHTML=h.join('');
  const R=DB.rise&&DB.rise.list||[];
  $('riseB').hidden=!R.length;$('riseTiles').innerHTML=R.map(r=>`<button class="stile" data-rise="${esc(r.a)}"><span class="cov">${r.art?`<img src="${esc(bigArt(r.art).replace('600x600','300x300'))}" alt="" loading="lazy" data-fb="${esc(r.a)}">`:tile(r.a)}</span><span><b>${esc(r.a)}</b><small>First songs in ${r.y}</small></span></button>`).join('');
- {const mine=Object.values(DB.artists).filter(a=>a.n&&(CACHE.get('shows',artistKey(a.n))||[]).length).map(a=>a.n).slice(0,8),ks=new Set(mine.map(artistKey));
-  $('showChips').innerHTML=mine.concat(SHOWS0.filter(a=>!ks.has(artistKey(a)))).map(a=>`<button class="chip" data-showa="${esc(a)}">${esc(a)}</button>`).join('')}
  if(!$('liveChips').innerHTML){const c=cc().toUpperCase(),cn=(()=>{try{return new Intl.DisplayNames(['en'],{type:'region'}).of(c)}catch(e){return c}})();
   $('liveChips').innerHTML=`<button class="chip" data-live="countrycode=${esc(c)}" data-n="Live radio from ${esc(cn)}">Near you</button>`+LIVEG.map(g=>`<button class="chip" data-live="tag=${g[0]}&tagExact=true" data-n="Live ${g[1].toLowerCase()} radio">${g[1]}</button>`).join('')}
  $('worldTiles').innerHTML=WORLD.map(w=>`<button class="stile mood world" data-world="${w[0]}" style="--m1:${w[2]};--m2:${w[3]}"><span class="cov" aria-hidden="true"><span>${esc(w[1])}</span></span><span class="vh"><b>${esc(w[1])}</b></span></button>`).join('');
@@ -3617,22 +3599,13 @@ $('xplTiles').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;cons
  if(v==='trip'){openSheet('Artist to artist',tripSheet(),b,'trip');return}
  if(v==='blend'){openSheet('Blend with a friend',blendSheet(),b,'blend');return}
  if(v.startsWith('next:'))nextDoorStation(v.slice(5))};
-$('showChips').onclick=async e=>{const b=e.target.closest('[data-showa]');if(!b)return;const a=b.dataset.showa;
- let L=[];try{L=await showsOf(a)}catch(x){}if(!L.length){toast('Couldn’t get those shows just now.');return}openSheet('Live shows',showsSheet(a),b,'shows')};
-/* artists the Live Music Archive is known to have plenty of, after the listener's own that it has */
-const SHOWS0=['Grateful Dead','Jack Johnson','Elliott Smith','My Morning Jacket','John Mayer','Death Cab for Cutie'];
-let showsWarmed=0;
-async function showsWarm(){if(showsWarmed||PWR||navigator.onLine===false)return;showsWarmed=1;
- for(const [,a] of Object.entries(DB.artists).filter(([,a])=>a.n&&(a.w>=1||a.p>=3)).sort((x,y)=>(y[1].w*3+y[1].p)-(x[1].w*3+x[1].p)).slice(0,12)){
-  if(loadingNow)await sleep(1500);try{await showsOf(a.n)}catch(e){}}
- if(curView==='start')renderExplore()}
 $('liveChips').onclick=e=>{const b=e.target.closest('[data-live]');if(b)playLive(b.dataset.live,b.dataset.n)};
 $('riseTiles').onclick=e=>{const b=e.target.closest('[data-rise]');if(b)startStation({type:'artist',a:b.dataset.rise})};
 $('worldTiles').onclick=e=>{const b=e.target.closest('[data-world]');if(b)openSheet(WORLD.find(x=>x[0]===b.dataset.world)[1],worldSheet(b.dataset.world),b,'world')};
 /* the weekly and daily lists, fetched a little after Start shows, one after another, never while a song is loading */
 let discT=0;
 function discWarm(){clearTimeout(discT);discT=setTimeout(async()=>{if(loadingNow){discWarm();return}
- try{await loadWeekly();await loadLbPl();await loadRising()}catch(e){}showsWarm()},TEST.fast?50:3000)}
+ try{await loadWeekly();await loadLbPl();await loadRising()}catch(e){}},TEST.fast?50:3000)}
 /* Tune this station: a handful of songs from its pool. Say which fit and the station starts out closer to what you meant. */
 let TUNE=null;const clip=new Audio();clip.preload='none';
 function tunePicks(st){

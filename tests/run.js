@@ -93,7 +93,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('#car').isVisible() && (await text(page, '#carSt')) !== a, 'a tap moves to the other station and stays in car mode: ' + await text(page, '#carSt'));
     await ctx.close();
   };
-  tests['live radio, a band’s live shows and facts about the artist'] = async () => {
+  tests['live radio and facts about the artist'] = async () => {
     /* songs a minute long: on a slow machine a one-second song ends before the checks look at it */
     const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
     const cors = { 'access-control-allow-origin': '*' }, J = (r, j) => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(j) });
@@ -103,12 +103,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       { stationuuid: 'u2', name: 'blue note live ', url_resolved: 'https://audio.test/r1b.mp3', codec: 'MP3', hls: 0, country: 'France', tags: 'jazz' },
       { stationuuid: 'u3', name: 'Plain Http', url_resolved: 'http://plain.example/s', codec: 'MP3', hls: 0 },
       { stationuuid: 'u4', name: 'Smooth Jazz Hour', url_resolved: 'https://audio.test/r2.aac', codec: 'AAC', hls: 0, country: 'United States', tags: 'jazz' }]) });
-    await ctx.route(/^https:\/\/archive\.org\/advancedsearch/, r => J(r, { response: { docs: [
-      { identifier: 'fm1977', creator: 'Fleetwood Mac', date: '1977-08-29T00:00:00Z', venue: 'The Forum', coverage: 'Inglewood, CA' },
-      { identifier: 'tribute', creator: 'Fleetwood Mac Tribute', date: '2010-01-01T00:00:00Z', venue: 'A Bar' }] } }));
-    await ctx.route(/^https:\/\/archive\.org\/metadata\//, r => J(r, { metadata: { creator: 'Fleetwood Mac', date: '1977-08-29', venue: 'The Forum' }, files: [
-      { name: 'fm02.mp3', format: 'VBR MP3', title: 'Dreams', track: '02', length: '04:30' }, { name: 'fm01.mp3', format: 'VBR MP3', title: 'Second Hand News', track: '01', length: '03:05' }, { name: 'fm01.flac', format: 'Flac', title: 'Second Hand News', track: '01' }] }));
-    await ctx.route(/^https:\/\/archive\.org\/services\/img\//, r => r.fulfill({ status: 302, headers: { location: 'https://art.test/show/100x100bb.jpg' } }));
     await ctx.route(/^https:\/\/query\.wikidata\.org\//, r => { const b = (p, v, l) => ({ p: { value: 'http://www.wikidata.org/prop/direct/' + p }, v: { value: v }, vLabel: { value: l || v } });
       J(r, { results: { bindings: [b('P740', 'http://www.wikidata.org/entity/Q84', 'London'), b('P571', '1967-07-01T00:00:00Z'), b('P527', 'http://e/Q1', 'Stevie Nicks'), b('P527', 'http://e/Q2', 'Mick Fleetwood'), b('P264', 'http://e/Q3', 'Warner Records')] } }) });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 3);
@@ -116,19 +110,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const f = await text(page, '#pAb .facts');
     ok(/From\s*London/.test(f) && /Years\s*1967–now/.test(f) && /Stevie Nicks, Mick Fleetwood/.test(f) && /Warner Records/.test(f), 'This song lists facts about the artist: ' + f.replace(/\s+/g, ' '));
     ok(/Facts from Wikidata/.test(await text(page, '#pAb')), 'and says where they came from');
-    await page.waitForSelector('#pAb [data-ab=shows]', { timeout: 8000 }); await page.click('#pAb [data-ab=shows]');
-    await page.waitForSelector('#sheet.show [data-o=show]');
-    ok(await page.locator('#sheet [data-o=show]').count() === 1 && /The Forum/.test(await text(page, '#sheetBody')) && /Inglewood/.test(await text(page, '#sheetBody')), 'Live shows lists the band’s own concerts, not a tribute band’s');
-    await page.click('#sheet [data-o=show]');
-    await page.waitForFunction(() => document.getElementById('title').textContent === 'Second Hand News', null, { timeout: 8000 });
-    ok(/Live recording/.test(await text(page, '#plabel')) && /The Forum/.test(await text(page, '#why')), 'the show plays from its first song, as a live recording: ' + await text(page, '#why'));
-    { const qq = await S(page, () => window.__cy.curSt().id + ':' + window.__cy.curSt().queue.map(q => q.t).join() + ':' + document.getElementById('title').textContent); ok(qq === 'show:Dreams:Second Hand News', 'its other songs follow in order, the FLAC copy left out: ' + qq); }
-    await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=shows]');
-    ok(true, 'the ⋯ menu offers Live shows while a show plays an artist who has them');
-    await page.click('#sheetBody [data-o=shows]'); await page.waitForSelector('#sheet.show [data-o=show]');
-    ok(/The Forum/.test(await text(page, '#sheetBody')), 'and lists them'); await S(page, () => window.closeSheet ? window.closeSheet() : null); await page.keyboard.press('Escape');
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#liveChips [data-live]');
-    ok(/Grateful Dead/.test(await text(page, '#showChips')) && /Fleetwood Mac/.test(await text(page, '#showChips')), 'Explore has Live shows: your artists who have them, then known ones: ' + await text(page, '#showChips'));
     ok(await page.locator('#liveChips [data-live]').count() >= 10 && /Near you/.test(await text(page, '#liveChips')), 'Explore offers live radio: near you and by kind of music');
     await page.click('#liveChips [data-n="Live jazz radio"]');
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Blue Note Live', null, { timeout: 8000 });
@@ -141,6 +123,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.LS.tr) === null, 'a radio station is not counted as a song you heard');
     await ctx.close();
   };
+  tests['5.1: on the Fold the right side scrolls by itself; the player stays put'] = async () => {
+    const { ctx, page } = await open({ viewport: { width: 884, height: 904 }, mock: { audioSeconds: 60 } });
+    const many = Array.from({ length: 80 }, (_, i) => ({ stationuuid: 'f' + i, name: 'Station ' + i, url_resolved: 'https://audio.test/f' + i + '.mp3', codec: 'MP3', hls: 0, country: 'The United States Of America', countrycode: 'US', tags: 'jazz' }));
+    await ctx.route(/radio-browser\.info\//, r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(many) }));
+    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#liveChips [data-live]');
+    await page.click('#liveChips [data-n="Live jazz radio"]');
+    await page.waitForFunction(() => document.getElementById('title').textContent === 'Station 0', null, { timeout: 8000 }); await sleep(400);
+    const m = await S(page, () => { const p = document.getElementById('pUp'), d = document.scrollingElement; return { page: d.scrollHeight - innerHeight, ph: p.clientHeight, ps: p.scrollHeight }; });
+    m.side = await S(page, () => { const [l, r] = [...document.querySelector('#v-playing .np').children].map(e => e.getBoundingClientRect().bottom); return Math.round(r - l); });
+    ok(m.side <= 1 && m.page < 40 && m.ps > m.ph + 200, 'the long list scrolls inside the right side and never makes the page longer than the player: ' + JSON.stringify(m));
+    const a0 = await S(page, () => document.getElementById('art').getBoundingClientRect().top);
+    await page.mouse.move(700, 600); await page.mouse.wheel(0, 900); await sleep(400);
+    const a1 = await S(page, () => [document.getElementById('art').getBoundingClientRect().top, document.getElementById('pUp').scrollTop, document.getElementById('tabUp').getBoundingClientRect().top > 0]);
+    ok(a1[0] === a0 && a1[1] > 0 && a1[2], 'scrolling the list leaves the cover where it was and keeps the tabs in view: ' + JSON.stringify([a0].concat(a1)));
+    await ctx.close();
+  };
   tests['live radio names the song on air, and a like saves that song'] = async () => {
     const nat = () => { const calls = []; let n = 0; const P = (nm, f) => (a) => { calls.push([nm, a]); return Promise.resolve(f ? f(a) : {}); };
       window.__native = { calls };
@@ -149,14 +147,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page } = await open({ native: nat, mock: { audioSeconds: 60 } });
     const cors = { 'access-control-allow-origin': '*' };
     const many = Array.from({ length: 150 }, (_, i) => ({ stationuuid: 'n' + i, name: 'News ' + i, url_resolved: 'https://audio.test/n' + i + '.mp3', codec: 'MP3', hls: 0, country: i % 3 ? 'Germany' : 'The United States Of America', countrycode: i % 3 ? 'DE' : 'US', tags: 'news' }));
-    await ctx.route(/radio-browser\.info\//, r => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(many) }));
+    many.splice(1, 0, { stationuuid: 'club', name: 'Club Charts', url_resolved: 'https://audio.test/c.mp3', codec: 'MP3', hls: 0, country: 'The United States Of America', countrycode: 'US', tags: 'news,house,edm,club' });
+    const asked = [];
+    await ctx.route(/radio-browser\.info\//, r => { const u = r.request().url(); asked.push(u); r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(/countrycode=US/.test(u) ? many.filter(x => x.countrycode === 'US') : many) }); });
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#liveChips [data-live]');
     await page.click('#liveChips [data-n="Live news radio"]');
     await page.waitForFunction(() => window.__cy.curSt() && window.__cy.curSt().id === 'live' && window.__cy.curSt().now, null, { timeout: 8000 });
     const L = await S(page, () => { const s = window.__cy.curSt(); return [s.now].concat(s.queue).map(q => q.a); });
-    ok(L.length >= 100, 'a kind of music offers many stations, not a handful: ' + L.length);
+    ok(L.length >= 50, 'a kind of radio offers many stations, not a handful: ' + L.length);
     ok(L.slice(0, 50).every(a => /United States/.test(a)), 'the listener’s own country comes first');
-    ok(await page.locator('#upnext li').count() >= 100, 'Up next lists them all, to pick from');
+    ok(asked.some(u => /tag=news/.test(u) && /countrycode=US/.test(u)), 'a kind of radio is asked for in the listener’s country first');
+    ok(!L.includes('Germany') && !(await S(page, () => { const s = window.__cy.curSt(); return [s.now].concat(s.queue).map(q => q.t); })).includes('Club Charts'), 'News is the listener’s own country, and a music station tagged news is left out');
+    ok(await page.locator('#upnext li').count() >= 49, 'Up next lists them all, to pick from');
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Lose It Again', null, { timeout: 8000 });
     ok(await text(page, '#artist') === 'Hatchie' && /Live on News 0/.test(await text(page, '#why')), 'the song on air shows, with the station under it: ' + await text(page, '#why'));
     ok(await S(page, () => window.__native.calls.some(c => c[0] === 'icy' && /audio\.test\/n0\.mp3/.test(c[1].url))), 'the app asks the stream itself what is playing');
