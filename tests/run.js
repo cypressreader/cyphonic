@@ -124,20 +124,31 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['5.1: on the Fold the right side scrolls by itself; the player stays put'] = async () => {
-    const { ctx, page } = await open({ viewport: { width: 884, height: 904 }, mock: { audioSeconds: 60 } });
-    const many = Array.from({ length: 80 }, (_, i) => ({ stationuuid: 'f' + i, name: 'Station ' + i, url_resolved: 'https://audio.test/f' + i + '.mp3', codec: 'MP3', hls: 0, country: 'The United States Of America', countrycode: 'US', tags: 'jazz' }));
-    await ctx.route(/radio-browser\.info\//, r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(many) }));
-    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#liveChips [data-live]');
-    await page.click('#liveChips [data-n="Live jazz radio"]');
-    await page.waitForFunction(() => document.getElementById('title').textContent === 'Station 0', null, { timeout: 8000 }); await sleep(400);
-    const m = await S(page, () => { const p = document.getElementById('pUp'), d = document.scrollingElement; return { page: d.scrollHeight - innerHeight, ph: p.clientHeight, ps: p.scrollHeight }; });
-    m.side = await S(page, () => { const [l, r] = [...document.querySelector('#v-playing .np').children].map(e => e.getBoundingClientRect().bottom); return Math.round(r - l); });
-    ok(m.side <= 1 && m.page < 40 && m.ps > m.ph + 200, 'the long list scrolls inside the right side and never makes the page longer than the player: ' + JSON.stringify(m));
-    const a0 = await S(page, () => document.getElementById('art').getBoundingClientRect().top);
-    await page.mouse.move(700, 600); await page.mouse.wheel(0, 900); await sleep(400);
-    const a1 = await S(page, () => [document.getElementById('art').getBoundingClientRect().top, document.getElementById('pUp').scrollTop, document.getElementById('tabUp').getBoundingClientRect().top > 0]);
-    ok(a1[0] === a0 && a1[1] > 0 && a1[2], 'scrolling the list leaves the cover where it was and keeps the tabs in view: ' + JSON.stringify([a0].concat(a1)));
-    await ctx.close();
+    for (const vp of [{ width: 884, height: 904 }, { width: 705, height: 784 }, { width: 1000, height: 700 }, { width: 768, height: 640 }]) {
+      const { ctx, page } = await open({ viewport: vp, mock: { audioSeconds: 60 } });
+      const many = Array.from({ length: 80 }, (_, i) => ({ stationuuid: 'f' + i, name: 'Station ' + i, url_resolved: 'https://audio.test/f' + i + '.mp3', codec: 'MP3', hls: 0, country: 'The United States Of America', countrycode: 'US', tags: 'jazz' }));
+      await ctx.route(/radio-browser\.info\//, r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(many) }));
+      await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#liveChips [data-live]');
+      await page.click('#liveChips [data-n="Live jazz radio"]');
+      await page.waitForFunction(() => document.getElementById('title').textContent === 'Station 0', null, { timeout: 8000 }); await sleep(400);
+      const m = await S(page, () => { const p = document.getElementById('pUp'), d = document.scrollingElement; return { page: d.scrollHeight - innerHeight, ph: p.clientHeight, ps: p.scrollHeight }; });
+      m.side = await S(page, () => { const [l, r] = [...document.querySelector('#v-playing .np').children].map(e => e.getBoundingClientRect().bottom); return Math.round(r - l); });
+      ok(m.side <= 1 && m.page <= 1 && m.ps > m.ph + 200, vp.width + 'x' + vp.height + ': the long list scrolls inside the right side and never makes the page longer than the player: ' + JSON.stringify(m));
+      const a0 = await S(page, () => document.getElementById('art').getBoundingClientRect().top);
+      const at = async id => { const r = await page.locator('#' + id).boundingBox(); await page.mouse.move(r.x + r.width / 2, r.y + Math.min(r.height, 300) / 2); };
+    await at('pUp'); await page.mouse.wheel(0, 900); await sleep(400);
+      const a1 = await S(page, () => [document.getElementById('art').getBoundingClientRect().top, document.getElementById('pUp').scrollTop, document.getElementById('tabUp').getBoundingClientRect().top > 0]);
+      ok(a1[0] === a0 && a1[1] > 0 && a1[2], 'scrolling the list leaves the cover where it was and keeps the tabs in view: ' + JSON.stringify([a0].concat(a1)));
+      /* 5.2 report: on This song (a long story about the artist) the whole page still scrolled, player and all */
+      await page.click('#tabAb'); await sleep(300);
+      await S(page, () => { document.getElementById('abMore').insertAdjacentHTML('beforeend', '<p>' + 'A long story about the band. '.repeat(400) + '</p>'); });
+      await sleep(300);
+      const b0 = await S(page, () => [document.getElementById('art').getBoundingClientRect().top, document.scrollingElement.scrollHeight - innerHeight, document.getElementById('pAb').scrollHeight > document.getElementById('pAb').clientHeight + 200]);
+      await at('pAb'); await page.mouse.wheel(0, 1500); await sleep(400);
+      const b1 = await S(page, () => [document.getElementById('art').getBoundingClientRect().top, document.getElementById('pAb').scrollTop, scrollY]);
+      ok(b0[1] <= 1 && b0[2] && b1[0] === b0[0] && b1[1] > 0, vp.width + 'x' + vp.height + ': This song with a long story scrolls inside the right side; the player stays put: ' + JSON.stringify([b0, b1]));
+      await ctx.close();
+    }
   };
   tests['5.1: save live radio stations, find them on Explore and in Library, pin and play them'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
@@ -425,7 +436,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const seen = new Set(); for (let i = 0; i < 12; i++) { seen.add((await ink(page)).h); await sleep(60); }
     ok(seen.size > 6, 'the bar keeps moving while the song plays (' + seen.size + ' different frames of 12)');
     /* 5.2: the wave from Samsung's media panel rises over the played part, and lies flat when paused */
-    const above = () => S(page, () => { const cv = document.getElementById('eq'), k = cv.width / cv.clientWidth, a = window.__cy.au, px = cv.clientWidth * a.currentTime / a.duration, top = Math.floor((cv.clientHeight / 2 - 2) * k), d = cv.getContext('2d').getImageData(0, 0, Math.max(1, Math.floor((px - 16) * k)), top).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
+    const above = () => S(page, () => { const cv = document.getElementById('eq'), k = cv.width / cv.clientWidth, a = window.__cy.au, px = cv.clientWidth * a.currentTime / a.duration, top = Math.floor((cv.clientHeight / 2 - 2) * k), d = cv.getContext('2d').getImageData(0, 0, Math.max(1, Math.floor((px - 24) * k)), top).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
     await page.waitForFunction(() => window.__cy.au.currentTime > 2.5, null, { timeout: 6000 }).catch(() => {});
     let up = 0; for (let i = 0; i < 6; i++) { up = Math.max(up, await above()); await sleep(80); }
     ok(up > 40, 'while a song plays, hills rise over the played part of the bar: ' + up); await shot(page, 'wave');

@@ -1445,17 +1445,20 @@ function eqPaint(cv,k,d,p,still){
  const w=cv?cv.clientWidth:0,hc=w?cv.clientHeight:0;if(!w||!hc)return 0;
  const dpr=Math.min(3,window.devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(hc*dpr);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,hc);
- const big=k===1,lw=big?6:3,r=big?8.5:4.5,xw=w*p,y=big?hc/2+3:hc-r-1,bar=(x0,ww,f)=>{c.fillStyle=f;c.beginPath();if(c.roundRect)c.roundRect(x0,y-lw/2,ww,lw,lw/2);else c.rect(x0,y-lw/2,ww,lw);c.fill()};
+ const big=k===1,lw=big?6:3,r=big?9.5:5,xw=w*p,y=big?hc/2+3:hc-r-1,bar=(x0,ww,f)=>{c.fillStyle=f;c.beginPath();if(c.roundRect)c.roundRect(x0,y-lw/2,ww,lw,lw/2);else c.rect(x0,y-lw/2,ww,lw);c.fill()};
  const lt=ROOT.dataset.look==='light',ink=lt?'#121212':'#fff';
  bar(0,w,lt?'rgba(0,0,0,.16)':'rgba(255,255,255,.2)');if(d&&xw>0){
   /* the wave from Samsung's media panel (David, 15 Dec): three hills in the cover's colors (its second color, its own, a pale shade of it) slide toward the dot, white shine where they cross; small at the start of a song, growing as it plays, swelling slowly on its own; flat when paused */
-  const dk=x=>lt?/^hsl/.test(x)?x.replace(/[\d.]+%\)$/,'40%)'):'#0a8f5c':x,[c0,c1]=(TINT.c||[ink,ink]).map(dk),pale=/^hsl/.test(c0)?c0.replace(/[\d.]+%\)$/,lt?'72%)':'86%)'):lt?'#7fd9b4':'#c8f7e6';
+  const hs=x=>{const m=/^hsl\(([\d.]+) ([\d.]+)% ([\d.]+)%\)$/.exec(x);return m?[+m[1],+m[2],+m[3]]:null},viv=(x,l)=>{const h=hs(x);return h?`hsl(${h[0]} ${h[1]<20?h[1]:Math.max(h[1],90)}% ${lt?Math.min(l,44):l}%)`:lt?'#0a8f5c':x},[t0,t1]=TINT.c||[ink,ink];
+  /* 5.2: Samsung shows the cover's colors at full strength (a dark navy cover gives a bright blue), so do we */
+  const c0=viv(t0,60),c1=viv(t1,hs(t1)&&hs(t0)&&Math.abs(((hs(t1)[0]-hs(t0)[0]+540)%360)-180)>150?42:56),pale=viv(t0,lt?70:85);
   const px=clamp(xw,r+.5,w-r-.5),T=EQ.t||0,A=(big?15:8)*EQ.a*(.2+.8*sm(px/(.55*w)))*(still?1:.62+.38*(.5+.5*Math.sin(T*.55))*(.7+.3*Math.sin(T*.23+1)));
-  if(A>.3){const yb=y-lw/2+.5,Y=WAVE.map(l=>{const a=[],lam=(w*.3+px*.7)*l.k*1.2;for(let x=0;x<=px;x+=2){const u=6.2832*x/lam-T*l.s+l.p;a.push(A*l.m*Math.pow(.5+.5*Math.sin(u),1.6)*(.62+.38*Math.sin(6.2832*x/(lam*1.9)+T*l.s*.45+l.p*2))*sm(x/(.24*px))*sm((px-x)/(.1*px+12*k)))}return a}),
+  if(A>.3){const yb=y-lw/2+.5,Y=WAVE.map(l=>{const a=[],lam=(w*.22+px*.5)*l.k*1.2;for(let x=0;x<=px;x+=2){const u=6.2832*x/lam-T*l.s+l.p;a.push(A*l.m*(.28+.72*Math.pow(.5+.5*Math.sin(u),1.3))*(.7+.3*Math.sin(6.2832*x/(lam*1.9)+T*l.s*.45+l.p*2))*sm(x/(.32*px))*sm((px-x)/(.1*px+12*k)))}return a}),
    path=a=>{c.beginPath();c.moveTo(0,yb);a.forEach((v,i)=>c.lineTo(i*2,yb-v));c.lineTo(px,yb);c.closePath()};
    c.save();[c1,c0,pale].forEach((f,i)=>{c.globalAlpha=WAVE[i].a;c.fillStyle=f;path(Y[i]);c.fill()});c.globalAlpha=lt?.5:.78;path(Y[2]);c.clip();c.fillStyle='#fff';path(Y[0]);c.fill();c.restore()}
   bar(0,Math.max(lw,xw),c0);
-  c.save();c.shadowColor=c0;c.shadowBlur=big?12:6;c.fillStyle=c0;c.beginPath();c.arc(px,y,r,0,6.2832);c.fill();c.restore();c.lineWidth=big?2.4:1.4;c.strokeStyle='#fff';c.beginPath();c.arc(px,y,r-(big?1.2:.7),0,6.2832);c.stroke()}
+  {const g=c.createRadialGradient(px,y,r*.6,px,y,r*(big?2.3:1.6));g.addColorStop(0,c0);g.addColorStop(1,'rgba(0,0,0,0)');c.save();c.globalAlpha=lt?.35:.7;c.fillStyle=g;c.beginPath();c.arc(px,y,r*(big?2.3:1.6),0,6.2832);c.fill();c.restore()}
+  c.save();c.shadowColor=c0;c.shadowBlur=big?14:7;c.fillStyle=c0;c.beginPath();c.arc(px,y,r,0,6.2832);c.fill();c.restore();c.lineWidth=big?3:1.6;c.strokeStyle='#fff';c.beginPath();c.arc(px,y,r-(big?1.5:.8),0,6.2832);c.stroke()}
  return 1;
 }
 {const cv=EQ.cv,seek=v=>{const d=au.duration&&isFinite(au.duration)?au.duration:0;if(!d)return;au.currentTime=clamp(v,0,d-.5);renderPreview();clearTimeout(EQ.kt);EQ.kt=setTimeout(()=>keepAlive(true),400)};
@@ -1605,16 +1608,18 @@ function fitArt0(){
   const x=Math.max(0,Math.min(70,Math.floor((innerHeight-rest-T-h)/3)));if(x!==xg)v.style.setProperty('--xg',x+'px');
   if(innerHeight-rest-T<170&&!v.classList.contains('tight')){v.classList.add('tight');fitArt0()}return}
  a.style.height='';
- const tb=$('tabs'),nav=document.querySelector('nav'),low=v.querySelector('.npbar');if(!low||!a.offsetWidth)return;
+ const tb=$('tabs'),low=v.querySelector('.npbar');if(!low||!a.offsetWidth)return;
+ /* 5.2: the room the page keeps under the player (the tab bar's and the page's padding), measured: guessing 12px left the page 26px too long on the Fold, so the player scrolled with the right side */
+ const G=(parseFloat(getComputedStyle(v).paddingBottom)||0)+(parseFloat(getComputedStyle($('app')).paddingBottom)||0);
  /* one column: the three tabs stay in sight too, unless that would squeeze the cover under 200px (a short screen, or the lyrics line showing) */
- const room=el=>a.offsetWidth-(el.getBoundingClientRect().bottom+scrollY+12-(innerHeight-(nav?nav.offsetHeight:0)));
+ const room=el=>a.offsetWidth-(el.getBoundingClientRect().bottom+scrollY+G-innerHeight);
  const c=tb.getBoundingClientRect().left<=a.getBoundingClientRect().right&&room(tb)>=200?tb:low;
- const max=Math.min(560,a.parentElement.clientWidth),over=c.getBoundingClientRect().bottom+scrollY+12-(innerHeight-(nav?nav.offsetHeight:0));
+ const max=Math.min(560,a.parentElement.clientWidth),over=c.getBoundingClientRect().bottom+scrollY+G-innerHeight;
  const w=Math.round(Math.max(140,Math.min(max,a.offsetWidth-over)));if(Math.abs(w-a.offsetWidth)>1)a.style.width=w+'px';v.style.setProperty('--aw',Math.max(360,w)+'px');
  /* a short screen: the smallest cover still isn't enough, so the why-line and the chips step aside */
  if(a.offsetWidth-over<140&&!v.classList.contains('tight')){v.classList.add('tight');fitArt()}
  /* 4.4: a cover at its widest still leaves room below (the Fold's inner screen): spread it between the song, the buttons and the icon row */
- {const xg=parseFloat(v.style.getPropertyValue('--xg'))||0,o=low.getBoundingClientRect().bottom+scrollY+12-(innerHeight-(nav?nav.offsetHeight:0));
+ {const xg=parseFloat(v.style.getPropertyValue('--xg'))||0,o=low.getBoundingClientRect().bottom+scrollY+G-innerHeight;
   const x=c===low&&w>=max-1?Math.max(0,Math.min(48,Math.floor((3*xg-o)/3))):0;if(x!==xg)v.style.setProperty('--xg',x+'px')}}
 /* 4.3: the lyrics card keeps one height (two lines each); a longer line shrinks (to 13px at least) instead of resizing the player */
 const fitLyr=()=>{for(const[i,mx]of[['lyrNow',18],['lyrNext',15]]){const e=$(i);let f=mx;e.style.fontSize='';while(e.scrollHeight>e.clientHeight+1&&f>13)e.style.fontSize=--f+'px'}};
