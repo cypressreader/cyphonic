@@ -412,16 +412,24 @@ nav a[aria-current=page] svg{color:var(--acc)}
 /* 4.4: the Fold's inner screen. The player's top bar is gone, so it keeps clear of the status bar itself */
 /* 4.7 (review): the Fold's song block takes the cover's width; Home's search matches Library's; one Jump back in tile spans the row */
 @media(min-width:680px){#v-playing .info,#v-playing .why,#v-playing .controls,#v-playing .npbar,#v-playing .preview,#v-playing .ly1{max-width:var(--aw,360px)}}
-/* 4.8: the Fold's inner screen, after Apple Music on a tablet (David, 15 Dec): the cover stays a square, and behind
-   everything the cover itself, blown up and blurred into a soft glow, darker toward the bottom */
-@media(min-width:680px) and (not (vertical-viewport-segments:2)) and (not (device-posture:folded)){
+/* 4.8: after Apple Music on a tablet (David, 15 Dec): behind the whole player, the cover itself, blown up and blurred
+   into a soft glow, darker (or, in light, paler) toward the bottom. 16 Dec: the phone too ("doesn't affect the whole
+   section"); light keeps enough white for gray words to read over a dark cover */
+@media (not (vertical-viewport-segments:2)) and (not (device-posture:folded)){
  .playing .backdrop{position:fixed;inset:0;height:auto;background:var(--bg)}
  .playing .backdrop .blur{display:block;inset:-30%;filter:blur(120px) saturate(1.2);opacity:1}
- /* David picked style 10 (16 Dec): the cover floats like a framed print, on a deep shadow with a thin light rim */
+ .playing .backdrop::after{display:block;background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(0 0 0/.12),rgb(0 0 0/.5) 70%),linear-gradient(transparent 45%,rgb(0 0 0/.75))}
+ :root[data-look=light] .app.playing{--soft:#4d4d4d}
+ :root[data-look=light] .playing .backdrop::after{background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(255 255 255/.3),rgb(255 255 255/.5) 70%),linear-gradient(transparent 50%,rgb(255 255 255/.75))}
+}
+/* the Fold's inner screen: David picked style 10 (16 Dec), the cover floats like a framed print, on a deep shadow with a
+   thin light rim; its column is wider and the words under it smaller ("album art could be bigger") */
+@media(min-width:680px) and (not (vertical-viewport-segments:2)) and (not (device-posture:folded)){
+ #v-playing .np{grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr)}
  #v-playing #art{border-radius:12px;box-shadow:0 30px 70px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.14)}
  :root[data-look=light] #v-playing #art{box-shadow:0 30px 70px rgb(0 0 0/.35),0 0 0 1px rgb(0 0 0/.08)}
- .playing .backdrop::after{display:block;background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(0 0 0/.12),rgb(0 0 0/.5) 70%),linear-gradient(transparent 45%,rgb(0 0 0/.75))}
- :root[data-look=light] .playing .backdrop::after{background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(255 255 255/.25),rgb(255 255 255/.6) 70%),linear-gradient(transparent 45%,rgb(255 255 255/.85))}
+ #v-playing .info h2{font-size:22px;line-height:1.2}#v-playing .info p{font-size:17px;margin-top:2px}#v-playing .why{font-size:14px;margin-top:6px}
+ #v-playing .controls{margin-top:10px}#v-playing .npbar{margin-top:6px}
 }
 .search label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}.search input{height:48px;font-size:17px}.search svg{bottom:12px}
 .jgrid>:only-child{grid-column:1/-1}
@@ -443,7 +451,8 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 .sheet section .chip{border:0;box-shadow:none;border-radius:8px;min-height:44px;font-weight:600}
 .sheet section .chip.on{font-weight:600}.sheet section .chip.seed{background:var(--panel)}
 .sheet section .likes li:last-child{border-bottom:0}
-.sheet .likes li .btn{background:none;min-width:44px!important;padding:0 4px!important}.sheet .likes li{gap:2px}
+.sheet .likes li .btn{background:none;min-width:44px!important;padding:0 4px!important}
+#tuneList .btn{flex:none;background:color-mix(in srgb,var(--ink) 9%,transparent);padding:0 16px!important;margin:8px 6px 0 0}#tuneList .btn.solid{background:var(--mint);color:var(--on)}#tuneList .btn.solid.no{background:var(--ink);color:var(--bg)}.sheet .likes li{gap:2px}
 .ogrp{margin:16px 0 0;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}.ogrp:first-child{margin-top:4px}.sheet[data-k=options] .opt small{display:none}.sheet[data-k=options] .opt{min-height:52px;align-items:center;padding:12px 2px}.sheet[data-k=options] .opt svg{margin-top:0}
 @media(min-width:680px){.playing #v-playing{padding-top:calc(var(--st) + 12px)}#v-playing .info,#v-playing .controls,#v-playing .npbar{padding-top:var(--xg,0px)}}
 </style>
@@ -3543,8 +3552,8 @@ function tuneSheet(){
  return `<section><p class="sub">Four songs ${esc(T.st.name)} might play. Hear a little of each and say whether it fits. Skip any you’re not sure about.</p></section>
  <section><ul class="likes" id="tuneList">${T.picks.map((c,i)=>`<li style="flex-wrap:wrap;padding:8px 0"><span style="flex:1 1 100%;min-width:0"><b style="font-weight:600;display:block">${esc(c.t)}</b><small>${esc(c.a)}</small></span>
   <button class="btn" style="min-height:44px;padding:0 14px;font-size:15px" data-o="tclip" data-i="${i}" aria-pressed="${T.playing===i}">${T.playing===i?'Stop':'Hear it'}</button>
-  <button class="btn${T.say[i]===1?' solid':''}" style="min-height:44px;padding:0 14px;font-size:15px" data-o="tyes" data-i="${i}" aria-pressed="${T.say[i]===1}">Keep</button>
-  <button class="btn${T.say[i]===-1?' solid':''}" style="min-height:44px;padding:0 14px;font-size:15px" data-o="tno" data-i="${i}" aria-pressed="${T.say[i]===-1}">Drop</button></li>`).join('')}</ul></section>
+  <button class="btn${T.say[i]===1?' solid':''}" style="min-height:44px;padding:0 14px;font-size:15px" data-o="tyes" data-i="${i}" aria-pressed="${T.say[i]===1}">${T.say[i]===1?'Kept':'Keep'}</button>
+  <button class="btn${T.say[i]===-1?' solid no':''}" style="min-height:44px;padding:0 14px;font-size:15px" data-o="tno" data-i="${i}" aria-pressed="${T.say[i]===-1}">${T.say[i]===-1?'Dropped':'Drop'}</button></li>`).join('')}</ul></section>
  <section><button class="btn solid" data-o="tdone">Save</button></section>`;
 }
 function tuneStop(){if(!TUNE)return;clip.pause();if(TUNE.playing>=0&&TUNE.resume&&wantPlay)au.play().catch(()=>{});TUNE.playing=-1}

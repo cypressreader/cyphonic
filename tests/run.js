@@ -824,6 +824,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 }); ok(true, 'stopping the clip brings the station back');
     await page.locator('[data-o=tyes]').nth(0).click(); await page.locator('[data-o=tno]').nth(1).click();
     eq(await page.locator('[data-o=tyes]').nth(0).getAttribute('aria-pressed'), 'true', 'the choice is marked');
+    /* David, 16 Dec: the choice was recorded but looked the same, so Keep and Drop seemed broken */
+    const lk = await S(page, () => { const b = [...document.querySelectorAll('#tuneList .btn')], bg = e => getComputedStyle(e).backgroundColor; return { kept: bg(document.querySelectorAll('[data-o=tyes]')[0]), keep: bg(document.querySelectorAll('[data-o=tyes]')[2]), dropped: bg(document.querySelectorAll('[data-o=tno]')[1]), drop: bg(document.querySelectorAll('[data-o=tno]')[2]), words: [document.querySelectorAll('[data-o=tyes]')[0].textContent, document.querySelectorAll('[data-o=tno]')[1].textContent] }; });
+    ok(lk.kept !== lk.keep && lk.dropped !== lk.drop && lk.keep !== 'rgba(0, 0, 0, 0)' && lk.words.join() === 'Kept,Dropped', 'Keep and Drop look like buttons and show the choice: ' + JSON.stringify(lk));
     await page.locator('[data-o=tdone]').click();
     ok(/Tuned: 1 song fits, 1 doesn’t\./.test(await toastText(page)), 'Done says what changed: ' + await toastText(page));
     const q = await queue(page);

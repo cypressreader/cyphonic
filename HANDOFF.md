@@ -9,7 +9,12 @@
   https://claude.ai/artifact/6qsUUGoqFZzfFAmEVELe1p, overrides in `review/tablet-styles.json`.
 - David prefers plain artifact pages (dark, tabs on top) over the Design canvas type. An empty canvas
   "Cyren tablet player: 10 background styles" exists; delete only if he says so.
-- Nothing in progress. Waiting for David's findings from 4.8.
+- **On `claude/next`, not built (next 4.9):** Tune it Keep/Drop look like buttons and show Kept/Dropped (they worked,
+  but looked unchanged; `#tuneList .btn`). The cover's blurred glow now fills the whole player on the phone too, light
+  mode paler with darker gray words (`--soft:#4d4d4d` while playing); Fold: cover column wider (1.25fr), words under the
+  cover smaller. Affected tests pass dark + light; run the full suite before Build.
+- Noticed, not fixed: Tune it on "Shoegaze radio" offered Foo Fighters / NIN / Soundgarden / RHCP (not shoegaze):
+  `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
 1. David's feedback on 4.8: any menu still without a back arrow; the Fold player look on real covers.
