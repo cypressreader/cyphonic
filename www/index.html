@@ -326,6 +326,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
 @media(min-width:1100px){.jgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .mini{position:fixed;left:8px;right:8px;bottom:calc(70px + var(--sb));max-width:544px;margin:0 auto;display:flex;align-items:center;gap:2px;padding:6px 4px 6px 6px;border-radius:16px;background:#17362b;border:1px solid var(--line);box-shadow:0 8px 22px rgb(0 0 0/.45);z-index:5;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .mini[hidden]{display:none}
+#miniBar{position:absolute;left:10px;bottom:1px;width:calc(100% - 20px);height:16px;pointer-events:none}.mini{padding-bottom:13px}
 .mgo{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;text-align:left;color:var(--ink);min-height:48px}
 .mgo .thumb{width:44px;height:44px;border-radius:8px;overflow:hidden;flex:none}.mgo .meta{min-width:0}
 .mgo b{display:block;font-size:15px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.mgo small{display:block;font-size:13px;color:var(--soft);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -590,6 +591,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
  <button class="mb" id="miniDown" aria-label="Dislike"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/></svg></button>
  <button class="mb" id="miniUp" aria-label="Like" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/></svg></button>
  <button class="mb" id="miniPP" aria-label="Play"></button>
+ <canvas id="miniBar" aria-hidden="true"></canvas>
 </div>
  <div class="in">
   <a href="#start" data-v="start"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4z"/></svg>Home</a>
@@ -620,7 +622,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='5.1';
+const APP_LABEL='5.2';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1430,24 +1432,31 @@ function artTint(src){
 }
 /* draws the bar; true while the song moves on screen */
 function eqDraw(){
- if(hid())return false;const cv=EQ.cv,w=cv.clientWidth,hc=cv.clientHeight;if(!w||!hc)return false;
- const dpr=Math.min(3,window.devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(hc*dpr);if(EQ.px!==pw||EQ.ph!==ph){cv.width=EQ.px=pw;cv.height=EQ.ph=ph}
- const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,hc);
+ if(hid())return false;
  const d=au.duration&&isFinite(au.duration)?au.duration:au.yt||((curSt()||{}).now||{}).live?0:30,t=EQ.drag??(au.currentTime||0),p=d?clamp(t/d,0,1):0;
- const xw=w*p,y=hc/2+3,bar=(x0,ww,f)=>{c.fillStyle=f;c.beginPath();if(c.roundRect)c.roundRect(x0,y-3,ww,6,3);else c.rect(x0,y-3,ww,6);c.fill()};
- const lt=ROOT.dataset.look==='light',ink=lt?'#121212':'#fff',still=calm(),now=performance.now()/1000,dt=Math.min(.1,now-(EQ.lt||now));EQ.lt=now;
+ const still=calm(),now=performance.now()/1000,dt=Math.min(.1,now-(EQ.lt||now));EQ.lt=now;
  if(!au.paused&&!still)EQ.t=(EQ.t||0)+dt;EQ.a=still?(au.paused?0:1):(EQ.a||0)+((au.paused||!d?0:1)-(EQ.a||0))*Math.min(1,dt*5);
+ /* the big bar on the player, and a thin one on the small player (David, 15 Dec) */
+ const on=eqPaint(EQ.cv,1,d,p,still)|eqPaint($('miniBar'),.5,d,p,still);
+ const cv=EQ.cv;cv.setAttribute('aria-valuemax',Math.round(d));cv.setAttribute('aria-valuenow',Math.round(t));cv.setAttribute('aria-valuetext',d?fmt(t)+' of '+fmt(d):'Not started');
+ return !!on&&!still&&(!au.paused||EQ.a>.01);
+}
+function eqPaint(cv,k,d,p,still){
+ const w=cv?cv.clientWidth:0,hc=w?cv.clientHeight:0;if(!w||!hc)return 0;
+ const dpr=Math.min(3,window.devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(hc*dpr);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
+ const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,hc);
+ const big=k===1,lw=big?6:3,r=big?8.5:4.5,xw=w*p,y=big?hc/2+3:hc-r-1,bar=(x0,ww,f)=>{c.fillStyle=f;c.beginPath();if(c.roundRect)c.roundRect(x0,y-lw/2,ww,lw,lw/2);else c.rect(x0,y-lw/2,ww,lw);c.fill()};
+ const lt=ROOT.dataset.look==='light',ink=lt?'#121212':'#fff';
  bar(0,w,lt?'rgba(0,0,0,.16)':'rgba(255,255,255,.2)');if(d&&xw>0){
   /* the wave from Samsung's media panel (David, 15 Dec): three hills in the cover's colors (its second color, its own, a pale shade of it) slide toward the dot, white shine where they cross; small at the start of a song, growing as it plays, swelling slowly on its own; flat when paused */
   const dk=x=>lt?/^hsl/.test(x)?x.replace(/[\d.]+%\)$/,'40%)'):'#0a8f5c':x,[c0,c1]=(TINT.c||[ink,ink]).map(dk),pale=/^hsl/.test(c0)?c0.replace(/[\d.]+%\)$/,lt?'72%)':'86%)'):lt?'#7fd9b4':'#c8f7e6';
-  const px=clamp(xw,9,w-9),T=EQ.t||0,A=15*EQ.a*(.2+.8*sm(px/(.55*w)))*(still?1:.62+.38*(.5+.5*Math.sin(T*.55))*(.7+.3*Math.sin(T*.23+1)));
-  if(A>.3){const yb=y-2.5,Y=WAVE.map(l=>{const a=[],lam=(w*.3+px*.7)*l.k*1.2;for(let x=0;x<=px;x+=2){const u=6.2832*x/lam-T*l.s+l.p;a.push(A*l.m*Math.pow(.5+.5*Math.sin(u),1.6)*(.62+.38*Math.sin(6.2832*x/(lam*1.9)+T*l.s*.45+l.p*2))*sm(x/(.24*px))*sm((px-x)/(.1*px+12)))}return a}),
+  const px=clamp(xw,r+.5,w-r-.5),T=EQ.t||0,A=(big?15:8)*EQ.a*(.2+.8*sm(px/(.55*w)))*(still?1:.62+.38*(.5+.5*Math.sin(T*.55))*(.7+.3*Math.sin(T*.23+1)));
+  if(A>.3){const yb=y-lw/2+.5,Y=WAVE.map(l=>{const a=[],lam=(w*.3+px*.7)*l.k*1.2;for(let x=0;x<=px;x+=2){const u=6.2832*x/lam-T*l.s+l.p;a.push(A*l.m*Math.pow(.5+.5*Math.sin(u),1.6)*(.62+.38*Math.sin(6.2832*x/(lam*1.9)+T*l.s*.45+l.p*2))*sm(x/(.24*px))*sm((px-x)/(.1*px+12*k)))}return a}),
    path=a=>{c.beginPath();c.moveTo(0,yb);a.forEach((v,i)=>c.lineTo(i*2,yb-v));c.lineTo(px,yb);c.closePath()};
    c.save();[c1,c0,pale].forEach((f,i)=>{c.globalAlpha=WAVE[i].a;c.fillStyle=f;path(Y[i]);c.fill()});c.globalAlpha=lt?.5:.78;path(Y[2]);c.clip();c.fillStyle='#fff';path(Y[0]);c.fill();c.restore()}
-  bar(0,Math.max(6,xw),c0);
-  c.save();c.shadowColor=c0;c.shadowBlur=12;c.fillStyle=c0;c.beginPath();c.arc(px,y,8.5,0,6.2832);c.fill();c.restore();c.lineWidth=2.4;c.strokeStyle='#fff';c.beginPath();c.arc(px,y,7.3,0,6.2832);c.stroke()}
- cv.setAttribute('aria-valuemax',Math.round(d));cv.setAttribute('aria-valuenow',Math.round(t));cv.setAttribute('aria-valuetext',d?fmt(t)+' of '+fmt(d):'Not started');
- return !calm()&&(!au.paused||EQ.a>.01);
+  bar(0,Math.max(lw,xw),c0);
+  c.save();c.shadowColor=c0;c.shadowBlur=big?12:6;c.fillStyle=c0;c.beginPath();c.arc(px,y,r,0,6.2832);c.fill();c.restore();c.lineWidth=big?2.4:1.4;c.strokeStyle='#fff';c.beginPath();c.arc(px,y,r-(big?1.2:.7),0,6.2832);c.stroke()}
+ return 1;
 }
 {const cv=EQ.cv,seek=v=>{const d=au.duration&&isFinite(au.duration)?au.duration:0;if(!d)return;au.currentTime=clamp(v,0,d-.5);renderPreview();clearTimeout(EQ.kt);EQ.kt=setTimeout(()=>keepAlive(true),400)};
  /* while a finger drags, only the dot moves; the song jumps once, where the finger lets go (each jump makes YouTube fetch that spot afresh) */

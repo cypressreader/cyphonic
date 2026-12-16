@@ -1,3 +1,9 @@
+5.2
+- The song bar has a moving wave, like the one in your phone's pull-down panel. Three hills in the album cover's colors slide toward the dot, with a white shine where they cross. They start small at the beginning of a song and grow as it plays.
+- The dot on the song bar is ringed in white and glows in the song's color.
+- The small player at the bottom has its own thin song bar with the same wave.
+- Paused, the wave settles flat. If your phone is set to reduce motion, it stays still.
+
 5.1
 - Make a new one: in the ⋯ menu on your weekly discovery, Forgotten favorites, daily mixes and Hidden gems. You get a fresh set right away, with none of the same songs.
 - Save radio stations you like. They show up first on Explore and in your Library, where you can pin them.

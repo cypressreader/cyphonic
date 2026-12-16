@@ -429,6 +429,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => window.__cy.au.currentTime > 2.5, null, { timeout: 6000 }).catch(() => {});
     let up = 0; for (let i = 0; i < 6; i++) { up = Math.max(up, await above()); await sleep(80); }
     ok(up > 40, 'while a song plays, hills rise over the played part of the bar: ' + up); await shot(page, 'wave');
+    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mini:not([hidden])'); await sleep(500);
+    const mb = await S(page, () => { const cv = document.getElementById('miniBar'), m = document.getElementById('mini').getBoundingClientRect(), b = cv.getBoundingClientRect(), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; const t = document.getElementById('miniT').getBoundingClientRect(); return { n, inside: b.left >= m.left && b.right <= m.right && b.bottom <= m.bottom + 1, clear: t.bottom <= b.bottom - 8 }; });
+    ok(mb.n > 200 && mb.inside && mb.clear, 'the small player has its own thin bar with the wave, inside it and under the song name: ' + JSON.stringify(mb)); await shot(page, 'wave-mini');
+    await page.goto(page.url().split('#')[0] + '#playing'); await sleep(300);
     await S(page, () => window.__cy.au.pause());
     await page.waitForFunction(() => !window.__cy.BEAT.raf, null, { timeout: 4000 }).catch(() => {});
     const p1 = await ink(page); await sleep(250); const p2 = await ink(page);
