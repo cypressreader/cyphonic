@@ -108,7 +108,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       { identifier: 'tribute', creator: 'Fleetwood Mac Tribute', date: '2010-01-01T00:00:00Z', venue: 'A Bar' }] } }));
     await ctx.route(/^https:\/\/archive\.org\/metadata\//, r => J(r, { metadata: { creator: 'Fleetwood Mac', date: '1977-08-29', venue: 'The Forum' }, files: [
       { name: 'fm02.mp3', format: 'VBR MP3', title: 'Dreams', track: '02', length: '04:30' }, { name: 'fm01.mp3', format: 'VBR MP3', title: 'Second Hand News', track: '01', length: '03:05' }, { name: 'fm01.flac', format: 'Flac', title: 'Second Hand News', track: '01' }] }));
-    await ctx.route(/^https:\/\/archive\.org\/download\//, r => r.fulfill({ status: 302, headers: { location: 'https://audio.test/show.wav' } }));
     await ctx.route(/^https:\/\/archive\.org\/services\/img\//, r => r.fulfill({ status: 302, headers: { location: 'https://art.test/show/100x100bb.jpg' } }));
     await ctx.route(/^https:\/\/query\.wikidata\.org\//, r => { const b = (p, v, l) => ({ p: { value: 'http://www.wikidata.org/prop/direct/' + p }, v: { value: v }, vLabel: { value: l || v } });
       J(r, { results: { bindings: [b('P740', 'http://www.wikidata.org/entity/Q84', 'London'), b('P571', '1967-07-01T00:00:00Z'), b('P527', 'http://e/Q1', 'Stevie Nicks'), b('P527', 'http://e/Q2', 'Mick Fleetwood'), b('P264', 'http://e/Q3', 'Warner Records')] } }) });
@@ -123,7 +122,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#sheet [data-o=show]');
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Second Hand News', null, { timeout: 8000 });
     ok(/Live recording/.test(await text(page, '#plabel')) && /The Forum/.test(await text(page, '#why')), 'the show plays from its first song, as a live recording: ' + await text(page, '#why'));
-    ok(await S(page, () => window.__cy.curSt().queue.map(q => q.t).join()) === 'Dreams', 'its other songs follow in order, the FLAC copy left out');
+    { const qq = await S(page, () => window.__cy.curSt().id + ':' + window.__cy.curSt().queue.map(q => q.t).join() + ':' + document.getElementById('title').textContent); ok(qq === 'show:Dreams:Second Hand News', 'its other songs follow in order, the FLAC copy left out: ' + qq); }
     await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=shows]');
     ok(true, 'the ⋯ menu offers Live shows while a show plays an artist who has them');
     await page.click('#sheetBody [data-o=shows]'); await page.waitForSelector('#sheet.show [data-o=show]');

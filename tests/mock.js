@@ -197,6 +197,8 @@ async function install(context, o) {
   /* 4.9: artist facts, live shows and live radio answer empty unless a test says otherwise */
   await context.route(/^https:\/\/query\.wikidata\.org\//, r => send(r, { json: { results: { bindings: [] } } }));
   await context.route(/^https:\/\/archive\.org\//, r => send(r, { json: { response: { docs: [] } } }));
+  /* a concert's songs are served here directly (a redirect to audio.test did not play on the build machine's browser) */
+  await context.route(/^https:\/\/archive\.org\/download\//, r => r.fulfill({ status: 200, headers: { ...cors, 'accept-ranges': 'bytes' }, contentType: 'audio/wav', body: wav(opts.audioSeconds) }));
   await context.route(/radio-browser\.info\//, r => send(r, { json: [] }));
   await context.route(/^https:\/\/lrclib\.net\//, r => r.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: '{"code":404}' }));
   if (!opts.live) {
