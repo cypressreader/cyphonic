@@ -1,34 +1,27 @@
 # Handoff
 
-## Active state (16 Dec 2026, 4:16 PM Pacific)
-- **Live:** version 4.8, build 148 — https://github.com/cypressreader/cyphonic/releases/download/v148/cyphonic.apk
-  `main` = `claude/next`. Full suite 806 passed, 0 failed, dark and light.
-- 4.8: back arrow on menus opened from menus (`shStack`/`shBack`/`#sheetBack`, phone Back too); dislike count
-  (`tHas`); gray progress bar for black-and-white covers (`artTint`); Fold inner screen = style 10 (square cover with a
-  deep shadow and light rim on a blurred glow of the cover; CSS block "4.8"). Styles page:
-  https://claude.ai/artifact/6qsUUGoqFZzfFAmEVELe1p, overrides in `review/tablet-styles.json`.
+## Active state (16 Dec 2026, 5:08 PM Pacific)
+- **Live:** version 4.9, build 150 — https://github.com/cypressreader/cyphonic/releases/download/v150/cyphonic.apk
+  `main` = `claude/next`. Full suite before the build: 818 passed, 1 failed (an outdated phone-backdrop check, rewritten
+  and passing). First CI try (build 149) failed: the live-radio test's 1-second songs ended before a check on the slow
+  machine; it now uses minute-long songs (passes at SLOW=8).
+- 4.9: live radio (Explore > "Live radio": near you + 16 kinds; radio-browser.info, https mp3/aac only;
+  `liveList`/`playLive`, station id `live`, Next = another station, no thumbs, not counted in listening stats);
+  Live shows (This song chip when the Internet Archive's Live Music Archive has the band: `showsOf`/`showsSheet`/
+  `playShow`, side trip `show`); artist facts from Wikidata (`factsOf`, by MusicBrainz artist id). A song with its own
+  sound file (`tr.file`) skips Apple/YouTube in `playTrack`. Why-line icon is a filled sparkle. Phone cover ends in a
+  clean edge (David picked it from https://claude.ai/artifact/UHPZQjG4Ju9vWFVMoEzrRP). Also the Tune it buttons, the
+  phone-wide glow and the bigger Fold cover. Auto mix: David said skip it (beat data stops at 2022).
+- Unseen on a phone: radio streams and concert recordings actually playing (tests use stand-ins), lock screen for a
+  live stream (no length).
+- 4.8 (build 148): back arrows on menus from menus, dislike count, gray bar for black-and-white covers, Fold style 10.
 - David prefers plain artifact pages (dark, tabs on top) over the Design canvas type. An empty canvas
   "Cyren tablet player: 10 background styles" exists; delete only if he says so.
-- **On `claude/next`, not built (next 4.9):** Tune it Keep/Drop look like buttons and show Kept/Dropped (they worked,
-  but looked unchanged; `#tuneList .btn`). The cover's blurred glow now fills the whole player on the phone too, light
-  mode paler with darker gray words (`--soft:#4d4d4d` while playing); Fold: cover column wider (1.25fr), words under the
-  cover smaller. Affected tests pass dark + light; run the full suite before Build.
-- **Also on `claude/next` for 4.9 (4:47 PM Pacific, 16 Dec):** live radio (Explore > "Live radio" chips: near you + 16
-  kinds; radio-browser.info, https mp3/aac only; `liveList`/`playLive`, station id `live`, Next = another station, no
-  thumbs, not counted in listening stats); Live shows (This song chip when the Internet Archive's Live Music Archive has
-  the band: `showsOf`/`showsSheet`/`playShow`, side trip `show`); artist facts from Wikidata (`factsOf`, by MusicBrainz
-  artist id; From / Years / Members / Labels). A song with its own sound file (`tr.file`) skips Apple/YouTube in
-  `playTrack`. The why-line icon is a filled sparkle now (eight rays looked like a spinner). Test: 'live radio, a
-  band’s live shows'. Auto mix: David said skip it (beat data stops at 2022).
-- **Waiting on David:** how the cover ends on the phone (the fade looks half-loaded). Picker with 8 real screenshots:
-  https://claude.ai/artifact/UHPZQjG4Ju9vWFVMoEzrRP (now / clean edge / short fade / rounded bottom / card / big card /
-  clean edge on flat color / card on flat color). CSS for each is in the scratch `cv/variants.json`; rebuild from the
-  page's descriptions if the scratch is gone (phone rule `#v-playing #art img{mask-image}` at the max-width:679px block).
- "Shoegaze radio" offered Foo Fighters / NIN / Soundgarden / RHCP (not shoegaze):
+- Noticed, not fixed: Tune it on "Shoegaze radio" offered Foo Fighters / NIN / Soundgarden / RHCP (not shoegaze):
   `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
-1. David's feedback on 4.8: any menu still without a back arrow; the Fold player look on real covers.
+1. David's feedback on 4.9: live radio and live shows on the phone; the clean-edge cover.
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
    and country decades on a real network.
 3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).
