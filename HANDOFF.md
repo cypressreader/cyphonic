@@ -1,25 +1,16 @@
 # Handoff
 
-## Active state (16 Dec 2026, 5:08 PM Pacific)
-- **Live:** version 4.9, build 150 — https://github.com/cypressreader/cyphonic/releases/download/v150/cyphonic.apk
-  `main` = `claude/next`. Full suite before the build: 818 passed, 1 failed (an outdated phone-backdrop check, rewritten
-  and passing). First CI try (build 149) failed: the live-radio test's 1-second songs ended before a check on the slow
-  machine; it now uses minute-long songs (passes at SLOW=8).
-- 4.9: live radio (Explore > "Live radio": near you + 16 kinds; radio-browser.info, https mp3/aac only;
-  `liveList`/`playLive`, station id `live`, Next = another station, no thumbs, not counted in listening stats);
-  Live shows (This song chip when the Internet Archive's Live Music Archive has the band: `showsOf`/`showsSheet`/
-  `playShow`, side trip `show`); artist facts from Wikidata (`factsOf`, by MusicBrainz artist id). A song with its own
-  sound file (`tr.file`) skips Apple/YouTube in `playTrack`. Why-line icon is a filled sparkle. Phone cover ends in a
-  clean edge (David picked it from https://claude.ai/artifact/UHPZQjG4Ju9vWFVMoEzrRP). Also the Tune it buttons, the
-  phone-wide glow and the bigger Fold cover. Auto mix: David said skip it (beat data stops at 2022).
-- **On `claude/next`, not built (next 5.0, 5:26 PM Pacific):** phone player = the Fold's framed cover (square card, deep
-  shadow, on the glow; `fitArt0` sizes it below "Playing from"). Radio names the song on air: native
-  `CyPhonicPlugin.icy` reads the Icy-MetaData note and hangs up (compiled + tried on real streams in a stand-alone
-  javac test: SomaFM gives titles, KEXP's mp3 stream sends empty notes); `icyPoll` every 25 s; Like saves the song.
-  Radio lists: 400 asked, up to 120 kept, own country first, Up next shows them all. Live shows: looked up when a song
-  starts, in the ⋯ menu, and an Explore block (`showsWarm`, `SHOWS0`). Tests: 'live radio names the song on air'.
-  This container had no Android SDK (local gradle check not possible); the build machine compiles it. Before Build:
-  bump to 5.0 (both files), whats-new at the top, full suite dark + light.
+## Active state (16 Dec 2026, 6:09 PM Pacific)
+- **Live:** version 5.0, build 152 — https://github.com/cypressreader/cyphonic/releases/download/v152/cyphonic.apk
+  `main` = `claude/next`. Full suite before the build: 832 passed, 1 failed (the 4.3 edge-to-edge cover check, rewritten
+  for the framed cover, passes). First CI try (build 151) failed the live-shows test: the stand-in's redirect to
+  audio.test did not play on the build machine; `tests/mock.js` now serves archive.org/download audio directly.
+- 5.0: phone player = the Fold's framed cover (square card, deep shadow, on the glow; `fitArt0` sizes it below
+  "Playing from"). Radio names the song on air: native `CyPhonicPlugin.icy` reads the Icy-MetaData note and hangs up
+  (SomaFM gives titles, KEXP's mp3 stream sends empty notes); `icyPoll` every 25 s; Like saves the song. Radio lists:
+  400 asked, up to 120 kept, own country first, Up next shows them all. Live shows: looked up when a song starts, in
+  the ⋯ menu, and an Explore block (`showsWarm`, `SHOWS0`).
+- 4.9 (build 150): live radio, live shows, Wikidata artist facts, clean-edge cover (replaced by the card in 5.0).
 - Unseen on a phone: radio streams and concert recordings actually playing (tests use stand-ins), lock screen for a
   live stream (no length).
 - 4.8 (build 148): back arrows on menus from menus, dislike count, gray bar for black-and-white covers, Fold style 10.
@@ -29,7 +20,7 @@
   `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
-1. David's feedback on 4.9: live radio and live shows on the phone; the clean-edge cover.
+1. David's feedback on 5.0: the framed phone cover; song names on live radio (and the lock screen); Live shows on Explore.
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
    and country decades on a real network.
 3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).
