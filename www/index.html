@@ -311,7 +311,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .tabs button{flex:1;min-height:48px;background:none;border:0;border-bottom:2px solid transparent;color:var(--soft);font-size:17px;font-weight:600}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--mint)}
 #pLy .lyrics{max-height:60vh;overflow:auto;overscroll-behavior:contain}
-#pAb h4{font-size:17px;margin:18px 0 4px}#pAb p{margin:0;font-size:17px;color:var(--soft)}#pAb .abAlb{color:var(--ink);font-size:17px;font-weight:600}
+#pAb h4{font-size:17px;margin:18px 0 4px}#pAb p{margin:0;font-size:17px;color:var(--soft)}#pAb .abAlb{color:var(--ink);font-size:17px;font-weight:600}#pAb .facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:6px 0 0;font-size:15px}#pAb .facts dt{color:var(--soft)}#pAb .facts dd{margin:0}
 #pAb .sound{justify-content:flex-start}#pAb a{color:var(--acc)}
 #v-start.warm .hero{display:none}#v-start.warm .search{margin-top:8px}
 .mycard{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;min-height:132px;border-radius:16px;padding:16px 92px 16px 16px;background:var(--mint);color:var(--on)}
@@ -508,6 +508,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
     <div class="block" id="xpl" hidden><h2 class="sec">Explore</h2><div class="shelf" id="xplTiles"></div></div>
     <div class="block" id="riseB" hidden><h2 class="sec">Rising artists</h2><div class="shelf round" id="riseTiles"></div></div>
     <div class="block" id="world"><h2 class="sec">Top songs around the world</h2><div class="shelf" id="worldTiles"></div></div>
+    <div class="block" id="liveB"><h2 class="sec">Live radio</h2><div class="chips" id="liveChips"></div></div>
   </div>
  </section>
 
@@ -1192,6 +1193,10 @@ async function playTrack(st,tr,o){
  st.queue=(st.queue||[]).filter(q=>q.k!==tr.k);
  if(!o.blend)au.pause();loadingNow=true;
  renderPlaying();
+ /* live radio and concert recordings bring their own sound file: nothing to look up on Apple or YouTube */
+ if(tr.file){tr.it=tr.it||{prev:tr.file,art:'',ms:0};loadingNow=false;startedAt=nowMs();if(!tr.live)DB.lastPlay[tr.k]=nowMs();
+  au.src=tr.file;volTick();if(wantPlay)au.play().catch(e=>{if(my===tok&&e&&e.name==='NotAllowedError'){wantPlay=false;renderPreview()}});
+  renderPlaying();mediaMeta(tr,tr.it);keepAlive();fillQueue(st);renderUpNext();save();return}
  let it=null;try{it=await ensureIT(tr,true)}catch(e){if(my!==tok)return;loadingNow=false;return playFail(st,'net')}
  if(my!==tok)return;
  if(!it||!it.prev){tr.dead=true;const c=rtOf(st).cands.get(tr.k);if(c)c.dead=true;return advance(st,{quiet:true,dead:true})}
@@ -1296,7 +1301,7 @@ function advance(st,o){
 }
 let PWR=false;function pwrCheck(){const n=N();if(n&&n.power)n.power().then(r=>{PWR=!!(r&&r.saver)}).catch(()=>{})}
 async function measureAhead(st,my){
- for(const q of (st.queue||[]).slice(0,3)){if(my!==tok||PWR)return;if(sndReal(q))continue;
+ for(const q of (st.queue||[]).slice(0,3)){if(my!==tok||PWR)return;if(q.file||sndReal(q))continue;
   let it=q.it;if(!it){try{it=await ensureIT(q,false)}catch(e){return}}
   if(it&&it.prev&&my===tok){await beatLoad(it.prev,q.k,true);dialVet(st)}}}
 /* hearing a song to the end counts a little in its artist's favor. It never does the work of a thumbs up. */
@@ -1425,7 +1430,7 @@ function eqDraw(){
  if(hid())return false;const cv=EQ.cv,w=cv.clientWidth,hc=cv.clientHeight;if(!w||!hc)return false;
  const dpr=Math.min(3,window.devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(hc*dpr);if(EQ.px!==pw||EQ.ph!==ph){cv.width=EQ.px=pw;cv.height=EQ.ph=ph}
  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,hc);
- const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,t=EQ.drag??(au.currentTime||0),p=d?clamp(t/d,0,1):0;
+ const d=au.duration&&isFinite(au.duration)?au.duration:au.yt||((curSt()||{}).now||{}).live?0:30,t=EQ.drag??(au.currentTime||0),p=d?clamp(t/d,0,1):0;
  const xw=w*p,y=hc/2,bar=(x0,ww,f)=>{c.fillStyle=f;c.beginPath();if(c.roundRect)c.roundRect(x0,y-3,ww,6,3);else c.rect(x0,y-3,ww,6);c.fill()};
  const lt=ROOT.dataset.look==='light',ink=lt?'#121212':'#fff';bar(0,w,lt?'rgba(0,0,0,.16)':'rgba(255,255,255,.2)');if(d&&xw>0){/* the played part takes the cover's two colors, like the background */const g=c.createLinearGradient(0,0,Math.max(6,xw),0),[c0,c1]=(TINT.c||[ink,ink]).map(x=>lt?/^hsl/.test(x)?x.replace(/[\d.]+%\)$/,'40%)'):'#0a8f5c':x);g.addColorStop(0,c0);g.addColorStop(1,c1);bar(0,Math.max(6,xw),g);
   c.fillStyle=c1;c.beginPath();c.arc(clamp(xw,6,w-6),y,6,0,6.2832);c.fill()}
@@ -1487,7 +1492,8 @@ document.addEventListener('error',e=>{const i=e.target;if(i&&i.tagName==='IMG'&&
 const svgUp='<svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" role="img" aria-label="Liked"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/></svg>';
 const svgDn='<svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" role="img" aria-label="Disliked"><path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/></svg>';
 const svgPlay='<svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
-const svgSpark='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>';
+/* a filled four-point sparkle (16 Dec: the eight rays looked like a loading spinner) */
+const svgSpark='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5C12.8 8.6 15.4 11.2 21.5 12 15.4 12.8 12.8 15.4 12 21.5 11.2 15.4 8.6 12.8 2.5 12 8.6 11.2 11.2 8.6 12 2.5Z"/></svg>';
 const svgPlus='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const svgX='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const svgMoon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>';
@@ -1530,8 +1536,8 @@ const icoBusy='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" strok
 let ppState='';
 function renderPreview(){
  lyrTick();lsTick();
- const d=au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,p=EQ.drag??(au.currentTime||0);
- const lb=au.yt?'Full song':'30-second preview';if($('plabel').textContent!==lb)$('plabel').textContent=lb;
+ const tn=(curSt()||{}).now||{},d=au.duration&&isFinite(au.duration)?au.duration:au.yt||tn.live?0:30,p=EQ.drag??(au.currentTime||0);
+ const lb=au.yt?'Full song':tn.live?'Live':tn.file?'Live recording':'30-second preview';if($('plabel').textContent!==lb)$('plabel').textContent=lb;
  if(!BEAT.raf)eqDraw();$('ptime').textContent=fmt(p);
  const busy=wantPlay&&(loadingNow||(!au.paused&&au.readyState<3&&!au.ended));
  const s=busy?'busy':(au.paused||!wantPlay)?'play':'pause';
@@ -1590,7 +1596,7 @@ function renderPlaying(){
  if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.a)}">`:tile(tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';artTint(art)}
  $('title').textContent=tr.t;$('artist').textContent=tr.a;renderTrail();
   $('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+'</span>';
- $('up').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('down').setAttribute('aria-pressed','false');
+ $('up').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('down').setAttribute('aria-pressed','false');$('up').hidden=$('down').hidden=!!tr.live;
  renderModes();renderSound();renderPreview();renderUpNext();keepAlive();
  if(TABK!==tr.k){TABK=tr.k;if(tabOn==='Ly')renderLy();if(tabOn==='Ab')renderAb()}
 }
@@ -2068,23 +2074,74 @@ function creditsOf(tr){return cached('cred2',tr.k,90*DAY,async()=>{
  const w=new Map(),p=new Map();let wk='';
  for(const x of j.relations||[]){if(x.artist&&/^producer$/.test(x.type))p.set(x.artist.name,x.artist.id||'');if(x.work){if(!wk&&x.work.id)wk=x.work.id;for(const y of x.work.relations||[])if(y.artist&&/^(composer|lyricist|writer)$/.test(y.type))w.set(y.artist.name,y.artist.id||'')}}
  return w.size||p.size||wk?{w:[...w].slice(0,6),p:[...p].slice(0,4),wk}:0})}
+/* ---------- facts about the artist from Wikidata (where from, years, members, labels), found by the MusicBrainz artist id ---------- */
+function factsOf(tr){return cached('facts',artistKey(tr.a),90*DAY,async()=>{
+ const r=tr.r||await resolveSong(tr.t,tr.a).catch(()=>'');if(!r)return 0;const m=await artistMbid(r).catch(()=>0);if(!m||!/^[0-9a-f-]{36}$/.test(m))return 0;
+ const P={P740:'From',P19:'Born in',P571:'Started',P569:'Born',P576:'Ended',P2031:'Active from',P2032:'Active until',P527:'Members',P264:'Labels'};
+ const q=`SELECT ?p ?v ?vLabel WHERE{?a wdt:P434 "${m}".VALUES ?p{${Object.keys(P).map(x=>'wdt:'+x).join(' ')}}?a ?p ?v.SERVICE wikibase:label{bd:serviceParam wikibase:language "en".}}LIMIT 60`;
+ let j;try{j=await getJSON('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q),{tries:1,timeout:12000})}catch(e){if(!e.status)throw e;return 0}
+ const got={};for(const b of j&&j.results&&j.results.bindings||[]){const p=b.p.value.split('/').pop(),v=b.v.value,l=b.vLabel&&b.vLabel.value||'';
+  const t=/^\d{4}-/.test(v)?v.slice(0,4):/^Q\d+$/.test(l)?'':l;if(t&&!(got[p]=got[p]||[]).includes(t))got[p].push(t)}
+ const one=k=>got[k]&&got[k].sort()[0],yr=one('P571')||one('P2031'),end=one('P576')||one('P2032'),out=[];
+ if(got.P740)out.push(['From',got.P740[0]]);else if(got.P19)out.push(['Born in',got.P19[0]]);
+ if(yr)out.push(['Years',yr+(end?'–'+end:'–now')]);else if(one('P569'))out.push(['Born',one('P569')]);
+ if(got.P527)out.push(['Members',got.P527.slice(0,8).join(', ')]);
+ if(got.P264)out.push(['Labels',got.P264.slice(0,4).join(', ')]);
+ return out.length?out:0})}
+/* ---------- live shows: concerts taped with the band's blessing, free at the Internet Archive's Live Music Archive ---------- */
+const IA='https://archive.org';
+function showsOf(a){return cached('shows',artistKey(a),7*DAY,async()=>{
+ const q='collection:etree AND mediatype:etree AND creator:"'+String(a).replace(/"/g,'')+'"',ak=artistKey(a),seen=new Set();
+ const j=await getJSON(IA+'/advancedsearch.php?q='+encodeURIComponent(q)+'&fl[]=identifier&fl[]=creator&fl[]=date&fl[]=venue&fl[]=coverage&sort[]=downloads+desc&rows=40&output=json',{tries:1,timeout:12000});
+ return ((j&&j.response&&j.response.docs)||[]).filter(d=>d.date&&artistKey([].concat(d.creator)[0]||'')===ak&&!seen.has(d.date.slice(0,10))&&seen.add(d.date.slice(0,10)))
+  .slice(0,12).map(d=>({id:d.identifier,d:d.date.slice(0,10),v:[].concat(d.venue||'')[0]||'',w:[].concat(d.coverage||'')[0]||''}))})}
+const showDate=d=>{const x=new Date(d+'T12:00:00');return isNaN(x)?d:x.toLocaleDateString([],{year:'numeric',month:'short',day:'numeric'})};
+function showsSheet(){const tr=(curSt()||{}).now,L=tr&&CACHE.get('shows',artistKey(tr.a))||[];
+ return `<p class="note" style="margin-top:0">Concerts recorded by fans, with ${esc(tr?tr.a:'the band')}’s blessing, from the Internet Archive’s Live Music Archive. Most played first.</p><div>${L.map(s=>`<button class="opt" data-o="show" data-c="${esc(s.id)}">${icList}<span><b>${esc(s.v||'A live show')}</b><small>${esc([showDate(s.d),s.w].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`}
+async function playShow(id){
+ toast('Getting the show…');
+ try{const j=await getJSON(IA+'/metadata/'+encodeURIComponent(id),{tries:1,timeout:15000}),m=j&&j.metadata||{},F=j&&j.files||[];
+  const fmt=['VBR MP3','MP3','64Kbps MP3'].find(f=>F.some(x=>x.format===f));if(!fmt)throw 0;
+  const a=[].concat(m.creator||'')[0]||'',d=String(m.date||'').slice(0,10),v=[].concat(m.venue||'')[0]||'',why=['Live',v,showDate(d)].filter(Boolean).join(' · '),art=IA+'/services/img/'+encodeURIComponent(id);
+  const L=F.filter(x=>x.format===fmt).sort((x,y)=>(parseInt(x.track)||0)-(parseInt(y.track)||0)||x.name.localeCompare(y.name));if(!L.length)throw 0;
+  sideTrip('show',`${a} live`,L.map(x=>{const u=IA+'/download/'+encodeURIComponent(id)+'/'+x.name.split('/').map(encodeURIComponent).join('/');
+   return mkTrack(x.title||x.name.replace(/\.mp3$/i,''),a,{k:'show|'+id+'|'+x.name,file:u,it:{prev:u,art,ms:Math.round(ytSecs(x.length)*1000)},why})}),[v,showDate(d)].filter(Boolean).join(' · '));
+ }catch(e){toast('Couldn’t get that show just now.')}
+}
+/* ---------- live radio: real stations from radio-browser.info, an open list kept by listeners (no key) ---------- */
+const RB=['https://de1.api.radio-browser.info','https://nl1.api.radio-browser.info','https://at1.api.radio-browser.info'];
+const LIVEG=[['jazz','Jazz'],['classical','Classical'],['rock','Rock'],['indie','Indie'],['pop','Pop'],['electronic','Electronic'],['hip-hop','Hip-hop'],['soul','Soul'],['blues','Blues'],['country','Country'],['ambient','Ambient'],['oldies','Oldies'],['latin','Latin'],['reggae','Reggae'],['metal','Metal'],['news','News']];
+function liveList(q){return cached('live',q,DAY,async()=>{let err;
+ for(const h of TEST.radio?[TEST.radio]:RB){try{const j=await getJSON(h+'/json/stations/search?'+q+'&order=clickcount&reverse=true&limit=80&hidebroken=true&is_https=true',{tries:1,timeout:10000}),seen=new Set();
+  return (Array.isArray(j)?j:[]).filter(s=>/^https:/.test(s.url_resolved||'')&&!s.hls&&/mp3|aac/i.test(s.codec||'')&&s.name&&!seen.has(norm(s.name))&&seen.add(norm(s.name))).slice(0,25)
+   .map(s=>({u:s.url_resolved,n:s.name.trim(),c:s.country||'',g:String(s.tags||'').split(',').filter(Boolean).slice(0,3).join(', '),f:/^https:/.test(s.favicon||'')?s.favicon:'',h:/^https?:/.test(s.homepage||'')?s.homepage:'',id:s.stationuuid}))}catch(e){err=e}}
+ throw err})}
+async function playLive(q,name){
+ let L=[];try{L=await liveList(q)}catch(e){toast('Couldn’t reach the radio list just now.');return}
+ if(!L.length){toast('No live stations found for that just now.');return}
+ playMix('live',name,L.map(s=>mkTrack(s.n,s.c||'Live radio',{k:'live|'+s.id,file:s.u,live:1,home:s.h,tags:s.g,it:{prev:s.u,art:s.f,ms:0},why:s.g?'Live · '+s.g:'Live'})),'','Live radio · Next for another station');
+}
 function renderAb(){
  const st=curSt(),tr=st&&st.now;if(!tr){$('abTop').innerHTML=$('abMore').innerHTML='';return}
+ if(tr.live){$('abTop').innerHTML=`<p class="abAlb">${esc(tr.t)}</p><p>${esc([tr.a,tr.tags].filter(Boolean).join(' · '))}</p>`;
+  $('abMore').innerHTML=(tr.home?`<p class="fine" style="margin-top:14px"><a href="${esc(tr.home)}" data-wiki="1">The station’s website</a></p>`:'')+'<p class="fine" style="margin-top:8px">Station list from radio-browser.info.</p>';return}
  const it=tr.it||{},y=yearOf(tr),k=tr.k;
  $('abTop').innerHTML=`<p class="abAlb">${esc(it.alb||tr.t)}</p><p>${esc([tr.a,y||'',it.g||''].filter(Boolean).join(' · '))}</p>${it.alb&&st.id!=='album'?'<div class="chips"><button class="chip" data-ab="album">Play the album</button><button class="chip" data-ab="versions" id="abVer" hidden>Other versions</button></div>':'<div class="chips"><button class="chip" data-ab="versions" id="abVer" hidden>Other versions</button></div>'}<h4 id="abSnd">How it sounds</h4>`;
+ if(st.id!=='show')showsOf(tr.a).then(L=>{const s3=curSt();if(L.length&&s3&&s3.now&&s3.now.k===k&&$('abTop').querySelector('.chips'))$('abTop').querySelector('.chips').insertAdjacentHTML('beforeend','<button class="chip" data-ab="shows">Live shows</button>')}).catch(()=>{});
  renderSound();$('abSnd').hidden=!$('sound').innerHTML;
  const m=$('abMore');m.innerHTML=loadRowP('Looking it up…');m.style.marginTop='14px';
- Promise.all([creditsOf(tr).catch(()=>0),wikiOf(tr).catch(()=>0)]).then(([c,w])=>{
+ Promise.all([creditsOf(tr).catch(()=>0),wikiOf(tr).catch(()=>0),factsOf(tr).catch(()=>0)]).then(([c,w,f])=>{
   const s2=curSt();if(!s2||!s2.now||s2.now.k!==k)return;let h='';
   const nm=(l,kd)=>`<div class="chips" style="margin-top:6px">${l.map(x=>x[1]?`<button class="chip" data-cr="${esc(x[1])}" data-cn="${esc(x[0])}" data-ck="${kd}">${esc(x[0])}</button>`:`<span class="chip" style="border-style:dashed">${esc(x[0])}</span>`).join('')}</div>`;
   if(c&&c.w.length)h+=`<h4>Written by</h4>${nm(c.w,'w')}`;
   if(c&&c.p.length)h+=`<h4>Produced by</h4>${nm(c.p,'p')}`;
   if(c&&c.wk&&st.id!=='versions')versionsOf(tr).then(v=>{const b=$('abVer'),s3=curSt();if(v&&b&&s3&&s3.now&&s3.now.k===k)b.hidden=false}).catch(()=>{});
+  if(f)h+=`<h4>${esc(tr.a)} at a glance</h4><dl class="facts">${f.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`;
   if(w)h+=`<h4>${w.k==='song'?'About the song':'About '+esc(tr.a)}</h4><p>${esc(w.x)}</p>${w.u?`<p class="fine" style="margin-top:8px"><a href="${esc(w.u)}" data-wiki="1">Read more on Wikipedia</a></p>`:''}`;
-  m.innerHTML=h+(h?`<p class="fine" style="margin-top:14px">${c?'Credits from MusicBrainz. ':''}${w?'Text from Wikipedia (CC BY-SA).':''}</p>`:'<p class="note" style="margin-top:0">Nothing more is written about this one yet.</p>')});
+  m.innerHTML=h+(h?`<p class="fine" style="margin-top:14px">${c?'Credits from MusicBrainz. ':''}${f?'Facts from Wikidata. ':''}${w?'Text from Wikipedia (CC BY-SA).':''}</p>`:'<p class="note" style="margin-top:0">Nothing more is written about this one yet.</p>')});
 }
 $('pAb').addEventListener('click',e=>{const a=e.target.closest('a[data-wiki]');if(a){e.preventDefault();openUrl(a.href);return}
- const b=e.target.closest('[data-ab]');if(b){b.dataset.ab==='album'?playAlbum():playVersions();return}
+ const b=e.target.closest('[data-ab]');if(b){const v=b.dataset.ab;v==='album'?playAlbum():v==='shows'?openSheet('Live shows',showsSheet(),b,'shows'):playVersions();return}
  const c=e.target.closest('[data-cr]');if(c)creditStation(c.dataset.cr,c.dataset.cn,c.dataset.ck)});
 /* the small player on Home and Library: tap it for the player, swipe it left for the next song, right for the one before */
 function renderMini(){
@@ -2175,7 +2232,7 @@ function lsCommit(){
  const trim=(o,n,f)=>{const e=Object.entries(o);if(e.length>n){e.sort((a,b)=>f(b[1])-f(a[1]));for(const [k] of e.slice(n))delete o[k]}};
  trim(M.a,60,v=>v);if(M.d)trim(M.d,120,v=>v[3]);trim(M.t,80,v=>v[2]);trim(M.s,30,v=>v[1]);save();
 }
-function lsStart(st,tr){lsCommit();LS.tr=tr;LS.sid=st.id;LS.counted=0;LS.at=0;LS.heard=0;LS.full=0;LS.sent=0;LS.t0=Date.now()}
+function lsStart(st,tr){lsCommit();LS.tr=tr.live?null:tr;LS.sid=st.id;LS.counted=0;LS.at=0;LS.heard=0;LS.full=0;LS.sent=0;LS.t0=Date.now()}
 /* ListenBrainz: once a full song has been heard for 4 minutes, or half its length, it goes to the listener's profile */
 function lbDue(){
  const tr=LS.tr,d=tr&&tr.it&&tr.it.ms/1000;
@@ -3195,7 +3252,7 @@ function forgotten(){
  return [...out.values()]}
 /* a side trip (an album, other versions, a producer's songs) plays in order, then goes back to the station it left */
 function sideTrip(id,name,T,sub){
- const from=curSt(),back=from?(/^(album|versions|credit)$/.test(from.id)?from.back:from.id):'';
+ const from=curSt(),back=from?(/^(album|versions|credit|show)$/.test(from.id)?from.back:from.id):'';
  playMix(id,name,T,'',sub);const st=curSt();if(back&&back!==id)st.back=back;else delete st.back;save()}
 async function playAlbum(){
  const st=curSt(),tr=st&&st.now,it=tr&&tr.it;if(!it||!it.alb)return;closeSheet();
@@ -3302,6 +3359,7 @@ function discAct(act,o){
  if(act==='album'){playAlbum();return true}
  if(act==='versions'){playVersions();return true}
  if(act==='wnow'){closeSheet();playWorld(o.dataset.c);return true}
+ if(act==='show'){closeSheet();playShow(o.dataset.c);return true}
  if(act==='wdec'){closeSheet();worldDecade(o.dataset.c,+o.dataset.d);return true}
  if(act==='tripgo'){tripStart($('tripA').value,$('tripB').value);return true}
  return false}
@@ -3525,6 +3583,8 @@ function renderExplore(){
  $('xpl').hidden=!h.length;$('xplTiles').innerHTML=h.join('');
  const R=DB.rise&&DB.rise.list||[];
  $('riseB').hidden=!R.length;$('riseTiles').innerHTML=R.map(r=>`<button class="stile" data-rise="${esc(r.a)}"><span class="cov">${r.art?`<img src="${esc(bigArt(r.art).replace('600x600','300x300'))}" alt="" loading="lazy" data-fb="${esc(r.a)}">`:tile(r.a)}</span><span><b>${esc(r.a)}</b><small>First songs in ${r.y}</small></span></button>`).join('');
+ if(!$('liveChips').innerHTML){const c=cc().toUpperCase(),cn=(()=>{try{return new Intl.DisplayNames(['en'],{type:'region'}).of(c)}catch(e){return c}})();
+  $('liveChips').innerHTML=`<button class="chip" data-live="countrycode=${esc(c)}" data-n="Live radio from ${esc(cn)}">Near you</button>`+LIVEG.map(g=>`<button class="chip" data-live="tag=${g[0]}&tagExact=true" data-n="Live ${g[1].toLowerCase()} radio">${g[1]}</button>`).join('')}
  $('worldTiles').innerHTML=WORLD.map(w=>`<button class="stile mood world" data-world="${w[0]}" style="--m1:${w[2]};--m2:${w[3]}"><span class="cov" aria-hidden="true"><span>${esc(w[1])}</span></span><span class="vh"><b>${esc(w[1])}</b></span></button>`).join('');
 }
 $('xplTiles').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const v=b.dataset.x;
@@ -3532,6 +3592,7 @@ $('xplTiles').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;cons
  if(v==='trip'){openSheet('Artist to artist',tripSheet(),b,'trip');return}
  if(v==='blend'){openSheet('Blend with a friend',blendSheet(),b,'blend');return}
  if(v.startsWith('next:'))nextDoorStation(v.slice(5))};
+$('liveChips').onclick=e=>{const b=e.target.closest('[data-live]');if(b)playLive(b.dataset.live,b.dataset.n)};
 $('riseTiles').onclick=e=>{const b=e.target.closest('[data-rise]');if(b)startStation({type:'artist',a:b.dataset.rise})};
 $('worldTiles').onclick=e=>{const b=e.target.closest('[data-world]');if(b)openSheet(WORLD.find(x=>x[0]===b.dataset.world)[1],worldSheet(b.dataset.world),b,'world')};
 /* the weekly and daily lists, fetched a little after Start shows, one after another, never while a song is loading */

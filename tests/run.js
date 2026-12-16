@@ -93,6 +93,49 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('#car').isVisible() && (await text(page, '#carSt')) !== a, 'a tap moves to the other station and stays in car mode: ' + await text(page, '#carSt'));
     await ctx.close();
   };
+  tests['live radio, a band’s live shows and facts about the artist'] = async () => {
+    const { ctx, page } = await open();
+    const cors = { 'access-control-allow-origin': '*' }, J = (r, j) => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(j) });
+    const asked = [];
+    await ctx.route(/radio-browser\.info\//, r => { asked.push(r.request().url()); J(r, [
+      { stationuuid: 'u1', name: 'Blue Note Live', url_resolved: 'https://audio.test/r1.mp3', codec: 'MP3', hls: 0, country: 'France', tags: 'jazz,bebop', favicon: 'https://art.test/r1/100x100bb.jpg', homepage: 'https://bluenote.example/' },
+      { stationuuid: 'u2', name: 'blue note live ', url_resolved: 'https://audio.test/r1b.mp3', codec: 'MP3', hls: 0, country: 'France', tags: 'jazz' },
+      { stationuuid: 'u3', name: 'Plain Http', url_resolved: 'http://plain.example/s', codec: 'MP3', hls: 0 },
+      { stationuuid: 'u4', name: 'Smooth Jazz Hour', url_resolved: 'https://audio.test/r2.aac', codec: 'AAC', hls: 0, country: 'United States', tags: 'jazz' }]) });
+    await ctx.route(/^https:\/\/archive\.org\/advancedsearch/, r => J(r, { response: { docs: [
+      { identifier: 'fm1977', creator: 'Fleetwood Mac', date: '1977-08-29T00:00:00Z', venue: 'The Forum', coverage: 'Inglewood, CA' },
+      { identifier: 'tribute', creator: 'Fleetwood Mac Tribute', date: '2010-01-01T00:00:00Z', venue: 'A Bar' }] } }));
+    await ctx.route(/^https:\/\/archive\.org\/metadata\//, r => J(r, { metadata: { creator: 'Fleetwood Mac', date: '1977-08-29', venue: 'The Forum' }, files: [
+      { name: 'fm02.mp3', format: 'VBR MP3', title: 'Dreams', track: '02', length: '04:30' }, { name: 'fm01.mp3', format: 'VBR MP3', title: 'Second Hand News', track: '01', length: '03:05' }, { name: 'fm01.flac', format: 'Flac', title: 'Second Hand News', track: '01' }] }));
+    await ctx.route(/^https:\/\/archive\.org\/download\//, r => r.fulfill({ status: 302, headers: { location: 'https://audio.test/show.wav' } }));
+    await ctx.route(/^https:\/\/archive\.org\/services\/img\//, r => r.fulfill({ status: 302, headers: { location: 'https://art.test/show/100x100bb.jpg' } }));
+    await ctx.route(/^https:\/\/query\.wikidata\.org\//, r => { const b = (p, v, l) => ({ p: { value: 'http://www.wikidata.org/prop/direct/' + p }, v: { value: v }, vLabel: { value: l || v } });
+      J(r, { results: { bindings: [b('P740', 'http://www.wikidata.org/entity/Q84', 'London'), b('P571', '1967-07-01T00:00:00Z'), b('P527', 'http://e/Q1', 'Stevie Nicks'), b('P527', 'http://e/Q2', 'Mick Fleetwood'), b('P264', 'http://e/Q3', 'Warner Records')] } }) });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 3);
+    await page.click('#tabAb'); await page.waitForSelector('#pAb .facts', { timeout: 8000 });
+    const f = await text(page, '#pAb .facts');
+    ok(/From\s*London/.test(f) && /Years\s*1967–now/.test(f) && /Stevie Nicks, Mick Fleetwood/.test(f) && /Warner Records/.test(f), 'This song lists facts about the artist: ' + f.replace(/\s+/g, ' '));
+    ok(/Facts from Wikidata/.test(await text(page, '#pAb')), 'and says where they came from');
+    await page.waitForSelector('#pAb [data-ab=shows]', { timeout: 8000 }); await page.click('#pAb [data-ab=shows]');
+    await page.waitForSelector('#sheet.show [data-o=show]');
+    ok(await page.locator('#sheet [data-o=show]').count() === 1 && /The Forum/.test(await text(page, '#sheetBody')) && /Inglewood/.test(await text(page, '#sheetBody')), 'Live shows lists the band’s own concerts, not a tribute band’s');
+    await page.click('#sheet [data-o=show]');
+    await page.waitForFunction(() => document.getElementById('title').textContent === 'Second Hand News', null, { timeout: 8000 });
+    ok(/Live recording/.test(await text(page, '#plabel')) && /The Forum/.test(await text(page, '#why')), 'the show plays from its first song, as a live recording: ' + await text(page, '#why'));
+    ok(await S(page, () => window.__cy.curSt().queue.map(q => q.t).join()) === 'Dreams', 'its other songs follow in order, the FLAC copy left out');
+    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#liveChips [data-live]');
+    ok(await page.locator('#liveChips [data-live]').count() >= 10 && /Near you/.test(await text(page, '#liveChips')), 'Explore offers live radio: near you and by kind of music');
+    await page.click('#liveChips [data-n="Live jazz radio"]');
+    await page.waitForFunction(() => document.getElementById('title').textContent === 'Blue Note Live', null, { timeout: 8000 });
+    ok(asked.some(u => /tag=jazz&tagExact=true/.test(u) && /is_https=true/.test(u)), 'it asks the open radio list for jazz stations');
+    ok(await text(page, '#plabel') === 'Live' && await text(page, '#stName') === 'Live jazz radio', 'a station plays, marked Live: ' + await text(page, '#plabel'));
+    ok(await S(page, () => window.__cy.curSt().queue.map(q => q.t).join()) === 'Smooth Jazz Hour', 'Next goes to another station; a repeat and a plain-http one are left out');
+    ok(await page.locator('#up').isHidden() && await page.locator('#down').isHidden(), 'a radio station cannot be thumbed up or down');
+    await page.click('#tabAb'); await page.waitForFunction(() => /radio-browser/.test(document.getElementById('pAb').textContent));
+    ok(/France/.test(await text(page, '#abTop')) && await page.locator('#pAb a[data-wiki]').count() === 1, 'This song shows the station’s country and website');
+    ok(await S(page, () => window.__cy.LS.tr) === null, 'a radio station is not counted as a song you heard');
+    await ctx.close();
+  };
   tests['the whole album, other versions and a producer’s songs: side trips that come back'] = async () => {
     const { ctx, page } = await open();
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
