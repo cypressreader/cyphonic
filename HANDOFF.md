@@ -1,7 +1,10 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 6:09 PM Pacific)
-- **Live:** version 5.0, build 152 — https://github.com/cypressreader/cyphonic/releases/download/v152/cyphonic.apk
+- **Live:** version 5.1, build 153 — https://github.com/cypressreader/cyphonic/releases/download/v153/cyphonic.apk
+- **Asked, waiting on David:** a moving wave on the song bar like Samsung's media panel, in album colors. Artifact with 8
+  styles (Glow hills closest): https://claude.ai/artifact/9vt9XSejwcsMMUVmq5AahD. Can't change Samsung's own panel bar; no
+  real beat (Apple/YouTube audio can't be listened to). Live radio bar stays.
   `main` = `claude/next`. Full suite before the build: 832 passed, 1 failed (the 4.3 edge-to-edge cover check, rewritten
   for the framed cover, passes). First CI try (build 151) failed the live-shows test: the stand-in's redirect to
   audio.test did not play on the build machine; `tests/mock.js` now serves archive.org/download audio directly.
@@ -10,7 +13,7 @@
   (SomaFM gives titles, KEXP's mp3 stream sends empty notes); `icyPoll` every 25 s; Like saves the song. Radio lists:
   400 asked, up to 120 kept, own country first, Up next shows them all. Live shows: looked up when a song starts, in
   the ⋯ menu, and an Explore block (`showsWarm`, `SHOWS0`).
-- **On `claude/next`, not built (next 5.1):** Fold right side scrolls by itself (`fitArt` sizes `.side`, panels
+- **Built in 5.1 (build 153):** Fold right side scrolls by itself (`fitArt` sizes `.side`, panels
   scroll); radio asks `countrycode=<yours>` first, world only under 20, News drops music-tagged stations, cache `live2`;
   saved live stations (`radioPl` playlist kind 'radio': Library pin/group, Explore `#liveMine`, ⋯ menu, This song);
   **Live shows removed** (David: rather none than few; the archive only has taping-friendly bands). Tests: '5.1: on
