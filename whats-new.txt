@@ -1,3 +1,8 @@
+5.6
+- On the Fold, Home stays in place: the Made for you row scrolls sideways instead of running off the screen, so the small player and tabs stay at the bottom and the page no longer slides around.
+- On the Fold, the player itself can no longer move while it is open. Only the right side (Up next, Lyrics, This song) scrolls.
+- Top songs around the world adds Argentina, Canada, Taiwan and Jamaica.
+
 5.5
 - A calmer new look: dark charcoal with mint as the one bright color. In light mode the page is a soft off-white with white cards.
 - "My Cyren" and the song title in the player use a book-style font.

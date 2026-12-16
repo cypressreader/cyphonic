@@ -12,6 +12,12 @@
   mock-ups of today / first version / combined (my pick: charcoal + mint, serif only on My Cyren and the song title,
   one big card + small ones, its Home order, light mode): https://claude.ai/artifact/NL6DD2d4aLzXBZfavY9YuE.
   David picked the combined version + 8 moods: built as 5.5.
+- **Ready on claude/next, not built (waiting for "Build"): 5.6.** David's 5.5 Fold recording: Home panned as a whole
+  (bottom bar off-screen until you scrolled, off-center) because `#mfyTiles` (a `.shelf`, overflow:visible on wide)
+  ran past the right edge and Android widened the page; fixed with overflow-x:auto on #mfyTiles + `html{overflow-x:clip}`
+  (body's clip alone is ignored by the WebView). Wide player: `:root:has(#app.playing){overflow-y:hidden}` so the page
+  cannot move. WORLD adds ar, ca, tw, jm (Jamaica's Apple chart is real dancehall). Guards in discovery + 5.1 Fold test.
+  863/0 dark and light.
 - **Live: 5.5, build 157 (https://github.com/cypressreader/cyphonic/releases/download/v157/cyphonic.apk), unseen on a phone:**
   the combined look (colors in `:root`, CSS block "5.5: the combined look" before `</style>`), Home order via phone
   `order` CSS (#jbi 1, #mfy 2, #liveB 3, #pandoraCard 4, #likedStart 5), new `#v-explore` view (VIEWS start/explore/
@@ -77,7 +83,7 @@
   `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
-1. David's feedback on 5.5 (combined look, Explore tab, 8 moods) on his Fold.
+1. Build 5.6 when David says so; then his feedback on the Fold (Home no longer pans, player locked).
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
    and country decades on a real network.
 3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).

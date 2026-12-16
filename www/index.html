@@ -268,6 +268,8 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .kv small{display:block;color:var(--soft);font-size:15px}
 .load{display:flex;align-items:center;gap:10px;color:var(--soft);padding:14px 4px}
 .load i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--mint);animation:spin 1s linear infinite;flex:none}
+/* 5.6: the page never pans sideways (on the Fold a too-wide row made Home, bottom bar and all, slide around) */
+html{overflow-x:clip}
 @media(min-width:680px){
  .np{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}
  .side{padding-top:58px}
@@ -428,6 +430,8 @@ nav a[aria-current=page] svg{color:var(--acc)}
    thin light rim; its column is wider and the words under it smaller ("album art could be bigger") */
 @media(min-width:680px) and (not (vertical-viewport-segments:2)) and (not (device-posture:folded)){
  #v-playing .np{grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr)}
+ /* 5.6: while the player is open the page itself cannot move; only the right side scrolls */
+ :root:has(#app.playing){overflow-y:hidden;overscroll-behavior:none}
  #v-playing .side{display:flex;flex-direction:column}#v-playing .side>[role=tabpanel]{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
  #v-playing #art{border-radius:12px;box-shadow:0 30px 70px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.14)}
  :root[data-look=light] #v-playing #art{box-shadow:0 30px 70px rgb(0 0 0/.35),0 0 0 1px rgb(0 0 0/.08)}
@@ -541,7 +545,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 #jbiTiles .jt .pa{width:120px;align-self:auto}#jbiTiles .jt .pa .cov{width:120px;height:120px;min-height:0;border-radius:8px}
 #jbiTiles .jt b{font-size:14px;font-weight:600}#jbiTiles .jt small{font-size:12px}#jbiTiles>:only-child{grid-column:auto}
 /* Made for you: the first one big, the rest small beside it */
-#mfyTiles{grid-auto-flow:column;grid-template-rows:repeat(2,104px);grid-auto-columns:156px;gap:8px}
+#mfyTiles{grid-auto-flow:column;grid-template-rows:repeat(2,104px);grid-auto-columns:156px;gap:8px;overflow-x:auto;scrollbar-width:none}#mfyTiles::-webkit-scrollbar{display:none}
 #mfyTiles>.stile{position:relative;justify-content:flex-end;gap:0;padding:10px;border-radius:12px;background:var(--panel);overflow:hidden}
 #mfyTiles>.stile .cov,#mfyTiles>.stile .pa{position:absolute;left:10px;top:10px;width:44px;height:44px;aspect-ratio:auto;border-radius:6px;box-shadow:none}#mfyTiles>.stile .pa .cov{position:static}
 #mfyTiles>.stile:not(:first-child) .newb{display:none}#mfyTiles>.stile .newb{z-index:2}#mfyTiles>.stile b{font-size:14px;line-height:1.2}#mfyTiles>.stile small{font-size:12px}
@@ -737,7 +741,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='5.5';
+const APP_LABEL='5.6';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -3731,7 +3735,7 @@ async function loadRising(){
 }
 
 /* 7. Around the world: what each country is playing most, from Apple's free charts, refreshed daily */
-const WORLD=[['br','Brazil','#2f9e5b','#0f4d2a'],['jp','Japan','#e0566b','#7a1d2e'],['ng','Nigeria','#3aa86a','#11502f'],['kr','South Korea','#4a7fe0','#1c3a84'],['fr','France','#6a78e0','#2a2f7a'],['mx','Mexico','#e0873a','#7a3a12'],['gb','United Kingdom','#8a6cc0','#33245a'],['in','India','#e8a23c','#8a4a12'],['za','South Africa','#d8b43c','#6a4a12'],['es','Spain','#e05a3a','#7a1f12']];
+const WORLD=[['br','Brazil','#2f9e5b','#0f4d2a'],['jp','Japan','#e0566b','#7a1d2e'],['ng','Nigeria','#3aa86a','#11502f'],['kr','South Korea','#4a7fe0','#1c3a84'],['fr','France','#6a78e0','#2a2f7a'],['mx','Mexico','#e0873a','#7a3a12'],['gb','United Kingdom','#8a6cc0','#33245a'],['in','India','#e8a23c','#8a4a12'],['za','South Africa','#d8b43c','#6a4a12'],['es','Spain','#e05a3a','#7a1f12'],['ar','Argentina','#5aa8e0','#1d4f7a'],['ca','Canada','#e04a4a','#7a1616'],['tw','Taiwan','#3ab0a8','#0f4f4a'],['jm','Jamaica','#c8b830','#3a5a14']];
 function chartOf(c){return cached('chart',c,DAY,async()=>{
  let L=[];
  try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/50/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||''}))}catch(e){}

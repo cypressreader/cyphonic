@@ -33,7 +33,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   async function open(o) {
     o = o || {};
     native = !!o.native;
-    const ctx = await browser.newContext({ viewport: o.viewport || { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, locale: 'en-US', colorScheme: o.colorScheme || process.env.LOOK || 'dark' });
+    const ctx = await browser.newContext({ viewport: o.viewport || { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, locale: 'en-US', colorScheme: o.colorScheme || process.env.LOOK || 'dark', ...(o.ctx || {}) });
     const m = await mock.install(ctx, o.mock);
     await ctx.addInitScript(t => { window.__CYTEST = t; }, Object.assign({ fast: true }, o.test || {}));
     if (o.native) await ctx.addInitScript(o.native);
@@ -146,6 +146,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const b0 = await S(page, () => [document.getElementById('art').getBoundingClientRect().top, document.scrollingElement.scrollHeight - innerHeight, document.getElementById('pAb').scrollHeight > document.getElementById('pAb').clientHeight + 200]);
       await at('pAb'); await page.mouse.wheel(0, 1500); await sleep(400);
       const b1 = await S(page, () => [document.getElementById('art').getBoundingClientRect().top, document.getElementById('pAb').scrollTop, scrollY]);
+      ok(await S(page, () => getComputedStyle(document.documentElement).overflowY === 'hidden'), vp.width + 'x' + vp.height + ': with the player open the page itself cannot scroll (5.5 report from the Fold)');
       ok(b0[1] <= 1 && b0[2] && b1[0] === b0[0] && b1[1] > 0, vp.width + 'x' + vp.height + ': This song with a long story scrolls inside the right side; the player stays put: ' + JSON.stringify([b0, b1]));
       await ctx.close();
     }
@@ -2146,6 +2147,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(same <= wk.n / 2, 'songs from different favorites take turns (' + same + ' repeats in a row)');
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mfyTiles [data-mfy=wk]');
     ok(/New Monday/.test(await text(page, '#mfyTiles [data-mfy=wk]')), 'the tile says it is new each Monday');
+    /* 5.5 report: on the Fold, Made for you ran past the right edge, so Android panned the whole page, bottom bar and all */
+    await page.setViewportSize({ width: 750, height: 832 }); await sleep(300);
+    const past = await S(page, () => [...document.querySelectorAll('body *')].filter(e => { if (e.getBoundingClientRect().right <= innerWidth + 1 || !e.getClientRects().length) return false; for (let p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible' && p !== document.body) return false; return true; }).map(e => (e.id || e.className)).slice(0, 5));
+    ok((await page.locator('#mfyTiles>*').count()) >= 4 && !past.length, 'on the Fold nothing on Home runs past the right edge: ' + past.join(', '));
+    await page.setViewportSize({ width: 374, height: 860 }); await sleep(300);
     await page.click('#mfyTiles [data-mfy=wk]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'wk' && s.now; }, null, { timeout: 8000 });
     ok(/^For fans of /.test(await text(page, '#why')) && !/new to you/i.test(await text(page, '#v-playing')), 'the player says who it is for, and never "new to you": ' + await text(page, '#why'));
