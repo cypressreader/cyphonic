@@ -11,8 +11,15 @@
   #A5CE83, sans, familiar layouts; nav Home/Explore/Library with Now playing opened from the mini player). Side-by-side
   mock-ups of today / first version / combined (my pick: charcoal + mint, serif only on My Cyren and the song title,
   one big card + small ones, its Home order, light mode): https://claude.ai/artifact/NL6DD2d4aLzXBZfavY9YuE.
-  Waiting on David's pick.
-- **Live: 5.4, build 156 (https://github.com/cypressreader/cyphonic/releases/download/v156/cyphonic.apk), unseen on a phone:** David said "Do all of it and build" for the redesign
+  David picked the combined version + 8 moods: built as 5.5.
+- **Live: 5.5, build 157 (https://github.com/cypressreader/cyphonic/releases/download/v157/cyphonic.apk), unseen on a phone:**
+  the combined look (colors in `:root`, CSS block "5.5: the combined look" before `</style>`), Home order via phone
+  `order` CSS (#jbi 1, #mfy 2, #liveB 3, #pandoraCard 4, #likedStart 5), new `#v-explore` view (VIEWS start/explore/
+  playing/stations; nav Now playing -> Explore; player opens from the small player), big Liked card (`.ltiles.big`),
+  8 MOODS with optional {adv,deep} applied by `mymSet`. Fixes: weekly mix credits the favorite that did not just play;
+  `requeue` keeps dropped Up next keys in `st.drop` (heardIn includes them) so Make a new one never repeats them
+  (was a 1-in-6 flake under load). 858/0 dark and light.
+- **Was live: 5.4, build 156 (https://github.com/cypressreader/cyphonic/releases/download/v156/cyphonic.apk), unseen on a phone:** David said "Do all of it and build" for the redesign
   (proposal https://claude.ai/artifact/Ru8cTZbGfkEKEZk3cP2joW). Done:
   - `tile()` = initials on one of 8 colors (`MONO`, `monoOf` hash); every no-picture cover uses it. No SVG gradients
     (a gradient defined in a hidden SVG renders blank in Chrome).
@@ -70,7 +77,7 @@
   `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
-1. David's feedback on the 5.4 redesign (Home, Library, Live radio) on his Fold.
+1. David's feedback on 5.5 (combined look, Explore tab, 8 moods) on his Fold.
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
    and country decades on a real network.
 3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).
