@@ -1,3 +1,10 @@
+5.1
+- Make a new one: in the ⋯ menu on your weekly discovery, Forgotten favorites, daily mixes and Hidden gems. You get a fresh set right away, with none of the same songs.
+- Save radio stations you like. They show up first on Explore and in your Library, where you can pin them.
+- Radio plays stations from your own country first, and News has only news stations.
+- On the Fold, the right side scrolls by itself while the player stays put.
+- Live shows are gone. There weren't enough concerts to be worth it.
+
 5.0
 - On the phone, the cover is a framed square floating on a glow of its own colors, like on the Fold.
 - Live radio shows the song on air (on stations that share it), and a thumbs up saves that song to your liked songs.
