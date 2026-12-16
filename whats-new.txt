@@ -1,3 +1,13 @@
+5.8
+- On the Fold, the player really is pinned now: only the right side scrolls. Your phone had been skipping every Fold-only setting, so you'll also see the wider cover with its shadow and the soft color glow for the first time.
+- Country charts find their newest songs. Before, songs too new for Apple's search were skipped (Argentina skipped six in a row). With full songs on, YouTube is tried before any song is skipped.
+- Country charts spread an artist out: a new album at the top of a chart no longer plays eight songs in a row.
+- Your saved radio stations show what's on air on Home, without playing them.
+- On live radio, This song shows the song on air and its artist's story, facts and credits, under the station.
+- Library: "Play My Cyren" moved into the header (it was covering your History), and moods, Hidden gems and daily mixes each get their own symbol instead of sharing one cover.
+- Explore: shorter country tiles with the flag beside the name, the Rabbit hole card shows where it starts, and mood names line up.
+- Home: "Made for you" names no longer hide under the covers.
+
 5.7
 - On the Fold, the player is pinned to the screen. Only the right side (Up next, Lyrics, This song) scrolls; the cover and buttons stay where they are.
 - Saved radio stations say "USA" instead of the country's full name, and name a kind of music you'd recognize.

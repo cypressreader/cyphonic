@@ -233,6 +233,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Lose It Again', null, { timeout: 8000 });
     ok(await text(page, '#artist') === 'Hatchie' && /Live on News 0/.test(await text(page, '#why')), 'the song on air shows, with the station under it: ' + await text(page, '#why'));
     ok(await S(page, () => window.__native.calls.some(c => c[0] === 'icy' && /audio\.test\/n0\.mp3/.test(c[1].url))), 'the app asks the stream itself what is playing');
+    /* 5.8 (David): This song gives the station, then the song on air and its artist, as for any song */
+    await page.click('#tabAb'); await page.waitForFunction(() => /On air now/.test(document.getElementById('pAb').textContent) && !/Looking it up/.test(document.getElementById('pAb').textContent), null, { timeout: 8000 }).catch(() => {});
+    { const ab = await text(page, '#pAb');
+      ok(/News 0/.test(ab) && /On air now\s*Lose It Again\s*Hatchie/.test(ab) && !/Looking it up/.test(ab) && !/United States Of America/.test(ab), 'This song names the station, then the song on air and what is known about its artist: ' + ab.replace(/\s+/g, ' ').slice(0, 300)); }
+    await page.click('#tabUp');
     ok(await page.locator('#up').isVisible() && await page.locator('#down').isHidden(), 'once a song is named it can be liked');
     await page.click('#up');
     ok(await S(page, () => { const l = Object.values(window.__cy.DB.liked); return l.some(x => x.t === 'Lose It Again' && x.a === 'Hatchie'); }), 'a like saves the song, not the station');
@@ -240,6 +245,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Vampire Empire', null, { timeout: 8000 });
     ok(await page.locator('#up[aria-pressed=false]').count() === 1, 'the next song on air starts unliked');
     ok(await S(page, () => { const c = window.__native.calls.filter(c => c[0] === 'playing').pop(); return c && c[1].title === 'Vampire Empire' && /Big Thief · News 0/.test(c[1].artist); }), 'the lock screen shows the song and the station');
+    await ctx.close();
+  };
+  tests['saved radio stations say what is on air on Home, without playing'] = async () => {
+    /* 5.8 (David): "radio should automatically tell me what's playing if it's a station I favorited" */
+    const nat = () => { const calls = []; const P = (nm, f) => (a) => { calls.push([nm, a]); return Promise.resolve(f ? f(a) : {}); };
+      window.__native = { calls };
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P('info', () => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app' })), playing: P('playing'), stopped: P('stopped'), power: P('power', () => ({ saver: false })),
+        icy: P('icy', a => ({ title: /k1/.test(a.url) ? 'Hatchie - Lose It Again' : /s2/.test(a.url) ? 'Station ID' : '' })) } } }; };
+    const { ctx, page } = await open({ native: nat, mock: { audioSeconds: 60 } });
+    await page.waitForSelector('#v-start.on');
+    await S(page, () => { const D = window.__cy.DB; D.playlists.unshift({ id: 'radio', name: 'Your radio stations', kind: 'radio', ts: Date.now(), tracks: [
+      { k: 'live|k1', t: 'KEXP', a: 'The United States Of America', file: 'https://audio.test/k1.mp3', live: 1, tags: 'indie' },
+      { k: 'live|s2', t: 'Some Talk', a: 'The United States Of America', file: 'https://audio.test/s2.mp3', live: 1, tags: 'talk' }] }); });
+    await page.goto(page.url().split('#')[0] + '#explore'); await page.goto(page.url().split('#')[0] + '#start');
+    await page.waitForFunction(() => /Now: Hatchie – Lose It Again/.test(document.getElementById('liveMine').textContent), null, { timeout: 8000 }).catch(() => {});
+    const subs = await S(page, () => [...document.querySelectorAll('#liveMine .stile small')].map(x => x.textContent));
+    ok(subs[0] === 'Now: Hatchie – Lose It Again', 'a saved station names the song on air without being played: ' + JSON.stringify(subs));
+    ok(subs[1] && !/^Now:/.test(subs[1]), 'a station whose note is not a song keeps its usual line: ' + subs[1]);
+    ok(await S(page, () => window.__cy.au.paused && !window.__cy.curSt()), 'nothing started playing to find out');
+    await page.goto(page.url().split('#')[0] + '#stations'); await sleep(300);
+    const n0 = await S(page, () => window.__native.calls.filter(c => c[0] === 'icy').length); await sleep(1500);
+    eq(await S(page, () => window.__native.calls.filter(c => c[0] === 'icy').length), n0, 'away from Home and Explore it stops asking');
     await ctx.close();
   };
   tests['the whole album, other versions and a producer’s songs: side trips that come back'] = async () => {
@@ -2273,6 +2300,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/^#\d+ in Japan$/.test(await text(page, '#why')), 'a country chart says where each song stands: ' + await text(page, '#why'));
     ok(await S(page, () => { const s = window.__cy.curSt(); return !!(s.now.it && s.now.it.prev) && /^#1 in/.test(document.getElementById('why').textContent); }) && m.itunesCalls.some(c => /^\/lookup\?id=\d+&country=JP/.test(c)), 'a chart song Apple’s search can’t find still plays, found by its own number, starting at #1: ' + await text(page, '#why'));
     m.searchMiss.clear();
+    {
+      /* 5.8, the panel: Argentina's chart was Anuel AA from #1 to #8; the same lead artist waits 3 songs, chart order otherwise */
+      const sp = await S(page, () => { const mk = (t, a) => ({ t, a, k: t }); const T = [mk('1', 'Anuel AA'), mk('2', 'Anuel AA'), mk('3', 'Anuel AA feat. X'), mk('4', 'Anuel AA, Cosculluela & Chris Jedi'), mk('5', 'Bad Bunny'), mk('6', 'KAROL G'), mk('7', 'Duki'), mk('8', 'Emilia'), mk('9', 'Anuel AA')];
+        return window.__cy.spreadArt(T).map(x => x.t).join(','); });
+      eq(sp, '1,5,6,7,2,8,3,4,9', 'a chart full of one artist is spread out, keeping its order otherwise');
+    }
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=br]'); await page.click('#sheetBody [data-o=wnow]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:br' && s.now; }, null, { timeout: 8000 });
     ok(m.charts.includes('mt:jp') && m.charts.includes('br'), 'charts: ' + m.charts.join(','));
