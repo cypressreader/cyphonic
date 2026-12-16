@@ -13,7 +13,18 @@
   but looked unchanged; `#tuneList .btn`). The cover's blurred glow now fills the whole player on the phone too, light
   mode paler with darker gray words (`--soft:#4d4d4d` while playing); Fold: cover column wider (1.25fr), words under the
   cover smaller. Affected tests pass dark + light; run the full suite before Build.
-- Noticed, not fixed: Tune it on "Shoegaze radio" offered Foo Fighters / NIN / Soundgarden / RHCP (not shoegaze):
+- **Also on `claude/next` for 4.9 (4:47 PM Pacific, 16 Dec):** live radio (Explore > "Live radio" chips: near you + 16
+  kinds; radio-browser.info, https mp3/aac only; `liveList`/`playLive`, station id `live`, Next = another station, no
+  thumbs, not counted in listening stats); Live shows (This song chip when the Internet Archive's Live Music Archive has
+  the band: `showsOf`/`showsSheet`/`playShow`, side trip `show`); artist facts from Wikidata (`factsOf`, by MusicBrainz
+  artist id; From / Years / Members / Labels). A song with its own sound file (`tr.file`) skips Apple/YouTube in
+  `playTrack`. The why-line icon is a filled sparkle now (eight rays looked like a spinner). Test: 'live radio, a
+  band’s live shows'. Auto mix: David said skip it (beat data stops at 2022).
+- **Waiting on David:** how the cover ends on the phone (the fade looks half-loaded). Picker with 8 real screenshots:
+  https://claude.ai/artifact/UHPZQjG4Ju9vWFVMoEzrRP (now / clean edge / short fade / rounded bottom / card / big card /
+  clean edge on flat color / card on flat color). CSS for each is in the scratch `cv/variants.json`; rebuild from the
+  page's descriptions if the scratch is gone (phone rule `#v-playing #art img{mask-image}` at the max-width:679px block).
+ "Shoegaze radio" offered Foo Fighters / NIN / Soundgarden / RHCP (not shoegaze):
   `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
