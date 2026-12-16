@@ -141,6 +141,60 @@ public class CyPhonicPlugin extends Plugin {
         call.resolve();
     }
 
+    /** The song a live radio station is playing now. Icecast and Shoutcast streams, when asked with "Icy-MetaData: 1",
+        put a short note ("StreamTitle='Artist - Title';") into the sound every icy-metaint bytes. This reads up to the
+        first note and hangs up (about 16 KB). A web page cannot ask for it, so the app does it here. https only. */
+    @PluginMethod
+    public void icy(final PluginCall call) {
+        final String url = call.getString("url", "");
+        new Thread(() -> {
+            JSObject r = new JSObject();
+            HttpURLConnection c = null;
+            try {
+                URI u = URI.create(url);
+                if (!"https".equalsIgnoreCase(u.getScheme())) throw new Exception("https only");
+                c = (HttpURLConnection) u.toURL().openConnection();
+                c.setRequestProperty("Icy-MetaData", "1");
+                c.setRequestProperty("User-Agent", "Cyren");
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                int every = c.getHeaderFieldInt("icy-metaint", 0);
+                if (every > 0 && every <= 262144) {
+                    InputStream in = c.getInputStream();
+                    byte[] buf = new byte[8192];
+                    // a note can be empty (the station has not said yet): up to three are read
+                    for (int k = 0; k < 3 && !r.has("title"); k++) {
+                    long left = every;
+                    while (left > 0) {
+                        int n = in.read(buf, 0, (int) Math.min(buf.length, left));
+                        if (n < 0) break;
+                        left -= n;
+                    }
+                    if (left > 0) break;
+                    int len = in.read() * 16;
+                    if (len > 0) {
+                        byte[] m = new byte[len];
+                        int got = 0;
+                        while (got < len) {
+                            int n = in.read(m, got, len - got);
+                            if (n < 0) break;
+                            got += n;
+                        }
+                        String note = new String(m, 0, got, java.nio.charset.StandardCharsets.UTF_8);
+                        java.util.regex.Matcher x = java.util.regex.Pattern.compile("StreamTitle='(.*?)';").matcher(note);
+                        if (x.find() && !x.group(1).trim().isEmpty()) r.put("title", x.group(1).trim());
+                    } else if (len < 0) break;
+                    }
+                }
+            } catch (Exception e) {
+                // no note: the station shows its own name
+            } finally {
+                if (c != null) c.disconnect();
+            }
+            call.resolve(r);
+        }).start();
+    }
+
     /** Whether the phone is in power saving mode, so background work can wait. */
     @PluginMethod
     public void power(PluginCall call) {

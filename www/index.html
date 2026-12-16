@@ -400,12 +400,13 @@ nav a[aria-current=page] svg{color:var(--acc)}
 @media(max-width:679px){
  .app.playing{padding-bottom:var(--sb)}body:has(.app.playing) nav{display:none}
  #v-playing{padding-top:0}
- #npClose{display:grid;place-items:center;position:absolute;left:-12px;top:calc(var(--st) + 8px);width:48px;height:48px;border:0;border-radius:50%;background:none;color:#fff;z-index:2;filter:drop-shadow(0 1px 6px rgb(0 0 0/.55))}
- .playing #stBtn{position:absolute;z-index:2;top:calc(var(--st) + 8px);left:40px;right:40px;width:auto!important;max-width:none!important;margin:0!important;padding:0 4px;min-height:48px;color:#fff;text-shadow:0 1px 8px rgb(0 0 0/.65)}
- .playing #stBtn>span:first-child{color:rgb(255 255 255/.82)}.playing #stBtn b{color:#fff}
- #v-playing #art{width:auto!important;margin:0 -20px;aspect-ratio:auto;height:min(100vw,52dvh);border-radius:0;box-shadow:none;background:none;position:relative}
- /* 4.9: the cover ends in a clean edge (David picked it 16 Dec: the fade looked half-loaded) */
- #v-playing #art::after{content:"";position:absolute;inset:0 0 auto;height:150px;background:linear-gradient(rgb(0 0 0/.62),transparent);pointer-events:none}
+ #npClose{display:grid;place-items:center;position:absolute;left:-12px;top:calc(var(--st) + 8px);width:48px;height:48px;border:0;border-radius:50%;background:none;color:var(--ink);z-index:2}
+ .playing #stBtn{position:absolute;z-index:2;top:calc(var(--st) + 8px);left:40px;right:40px;width:auto!important;max-width:none!important;margin:0!important;padding:0 4px;min-height:48px;color:var(--ink)}
+ .playing #stBtn>span:first-child{color:var(--soft)}.playing #stBtn b{color:var(--ink)}
+ /* 5.0: the Fold's framed cover on the phone too (David, 16 Dec): a square card with a deep shadow on the glow, sized by fitArt0 */
+ #v-playing #art{margin:calc(var(--st) + 60px) auto 0;aspect-ratio:1/1;border-radius:12px;overflow:hidden;box-shadow:0 24px 50px rgb(0 0 0/.6),0 0 0 1px rgb(255 255 255/.12);position:relative}
+ :root[data-look=light] #v-playing #art{box-shadow:0 24px 50px rgb(0 0 0/.3),0 0 0 1px rgb(0 0 0/.08)}
+ #v-playing #art img{width:100%;height:100%;object-fit:cover}
  #v-playing .lyv{padding:calc(var(--st) + 64px) 24px 40px}
  #v-playing .info{margin-top:calc(2px + var(--xg,0px))}#v-playing .controls{margin-top:calc(14px + var(--xg,0px))}#v-playing .npbar{margin-top:calc(16px + var(--xg,0px))}#v-playing .side{margin-top:30px}
 }
@@ -508,6 +509,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
     <div class="block" id="xpl" hidden><h2 class="sec">Explore</h2><div class="shelf" id="xplTiles"></div></div>
     <div class="block" id="riseB" hidden><h2 class="sec">Rising artists</h2><div class="shelf round" id="riseTiles"></div></div>
     <div class="block" id="world"><h2 class="sec">Top songs around the world</h2><div class="shelf" id="worldTiles"></div></div>
+    <div class="block" id="showB"><h2 class="sec">Live shows</h2><p class="note" style="margin:0 0 10px">Whole concerts recorded by fans, free from the Internet Archive. Only some artists allow it.</p><div class="chips" id="showChips"></div></div>
     <div class="block" id="liveB"><h2 class="sec">Live radio</h2><div class="chips" id="liveChips"></div></div>
   </div>
  </section>
@@ -875,7 +877,7 @@ const curSt=()=>DB.stations.find(s=>s.id===DB.cur)||null;
 const A=k=>DB.artists[k]||(DB.artists[k]={n:'',w:0,p:0});
 function touchArtist(name,it){const a=A(artistKey(name));if(!a.n)a.n=name;if(it&&it.aid&&artistKey(it.a)===artistKey(name))a.id=it.aid;return a}
 const mkTrack=(t,a,x)=>Object.assign({k:keyOf(t,a),t,a},x||{});
-const lite=tr=>tr&&{k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',src:tr.src,by:tr.by||'',rank:tr.rank||0,caa:tr.caa||'',it:tr.it||null,tag:tr.tag||'',again:tr.again||0,sa:tr.sa||''};
+const lite=tr=>tr&&{k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',src:tr.src,by:tr.by||'',rank:tr.rank||0,caa:tr.caa||'',it:tr.it||null,tag:tr.tag||'',again:tr.again||0,sa:tr.sa||'',...(tr.file?{file:tr.file,live:tr.live||0,home:tr.home||'',tags:tr.tags||'',why:tr.why||''}:{})};
 function addCand(st,tr){
  const m=rtOf(st).cands,old=m.get(tr.k);
  if(old){if(!old.r&&tr.r)old.r=tr.r;if(!old.it&&tr.it)old.it=tr.it;if(!old.caa&&tr.caa)old.caa=tr.caa;
@@ -1189,6 +1191,7 @@ async function playTrack(st,tr,o){
  if(!st.now||st.now.k!==tr.k){st.plays=(st.plays||0)+1;lsStart(st,tr);if(st.trail&&st.plays-(st.hop||0)>HOP)rabbitStep(st)}
  st.now=tr;st.when=nowMs();DB.cur=st.id;
  /* a little into the song, find out quietly whether other artists recorded it too (the More menu offers them) */
+ if(!tr.file&&navigator.onLine!==false)setTimeout(()=>{if(st.now===tr&&!PWR)showsOf(tr.a).catch(()=>{})},TEST.fast?200:5000);
  clearTimeout(verT);if(st.kind!=='playlist')verT=setTimeout(()=>{if(st.now===tr&&curSt()===st&&!PWR&&navigator.onLine!==false)versionsOf(tr).catch(()=>{})},TEST.fast?300:8000);
  st.queue=(st.queue||[]).filter(q=>q.k!==tr.k);
  if(!o.blend)au.pause();loadingNow=true;
@@ -1196,7 +1199,7 @@ async function playTrack(st,tr,o){
  /* live radio and concert recordings bring their own sound file: nothing to look up on Apple or YouTube */
  if(tr.file){tr.it=tr.it||{prev:tr.file,art:'',ms:0};loadingNow=false;startedAt=nowMs();if(!tr.live)DB.lastPlay[tr.k]=nowMs();
   au.src=tr.file;volTick();if(wantPlay)au.play().catch(e=>{if(my===tok&&e&&e.name==='NotAllowedError'){wantPlay=false;renderPreview()}});
-  renderPlaying();mediaMeta(tr,tr.it);keepAlive();fillQueue(st);renderUpNext();save();return}
+  renderPlaying();mediaMeta(tr,tr.it);keepAlive();fillQueue(st);renderUpNext();save();if(tr.live)icyPoll(1);return}
  let it=null;try{it=await ensureIT(tr,true)}catch(e){if(my!==tok)return;loadingNow=false;return playFail(st,'net')}
  if(my!==tok)return;
  if(!it||!it.prev){tr.dead=true;const c=rtOf(st).cands.get(tr.k);if(c)c.dead=true;return advance(st,{quiet:true,dead:true})}
@@ -1464,7 +1467,7 @@ function togglePlay(){
 let kaLast='',kaOn='';/* kaOn: the song whose notification is showing, so a pause at 0:00 keeps it */
 /* what Android shows on the notification and the lock screen. The position goes only with a change (play, pause, a jump,
    a new song): Android moves the bar along by itself from there. force: send the position even if nothing else changed */
-function keepAlive(force){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{const du=au.duration,m={dur:du>0&&isFinite(du)?Math.round(du*10)/10:0,on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:!au.paused,title:tr?tr.t:'',artist:tr?tr.a:'',album:tr&&tr.it&&tr.it.alb||'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[tr.k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast&&force!==true)return;kaLast=key;n.playing(Object.assign({pos:Math.round((au.currentTime||0)*10)/10},m)).catch(()=>{})}catch(e){}}
+function keepAlive(force){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{const du=au.duration,m={dur:du>0&&isFinite(du)?Math.round(du*10)/10:0,on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:!au.paused,title:tr?shown(tr).t:'',artist:tr?(tr.song?shown(tr).a+' · '+tr.t:tr.a):'',album:tr&&tr.it&&tr.it.alb||'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[shown(tr).k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast&&force!==true)return;kaLast=key;n.playing(Object.assign({pos:Math.round((au.currentTime||0)*10)/10},m)).catch(()=>{})}catch(e){}}
 /* buttons on the lock screen, the notification, headphones and the car arrive here */
 window.cyMedia=(cmd,v)=>{const st=curSt();if(!st||!st.now)return;
  if(cmd==='seek'){const d=au.duration;if(d>0&&isFinite(d)&&v>=0){au.currentTime=clamp(+v,0,d-.5);renderPreview();setTimeout(()=>keepAlive(true),300)}return}
@@ -1473,9 +1476,19 @@ window.cyMedia=(cmd,v)=>{const st=curSt();if(!st||!st.now)return;
  if(cmd==='next')$('next').click();else if(cmd==='prev')$('prev').click();
  else if(cmd==='toggle'||(cmd==='play'&&au.paused)||(cmd==='pause'&&!au.paused))togglePlay();
  else if(cmd==='like'){$('up').click();keepAlive()}};
+/* live radio: most stations slip the song's name into the stream ("Artist - Title"). Only the Android app can read it
+   (CyPhonicPlugin.icy hangs up after the first note); every 25 seconds while the station plays */
+const shown=tr=>tr&&tr.live&&tr.song?tr.song:tr;
+const icySplit=x=>{const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(String(x||'').trim());if(!m)return null;const a=m[1].trim(),t=m[2].trim();
+ if(a.length>80||t.length>120||/^(unknown|advert|commercial|station id|jingle)\b/i.test(a)||/^(unknown|advert)/i.test(t))return null;return {k:keyOf(t,a),t,a}};
+let icyT=0;
+function icyPoll(now){clearTimeout(icyT);const st=curSt(),tr=st&&st.now,n=N();if(!tr||!tr.live||!n||!n.icy)return;
+ icyT=setTimeout(icyPoll,TEST.fast?600:25000);if(!now&&(au.paused||PWR))return;
+ n.icy({url:tr.file}).then(r=>{const s2=curSt();if(!s2||s2.now!==tr)return;const p=icySplit(r&&r.title);
+  if((p&&p.k)===(tr.song&&tr.song.k))return;if(p)tr.song=p;else delete tr.song;renderPlaying();mediaMeta(tr,tr.it)}).catch(()=>{})}
 function mediaMeta(tr,it){
  if(!('mediaSession' in navigator))return;
- try{navigator.mediaSession.metadata=new MediaMetadata({title:tr.t,artist:tr.a,album:it.alb||'',artwork:it.art?[{src:bigArt(it.art),sizes:'600x600',type:'image/jpeg'}]:[]});
+ try{navigator.mediaSession.metadata=new MediaMetadata({title:shown(tr).t,artist:tr.song?shown(tr).a+' · '+tr.t:tr.a,album:it.alb||'',artwork:it.art?[{src:bigArt(it.art),sizes:'600x600',type:'image/jpeg'}]:[]});
   navigator.mediaSession.setActionHandler('play',togglePlay);navigator.mediaSession.setActionHandler('pause',togglePlay);
   navigator.mediaSession.setActionHandler('nexttrack',()=>$('next').click());navigator.mediaSession.setActionHandler('previoustrack',()=>$('prev').click())}catch(e){}
 }
@@ -1503,6 +1516,7 @@ function whenText(ts){const d=new Date(ts),n=new Date(nowMs());const day=x=>new 
  if(diff<=0)return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});if(diff===1)return 'Yesterday';if(diff<7)return d.toLocaleDateString([],{weekday:'long'});if(diff<14)return 'Last week';return d.toLocaleDateString([],{month:'short',day:'numeric'})}
 function whyText(st,tr){
  const a=tr.a,ar=DB.artists[artistKey(a)];
+ if(tr.live)return tr.song?'Live on '+tr.t:tr.why||'Live';
  if(st.kind==='playlist')return tr.why||(st.id==='wk'?`For fans of ${tr.by}`:st.id==='fresh'?'Out this week':/^lb:/.test(st.id)?`From ${st.name}`:`From ${st.name}`);
  if(st.blend&&!tr.tag&&sideOf(st,tr))return sideOf(st,tr);
  if(st.trail&&!tr.tag){const h=st.trail[st.trail.length-1];if(st.plan)return tr.src==='own'&&artistKey(a)===artistKey(h)?`Stop ${st.trail.length} of ${st.trail.length+st.plan.length}`:`Near ${h}`;return tr.src==='own'&&artistKey(a)===artistKey(h)?`Rabbit hole · stop ${st.trail.length}`:tr.src==='own'?'Rabbit hole':`Rabbit hole · via ${tr.by}`}
@@ -1545,7 +1559,7 @@ function renderPreview(){
 }
 function renderUpNext(){
  const st=curSt();if(!st)return;const rt=rtOf(st);
- const rows=(st.queue||[]).slice(0,6).map(s=>{
+ const rows=(st.queue||[]).slice(0,st.id==='live'?120:6).map(s=>{
   const ar=DB.artists[artistKey(s.a)];
   const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
   const sd=sideOf(st,s),deep=modeOf(st)==='deep'&&((s.src==='own'&&s.rank>=10)||(s.src==='sim'&&s.rank>=8));
@@ -1561,10 +1575,11 @@ function fitArt0(){
  /* 4.3, phone: the cover runs edge to edge from the top and takes whatever the song, buttons and icon row leave */
  if(matchMedia('(max-width:679px)').matches){const bar=v.querySelector('.npbar');if(!bar||!a.offsetWidth)return;a.style.width='';
   const xg=parseFloat(v.style.getPropertyValue('--xg'))||0,sb=parseFloat(getComputedStyle(v).paddingBottom)||0,rest=bar.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom+10+sb-3*xg;
-  const h=Math.round(Math.max(170,Math.min(innerWidth*1.15,innerHeight-rest)));if(Math.abs(h-a.offsetHeight)>1)a.style.height=h+'px';
+  /* 5.0: a square card, as wide as the screen allows less its margins, below the "Playing from" line */
+  const T=Math.max(0,a.getBoundingClientRect().top+(scrollY||0)),h=Math.round(Math.max(170,Math.min(innerWidth-40,innerHeight-rest-T)));if(Math.abs(h-a.offsetHeight)>1||Math.abs(h-a.offsetWidth)>1){a.style.height=h+'px';a.style.width=h+'px'}
   /* a tall screen: the room left over goes between the song, the buttons and the icon row, so the row sits at the bottom */
-  const x=Math.max(0,Math.min(70,Math.floor((innerHeight-rest-h)/3)));if(x!==xg)v.style.setProperty('--xg',x+'px');
-  if(innerHeight-rest<170&&!v.classList.contains('tight')){v.classList.add('tight');fitArt0()}return}
+  const x=Math.max(0,Math.min(70,Math.floor((innerHeight-rest-T-h)/3)));if(x!==xg)v.style.setProperty('--xg',x+'px');
+  if(innerHeight-rest-T<170&&!v.classList.contains('tight')){v.classList.add('tight');fitArt0()}return}
  a.style.height='';
  const tb=$('tabs'),nav=document.querySelector('nav'),low=v.querySelector('.npbar');if(!low||!a.offsetWidth)return;
  /* one column: the three tabs stay in sight too, unless that would squeeze the cover under 200px (a short screen, or the lyrics line showing) */
@@ -1594,9 +1609,9 @@ function renderPlaying(){
  $('stMode').textContent=st.kind==='playlist'?(st.sub||(st.id==='fresh'?'Updated every Friday':st.shuf?'Playlist · shuffled':'Playlist')):`${modeOf(st)==='deep'?'Deep cuts · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=st.kind==='playlist'?'':`${ENERGY[st.energy-1]} energy`;fitSt();
  const art=tr.it&&tr.it.art?bigArt(tr.it.art):'';
  if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.a)}">`:tile(tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';artTint(art)}
- $('title').textContent=tr.t;$('artist').textContent=tr.a;renderTrail();
+ {const sh=shown(tr);$('title').textContent=sh.t;$('artist').textContent=sh.a}renderTrail();
   $('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+'</span>';
- $('up').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('down').setAttribute('aria-pressed','false');$('up').hidden=$('down').hidden=!!tr.live;
+ $('up').setAttribute('aria-pressed',!!DB.liked[shown(tr).k]);$('down').setAttribute('aria-pressed','false');$('up').hidden=!!tr.live&&!tr.song;$('down').hidden=!!tr.live;
  renderModes();renderSound();renderPreview();renderUpNext();keepAlive();
  if(TABK!==tr.k){TABK=tr.k;if(tabOn==='Ly')renderLy();if(tabOn==='Ab')renderAb()}
 }
@@ -1700,7 +1715,13 @@ $('next').onclick=()=>{
  if(QS.n>=3){QS.n=0;basics(st)}
 };
 $('up').onclick=async()=>{
- const st=curSt();if(!st||!st.now)return;const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
+ const st=curSt();if(!st||!st.now)return;
+ /* on live radio the like is for the song on air, not the station */
+ if(st.now.live){const s2=st.now.song;if(!s2)return;const ar=touchArtist(s2.a);
+  if(DB.liked[s2.k]){delete DB.liked[s2.k];ar.w=Math.max(ar.w-1,0);toast('Like removed.')}
+  else{DB.liked[s2.k]={t:s2.t,a:s2.a,r:'',art:'',url:'',alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;ar.w=Math.max(ar.w,0)+1;toast(`Liked ${s2.t}. It’s with your liked songs.`)}
+  save();renderPlaying();return}
+ const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
  if(DB.liked[k]){const w0=ar.w;delete DB.liked[k];ar.w=Math.max(ar.w-1,0);stTaste(st,artistKey(a),ar.w-w0);save();renderPlaying();toast('Like removed.');return}
  DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];delete DB.skipped[k];
  {const w0=ar.w;ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);fpWiden(st,tr)}save();renderPlaying();
@@ -2096,8 +2117,8 @@ function showsOf(a){return cached('shows',artistKey(a),7*DAY,async()=>{
  return ((j&&j.response&&j.response.docs)||[]).filter(d=>d.date&&artistKey([].concat(d.creator)[0]||'')===ak&&!seen.has(d.date.slice(0,10))&&seen.add(d.date.slice(0,10)))
   .slice(0,12).map(d=>({id:d.identifier,d:d.date.slice(0,10),v:[].concat(d.venue||'')[0]||'',w:[].concat(d.coverage||'')[0]||''}))})}
 const showDate=d=>{const x=new Date(d+'T12:00:00');return isNaN(x)?d:x.toLocaleDateString([],{year:'numeric',month:'short',day:'numeric'})};
-function showsSheet(){const tr=(curSt()||{}).now,L=tr&&CACHE.get('shows',artistKey(tr.a))||[];
- return `<p class="note" style="margin-top:0">Concerts recorded by fans, with ${esc(tr?tr.a:'the band')}’s blessing, from the Internet Archive’s Live Music Archive. Most played first.</p><div>${L.map(s=>`<button class="opt" data-o="show" data-c="${esc(s.id)}">${icList}<span><b>${esc(s.v||'A live show')}</b><small>${esc([showDate(s.d),s.w].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`}
+function showsSheet(a){a=a||((curSt()||{}).now||{}).a||'';const L=CACHE.get('shows',artistKey(a))||[];
+ return `<p class="note" style="margin-top:0">Concerts recorded by fans, with ${esc(a||'the band')}’s blessing, from the Internet Archive’s Live Music Archive. Most played first.</p><div>${L.map(s=>`<button class="opt" data-o="show" data-c="${esc(s.id)}">${icList}<span><b>${esc(s.v||'A live show')}</b><small>${esc([showDate(s.d),s.w].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`}
 async function playShow(id){
  toast('Getting the show…');
  try{const j=await getJSON(IA+'/metadata/'+encodeURIComponent(id),{tries:1,timeout:15000}),m=j&&j.metadata||{},F=j&&j.files||[];
@@ -2112,8 +2133,9 @@ async function playShow(id){
 const RB=['https://de1.api.radio-browser.info','https://nl1.api.radio-browser.info','https://at1.api.radio-browser.info'];
 const LIVEG=[['jazz','Jazz'],['classical','Classical'],['rock','Rock'],['indie','Indie'],['pop','Pop'],['electronic','Electronic'],['hip-hop','Hip-hop'],['soul','Soul'],['blues','Blues'],['country','Country'],['ambient','Ambient'],['oldies','Oldies'],['latin','Latin'],['reggae','Reggae'],['metal','Metal'],['news','News']];
 function liveList(q){return cached('live',q,DAY,async()=>{let err;
- for(const h of TEST.radio?[TEST.radio]:RB){try{const j=await getJSON(h+'/json/stations/search?'+q+'&order=clickcount&reverse=true&limit=80&hidebroken=true&is_https=true',{tries:1,timeout:10000}),seen=new Set();
-  return (Array.isArray(j)?j:[]).filter(s=>/^https:/.test(s.url_resolved||'')&&!s.hls&&/mp3|aac/i.test(s.codec||'')&&s.name&&!seen.has(norm(s.name))&&seen.add(norm(s.name))).slice(0,25)
+ for(const h of TEST.radio?[TEST.radio]:RB){try{const j=await getJSON(h+'/json/stations/search?'+q+'&order=clickcount&reverse=true&limit=400&hidebroken=true&is_https=true',{tries:1,timeout:12000}),seen=new Set(),me=cc().toUpperCase();
+  /* the most listened-to first, with stations from the listener's own country ahead of the rest */
+  return (Array.isArray(j)?j:[]).filter(s=>/^https:/.test(s.url_resolved||'')&&!s.hls&&/mp3|aac/i.test(s.codec||'')&&s.name&&!seen.has(norm(s.name))&&seen.add(norm(s.name))).sort((a,b)=>(b.countrycode===me)-(a.countrycode===me)).slice(0,120)
    .map(s=>({u:s.url_resolved,n:s.name.trim(),c:s.country||'',g:String(s.tags||'').split(',').filter(Boolean).slice(0,3).join(', '),f:/^https:/.test(s.favicon||'')?s.favicon:'',h:/^https?:/.test(s.homepage||'')?s.homepage:'',id:s.stationuuid}))}catch(e){err=e}}
  throw err})}
 async function playLive(q,name){
@@ -2147,11 +2169,11 @@ $('pAb').addEventListener('click',e=>{const a=e.target.closest('a[data-wiki]');i
 function renderMini(){
  const st=curSt(),tr=st&&st.now,on=!!tr&&curView!=='playing';
  $('mini').hidden=!on;$('app').classList.toggle('hasmini',on);$('carBtn').hidden=!tr;
- if(!$('car').hidden){if(!tr)carOff();else{$('carSt').textContent=st.name;$('carSt').setAttribute('aria-label',st.name+'. Next station');$('carSt').disabled=carList().length<2;$('carT').textContent=tr.t;$('carA').textContent=tr.a;$('carUp').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('carPrev').disabled=!pastOf(st).length}}
+ if(!$('car').hidden){if(!tr)carOff();else{$('carSt').textContent=st.name;$('carSt').setAttribute('aria-label',st.name+'. Next station');$('carSt').disabled=carList().length<2;$('carT').textContent=shown(tr).t;$('carA').textContent=shown(tr).a;$('carUp').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('carPrev').disabled=!pastOf(st).length}}
  if(!on)return;
 
  const art=tr.it&&tr.it.art||'';if($('miniArt').dataset.k!==tr.k+art){$('miniArt').dataset.k=tr.k+art;$('miniArt').innerHTML=thumbOf(tr)}
- $('miniT').textContent=tr.t;$('miniA').textContent=tr.a;$('miniGo').setAttribute('aria-label',`Now playing: ${tr.t} by ${tr.a}. Open the player`);
+ $('miniT').textContent=shown(tr).t;$('miniA').textContent=shown(tr).a;$('miniGo').setAttribute('aria-label',`Now playing: ${tr.t} by ${tr.a}. Open the player`);
  $('miniUp').setAttribute('aria-pressed',!!DB.liked[tr.k]);
 }
 {const m=$('mini');let x0=null,y0=0,dx=0,side=false,swiped=0;
@@ -2342,7 +2364,7 @@ function optionsSheet(){
  ${o('ban',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>`,'Never play '+esc(tr.a),`Keep ${esc(tr.a)} off this station, or off every station`)}
  ${o('seedthis',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>`,'Start a station from this song',`A new station built around ${esc(tr.t)}`)}
  ${tr.it&&tr.it.alb&&st.id!=='album'?o('album',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`,'Play the album',esc(tr.it.alb)):''}
- ${CACHE.get('ver',tr.k)&&st.id!=='versions'?o('versions',icList,'Other versions','The same song by other artists'):''}
+ ${CACHE.get('ver',tr.k)&&st.id!=='versions'?o('versions',icList,'Other versions','The same song by other artists'):''}${!tr.live&&(CACHE.get('shows',artistKey(tr.a))||[]).length?o('shows',icList,'Live shows',`Concerts by ${esc(tr.a)}, recorded by fans`):''}
  <p class="ogrp">${pl?'This playlist':'This station'}</p>
  ${o('station',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>`,pl?'Playlist details':'Station settings','')}
  ${pl?'':o('sendst',icShare,'Send this station','')}
@@ -3360,6 +3382,7 @@ function discAct(act,o){
  if(act==='versions'){playVersions();return true}
  if(act==='wnow'){closeSheet();playWorld(o.dataset.c);return true}
  if(act==='show'){closeSheet();playShow(o.dataset.c);return true}
+ if(act==='shows'){openSheet('Live shows',showsSheet(),o,'shows');return true}
  if(act==='wdec'){closeSheet();worldDecade(o.dataset.c,+o.dataset.d);return true}
  if(act==='tripgo'){tripStart($('tripA').value,$('tripB').value);return true}
  return false}
@@ -3583,6 +3606,8 @@ function renderExplore(){
  $('xpl').hidden=!h.length;$('xplTiles').innerHTML=h.join('');
  const R=DB.rise&&DB.rise.list||[];
  $('riseB').hidden=!R.length;$('riseTiles').innerHTML=R.map(r=>`<button class="stile" data-rise="${esc(r.a)}"><span class="cov">${r.art?`<img src="${esc(bigArt(r.art).replace('600x600','300x300'))}" alt="" loading="lazy" data-fb="${esc(r.a)}">`:tile(r.a)}</span><span><b>${esc(r.a)}</b><small>First songs in ${r.y}</small></span></button>`).join('');
+ {const mine=Object.values(DB.artists).filter(a=>a.n&&(CACHE.get('shows',artistKey(a.n))||[]).length).map(a=>a.n).slice(0,8),ks=new Set(mine.map(artistKey));
+  $('showChips').innerHTML=mine.concat(SHOWS0.filter(a=>!ks.has(artistKey(a)))).map(a=>`<button class="chip" data-showa="${esc(a)}">${esc(a)}</button>`).join('')}
  if(!$('liveChips').innerHTML){const c=cc().toUpperCase(),cn=(()=>{try{return new Intl.DisplayNames(['en'],{type:'region'}).of(c)}catch(e){return c}})();
   $('liveChips').innerHTML=`<button class="chip" data-live="countrycode=${esc(c)}" data-n="Live radio from ${esc(cn)}">Near you</button>`+LIVEG.map(g=>`<button class="chip" data-live="tag=${g[0]}&tagExact=true" data-n="Live ${g[1].toLowerCase()} radio">${g[1]}</button>`).join('')}
  $('worldTiles').innerHTML=WORLD.map(w=>`<button class="stile mood world" data-world="${w[0]}" style="--m1:${w[2]};--m2:${w[3]}"><span class="cov" aria-hidden="true"><span>${esc(w[1])}</span></span><span class="vh"><b>${esc(w[1])}</b></span></button>`).join('');
@@ -3592,13 +3617,22 @@ $('xplTiles').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;cons
  if(v==='trip'){openSheet('Artist to artist',tripSheet(),b,'trip');return}
  if(v==='blend'){openSheet('Blend with a friend',blendSheet(),b,'blend');return}
  if(v.startsWith('next:'))nextDoorStation(v.slice(5))};
+$('showChips').onclick=async e=>{const b=e.target.closest('[data-showa]');if(!b)return;const a=b.dataset.showa;
+ let L=[];try{L=await showsOf(a)}catch(x){}if(!L.length){toast('Couldn’t get those shows just now.');return}openSheet('Live shows',showsSheet(a),b,'shows')};
+/* artists the Live Music Archive is known to have plenty of, after the listener's own that it has */
+const SHOWS0=['Grateful Dead','Jack Johnson','Elliott Smith','My Morning Jacket','John Mayer','Death Cab for Cutie'];
+let showsWarmed=0;
+async function showsWarm(){if(showsWarmed||PWR||navigator.onLine===false)return;showsWarmed=1;
+ for(const [,a] of Object.entries(DB.artists).filter(([,a])=>a.n&&(a.w>=1||a.p>=3)).sort((x,y)=>(y[1].w*3+y[1].p)-(x[1].w*3+x[1].p)).slice(0,12)){
+  if(loadingNow)await sleep(1500);try{await showsOf(a.n)}catch(e){}}
+ if(curView==='start')renderExplore()}
 $('liveChips').onclick=e=>{const b=e.target.closest('[data-live]');if(b)playLive(b.dataset.live,b.dataset.n)};
 $('riseTiles').onclick=e=>{const b=e.target.closest('[data-rise]');if(b)startStation({type:'artist',a:b.dataset.rise})};
 $('worldTiles').onclick=e=>{const b=e.target.closest('[data-world]');if(b)openSheet(WORLD.find(x=>x[0]===b.dataset.world)[1],worldSheet(b.dataset.world),b,'world')};
 /* the weekly and daily lists, fetched a little after Start shows, one after another, never while a song is loading */
 let discT=0;
 function discWarm(){clearTimeout(discT);discT=setTimeout(async()=>{if(loadingNow){discWarm();return}
- try{await loadWeekly();await loadLbPl();await loadRising()}catch(e){}},TEST.fast?50:3000)}
+ try{await loadWeekly();await loadLbPl();await loadRising()}catch(e){}showsWarm()},TEST.fast?50:3000)}
 /* Tune this station: a handful of songs from its pool. Say which fit and the station starts out closer to what you meant. */
 let TUNE=null;const clip=new Audio();clip.preload='none';
 function tunePicks(st){
