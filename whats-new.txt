@@ -1,3 +1,9 @@
+4.8
+- A menu opened from another menu has a back arrow at the top that returns you to the one before. Your phone's Back button steps back the same way.
+- Your taste counts dislikes properly ("1 dislike", not a long number).
+- Black-and-white covers give the progress bar a soft gray instead of Cyren's green.
+- On the Fold's big screen, the player now sits on a soft blur of the cover's own colors, with the cover framed like a print.
+
 4.7
 - Settings is a short list now, with a page for each thing. Station settings shows the three dials first; the rest is under More.
 - Your taste is tidy however much you like and dislike: four short cards, "See all", search, sort, and Edit to remove several at once. Skips fade after two months.
