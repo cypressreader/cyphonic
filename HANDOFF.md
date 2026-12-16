@@ -1,20 +1,21 @@
 # Handoff
 
-## Active state (15 Dec 2026, 4:50 PM Pacific)
-- **Live:** 4.7, build 147 — https://github.com/cypressreader/cyphonic/releases/download/v147/cyphonic.apk
-- **On `claude/next`, not built (next is 4.8; bump APP_LABEL in index.html + build-apk.yml, whats-new.txt at TOP):**
-  1. Back arrow for any sheet opened from another sheet (`shStack`, `shBack`, `SHRE`, `#sheetBack` in the sheet header);
-     the phone's Back (`cyBack`) steps back the same way; on a Settings page the arrow goes up a level first (`.sback`).
-  2. Your taste "Playing less" showed "1797229153810 dislikes": `tDis` summed dislike timestamps; now counts (`tHas`).
-  3. Black-and-white covers: the progress bar is gray (`artTint` sets TINT.c to grays) instead of Cyren green.
-     David's "lost the color again" was a B&W cover (Cigarettes After Sex), not a bug in the tint code.
-  4. Fold inner screen, after David's Apple Music iPad shot: square cover kept, the whole screen behind it is the cover
-     blurred into a glow (CSS block "4.8" before `.search label`; `.backdrop .blur` shown again on wide screens).
-     David picked style 10, Glow + framed cover (16 Dec), now on the branch. Page: https://claude.ai/artifact/6qsUUGoqFZzfFAmEVELe1p
-     Each style's CSS override (added inside @media(min-width:680px)) is in `review/tablet-styles.json`; key order = the page's
-     numbers 1-10. David dislikes the Design canvas type: use plain artifact pages like this one.
-- Tests: full suite 804 passed; the 2 fails were test assumptions, fixed and rerun clean. New: "every menu opened
-  from another menu goes back to it", "the cover color follows every song".
+## Active state (16 Dec 2026, 4:16 PM Pacific)
+- **Live:** version 4.8, build 148 — https://github.com/cypressreader/cyphonic/releases/download/v148/cyphonic.apk
+  `main` = `claude/next`. Full suite 806 passed, 0 failed, dark and light.
+- 4.8: back arrow on menus opened from menus (`shStack`/`shBack`/`#sheetBack`, phone Back too); dislike count
+  (`tHas`); gray progress bar for black-and-white covers (`artTint`); Fold inner screen = style 10 (square cover with a
+  deep shadow and light rim on a blurred glow of the cover; CSS block "4.8"). Styles page:
+  https://claude.ai/artifact/6qsUUGoqFZzfFAmEVELe1p, overrides in `review/tablet-styles.json`.
+- David prefers plain artifact pages (dark, tabs on top) over the Design canvas type. An empty canvas
+  "Cyren tablet player: 10 background styles" exists; delete only if he says so.
+- Nothing in progress. Waiting for David's findings from 4.8.
+
+## Next 3 tasks
+1. David's feedback on 4.8: any menu still without a back arrow; the Fold player look on real covers.
+2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
+   and country decades on a real network.
+3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).
 
 ## Earlier builds
 - Version 4.3, build 141 — https://github.com/cypressreader/cyphonic/releases/download/v141/cyphonic.apk
