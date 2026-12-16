@@ -1,3 +1,12 @@
+4.9
+- Live radio: on Explore, pick "Near you" or a kind of music (jazz, classical, rock and more) and real radio stations play. Next tunes to another station.
+- Live shows: when fans have recorded an artist's concerts (with the band's blessing), This song offers "Live shows". Pick a night and the whole show plays, then you're back on your station.
+- This song shows the artist at a glance: where they're from, the years they've been playing, members and record labels.
+- On the phone, the cover ends in a clean edge instead of fading out, and its colors fill the whole player.
+- Tune it: Keep and Drop look like buttons and show what you picked.
+- On the Fold's big screen, the cover is bigger and the words under it smaller.
+- The sparkle next to why a song is playing no longer looks like a loading spinner.
+
 4.8
 - A menu opened from another menu has a back arrow at the top that returns you to the one before. Your phone's Back button steps back the same way.
 - Your taste counts dislikes properly ("1 dislike", not a long number).

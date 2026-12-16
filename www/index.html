@@ -404,7 +404,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
  .playing #stBtn{position:absolute;z-index:2;top:calc(var(--st) + 8px);left:40px;right:40px;width:auto!important;max-width:none!important;margin:0!important;padding:0 4px;min-height:48px;color:#fff;text-shadow:0 1px 8px rgb(0 0 0/.65)}
  .playing #stBtn>span:first-child{color:rgb(255 255 255/.82)}.playing #stBtn b{color:#fff}
  #v-playing #art{width:auto!important;margin:0 -20px;aspect-ratio:auto;height:min(100vw,52dvh);border-radius:0;box-shadow:none;background:none;position:relative}
- #v-playing #art img,#v-playing #art svg{-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+ /* 4.9: the cover ends in a clean edge (David picked it 16 Dec: the fade looked half-loaded) */
  #v-playing #art::after{content:"";position:absolute;inset:0 0 auto;height:150px;background:linear-gradient(rgb(0 0 0/.62),transparent);pointer-events:none}
  #v-playing .lyv{padding:calc(var(--st) + 64px) 24px 40px}
  #v-playing .info{margin-top:calc(2px + var(--xg,0px))}#v-playing .controls{margin-top:calc(14px + var(--xg,0px))}#v-playing .npbar{margin-top:calc(16px + var(--xg,0px))}#v-playing .side{margin-top:30px}
@@ -618,7 +618,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='4.8';
+const APP_LABEL='4.9';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
