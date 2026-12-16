@@ -12,6 +12,14 @@
   sound file (`tr.file`) skips Apple/YouTube in `playTrack`. Why-line icon is a filled sparkle. Phone cover ends in a
   clean edge (David picked it from https://claude.ai/artifact/UHPZQjG4Ju9vWFVMoEzrRP). Also the Tune it buttons, the
   phone-wide glow and the bigger Fold cover. Auto mix: David said skip it (beat data stops at 2022).
+- **On `claude/next`, not built (next 5.0, 5:26 PM Pacific):** phone player = the Fold's framed cover (square card, deep
+  shadow, on the glow; `fitArt0` sizes it below "Playing from"). Radio names the song on air: native
+  `CyPhonicPlugin.icy` reads the Icy-MetaData note and hangs up (compiled + tried on real streams in a stand-alone
+  javac test: SomaFM gives titles, KEXP's mp3 stream sends empty notes); `icyPoll` every 25 s; Like saves the song.
+  Radio lists: 400 asked, up to 120 kept, own country first, Up next shows them all. Live shows: looked up when a song
+  starts, in the ⋯ menu, and an Explore block (`showsWarm`, `SHOWS0`). Tests: 'live radio names the song on air'.
+  This container had no Android SDK (local gradle check not possible); the build machine compiles it. Before Build:
+  bump to 5.0 (both files), whats-new at the top, full suite dark + light.
 - Unseen on a phone: radio streams and concert recordings actually playing (tests use stand-ins), lock screen for a
   live stream (no length).
 - 4.8 (build 148): back arrows on menus from menus, dislike count, gray bar for black-and-white covers, Fold style 10.
