@@ -12,6 +12,11 @@
   mock-ups of today / first version / combined (my pick: charcoal + mint, serif only on My Cyren and the song title,
   one big card + small ones, its Home order, light mode): https://claude.ai/artifact/NL6DD2d4aLzXBZfavY9YuE.
   David picked the combined version + 8 moods: built as 5.5.
+- **Ready on claude/next, not built: 5.7.** David's 5.6 recording: the wide player still scrolled as a whole on the Fold even
+  with the root's overflow hidden (the tabs, position:fixed, stayed put). Now `#v-playing.on` is position:fixed, 100dvh, and
+  fitArt sizes .side from its top to the nav's top. Guard: force the page to scroll; the cover must not move (fails on 5.6).
+  liveSub uses ctry() and the first tag that is a LIVEC kind. Expert review of the recording given in chat (not built).
+  870/0 both looks.
 - **Live: 5.6, build 158 (https://github.com/cypressreader/cyphonic/releases/download/v158/cyphonic.apk), unseen on a phone.** David's 5.5 Fold recording: Home panned as a whole
   (bottom bar off-screen until you scrolled, off-center) because `#mfyTiles` (a `.shelf`, overflow:visible on wide)
   ran past the right edge and Android widened the page; fixed with overflow-x:auto on #mfyTiles + `html{overflow-x:clip}`

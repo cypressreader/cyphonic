@@ -132,7 +132,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.click('#liveChips [data-n="Live jazz radio"]');
       await page.waitForFunction(() => document.getElementById('title').textContent === 'Station 0', null, { timeout: 8000 }); await sleep(400);
       const m = await S(page, () => { const p = document.getElementById('pUp'), d = document.scrollingElement; return { page: d.scrollHeight - innerHeight, ph: p.clientHeight, ps: p.scrollHeight }; });
-      m.side = await S(page, () => { const [l, r] = [...document.querySelector('#v-playing .np').children].map(e => e.getBoundingClientRect().bottom); return Math.round(r - l); });
+      m.side = await S(page, () => { const r = document.querySelector('#v-playing .side').getBoundingClientRect().bottom, n = document.querySelector('nav'), b = n.offsetHeight ? n.getBoundingClientRect().top : innerHeight; return Math.round(r - b); }); /* 5.6: the player is pinned; the right side ends just above the tabs */
       ok(m.side <= 1 && m.page <= 1 && m.ps > m.ph + 200, vp.width + 'x' + vp.height + ': the long list scrolls inside the right side and never makes the page longer than the player: ' + JSON.stringify(m));
       const a0 = await S(page, () => document.getElementById('art').getBoundingClientRect().top);
       const at = async id => { const r = await page.locator('#' + id).boundingBox(); await page.mouse.move(r.x + r.width / 2, r.y + Math.min(r.height, 300) / 2); };
@@ -146,6 +146,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const b0 = await S(page, () => [document.getElementById('art').getBoundingClientRect().top, document.scrollingElement.scrollHeight - innerHeight, document.getElementById('pAb').scrollHeight > document.getElementById('pAb').clientHeight + 200]);
       await at('pAb'); await page.mouse.wheel(0, 1500); await sleep(400);
       const b1 = await S(page, () => [document.getElementById('art').getBoundingClientRect().top, document.getElementById('pAb').scrollTop, scrollY]);
+      /* 5.6 report from the Fold (build 158): the phone scrolled the page anyway; even then the player must not move */
+      const pin = await S(page, () => { const a0 = document.getElementById('art').getBoundingClientRect().top, d = document.createElement('div'); d.style.height = '3000px'; document.body.appendChild(d); document.documentElement.style.overflowY = 'visible'; scrollTo(0, 600); const a1 = document.getElementById('art').getBoundingClientRect().top, y = scrollY; scrollTo(0, 0); d.remove(); document.documentElement.style.overflowY = ''; return [a0, a1, y]; });
+      ok(pin[2] > 0 && pin[0] === pin[1], vp.width + 'x' + vp.height + ': even if the page itself scrolls, the player stays pinned: ' + JSON.stringify(pin));
       ok(await S(page, () => getComputedStyle(document.documentElement).overflowY === 'hidden'), vp.width + 'x' + vp.height + ': with the player open the page itself cannot scroll (5.5 report from the Fold)');
       ok(b0[1] <= 1 && b0[2] && b1[0] === b0[0] && b1[1] > 0, vp.width + 'x' + vp.height + ': This song with a long story scrolls inside the right side; the player stays put: ' + JSON.stringify([b0, b1]));
       await ctx.close();
@@ -171,6 +174,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.goto(home + '#start'); await page.waitForSelector('#liveMine [data-mine]');
     await page.locator('#liveB').scrollIntoViewIfNeeded(); await shot(page, 'radio-home'); await page.click('[data-radioall]'); await page.waitForSelector('#sheet.show .gkgrid'); await sleep(300); await shot(page, 'radio-sheet'); await page.click('#sheetClose'); await sleep(300);
     eq((await page.locator('#liveMine [data-mine] b').allInnerTexts()).join('|'), 'KEXP|SomaFM Indie Pop', 'Explore shows your stations first');
+    eq(await text(page, '#liveMine [data-mine="0"] small'), 'Seattle · Indie', '5.6: a saved station says where it is and what it plays');
     await page.goto(home + '#stations');
     const row = page.locator('#playlists .lrow', { hasText: 'Your radio stations' });
     ok(await row.count() === 1 && /2 live stations/.test(await row.innerText()), 'Library has Your radio stations: ' + (await row.innerText()).replace(/\n/g, ' '));

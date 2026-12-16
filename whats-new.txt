@@ -1,3 +1,7 @@
+5.7
+- On the Fold, the player is pinned to the screen. Only the right side (Up next, Lyrics, This song) scrolls; the cover and buttons stay where they are.
+- Saved radio stations say "USA" instead of the country's full name, and name a kind of music you'd recognize.
+
 5.6
 - On the Fold, Home stays in place: the Made for you row scrolls sideways instead of running off the screen, so the small player and tabs stay at the bottom and the page no longer slides around.
 - On the Fold, the player itself can no longer move while it is open. Only the right side (Up next, Lyrics, This song) scrolls.
