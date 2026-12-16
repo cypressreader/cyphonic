@@ -589,10 +589,10 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 :root[data-look=light] .mini{box-shadow:none;background:color-mix(in srgb,var(--cv) 16%,#fff);border-top:1px solid var(--line)}
 #miniBar{top:-8px;bottom:auto;left:0;width:100%}
 body:has(#mini:not([hidden])) nav{border-top-color:transparent}
-/* Start from something you liked: a round play button, not a small triangle */
-#liked .row>.ico{width:34px;height:34px;padding:9px;border-radius:50%;background:var(--el);color:var(--ink);box-sizing:border-box}
+/* From your likes: a round play button, not a small triangle */
+.row>.ico.pi{width:34px;height:34px;padding:9px;border-radius:50%;background:var(--el);color:var(--ink);box-sizing:border-box}
 /* moods: the symbol sits before the name, in the mood's color, big enough to see */
-#moods .stile.mood .cov{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:end;column-gap:8px;row-gap:2px}
+#moods .stile.mood .cov{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;justify-content:stretch;column-gap:8px;row-gap:2px}
 #moods .stile.mood .cov svg{position:static;width:20px;height:20px;opacity:1;align-self:center;filter:brightness(1.35)}
 #moods .stile.mood .cov small{grid-column:1/-1}
 :root[data-look=light] #moods .stile.mood .cov svg{filter:none}
@@ -606,10 +606,24 @@ body:has(#mini:not([hidden])) nav{border-top-color:transparent}
 #xplTiles>.stile.mood .cov{width:36px}#xplTiles>.stile.mood .cov svg{width:20px;height:20px}
 #xplTiles>.stile.mood b{font-size:15px}#xplTiles>.stile.mood small{font-size:13px}
 #xplTiles>.stile.mood::after{content:'\203A';margin-left:auto;padding-left:8px;color:var(--soft);font-size:24px;line-height:1}
-#xplTiles>.stile.mood:first-child{grid-column:1/-1;flex-direction:column;align-items:flex-start;gap:4px;padding:18px;margin-bottom:6px;border:0;border-radius:14px;background:linear-gradient(120deg,color-mix(in srgb,var(--m1) 55%,var(--panel)),var(--panel))}
+#xplTiles>.stile.mood:first-child{grid-column:1/-1;flex-direction:column;align-items:flex-start;gap:4px;padding:18px;margin-bottom:6px;border:0;border-radius:14px;background:linear-gradient(120deg,color-mix(in srgb,var(--m1) 55%,var(--panel)),color-mix(in srgb,var(--m1) 28%,var(--panel)))}
 #xplTiles>.stile.mood:first-child .cov{display:none}
 #xplTiles>.stile.mood:first-child b{font-size:20px}#xplTiles>.stile.mood:first-child small{color:var(--ink);opacity:.8;font-size:14px}
 #xplTiles>.stile.mood:first-child::after{content:'Start';margin:10px 0 0;padding:7px 16px;border-radius:8px;background:var(--mint);color:var(--on);font-size:14px;font-weight:700}
+/* ---------- 5.7: the expert panel (David, 16 Dec: "Do all of them") ---------- */
+/* a strip in the page color behind the clock and battery, so lists don't slide under them (the player keeps its glow there) */
+body::before{content:'';position:fixed;left:0;right:0;top:0;height:var(--st);background:var(--bg);z-index:8;pointer-events:none}
+body:has(#app.playing)::before{display:none}
+/* songwriters and producers as one line of names; each still starts their station */
+.crl{margin:4px 0 0;line-height:1.8;font-size:15px}
+.crn{background:none;border:0;padding:2px 0;font:inherit;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px;cursor:pointer}
+.crn:hover{text-decoration-color:var(--mint)}
+/* small gray words a little firmer in light mode */
+:root[data-look=light]{--soft:#4f5752}
+.stile.live small,.lrow small,#moods .stile.mood .cov small,.row .meta small{font-size:13px}
+/* a quick fade between Home, Explore and Library (off for anyone who asked for less motion) */
+.view.on{animation:vin .16s ease-out}
+@keyframes vin{from{opacity:0}}
 </style>
 </head>
 <body>
@@ -645,7 +659,7 @@ body:has(#mini:not([hidden])) nav{border-top-color:transparent}
     </div>
     <div class="block" id="liveB"><div class="ghead"><h2 class="sec">Live radio</h2><button data-radioall="1" aria-haspopup="dialog">See all</button></div><div id="liveMine" hidden></div><div id="liveChips"></div></div>
     <div class="block" id="likedStart">
-     <h2 class="sec">Start from something you liked</h2>
+     <h2 class="sec">From your likes</h2>
      <ul class="list" id="liked"></ul>
     </div>
    </div>
@@ -729,7 +743,7 @@ body:has(#mini:not([hidden])) nav{border-top-color:transparent}
    <div id="libSide">
     <div id="newsBox"><h2 class="sec">New from your artists</h2>
     <ul class="list" id="news"></ul></div>
-    <h2 class="sec" style="margin-top:24px">Recently played</h2><ul class="list" id="history"></ul>
+    <h2 class="sec" style="margin-top:24px">History</h2><ul class="list" id="history"></ul>
    </div>
   </div>
   <button class="fab" data-shuffle="1" id="libFab"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span class="vh">Play My Cyren</span></button>
@@ -1336,7 +1350,7 @@ const au=(()=>{
   ap.src=fb;if(want)ap.play().catch(()=>{})}
  return me;
 })();
-let wantPlay=false,tok=0,fails=0,loadingNow=false,startedAt=0,misfit=0;
+let ytLooking='',wantPlay=false,tok=0,fails=0,loadingNow=false,startedAt=0,misfit=0;
 function fmt(x){x=Math.max(0,Math.floor(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
 let verT=0;
 async function playTrack(st,tr,o){
@@ -1363,7 +1377,7 @@ async function playTrack(st,tr,o){
   return advance(st,{quiet:true})}
  misfit=0;
  /* the full song from YouTube, when it can be found */
- let yv=[];if(ytWanted()&&it.prev){try{yv=await ytFind(tr,it)}catch(e){}if(my!==tok)return}
+ let yv=[];if(ytWanted()&&it.prev){ytLooking=tr.k;try{yv=await ytFind(tr,it)}catch(e){}if(ytLooking===tr.k)ytLooking='';if(my!==tok)return}
  loadingNow=false;fails=0;
  if(DB.liked[tr.k])DB.liked[tr.k].lp=nowMs();
  {const ar=touchArtist(tr.a,it);if(!ar.p&&!(ar.w>0))tr.nu=1;ar.p++}
@@ -1662,7 +1676,7 @@ let icyT=0;
 function icyPoll(now){clearTimeout(icyT);const st=curSt(),tr=st&&st.now,n=N();if(!tr||!tr.live||!n||!n.icy)return;
  icyT=setTimeout(icyPoll,TEST.fast?600:25000);if(!now&&(au.paused||PWR))return;
  n.icy({url:tr.file}).then(r=>{const s2=curSt();if(!s2||s2.now!==tr)return;const p=icySplit(r&&r.title);
-  if((p&&p.k)===(tr.song&&tr.song.k))return;if(p)tr.song=p;else delete tr.song;renderPlaying();mediaMeta(tr,tr.it);
+  if((p&&p.k)===(tr.song&&tr.song.k))return;if(p)tr.song=p;else delete tr.song;renderPlaying();if(curView==='start'||curView==='explore')renderExplore();mediaMeta(tr,tr.it);
   /* 5.4: the cover of the song on air, when Apple has it */
   if(p)itSearch(p.t+' '+p.a,3).then(L=>{const x=(L||[]).find(x=>x.art&&artistKey(x.a)===artistKey(p.a));if(x&&tr.song===p){p.art=x.art;renderPlaying()}}).catch(()=>{})}).catch(()=>{})}
 function mediaMeta(tr,it){
@@ -1687,7 +1701,7 @@ function thumbOf(tr,big){
 document.addEventListener('error',e=>{const i=e.target;if(i&&i.tagName==='IMG'&&i.dataset.fb!=null){const d=document.createElement('div');d.innerHTML=tile(i.dataset.fb);i.replaceWith(d.firstChild)}},true);
 const svgUp='<svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" role="img" aria-label="Liked"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/></svg>';
 const svgDn='<svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" role="img" aria-label="Disliked"><path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/></svg>';
-const svgPlay='<svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const svgPlay='<svg class="ico pi" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
 /* a filled four-point sparkle (16 Dec: the eight rays looked like a loading spinner) */
 const svgSpark='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5C12.8 8.6 15.4 11.2 21.5 12 15.4 12.8 12.8 15.4 12 21.5 11.2 15.4 8.6 12.8 2.5 12 8.6 11.2 11.2 8.6 12 2.5Z"/></svg>';
 const svgPlus='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -1734,7 +1748,8 @@ let ppState='';
 function renderPreview(){
  lyrTick();lsTick();
  const tn=(curSt()||{}).now||{},d=au.duration&&isFinite(au.duration)?au.duration:au.yt||tn.live?0:30,p=EQ.drag??(au.currentTime||0);
- const lb=au.yt?'Full song':tn.live?'Live':tn.file?'Live recording':'30-second preview';if($('plabel').textContent!==lb){$('plabel').textContent=lb;$('npSeed').hidden=!!tn.live;$('plabel').classList.toggle('onair',lb==='Live')}
+ /* 5.7: with full songs on, the first moment before the full song arrives says so, not "30-second preview" */
+ const lb=au.yt?'Full song':tn.live?'Live':tn.file?'Live recording':ytLooking&&ytLooking===tn.k?'Getting the full song…':'30-second preview';if($('plabel').textContent!==lb){$('plabel').textContent=lb;$('npSeed').hidden=!!tn.live;$('plabel').classList.toggle('onair',lb==='Live')}
  if(!BEAT.raf)eqDraw();$('ptime').textContent=fmt(p);
  const busy=wantPlay&&(loadingNow||(!au.paused&&au.readyState<3&&!au.ended));
  const s=busy?'busy':(au.paused||!wantPlay)?'play':'pause';
@@ -2342,7 +2357,8 @@ function renderAb(){
  const m=$('abMore');m.innerHTML=loadRowP('Looking it up…');m.style.marginTop='14px';
  Promise.all([creditsOf(tr).catch(()=>0),wikiOf(tr).catch(()=>0),factsOf(tr).catch(()=>0)]).then(([c,w,f])=>{
   const s2=curSt();if(!s2||!s2.now||s2.now.k!==k)return;let h='';
-  const nm=(l,kd)=>`<div class="chips" style="margin-top:6px">${l.map(x=>x[1]?`<button class="chip" data-cr="${esc(x[1])}" data-cn="${esc(x[0])}" data-ck="${kd}">${esc(x[0])}</button>`:`<span class="chip" style="border-style:dashed">${esc(x[0])}</span>`).join('')}</div>`;
+  /* 5.7: the names read as one line ("A, B and C"); each one that leads somewhere is still a tap */
+  const nm=(l,kd)=>{const N=l.map(x=>x[1]?`<button class="crn" data-cr="${esc(x[1])}" data-cn="${esc(x[0])}" data-ck="${kd}">${esc(x[0])}</button>`:`<span>${esc(x[0])}</span>`);return `<p class="crl">${N.length>1?N.slice(0,-1).join(', ')+' and '+N[N.length-1]:N[0]}</p>`};
   if(c&&c.w.length)h+=`<h4>Written by</h4>${nm(c.w,'w')}`;
   if(c&&c.p.length)h+=`<h4>Produced by</h4>${nm(c.p,'p')}`;
   if(c&&c.wk&&st.id!=='versions')versionsOf(tr).then(v=>{const b=$('abVer'),s3=curSt();if(v&&b&&s3&&s3.now&&s3.now.k===k)b.hidden=false}).catch(()=>{});
@@ -3103,7 +3119,7 @@ function covOf(x){
  if(!isPl(x)){const seen=new Set();for(const t of [x.now,...(x.past||[]).slice().reverse(),...(x.queue||[])]){const a=t&&t.it&&t.it.art;if(a&&!seen.has(a)){seen.add(a);arts.push(a)}if(arts.length>=4)break}
   if(!arts.length){const sd=x.seeds[0];if(sd.it&&sd.it.art)arts=[sd.it.art]}}
  /* 5.6: Your radio stations is a 2x2 of its stations' colored tiles: their own logos are often a stray picture that matches nothing */
- else if(x.kind==='radio'&&x.tracks.length)return x.tracks.length>=4?`<span class="cov q">${x.tracks.slice(0,4).map(t=>tile(t.t)).join('')}</span>`:`<span class="cov">${tile(x.tracks[0].t)}</span>`;
+ else if(x.kind==='radio'&&x.tracks.length){const n=Math.min(4,x.tracks.length);return n===1?`<span class="cov">${tile(x.tracks[0].t)}</span>`:`<span class="cov q"${n<4?` style="grid-template:1fr/repeat(${n},1fr)"`:''}>${x.tracks.slice(0,n).map(t=>tile(t.t)).join('')}</span>`}
  const img=a=>`<img src="${esc(a)}" alt="" loading="lazy" data-fb="${esc(x.name)}">`;
  let hc=c;if(!hc&&!arts.length){let h=0;for(const ch of String(x.name))h=(h*31+ch.charCodeAt(0))%360;hc=`hsl(${h} 32% 18%)`}
  return `<span class="cov${arts.length>=4?' q':''}"${hc?` style="--c:${esc(hc)}"`:''}>${arts.length>=4?arts.slice(0,4).map(img).join(''):arts.length?img(arts[0]):tile(x.name)}</span>`;
@@ -3868,7 +3884,7 @@ $('liveMine').onclick=e=>{const b=e.target.closest('[data-mine]'),p=radioPl();if
 $('liveChips').onclick=e=>{const b=e.target.closest('[data-live]');if(b)playLive(b.dataset.live,b.dataset.n)};
 /* 5.4 (redesign): radio as a place: near you, your stations, every kind as a colored card */
 /* 5.6: the line under a saved station says where it is and what it plays ("USA · Indie"), not "Live radio" again */
-const liveSub=t=>{const T=String(t&&t.tags||'').toLowerCase().split(',').map(x=>x.trim()),g=T.find(x=>LIVEC[x])||'',w=[t&&t.a&&t.a!=='Live radio'?ctry(t.a):'',g?g[0].toUpperCase()+g.slice(1):''].filter(Boolean).join(' · ');return w||'Live radio'};
+const liveSub=t=>{const n=(curSt()||{}).now;if(n&&n.live&&t&&n.k===t.k&&n.song)return 'Now: '+n.song.a+' – '+n.song.t;const T=String(t&&t.tags||'').toLowerCase().split(',').map(x=>x.trim()),g=T.find(x=>LIVEC[x])||'',w=[t&&t.a&&t.a!=='Live radio'?ctry(t.a):'',g?g[0].toUpperCase()+g.slice(1):''].filter(Boolean).join(' · ');return w||'Live radio'};
 const liveTile=(n,attr,t)=>`<button class="stile live" ${attr}><span class="cov" aria-hidden="true">${tile(n)}</span><span><b>${esc(n)}</b><small>${esc(liveSub(t))}</small></span></button>`;
 function radioNear(){const c=cc().toUpperCase(),cn=(()=>{try{return new Intl.DisplayNames(['en'],{type:'region'}).of(c)}catch(e){return c}})();
  return `<button class="near" data-live="countrycode=${esc(c)}" data-n="Live radio from ${esc(cn)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/></svg><span><b>Near you</b><small>Stations from ${esc(ctry(cn))}</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`}

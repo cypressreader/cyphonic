@@ -12,10 +12,13 @@
   mock-ups of today / first version / combined (my pick: charcoal + mint, serif only on My Cyren and the song title,
   one big card + small ones, its Home order, light mode): https://claude.ai/artifact/NL6DD2d4aLzXBZfavY9YuE.
   David picked the combined version + 8 moods: built as 5.5.
-- **Ready on claude/next, not built: 5.7.** David's 5.6 recording: the wide player still scrolled as a whole on the Fold even
+- **Live: 5.7, build 159 (https://github.com/cypressreader/cyphonic/releases/download/v159/cyphonic.apk), unseen on a phone.** David's 5.6 recording: the wide player still scrolled as a whole on the Fold even
   with the root's overflow hidden (the tabs, position:fixed, stayed put). Now `#v-playing.on` is position:fixed, 100dvh, and
   fitArt sizes .side from its top to the nav's top. Guard: force the page to scroll; the cover must not move (fails on 5.6).
-  liveSub uses ctry() and the first tag that is a LIVEC kind. Expert review of the recording given in chat (not built).
+  liveSub uses ctry() and the first tag that is a LIVEC kind. Plus all 13 expert-panel items
+  (https://claude.ai/artifact/PwoVMbe9UhPoNaH45CMyym), CSS block "5.7: the expert panel": status strip body::before,
+  .crl/.crn credit names (still tappable), svgPlay = .ico.pi round, `ytLooking` drives "Getting the full song…",
+  liveSub shows "Now: a – t" for the playing station, History heading, "From your likes", light --soft #4f5752, .view.on fade.
   870/0 both looks.
 - **Live: 5.6, build 158 (https://github.com/cypressreader/cyphonic/releases/download/v158/cyphonic.apk), unseen on a phone.** David's 5.5 Fold recording: Home panned as a whole
   (bottom bar off-screen until you scrolled, off-center) because `#mfyTiles` (a `.shelf`, overflow:visible on wide)
@@ -90,7 +93,7 @@
   `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
-1. David's feedback on 5.6 on the Fold (Home no longer pans, player locked).
+1. David's feedback on 5.7 on the Fold: does the right side finally scroll alone (pinned #v-playing)? The status strip?
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
    and country decades on a real network.
 3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).

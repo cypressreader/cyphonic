@@ -1406,8 +1406,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* a song Apple has no preview for is passed over silently */
     ({ ctx, page, m } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, noRandom: true } }));
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
-    const q0 = await queue(page); m.noPreviewFor.add(mock.norm(q0[0].t)); m.noPreviewFor.add(mock.norm(q0[1].t));
-    await S(page, () => { const c = window.__cy; c.curSt().queue.slice(0, 2).forEach(q => { delete q.it; c.CACHE.ns('it')[q.k] && delete c.CACHE.ns('it')[q.k]; }); });
+    /* wait until the station has finished filling (Up next can still reshuffle until then), then pick the two songs and
+       take their previews away in one step, so they are the same two songs (it flaked when Up next changed in between) */
+    await page.waitForFunction(() => { const c = window.__cy, r = c.RT[c.curSt().id] || {}; return !r.loading && !r.expanding; }, null, { timeout: 8000 }).catch(() => {});
+    const q0 = await S(page, () => { const c = window.__cy; return c.curSt().queue.slice(0, 2).map(q => { delete q.it; c.CACHE.ns('it')[q.k] && delete c.CACHE.ns('it')[q.k]; return { t: q.t, k: q.k }; }); });
+    m.noPreviewFor.add(mock.norm(q0[0].t)); m.noPreviewFor.add(mock.norm(q0[1].t));
     await page.click('#next'); await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05 && document.getElementById('title').textContent !== 'Dreams', null, { timeout: 8000 });
     const got = await title(page);
     ok(got !== q0[0].t && got !== q0[1].t, 'songs without a preview are skipped: now playing ' + got);
