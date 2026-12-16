@@ -424,10 +424,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => { const m = document.getElementById('mark'), c = getComputedStyle(m); return !m.style.transform && c.transform === 'none'; }), 'the logo itself never moves');
     const seen = new Set(); for (let i = 0; i < 12; i++) { seen.add((await ink(page)).h); await sleep(60); }
     ok(seen.size > 6, 'the bar keeps moving while the song plays (' + seen.size + ' different frames of 12)');
+    /* 5.2: the wave from Samsung's media panel rises over the played part, and lies flat when paused */
+    const above = () => S(page, () => { const cv = document.getElementById('eq'), k = cv.width / cv.clientWidth, a = window.__cy.au, px = cv.clientWidth * a.currentTime / a.duration, top = Math.floor((cv.clientHeight / 2 - 2) * k), d = cv.getContext('2d').getImageData(0, 0, Math.max(1, Math.floor((px - 16) * k)), top).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
+    await page.waitForFunction(() => window.__cy.au.currentTime > 2.5, null, { timeout: 6000 }).catch(() => {});
+    let up = 0; for (let i = 0; i < 6; i++) { up = Math.max(up, await above()); await sleep(80); }
+    ok(up > 40, 'while a song plays, hills rise over the played part of the bar: ' + up); await shot(page, 'wave');
     await S(page, () => window.__cy.au.pause());
     await page.waitForFunction(() => !window.__cy.BEAT.raf, null, { timeout: 4000 }).catch(() => {});
     const p1 = await ink(page); await sleep(250); const p2 = await ink(page);
     ok(!(await S(page, () => window.__cy.BEAT.raf)) && p1.n > 0 && p1.h === p2.h, 'paused: the bar stops where it is, and nothing keeps drawing');
+    eq(await above(), 0, 'paused: the wave settles into a flat line');
     await S(page, () => window.__cy.au.play());
     await page.waitForFunction(() => window.__cy.BEAT.raf, null, { timeout: 4000 }).catch(() => {});
     ok(await S(page, () => !!window.__cy.BEAT.raf), 'play again: the bar moves again');

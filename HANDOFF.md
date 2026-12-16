@@ -2,13 +2,12 @@
 
 ## Active state (16 Dec 2026, 6:09 PM Pacific)
 - **Live:** version 5.1, build 153 — https://github.com/cypressreader/cyphonic/releases/download/v153/cyphonic.apk
-- **Asked, waiting on David:** a moving wave on the song bar like Samsung's media panel, in album colors. Artifact with 8
-  styles (first one, "Your phone's wave", copied from 4 recordings: 3 cover colors = main, pale tint, second color;
-  white shine where hills cross; ball solid + white ring + glow; hills grow with the played part and swell slowly by themselves): https://claude.ai/artifact/9vt9XSejwcsMMUVmq5AahD. Can't change Samsung's own panel bar; no
-  real beat (Apple/YouTube audio can't be listened to). Live radio bar stays.
-  `main` = `claude/next`. Full suite before the build: 832 passed, 1 failed (the 4.3 edge-to-edge cover check, rewritten
-  for the framed cover, passes). First CI try (build 151) failed the live-shows test: the stand-in's redirect to
-  audio.test did not play on the build machine; `tests/mock.js` now serves archive.org/download audio directly.
+- **On `claude/next`, not built (next 5.2):** the song bar has "Your phone's wave" (David picked it from
+  https://claude.ai/artifact/9vt9XSejwcsMMUVmq5AahD): `eqDraw` + `WAVE`/`sm` - three hills in `TINT.c` (second color,
+  main, pale shade of main) with white shine where they cross; size grows with the played part and swells slowly
+  (`EQ.t`, `EQ.a`); flat when paused (loop runs until flat); still under reduce motion; dot = solid + white ring + glow.
+  Not on live radio (no length). Test: 'the logo, and the bar that moves with the song' (hills rise / flat when paused).
+  Before Build: 5.2 in both files, whats-new at the top, full suite dark + light.
 - 5.0: phone player = the Fold's framed cover (square card, deep shadow, on the glow; `fitArt0` sizes it below
   "Playing from"). Radio names the song on air: native `CyPhonicPlugin.icy` reads the Icy-MetaData note and hangs up
   (SomaFM gives titles, KEXP's mp3 stream sends empty notes); `icyPoll` every 25 s; Like saves the song. Radio lists:

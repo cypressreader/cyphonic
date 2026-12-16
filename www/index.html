@@ -1402,6 +1402,7 @@ async function beatLoad(url,k,pre){
 }
 /* The progress bar: a plain bar in the album art's own colors, picked from the cover the way the background is made from it */
 const EQ={cv:$('eq'),px:0,ph:0,drag:null};
+const sm=z=>z<=0?0:z>=1?1:z*z*(3-2*z),WAVE=[{k:.52,s:2.1,p:0,a:.85,m:.78},{k:.44,s:2.6,p:2.2,a:.9,m:.88},{k:.6,s:1.8,p:4.1,a:.88,m:1}];
 const TINT={k:'',c:['#4DE6A6','#00E5D0']};
 /* the look: dark or light, or whatever the phone is set to; the player, small player and My Cyren card take the cover's color */
 let SYSN=null;const ROOT=document.documentElement,lookPref=()=>{try{const k=localStorage.getItem('cyphonic.look');return k==='light'||k==='dark'?k:'auto'}catch(e){return 'auto'}};
@@ -1433,11 +1434,20 @@ function eqDraw(){
  const dpr=Math.min(3,window.devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(hc*dpr);if(EQ.px!==pw||EQ.ph!==ph){cv.width=EQ.px=pw;cv.height=EQ.ph=ph}
  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,hc);
  const d=au.duration&&isFinite(au.duration)?au.duration:au.yt||((curSt()||{}).now||{}).live?0:30,t=EQ.drag??(au.currentTime||0),p=d?clamp(t/d,0,1):0;
- const xw=w*p,y=hc/2,bar=(x0,ww,f)=>{c.fillStyle=f;c.beginPath();if(c.roundRect)c.roundRect(x0,y-3,ww,6,3);else c.rect(x0,y-3,ww,6);c.fill()};
- const lt=ROOT.dataset.look==='light',ink=lt?'#121212':'#fff';bar(0,w,lt?'rgba(0,0,0,.16)':'rgba(255,255,255,.2)');if(d&&xw>0){/* the played part takes the cover's two colors, like the background */const g=c.createLinearGradient(0,0,Math.max(6,xw),0),[c0,c1]=(TINT.c||[ink,ink]).map(x=>lt?/^hsl/.test(x)?x.replace(/[\d.]+%\)$/,'40%)'):'#0a8f5c':x);g.addColorStop(0,c0);g.addColorStop(1,c1);bar(0,Math.max(6,xw),g);
-  c.fillStyle=c1;c.beginPath();c.arc(clamp(xw,6,w-6),y,6,0,6.2832);c.fill()}
+ const xw=w*p,y=hc/2+3,bar=(x0,ww,f)=>{c.fillStyle=f;c.beginPath();if(c.roundRect)c.roundRect(x0,y-3,ww,6,3);else c.rect(x0,y-3,ww,6);c.fill()};
+ const lt=ROOT.dataset.look==='light',ink=lt?'#121212':'#fff',still=calm(),now=performance.now()/1000,dt=Math.min(.1,now-(EQ.lt||now));EQ.lt=now;
+ if(!au.paused&&!still)EQ.t=(EQ.t||0)+dt;EQ.a=still?(au.paused?0:1):(EQ.a||0)+((au.paused||!d?0:1)-(EQ.a||0))*Math.min(1,dt*5);
+ bar(0,w,lt?'rgba(0,0,0,.16)':'rgba(255,255,255,.2)');if(d&&xw>0){
+  /* the wave from Samsung's media panel (David, 15 Dec): three hills in the cover's colors (its second color, its own, a pale shade of it) slide toward the dot, white shine where they cross; small at the start of a song, growing as it plays, swelling slowly on its own; flat when paused */
+  const dk=x=>lt?/^hsl/.test(x)?x.replace(/[\d.]+%\)$/,'40%)'):'#0a8f5c':x,[c0,c1]=(TINT.c||[ink,ink]).map(dk),pale=/^hsl/.test(c0)?c0.replace(/[\d.]+%\)$/,lt?'72%)':'86%)'):lt?'#7fd9b4':'#c8f7e6';
+  const px=clamp(xw,9,w-9),T=EQ.t||0,A=15*EQ.a*(.2+.8*sm(px/(.55*w)))*(still?1:.62+.38*(.5+.5*Math.sin(T*.55))*(.7+.3*Math.sin(T*.23+1)));
+  if(A>.3){const yb=y-2.5,Y=WAVE.map(l=>{const a=[],lam=(w*.3+px*.7)*l.k*1.2;for(let x=0;x<=px;x+=2){const u=6.2832*x/lam-T*l.s+l.p;a.push(A*l.m*Math.pow(.5+.5*Math.sin(u),1.6)*(.62+.38*Math.sin(6.2832*x/(lam*1.9)+T*l.s*.45+l.p*2))*sm(x/(.24*px))*sm((px-x)/(.1*px+12)))}return a}),
+   path=a=>{c.beginPath();c.moveTo(0,yb);a.forEach((v,i)=>c.lineTo(i*2,yb-v));c.lineTo(px,yb);c.closePath()};
+   c.save();[c1,c0,pale].forEach((f,i)=>{c.globalAlpha=WAVE[i].a;c.fillStyle=f;path(Y[i]);c.fill()});c.globalAlpha=lt?.5:.78;path(Y[2]);c.clip();c.fillStyle='#fff';path(Y[0]);c.fill();c.restore()}
+  bar(0,Math.max(6,xw),c0);
+  c.save();c.shadowColor=c0;c.shadowBlur=12;c.fillStyle=c0;c.beginPath();c.arc(px,y,8.5,0,6.2832);c.fill();c.restore();c.lineWidth=2.4;c.strokeStyle='#fff';c.beginPath();c.arc(px,y,7.3,0,6.2832);c.stroke()}
  cv.setAttribute('aria-valuemax',Math.round(d));cv.setAttribute('aria-valuenow',Math.round(t));cv.setAttribute('aria-valuetext',d?fmt(t)+' of '+fmt(d):'Not started');
- return !au.paused&&!calm();
+ return !calm()&&(!au.paused||EQ.a>.01);
 }
 {const cv=EQ.cv,seek=v=>{const d=au.duration&&isFinite(au.duration)?au.duration:0;if(!d)return;au.currentTime=clamp(v,0,d-.5);renderPreview();clearTimeout(EQ.kt);EQ.kt=setTimeout(()=>keepAlive(true),400)};
  /* while a finger drags, only the dot moves; the song jumps once, where the finger lets go (each jump makes YouTube fetch that spot afresh) */
