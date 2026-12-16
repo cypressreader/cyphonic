@@ -2,6 +2,11 @@
 
 ## Active state (16 Dec 2026, 6:09 PM Pacific)
 - **Live:** version 5.3, build 155 — https://github.com/cypressreader/cyphonic/releases/download/v155/cyphonic.apk
+- **Asked, waiting on David:** redesign of Home, Library and Live radio (2 reviews vs Spotify/Apple/YT Music/TuneIn):
+  https://claude.ai/artifact/Ru8cTZbGfkEKEZk3cP2joW. Proposed: big My Cyren card from blurred covers, 2-col Jump back
+  in grid, genre cards + station monogram tiles (8 hues by name hash) + LIVE badge, radio page, Library one header row,
+  one filtered list, 4 shortcut tiles, round artist covers, floating play, grid option. Kept: 8px chip corners, album-
+  colored small player. Suggested order: spacing/type fixes, radio, Library, Home.
 - **On `claude/next`, not built (next 5.4):** the mood buttons under My Cyren (Anything, Wind down, Focus...) only lit
   up; now a tap plays My Cyren in that mood (`#mycMoods` click: turns it if My Cyren is already on, resumes if paused,
   else `shuffleStations()`). Test: '3.9: player layout' (My Cyren with a mood).
