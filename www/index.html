@@ -416,7 +416,10 @@ nav a[aria-current=page] svg{color:var(--acc)}
    everything the cover itself, blown up and blurred into a soft glow, darker toward the bottom */
 @media(min-width:680px) and (not (vertical-viewport-segments:2)) and (not (device-posture:folded)){
  .playing .backdrop{position:fixed;inset:0;height:auto;background:var(--bg)}
- .playing .backdrop .blur{display:block;inset:-30%;filter:blur(90px) saturate(1.35);opacity:1}
+ .playing .backdrop .blur{display:block;inset:-30%;filter:blur(120px) saturate(1.2);opacity:1}
+ /* David picked style 10 (16 Dec): the cover floats like a framed print, on a deep shadow with a thin light rim */
+ #v-playing #art{border-radius:12px;box-shadow:0 30px 70px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.14)}
+ :root[data-look=light] #v-playing #art{box-shadow:0 30px 70px rgb(0 0 0/.35),0 0 0 1px rgb(0 0 0/.08)}
  .playing .backdrop::after{display:block;background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(0 0 0/.12),rgb(0 0 0/.5) 70%),linear-gradient(transparent 45%,rgb(0 0 0/.75))}
  :root[data-look=light] .playing .backdrop::after{background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(255 255 255/.25),rgb(255 255 255/.6) 70%),linear-gradient(transparent 45%,rgb(255 255 255/.85))}
 }

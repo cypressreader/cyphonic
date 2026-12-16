@@ -10,7 +10,7 @@
      David's "lost the color again" was a B&W cover (Cigarettes After Sex), not a bug in the tint code.
   4. Fold inner screen, after David's Apple Music iPad shot: square cover kept, the whole screen behind it is the cover
      blurred into a glow (CSS block "4.8" before `.search label`; `.backdrop .blur` shown again on wide screens).
-     **WAITING on David to pick one of 10 styles**: https://claude.ai/artifact/6qsUUGoqFZzfFAmEVELe1p (built now = 1, Soft glow).
+     David picked style 10, Glow + framed cover (16 Dec), now on the branch. Page: https://claude.ai/artifact/6qsUUGoqFZzfFAmEVELe1p
      Each style's CSS override (added inside @media(min-width:680px)) is in `review/tablet-styles.json`; key order = the page's
      numbers 1-10. David dislikes the Design canvas type: use plain artifact pages like this one.
 - Tests: full suite 804 passed; the 2 fails were test assumptions, fixed and rerun clean. New: "every menu opened
