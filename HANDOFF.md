@@ -1,6 +1,12 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 1:30 AM Pacific)
+- **Asked, waiting on David:** he got a ChatGPT "editorial, premium" redesign brief (forest/charcoal/sage/ivory,
+  serif headings, covers carry the color, fewer colored tiles, an Explore screen). My review + mock-ups of Home, Explore,
+  Now playing, Library and the open Fold: https://claude.ai/artifact/NXdZPVJhUqKuQcsaGQGd4C. My take: good direction,
+  no specifics; Cyren has no Explore tab (4th tab = product change); keep one accent (mint or sage); keep his choices
+  (no "...", 8px chips, album-colored small player, the wave); bundle the serif font (~40 KB). Suggested order:
+  type + colors, then Home, then Library and Now playing. Nothing built from it yet.
 - **Live: 5.4, build 156 (https://github.com/cypressreader/cyphonic/releases/download/v156/cyphonic.apk), unseen on a phone:** David said "Do all of it and build" for the redesign
   (proposal https://claude.ai/artifact/Ru8cTZbGfkEKEZk3cP2joW). Done:
   - `tile()` = initials on one of 8 colors (`MONO`, `monoOf` hash); every no-picture cover uses it. No SVG gradients
