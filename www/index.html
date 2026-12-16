@@ -2246,7 +2246,9 @@ function renderHome(){{const s0=curSt();if(!TINT.k&&s0&&s0.tint&&s0.tint[0])setC
 $('mycPlay').onclick=()=>shuffleStations();
 $('mycMoods').onclick=e=>{const b=e.target.closest('[data-mym]');if(!b)return;DB.mym=b.dataset.mym;save();renderHome();const m=mymOf(),st=DB.stations.find(s=>s.sk==='shuffle');
  const f=$('mycMoods').querySelector(`[data-mym="${m[0]}"]`);if(f)f.focus({preventScroll:true});
- if(st&&st.energy!==m[2]){st.energy=m[2];if(st===curSt()&&st.now){requeue(st);renderPlaying();toast(`${m[1]}: My Cyren turns ${ENERGY[m[2]-1].toLowerCase()}. Up next has changed.`)}else{st.queue=[];save()}}};
+ /* 5.4 (David, 15 Dec: "clicking Wind down doesn't play anything"): a mood plays My Cyren at once; while My Cyren plays it turns it */
+ if(st&&st===curSt()&&st.now){if(st.energy!==m[2]){st.energy=m[2];requeue(st);renderPlaying();toast(`${m[1]}: My Cyren turns ${ENERGY[m[2]-1].toLowerCase()}. Up next has changed.`)}if(au.paused)togglePlay();return}
+ shuffleStations()};
 $('jbiTiles').onclick=e=>{const b=e.target.closest('[data-jbi]');if(!b)return;const x=libGet(b.dataset.jbi);if(!x)return;
  if(x.id===DB.cur&&x.now){location.hash='playing';if(au.paused)togglePlay();return}libGo(x.id,b)};
 

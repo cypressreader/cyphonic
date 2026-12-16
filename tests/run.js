@@ -2111,9 +2111,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* My Cyren with a mood */
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#v-start.on');
     await page.click('#mycMoods [data-mym=focus]');
-    eq(await page.locator('#mycMoods [aria-pressed=true]').innerText(), 'Focus', 'a mood can be picked before playing');
-    await page.click('#mycPlay');
-    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'shuffle' && s.now; }, null, { timeout: 8000 });
+    /* 5.4: tapping a mood plays My Cyren in that mood straight away (it used to only light up the button) */
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'shuffle' && s.now && !window.__cy.au.paused; }, null, { timeout: 8000 });
+    eq(await page.locator('#mycMoods [aria-pressed=true]').innerText(), 'Focus', 'the mood tapped is the one lit');
     eq(await S(page, () => { const s = window.__cy.curSt(); return s.name + '|' + s.energy; }), 'My Cyren|2', 'My Cyren plays from one station too, at the mood you picked');
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#v-start.on');
     await page.click('#mycMoods [data-mym=workout]');

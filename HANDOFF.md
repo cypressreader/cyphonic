@@ -2,6 +2,9 @@
 
 ## Active state (16 Dec 2026, 6:09 PM Pacific)
 - **Live:** version 5.3, build 155 — https://github.com/cypressreader/cyphonic/releases/download/v155/cyphonic.apk
+- **On `claude/next`, not built (next 5.4):** the mood buttons under My Cyren (Anything, Wind down, Focus...) only lit
+  up; now a tap plays My Cyren in that mood (`#mycMoods` click: turns it if My Cyren is already on, resumes if paused,
+  else `shuffleStations()`). Test: '3.9: player layout' (My Cyren with a mood).
 - **Built in 5.3 (build 155), unseen on a phone:** (1) Fold: the player still scrolled with the right side on shorter
   inner screens: `fitArt0` wide branch guessed 12px under the controls; now measures `G` = player + page bottom
   padding, so the page never scrolls (test '5.1: on the Fold' now runs 4 sizes, This song with a long story, page <= 1px).
