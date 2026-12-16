@@ -94,7 +94,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['live radio, a band’s live shows and facts about the artist'] = async () => {
-    const { ctx, page } = await open();
+    /* songs a minute long: on a slow machine a one-second song ends before the checks look at it */
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
     const cors = { 'access-control-allow-origin': '*' }, J = (r, j) => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(j) });
     const asked = [];
     await ctx.route(/radio-browser\.info\//, r => { asked.push(r.request().url()); J(r, [
