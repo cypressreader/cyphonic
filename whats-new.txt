@@ -1,3 +1,9 @@
+5.0
+- On the phone, the cover is a framed square floating on a glow of its own colors, like on the Fold.
+- Live radio shows the song on air (on stations that share it), and a thumbs up saves that song to your liked songs.
+- Many more radio stations for each kind of music, with your own country's first. Up next lists them all; tap one to tune in.
+- Live shows are easy to find: a row on Explore, and in the ⋯ menu when the artist playing has concerts.
+
 4.9
 - Live radio: on Explore, pick "Near you" or a kind of music (jazz, classical, rock and more) and real radio stations play. Next tunes to another station.
 - Live shows: when fans have recorded an artist's concerts (with the band's blessing), This song offers "Live shows". Pick a night and the whole show plays, then you're back on your station.

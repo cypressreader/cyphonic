@@ -1967,7 +1967,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(row.every((r, i) => !i || r[0] > row[i - 1][0]) && row.every(r => Math.abs(r[1] - row[2][1]) < 3), 'thumbs down, Back, Play, Next, thumbs up sit in one row in that order: ' + JSON.stringify(row));
     ok(row[2][2] > row[0][2], 'Play is the biggest button');
     ok(await page.locator('.top').isHidden() && await page.locator('nav').isHidden() && await page.locator('#npCar').isVisible() && await page.locator('#lyBtn').isVisible() && await page.locator('#npUp').isVisible(), '4.3: the top bar and the tabs leave the player; lyrics, car and Up next sit in its icon row');
-    ok(await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(); return Math.round(a.top) <= 0 && Math.round(a.width) === innerWidth && s.top < a.top + 70 && s.height < 60; }), '4.3: the cover runs edge to edge from the top, with one “Playing from” line on it');
+    /* 5.0: the phone takes the Fold's framed cover: a square card under one "Playing from" line, centered, with margins */
+    const cv = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(); return { l: Math.round(a.left), r: Math.round(innerWidth - a.right), w: Math.round(a.width), h: Math.round(a.height), top: Math.round(a.top), sb: Math.round(s.bottom), sh: Math.round(s.height) }; });
+    ok(cv.top >= cv.sb && cv.w === cv.h && cv.l >= 16 && Math.abs(cv.l - cv.r) <= 1 && cv.w >= 300 && cv.sh < 60, '5.0: the cover is a centered square card under one “Playing from” line: ' + JSON.stringify(cv));
     ok(await page.locator('#modes').isHidden(), '4.3: the modes are not on the player');
     await page.click('#stBtn'); await page.waitForSelector('#swModes button');
     eq(await page.locator('#swModes button').count(), 4, 'four mode buttons sit in the station sheet');
