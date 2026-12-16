@@ -1,8 +1,8 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 6:09 PM Pacific)
-- **Live:** version 5.1, build 153 — https://github.com/cypressreader/cyphonic/releases/download/v153/cyphonic.apk
-- **5.2 (building):** the song bar has "Your phone's wave" (David picked it from
+- **Live:** version 5.2, build 154 — https://github.com/cypressreader/cyphonic/releases/download/v154/cyphonic.apk
+- **Built in 5.2 (build 154), unseen on a phone:** the song bar has "Your phone's wave" (David picked it from
   https://claude.ai/artifact/9vt9XSejwcsMMUVmq5AahD): `eqDraw` + `WAVE`/`sm` - three hills in `TINT.c` (second color,
   main, pale shade of main) with white shine where they cross; size grows with the played part and swells slowly
   (`EQ.t`, `EQ.a`); flat when paused (loop runs until flat); still under reduce motion; dot = solid + white ring + glow.
