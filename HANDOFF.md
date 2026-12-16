@@ -10,6 +10,11 @@
   (SomaFM gives titles, KEXP's mp3 stream sends empty notes); `icyPoll` every 25 s; Like saves the song. Radio lists:
   400 asked, up to 120 kept, own country first, Up next shows them all. Live shows: looked up when a song starts, in
   the ⋯ menu, and an Explore block (`showsWarm`, `SHOWS0`).
+- **On `claude/next`, not built (next 5.1):** Fold right side scrolls by itself (`fitArt` sizes `.side`, panels
+  scroll); radio asks `countrycode=<yours>` first, world only under 20, News drops music-tagged stations, cache `live2`;
+  **Live shows removed** (David: rather none than few; the archive only has taping-friendly bands). Tests: '5.1: on
+  the Fold the right side scrolls', 'live radio and facts about the artist'. Before Build: 5.1 in both files,
+  whats-new at the top, full suite dark + light.
 - 4.9 (build 150): live radio, live shows, Wikidata artist facts, clean-edge cover (replaced by the card in 5.0).
 - Unseen on a phone: radio streams and concert recordings actually playing (tests use stand-ins), lock screen for a
   live stream (no length).
