@@ -2127,6 +2127,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'wk' && s.now; }, null, { timeout: 8000 });
     ok(/^For fans of /.test(await text(page, '#why')) && !/new to you/i.test(await text(page, '#v-playing')), 'the player says who it is for, and never "new to you": ' + await text(page, '#why'));
     eq(await modeLine(page), 'New every Monday', 'the player says when it changes');
+    /* 5.1: Make a new one: a fresh weekly mix, none of the same songs or artists */
+    const wk0 = await S(page, () => window.__cy.DB.wk.tracks.map(t => [t.k, t.a.toLowerCase()]));
+    await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=remix]'); await page.click('#sheetBody [data-o=remix]');
+    await page.waitForFunction(() => { const w = window.__cy.DB.wk, s = window.__cy.curSt(); return w.n === 1 && s.id === 'wk' && s.now && w.tracks.some(t => t.k === s.now.k); }, null, { timeout: 15000 });
+    const wk1 = await S(page, () => window.__cy.DB.wk.tracks.map(t => [t.k, t.a.toLowerCase()]));
+    ok(wk1.length >= 3 && !wk1.some(x => wk0.some(y => y[0] === x[0] || y[1] === x[1])), 'Make a new one gives a weekly mix with none of the same songs or artists: ' + wk1.length + ' songs');
     await page.waitForFunction(() => { const n = window.__cy.curSt().now; return n && n.nu; }, null, { timeout: 8000 });
     /* 10. that first listen is counted as a discovery */
     await S(page, () => { window.__cy.LS.ms = 60000; window.__cy.lsCommit(); });
@@ -2169,6 +2175,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const gq = await queue(page);
     const own = gq.filter(q => q.src === 'own');
     ok(own.length && own.filter(q => q.rank >= 10).length >= own.length / 2, 'Hidden gems leans to your artists’ lesser-played songs: ranks ' + own.map(q => q.rank).join(','));
+    /* 5.1: Make a new one on Hidden gems: nothing it played or lined up comes back */
+    const g0 = await S(page, () => { const s = window.__cy.curSt(); return [s.now, ...(s.past || []), ...s.queue].map(t => t.k); });
+    await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=remix]');
+    ok(/Make a new one/i.test(await text(page, '#sheetBody')), 'Hidden gems offers Make a new one');
+    await page.click('#sheetBody [data-o=remix]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.sk === 'gems' && s.remix === 1 && s.now && s.queue.length >= 2; }, null, { timeout: 10000 });
+    const g1 = await S(page, () => { const s = window.__cy.curSt(); return [s.now, ...s.queue].map(t => t.k); });
+    ok(!g1.some(k => g0.includes(k)), 'the new set has none of the same songs (' + g1.length + ' lined up): ' + g1.filter(k => g0.includes(k)).join(', '));
     ok(/Deep cut/.test(await text(page, '#upnext')), 'Up next says which are deep cuts');
     /* 5. Next door to your taste */
     await page.goto(page.url().split('#')[0] + '#start');

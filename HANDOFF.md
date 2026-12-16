@@ -14,7 +14,11 @@
   scroll); radio asks `countrycode=<yours>` first, world only under 20, News drops music-tagged stations, cache `live2`;
   saved live stations (`radioPl` playlist kind 'radio': Library pin/group, Explore `#liveMine`, ⋯ menu, This song);
   **Live shows removed** (David: rather none than few; the archive only has taping-friendly bands). Tests: '5.1: on
-  the Fold the right side scrolls', '5.1: save live radio stations', 'live radio and facts about the artist'. Before Build: 5.1 in both files,
+  the Fold the right side scrolls', '5.1: save live radio stations', 'live radio and facts about the artist'.
+  **Make a new one** (⋯ menu on weekly discovery, Forgotten favorites, daily mixes, Hidden gems; `remix`/`remixable`):
+  a fresh set with none of the songs played or lined up (`st.ex`, also skipped by `scoreC` and openStation's first
+  pick); weekly also leaves out its earlier artists (`DB.wk.no`, rotates seeds by `n`). Not based on likes. Tested in
+  'discovery: weekly'. Before Build: 5.1 in both files,
   whats-new at the top, full suite dark + light.
 - 4.9 (build 150): live radio, live shows, Wikidata artist facts, clean-edge cover (replaced by the card in 5.0).
 - Unseen on a phone: radio streams and concert recordings actually playing (tests use stand-ins), lock screen for a
