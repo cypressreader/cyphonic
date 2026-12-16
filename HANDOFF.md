@@ -1,16 +1,29 @@
 # Handoff
 
-## Active state (16 Dec 2026, 6:09 PM Pacific)
-- **Live:** version 5.3, build 155 — https://github.com/cypressreader/cyphonic/releases/download/v155/cyphonic.apk
-- **Asked, waiting on David:** redesign of Home, Library and Live radio (2 reviews vs Spotify/Apple/YT Music/TuneIn):
-  https://claude.ai/artifact/Ru8cTZbGfkEKEZk3cP2joW. Proposed: big My Cyren card from blurred covers, 2-col Jump back
-  in grid, genre cards + station monogram tiles (8 hues by name hash) + LIVE badge, radio page, Library one header row,
-  one filtered list, 4 shortcut tiles, round artist covers, floating play, grid option. Kept: 8px chip corners, album-
-  colored small player. Suggested order: spacing/type fixes, radio, Library, Home.
-- **On `claude/next`, not built (next 5.4):** the mood buttons under My Cyren (Anything, Wind down, Focus...) only lit
-  up; now a tap plays My Cyren in that mood (`#mycMoods` click: turns it if My Cyren is already on, resumes if paused,
-  else `shuffleStations()`). Test: '3.9: player layout' (My Cyren with a mood).
-- **Built in 5.3 (build 155), unseen on a phone:** (1) Fold: the player still scrolled with the right side on shorter
+## Active state (16 Dec 2026, 1:30 AM Pacific)
+- **Live: 5.4, build 156 (https://github.com/cypressreader/cyphonic/releases/download/v156/cyphonic.apk), unseen on a phone:** David said "Do all of it and build" for the redesign
+  (proposal https://claude.ai/artifact/Ru8cTZbGfkEKEZk3cP2joW). Done:
+  - `tile()` = initials on one of 8 colors (`MONO`, `monoOf` hash); every no-picture cover uses it. No SVG gradients
+    (a gradient defined in a hidden SVG renders blank in Chrome).
+  - Radio: `thumbOf` gives a live station its tile (or the on-air song's cover, looked up with `itSearch` in
+    `icyPoll`); player art the same, `--cv` = tile color; `eqPaint` draws one mint line when live (`eqDraw` d=0 for
+    live); `#plabel.onair` red LIVE badge; tab "More stations" for live; `ctry()` shortens countries (USA, UK);
+    at most 2 tags. Home `#liveB` sits under Jump back in: `radioNear()` row, `.gsh` genre cards (`LIVEC` colors,
+    `radioKinds()`), `#liveMine` = `liveTile()` with CSS LIVE badge; "See all" opens `radioSheet()` (sheet kind 'radio').
+  - Library: `.lhead` title + `#libFind` (reveals `#libFindRow` with #libQ) + `[data-newpl]`; chips + Radio
+    (`libF==='radio'`); `.ltiles` grid = #likedAll rows (Liked songs, Liked songs radio, Your radio) + `#statsBtn`;
+    `.lsort` select + `#libView` grid toggle (`DB.lgrid`, `.lgrid`); rows by `lrow()` (56px, round for artist
+    stations, "Station · Artist" / "Playlist · N songs", pin icon, mint + NOWB when playing); dashed "Create your
+    first playlist"; `#libFab` floating Play My Cyren; history shows 5.
+  - Home: `.mycard` with `#mycBg` blurred covers + "Made for you"; mood symbols via CSS ::before on `[data-mym]`;
+    Jump back in up to 6, one cover each, never repeated; Moods/World/Explore cards; `#pandoraCard` hidden at 5 likes
+    or 5 added; `#recentBlock` only while #q is focused and empty (`.sfoc`).
+  - Also: the mood-button fix (tap plays My Cyren in that mood); `fillQueue` excludes `st.ex` from every pick (the
+    every-12th `rediscover` brought back a song after Make a new one: the flaky 'discovery' check).
+  - Kept on purpose: no "..." on names (David's 4.2 rule), 8px chip corners, album-colored small player.
+  - Tests updated (libFind before #libQ, USA, `[data-mine] b`, row lines); shots radio-home/sheet/playing.
+  - 858 checks, 0 failed, dark and light.
+- **Built in 5.3 (build 155):** (1) Fold: the player still scrolled with the right side on shorter
   inner screens: `fitArt0` wide branch guessed 12px under the controls; now measures `G` = player + page bottom
   padding, so the page never scrolls (test '5.1: on the Fold' now runs 4 sizes, This song with a long story, page <= 1px).
   (2) Wave vs Samsung side by side (David's 20:36 video): colors now full strength (`viv`), hills cover the whole
@@ -46,7 +59,7 @@
   `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
-1. David's feedback on 5.0: the framed phone cover; song names on live radio (and the lock screen); Live shows on Explore.
+1. David's feedback on the 5.4 redesign (Home, Library, Live radio) on his Fold.
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
    and country decades on a real network.
 3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).
