@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
-<script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}</script>
+<script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
 <!-- on an iPhone: Share, Add to Home Screen opens it full screen with its own icon -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -420,28 +420,28 @@ html{overflow-x:clip}
 /* 4.8: after Apple Music on a tablet (David, 15 Dec): behind the whole player, the cover itself, blown up and blurred
    into a soft glow, darker (or, in light, paler) toward the bottom. 16 Dec: the phone too ("doesn't affect the whole
    section"); light keeps enough white for gray words to read over a dark cover */
-@media (not (vertical-viewport-segments:2)) and (not (device-posture:folded)){
- .playing .backdrop{position:fixed;inset:0;height:auto;background:var(--bg)}
- .playing .backdrop .blur{display:block;inset:-30%;filter:blur(120px) saturate(1.2);opacity:1}
- .playing .backdrop::after{display:block;background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(0 0 0/.12),rgb(0 0 0/.5) 70%),linear-gradient(transparent 45%,rgb(0 0 0/.75))}
- :root[data-look=light] .app.playing{--soft:#4d4d4d}
+@media all{ /* was: not (viewport segments) and not (folded). A phone that does not know those words skipped the whole block (5.7 report), so a class set from script says "folded" instead */
+ :where(:root:not(.seg)) .playing .backdrop{position:fixed;inset:0;height:auto;background:var(--bg)}
+ :where(:root:not(.seg)) .playing .backdrop .blur{display:block;inset:-30%;filter:blur(120px) saturate(1.2);opacity:1}
+ :where(:root:not(.seg)) .playing .backdrop::after{display:block;background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(0 0 0/.12),rgb(0 0 0/.5) 70%),linear-gradient(transparent 45%,rgb(0 0 0/.75))}
+ :root[data-look=light]:where(:not(.seg)) .app.playing{--soft:#4d4d4d}
  /* 5.6: light fades from the album's color at the top to the page's off-white at the bottom, not one flat pale wash */
- :root[data-look=light] .playing .backdrop::after{background:linear-gradient(180deg,rgb(247 248 246/.1) 0%,rgb(247 248 246/.5) 42%,rgb(247 248 246/.92) 78%,#f7f8f6 100%)}
+ :root[data-look=light]:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(180deg,rgb(247 248 246/.1) 0%,rgb(247 248 246/.5) 42%,rgb(247 248 246/.92) 78%,#f7f8f6 100%)}
 }
 /* the Fold's inner screen: David picked style 10 (16 Dec), the cover floats like a framed print, on a deep shadow with a
    thin light rim; its column is wider and the words under it smaller ("album art could be bigger") */
-@media(min-width:680px) and (not (vertical-viewport-segments:2)) and (not (device-posture:folded)){
- #v-playing .np{grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr)}
+@media(min-width:680px){
+ :where(:root:not(.seg)) #v-playing .np{grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr)}
  /* 5.6: while the player is open the page itself cannot move; only the right side scrolls */
- :root:has(#app.playing){overflow-y:hidden;overscroll-behavior:none}
+ :root:has(#app.playing):where(:not(.seg)){overflow-y:hidden;overscroll-behavior:none}
  /* 5.6 report (Fold, build 158): the page still moved under the finger while the tabs, which are pinned, stayed put.
     So the player is pinned to the screen the same way: nothing the page does can move it, only the right side scrolls */
- #v-playing.on{position:fixed;top:0;left:0;right:0;height:100dvh;margin:0 auto;overflow:hidden;box-sizing:border-box;z-index:1}
- #v-playing .side{display:flex;flex-direction:column}#v-playing .side>[role=tabpanel]{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
- #v-playing #art{border-radius:12px;box-shadow:0 30px 70px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.14)}
- :root[data-look=light] #v-playing #art{box-shadow:0 30px 70px rgb(0 0 0/.35),0 0 0 1px rgb(0 0 0/.08)}
- #v-playing .info h2{font-size:22px;line-height:1.2}#v-playing .info p{font-size:17px;margin-top:2px}#v-playing .why{font-size:14px;margin-top:6px}
- #v-playing .controls{margin-top:10px}#v-playing .npbar{margin-top:6px}
+ :where(:root:not(.seg)) #v-playing.on{position:fixed;top:0;left:0;right:0;height:100dvh;margin:0 auto;overflow:hidden;box-sizing:border-box;z-index:1}
+ :where(:root:not(.seg)) #v-playing .side{display:flex;flex-direction:column}:where(:root:not(.seg)) #v-playing .side>[role=tabpanel]{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+ :where(:root:not(.seg)) #v-playing #art{border-radius:12px;box-shadow:0 30px 70px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.14)}
+ :root[data-look=light]:where(:not(.seg)) #v-playing #art{box-shadow:0 30px 70px rgb(0 0 0/.35),0 0 0 1px rgb(0 0 0/.08)}
+ :where(:root:not(.seg)) #v-playing .info h2{font-size:22px;line-height:1.2}:where(:root:not(.seg)) #v-playing .info p{font-size:17px;margin-top:2px}:where(:root:not(.seg)) #v-playing .why{font-size:14px;margin-top:6px}
+ :where(:root:not(.seg)) #v-playing .controls{margin-top:10px}:where(:root:not(.seg)) #v-playing .npbar{margin-top:6px}
 }
 .search label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}.search input{height:48px;font-size:17px}.search svg{bottom:12px}
 .jgrid>:only-child{grid-column:1/-1}
@@ -550,12 +550,12 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 #jbiTiles .jt .pa{width:120px;align-self:auto}#jbiTiles .jt .pa .cov{width:120px;height:120px;min-height:0;border-radius:8px}
 #jbiTiles .jt b{font-size:14px;font-weight:600}#jbiTiles .jt small{font-size:12px}#jbiTiles>:only-child{grid-column:auto}
 /* Made for you: the first one big, the rest small beside it */
-#mfyTiles{grid-auto-flow:column;grid-template-rows:repeat(2,104px);grid-auto-columns:156px;gap:8px;overflow-x:auto;scrollbar-width:none}#mfyTiles::-webkit-scrollbar{display:none}
-#mfyTiles>.stile{position:relative;justify-content:flex-end;gap:0;padding:10px;border-radius:12px;background:var(--panel);overflow:hidden}
-#mfyTiles>.stile .cov,#mfyTiles>.stile .pa{position:absolute;left:10px;top:10px;width:44px;height:44px;aspect-ratio:auto;border-radius:6px;box-shadow:none}#mfyTiles>.stile .pa .cov{position:static}
+#mfyTiles{grid-auto-flow:column;grid-template-rows:repeat(2,minmax(104px,auto));grid-auto-columns:156px;gap:8px;overflow-x:auto;scrollbar-width:none}#mfyTiles::-webkit-scrollbar{display:none}
+#mfyTiles>.stile{position:relative;justify-content:space-between;gap:8px;padding:10px;border-radius:12px;background:var(--panel);overflow:hidden}
+#mfyTiles>.stile .cov,#mfyTiles>.stile .pa{position:relative;flex:none;width:44px;height:44px;aspect-ratio:auto;border-radius:6px;box-shadow:none}#mfyTiles>.stile .pa .cov{position:static}
 #mfyTiles>.stile:not(:first-child) .newb{display:none}#mfyTiles>.stile .newb{z-index:2}#mfyTiles>.stile b{font-size:14px;line-height:1.2}#mfyTiles>.stile small{font-size:12px}
-#mfyTiles>.stile:first-child{grid-row:1/3;grid-column:span 2;padding:14px;color:#fff}
-#mfyTiles>.stile:first-child .cov,#mfyTiles>.stile:first-child .pa{left:0;top:0;width:100%;height:100%;border-radius:0}
+#mfyTiles>.stile:first-child{grid-row:1/3;grid-column:span 2;padding:14px;color:#fff;justify-content:flex-end}
+#mfyTiles>.stile:first-child .cov,#mfyTiles>.stile:first-child .pa{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:0}
 #mfyTiles>.stile:first-child::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgb(0 0 0/.78))}
 #mfyTiles>.stile:first-child>span:last-child{position:relative;z-index:1}#mfyTiles>.stile:first-child b{font-size:18px}#mfyTiles>.stile:first-child small{color:#fff;opacity:.85}
 #mfyTiles>.stile.mood .cov svg{width:24px;height:24px}
@@ -594,7 +594,7 @@ body:has(#mini:not([hidden])) nav{border-top-color:transparent}
 /* moods: the symbol sits before the name, in the mood's color, big enough to see */
 #moods .stile.mood .cov{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;justify-content:stretch;column-gap:8px;row-gap:2px}
 #moods .stile.mood .cov svg{position:static;width:20px;height:20px;opacity:1;align-self:center;filter:brightness(1.35)}
-#moods .stile.mood .cov small{grid-column:1/-1}
+#moods .stile.mood .cov small{grid-column:1/-1}#moods .stile.mood .cov{justify-items:start;text-align:left}
 :root[data-look=light] #moods .stile.mood .cov svg{filter:none}
 /* Liked songs: four covers */
 .ltiles .row[data-likes] .lbg.q{display:grid;grid-template:1fr 1fr/1fr 1fr}
@@ -960,10 +960,13 @@ function pickIT(list,t,a){
 async function ensureIT(tr,hi){
  if(tr.it)return tr.it;
  const hit=CACHE.get('it',tr.k,60*DAY);
- if(hit!==undefined){if(hit){tr.it=hit;itGot(tr)}return hit||null}
+ if(hit!==undefined&&(hit||!tr.iid)){if(hit){tr.it=hit;itGot(tr)}return hit||null}
+ /* 5.7 report: Apple's search cannot find a chart's newest songs for days, but Apple answers for the song's own number */
+ let found=null;
+ if(tr.iid)found=await itq.add(IT+'/lookup?id='+tr.iid+'&country='+(tr.cc||cc()),hi!==false).then(j=>itSongs({results:((j&&j.results)||[]).filter(r=>String(r.trackId)===String(tr.iid))})[0]||null).catch(()=>null);
  /* ListenBrainz writes curly quotes and long titles; Apple's search likes them plain */
  const plain=x=>String(x).replace(/[’‘]/g,"'").replace(/[‐‑–—]/g,'-');
- let found=await itSearch(plain(tr.a+' '+tr.t),8,hi!==false,tr.cc).then(l=>pickIT(l,tr.t,tr.a)||null);
+ if(!found)found=await itSearch(plain(tr.a+' '+tr.t),8,hi!==false,tr.cc).then(l=>pickIT(l,tr.t,tr.a)||null);
  const short=plain(tr.t).replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').trim();
  if(!found&&short&&short!==plain(tr.t))found=await itSearch(plain(tr.a)+' '+short,8,hi!==false,tr.cc).then(l=>pickIT(l,short,tr.a)||null);
  CACHE.set('it',tr.k,found||0);
@@ -1370,14 +1373,18 @@ async function playTrack(st,tr,o){
   renderPlaying();mediaMeta(tr,tr.it);keepAlive();fillQueue(st);renderUpNext();save();if(tr.live)icyPoll(1);return}
  let it=null;try{it=await ensureIT(tr,true)}catch(e){if(my!==tok)return;loadingNow=false;return playFail(st,'net')}
  if(my!==tok)return;
- if(!it||!it.prev){tr.dead=true;const c=rtOf(st).cands.get(tr.k);if(c)c.dead=true;return advance(st,{quiet:true,dead:true})}
+ /* 5.7 report: Apple has no preview for it. With full songs on, YouTube may still have it: ask before skipping */
+ if(!it||!it.prev){let y0=[];
+  if(ytWanted()){ytLooking=tr.k;renderPreview();try{y0=await ytFind(tr,it||{art:tr.art||'',ms:0})}catch(e){}if(ytLooking===tr.k)ytLooking='';if(my!==tok)return}
+  if(!y0.length){tr.dead=true;const c=rtOf(st).cands.get(tr.k);if(c)c.dead=true;return advance(st,{quiet:true,dead:true})}
+  it=Object.assign({art:tr.art||'',ms:0,alb:'',url:''},it||{},{prev:''});tr.it=it}
  if(!st.g&&st.kind!=='playlist'&&!isAuto(st)&&it.g&&artistKey(tr.a)===artistKey(st.seeds[0].a))st.g=fam(it.g);
  if(!o.back&&!fits(st,tr)){
   if(++misfit>15){misfit=0;wantPlay=false;loadingNow=false;renderPlaying();toast('Few songs fit this station’s era and range. Loosen them in Station settings.');return}
   return advance(st,{quiet:true})}
  misfit=0;
  /* the full song from YouTube, when it can be found */
- let yv=[];if(ytWanted()&&it.prev){ytLooking=tr.k;try{yv=await ytFind(tr,it)}catch(e){}if(ytLooking===tr.k)ytLooking='';if(my!==tok)return}
+ let yv=[];if(ytWanted()){ytLooking=tr.k;try{yv=await ytFind(tr,it)}catch(e){}if(ytLooking===tr.k)ytLooking='';if(my!==tok)return}
  loadingNow=false;fails=0;
  if(DB.liked[tr.k])DB.liked[tr.k].lp=nowMs();
  {const ar=touchArtist(tr.a,it);if(!ar.p&&!(ar.w>0))tr.nu=1;ar.p++}
@@ -1385,13 +1392,13 @@ async function playTrack(st,tr,o){
  if(!DB.hist.length||DB.hist[0].k!==tr.k||DB.hist[0].sid!==st.id)DB.hist.unshift({k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',art:it.art,url:it.url||'',alb:it.alb||'',sid:st.id,sn:st.name,ts:nowMs()});
  if(yv.length)au.useYt(yv,it.prev,tr.k,o.blend||0);else au.src=it.prev;
  volTick();
- beatLoad(it.prev,tr.k);
+ if(it.prev)beatLoad(it.prev,tr.k);
  if(wantPlay)au.play().catch(e=>{if(my===tok&&e&&e.name==='NotAllowedError'){wantPlay=false;renderPreview()}});
  renderPlaying();mediaMeta(tr,it);keepAlive();
  fillQueue(st);renderUpNext();save();
  if(st.queue[0]&&st.queue[0].it&&ytWanted())ytFind(st.queue[0],st.queue[0].it).catch(()=>{});
  /* have the next song's preview found before this one ends */
- const nx=st.queue[0];if(nx&&!nx.it)ensureIT(nx,false).then(x=>{if(x&&ytWanted())ytFind(nx,x).catch(()=>{});if(!x){nx.dead=true;st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(curSt()===st)renderUpNext()}).catch(()=>{});
+ const nx=st.queue[0];if(nx&&!nx.it)ensureIT(nx,false).then(x=>{if(x&&ytWanted())ytFind(nx,x).catch(()=>{});if(!x&&!ytWanted()){nx.dead=true;st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(curSt()===st)renderUpNext()}).catch(()=>{});
  /* the song after this one is measured ahead of time, when nothing has measured it yet */
  /* the next 3 songs are measured ahead (tempo, energy, loudness), on Wi-Fi or cellular, unless the phone is saving power */
  setTimeout(()=>{if(my===tok){pwrCheck();measureAhead(st,my)}},TEST.fast?300:6000);
@@ -1457,7 +1464,7 @@ function playFail(st,why){
 /* moves on to the next song. Returns false when there is nothing left to play. */
 function advance(st,o){
  o=o||{};st=st||curSt();if(!st)return false;
- if(o.dead&&++fails>6){fails=0;wantPlay=false;loadingNow=false;renderPlaying();toast('Apple isn’t answering for these songs right now. Tap play to try again.');return false}
+ if(o.dead&&++fails>6){fails=0;wantPlay=false;loadingNow=false;renderPlaying();toast('None of these songs could be found to play right now. Tap play to try again.');return false}
  fillQueue(st);
  const nx=st.queue.shift();
  if(!nx){
@@ -3791,15 +3798,15 @@ async function loadRising(){
 
 /* 7. Around the world: what each country is playing most, from Apple's free charts, refreshed daily */
 const WORLD=[['br','Brazil','#2f9e5b','#0f4d2a'],['jp','Japan','#e0566b','#7a1d2e'],['ng','Nigeria','#3aa86a','#11502f'],['kr','South Korea','#4a7fe0','#1c3a84'],['fr','France','#6a78e0','#2a2f7a'],['mx','Mexico','#e0873a','#7a3a12'],['gb','United Kingdom','#8a6cc0','#33245a'],['in','India','#e8a23c','#8a4a12'],['za','South Africa','#d8b43c','#6a4a12'],['es','Spain','#e05a3a','#7a1f12'],['ar','Argentina','#5aa8e0','#1d4f7a'],['ca','Canada','#e04a4a','#7a1616'],['tw','Taiwan','#3ab0a8','#0f4f4a'],['jm','Jamaica','#c8b830','#3a5a14']];
-function chartOf(c){return cached('chart',c,DAY,async()=>{
+function chartOf(c){return cached('chart2',c,DAY,async()=>{
  let L=[];
- try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/50/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||''}))}catch(e){}
- if(!L.length){const j=await getJSON(IT+'/'+c+'/rss/topsongs/limit=50/json');L=((j&&j.feed&&j.feed.entry)||[]).map(e=>({t:(e['im:name']||{}).label,a:(e['im:artist']||{}).label,art:((e['im:image']||[]).slice(-1)[0]||{}).label||''}))}
+ try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/50/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||'',id:x.id||''}))}catch(e){}
+ if(!L.length){const j=await getJSON(IT+'/'+c+'/rss/topsongs/limit=50/json');L=((j&&j.feed&&j.feed.entry)||[]).map(e=>({t:(e['im:name']||{}).label,a:(e['im:artist']||{}).label,art:((e['im:image']||[]).slice(-1)[0]||{}).label||'',id:((e.id||{}).attributes||{})['im:id']||''}))}
  return L.filter(x=>x.t&&x.a).slice(0,50)})}
 async function playWorld(c){
  const w=WORLD.find(x=>x[0]===c);if(!w)return;let L=[];
  try{L=await chartOf(c)}catch(e){}
- const T=L.map((x,i)=>mkTrack(x.t,x.a,{art:x.art,cc:c.toUpperCase(),src:'world',why:`#${i+1} in ${w[1]}`})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]&&!BADVER.test(t.t));
+ const T=L.map((x,i)=>mkTrack(x.t,x.a,{art:x.art,iid:x.id||'',cc:c.toUpperCase(),src:'world',why:`#${i+1} in ${w[1]}`})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]&&!BADVER.test(t.t));
  if(!T.length){toast(`Apple didn’t send the ${w[1]} chart just now. Try again in a moment.`);return}
  playMix('world:'+c,'Top songs in '+w[1],T,'','Updated every day');
 }

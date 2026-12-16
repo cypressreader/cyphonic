@@ -26,7 +26,7 @@ add('Holocene', 'Bon Iver', 'f0000000-0000-4000-8000-000000000004');
 add('Skinny Love', 'Bon Iver', 'f0000000-0000-4000-8000-000000000005');
 for (const id of [DREAMS, LIH]) for (const x of simrec[id]) add(x.recording_name, x.artist_credit_name, x.recording_mbid);
 
-const opts = { mbCalls: [], noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] };
+const opts = { mbCalls: [], noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), searchMiss: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] };
 
 function wav(seconds) {
   const rate = 8000, n = Math.round(rate * seconds), b = Buffer.alloc(44 + n);
@@ -76,6 +76,8 @@ function itunes(u) {
     const res = [{ wrapperType: 'collection', collectionId: +P.get('id') }].concat([3, 1, 4, 2, 5].map(n => itItem('Album Song ' + n, 'Fleetwood Mac', { collectionName: 'Dreams - Album', collectionId: +P.get('id'), trackNumber: n, discNumber: 1 })));
     return { json: { resultCount: res.length, results: res } };
   }
+  /* a song looked up by Apple's own number (the charts give it) */
+  if (u.pathname === '/lookup') { const tk = CAT.find(c => itItem(c.t, c.a).trackId === +P.get('id')); if (tk) return { json: { resultCount: 1, results: [itItem(tk.t, tk.a)] } }; }
   if (u.pathname === '/lookup') {
     const aid = +P.get('id'), all = new Map(CAT.map(c => [hash(norm(c.a)) % 90000000 + 100, c.a]));
     const a = all.get(aid) || 'Unknown Artist', day = n => new Date(Date.now() - n * 864e5).toISOString();
@@ -105,6 +107,7 @@ function itunes(u) {
     const g = /^(.+?) (\1 Album Track \d+)$/.exec(term.trim()); if (g) res.unshift(itItem(g[2], g[1]));
     const n = /^(.+?) (\1 (New Single|Brand New Song))$/.exec(term.trim()); if (n) res.unshift(itItem(n[2], n[1]));
   }
+  res = res.filter(x => !opts.searchMiss.has(norm(x.trackName))); /* Apple's search can lag days behind its charts */
   return { json: { resultCount: Math.min(res.length, limit), results: res.slice(0, limit) } };
 }
 function rotated(id) { const base = simrec[DREAMS].concat(simrec[LIH]), s = hash(id) % base.length; return base.slice(s).concat(base.slice(0, s)).filter((x, i) => i % 3 === hash(id) % 3).slice(0, 60); }
@@ -159,7 +162,7 @@ function acousticbrainz(u) {
 
 async function install(context, o) {
   opts.mbCalls.length = 0;
-  Object.assign(opts, { noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] }, o || {});
+  Object.assign(opts, { noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), searchMiss: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] }, o || {});
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   const send = (route, r) => route.fulfill({ status: r.status || 200, headers: cors, contentType: 'application/json', body: r.body != null ? r.body : JSON.stringify(r.json) });
   await context.route(/^https:\/\/itunes\.apple\.com\//, r => send(r, itunes(new URL(r.request().url()))));
@@ -167,7 +170,7 @@ async function install(context, o) {
     const c = (/\/v2\/([a-z]{2})\//.exec(r.request().url()) || [])[1];
     if (c !== 'jp') return r.fulfill({ status: 404, body: '' });
     opts.charts.push('mt:' + c);
-    send(r, { json: { feed: { results: CAT.slice(5, 25).map(x => ({ name: ascii(x.t), artistName: ascii(x.a), artworkUrl100: 'https://art.test/' + hash(x.t) + '/100x100bb.jpg' })) } } });
+    send(r, { json: { feed: { results: CAT.slice(5, 25).map(x => ({ id: String(itItem(x.t, x.a).trackId), name: ascii(x.t), artistName: ascii(x.a), artworkUrl100: 'https://art.test/' + hash(x.t) + '/100x100bb.jpg' })) } } });
   });
   await context.route(/^https:\/\/audio\.test\//, r => {
     const body = wav(opts.audioSeconds), rg = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || '');

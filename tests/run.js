@@ -123,6 +123,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.LS.tr) === null, 'a radio station is not counted as a song you heard');
     await ctx.close();
   };
+  tests['Made for you: on the Fold a tile’s name never sits under its cover'] = async () => {
+    /* 5.7 report (Fold): with long artist lists the names rose under the covers ("mix", "finds", "gems" were all you could read) */
+    const { ctx, page } = await open({ mock: { audioSeconds: 30, rising: true }, viewport: { width: 750, height: 832 } });
+    await page.waitForSelector('#v-start.on'); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
+    await S(page, async () => { const c = window.__cy, D = c.DB;
+      for (const [t, a] of [['Let It Happen', 'Tame Impala'], ['Holocene', 'Bon Iver']]) D.liked[c.keyOf(t, a)] = { t, a, r: '', ts: Date.now(), lp: Date.now(), sid: 'x' };
+      for (const a of ['Tame Impala', 'Bon Iver', 'Fleetwood Mac', 'Radiohead', 'Portishead', 'Massive Attack']) { const k = c.artistKey(a); D.artists[k] = Object.assign(D.artists[k] || { p: 0 }, { n: a, w: 2 }); await c.itArtistSongs(a); } });
+    await S(page, () => window.__cy.loadWeekly()); await page.goto(page.url().split('#')[0] + '#start'); await sleep(600); await S(page, () => window.__cy.renderMfy()); await sleep(300);
+    const g = await S(page, () => [...document.querySelectorAll('#mfyTiles>.stile:not(:first-child)')].map(b => { const c = b.querySelector('.cov,.pa').getBoundingClientRect(), x = b.querySelector('b').getBoundingClientRect(), s = b.querySelector('small').getBoundingClientRect(), r = b.getBoundingClientRect(); return [Math.round(x.top - c.bottom), Math.round(r.bottom - s.bottom)]; }));
+    ok(g.length >= 3 && g.every(([a, b]) => a >= 4 && b >= 4), 'every name starts below its cover and fits inside its tile: ' + JSON.stringify(g));
+    const w = await S(page, () => { const t = document.querySelector('#mfyTiles>.stile:first-child'), b = t.querySelector('b').getBoundingClientRect(), r = t.getBoundingClientRect(); return Math.round(r.bottom - b.bottom); });
+    ok(w > 0 && w < 60, 'the weekly card keeps its name at the bottom: ' + w);
+    await ctx.close();
+  };
   tests['5.1: on the Fold the right side scrolls by itself; the player stays put'] = async () => {
     for (const vp of [{ width: 884, height: 904 }, { width: 705, height: 784 }, { width: 1000, height: 700 }, { width: 768, height: 640 }]) {
       const { ctx, page } = await open({ viewport: vp, mock: { audioSeconds: 60 } });
@@ -149,6 +163,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       /* 5.6 report from the Fold (build 158): the phone scrolled the page anyway; even then the player must not move */
       const pin = await S(page, () => { const a0 = document.getElementById('art').getBoundingClientRect().top, d = document.createElement('div'); d.style.height = '3000px'; document.body.appendChild(d); document.documentElement.style.overflowY = 'visible'; scrollTo(0, 600); const a1 = document.getElementById('art').getBoundingClientRect().top, y = scrollY; scrollTo(0, 0); d.remove(); document.documentElement.style.overflowY = ''; return [a0, a1, y]; });
       ok(pin[2] > 0 && pin[0] === pin[1], vp.width + 'x' + vp.height + ': even if the page itself scrolls, the player stays pinned: ' + JSON.stringify(pin));
+      /* 5.7 report: the Fold ignored every rule written as "not (viewport segments) and not (folded)": a phone that does
+         not know those words drops the whole block. Such rules hang on a class the script sets instead */
+      if (vp.width === 884) ok(!/not\s*\((vertical-viewport-segments|device-posture)/.test(fs.readFileSync(path.join(__dirname, '../www/index.html'), 'utf8')) && await S(page, () => !document.documentElement.classList.contains('seg') && getComputedStyle(document.getElementById('v-playing')).position === 'fixed'), 'no Fold rule depends on words an older phone does not know');
       ok(await S(page, () => getComputedStyle(document.documentElement).overflowY === 'hidden'), vp.width + 'x' + vp.height + ': with the player open the page itself cannot scroll (5.5 report from the Fold)');
       ok(b0[1] <= 1 && b0[2] && b1[0] === b0[0] && b1[1] > 0, vp.width + 'x' + vp.height + ': This song with a long story scrolls inside the right side; the player stays put: ' + JSON.stringify([b0, b1]));
       await ctx.close();
@@ -2248,9 +2265,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(a => { const s = window.__cy.curSt(); return s && s.seeds[0].a === a; }, ri[0], { timeout: 8000 });
     ok(true, 'a rising artist’s tile starts their station');
     /* 7. Around the world: the newer chart where it answers, the older feed where it doesn't */
+    /* 5.7 report (Argentina): Apple's search could not find a chart's newest songs, so six were skipped in a row.
+       The chart gives each song's own number, and Apple answers for that */
+    for (const x of mock.CAT.slice(5, 25)) m.searchMiss.add(mock.norm(x.t));
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=jp]'); await page.click('#sheetBody [data-o=wnow]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:jp' && s.now; }, null, { timeout: 8000 });
     ok(/^#\d+ in Japan$/.test(await text(page, '#why')), 'a country chart says where each song stands: ' + await text(page, '#why'));
+    ok(await S(page, () => { const s = window.__cy.curSt(); return !!(s.now.it && s.now.it.prev) && /^#1 in/.test(document.getElementById('why').textContent); }) && m.itunesCalls.some(c => /^\/lookup\?id=\d+&country=JP/.test(c)), 'a chart song Apple’s search can’t find still plays, found by its own number, starting at #1: ' + await text(page, '#why'));
+    m.searchMiss.clear();
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=br]'); await page.click('#sheetBody [data-o=wnow]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:br' && s.now; }, null, { timeout: 8000 });
     ok(m.charts.includes('mt:jp') && m.charts.includes('br'), 'charts: ' + m.charts.join(','));
@@ -2549,6 +2571,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.hid() && !window.__cy.au.paused), 'when Android says the app is out of sight, the page knows, and the song keeps playing');
     await S(page, () => window.cyAway(false));
     ok(!(await S(page, () => window.__cy.hid())), 'and knows when it is back');
+    await ctx.close();
+
+    r = await ytOpen(); ({ ctx, page } = r);
+    await page.evaluate(src => { window.__v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); }, null);
+    await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q === x.a + ' ' + x.t) || { t: q, a: q }; return mk(tr.t, tr.a); }; },
+      ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    /* 2b: 5.7 report (Argentina): a song Apple has no preview for is not skipped when YouTube has the whole song */
+    {
+      await page.waitForFunction(() => { const c = window.__cy, x = c.RT[c.curSt().id] || {}; return !x.loading && !x.expanding; }, null, { timeout: 8000 }).catch(() => {});
+      const nx = await S(page, () => { const c = window.__cy, q = c.curSt().queue[0]; delete q.it; delete c.CACHE.ns('it')[q.k]; return { t: q.t, k: q.k }; });
+      r.m.noPreviewFor.add(mock.norm(nx.t));
+      await page.click('#next');
+      await page.waitForFunction(t => document.getElementById('title').textContent === t && window.__cy.au.yt && !window.__cy.au.paused, nx.t, { timeout: 8000 }).catch(() => {});
+      ok(await S(page, t => document.getElementById('title').textContent === t && window.__cy.au.yt && !window.__cy.au.paused && document.getElementById('plabel').textContent === 'Full song', nx.t), 'a song Apple has no preview for plays in full from YouTube instead of being skipped: ' + nx.t + ' / ' + await text(page, '#title') + ' / ' + await text(page, '#plabel'));
+    }
+
     await ctx.close();
 
     /* 3: in a plain browser (no Android app) the switch is greyed out and YouTube is never loaded */

@@ -12,6 +12,18 @@
   mock-ups of today / first version / combined (my pick: charcoal + mint, serif only on My Cyren and the song title,
   one big card + small ones, its Home order, light mode): https://claude.ai/artifact/NL6DD2d4aLzXBZfavY9YuE.
   David picked the combined version + 8 moods: built as 5.5.
+- **On claude/next, not built (next label 5.8), 875/0 both looks.** David's 5.7 Fold recording, cause found: the phone does
+  not know `vertical-viewport-segments`/`device-posture`, and `not (unknown)` is false, so EVERY rule in the two
+  "not segments and not folded" blocks was dropped on the device: the 5.6 + 5.7 pinned-player fixes, the 1.25/.9 columns,
+  style-10 cover shadow, the phone player's glow backdrop. Now those rules hang on `:where(:root:not(.seg))` (zero weight;
+  `.seg` set by the head script from matchMedia) and the blocks are `@media all` / `@media(min-width:680px)`. Guard: no
+  `not (vertical-viewport-segments|device-posture` in the file. NOTE for David: the player will look different on his
+  phone (wider cover column, framed-print shadow, glow) since those rules never reached it before.
+  Argentina (2nd recording): Apple's search cannot find a chart's newest songs; `lookup?id=` can. Charts keep `id`
+  (`chart2` cache, `tr.iid`), ensureIT tries the number first (even past a cached "not found"); with full songs on,
+  playTrack asks YouTube before skipping a song Apple lacks (preview-less `it`, `prev:''`); queue prefetch no longer
+  drops such songs; toast reworded. Made for you tiles: cover in the flow, rows minmax(104px,auto) (names were under
+  the covers); mood names left-aligned. Expert review of the recording given in chat; open items in Next.
 - **Live: 5.7, build 159 (https://github.com/cypressreader/cyphonic/releases/download/v159/cyphonic.apk), unseen on a phone.** David's 5.6 recording: the wide player still scrolled as a whole on the Fold even
   with the root's overflow hidden (the tabs, position:fixed, stayed put). Now `#v-playing.on` is position:fixed, 100dvh, and
   fitArt sizes .side from its top to the nav's top. Guard: force the page to scroll; the cover must not move (fails on 5.6).
@@ -93,7 +105,9 @@
   `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
-1. David's feedback on 5.7 on the Fold: does the right side finally scroll alone (pinned #v-playing)? The status strip?
+1. David's answer on the panel's open items (16 Dec, 3:30 PM recording): Library's floating play button covers History
+   times; Hidden gems / daily mix / Workout share one cover in Library; country tiles tall and empty; Rabbit hole card
+   mostly empty; charts play one artist back to back (Argentina: Anuel AA #1-#8). Then "Build" -> 5.8.
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
    and country decades on a real network.
 3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).
