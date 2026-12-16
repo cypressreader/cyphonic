@@ -3,7 +3,8 @@
 ## Active state (16 Dec 2026, 6:09 PM Pacific)
 - **Live:** version 5.1, build 153 — https://github.com/cypressreader/cyphonic/releases/download/v153/cyphonic.apk
 - **Asked, waiting on David:** a moving wave on the song bar like Samsung's media panel, in album colors. Artifact with 8
-  styles (Glow hills closest): https://claude.ai/artifact/9vt9XSejwcsMMUVmq5AahD. Can't change Samsung's own panel bar; no
+  styles (first one, "Your phone's wave", copied from 4 recordings: 3 cover colors = main, pale tint, second color;
+  white shine where hills cross; ball solid + white ring + glow; hills grow with the played part and swell slowly by themselves): https://claude.ai/artifact/9vt9XSejwcsMMUVmq5AahD. Can't change Samsung's own panel bar; no
   real beat (Apple/YouTube audio can't be listened to). Live radio bar stays.
   `main` = `claude/next`. Full suite before the build: 832 passed, 1 failed (the 4.3 edge-to-edge cover check, rewritten
   for the framed cover, passes). First CI try (build 151) failed the live-shows test: the stand-in's redirect to
