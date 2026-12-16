@@ -409,7 +409,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await S(page, () => window.scrollTo(0, 9999)); await sleep(300); await shot(page, 'main-playing-below-' + w);
     }
     await page.setViewportSize({ width: 390, height: 844 }); await S(page, () => window.scrollTo(0, 0));
-    await page.click('#npCar').catch(() => {}); await sleep(500); await shot(page, 'main-car-390');
+    await page.click('#opts').catch(() => {}); await page.click('#sheetBody [data-o=carmode]').catch(() => {}); await sleep(500); await shot(page, 'main-car-390');
     await ctx.close();
   };
   tests['the logo, and the bar that moves with the song'] = async () => {
@@ -444,8 +444,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     let up = 0; for (let i = 0; i < 6; i++) { up = Math.max(up, await above()); await sleep(80); }
     ok(up > 40, 'while a song plays, hills rise over the played part of the bar: ' + up); await shot(page, 'wave');
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mini:not([hidden])'); await sleep(500);
-    const mb = await S(page, () => { const cv = document.getElementById('miniBar'), m = document.getElementById('mini').getBoundingClientRect(), b = cv.getBoundingClientRect(), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; const t = document.getElementById('miniT').getBoundingClientRect(); return { n, inside: b.left >= m.left && b.right <= m.right && b.bottom <= m.bottom + 1, clear: t.bottom <= b.bottom - 8 }; });
-    ok(mb.n > 200 && mb.inside && mb.clear, 'the small player has its own thin bar with the wave, inside it and under the song name: ' + JSON.stringify(mb)); await shot(page, 'wave-mini');
+    const mb = await S(page, () => { const cv = document.getElementById('miniBar'), m = document.getElementById('mini').getBoundingClientRect(), b = cv.getBoundingClientRect(), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; const t = document.getElementById('miniT').getBoundingClientRect(); return { n, inside: b.left >= m.left - 1 && b.right <= m.right + 1 && b.top <= m.top && b.bottom >= m.top, clear: t.top > m.top }; });
+    ok(mb.n > 200 && mb.inside && mb.clear, '5.6: the small player is one full-width strip with the wave along its top edge, above the song name: ' + JSON.stringify(mb)); await shot(page, 'wave-mini');
     await page.goto(page.url().split('#')[0] + '#playing'); await sleep(300);
     await S(page, () => window.__cy.au.pause());
     await page.waitForFunction(() => !window.__cy.BEAT.raf, null, { timeout: 4000 }).catch(() => {});
@@ -2027,7 +2027,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const row = await S(page, () => ['down', 'prev', 'pp', 'next', 'up'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [Math.round(r.left), Math.round((r.top + r.bottom) / 2), Math.round(r.width)]; }));
     ok(row.every((r, i) => !i || r[0] > row[i - 1][0]) && row.every(r => Math.abs(r[1] - row[2][1]) < 3), 'thumbs down, Back, Play, Next, thumbs up sit in one row in that order: ' + JSON.stringify(row));
     ok(row[2][2] > row[0][2], 'Play is the biggest button');
-    ok(await page.locator('.top').isHidden() && await page.locator('nav').isHidden() && await page.locator('#npCar').isVisible() && await page.locator('#lyBtn').isVisible() && await page.locator('#npUp').isVisible(), '4.3: the top bar and the tabs leave the player; lyrics, car and Up next sit in its icon row');
+    ok(await page.locator('.top').isHidden() && await page.locator('nav').isHidden() && await page.locator('#npSeed').isVisible() && await page.locator('#lyBtn').isVisible() && await page.locator('#npUp').isVisible(), '4.3: the top bar and the tabs leave the player; lyrics, a station from this song (5.6, in place of car mode) and Up next sit in its icon row');
     /* 5.0: the phone takes the Fold's framed cover: a square card under one "Playing from" line, centered, with margins */
     const cv = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(); return { l: Math.round(a.left), r: Math.round(innerWidth - a.right), w: Math.round(a.width), h: Math.round(a.height), top: Math.round(a.top), sb: Math.round(s.bottom), sh: Math.round(s.height) }; });
     ok(cv.top >= cv.sb && cv.w === cv.h && cv.l >= 16 && Math.abs(cv.l - cv.r) <= 1 && cv.w >= 300 && cv.sh < 60, '5.0: the cover is a centered square card under one “Playing from” line: ' + JSON.stringify(cv));
@@ -2098,7 +2098,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#miniGo'); await page.waitForSelector('#v-playing.on');
     ok(await page.locator('#mini').isHidden(), 'tapping it opens the player, where the small one steps aside');
     /* car mode */
-    await page.click('#npCar'); await page.waitForSelector('#car:not([hidden])');
+    await page.click('#opts'); await page.click('#sheetBody [data-o=carmode]'); await page.waitForSelector('#car:not([hidden])');
     eq(await text(page, '#carT'), await S(page, () => window.__cy.curSt().now.t), 'car mode shows the song');
     const big = await S(page, () => ['carPP', 'carPrev', 'carNext', 'carDown', 'carUp'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }));
     ok(big.every(v => v >= 110), 'five buttons, each at least 110px: ' + JSON.stringify(big));
@@ -2110,7 +2110,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(true, 'Next works there and the title follows');
     await page.click('#carUp'); ok(await page.getAttribute('#carUp', 'aria-pressed') === 'true', 'so does thumbs up');
     ok(await S(page, () => window.cyBack()) === true && await page.locator('#car').isHidden(), 'the Back button leaves car mode');
-    await page.click('#npCar'); await page.keyboard.press('Escape'); ok(await page.locator('#car').isHidden(), 'and so does Escape');
+    await page.click('#opts'); await page.click('#sheetBody [data-o=carmode]'); await page.waitForSelector('#car:not([hidden])'); await page.keyboard.press('Escape'); ok(await page.locator('#car').isHidden(), 'and so does Escape');
+    /* 5.6: the button under the player that used to be car mode starts a station from the song playing */
+    { const t0 = await S(page, () => window.__cy.curSt().now.t);
+      await page.click('#npSeed'); await page.waitForSelector('#sheet.show [data-o=seedgo]');
+      ok(/Start a station/.test(await text(page, '#sheetTitle')), 'the station button under the player offers a station from ' + t0);
+      await page.click('#sheetBody [data-o=seedgo]');
+      await page.waitForFunction(t => { const s = window.__cy.curSt(); return s && s.seeds[0] && s.seeds[0].t === t; }, t0, { timeout: 8000 });
+      ok(true, 'and starts one built around it'); }
     /* My Cyren with a mood */
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#v-start.on');
     await page.click('#mycMoods [data-mym=focus]');

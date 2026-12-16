@@ -17,7 +17,9 @@
   ran past the right edge and Android widened the page; fixed with overflow-x:auto on #mfyTiles + `html{overflow-x:clip}`
   (body's clip alone is ignored by the WebView). Wide player: `:root:has(#app.playing){overflow-y:hidden}` so the page
   cannot move. WORLD adds ar, ca, tw, jm (Jamaica's Apple chart is real dancehall). Guards in discovery + 5.1 Fold test.
-  863/0 dark and light.
+  Plus all 12 polish ideas (artifact https://claude.ai/artifact/4T18JqyFA3WRDPgFBHcCDU), CSS block "5.6: polish" before
+  `</style>`: full-width mini (#miniBar on its top edge), #npSeed (station from this song) replaced #npCar; car mode moved
+  to the options sheet (`carmode`). #xplTiles = David's pick D (first tile big with Start, rest list rows). 865/0 both looks.
 - **Live: 5.5, build 157 (https://github.com/cypressreader/cyphonic/releases/download/v157/cyphonic.apk), unseen on a phone:**
   the combined look (colors in `:root`, CSS block "5.5: the combined look" before `</style>`), Home order via phone
   `order` CSS (#jbi 1, #mfy 2, #liveB 3, #pandoraCard 4, #likedStart 5), new `#v-explore` view (VIEWS start/explore/

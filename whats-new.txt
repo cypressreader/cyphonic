@@ -2,6 +2,13 @@
 - On the Fold, Home stays in place: the Made for you row scrolls sideways instead of running off the screen, so the small player and tabs stay at the bottom and the page no longer slides around.
 - On the Fold, the player itself can no longer move while it is open. Only the right side (Up next, Lyrics, This song) scrolls.
 - Top songs around the world adds Argentina, Canada, Taiwan and Jamaica.
+- The small player is now one full-width bar joined to the tabs, with the wave along its top edge. In light mode it is a soft tint instead of a solid block.
+- The button under the player that was car mode now starts a station from the song that's playing. Car mode is in the player's ⋯ menu and at the top of every screen.
+- Home on the Fold: "Start from something you liked" moved under Live radio, so both sides end together, and its rows have a round play button.
+- Your saved radio stations say where they are and what they play ("USA · Indie"), each in its own color. Your radio stations shows their tiles instead of a stray logo.
+- Explore: "Start somewhere new" is one big card with a Start button, then a simple list. Mood symbols are bigger and in each mood's color.
+- In the player, "Added variety" shows once instead of on every song, and "Fits this station" is easier to read. In light mode the player fades from the album's color to white.
+- Library: Liked songs shows four of your latest covers, and stations list two artists and how many more.
 
 5.5
 - A calmer new look: dark charcoal with mint as the one bright color. In light mode the page is a soft off-white with white cards.
