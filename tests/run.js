@@ -912,8 +912,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/audio\.test/.test(await S(page, () => window.__cy.au.src)), 'audio comes from the preview address Apple gave');
     ok(/600x600bb/.test(await S(page, () => document.querySelector('#art img').src)), 'large album art is shown');
     ok(/600x600bb/.test(await S(page, () => document.getElementById('blur').style.backgroundImage)), 'the backdrop is the album art itself');
-    const bd = await S(page, () => getComputedStyle(document.querySelector('.backdrop')).backgroundImage);
-    ok(/^linear-gradient/.test(bd) && /rgb\((18, 18, 18|255, 255, 255)\) 78%\)$/.test(bd) && !/rgb\((18, 18, 18|255, 255, 255)\) 0(%|px)/.test(bd), 'the player is washed in a color that fades into the page: ' + bd);
+    /* 4.9: the cover's blurred glow fills the whole player, top to bottom (it used to be a band of color at the top) */
+    const bd = await S(page, () => { const b = document.querySelector('.backdrop').getBoundingClientRect(), u = getComputedStyle(document.getElementById('blur')); return { top: b.top, h: b.height, d: u.display, f: u.filter }; });
+    ok(bd.top <= 0 && bd.h >= 844 && bd.d !== 'none' && /blur/.test(bd.f), 'the cover’s blurred glow fills the whole player: ' + JSON.stringify(bd));
+    ok(await S(page, () => getComputedStyle(document.querySelector('#art img')).maskImage) === 'none', 'the cover ends in a clean edge, not a fade');
     await waitQueue(page, 6);
     const q = await queue(page);
     eq(q.length, 6, 'six songs are lined up');
