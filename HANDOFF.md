@@ -2,7 +2,7 @@
 
 ## Active state (16 Dec 2026, 6:09 PM Pacific)
 - **Live:** version 5.2, build 154 — https://github.com/cypressreader/cyphonic/releases/download/v154/cyphonic.apk
-- **On `claude/next`, not built (next 5.3):** (1) Fold: the player still scrolled with the right side on shorter
+- **5.3 (building):** (1) Fold: the player still scrolled with the right side on shorter
   inner screens: `fitArt0` wide branch guessed 12px under the controls; now measures `G` = player + page bottom
   padding, so the page never scrolls (test '5.1: on the Fold' now runs 4 sizes, This song with a long story, page <= 1px).
   (2) Wave vs Samsung side by side (David's 20:36 video): colors now full strength (`viv`), hills cover the whole
