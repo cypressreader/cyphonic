@@ -1,6 +1,16 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 5:30 PM Pacific)
+- **On claude/next, not built (next label 6.2), 916/0 both looks.** David: "every station should try to stay on genre or related to its
+  seed ... tied to whatever the seed is and only wander off if the user wants it to". `relOf(st)` (cached on cands size +
+  sim length): seed artists, tagA, first 30 similar artists (`rt.sim`), own/seed/sim candidates' artists, fp.core, any
+  artist with 2+ songs in the fans lists; also sets `st.g` from the seed artists' own songs once 2 have Apple genres.
+  `stray(st,c)` = a 'fans' song (no tag) by none of those, not liked here. scoreC: strays x `STRAY[rng]`
+  [-,.06,.12,.35,.7,1], off-kind x `OFFK[rng]` [-,-,.15,.3,.6,1]. Default Range is now Mostly close (`rng`: r5, else
+  legacy near, else 2); the app's own mixes keep near:3 (Wander). Tried and dropped: vet removing an off-kind stray from
+  Up next (it swapped a song you had already seen; broke 'Up next is the same after a restart'). Test '6.2: a station
+  stays near its seed…'. Tests changed on purpose: 'a station starts Mostly close'; energy dial upbeat >= 5 (was 6: Upbeat
+  now finds the liveliest songs near the seed); the Shoegaze Tune it check waits for 3 seed artists' songs.
 - **Live: 6.1, build 163 (https://github.com/cypressreader/cyphonic/releases/download/v163/cyphonic.apk), 6:33 PM Pacific, 910/0 both looks.** `main` = `claude/next`. Tune it on a kind-of-music station (Shoegaze radio offered Foo
   Fighters / NIN / Billy Joel): `tagStation` keeps up to 30 artists behind the kind as `st.tagA` (cache key `tag2`);
   `tunePicks` on `sk tag:` offers only seed/tagA artists (own songs first, max 2 by seed artists), then `sim` rank<8;

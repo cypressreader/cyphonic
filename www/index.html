@@ -953,7 +953,9 @@ const fam=g=>{for(const [re,f] of GFAM)if(re.test(g))return f;return String(g||'
 const ERAS=[['','Any year'],['1960','60s and earlier'],['1970','70s'],['1980','80s'],['1990','90s'],['2000','00s'],['2010','10s'],['2020','20s'],['new','Last 2 years']];
 const NEAR=[['Stay close','Only songs in the same kind of music as the station’s first artist'],['Mostly close','Nearly all the same kind of music'],['Nearby','Mostly the same kind of music, with a few neighbors'],['Roam','A good mix of nearby styles'],['Wander','Anything fans also play, whatever the genre']];
 /* 4.6: how far it roams has five steps (st.r5); a station from before keeps its place: its old 1/2/3 is 1/3/5 */
-const rng=st=>st.r5||[0,1,3,5][st.near||2];
+/* 6.2 (David: "tied to whatever the seed is, and only wander off if the user wants it to"): a station nobody has set
+   stays Mostly close; Nearby, Roam and Wander are yours to choose on the Range dial */
+const rng=st=>st.r5||(st.near?[0,1,3,5][st.near]:2);
 /* the year a song first came out: from ListenBrainz where it knows (the original release), otherwise the date Apple lists */
 const yearOf=c=>{const y=c&&c.r?CACHE.get('yr',c.r):0;return y||(c&&c.it&&c.it.d?+c.it.d.slice(0,4)||0:0)};
 function eraY(st,y){if(st.era==='new')return y>=new Date(nowMs()).getFullYear()-2;const e=+st.era;return e===1960?y<1970:y>=e&&y<e+10}
@@ -1172,6 +1174,21 @@ function fpWiden(st,c){const f=st.fp;if(!f||!c)return;const y=yearOf(c),s=sndOf(
 function stTaste(st,ak,d){if(!st||!d||st.kind==='playlist'||isAuto(st))return;st.aw=st.aw||{};st.aw[ak]=clamp((st.aw[ak]||0)+d*.6,-3,3)}
 function energyTarget(st){if(st.energy!==3)return ETARGET[st.energy-1];const s=seedSound(st);return s?s.en:null}
 function seedSound(st){const s=st.seeds[0];if(!s)return null;const c=rtOf(st).cands.get(s.type==='song'?keyOf(s.t,s.a):'');return sndOf(c)||(s.r?sndOf({r:s.r}):null)}
+/* 6.2 (David: "every station should try to stay on genre or related to its seed"): the artists a station is about. The
+   seed artists, the artists like them, a kind's own artists, the ones you liked here, and any artist the fans' lists keep
+   coming back to (two songs or more). A "fans also play" song by anyone else is a stray: often just popular with those
+   listeners. Also learns the station's kind of music from its seed artists' songs as soon as Apple has them */
+function relOf(st){const rt=rtOf(st);if(rt.rel&&rt.relN===rt.cands.size+'/'+rt.sim.length)return rt.rel;
+ rt.relN=rt.cands.size+'/'+rt.sim.length;const R=new Set([...st.seeds.map(x=>artistKey(x.a)),...(st.tagA||[]),...rt.sim.slice(0,30).map(x=>artistKey(x[0])),...((st.fp&&st.fp.core)||[])]),n={},gs={};
+ for(const c of rt.cands.values()){const ak=artistKey(c.a);
+  if(c.src==='own'||c.src==='seed'||c.src==='sim')R.add(ak);else if(c.src==='fans'&&c.rank<80)n[ak]=(n[ak]||0)+1;
+  if((c.src==='own'||c.src==='seed')&&c.it&&c.it.g){const f=fam(c.it.g);gs[f]=(gs[f]||0)+1}}
+ for(const k in n)if(n[k]>=2)R.add(k);
+ if(!st.g&&st.kind!=='playlist'&&!isAuto(st)){const b=Object.entries(gs).sort((a,b)=>b[1]-a[1])[0];if(b&&b[1]>=2)st.g=b[0]}
+ return rt.rel=R}
+/* how much a stray, or a song outside the station's kind of music, is held back, by the "how far it roams" dial (1 stay close .. 5 wander) */
+const STRAY=[1,.06,.12,.35,.7,1],OFFK=[1,1,.15,.3,.6,1];
+const stray=(st,c)=>c.src==='fans'&&!c.tag&&!isAuto(st)&&st.kind!=='playlist'&&!relOf(st).has(artistKey(c.a))&&!((st.aw||{})[artistKey(c.a)]>0);
 function scoreC(st,c,ctx){
  const k=c.k,t=nowMs();
  if(c.dead||DB.disliked[k]||DB.tired[k]>t||t-(DB.lastPlay[k]||0)<H3||ctx.ex.has(k))return -1;
@@ -1196,7 +1213,7 @@ function scoreC(st,c,ctx){
  const aw=st.aw?(ar?ar.w:0)*.4+(st.aw[ak]||0):ar?ar.w:0;w*=aw>0?1+Math.min(aw,3)*.3:Math.pow(.4,Math.min(-aw,3));
  w*=Math.pow(.55,DB.skipped[k]||0);
  if(DB.liked[k])w*=1.2;
- {const k=[1,1,.2,.45,.75,1][rng(st)];if(k<1&&st.g&&c.it&&c.it.g&&fam(c.it.g)!==st.g)w*=k}
+ {const r=rng(st),k=OFFK[r];if(k<1&&st.g&&c.it&&c.it.g&&fam(c.it.g)!==st.g)w*=k;if(stray(st,c))w*=STRAY[r]}
  if(st.era&&!yearOf(c))w*=.2;
  /* the arc: each slot has an energy to aim for (the dial, off center, sets a fixed one); a song nobody has measured is neither favored nor shut out */
  const s=sndOf(c),real=!!(s&&!s.est);

@@ -361,6 +361,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(tg.name === 'Shoegaze radio' && tg.n >= 2 && tg.n <= 5, 'it is a station built from the artists tagged that way: ' + JSON.stringify(tg));
     /* 5.9 (David): Tune it on Shoegaze radio offered Foo Fighters / NIN: "fans also play" songs are popular, not shoegaze */
     await waitQueue(page, 4).catch(() => {});
+    /* the seed artists' own songs arrive one artist at a time: wait for three of them */
+    await page.waitForFunction(() => new Set([...rtOf(window.__cy.curSt()).cands.values()].filter(c => c.src === 'own').map(c => artistKey(c.a))).size >= 3, null, { timeout: 10000 }).catch(() => {});
     const tune = await S(page, () => { const s = window.__cy.curSt(); addCand(s, mkTrack('Everlong', 'Foo Fighters', { src: 'fans', rank: 0, by: s.seeds[0].a })); addCand(s, mkTrack('Closer', 'Nine Inch Nails', { src: 'fans', rank: 1, by: s.seeds[0].a }));
       const kind = new Set([...s.seeds.map(x => artistKey(x.a)), ...(s.tagA || [])]); const P = tunePicks(s);
       return { n: P.length, tagA: (s.tagA || []).length, off: P.filter(c => !kind.has(artistKey(c.a)) && c.src !== 'sim').map(c => c.a + ' (' + c.src + ')'), all: P.map(c => c.a) }; });
@@ -771,6 +773,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await noOverflow(c.page, 'cover with Previous'); await shot(c.page, 'cover-previous');
     await c.ctx.close();
   };
+  tests['6.2: a station stays near its seed: strays held back unless you let it wander'] = async () => {
+    /* David: "Make every station try to stay on genre or related to its seed when possible ... It should be tied to
+       whatever the seed is and only wander off if the user wants it to" */
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const r = await S(page, () => { const s = window.__cy.curSt(), c0 = { ex: new Set(), last: '', cnt: {}, relax: true };
+      const a = addCand(s, mkTrack('Stray Hit', 'Totally Unrelated Band', { src: 'fans', rank: 3, it: { g: 'Rock', prev: 'x', art: '' } }));
+      const w1 = scoreC(s, a, c0), st1 = stray(s, a), g = s.g;
+      addCand(s, mkTrack('Second Hit', 'Totally Unrelated Band', { src: 'fans', rank: 9 }));
+      const w2 = scoreC(s, a, c0);
+      const own = [...rtOf(s).cands.values()].find(c => c.src === 'own');
+      return { w1, w2, st1, st2: stray(s, a), g, own: own && stray(s, own) }; });
+    ok(r.st1 && !r.st2, 'a fans-also-play song by an artist nothing else ties to the station is a stray; once the fans lists bring that artist up twice, it is not: ' + JSON.stringify(r));
+    ok(r.w1 > 0 && r.w1 < r.w2 * .6, 'a stray is held back (Mostly close, the usual range): ' + JSON.stringify(r));
+    ok(r.own === false, 'the seed artist’s own songs are never strays');
+    ok(!!r.g, 'the station knows its kind of music: ' + r.g);
+    eq(await S(page, () => rng(window.__cy.curSt())), 2, 'a new station is Mostly close until you choose otherwise');
+    const wd = await S(page, () => { const s = window.__cy.curSt(), c0 = { ex: new Set(), last: '', cnt: {}, relax: true }, a = addCand(s, mkTrack('Lone Song', 'Another Lone Band', { src: 'fans', rank: 3 }));
+      s.r5 = 3; const near = scoreC(s, a, c0); s.r5 = 5; const wander = scoreC(s, a, c0); s.r5 = 1; const close = scoreC(s, a, c0); delete s.r5; return { close, near, wander }; });
+    ok(wd.wander > wd.near * 1.8 && wd.near > wd.close * 2, 'the Range dial sets how far a station strays: Stay close least, Wander freely: ' + JSON.stringify(wd));
+    await ctx.close();
+  };
   tests['what a station may play: era, range, clean lyrics, blocked artists, Your taste'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 90, years: true, explicit: true } });
     await page.waitForSelector('#v-start.on');
@@ -789,7 +813,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await openSt(page); await page.locator('[data-era=""]').click(); ok(/Any year/.test(await toastText(page)), 'Any year lifts the era');
     /* how far it roams */
     const g = await S(page, () => window.__cy.curSt().g); ok(!!g, 'the station knows its kind of music from its first song: ' + g);
-    eq(await text(page, '#nOut'), 'Nearby', 'a station starts Nearby');
+    eq(await text(page, '#nOut'), 'Mostly close', 'a station starts Mostly close (6.2: it wanders only if you say so)');
     await page.locator('#near').fill('1'); await page.locator('#near').dispatchEvent('change');
     ok(/Stay close/.test(await toastText(page)), 'Stay close confirms it');
     { const sc = await settled(() => { const c = window.__cy, st = c.curSt(), q = st.queue; return q.length >= 3 && q.every(x => x.it && c.fam(x.it.g) === st.g); }); ok(sc, 'Stay close keeps Up next to the station’s own kind of music: ' + JSON.stringify(await S(page, () => { const c = window.__cy, st = c.curSt(); return [st.g, st.queue.map(x => x.it ? c.fam(x.it.g) : '?')]; }))); }
@@ -1259,7 +1283,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const mellow = await avg();
     await page.locator('#energy').fill('5'); await page.locator('#energy').dispatchEvent('change');
     const upbeat = await avg();
-    ok(mellow < 4 && upbeat >= 6 && upbeat - mellow >= 3, `the energy dial steers the station (mellow ${mellow.toFixed(1)}, upbeat ${upbeat.toFixed(1)})`);
+    /* 6.2: a station stays near its seed unless you widen its range, so Upbeat finds the liveliest songs near Fleetwood Mac, not anywhere */
+    ok(mellow < 4 && upbeat >= 5 && upbeat - mellow >= 3, `the energy dial steers the station (mellow ${mellow.toFixed(1)}, upbeat ${upbeat.toFixed(1)})`);
     const swap = await S(page, () => { const c = window.__cy, st = c.curSt(), q = st.queue.find(x => !x.tag && !c.DB.lastPlay[x.k] && !c.sndOf(x)); c.CACHE.set('snd2', q.k, [80, 3]); c.dialVet(st); return [st.queue.some(x => x.k === q.k), st.queue.length]; });
     ok(!swap[0] && swap[1] >= 6, 'a queued song measured mellow, with the dial on Upbeat, is swapped for another: ' + swap);
     const swap2 = await S(page, async () => { const c = window.__cy, st = c.curSt(), q = st.queue.find(x => !x.tag && !c.DB.lastPlay[x.k] && !c.sndOf(x) && !x.it); if (!q) return 'none'; c.CACHE.set('it', q.k, { t: q.t, a: q.a, g: 'Singer/Songwriter', prev: 'https://audio.test/x' }); await c.ensureIT(q); return st.queue.some(x => x.k === q.k); });
