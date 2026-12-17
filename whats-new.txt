@@ -1,3 +1,7 @@
+6.0
+- The station's settings line ("Mostly familiar • Mellow • Any year") now fits on screen: it was cut off at the bottom of the phone.
+- On the Fold, "Since you liked…" and the settings line come back whenever there's room. They used to stay hidden after the player squeezed for a moment.
+
 5.9
 - Sharper covers: big tiles (Liked songs, My Cyren, Recently played, Library, Made for you) ask for a bigger picture instead of stretching a small one.
 - My Cyren's covers fill the whole card; no more gray strip at the end.

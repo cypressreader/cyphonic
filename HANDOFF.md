@@ -1,7 +1,7 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 5:30 PM Pacific)
-- **On claude/next, not built (next label 6.0), 908/0 both looks.** David's 5.9 photos: the settings line was cut off at the bottom of the
+- **On claude/next, not built (6.0, building), 908/0 both looks.** David's 5.9 photos: the settings line was cut off at the bottom of the
   phone and missing on the Fold. Fix: `npLow(v)` (the settings line when shown, else the icon row) is what `fitArt0`
   fits to; `fitArt` clears the sticky `tight` class first each time (`fitIn` guards the recursion via `fitArt1`), so
   the why line + settings line come back once there is room. Test '5.9: the station settings line…' (7 sizes, 16px
