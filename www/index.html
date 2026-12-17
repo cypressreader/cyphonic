@@ -3700,15 +3700,17 @@ function tagHit(v){const n=String(v).toLowerCase().replace(/\s+radio$/,'').repla
 async function tagStation(tag){
  const sk='tag:'+tag.toLowerCase();let st=DB.stations.find(s=>s.sk===sk);
  if(!st){toast(`Finding ${tag}…`);let seeds=0;
-  try{seeds=await cached('tag',tag.toLowerCase(),7*DAY,async()=>{
+  let tagA=[];
+  try{seeds=await cached('tag2',tag.toLowerCase(),7*DAY,async()=>{
    const l=await getJSON(LB+'/lb-radio/tags?tag='+encodeURIComponent(tag.toLowerCase())+'&operator=or&pop_begin=0&pop_end=100&count=60');
    const ids=(Array.isArray(l)?l:[]).map(x=>x.recording_mbid).filter(Boolean).slice(0,60);if(ids.length<5)return 0;
    const j=await getJSON(LB+'/metadata/recording/?recording_mbids='+ids.join(',')+'&inc=artist'),n={};
    for(const r of ids){const A0=j&&j[r]&&j[r].artist,a=A0&&(A0.artists&&A0.artists[0]&&A0.artists[0].name||A0.name);if(a)n[a]=(n[a]||0)+1}
-   const L=Object.entries(n).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);return L.length>=2?L.slice(0,8):0})}catch(e){}
-  seeds=(seeds||[]).filter(a=>!DB.banned[artistKey(a)]).slice(0,5);
+   const L=Object.entries(n).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);return L.length>=2?L.slice(0,30):0})}catch(e){}
+  /* 5.9: every artist the kind's songs came from is kept (tagA), so Tune it can tell a shoegaze band from a fans-also-play one */
+  tagA=(seeds||[]).map(artistKey);seeds=(seeds||[]).filter(a=>!DB.banned[artistKey(a)]).slice(0,5);
   if(seeds.length<2){toast(`Couldn’t find ${tag} just now.`);return}
-  st={id:'s'+nowMs().toString(36)+'tg',sk,name:tag+' radio',seeds:seeds.map(a=>({type:'artist',a})),mode:'familiar',adv:30,aw:{},energy:3,when:nowMs(),now:null,queue:[],saved:false,fresh:1};DB.stations.push(st)}
+  st={id:'s'+nowMs().toString(36)+'tg',sk,name:tag+' radio',seeds:seeds.map(a=>({type:'artist',a})),mode:'familiar',adv:30,aw:{},energy:3,when:nowMs(),now:null,queue:[],saved:false,fresh:1,tagA};DB.stations.push(st)}
  wantPlay=true;au.pause();openStation(st,true);
 }
 /* around the world, by decade: the country's artists who began then, the most-played first */
@@ -4040,7 +4042,14 @@ function discWarm(){clearTimeout(discT);discT=setTimeout(async()=>{if(loadingNow
 let TUNE=null;const clip=new Audio();clip.preload='none';
 function tunePicks(st){
  const seen=new Set(st.seeds.map(s=>artistKey(s.a))),out=[],ex=new Set([st.now?st.now.k:'']);
- const pool=[...rtOf(st).cands.values()].filter(c=>!c.tag&&c.src!=='seed'&&scoreC(st,c,{ex,last:'',cnt:{},relax:true})>0).sort((a,b)=>a.rank-b.rank);
+ let pool=[...rtOf(st).cands.values()].filter(c=>!c.tag&&c.src!=='seed'&&scoreC(st,c,{ex,last:'',cnt:{},relax:true})>0).sort((a,b)=>a.rank-b.rank);
+ /* 5.9 (Shoegaze radio offered Foo Fighters and Nine Inch Nails): on a kind-of-music station the "fans also play" songs are
+    whatever is popular with those listeners, not the kind. Offer the kind's own artists first, then close matches to them */
+ if(/^tag:/.test(st.sk||'')){const kind=new Set([...seen,...(st.tagA||[])]),onK=c=>kind.has(artistKey(c.a));
+  const S=[];for(const c of pool.filter(onK).sort((a,b)=>(a.src==='own'?0:1)-(b.src==='own'?0:1)||a.rank-b.rank))S.push(c);
+  for(const c of pool)if(!onK(c)&&c.src==='sim'&&c.rank<8)S.push(c);
+  const tk=new Set(st.seeds.map(s=>artistKey(s.a)));for(const c of S){if(out.length>=4)break;const ak=artistKey(c.a);if(!out.some(o=>artistKey(o.a)===ak)&&!(tk.has(ak)&&out.filter(o=>tk.has(artistKey(o.a))).length>=2)){out.push(c)}}
+  return out}
  for(const want of ['fans','sim','own','fans']){const c=pool.find(c=>c.src===want&&!seen.has(artistKey(c.a)));if(c){seen.add(artistKey(c.a));out.push(c)}}
  for(const c of pool){if(out.length>=4)break;if(!seen.has(artistKey(c.a))){seen.add(artistKey(c.a));out.push(c)}}
  return out.slice(0,4);

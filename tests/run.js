@@ -359,6 +359,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'tag:shoegaze' && s.now; }, null, { timeout: 10000 });
     const tg = await S(page, () => { const s = window.__cy.curSt(); return { name: s.name, n: s.seeds.length }; });
     ok(tg.name === 'Shoegaze radio' && tg.n >= 2 && tg.n <= 5, 'it is a station built from the artists tagged that way: ' + JSON.stringify(tg));
+    /* 5.9 (David): Tune it on Shoegaze radio offered Foo Fighters / NIN: "fans also play" songs are popular, not shoegaze */
+    await waitQueue(page, 4).catch(() => {});
+    const tune = await S(page, () => { const s = window.__cy.curSt(); addCand(s, mkTrack('Everlong', 'Foo Fighters', { src: 'fans', rank: 0, by: s.seeds[0].a })); addCand(s, mkTrack('Closer', 'Nine Inch Nails', { src: 'fans', rank: 1, by: s.seeds[0].a }));
+      const kind = new Set([...s.seeds.map(x => artistKey(x.a)), ...(s.tagA || [])]); const P = tunePicks(s);
+      return { n: P.length, tagA: (s.tagA || []).length, off: P.filter(c => !kind.has(artistKey(c.a)) && c.src !== 'sim').map(c => c.a + ' (' + c.src + ')'), all: P.map(c => c.a) }; });
+    ok(tune.tagA > tg.n, 'the station keeps the wider list of artists behind the kind: ' + tune.tagA);
+    ok(tune.n >= 3 && !tune.off.length && !tune.all.includes('Foo Fighters'), 'Tune it offers the kind’s own artists, not fans-also-play songs: ' + JSON.stringify(tune));
     await page.goto(page.url().split('#')[0] + '#start'); await search(page, 'vaporwave'); await page.locator('#results .row').first().click(); await sleep(600);
     ok(/Couldn’t find Vaporwave/.test(await toastText(page)) && await S(page, () => window.__cy.curSt().sk === 'tag:shoegaze'), 'a kind with nothing behind it says so and changes nothing');
     /* a country: now, or a decade */

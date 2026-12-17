@@ -1,6 +1,11 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 5:30 PM Pacific)
+- **On claude/next, not built (next label 6.1), 910/0 both looks.** Tune it on a kind-of-music station (Shoegaze radio offered Foo
+  Fighters / NIN / Billy Joel): `tagStation` keeps up to 30 artists behind the kind as `st.tagA` (cache key `tag2`);
+  `tunePicks` on `sk tag:` offers only seed/tagA artists (own songs first, max 2 by seed artists), then `sim` rank<8;
+  never 'fans' songs by other artists. Old genre stations have no tagA (seeds + sim only). Check in 'a kind of music…'
+  (fails on 6.0). Not changed: what the station itself plays (fans songs still weigh in early; not reported).
 - **Live: 6.0, build 162 (https://github.com/cypressreader/cyphonic/releases/download/v162/cyphonic.apk), 6:08 PM Pacific, 908/0 both looks, unseen on a phone.** `main` = `claude/next`. David's 5.9 photos: the settings line was cut off at the bottom of the
   phone and missing on the Fold. Fix: `npLow(v)` (the settings line when shown, else the icon row) is what `fitArt0`
   fits to; `fitArt` clears the sticky `tight` class first each time (`fitIn` guards the recursion via `fitArt1`), so
@@ -134,8 +139,6 @@
 - 4.8 (build 148): back arrows on menus from menus, dislike count, gray bar for black-and-white covers, Fold style 10.
 - David prefers plain artifact pages (dark, tabs on top) over the Design canvas type. An empty canvas
   "Cyren tablet player: 10 background styles" exists; delete only if he says so.
-- Noticed, not fixed: Tune it on "Shoegaze radio" offered Foo Fighters / NIN / Soundgarden / RHCP (not shoegaze):
-  `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
 1. David's feedback on 6.0: the settings line on the phone and the Fold. Then on 5.9: sharp covers, readable player over dark covers, More stations naming songs, Fold Home (two
