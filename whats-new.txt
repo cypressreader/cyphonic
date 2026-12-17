@@ -1,3 +1,6 @@
+6.1
+- Tune it on a kind-of-music station (like Shoegaze radio) suggests songs from that kind of music, instead of whatever its listeners happen to play most.
+
 6.0
 - The station's settings line ("Mostly familiar • Mellow • Any year") now fits on screen: it was cut off at the bottom of the phone.
 - On the Fold, "Since you liked…" and the settings line come back whenever there's room. They used to stay hidden after the player squeezed for a moment.

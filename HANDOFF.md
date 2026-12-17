@@ -1,7 +1,7 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 5:30 PM Pacific)
-- **On claude/next, not built (next label 6.1), 910/0 both looks.** Tune it on a kind-of-music station (Shoegaze radio offered Foo
+- **On claude/next, not built (6.1, building), 910/0 both looks.** Tune it on a kind-of-music station (Shoegaze radio offered Foo
   Fighters / NIN / Billy Joel): `tagStation` keeps up to 30 artists behind the kind as `st.tagA` (cache key `tag2`);
   `tunePicks` on `sk tag:` offers only seed/tagA artists (own songs first, max 2 by seed artists), then `sim` rank<8;
   never 'fans' songs by other artists. Old genre stations have no tagA (seeds + sim only). Check in 'a kind of music…'
