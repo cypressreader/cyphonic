@@ -1,7 +1,7 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 5:30 PM Pacific)
-- **On claude/next, not built (next label 5.9), 896/0 both looks.** David's 5.8 photos (Fold, light look):
+- **On claude/next, not built (5.9, building), 900/0 both looks.** David's 5.8 photos (Fold, light look):
   - Covers sharper: `artAt(u,n)` asks Apple for 200/300/600 px (Data Saver keeps 100) on the Liked card, My Cyren,
     Recently played, Library covers (covOf0), Made for you. Liked card: name pinned to the bottom (`.meta{flex:none}`;
     it sat on the heart).
@@ -14,7 +14,9 @@
     (`fitHome` sets column heights down to the small player / tab bar; `.own`).
   - Up next song menu: "Don't play <artist> on this station" / "Never play <artist>" (`banArtist(a0,every)`). Test in
     'Up next editing…'.
-  - Asked David: what to do with the genre card row on Home (suggestions in chat).
+  - Genre row (David picked "most played first + All genres"): `gTop(n)` ranks LIVEG by `DB.gp` (live radio plays by
+    kind, counted in the live branch of playTrack, weight 3) + `hist[].g` (Apple genre, kept from 5.9) + stations' `past`
+    genres, via `gKey`/`GMAP`; Home shows 5 + `.gall` "All genres" (opens radioSheet). Fold: two rows of three.
   - Player icon row: the speaker button (`#npOut`) is gone; `#npSet` (station settings, opens `stationSheet`) in its
     place; the speaker is "Play on a speaker or headphones" in the ⋯ menu (`playon`, app only; the top bar's `#outBtn` is
     hidden on the player). Under the row `#stSum` = "Mostly familiar • Medium • Any year" (`stSumFill`; not for

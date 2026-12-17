@@ -1,3 +1,14 @@
+5.9
+- Sharper covers: big tiles (Liked songs, My Cyren, Recently played, Library, Made for you) ask for a bigger picture instead of stretching a small one.
+- My Cyren's covers fill the whole card; no more gray strip at the end.
+- The player keeps its words easy to read over a dark cover (or a pale one at night). A station with no picture glows in its own color.
+- More stations names the song each station is playing right now.
+- On the Fold, Home's two sides scroll on their own, Recently played shows two rows, and Made for you puts the other mixes under the weekly card.
+- Home's Live radio genres start with the kinds you play most, with an All genres tile at the end.
+- A song's menu in Up next can keep its artist off this station, or off every station.
+- The player's icon row has a Station settings button, with the station's settings in a few words under it. The speaker button moved to the ⋯ menu.
+- The Liked songs card's name no longer sits on top of its heart.
+
 5.8
 - On the Fold, the player really is pinned now: only the right side scrolls. Your phone had been skipping every Fold-only setting, so you'll also see the wider cover with its shadow and the soft color glow for the first time.
 - Country charts find their newest songs. Before, songs too new for Apple's search were skipped (Argentina skipped six in a row). With full songs on, YouTube is tried before any song is skipped.
