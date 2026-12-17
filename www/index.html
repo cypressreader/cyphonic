@@ -1215,16 +1215,19 @@ async function workKeep(st,c){const mv=mvtOf(c);if(!mv||!c.it||!c.it.cid||c.wk)r
  const have=new Set(q.map(x=>x.k).concat(st.now?[st.now.k]:[])),T=parts.map((x,j)=>{const t=addCand(st,mkTrack(x.t,x.a,{it:x,src:c.src,by:c.by,rank:c.rank,sa:c.sa||''}));t.wk=1;t.why=`Part ${j+1} of ${parts.length}`;return t}).filter(t=>t===c||!have.has(t.k));
  st.queue.splice(i,1,...T);save();if(curSt()===st)renderUpNext()}
 /* G4: the artists featured on a song ("feat.", "ft.", "with" in brackets) count as that song's artists too */
-function featsOf(c){const o=[],t=String(c.t||''),a=String(c.a||''),m=/[\(\[](?:feat\.?|ft\.?|featuring|with)\s+([^\)\]]+)[\)\]]/i.exec(t)||/\s(?:feat\.?|ft\.?|featuring)\s+(.+)$/i.exec(t);
+function featsOf(c){if(c.fz&&c.fz[0]===c.t+'|'+c.a)return c.fz[1];const r=featsOf0(c);try{Object.defineProperty(c,'fz',{value:[c.t+'|'+c.a,r],writable:true,configurable:true})}catch(e){}return r}
+function featsOf0(c){const o=[],t=String(c.t||''),a=String(c.a||''),m=/[\(\[](?:feat\.?|ft\.?|featuring|with)\s+([^\)\]]+)[\)\]]/i.exec(t)||/\s(?:feat\.?|ft\.?|featuring)\s+(.+)$/i.exec(t);
  /* "feat. A & B" is two guests, but "Simon & Garfunkel" is one: both readings count */
  if(m)o.push(m[1],...m[1].split(/,|&|\sand\s|\sx\s/i));const ma=/\s(?:feat\.?|ft\.?|featuring)\s+(.+)$/i.exec(a);if(ma)o.push(ma[1],...ma[1].split(/,|&|\sand\s/i));
  const me=artistKey(a);return [...new Set(o.map(x=>artistKey(x.trim())).filter(x=>x&&x!==me))]}
 /* R1: a song's title without its brackets or " - Remastered": a cover or a remix of a song still counts as that song */
+const baseZ=c=>{const b=baseT(c.t);try{Object.defineProperty(c,'bz',{value:[c.t,b],writable:true,configurable:true})}catch(e){}return b};
 const baseT=t=>norm(String(t||'').replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s+-\s+.*$/,''));
 /* D1: tempo heard as a pulse: 85 and 170 beats a minute feel the same pace */
 const bpmD=(a,b)=>Math.min(Math.abs(a-b),Math.abs(2*a-b),Math.abs(a-2*b));
 /* G5: the language a song is most likely sung in, from Apple's genre and the letters of its title */
-function langOf(c){const x=(c.t||'')+' '+(c.a||''),g=(c.it&&c.it.g)||'';
+function langOf(c){if(c.lz&&c.lz[0]===c.it)return c.lz[1];const r=langOf0(c);if(c.it)try{Object.defineProperty(c,'lz',{value:[c.it,r],writable:true,configurable:true})}catch(e){}return r}
+function langOf0(c){const x=(c.t||'')+' '+(c.a||''),g=(c.it&&c.it.g)||'';
  if(/[\uac00-\ud7af]/.test(x)||/k-?pop/i.test(g))return 'ko';if(/[\u3040-\u30ff]/.test(x)||/j-?pop|anime|enka/i.test(g))return 'ja';
  if(/[\u4e00-\u9fff]/.test(x)||/c-?pop|mandopop|cantopop/i.test(g))return 'zh';if(/[\u0400-\u04ff]/.test(x))return 'ru';if(/[\u0600-\u06ff]/.test(x)||/arabic/i.test(g))return 'ar';
  if(/[\u0900-\u0a7f]/.test(x)||/bollywood|indian|punjabi/i.test(g))return 'hi';if(fam(g)==='latin'||/brazil|mpb|sertanejo|pagode|tropical|flamenco/i.test(g))return 'es';
@@ -1265,7 +1268,7 @@ function scoreC(st,c,ctx){
  if(c.dead||DB.disliked[k]||DB.tired[k]>t||t-(DB.lastPlay[k]||0)<(ctx.relax||st.sk==='liked'?H3:2*H3)||ctx.ex.has(k))return -1;
  const ak=artistKey(c.a);if(!ctx.relax&&ak===ctx.last)return -1;
  /* R1: an artist (featured ones too) once every 4 songs, the seed artist on an artist station every 2; a song title not again within 20 */
- if(!ctx.relax&&ctx.ra){for(const x of [ak].concat(featsOf(c))){const d=ctx.ra.get(x);if(d&&d<(st.seeds.some(s=>s.type==='artist'&&artistKey(s.a)===x)?2:4))return -1}if(ctx.rt.has(baseT(c.t)))return -1}
+ if(!ctx.relax&&ctx.ra){for(const x of [ak].concat(featsOf(c))){const d=ctx.ra.get(x);if(d&&d<(st.seeds.some(s=>s.type==='artist'&&artistKey(s.a)===x)?2:4))return -1}if(ctx.rt.has(c.bz&&c.bz[0]===c.t?c.bz[1]:baseZ(c)))return -1}
  if(bannedA(st,ak)||(st.no&&st.no[k])||(st.ex&&st.ex[k])||!fits(st,c))return -1;
  if(st.sk==='shuffle'&&DB.stations.some(x=>(x.no&&x.no[k])||(x.ban&&x.ban[ak])))return -1;
  const ar=DB.artists[ak],known=!!(ar&&(ar.p>=2||ar.w>0)),adv=advOf(st),deep=modeOf(st)==='deep';
@@ -1324,7 +1327,7 @@ function scoreC(st,c,ctx){
 }
 /* what the panel's rules need to know about the songs just played and already lined up */
 function panelCtx(st,prev){const rt=rtOf(st),q=st.queue||[];
- const seq=DB.hist.filter(h=>h.sid===st.id).slice(0,20).reverse();if(st.now&&(!seq.length||seq[seq.length-1].k!==st.now.k))seq.push(st.now);seq.push(...q);
+ const seq=[];for(const h of DB.hist){if(h.sid===st.id&&seq.push(h)>=20)break}seq.reverse();if(st.now&&(!seq.length||seq[seq.length-1].k!==st.now.k))seq.push(st.now);seq.push(...q);
  const ra=new Map(),T=new Set();seq.slice(-20).forEach(x=>T.add(baseT(x.t)));
  for(let i=seq.length-1,d=1;i>=0&&d<6;i--,d++)for(const x of [artistKey(x0(seq[i]).a)].concat(featsOf(x0(seq[i]))))if(!ra.has(x))ra.set(x,d);
  if(!rt.af||rt.afN!==rt.cands.size){rt.afN=rt.cands.size;rt.af=new Map();for(const c of rt.cands.values())if(c.it&&c.it.g){const a=artistKey(c.a);(rt.af.get(a)||rt.af.set(a,new Set()).get(a)).add(fam(c.it.g))}}

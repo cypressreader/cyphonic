@@ -834,7 +834,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(!!r.g, 'the station knows its kind of music: ' + r.g);
     eq(await S(page, () => rng(window.__cy.curSt())), 2, 'a new station is Mostly close until you choose otherwise');
     const wd = await S(page, () => { const s = window.__cy.curSt(), c0 = { ex: new Set(), last: '', cnt: {}, relax: true }, a = addCand(s, mkTrack('Lone Song', 'Another Lone Band', { src: 'fans', rank: 3 }));
-      s.r5 = 3; const near = scoreC(s, a, c0); s.r5 = 5; const wander = scoreC(s, a, c0); s.r5 = 1; const close = scoreC(s, a, c0); delete s.r5; return { close, near, wander }; });
+      TEST.noRandom = true; s.r5 = 3; const near = scoreC(s, a, c0); s.r5 = 5; const wander = scoreC(s, a, c0); s.r5 = 1; const close = scoreC(s, a, c0); delete s.r5; TEST.noRandom = false; return { close, near, wander }; });
     ok(wd.wander > wd.near * 1.8 && wd.near > wd.close * 2, 'the Range dial sets how far a station strays: Stay close least, Wander freely: ' + JSON.stringify(wd));
     await ctx.close();
   };
@@ -952,8 +952,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('#cleanSw').uncheck(); await page.click('#sheetClose');
     /* block an artist: this station, then everywhere, then lifted in Your taste */
     await waitQueue(page, 6);
-    const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0, 10000);
+    /* blocking is for another artist: the station's own artist can't be blocked here (6.3: the clock brings them up more often) */
+    for (let i = 0; i < 6; i++) { const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0, 10000); if (!/^Fleetwood Mac$/.test(await text(page, '#artist'))) break; }
     const artist = await text(page, '#artist'), cur = await title(page);
+    ok(artist !== 'Fleetwood Mac', 'a song by another artist comes up to block: ' + artist);
     await page.click('#opts'); await page.waitForSelector('[data-o=ban]');
     ok(new RegExp('Never play ' + artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await S(page, () => document.querySelector('[data-o=ban]').textContent)), 'the option names the artist');
     await page.locator('[data-o=ban]').click(); await waitTitleChange(page, cur, 10000);
