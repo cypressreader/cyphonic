@@ -1,7 +1,7 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 5:30 PM Pacific)
-- **On claude/next, not built (next label 6.2), 916/0 both looks.** David: "every station should try to stay on genre or related to its
+- **On claude/next, not built (6.2, building), 916/0 both looks.** David: "every station should try to stay on genre or related to its
   seed ... tied to whatever the seed is and only wander off if the user wants it to". `relOf(st)` (cached on cands size +
   sim length): seed artists, tagA, first 30 similar artists (`rt.sim`), own/seed/sim candidates' artists, fp.core, any
   artist with 2+ songs in the fans lists; also sets `st.g` from the seed artists' own songs once 2 have Apple genres.

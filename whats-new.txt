@@ -1,3 +1,8 @@
+6.2
+- Every station stays close to what you started it from: its artists, artists like them, and its kind of music. Songs that are merely popular with its listeners come up far less.
+- New stations start at "Mostly close". To let one roam, turn up Range in Station settings (Nearby, Roam or Wander). Stations you already set keep your choice.
+- Upbeat now finds the liveliest songs near the station, not anywhere.
+
 6.1
 - Tune it on a kind-of-music station (like Shoegaze radio) suggests songs from that kind of music, instead of whatever its listeners happen to play most.
 
