@@ -12,7 +12,15 @@
   mock-ups of today / first version / combined (my pick: charcoal + mint, serif only on My Cyren and the song title,
   one big card + small ones, its Home order, light mode): https://claude.ai/artifact/NL6DD2d4aLzXBZfavY9YuE.
   David picked the combined version + 8 moods: built as 5.5.
-- **On claude/next, not built (next label 5.8), 875/0 both looks.** David's 5.7 Fold recording, cause found: the phone does
+- **5.8 (build 160 expected), 888/0 both looks.** On top of the Fold-rules fix below: Library "Play My Cyren" in the
+  header (`.lplay`, was the floating `.fab`); `symCov()` gives moods / gems / mixes / forgot their own symbol covers
+  (covOf and the Library station rows); country tiles short (flag beside name); Rabbit hole card shows the seed's cover;
+  `spreadArt` keeps a chart's lead artist 3 songs apart; `AIR`/`airKick` read saved radio stations' notes once a minute
+  while Home/Explore is in view (liveSub "Now: a – t"); live This song = station (`liveBase`, tidy) + "On air now" with
+  credits/facts/story (`abInfo`, shared with songs; TABK includes the on-air song); Up next 12 songs (fillQueue default,
+  render, save slice 12, vet loop 120) with 44px thumbs per row (`upThumb`, Undo on down), drag handle hidden; Fold columns
+  1.1fr/1fr (1.25/.9 left Up next too narrow).
+- **(was) On claude/next, not built (next label 5.8), 875/0 both looks.** David's 5.7 Fold recording, cause found: the phone does
   not know `vertical-viewport-segments`/`device-posture`, and `not (unknown)` is false, so EVERY rule in the two
   "not segments and not folded" blocks was dropped on the device: the 5.6 + 5.7 pinned-player fixes, the 1.25/.9 columns,
   style-10 cover shadow, the phone player's glow backdrop. Now those rules hang on `:where(:root:not(.seg))` (zero weight;
@@ -105,9 +113,8 @@
   `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
-1. David's answer on the panel's open items (16 Dec, 3:30 PM recording): Library's floating play button covers History
-   times; Hidden gems / daily mix / Workout share one cover in Library; country tiles tall and empty; Rabbit hole card
-   mostly empty; charts play one artist back to back (Argentina: Anuel AA #1-#8). Then "Build" -> 5.8.
+1. David's feedback on 5.8 on the Fold: player pinned at last? The new wider-cover look? Thumbs in Up next, on-air names
+   on Home, artist info on live radio.
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
    and country decades on a real network.
 3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).

@@ -431,7 +431,7 @@ html{overflow-x:clip}
 /* the Fold's inner screen: David picked style 10 (16 Dec), the cover floats like a framed print, on a deep shadow with a
    thin light rim; its column is wider and the words under it smaller ("album art could be bigger") */
 @media(min-width:680px){
- :where(:root:not(.seg)) #v-playing .np{grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr)}
+ :where(:root:not(.seg)) #v-playing .np{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)} /* 5.8: 1.25/.9 left Up next too narrow for its thumbs */
  /* 5.6: while the player is open the page itself cannot move; only the right side scrolls */
  :root:has(#app.playing):where(:not(.seg)){overflow-y:hidden;overscroll-behavior:none}
  /* 5.6 report (Fold, build 158): the page still moved under the finger while the tabs, which are pinned, stayed put.
@@ -535,6 +535,9 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 .app.hasmini .fab{bottom:calc(172px + var(--sb))}#v-stations:not(.on) .fab,.lib0 .fab{display:none}
 /* 5.8: the panel: the floating play button covered History; it lives in the Library header now */
 .lplay{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 10px;margin-right:6px;border:0;border-radius:20px;background:var(--mint);color:var(--on);font:inherit;font-size:15px;font-weight:600}.lplay[hidden],.lib0 .lplay{display:none}@media(max-width:439px){.lpw{display:none}}
+/* 5.8: thumbs on each Up next song */
+.uqt{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--soft);border-radius:8px;padding:0}.uqt[aria-pressed=true]{color:var(--mint)}.uqt[aria-pressed=true] path{fill:currentColor}
+#upnext .grip{display:none}#upnext li{gap:0!important}@media(min-width:680px){#upnext .row{gap:10px}#upnext .thumb{width:40px;height:40px}}
 .cov.sym,.thumb.sym{display:grid;place-items:center;background:linear-gradient(135deg,var(--m1),var(--m2));color:#fff}.cov.sym>svg,.thumb.sym>svg{width:52%;height:52%}
 /* 5.8, the panel: country tiles were tall squares with an empty middle; now a short card, the flag beside the name */
 .stile.world .cov{aspect-ratio:auto;min-height:64px;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;column-gap:10px;row-gap:1px;padding:10px 12px}
@@ -838,7 +841,7 @@ function saveNow(){clearTimeout(saveT);
  /* 4.7: months of history, kept small: past the newest 200 a song keeps only its name, artist, station and time */
  DB.hist.length=Math.min(DB.hist.length,HISTMAX);for(let i=200;i<DB.hist.length;i++){const h=DB.hist[i];if(!h.art&&!h.url)break;DB.hist[i]={k:h.k,t:h.t,a:h.a,sid:h.sid,sn:h.sn,ts:h.ts}}
  /* stations other than the one playing keep their last four songs (their cover), not twenty */
- const out=Object.assign({},DB,{stations:DB.stations.map(s=>Object.assign({},s,{queue:(s.queue||[]).slice(0,8)},s.id!==DB.cur&&s.past&&s.past.length>4?{past:s.past.slice(-4)}:{}))});
+ const out=Object.assign({},DB,{stations:DB.stations.map(s=>Object.assign({},s,{queue:(s.queue||[]).slice(0,12)},s.id!==DB.cur&&s.past&&s.past.length>4?{past:s.past.slice(-4)}:{}))});
  /* pools of stations not played for a week go; they are rebuilt when the station next plays */
  const stale=all=>{try{const keep=new Set(DB.stations.filter(s=>!all&&nowMs()-(s.when||0)<7*DAY||s.id===DB.cur).map(s=>s.id));for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith(POOL)&&!keep.has(k.slice(POOL.length)))localStorage.removeItem(k)}}catch(e){}};
  const put=()=>{try{localStorage.setItem(DBK,JSON.stringify(out));return true}catch(e){return false}};
@@ -1196,7 +1199,7 @@ function pickOne(st,ex,last,cnt){
 function fillQueue(st,want){
  if(!st)return;st.queue=st.queue||[];
  if(st.kind==='playlist')return;
- want=want||6;
+ want=want||12; /* 5.8 (David): twelve songs to look over, not six */
  /* songs a 'Make a new one' left behind stay out of every pick, the every-twelfth rediscovery too */
  const ex=new Set(st.queue.map(q=>q.k).concat(Object.keys(st.ex||{})));if(st.now)ex.add(st.now.k);
  const cnt={};st.queue.forEach(q=>{const a=artistKey(q.a);cnt[a]=(cnt[a]||0)+1});
@@ -1227,7 +1230,7 @@ function dialVet(st){
 /* era, range and clean lyrics are judged on what Apple says about a song, so songs in line are looked up ahead of time and the ones that don't fit are replaced */
 async function vet(st){
  const rt=rtOf(st);if(rt.vet||st.kind==='playlist'||!hasFilter(st))return;rt.vet=true;
- try{for(let n=0;n<60;n++){
+ try{for(let n=0;n<120;n++){
   const bad=(st.queue||[]).filter(q=>!fits(st,q));
   if(bad.length){st.queue=st.queue.filter(q=>!bad.includes(q));fillQueue(st);continue}
   const c=(st.queue||[]).find(q=>unsure(st,q));if(!c)break;
@@ -1786,12 +1789,12 @@ function renderPreview(){
 function renderUpNext(){
  const st=curSt();if(!st)return;{const n=st.id==='live'?'More stations':'Up next';if($('tabUp').textContent!==n)$('tabUp').textContent=n}const rt=rtOf(st);
  let vSaid=false;/* 5.6: "Added variety" is said once, on the first such song, not on every one */
- const rows=(st.queue||[]).slice(0,st.id==='live'?120:6).map(s=>{
+ const rows=(st.queue||[]).slice(0,st.id==='live'?120:12).map(s=>{
   const ar=DB.artists[artistKey(s.a)];
   const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
   const sd=sideOf(st,s),deep=modeOf(st)==='deep'&&((s.src==='own'&&s.rank>=10)||(s.src==='sim'&&s.rank>=8));
   const pill=ar&&ar.w<0?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':s.tag==='variety'?(vSaid?'':(vSaid=true,lab('','✦','Added variety'))):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
-  return `<li style="display:flex;align-items:center;gap:6px">${st.kind==='playlist'?'':'<span class="grip" aria-hidden="true"></span>'}<button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${esc(s.a)}${s.tag==='thumb'?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}</li>`}).join('');
+  return `<li style="display:flex;align-items:center;gap:6px">${st.kind==='playlist'?'':'<span class="grip" aria-hidden="true"></span>'}<button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${esc(s.a)}${s.tag==='thumb'?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="uqt" data-uqd="${esc(s.k)}" aria-label="Not for me: ${esc(s.t)}">${svgDn}</button><button class="uqt" data-uqu="${esc(s.k)}" aria-pressed="${!!DB.liked[s.k]}" aria-label="Like ${esc(s.t)}">${svgUp}</button><button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}</li>`}).join('');
  $('upnext').innerHTML=rows||(rt.loading||rt.expanding?loadRow('Finding songs for this station…'):st.kind==='playlist'?`<li class="empty">${st.id==='fresh'?'That’s the whole mix.':'That’s the end of the playlist.'}</li>`:'<li class="empty">Nothing lined up yet.</li>');
 
 }
@@ -2037,10 +2040,10 @@ function renderApp(){$('openAMt').textContent='Open in '+appName();$('openHint')
 /* Up next by hand: press and hold a song to drag it to a new place, swipe it sideways to take it out (with Undo).
    From the keyboard, Alt with the up or down arrow moves the focused song. */
 let upJust=0;
-function upMove(st,from,to){if(from===to||from<0||to<0||to>=Math.min(6,st.queue.length))return;const [x]=st.queue.splice(from,1);st.queue.splice(to,0,x);save();renderUpNext()}
+function upMove(st,from,to){if(from===to||from<0||to<0||to>=Math.min(12,st.queue.length))return;const [x]=st.queue.splice(from,1);st.queue.splice(to,0,x);save();renderUpNext()}
 {const U=$('upnext');let g=null;
  U.addEventListener('dragstart',e=>e.preventDefault());
- U.addEventListener('pointerdown',e=>{const li=e.target.closest('li');if(!li||e.target.closest('.unq')||e.button||!li.querySelector('[data-k]'))return;const st=curSt();if(!st||st.kind==='playlist')return;
+ U.addEventListener('pointerdown',e=>{const li=e.target.closest('li');if(!li||e.target.closest('.unq,.uqt')||e.button||!li.querySelector('[data-k]'))return;const st=curSt();if(!st||st.kind==='playlist')return;
   g={li,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',id:e.pointerId,t:setTimeout(()=>{if(g&&!g.mode){g.mode='drag';li.classList.add('drag');try{li.setPointerCapture(g.id)}catch(x){}const n=N();if(n&&n.tick)n.tick().catch(()=>{})}},350)}});
  U.addEventListener('pointermove',e=>{if(!g)return;g.dx=e.clientX-g.x0;g.dy=e.clientY-g.y0;
   if(!g.mode){if(Math.abs(g.dy)>10){clearTimeout(g.t);g=null;return}if(Math.abs(g.dx)>12){clearTimeout(g.t);g.mode='swipe';try{g.li.setPointerCapture(g.id)}catch(x){}}else return}
@@ -2054,9 +2057,23 @@ function upMove(st,from,to){if(from===to||from<0||to<0||to>=Math.min(6,st.queue.
   const i=st.queue.findIndex(q=>q.k===b.dataset.k);upMove(st,i,i+(e.key==='ArrowUp'?-1:1));const nb=U.querySelector(`[data-k="${CSS.escape(b.dataset.k)}"]`);if(nb)nb.focus()})}
 let upK='';
 $('upnext').onclick=e=>{if(Date.now()-upJust<400)return;const st=curSt(),x=e.target.closest('[data-uqm]');
+ {const t=e.target.closest('[data-uqu],[data-uqd]');if(t&&st){upThumb(st,t.dataset.uqu||t.dataset.uqd,!!t.dataset.uqu);return}}
  if(x&&st){const tr=st.queue.find(q=>q.k===x.dataset.uqm);if(!tr)return;upK=tr.k;
   openSheet(tr.t,`<section class="rows"><button class="srow nav" data-o="upfirst"><b>Play next</b></button><button class="srow nav" data-o="upout"><b>Remove from Up next</b></button></section>`,x,'upmore');return}
  const b=e.target.closest('[data-k]');if(!b||!st)return;const tr=st.queue.find(q=>q.k===b.dataset.k);if(tr){wantPlay=true;playTrack(st,tr)}};
+/* 5.8 (David: "many songs I know without having to hear them"): thumbs up or down on a song in Up next, without playing it.
+   Up: liked, its artist comes up more, it stays in line. Down: it and its artist's other songs leave Up next, the same
+   as a thumbs down while it plays; Undo puts them back */
+function upThumb(st,k,up){const tr=st.queue.find(q=>q.k===k);if(!tr)return;const a=tr.a,ar=touchArtist(a,tr.it),w0=ar.w;
+ if(up){if(DB.liked[k]){delete DB.liked[k];ar.w=Math.max(ar.w-1,0);stTaste(st,artistKey(a),ar.w-w0);save();renderUpNext();toast('Like removed.');return}
+  DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;
+  delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];delete DB.skipped[k];ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);
+  save();renderUpNext();const n=N();if(n&&n.tick)n.tick().catch(()=>{});toast(`Liked ${tr.t}. More like it coming.`);return}
+ const q0=st.queue.slice(),liked=DB.liked[k],sw0=st.aw&&st.aw[artistKey(a)];
+ st.no=st.no||{};st.no[k]={ts:nowMs(),t:tr.t,a};ar.w=Math.min(ar.w,0)-.5;stTaste(st,artistKey(a),ar.w-w0);delete DB.liked[k];
+ st.queue=st.queue.filter(q=>q.k!==k&&(artistKey(q.a)!==artistKey(a)||q.tag));fillQueue(st);save();renderUpNext();
+ toast(`${tr.t} won’t play on this station.`,()=>{if(st.no)delete st.no[k];ar.w=w0;if(st.aw){if(sw0===undefined)delete st.aw[artistKey(a)];else st.aw[artistKey(a)]=sw0}if(liked)DB.liked[k]=liked;st.queue=q0;save();renderUpNext()});
+}
 function upFirst(st,k){const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0];st.queue.unshift(tr);save();renderUpNext();toast(`${tr.t} plays next.`)}
 function upOut(st,k){
  {if(!st)return;const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0],was=DB.skipped[k];
