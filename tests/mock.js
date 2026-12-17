@@ -190,9 +190,12 @@ async function install(context, o) {
     r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ query: { pages } }) }); });
   await context.route(/^https:\/\/musicbrainz\.org\//, r => { const u = new URL(r.request().url()), p = u.pathname.replace('/ws/2/', ''); opts.mbCalls.push(p + u.search);
     const others = CAT.filter(c => norm(c.a) !== 'fleetwood mac'), uniq = [...new Map(others.map(c => [norm(c.a), c])).values()];
-    const j = /^recording\//.test(p) ? { relations: [{ type: 'producer', artist: { name: 'Ken Caillat', id: 'a-ken' } }, { type: 'performance', work: { id: 'w-dreams', relations: [{ type: 'writer', artist: { name: 'Stevie Nicks', id: 'a-stevie' } }] } }] }
+    const j = /^recording\//.test(p) ? { relations: [{ type: 'producer', artist: { name: 'Ken Caillat', id: 'a-ken' } }, { type: 'instrument', attributes: ['drums'], artist: { name: 'Session Drummer', id: 'a-drum' } }, { type: 'performance', work: { id: 'w-dreams', relations: [{ type: 'writer', artist: { name: 'Stevie Nicks', id: 'a-stevie' } }] } }] }
       : p === 'recording' ? { recordings: opts.noVersions ? [] : [{ id: DREAMS, title: 'Dreams', 'artist-credit': [{ name: 'Fleetwood Mac' }] }].concat(uniq.slice(0, 6).map(c => ({ id: c.r, title: 'Dreams', 'artist-credit': [{ name: c.a }] }))) }
       : /^artist\/a-ken/.test(p) ? { relations: others.slice(0, 12).map(c => ({ type: 'producer', recording: { id: c.r, title: c.t } })).concat([{ type: 'engineer', recording: { id: CAT[0].r } }]) }
+      : /^artist\/a-drum/.test(p) ? { relations: others.slice(4, 14).map(c => ({ type: 'instrument', recording: { id: c.r, title: c.t } })) }
+      : p === 'release' && u.searchParams.get('recording') ? { releases: [{ date: '1977-02-04', 'label-info': [{ label: { id: 'l-wb', name: 'Warner Bros. Records' } }] }, { date: '2004', 'label-info': [{ label: { id: 'l-x', name: '[no label]' } }] }] }
+      : p === 'release' && u.searchParams.get('label') ? { releases: uniq.slice(0, 8).map(c => ({ 'artist-credit': [{ name: c.a }] })).concat([{ 'artist-credit': [{ name: 'Various Artists' }] }]) }
       : /^artist\/a-stevie/.test(p) ? { relations: [{ type: 'writer', work: { id: 'w-1' } }, { type: 'writer', work: { id: 'w-2' } }] }
       : /^work\//.test(p) ? { relations: others.slice(p.endsWith('1') ? 12 : 20, p.endsWith('1') ? 18 : 26).map(c => ({ type: 'performance', recording: { id: c.r } })) }
       : p === 'artist' ? { artists: uniq.slice(0, 9).map((c, i) => ({ id: 'a-' + i, name: c.a })) } : {};

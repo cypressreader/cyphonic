@@ -1,7 +1,34 @@
 # Handoff
 
-## Active state (17 Dec 2026, 12:58 AM Pacific)
-- Expert panel on recommendations and discovery: page https://claude.ai/artifact/7LJEZFKM7q3pcRLMS6PdUu (27 ideas, codes R1-R5, D1-D4, S1-S5, C1-C4, G1-G6, M1-M3; panel picks R1 R2 R3 R5 D1 S1 S3 C2 G2 G3). Waiting for David's Build/Skip picks; build nothing from it until he answers.
+## Active state (17 Dec 2026, 2:00 AM Pacific)
+- All 27 of the expert panel's ideas (page https://claude.ai/artifact/7LJEZFKM7q3pcRLMS6PdUu) are on `claude/next`,
+  NOT built. Waiting for David's "Build" (then bump APP_LABEL to 6.3 in both places and put the 6.3 notes below at
+  the TOP of whats-new.txt).
+- Where they live in `www/index.html`: the block "6.3: the expert panel" before `scoreC` (featsOf, baseT, bpmD, langOf,
+  offKind, srcLearn, loadPop/popLevel, loadMood/moodOf, CLOCK, DIVL, TIGHTY, newAgain, the classical helpers isClass/
+  mvtOf/compOf/artLine/albumOf/workKeep), `panelCtx` before `pickOne`, `dayLean` after `arcTarget`; side trips:
+  `labelsOf`, `rootsOf`, `rootsGo`, `sceneGo` after `creditsOf`, `labelStation` before the kind-of-music code.
+- Choices to tell David: D3 bridges and G6 subgenres use Apple's genre per song (not ListenBrainz tags); G5 language
+  uses Apple's genre plus the title's alphabet (MusicBrainz country lookup skipped, its 1-request-a-second limit);
+  C3 scene and M3 influences come from Wikidata. R5 (strong first song) was already how stations open. M2's "New"
+  is a small dot with no words (David removed the words "New to you" on 15 Dec). M1 mood data covers songs up to 2022.
+- Tests: new '6.3: the expert panel…' and '6.3: influences, a scene, and classical…', plus label/player checks in the
+  side-trips test. Two old timing flakes fixed (live radio icy count, My music app song ending). 949 checks, 0 failed,
+  both looks.
+- 6.3 notes draft:
+  6.3
+  - Stations follow a radio programmer's rules: the same artist at most once every 4 songs, and no song (or a cover or live version of it) twice within 20.
+  - Known songs and new ones take turns, by your Adventurous dial: on Familiar, three songs you know for every new one; on Adventurous, the other way round.
+  - A song you heard on any station rests for 6 hours.
+  - Every station is a little calmer late at night and a little brighter on weekday mornings, unless you set its energy yourself.
+  - Smoother handoffs between songs: a song at half or double the tempo counts as the same pace, energy changes in steps, the mood (happy or sad) changes gradually, a change of style goes through a song that fits both, and two very long songs don't play back to back.
+  - Each station learns which of its picks you like (the artist's own songs, artists like them, or what their fans play) and leans toward those. A skip also steers away from that song's close twins for the rest of your listen.
+  - Up next is chosen as a set, with variety in decades and styles that grows with the Range dial.
+  - Stations lean toward how mainstream (or not) your own listening is.
+  - "You liked their…" under a song by an artist you've liked. A small dot marks an artist you haven't heard before; like their song and another of theirs comes up within a few songs.
+  - Genre rules: country, soul, jazz and older music stay closer to their era; dance stations match tempo and key more closely; featured artists count as related on hip-hop and R&B stations; K-pop, Latin and other stations keep to their language; metal and punk stations stay metal and punk.
+  - Classical: a symphony's movements play together, in order, and the composer is shown with the performers.
+  - This song: see who played on the record and which label it came out on, and tap either for a station of their records. Other versions now starts with the original. "Their influences" and "Play their roots" walk back to who an artist grew up on, and "Their scene" plays artists from the same city and years.
 
 ## Earlier state (16 Dec 2026, 5:30 PM Pacific)
 - **Live: 6.2, build 164 (https://github.com/cypressreader/cyphonic/releases/download/v164/cyphonic.apk), 7:21 PM Pacific, 916/0 both looks.** `main` = `claude/next`. David: "every station should try to stay on genre or related to its

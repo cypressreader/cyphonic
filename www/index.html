@@ -57,6 +57,8 @@ img{display:block}
 .info p{color:var(--soft);font-size:20px;margin-top:4px}
 .why{display:flex;align-items:flex-start;justify-content:center;gap:7px;margin:10px auto 0;font-size:15px;color:var(--soft);max-width:36ch;text-align:left}
 .why svg{flex:none;color:var(--acc);margin-top:3px}
+/* 6.3 M2: a small dot, no words, by a song from an artist you haven't heard before */
+.why .nd{flex:none;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-top:9px}
 .sound{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px;min-height:28px}
 .sound span{font-size:15px;color:var(--soft);border:1px solid var(--line2);border-radius:99px;padding:2px 10px}
 .sound span.m{color:var(--mint);background:color-mix(in srgb,var(--mint) 16%,transparent);border-color:transparent;font-weight:600}
@@ -948,7 +950,7 @@ const BADVER=/\b(karaoke|tribute|instrumental version|made famous|originally per
 const LIVEVER=/\b(live|demo|acoustic version|remix)\b/i;
 const REDO=/\b(re-?recorded|re-?recording|remaster(ed)?|\d{4} version)\b/i, HITSALB=/\b(greatest hits|best of|the hits|collection|essentials?|anthology|now that.s what)\b/i;
 /* ---------- what a station may play: era, how far it roams, clean lyrics, blocked artists ---------- */
-const GFAM=[[/hip.?hop|rap/i,'hiphop'],[/r&b|soul|funk|motown|disco/i,'soul'],[/country|americana|bluegrass|folk|singer/i,'country'],[/electronic|dance|house|techno|edm|dubstep|trance/i,'dance'],[/jazz|blues/i,'jazz'],[/classical|opera|soundtrack|score/i,'classical'],[/latin|reggaeton|salsa|mexicano|urbano/i,'latin'],[/reggae|ska|dancehall/i,'reggae'],[/christian|gospel/i,'gospel'],[/rock|alternative|metal|punk|grunge|new wave/i,'rock'],[/pop/i,'pop']];
+const GFAM=[[/hip.?hop|rap/i,'hiphop'],[/r&b|soul|funk|motown|disco/i,'soul'],[/country|americana|bluegrass|folk|singer/i,'country'],[/electronic|dance|house|techno|edm|dubstep|trance/i,'dance'],[/jazz|blues/i,'jazz'],[/classical|opera|soundtrack|score/i,'classical'],[/latin|reggaeton|salsa|mexicano|urbano/i,'latin'],[/reggae|ska|dancehall/i,'reggae'],[/christian|gospel/i,'gospel'],[/metal/i,'metal'],[/punk|hardcore|emo\b/i,'punk'],[/rock|alternative|grunge|new wave/i,'rock'],[/pop/i,'pop']];
 const fam=g=>{for(const [re,f] of GFAM)if(re.test(g))return f;return String(g||'').toLowerCase()};
 const ERAS=[['','Any year'],['1960','60s and earlier'],['1970','70s'],['1980','80s'],['1990','90s'],['2000','00s'],['2010','10s'],['2020','20s'],['new','Last 2 years']];
 const NEAR=[['Stay close','Only songs in the same kind of music as the station’s first artist'],['Mostly close','Nearly all the same kind of music'],['Nearby','Mostly the same kind of music, with a few neighbors'],['Roam','A good mix of nearby styles'],['Wander','Anything fans also play, whatever the genre']];
@@ -1081,7 +1083,7 @@ function poolLoad(st,rt){try{const j=JSON.parse(localStorage.getItem(POOL+st.id)
 function poolSave(st){const rt=RT[st.id];if(!rt||!rt.cands.size||rt.savedN===rt.cands.size||st.kind==='playlist')return;
  const c=[...rt.cands.values()].filter(x=>!x.dead).sort((a,b)=>(a.rank||0)-(b.rank||0)).slice(0,180).map(lite);
  try{localStorage.setItem(POOL+st.id,JSON.stringify({ts:nowMs(),c,sim:rt.sim.slice(0,30),sb:rt.simBy}));rt.savedN=rt.cands.size}catch(e){}}
-const isAuto=st=>!!(st&&/^(liked$|mood:|mix:|shuffle$|gems$|next:)/.test(st.sk||''));
+const isAuto=st=>!!(st&&/^(liked$|mood:|mix:|shuffle$|gems$|next:|roots:|scene:)/.test(st.sk||''));
 /* seeds after the first are 'added variety' only on your own stations: a blend's or a rabbit hole's are the station itself */
 const seedTag=(st,i)=>i&&!isAuto(st)&&!st.blend&&!st.trail?'variety':'';
 const curSt=()=>DB.stations.find(s=>s.id===DB.cur)||null;
@@ -1099,7 +1101,7 @@ function addCand(st,tr){
 }
 function addFans(st,list,by,tag){
  const out=[];list.forEach((x,i)=>{out.push(addCand(st,mkTrack(x[1],x[2],{r:x[0],src:tag||'fans',tag:tag||'',by,rank:i,caa:x[4]&&x[5]?x[4]+'/'+x[5]:''})))});
- loadSound(out.map(c=>c.r)).then(()=>{if(curSt()===st){renderSound();dialVet(st)}});
+ loadSound(out.map(c=>c.r)).then(()=>{if(curSt()===st){renderSound();dialVet(st)}}).then(()=>loadMood(out.map(c=>c.r))).then(()=>loadPop(out.map(c=>c.r))).catch(()=>{});
  if(st.era)loadYears(out.map(c=>c.r)).then(()=>vet(st));
  return out;
 }
@@ -1134,7 +1136,10 @@ async function loadSeed(st,seed,tag){
 }
 /* a few songs from artists that listeners of the seed artist also play (names from ListenBrainz, songs from Apple) */
 async function simExpand(st){
- const rt=rtOf(st);if(st.kind==='playlist'||!rt.sim.length)return;
+ const rt=rtOf(st);if(st.kind==='playlist')return;
+ if(st.g==='classical'&&!rt.compDone){const sc=[...rt.cands.values()].find(c=>c.src==='seed'||c.src==='own'&&compOf(c)),cp=sc&&compOf(sc);
+  if(cp){rt.compDone=1;try{const l=(await itSearch(cp,40,false)).filter(x=>/classical|opera/i.test(x.g)&&x.prev);l.forEach((x,i)=>{const c=addCand(st,mkTrack(x.t,x.a,{it:x,src:'own',by:cp,rank:i+12}));if(!c.sa)c.sa=artistKey(cp)})}catch(e){}}}
+ if(!rt.sim.length)return;
  const seeds=new Set(st.seeds.map(s=>artistKey(s.a)));
  const inPool=new Set([...rt.cands.values()].map(c=>artistKey(c.a)));
  let names=rt.sim.map(x=>x[0]).filter(n=>!seeds.has(artistKey(n)));
@@ -1160,7 +1165,9 @@ const advName=st=>{const a=advOf(st);return a<.3?'Familiar':a<.45?'Mostly famili
 const advSub=st=>{const n=newPerHour(st);return `About ${n} new artist${n===1?'':'s'} an hour.`};
 /* the DJ arc: over 8 songs (about half an hour) the energy eases in, builds, peaks and takes a breather, around the seed's own energy */
 const ARC=[-1.5,-.5,0,.5,1.5,2,.5,-1];
-function arcTarget(st){const b=st.energy!==3?ETARGET[st.energy-1]:(seedSound(st)||{}).en;if(b==null)return null;return st.energy!==3?b:clamp(b+ARC[(st.ai||0)%8],1,10)}
+function arcTarget(st){const b=st.energy!==3?ETARGET[st.energy-1]:(seedSound(st)||{}).en;if(b==null)return null;return st.energy!==3?b:clamp(b+ARC[(st.ai||0)%8]+dayLean(st),1,10)}
+/* 6.3 R4: a little calmer late at night, a little brighter on weekday mornings (an energy you set yourself wins) */
+function dayLean(st){if(isAuto(st))return 0;const d=new Date(nowMs()),h=d.getHours(),w=d.getDay();return h>=22||h<5?-1:w>0&&w<6&&h>=6&&h<10?.7:0}
 /* the station's fingerprint, from its seed: the years and energy it lives in, and the artists its fans play most. A thumbs up widens it */
 function fpOf(st){
  const rt=rtOf(st);if(!st.fp){const sd=st.seeds[0],c=sd&&rt.cands.get(sd.type==='song'?keyOf(sd.t,sd.a):'');
@@ -1179,20 +1186,86 @@ function seedSound(st){const s=st.seeds[0];if(!s)return null;const c=rtOf(st).ca
    coming back to (two songs or more). A "fans also play" song by anyone else is a stray: often just popular with those
    listeners. Also learns the station's kind of music from its seed artists' songs as soon as Apple has them */
 function relOf(st){const rt=rtOf(st);if(rt.rel&&rt.relN===rt.cands.size+'/'+rt.sim.length)return rt.rel;
- rt.relN=rt.cands.size+'/'+rt.sim.length;const R=new Set([...st.seeds.map(x=>artistKey(x.a)),...(st.tagA||[]),...rt.sim.slice(0,30).map(x=>artistKey(x[0])),...((st.fp&&st.fp.core)||[])]),n={},gs={};
+ rt.relN=rt.cands.size+'/'+rt.sim.length;const ls={};let ln=0;const R=new Set([...st.seeds.map(x=>artistKey(x.a)),...(st.tagA||[]),...rt.sim.slice(0,30).map(x=>artistKey(x[0])),...((st.fp&&st.fp.core)||[])]),n={},gs={};
  for(const c of rt.cands.values()){const ak=artistKey(c.a);
   if(c.src==='own'||c.src==='seed'||c.src==='sim')R.add(ak);else if(c.src==='fans'&&c.rank<80)n[ak]=(n[ak]||0)+1;
+  if(c.src==='own'||c.src==='seed'){featsOf(c).forEach(x=>R.add(x));if(c.it){const l=langOf(c);ls[l]=(ls[l]||0)+1;ln++}}
   if((c.src==='own'||c.src==='seed')&&c.it&&c.it.g){const f=fam(c.it.g);gs[f]=(gs[f]||0)+1}}
  for(const k in n)if(n[k]>=2)R.add(k);
  if(!st.g&&st.kind!=='playlist'&&!isAuto(st)){const b=Object.entries(gs).sort((a,b)=>b[1]-a[1])[0];if(b&&b[1]>=2)st.g=b[0]}
+ if(st.lang===undefined&&ln>=3&&st.kind!=='playlist'&&!isAuto(st)){const b=Object.entries(ls).sort((a,b)=>b[1]-a[1])[0];st.lang=b[0]&&b[1]>=ln*.6?b[0]:''}
  return rt.rel=R}
 /* how much a stray, or a song outside the station's kind of music, is held back, by the "how far it roams" dial (1 stay close .. 5 wander) */
 const STRAY=[1,.06,.12,.35,.7,1],OFFK=[1,1,.15,.3,.6,1];
 const stray=(st,c)=>c.src==='fans'&&!c.tag&&!isAuto(st)&&st.kind!=='playlist'&&!relOf(st).has(artistKey(c.a))&&!((st.aw||{})[artistKey(c.a)]>0);
+/* ---------- 6.3: the expert panel (David picked all 27) ---------- */
+/* G1: classical music played properly. A movement ("Symphony No. 5 in C Minor, Op. 67: I. Allegro con brio") belongs
+   with the rest of its work, in order, and the composer (named before the colon on the album) is who it's by */
+const isClass=c=>!!(c&&c.it&&/classical|opera/i.test(c.it.g||''));
+const MVT=/^(.+?):\s*([IVXL]+)\.\s+\S/;
+const mvtOf=c=>{const m=c&&MVT.exec(c.t||'');return m?{w:m[1].trim(),n:m[2]}:null};
+const compOf=c=>{if(!isClass(c))return '';const m=/^([A-Z][^:]{2,40}?):\s/.exec(c.it.alb||'')||/^([A-Z][^:]{2,40}?):\s/.exec(c.t||'');const n=m?m[1].trim():'';return n&&artistKey(n)!==artistKey(c.a)&&!/\d|symphon|concert|sonat|works|complete|best|essential/i.test(n)?n:''};
+const artLine=tr=>{const c=compOf(tr);return c?c+' · '+tr.a:tr.a};
+function albumOf(cid){return cached('alb',String(cid),30*DAY,async()=>{const j=await itq.add(IT+'/lookup?id='+cid+'&entity=song&limit=200&country='+cc(),true);
+ return ((j&&j.results)||[]).filter(r=>r.wrapperType==='track'&&r.kind==='song'&&r.trackName).sort((a,b)=>(a.discNumber||1)-(b.discNumber||1)||(a.trackNumber||0)-(b.trackNumber||0)).map(itTrim)})}
+/* the whole work goes into Up next in place of the one movement Cyren picked */
+async function workKeep(st,c){const mv=mvtOf(c);if(!mv||!c.it||!c.it.cid||c.wk)return;c.wk=1;let L=[];try{L=await albumOf(c.it.cid)}catch(e){return}
+ const parts=L.filter(x=>{const m=mvtOf(x);return m&&m.w===mv.w});if(parts.length<2||parts.length>10)return;
+ const q=st.queue||[],i=q.indexOf(c);if(i<0)return;
+ const have=new Set(q.map(x=>x.k).concat(st.now?[st.now.k]:[])),T=parts.map((x,j)=>{const t=addCand(st,mkTrack(x.t,x.a,{it:x,src:c.src,by:c.by,rank:c.rank,sa:c.sa||''}));t.wk=1;t.why=`Part ${j+1} of ${parts.length}`;return t}).filter(t=>t===c||!have.has(t.k));
+ st.queue.splice(i,1,...T);save();if(curSt()===st)renderUpNext()}
+/* G4: the artists featured on a song ("feat.", "ft.", "with" in brackets) count as that song's artists too */
+function featsOf(c){const o=[],t=String(c.t||''),a=String(c.a||''),m=/[\(\[](?:feat\.?|ft\.?|featuring|with)\s+([^\)\]]+)[\)\]]/i.exec(t)||/\s(?:feat\.?|ft\.?|featuring)\s+(.+)$/i.exec(t);
+ /* "feat. A & B" is two guests, but "Simon & Garfunkel" is one: both readings count */
+ if(m)o.push(m[1],...m[1].split(/,|&|\sand\s|\sx\s/i));const ma=/\s(?:feat\.?|ft\.?|featuring)\s+(.+)$/i.exec(a);if(ma)o.push(ma[1],...ma[1].split(/,|&|\sand\s/i));
+ const me=artistKey(a);return [...new Set(o.map(x=>artistKey(x.trim())).filter(x=>x&&x!==me))]}
+/* R1: a song's title without its brackets or " - Remastered": a cover or a remix of a song still counts as that song */
+const baseT=t=>norm(String(t||'').replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s+-\s+.*$/,''));
+/* D1: tempo heard as a pulse: 85 and 170 beats a minute feel the same pace */
+const bpmD=(a,b)=>Math.min(Math.abs(a-b),Math.abs(2*a-b),Math.abs(a-2*b));
+/* G5: the language a song is most likely sung in, from Apple's genre and the letters of its title */
+function langOf(c){const x=(c.t||'')+' '+(c.a||''),g=(c.it&&c.it.g)||'';
+ if(/[\uac00-\ud7af]/.test(x)||/k-?pop/i.test(g))return 'ko';if(/[\u3040-\u30ff]/.test(x)||/j-?pop|anime|enka/i.test(g))return 'ja';
+ if(/[\u4e00-\u9fff]/.test(x)||/c-?pop|mandopop|cantopop/i.test(g))return 'zh';if(/[\u0400-\u04ff]/.test(x))return 'ru';if(/[\u0600-\u06ff]/.test(x)||/arabic/i.test(g))return 'ar';
+ if(/[\u0900-\u0a7f]/.test(x)||/bollywood|indian|punjabi/i.test(g))return 'hi';if(fam(g)==='latin'||/brazil|mpb|sertanejo|pagode|tropical|flamenco/i.test(g))return 'es';
+ if(/french|chanson|variété/i.test(g))return 'fr';if(/afro|highlife|african/i.test(g))return 'af';return ''}
+/* G6: a metal or punk song still belongs on a rock station; on a metal or punk station, plain rock is off the kind */
+const offKind=(sg,cf)=>cf!==sg&&!(sg==='rock'&&(cf==='metal'||cf==='punk'));
+/* S1: which kind of pick (the artist's own songs, artists like them, what fans also play) earns likes or skips here */
+/* M2: you liked a song by an artist new to you: another of theirs comes up within the next few songs */
+async function newAgain(st,tr){if(!st||st.kind==='playlist')return;let L=[];try{L=await itArtistSongs(tr.a)}catch(e){return}if(curSt()!==st)return;
+ const ex=new Set((st.queue||[]).map(q=>q.k).concat(st.now?[st.now.k]:[]));
+ const s=L.find(x=>{const k=keyOf(x.t,x.a);return !ex.has(k)&&!DB.lastPlay[k]&&!DB.disliked[k]&&baseT(x.t)!==baseT(tr.t)});if(!s)return;
+ const c=addCand(st,mkTrack(s.t,s.a,{it:s,src:'thumb',tag:'thumb',by:tr.t,rank:0}));st.queue=(st.queue||[]).filter(q=>q.k!==c.k);st.queue.splice(Math.min(3,st.queue.length),0,c);save();renderUpNext()}
+function srcLearn(st,tr,l,k){if(!st||!tr||st.kind==='playlist'||tr.tag||tr.live)return;const g=tr.src==='seed'?'own':tr.src;if(!/^(own|sim|fans|liked)$/.test(g))return;
+ st.sl=st.sl||{};const x=st.sl[g]||(st.sl[g]=[0,0]);x[0]+=l;x[1]+=k;
+ /* S2: for the rest of this listen, a skip also leans away from that song's close twins: the same "fans also play" list, and its kind if off the station's */
+ if(k>=1){const E=rtOf(st).echo||(rtOf(st).echo={by:{},g:{}});if(g==='fans'&&tr.by)E.by[tr.by]=(E.by[tr.by]||0)+1;const f=tr.it&&tr.it.g&&fam(tr.it.g);if(f&&st.g&&f!==st.g)E.g[f]=(E.g[f]||0)+1}}
+/* S4: how mainstream your listening is (ListenBrainz's listen counts for the songs you played) */
+async function loadPop(ids){ids=[...new Set(ids.filter(r=>r&&CACHE.get('pop',r)===undefined))].slice(0,200);
+ for(let i=0;i<ids.length;i+=50){const part=ids.slice(i,i+50);let p;try{p=await postJSON(LB+'/popularity/recording',{recording_mbids:part})}catch(e){break}
+  const m={};for(const x of Array.isArray(p)?p:[])if(x&&x.recording_mbid)m[x.recording_mbid]=x.total_listen_count||0;for(const r of part)CACHE.set('pop',r,m[r]>0?Math.round(Math.log10(m[r]+1)*10)/10:0)}}
+let popMe={t:0,v:null};
+function popLevel(){if(nowMs()-popMe.t<10*60e3)return popMe.v;const L=[];for(const h of DB.hist.slice(0,80)){const v=h.r&&CACHE.get('pop',h.r);if(v>0)L.push(v)}
+ L.sort((a,b)=>a-b);popMe={t:nowMs(),v:L.length>=8?L[L.length>>1]:null};return popMe.v}
+/* M1: how happy or sad a song sounds (AcousticBrainz, measured from the recording: older songs only) */
+async function loadMood(ids){ids=[...new Set(ids.filter(r=>r&&CACHE.get('md',r)===undefined))].slice(0,100);
+ for(let i=0;i<ids.length;i+=25){const part=ids.slice(i,i+25);let j;try{j=await getJSON(AB+'/high-level?recording_ids='+part.join(';'),{timeout:20000})}catch(e){break}
+  for(const r of part){const h=j&&j[r]&&j[r]['0']&&j[r]['0'].highlevel,hp=h&&h.mood_happy&&h.mood_happy.all,sd=h&&h.mood_sad&&h.mood_sad.all;
+   CACHE.set('md',r,hp&&sd&&typeof hp.happy==='number'&&typeof sd.sad==='number'?Math.round((hp.happy-sd.sad)*100)/100:'')}}}
+const moodOf=tr=>{const m=tr&&tr.r?CACHE.get('md',tr.r):'';return typeof m==='number'?m:null};
+/* R2: the clock. Every 4 songs, how many are by artists you know and how many are new, by the Adventurous dial */
+const CLOCK=[[1,1,1,0],[1,0,1,0],[1,0,0,0]];
+/* S3: how much Up next leans toward variety (other decades, other kinds) as it fills, by the Range dial */
+const DIVL=[0,.1,.2,.3,.4,.5];
+const TIGHTY=['country','soul','jazz','gospel'];
 function scoreC(st,c,ctx){
  const k=c.k,t=nowMs();
- if(c.dead||DB.disliked[k]||DB.tired[k]>t||t-(DB.lastPlay[k]||0)<H3||ctx.ex.has(k))return -1;
+ /* R3: a song heard on any station rests six hours (three on your Liked songs, or when little else fits) */
+ if(c.dead||DB.disliked[k]||DB.tired[k]>t||t-(DB.lastPlay[k]||0)<(ctx.relax||st.sk==='liked'?H3:2*H3)||ctx.ex.has(k))return -1;
  const ak=artistKey(c.a);if(!ctx.relax&&ak===ctx.last)return -1;
+ /* R1: an artist (featured ones too) once every 4 songs, the seed artist on an artist station every 2; a song title not again within 20 */
+ if(!ctx.relax&&ctx.ra){for(const x of [ak].concat(featsOf(c))){const d=ctx.ra.get(x);if(d&&d<(st.seeds.some(s=>s.type==='artist'&&artistKey(s.a)===x)?2:4))return -1}if(ctx.rt.has(baseT(c.t)))return -1}
  if(bannedA(st,ak)||(st.no&&st.no[k])||(st.ex&&st.ex[k])||!fits(st,c))return -1;
  if(st.sk==='shuffle'&&DB.stations.some(x=>(x.no&&x.no[k])||(x.ban&&x.ban[ak])))return -1;
  const ar=DB.artists[ak],known=!!(ar&&(ar.p>=2||ar.w>0)),adv=advOf(st),deep=modeOf(st)==='deep';
@@ -1208,34 +1281,63 @@ function scoreC(st,c,ctx){
  /* the slider blends between the familiar and the discovery ways of weighing a song */
  let w=deep?wOf('deep'):wOf('familiar')*(1-adv)+wOf('discovery')*adv;
  if(!deep)w*=known?1-.7*adv:1+.35*adv;
+ if(!c.tag&&!deep&&!isAuto(st)&&ctx.slot!=null){const want=CLOCK[adv<.3?0:adv<.6?1:2][ctx.slot],fam2=known||c.src==='own'||c.src==='seed'||!!DB.liked[k];if(want&&!fam2)w*=.35;else if(!want&&fam2)w*=.6}
+ if(!c.tag&&st.sl){const x=st.sl[c.src==='seed'?'own':c.src];if(x)w*=clamp((x[0]+1)/(x[0]+x[1]+2)*2,.5,1.6)}
+ {const E=ctx.echo;if(E&&!c.tag){if(c.src==='fans'&&E.by[c.by])w*=Math.pow(.8,E.by[c.by]);const f=c.it&&c.it.g&&fam(c.it.g);if(f&&E.g[f])w*=Math.pow(.7,E.g[f])}}
  /* a new station's first songs are its safest: the closest fan picks and the seed artist's best-known songs */
  if((st.plays||0)<2&&(st.ai||0)<3){if(c.src==='fans'&&c.rank<6)w*=1.8;else if(c.src==='own'&&c.rank<5)w*=1.4;else if(c.src==='sim')w*=.4}
  const aw=st.aw?(ar?ar.w:0)*.4+(st.aw[ak]||0):ar?ar.w:0;w*=aw>0?1+Math.min(aw,3)*.3:Math.pow(.4,Math.min(-aw,3));
  w*=Math.pow(.55,DB.skipped[k]||0);
  if(DB.liked[k])w*=1.2;
- {const r=rng(st),k=OFFK[r];if(k<1&&st.g&&c.it&&c.it.g&&fam(c.it.g)!==st.g)w*=k;if(stray(st,c))w*=STRAY[r]}
+ {const r=rng(st),k=OFFK[r];if(k<1&&st.g&&c.it&&c.it.g&&offKind(st.g,fam(c.it.g)))w*=k;if(stray(st,c))w*=STRAY[r];
+  if(st.lang&&c.it&&r<5&&!c.tag&&langOf(c)!==st.lang&&!relOf(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
  if(st.era&&!yearOf(c))w*=.2;
+ if(!c.tag&&st.g==='classical'){const mv=mvtOf(c);if(mv&&mv.n!=='I')w*=.3}
  /* the arc: each slot has an energy to aim for (the dial, off center, sets a fixed one); a song nobody has measured is neither favored nor shut out */
  const s=sndOf(c),real=!!(s&&!s.est);
  if(st.energy!==3)w*=s?Math.exp(-Math.abs(s.en-ETARGET[st.energy-1])/1.8):.3;
  else if(!c.tag&&ctx.tgt!=null)w*=real?Math.exp(-Math.abs(s.en-ctx.tgt)/2.5):.55;
  /* flow: close in energy and tempo to the song before, and a key that mixes with it */
- if(!c.tag&&st.energy===3&&ctx.flow&&!ctx.flow.est){if(real){w*=Math.exp(-Math.abs(s.en-ctx.flow.en)/6);if(s.bpm&&ctx.flow.bpm)w*=Math.exp(-Math.abs(s.bpm-ctx.flow.bpm)/90)}else if(ctx.tgt==null)w*=.55}
- if(!c.tag)w*=keyFit(ctx.key,keyIn(c));
+ /* G3: tempo and key matter most on dance stations and least on folk, country and classical ones */
+ const fl=st.g==='dance'?3:st.g==='classical'||st.g==='country'?.4:1;
+ if(!c.tag&&st.energy===3&&ctx.flow&&!ctx.flow.est){if(real){const de=Math.abs(s.en-ctx.flow.en);w*=Math.exp(-de/6);
+   /* D2: energy moves in steps: a leap of more than 2.5 is held back, so big changes take two or three songs */
+   if(de>2.5)w*=Math.exp(-(de-2.5)/1.2);
+   if(s.bpm&&ctx.flow.bpm)w*=Math.exp(-bpmD(s.bpm,ctx.flow.bpm)*fl/90)}else if(ctx.tgt==null)w*=.55}
+ if(!c.tag&&fl>=1){const kf=keyFit(ctx.key,keyIn(c));w*=kf<1&&fl>1?.6:kf}
+ /* M1: the mood changes gradually: a sad song right after a cheerful one is held back */
+ if(!c.tag&&ctx.mood!=null){const m=moodOf(c);if(m!=null)w*=Math.exp(-Math.abs(m-ctx.mood)/.8)}
+ /* D3: a change of kind goes through a bridge: an artist with songs on both sides */
+ const cf=c.it&&c.it.g?fam(c.it.g):'';
+ if(!c.tag&&cf&&ctx.pf&&offKind(ctx.pf,cf)&&offKind(cf,ctx.pf)){const af=ctx.af;if(!((af.get(ak)||new Set()).has(ctx.pf)||(af.get(ctx.pa)||new Set()).has(cf)))w*=.5}
+ /* D4: no two songs over 7 minutes in a row, except where long songs are the point */
+ if(!c.tag&&ctx.plong&&c.it&&c.it.ms>420000&&!/^(jazz|classical)$/.test(st.g||'')&&!/ambient|new age|post-rock|drone/i.test(c.it.g||''))w*=.2;
  /* the fingerprint: songs from far outside the seed's years or energy are leaned away from, the fans' core artists leaned toward */
- const fp=ctx.fp;if(fp&&!c.tag){const y=!st.era&&fp.y0&&yearOf(c);if(y)w*=Math.exp(-Math.max(0,fp.y0-y,y-fp.y1)/12);
+ const fp=ctx.fp;if(fp&&!c.tag){const y=!st.era&&fp.y0&&yearOf(c);if(y){if(TIGHTY.includes(st.g)||fp.y0<1976)w*=Math.exp(-Math.max(0,fp.y0-4-y,y-fp.y1-4)/2.5);else w*=Math.exp(-Math.max(0,fp.y0-y,y-fp.y1)/12)}
   if(real&&fp.e1&&st.energy===3)w*=Math.exp(-Math.max(0,fp.e0-s.en,s.en-fp.e1)/3);if(st.energy===3&&ctx.core&&(ctx.core.has(ak)||fp.core.includes(ak)))w*=1.2}
  w*=Math.pow(.5,ctx.cnt[ak]||0);
+ if(ctx.div&&ctx.div.n&&!c.tag){const y=yearOf(c),D=ctx.div,p=((y?D.dec[Math.floor(y/10)]||0:0)+(cf?D.fam[cf]||0:0))/(2*D.n);w*=1-DIVL[rng(st)]*p}
+ if(!deep&&!c.tag&&ctx.pop!=null&&c.r){const v=CACHE.get('pop',c.r);if(v>0)w*=Math.exp(-Math.abs(v-ctx.pop)/2.5)}
  /* a blend: your side and your friend's take turns, whoever's taste weighs more */
  if(st.blend&&ctx.bal){const sd=bSide(st,c);if((sd==='t'&&ctx.bal>0)||(sd==='m'&&ctx.bal<0))w*=.15;else if(sd==='t'||sd==='m')w*=2}
  return Math.max(w,.0001)*(TEST.noRandom?1:.75+Math.random()*.5);
 }
+/* what the panel's rules need to know about the songs just played and already lined up */
+function panelCtx(st,prev){const rt=rtOf(st),q=st.queue||[];
+ const seq=DB.hist.filter(h=>h.sid===st.id).slice(0,20).reverse();if(st.now&&(!seq.length||seq[seq.length-1].k!==st.now.k))seq.push(st.now);seq.push(...q);
+ const ra=new Map(),T=new Set();seq.slice(-20).forEach(x=>T.add(baseT(x.t)));
+ for(let i=seq.length-1,d=1;i>=0&&d<6;i--,d++)for(const x of [artistKey(x0(seq[i]).a)].concat(featsOf(x0(seq[i]))))if(!ra.has(x))ra.set(x,d);
+ if(!rt.af||rt.afN!==rt.cands.size){rt.afN=rt.cands.size;rt.af=new Map();for(const c of rt.cands.values())if(c.it&&c.it.g){const a=artistKey(c.a);(rt.af.get(a)||rt.af.set(a,new Set()).get(a)).add(fam(c.it.g))}}
+ const div={dec:{},fam:{},n:0};for(const x of q.slice(-6)){div.n++;const y=yearOf(x);if(y)div.dec[Math.floor(y/10)]=(div.dec[Math.floor(y/10)]||0)+1;const f=x.it&&x.it.g&&fam(x.it.g);if(f)div.fam[f]=(div.fam[f]||0)+1}
+ const pit=prev&&prev.it;
+ return {ra,rt:T,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel()}}
+const x0=x=>x||{};
 function pickOne(st,ex,last,cnt){
  const rt=rtOf(st);
  for(const relax of [false,true]){
   if(relax&&rt.loading){rt.refill=true;return null}
   const prev=(st.queue||[])[st.queue.length-1]||st.now,fp=fpOf(st);
- let best=null,bs=0;const ctx={ex,last,cnt,relax,flow:sndOf(prev),key:keyIn(prev),tgt:arcTarget(st),fp,core:rt.core,bal:st.blend?(st.now?[st.now]:[]).concat(st.queue||[]).slice(-2).reduce((n,q)=>{const d=bSide(st,q);return n+(d==='t'?1:d==='m'?-1:0)},0):0};
+ let best=null,bs=0;const ctx={ex,last,cnt,relax,flow:sndOf(prev),key:keyIn(prev),tgt:arcTarget(st),fp,core:rt.core,...panelCtx(st,prev),bal:st.blend?(st.now?[st.now]:[]).concat(st.queue||[]).slice(-2).reduce((n,q)=>{const d=bSide(st,q);return n+(d==='t'?1:d==='m'?-1:0)},0):0};
   for(const c of rt.cands.values()){const s=scoreC(st,c,ctx);if(s>bs){bs=s;best=c}}
   if(best)return best;
  }
@@ -1253,6 +1355,7 @@ function fillQueue(st,want){
   st.rc=(st.rc||0)+1;
   const c=(st.rc>=12&&(st.rc=0,rediscover(st,ex)))||pickOne(st,ex,last,cnt);if(!c)break;
   st.queue.push(c);ex.add(c.k);last=artistKey(c.a);cnt[last]=(cnt[last]||0)+1;st.ai=(st.ai||0)+1;
+  if(isClass(c)&&!c.wk&&mvtOf(c))workKeep(st,c);
  }
  if(rtOf(st).loading&&st.queue.length)rtOf(st).refill=true;
  if(st.queue.length<want)expand(st);
@@ -1799,12 +1902,15 @@ function whyText(st,tr){
  if(st.kind==='playlist')return tr.why||(st.id==='wk'?`For fans of ${tr.by}`:st.id==='fresh'?'Out this week':/^lb:/.test(st.id)?`From ${st.name}`:`From ${st.name}`);
  if(st.blend&&!tr.tag&&sideOf(st,tr))return sideOf(st,tr);
  if(st.trail&&!tr.tag){const h=st.trail[st.trail.length-1];if(st.plan)return tr.src==='own'&&artistKey(a)===artistKey(h)?`Stop ${st.trail.length} of ${st.trail.length+st.plan.length}`:`Near ${h}`;return tr.src==='own'&&artistKey(a)===artistKey(h)?`Rabbit hole · stop ${st.trail.length}`:tr.src==='own'?'Rabbit hole':`Rabbit hole · via ${tr.by}`}
+ if(tr.wk&&tr.why)return tr.why;
  if(tr.again)return 'An old favorite';
  if(tr.src==='liked')return 'You liked this';
  if(tr.tag==='thumb')return `Since you liked ${tr.by}`;
  if(tr.tag==='variety')return 'Variety you added';
  if(tr.src==='seed')return 'Started this station';
  const known=ar&&(ar.p>=2||ar.w>0);
+ /* 6.3 S5: name the real link where Cyren knows it: a song of theirs you liked */
+ if(ar&&ar.w>0&&!DB.liked[tr.k]){const l=Object.values(DB.liked).find(x=>artistKey(x.a)===artistKey(a)&&baseT(x.t)!==baseT(tr.t));if(l)return `You liked their ${l.t}`}
  if(tr.src==='own')return modeOf(st)==='deep'&&tr.rank>=10?'Deep cut':tr.rank<12?'A fan favorite':'More from them';
  if(st.mode==='discovery'&&!known)return `Close to ${tr.src==='sim'?tr.by:st.seeds[0].a}`;
  if(tr.src==='sim')return modeOf(st)==='deep'&&tr.rank>=8?'Deep cut':`For fans of ${tr.by}`;
@@ -1815,7 +1921,7 @@ function matchPct(st,tr){
  const s=sndOf(tr);if(!s||s.est||!s.bpm)return null;
  const te=energyTarget(st),sd=seedSound(st);if(te==null)return null;
  const tb=sd&&sd.bpm?sd.bpm:s.bpm;
- return clamp(Math.round(100-Math.abs(s.bpm-tb)*.3-Math.abs(s.en-te)*5),55,99);
+ return clamp(Math.round(100-bpmD(s.bpm,tb)*.3-Math.abs(s.en-te)*5),55,99);
 }
 function renderSound(){
  const st=curSt();if(!st||!st.now){$('sound').innerHTML='';return}
@@ -1906,8 +2012,8 @@ function renderPlaying(){
  stSumFill(st);$('stMode').textContent=st.kind==='playlist'?(st.sub||(st.id==='fresh'?'Updated every Friday':st.shuf?'Playlist · shuffled':'Playlist')):`${modeOf(st)==='deep'?'Deep cuts · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=st.kind==='playlist'?'':`${ENERGY[st.energy-1]} energy`;fitSt();
  const art=tr.live?(tr.song&&tr.song.art?bigArt(tr.song.art):''):tr.it&&tr.it.art?bigArt(tr.it.art):'';
  if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.live?tr.t:tr.a)}">`:tile(tr.live?tr.t:tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';artTint(art);if(!art&&tr.live)setCv(monoOf(tr.t)[1])}
- {const sh=shown(tr);$('title').textContent=sh.t;$('artist').textContent=sh.a}renderTrail();
-  $('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+'</span>';
+ {const sh=shown(tr);$('title').textContent=sh.t;$('artist').textContent=artLine(sh)}renderTrail();
+  $('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+'</span>'+(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'');
  $('up').setAttribute('aria-pressed',!!DB.liked[shown(tr).k]);$('down').setAttribute('aria-pressed','false');$('up').hidden=!!tr.live&&!tr.song;$('down').hidden=!!tr.live;
  renderModes();renderSound();renderPreview();renderUpNext();keepAlive();
  {const tk=tr.k+(tr.live&&tr.song?'|'+tr.song.k:'');if(TABK!==tk){TABK=tk;if(tabOn==='Ly')renderLy();if(tabOn==='Ab')renderAb()}}
@@ -2008,7 +2114,7 @@ $('next').onclick=()=>{
  /* going forward again after Previous is not a skip */
  if(QS.hold>0){QS.hold--;QS.n=0}else{const n=Date.now(),quick=k>=1&&st.kind!=='playlist';QS.n=quick?(QS.id===st.id&&n-QS.t<90000?QS.n+1:1):0;QS.t=n;QS.id=st.id}
  if(!k||st.kind==='playlist'||DB.liked[tr.k])return;/* moving on from a song you thumbed up is not a 'no' */
- DB.skipped[tr.k]=(DB.skipped[tr.k]||0)+k;const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs();stTaste(st,artistKey(tr.a),-.2*k);save();
+ DB.skipped[tr.k]=(DB.skipped[tr.k]||0)+k;const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs();stTaste(st,artistKey(tr.a),-.2*k);srcLearn(st,tr,0,k);save();
  if(QS.n>=3){QS.n=0;basics(st)}
 };
 $('up').onclick=async()=>{
@@ -2021,7 +2127,7 @@ $('up').onclick=async()=>{
  const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
  if(DB.liked[k]){const w0=ar.w;delete DB.liked[k];ar.w=Math.max(ar.w-1,0);stTaste(st,artistKey(a),ar.w-w0);save();renderPlaying();toast('Like removed.');return}
  DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];delete DB.skipped[k];
- {const w0=ar.w;ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);fpWiden(st,tr)}save();renderPlaying();
+ {const w0=ar.w;ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);fpWiden(st,tr);srcLearn(st,tr,1,0);if(tr.nu)newAgain(st,tr)}save();renderPlaying();
  /* a thumbs up you can feel: a little burst and a buzz */
  {const b=$('up');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');const n=N();if(n&&n.tick)n.tick().catch(()=>{})}
  toast('More like this coming.');
@@ -2406,12 +2512,33 @@ function wikiOf(tr){return cached('wiki',tr.k,90*DAY,async()=>{
  try{p=pick(await q(lyrClean(tr.t)+' '+tr.a+' song'),x=>x.extract&&norm(x.title).includes(nt)&&norm((x.description||'')+' '+x.extract).includes(na))}catch(e){if(!e.status)throw e}
  if(!p){k='artist';try{p=pick(await q(tr.a+' music'),x=>x.extract&&norm(x.title).startsWith(na)&&/sing|band|music|rapper|duo|group|compos|songwriter|DJ|producer|orchestra/i.test((x.description||'')+' '+x.extract))}catch(e){if(!e.status)throw e}}
  return p?{k,t:p.title,x:p.extract,u:p.fullurl||''}:0})}
-function creditsOf(tr){return cached('cred2',tr.k,90*DAY,async()=>{
+function creditsOf(tr){return cached('cred3',tr.k,90*DAY,async()=>{
  const r=tr.r||await resolveSong(tr.t,tr.a).catch(()=>'');if(!r)return 0;
  let j;try{j=await getJSON('https://musicbrainz.org/ws/2/recording/'+encodeURIComponent(r)+'?inc=artist-rels+work-rels+work-level-rels&fmt=json',{tries:1,timeout:10000})}catch(e){if(!e.status)throw e;return 0}
- const w=new Map(),p=new Map();let wk='';
- for(const x of j.relations||[]){if(x.artist&&/^producer$/.test(x.type))p.set(x.artist.name,x.artist.id||'');if(x.work){if(!wk&&x.work.id)wk=x.work.id;for(const y of x.work.relations||[])if(y.artist&&/^(composer|lyricist|writer)$/.test(y.type))w.set(y.artist.name,y.artist.id||'')}}
- return w.size||p.size||wk?{w:[...w].slice(0,6),p:[...p].slice(0,4),wk}:0})}
+ const w=new Map(),p=new Map(),pl=new Map(),me=artistKey(tr.a);let wk='';
+ for(const x of j.relations||[]){if(x.artist&&/^producer$/.test(x.type))p.set(x.artist.name,x.artist.id||'');
+  /* 6.3 C2: the musicians who played or sang on it, not the artist themself */
+  if(x.artist&&/^(instrument|vocal|performer|performing orchestra|conductor)$/.test(x.type)&&artistKey(x.artist.name)!==me&&!pl.has(x.artist.name))pl.set(x.artist.name,x.artist.id||'');if(x.work){if(!wk&&x.work.id)wk=x.work.id;for(const y of x.work.relations||[])if(y.artist&&/^(composer|lyricist|writer)$/.test(y.type))w.set(y.artist.name,y.artist.id||'')}}
+ return w.size||p.size||pl.size||wk?{w:[...w].slice(0,6),p:[...p].slice(0,4),pl:[...pl].slice(0,8),wk}:0})}
+/* 6.3 C1: the label a song first came out on (MusicBrainz releases; self-released and "no label" left out) */
+function labelsOf(tr){return cached('lab',tr.k,90*DAY,async()=>{
+ const r=tr.r||await resolveSong(tr.t,tr.a).catch(()=>'');if(!r)return 0;let j;try{j=await mbz('release?recording='+encodeURIComponent(r)+'&inc=labels&limit=25')}catch(e){if(!e.status)throw e;return 0}
+ const L=new Map();for(const x of (j.releases||[]).slice().sort((a,b)=>String(a.date||'9').localeCompare(String(b.date||'9'))))for(const li of x['label-info']||[]){const l=li.label;if(l&&l.id&&l.name&&!/no label|self.?released|not on label|\[/i.test(l.name)&&!L.has(l.name))L.set(l.name,l.id)}
+ return L.size?[...L].slice(0,2):0})}
+/* M3 and C3: who an artist grew up on, and where and when they started (Wikidata) */
+function rootsOf(tr){return cached('roots',artistKey(tr.a),90*DAY,async()=>{
+ const r=tr.r||await resolveSong(tr.t,tr.a).catch(()=>'');if(!r)return 0;const m=await artistMbid(r).catch(()=>0);if(!m||!/^[0-9a-f-]{36}$/.test(m))return 0;
+ const q=`SELECT ?iLabel ?pl ?plLabel ?y WHERE{?a wdt:P434 "${m}".OPTIONAL{?a wdt:P737 ?i.?i wdt:P434 ?im.}OPTIONAL{?a wdt:P740 ?pl.}OPTIONAL{?a wdt:P571|wdt:P2031 ?y.}SERVICE wikibase:label{bd:serviceParam wikibase:language "en".}}LIMIT 60`;
+ let j;try{j=await getJSON('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q),{tries:1,timeout:12000})}catch(e){if(!e.status)throw e;return 0}
+ const inf=[];let pl=null,y=0;for(const b of j&&j.results&&j.results.bindings||[]){const n=b.iLabel&&b.iLabel.value;if(n&&!/^Q\d+$/.test(n)&&!inf.includes(n))inf.push(n);
+  if(!pl&&b.pl&&b.plLabel&&!/^Q\d+$/.test(b.plLabel.value))pl=[b.pl.value.split('/').pop(),b.plLabel.value];const yy=b.y&&+String(b.y.value).slice(0,4);if(yy&&(!y||yy<y))y=yy}
+ return inf.length||(pl&&y)?{inf:inf.slice(0,8),pl:pl&&y?pl:null,y}:0})}
+function rootsGo(a,inf){if(!inf||!inf.length)return;closeSheet();autoOpen('roots:'+artistKey(a),'Roots of '+a,inf.slice(0,5).map(n=>({type:'artist',a:n})),{adv:20})}
+async function sceneGo(q,place,y){closeSheet();if(!/^Q\d+$/.test(q))return;toast(`Finding ${place} in the ${y-y%10}s…`);let L=0;
+ try{L=await cached('scene',q+':'+y,30*DAY,async()=>{const s=`SELECT ?xLabel (MAX(?n) AS ?sl) WHERE{?x wdt:P740 wd:${q};wdt:P434 ?m;wdt:P571|wdt:P2031 ?d;wikibase:sitelinks ?n.FILTER(YEAR(?d)>=${y-5}&&YEAR(?d)<=${y+5})SERVICE wikibase:label{bd:serviceParam wikibase:language "en".}}GROUP BY ?xLabel ORDER BY DESC(?sl) LIMIT 12`;
+  const j=await getJSON('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(s),{tries:1,timeout:15000});const o=[];for(const b of j&&j.results&&j.results.bindings||[]){const n=b.xLabel&&b.xLabel.value;if(n&&!/^Q\d+$/.test(n))o.push(n)}return o.length>=3?o:0})}catch(e){}
+ if(!L){toast(`Not enough artists on record for ${place} then.`);return}
+ autoOpen('scene:'+q+':'+y,`${place}, ${y-y%10}s`,L.slice(0,6).map(n=>({type:'artist',a:n})),{adv:30})}
 /* ---------- facts about the artist from Wikidata (where from, years, members, labels), found by the MusicBrainz artist id ---------- */
 function factsOf(tr){return cached('facts',artistKey(tr.a),90*DAY,async()=>{
  const r=tr.r||await resolveSong(tr.t,tr.a).catch(()=>'');if(!r)return 0;const m=await artistMbid(r).catch(()=>0);if(!m||!/^[0-9a-f-]{36}$/.test(m))return 0;
@@ -2470,20 +2597,28 @@ function renderAb(){
 /* the songwriters, producers, facts and story of a song: for a song playing, or the song on air on a live station */
 function abInfo(tr,still,pre,post,ver){const k=tr.k,st=curSt();
  const m=$('abMore');m.innerHTML=pre+loadRowP('Looking it up…')+post;m.style.marginTop='14px';
- Promise.all([creditsOf(tr).catch(()=>0),wikiOf(tr).catch(()=>0),factsOf(tr).catch(()=>0)]).then(([c,w,f])=>{
+ Promise.all([creditsOf(tr).catch(()=>0),wikiOf(tr).catch(()=>0),factsOf(tr).catch(()=>0),sleep(TEST.fast?0:1100).then(()=>labelsOf(tr)).catch(()=>0),rootsOf(tr).catch(()=>0)]).then(([c,w,f,lb,ro])=>{abRoots=ro?{a:tr.a,inf:ro.inf}:null;
   if(!still())return;let h='';
   /* 5.7: the names read as one line ("A, B and C"); each one that leads somewhere is still a tap */
   const nm=(l,kd)=>{const N=l.map(x=>x[1]?`<button class="crn" data-cr="${esc(x[1])}" data-cn="${esc(x[0])}" data-ck="${kd}">${esc(x[0])}</button>`:`<span>${esc(x[0])}</span>`);return `<p class="crl">${N.length>1?N.slice(0,-1).join(', ')+' and '+N[N.length-1]:N[0]}</p>`};
   if(c&&c.w.length)h+=`<h4>Written by</h4>${nm(c.w,'w')}`;
   if(c&&c.p.length)h+=`<h4>Produced by</h4>${nm(c.p,'p')}`;
+  if(c&&c.pl&&c.pl.length)h+=`<h4>Played on it</h4>${nm(c.pl,'i')}`;
+  if(lb)h+=`<h4>On the label</h4>${nm(lb,'l')}`;
+  if(ro&&ro.inf.length)h+=`<h4>Their influences</h4><p class="crl">${ro.inf.map(n=>`<button class="crn" data-inf="${esc(n)}">${esc(n)}</button>`).join(', ')}</p><div class="chips"><button class="chip" data-roots="1">Play their roots</button></div>`;
+  if(ro&&ro.pl)h+=`<div class="chips"><button class="chip" data-scene="${esc(ro.pl[0])}" data-sp="${esc(ro.pl[1])}" data-sy="${ro.y}">Their scene: ${esc(ro.pl[1])}, ${ro.y-ro.y%10}s</button></div>`;
   if(c&&c.wk&&ver)versionsOf(tr).then(v=>{const b=$('abVer'),s3=curSt();if(v&&b&&s3&&s3.now&&s3.now.k===k)b.hidden=false}).catch(()=>{});
   if(f)h+=`<h4>${esc(tr.a)} at a glance</h4><dl class="facts">${f.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`;
   if(w)h+=`<h4>${w.k==='song'?'About the song':'About '+esc(tr.a)}</h4><p>${esc(w.x)}</p>${w.u?`<p class="fine" style="margin-top:8px"><a href="${esc(w.u)}" data-wiki="1">Read more on Wikipedia</a></p>`:''}`;
-  m.innerHTML=pre+h+(h?`<p class="fine" style="margin-top:14px">${c?'Credits from MusicBrainz. ':''}${f?'Facts from Wikidata. ':''}${w?'Text from Wikipedia (CC BY-SA).':''}</p>`:'<p class="note" style="margin-top:0">Nothing more is written about this one yet.</p>')+post});
+  m.innerHTML=pre+h+(h?`<p class="fine" style="margin-top:14px">${c||lb?'Credits from MusicBrainz. ':''}${f||ro?'Facts from Wikidata. ':''}${w?'Text from Wikipedia (CC BY-SA).':''}</p>`:'<p class="note" style="margin-top:0">Nothing more is written about this one yet.</p>')+post});
 }
 $('pAb').addEventListener('click',e=>{const a=e.target.closest('a[data-wiki]');if(a){e.preventDefault();openUrl(a.href);return}
  const b=e.target.closest('[data-ab]');if(b){const v=b.dataset.ab;v==='album'?playAlbum():v==='radiofav'?radioToggle(curSt().now):playVersions();return}
- const c=e.target.closest('[data-cr]');if(c)creditStation(c.dataset.cr,c.dataset.cn,c.dataset.ck)});
+ const c=e.target.closest('[data-cr]');if(c){creditStation(c.dataset.cr,c.dataset.cn,c.dataset.ck);return}
+ const i=e.target.closest('[data-inf]');if(i){closeSheet();startStation({type:'artist',a:i.dataset.inf});return}
+ if(e.target.closest('[data-roots]')&&abRoots){rootsGo(abRoots.a,abRoots.inf);return}
+ const sc=e.target.closest('[data-scene]');if(sc)sceneGo(sc.dataset.scene,sc.dataset.sp,+sc.dataset.sy)});
+let abRoots=null;
 /* the small player on Home and Library: tap it for the player, swipe it left for the next song, right for the one before */
 function renderMini(){
  const st=curSt(),tr=st&&st.now,on=!!tr&&curView!=='playing';
@@ -3674,8 +3809,7 @@ async function playAlbum(){
  try{
   let cid=it.cid;if(!cid){const l=await itSearch(tr.t+' '+tr.a,10,true);cid=(l.find(s=>s.alb===it.alb&&artistKey(s.a)===artistKey(tr.a))||{}).cid}
   if(!cid)throw 0;
-  const L=await cached('alb',String(cid),30*DAY,async()=>{const j=await itq.add(IT+'/lookup?id='+cid+'&entity=song&limit=200&country='+cc(),true);
-   return ((j&&j.results)||[]).filter(r=>r.wrapperType==='track'&&r.kind==='song'&&r.trackName).sort((a,b)=>(a.discNumber||1)-(b.discNumber||1)||(a.trackNumber||0)-(b.trackNumber||0)).map(itTrim)});
+  const L=await albumOf(cid);
   if(L.length<2){toast('This one is a single.');return}
   sideTrip('album',it.alb,L.map((s,i)=>mkTrack(s.t,s.a,{it:s,art:s.art,why:`Track ${i+1} of ${L.length}`})),tr.a);
  }catch(e){toast('Couldn’t get the album just now.')}
@@ -3691,17 +3825,21 @@ async function playVersions(){
  const st=curSt(),tr=st&&st.now;if(!tr)return;closeSheet();let L=0;try{L=await versionsOf(tr)}catch(e){}
  if(!L){toast('No other versions found.');return}
  const pop=await popOf('recording',L.map(x=>x[0]));
- const T=L.slice().sort((a,b)=>(pop[b[0]]||0)-(pop[a[0]]||0)).slice(0,25).map(x=>mkTrack(x[1],x[2],{r:x[0],why:'Another version'})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]);
+ /* 6.3 C4: the earliest recording is the original: it plays first, if it isn't the one you were hearing */
+ await loadYears(L.map(x=>x[0]).concat(tr.r?[tr.r]:[])).catch(()=>{});const yr=r=>CACHE.get('yr',r)||9999,my=tr.r?yr(tr.r):yearOf(tr)||9999;
+ const og=L.reduce((b,x)=>yr(x[0])<yr(b[0])?x:b,L[0]),isOg=yr(og[0])<my&&yr(og[0])<9999;
+ const T=(isOg?[og]:[]).concat(L.filter(x=>!isOg||x!==og).sort((a,b)=>(pop[b[0]]||0)-(pop[a[0]]||0))).slice(0,25).map(x=>mkTrack(x[1],x[2],{r:x[0],why:isOg&&x===og?'The original':'Another version'})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]);
  if(!T.length){toast('No other versions found.');return}
  sideTrip('versions','Versions of '+tr.t,T,'');
 }
 /* a producer's or a songwriter's best-known songs */
 async function creditStation(id,name,kind){
- const why=(kind==='p'?'Produced by ':'Written by ')+name;toast(`Finding songs ${why.toLowerCase().slice(0,-name.length)}${name}…`);
+ if(kind==='l')return labelStation(id,name);
+ const why=(kind==='p'?'Produced by ':kind==='i'?'Played by ':'Written by ')+name;toast(`Finding songs ${why.toLowerCase().slice(0,-name.length)}${name}…`);
  let T=0;
  try{T=await cached('crs',kind+id,30*DAY,async()=>{
   const j=await mbz('artist/'+encodeURIComponent(id)+'?inc=recording-rels+work-rels'),ids=[],works=[];
-  for(const x of j.relations||[]){if(x.recording&&x.recording.id&&(kind==='w'||/^producer$/.test(x.type)))ids.push(x.recording.id);else if(x.work&&x.work.id&&kind==='w'&&/^(composer|lyricist|writer)$/.test(x.type))works.push(x.work.id)}
+  for(const x of j.relations||[]){if(x.recording&&x.recording.id&&(kind==='w'||(kind==='i'?/^(instrument|vocal|performer|performing orchestra|conductor)$/:/^producer$/).test(x.type)))ids.push(x.recording.id);else if(x.work&&x.work.id&&kind==='w'&&/^(composer|lyricist|writer)$/.test(x.type))works.push(x.work.id)}
   for(const w of works.slice(0,5)){if(ids.length>=60)break;await sleep(TEST.fast?0:1100);try{const k=await mbz('work/'+w+'?inc=recording-rels');for(const x of (k.relations||[]).slice(0,25))if(x.recording&&x.recording.id)ids.push(x.recording.id)}catch(e){}}
   const u=[...new Set(ids)].slice(0,150);if(u.length<3)return 0;
   const pop=await popOf('recording',u),top=u.sort((a,b)=>(pop[b]||0)-(pop[a]||0)).slice(0,70),m=await getJSON(LB+'/metadata/recording/?recording_mbids='+top.join(',')+'&inc=artist'),seen=new Set(),L=[];
@@ -3711,6 +3849,16 @@ async function creditStation(id,name,kind){
  if(L.length<3){toast(`Not enough songs on record for ${name}.`);return}
  sideTrip('credit',why,L,'');
 }
+/* 6.3 C1: a label's sound: the artists it released most, two of their best-known songs each, taking turns */
+async function labelStation(id,name){toast(`Finding songs on ${name}…`);let T=0;
+ try{T=await cached('labst',id,30*DAY,async()=>{const j=await mbz('release?label='+encodeURIComponent(id)+'&inc=artist-credits&limit=100'),n=new Map();
+  for(const x of j.releases||[]){const a=((x['artist-credit']||[])[0]||{}).name;if(a&&!/various artists/i.test(a))n.set(a,(n.get(a)||0)+1)}
+  const top=[...n].sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0]),per=[];
+  for(const a of top){try{const l=(await itArtistSongs(a)).slice(0,2);if(l.length)per.push(l)}catch(e){}}
+  const L=[];for(let i=0;i<2;i++)for(const l of per)if(l[i])L.push(l[i]);return L.length>=4?L:0})}catch(e){}
+ const L=(T||[]).map(s=>mkTrack(s.t,s.a,{it:s,art:s.art,why:'On '+name})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]);
+ if(L.length<4){toast(`Not enough songs on record for ${name}.`);return}
+ sideTrip('credit','On '+name,L,'')}
 /* a kind of music, typed into search: ListenBrainz's listeners tag songs, and the artists tagged most become the station */
 const TAGS='Rock,Pop,Rap,Indie,Alternative,Dance,Latin,Shoegaze,Dream pop,Post-punk,Punk,Pop punk,Hardcore,Emo,Grunge,Indie rock,Indie pop,Indie folk,Alternative rock,Classic rock,Hard rock,Psychedelic rock,Progressive rock,Garage rock,Surf rock,Math rock,Post-rock,New wave,Synthpop,Britpop,Metal,Heavy metal,Black metal,Death metal,Thrash metal,Doom metal,Folk,Americana,Bluegrass,Country,Outlaw country,Blues,Soul,Neo soul,Funk,Disco,Motown,R&B,Gospel,Jazz,Bebop,Jazz fusion,Smooth jazz,Swing,Bossa nova,Samba,Salsa,Cumbia,Reggaeton,Latin pop,Mariachi,Flamenco,Tango,Reggae,Dub,Ska,Dancehall,Afrobeat,Afrobeats,Highlife,Amapiano,Hip hop,Trap,Boom bap,Drill,Grime,Lo-fi,Trip hop,House,Deep house,Techno,Trance,Drum and bass,Dubstep,Garage,Ambient,Downtempo,Chillwave,Vaporwave,Synthwave,Electronic,Electropop,Hyperpop,IDM,Industrial,Krautrock,K-pop,J-pop,City pop,Bollywood,Classical,Baroque,Opera,Piano,Soundtrack,Singer-songwriter,Acoustic,Yacht rock,Soft rock,Power pop,Rockabilly,Doo-wop,Celtic,New age'.split(',');
 function tagHit(v){const n=String(v).toLowerCase().replace(/\s+radio$/,'').replace(/[\s-]+/g,' ').trim();if(n.length<3)return '';const L=TAGS.map(t=>[t,t.toLowerCase().replace(/-/g,' ')]);return (L.find(x=>x[1]===n)||(n.length>=4&&L.find(x=>x[1].startsWith(n)))||[''])[0]}

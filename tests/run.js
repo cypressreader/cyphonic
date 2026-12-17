@@ -231,7 +231,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const nat = () => { const calls = []; let n = 0; const P = (nm, f) => (a) => { calls.push([nm, a]); return Promise.resolve(f ? f(a) : {}); };
       window.__native = { calls };
       window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P('info', () => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app' })), playing: P('playing'), backState: P('backState'), openUrl: P('openUrl'),
-        icy: P('icy', () => ({ title: ++n < 3 ? 'Hatchie - Lose It Again' : 'Big Thief - Vampire Empire' })) } } }; };
+        icy: P('icy', a => ({ title: !/n0\.mp3/.test(a.url) ? '' : ++n < 3 ? 'Hatchie - Lose It Again' : 'Big Thief - Vampire Empire' })) } } }; };
     const { ctx, page } = await open({ native: nat, mock: { audioSeconds: 60 } });
     const cors = { 'access-control-allow-origin': '*' };
     const many = Array.from({ length: 150 }, (_, i) => ({ stationuuid: 'n' + i, name: 'News ' + i, url_resolved: 'https://audio.test/n' + i + '.mp3', codec: 'MP3', hls: 0, country: i % 3 ? 'Germany' : 'The United States Of America', countrycode: i % 3 ? 'DE' : 'US', tags: 'news' }));
@@ -339,6 +339,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForSelector('#pAb [data-cr=a-stevie]', { timeout: 8000 }); await page.click('#pAb [data-cr=a-stevie]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'credit' && s.name === 'Written by Stevie Nicks' && s.now; }, null, { timeout: 10000 });
     eq(await S(page, () => window.__cy.curSt().back), home, 'one side trip from another still goes back to the station');
+    /* 6.3 C2 and C1: who played on it, and the label it came out on */
+    await page.waitForSelector('#pAb [data-cr=a-drum]', { timeout: 8000 });
+    { const ab = (await text(page, '#pAb')).replace(/\s+/g, ' '); ok(/Played on it Session Drummer/.test(ab) && /On the label Warner Bros\. Records/.test(ab) && !/no label/.test(ab), 'About names who played on it and its label: ' + ab.slice(0, 400)); }
+    await page.click('#pAb [data-cr=a-drum]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'credit' && s.name === 'Played by Session Drummer' && s.now; }, null, { timeout: 10000 });
+    ok(await S(page, () => window.__cy.curSt().queue.length) >= 2, 'tapping a musician plays the records they played on');
+    await page.waitForSelector('#pAb [data-cr=l-wb]', { timeout: 8000 }); await page.click('#pAb [data-cr=l-wb]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'credit' && s.name === 'On Warner Bros. Records' && s.now; }, null, { timeout: 15000 });
+    { const lb = await S(page, () => { const s = window.__cy.curSt(); return [s.now].concat(s.queue).map(x => x.a); });
+      ok(lb.length >= 8 && !lb.includes('Various Artists') && lb[0] !== lb[1], 'a label plays its artists, taking turns: ' + lb.join(', ')); }
+    eq(await S(page, () => window.__cy.curSt().back), home, 'and it goes back to the station too');
     /* other versions, from the More menu */
     await S(page, () => { const s = window.__cy.curSt(); s.queue = []; window.advance(s); });
     await page.waitForFunction(h => window.__cy.curSt().id === h, home, { timeout: 8000 });
@@ -349,6 +360,37 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const ve = await S(page, () => { const s = window.__cy.curSt(); return { name: s.name, a: [s.now].concat(s.queue).map(x => x.a), why: document.getElementById('why').innerText.trim() }; });
     eq(ve.name + '|' + ve.why, 'Versions of ' + song + '|Another version', 'Other versions plays the same song by other artists');
     ok(ve.a.length >= 3 && new Set(ve.a).size === ve.a.length, 'one version per artist: ' + ve.a.join(', '));
+    await ctx.close();
+  };
+  tests['6.3: influences, a scene, and classical works kept whole'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
+    const cors = { 'access-control-allow-origin': '*' }, asked = [];
+    await ctx.route(/^https:\/\/query\.wikidata\.org\//, r => { const q = new URL(r.request().url()).searchParams.get('query') || ''; asked.push(q);
+      const v = x => ({ value: x }), b = /P737/.test(q) ? [{ iLabel: v('Joni Mitchell'), pl: v('http://www.wikidata.org/entity/Q84'), plLabel: v('London'), y: v('1967-07-01T00:00:00Z') }, { iLabel: v('The Beatles') }]
+        : /sitelinks/.test(q) ? ['Pink Floyd', 'Cream', 'The Who', 'Q12345'].map(n => ({ xLabel: v(n) })) : [];
+      r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ results: { bindings: b } }) }); });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    await page.click('#tabAb'); await page.waitForSelector('#pAb [data-roots]', { timeout: 10000 });
+    { const ab = (await text(page, '#pAb')).replace(/\s+/g, ' '); ok(/Their influences Joni Mitchell, The Beatles/.test(ab) && /Their scene: London, 1960s/.test(ab), 'About shows their influences and their scene: ' + ab.slice(0, 500)); }
+    { await page.click('#pAb [data-scene]');
+      await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && /^scene:/.test(s.sk) && s.now; }, null, { timeout: 10000 });
+      eq(await S(page, () => { const s = window.__cy.curSt(); return s.name + '|' + s.seeds.map(x => x.a).join(','); }), 'London, 1960s|Pink Floyd,Cream,The Who', 'Their scene plays the artists from that place and time');
+      ok(asked.some(q => /wd:Q84/.test(q) && /1962/.test(q) && /1972/.test(q)), 'the scene is that place, within about five years');
+    }
+    await page.goto(page.url().split('#')[0] + '#start'); await startSong(page, 'dreams', 'Dreams');
+    await page.click('#tabAb'); await page.waitForSelector('#pAb [data-roots]', { timeout: 10000 }); await page.click('#pAb [data-roots]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && /^roots:/.test(s.sk) && s.now; }, null, { timeout: 10000 });
+    eq(await S(page, () => { const s = window.__cy.curSt(); return s.name + '|' + s.seeds.map(x => x.a).join(','); }), 'Roots of Fleetwood Mac|Joni Mitchell,The Beatles', 'Play their roots starts a station from who they grew up on');
+    /* G1: one movement picked on a classical station brings its whole work, in order */
+    const w = await S(page, async () => { const s = window.__cy.curSt(), cid = 777001, A = 'Berlin Philharmonic';
+      const mv = ['I. Allegro con brio', 'II. Andante con moto', 'III. Allegro', 'IV. Allegro'].map((m, i) => ({ id: 9000 + i, t: 'Symphony No. 5 in C Minor, Op. 67: ' + m, a: A, cid, alb: 'Beethoven: Symphonies Nos. 5 & 7', g: 'Classical', prev: 'x', art: '', n: i + 1 }));
+      CACHE.set('alb', String(cid), mv.concat([{ id: 9100, t: 'Symphony No. 7 in A Major, Op. 92: I. Poco sostenuto', a: A, cid, alb: mv[0].alb, g: 'Classical', prev: 'x', art: '', n: 5 }]));
+      const c = addCand(s, mkTrack(mv[2].t, A, { it: mv[2], src: 'fans', rank: 1 })); s.queue = s.queue.slice(0, 3).concat([c], s.queue.slice(3));
+      await workKeep(s, c); return { q: s.queue.map(x => x.t), why: s.queue.filter(x => x.wk).map(x => whyText(s, x)) }; });
+    const at = w.q.findIndex(t => /: I\. Allegro con brio/.test(t));
+    eq(w.q.slice(at, at + 4).map(t => t.split(': ')[1].split('.')[0]).join(','), 'I,II,III,IV', 'the movements play together, in order: ' + w.q.join(' / '));
+    eq(w.why.join(','), 'Part 1 of 4,Part 2 of 4,Part 3 of 4,Part 4 of 4', 'each says which part it is');
+    ok(!w.q.some(t => /Symphony No\. 7/.test(t)), 'other works on the album stay out');
     await ctx.close();
   };
   tests['a kind of music, a country’s decade and a path from one artist to another'] = async () => {
@@ -577,7 +619,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   };
 
   tests['My music app: Apple Music, Spotify or YouTube Music'] = async () => {
-    const { ctx, page } = await open();
+    /* the song stays on Dreams the whole time (a 1-second stand-in song could end mid-test) */
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
     await page.waitForSelector('#v-start.on');
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     const amLabel = async (pg = page) => { await pg.click('#opts'); await pg.waitForSelector('#sheet.show [data-o=openam]'); const l = (await pg.locator('#sheetBody [data-o=openam] b').innerText()).trim(); await pg.click('#sheetClose'); await sleep(250); return l; };
@@ -793,6 +836,85 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const wd = await S(page, () => { const s = window.__cy.curSt(), c0 = { ex: new Set(), last: '', cnt: {}, relax: true }, a = addCand(s, mkTrack('Lone Song', 'Another Lone Band', { src: 'fans', rank: 3 }));
       s.r5 = 3; const near = scoreC(s, a, c0); s.r5 = 5; const wander = scoreC(s, a, c0); s.r5 = 1; const close = scoreC(s, a, c0); delete s.r5; return { close, near, wander }; });
     ok(wd.wander > wd.near * 1.8 && wd.near > wd.close * 2, 'the Range dial sets how far a station strays: Stay close least, Wander freely: ' + JSON.stringify(wd));
+    await ctx.close();
+  };
+  tests['6.3: the expert panel: spacing, the clock, tempo, mood, learning, genre rules'] = async () => {
+    /* David picked all 27 of the panel's changes (17 Dec) */
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const r = await S(page, () => {
+      TEST.noRandom = true; const s = window.__cy.curSt(), o = {};
+      const cx = (x) => Object.assign({ ex: new Set(), last: '', cnt: {}, relax: false }, panelCtx(s, s.queue[s.queue.length - 1]), x || {});
+      const it = (g, ms) => ({ g, prev: 'x', art: '', ms: ms || 200000 });
+      o.feat = featsOf({ t: 'Song (feat. Bob Day & Ann Lee)', a: 'Main Act' }).join('|');
+      o.with = featsOf({ t: 'Dancing with Myself', a: 'Billy Idol' }).length;
+      o.feata = featsOf({ t: 'Hit', a: 'Main Act feat. Guest Star' }).join('|');
+      o.base = baseT('Dreams (2004 Remaster)') === baseT('Dreams - Live at the Forum') && baseT('Dreams') === baseT('Dreams (2004 Remaster)');
+      o.bpm = [bpmD(85, 170), bpmD(120, 124), bpmD(70, 150)];
+      /* R1: the last artist in line can't come back within 4 songs; a featured guest counts; the same title waits 20 songs */
+      const lastA = s.queue[s.queue.length - 1].a;
+      o.sameA = scoreC(s, addCand(s, mkTrack('Brand New Tune', lastA, { src: 'fans', rank: 1 })), cx());
+      o.featA = scoreC(s, addCand(s, mkTrack('Other Tune (feat. ' + lastA + ')', 'Somebody Else', { src: 'fans', rank: 1 })), cx());
+      o.title = scoreC(s, addCand(s, mkTrack(s.queue[0].t + ' (Live)', 'A Cover Band', { src: 'fans', rank: 1 })), cx());
+      o.relaxed = scoreC(s, addCand(s, mkTrack('Brand New Tune', lastA, { src: 'fans', rank: 1 })), cx({ relax: true })) > 0;
+      /* R3: a song heard 4 hours ago, on any station, still rests */
+      const rest = addCand(s, mkTrack('Rested Song', 'Rest Band', { src: 'fans', rank: 1 })); DB.lastPlay[rest.k] = nowMs() - 4 * 3600e3;
+      o.rest = scoreC(s, rest, cx()); o.restRelax = scoreC(s, rest, cx({ relax: true })) > 0;
+      /* R2: on Familiar, a slot for a known artist holds back a new one; the slot for something new doesn't */
+      const nu = addCand(s, mkTrack('Unknown Song', 'Never Heard Band', { src: 'fans', rank: 2 })); const adv0 = s.adv; s.adv = 10;
+      o.clock = [scoreC(s, nu, cx({ slot: 0 })), scoreC(s, nu, cx({ slot: 3 }))]; s.adv = adv0;
+      /* D1, D2, M1: half-time matches, a leap in energy is held back, so is a jump in mood */
+      const r1 = 'mb-flow-a', r2 = 'mb-flow-b'; CACHE.set('snd', r1, [86, 5]); CACHE.set('snd', r2, [140, 5]);
+      const fa = addCand(s, mkTrack('Flow A', 'Flow Band A', { src: 'fans', rank: 2, r: r1 })), fb = addCand(s, mkTrack('Flow B', 'Flow Band B', { src: 'fans', rank: 2, r: r2 }));
+      const fx = cx({ flow: { bpm: 172, en: 5 }, tgt: 5, slot: 3 }); o.half = [scoreC(s, fa, fx) / scoreC(s, fb, fx), s.g];
+      CACHE.set('snd', r2, [86, 9]); o.leap = scoreC(s, fa, fx) > scoreC(s, fb, fx) * 2;
+      CACHE.set('md', r1, .6); CACHE.set('md', r2, -.6); CACHE.set('snd', r2, [86, 5]); const mx = cx({ flow: { bpm: 86, en: 5 }, tgt: 5, slot: 3, mood: .5 });
+      o.mood = scoreC(s, fa, mx) > scoreC(s, fb, mx) * 2;
+      /* S1: a kind of pick that keeps getting skipped here is played less, never not at all */
+      const f0 = scoreC(s, fa, fx); s.sl = { fans: [0, 12] }; const f1 = scoreC(s, fa, fx); s.sl = { fans: [12, 0] }; const f2 = scoreC(s, fa, fx); delete s.sl;
+      o.learn = [f1 / f0, f2 / f0];
+      /* S2: a skip leans away from the same fans list for the rest of the listen */
+      const e0 = scoreC(s, fa, fx); srcLearn(s, Object.assign({}, fa), 0, 1); o.echo = scoreC(s, fa, cx({ flow: { bpm: 172, en: 5 }, tgt: 5, slot: 3 })) / e0; delete rtOf(s).echo;
+      /* D4: two long songs in a row */
+      const lg = addCand(s, mkTrack('Epic Song', 'Long Band', { src: 'fans', rank: 2, it: it(s.g || 'Rock', 600000) }));
+      o.long = scoreC(s, lg, cx({ plong: true, slot: 3 })) / scoreC(s, lg, cx({ plong: false, slot: 3 }));
+      /* G5: on a K-pop station an English-language pop song by an unrelated artist is held back */
+      const g0 = s.g, l0 = s.lang; s.lang = 'ko'; s.g = 'pop';
+      const en = addCand(s, mkTrack('English Pop', 'Western Star', { src: 'fans', rank: 2, it: it('Pop') })), ko = addCand(s, mkTrack('Kpop Song', 'Seoul Star', { src: 'fans', rank: 2, it: it('K-Pop') }));
+      o.lang = [langOf(ko), langOf(en), scoreC(s, ko, cx({ slot: 3 })) > scoreC(s, en, cx({ slot: 3 })) * 3];
+      /* G6: on a metal station plain rock is off its kind; on a rock station metal still belongs */
+      s.lang = ''; s.g = 'metal'; const rk = addCand(s, mkTrack('Rock Song', 'Rock Band X', { src: 'fans', rank: 2, it: it('Rock') })), mt = addCand(s, mkTrack('Metal Song', 'Metal Band X', { src: 'fans', rank: 2, it: it('Metal') }));
+      o.metal = scoreC(s, mt, cx({ slot: 3 })) > scoreC(s, rk, cx({ slot: 3 })) * 3; s.g = 'rock'; o.rock = scoreC(s, mt, cx({ slot: 3 })) / scoreC(s, rk, cx({ slot: 3 }));
+      s.g = g0; s.lang = l0;
+      /* G1: classical movements and composers */
+      o.mvt = JSON.stringify(mvtOf({ t: 'Symphony No. 5 in C Minor, Op. 67: III. Allegro' }));
+      o.comp = artLine({ t: 'Symphony No. 5 in C Minor, Op. 67: I. Allegro con brio', a: 'Berlin Philharmonic', it: { g: 'Classical', alb: 'Beethoven: Symphonies Nos. 5 & 7' } });
+      o.compNot = artLine({ t: 'Dreams', a: 'Fleetwood Mac', it: { g: 'Rock', alb: 'Rumours: Deluxe' } });
+      /* R4: late at night the energy plan leans calmer */
+      o.lean = typeof dayLean(s) === 'number';
+      TEST.noRandom = false; return o; });
+    eq(r.feat, 'bob day and ann lee|bob day|ann lee', 'featured artists are read from the title'); eq(r.with, 0, '"with" outside brackets is part of a title, not a guest'); eq(r.feata, 'guest star', 'and from the artist name');
+    ok(r.base, 'a live or remastered version counts as the same song');
+    eq(r.bpm.join(','), '0,4,10', 'half-time and double-time count as the same pace');
+    ok(r.sameA === -1 && r.featA === -1 && r.title === -1, 'an artist (or a featured guest) waits 4 songs, a song title waits 20: ' + JSON.stringify([r.sameA, r.featA, r.title]));
+    ok(r.relaxed, 'when little else fits, the spacing gives way');
+    ok(r.rest === -1 && r.restRelax, 'a song heard 4 hours ago rests (6 hours), unless little else fits');
+    ok(r.clock[0] < r.clock[1] * .5, 'the clock: on Familiar a new artist is held back in a known-artist slot: ' + JSON.stringify(r.clock));
+    ok(r.half[0] > (r.half[1] === 'country' ? 1.1 : 1.3), 'a song at half the tempo of the last one flows like the same pace: ' + JSON.stringify(r.half));
+    ok(r.leap, 'a leap in energy is held back');
+    ok(r.mood, 'a jump from happy to sad is held back');
+    ok(r.learn[0] >= .5 && r.learn[0] < .7 && r.learn[1] > 1.4, 'a kind of pick skipped here is played less, never not at all; liked, more: ' + JSON.stringify(r.learn));
+    ok(r.echo < .85, 'a skip leans away from its close twins for the rest of the listen: ' + r.echo);
+    ok(r.long < .3, 'no two long songs in a row: ' + r.long);
+    ok(r.lang[0] === 'ko' && r.lang[1] === '' && r.lang[2], 'a K-pop station keeps to K-pop: ' + JSON.stringify(r.lang));
+    ok(r.metal && r.rock > .8, 'a metal station stays metal; a rock station still plays metal: ' + r.rock);
+    eq(r.mvt, '{"w":"Symphony No. 5 in C Minor, Op. 67","n":"III"}', 'a movement knows its work and its number');
+    eq(r.comp, 'Beethoven · Berlin Philharmonic', 'classical shows the composer with the performers'); eq(r.compNot, 'Fleetwood Mac', 'other music doesn’t');
+    ok(r.lean, 'the time of day leans the energy plan');
+    /* every 4 songs in a row of Up next have 4 different artists, where the pool allows */
+    const q = await S(page, () => { const s = window.__cy.curSt(); return [s.now].concat(s.queue).map(x => window.__cy.artistKey(x.a)); });
+    let close = 0; for (let i = 1; i < q.length; i++) if (q.slice(Math.max(0, i - 3), i).includes(q[i])) close++;
+    ok(close <= 2, 'Up next spaces its artists: ' + q.join(', '));
     await ctx.close();
   };
   tests['what a station may play: era, range, clean lyrics, blocked artists, Your taste'] = async () => {
