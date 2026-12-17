@@ -1,7 +1,7 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 5:30 PM Pacific)
-- **On claude/next, not built (6.2, building), 916/0 both looks.** David: "every station should try to stay on genre or related to its
+- **Live: 6.2, build 164 (https://github.com/cypressreader/cyphonic/releases/download/v164/cyphonic.apk), 7:21 PM Pacific, 916/0 both looks.** `main` = `claude/next`. David: "every station should try to stay on genre or related to its
   seed ... tied to whatever the seed is and only wander off if the user wants it to". `relOf(st)` (cached on cands size +
   sim length): seed artists, tagA, first 30 similar artists (`rt.sim`), own/seed/sim candidates' artists, fp.core, any
   artist with 2+ songs in the fans lists; also sets `st.g` from the seed artists' own songs once 2 have Apple genres.
@@ -151,7 +151,7 @@
   "Cyren tablet player: 10 background styles" exists; delete only if he says so.
 
 ## Next 3 tasks
-1. David's feedback on 6.1 (Tune it on a genre station) and 6.0: the settings line on the phone and the Fold. Then on 5.9: sharp covers, readable player over dark covers, More stations naming songs, Fold Home (two
+1. David's feedback on 6.2 (stations staying near their seed; new default Mostly close), 6.1 (Tune it on a genre station) and 6.0: the settings line on the phone and the Fold. Then on 5.9: sharp covers, readable player over dark covers, More stations naming songs, Fold Home (two
    rows, stacked mixes, sides scrolling apart), genre row order, Station settings button + summary line, blocking an
    artist from Up next. Still from 5.8: player pinned on the Fold, the wider-cover look.
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
