@@ -1,6 +1,6 @@
 # Handoff
 
-## Active state (17 Dec 2026, 2:00 AM Pacific)
+## Active state (17 Dec 2026, 3:18 AM Pacific)
 - All 27 of the expert panel's ideas (page https://claude.ai/artifact/7LJEZFKM7q3pcRLMS6PdUu) are on `claude/next`,
   NOT built. Waiting for David's "Build" (then bump APP_LABEL to 6.3 in both places and put the 6.3 notes below at
   the TOP of whats-new.txt).
