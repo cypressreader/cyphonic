@@ -1,7 +1,7 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 5:30 PM Pacific)
-- **On claude/next, not built (6.0, building), 908/0 both looks.** David's 5.9 photos: the settings line was cut off at the bottom of the
+- **Live: 6.0, build 162 (https://github.com/cypressreader/cyphonic/releases/download/v162/cyphonic.apk), 6:08 PM Pacific, 908/0 both looks, unseen on a phone.** `main` = `claude/next`. David's 5.9 photos: the settings line was cut off at the bottom of the
   phone and missing on the Fold. Fix: `npLow(v)` (the settings line when shown, else the icon row) is what `fitArt0`
   fits to; `fitArt` clears the sticky `tight` class first each time (`fitIn` guards the recursion via `fitArt1`), so
   the why line + settings line come back once there is room. Test '5.9: the station settings line…' (7 sizes, 16px
@@ -138,7 +138,7 @@
   `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
-1. David's feedback on 5.9: sharp covers, readable player over dark covers, More stations naming songs, Fold Home (two
+1. David's feedback on 6.0: the settings line on the phone and the Fold. Then on 5.9: sharp covers, readable player over dark covers, More stations naming songs, Fold Home (two
    rows, stacked mixes, sides scrolling apart), genre row order, Station settings button + summary line, blocking an
    artist from Up next. Still from 5.8: player pinned on the Fold, the wider-cover look.
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
