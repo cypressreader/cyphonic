@@ -1,3 +1,7 @@
+6.4
+- Artists you have been skipping no longer keep coming up: 6.3 counted them as "songs you know" and lined them up again and again. Now they come up less, as they should.
+- After several quick skips, the message says what happened: "Lots of skips, so Up next goes back to (the station's artist) and songs you liked."
+
 6.3
 - Stations follow a radio programmer's rules: the same artist at most once every 4 songs, and no song (or a cover or live version of it) twice within 20.
 - Known songs and new ones take turns, by your Adventurous dial: on Familiar, three songs you know for every new one; on Adventurous, the other way round.
