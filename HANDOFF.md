@@ -1,7 +1,7 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 5:30 PM Pacific)
-- **On claude/next, not built (5.9, building), 900/0 both looks.** David's 5.8 photos (Fold, light look):
+- **Live: 5.9, build 161 (https://github.com/cypressreader/cyphonic/releases/download/v161/cyphonic.apk), 5:31 PM Pacific, 900/0 both looks, unseen on a phone.** `main` = `claude/next`. David's 5.8 photos (Fold, light look):
   - Covers sharper: `artAt(u,n)` asks Apple for 200/300/600 px (Data Saver keeps 100) on the Liked card, My Cyren,
     Recently played, Library covers (covOf0), Made for you. Liked card: name pinned to the bottom (`.meta{flex:none}`;
     it sat on the heart).
@@ -133,8 +133,9 @@
   `tunePicks` takes fans/sim picks of a tag station's pool without checking the tag.
 
 ## Next 3 tasks
-1. David's feedback on 5.8 on the Fold: player pinned at last? The new wider-cover look? Thumbs in Up next, on-air names
-   on Home, artist info on live radio.
+1. David's feedback on 5.9: sharp covers, readable player over dark covers, More stations naming songs, Fold Home (two
+   rows, stacked mixes, sides scrolling apart), genre row order, Station settings button + summary line, blocking an
+   artist from Up next. Still from 5.8: player pinned on the Fold, the wider-cover look.
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
    and country decades on a real network.
 3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).
