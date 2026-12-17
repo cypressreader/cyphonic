@@ -1833,7 +1833,11 @@ function renderUpNext(){
 
 }
 /* the player fits one screen: the cover shrinks (never below 140px) until the buttons clear the tab bar */
-function fitArt(){fitArt0();
+/* 5.9 (David's Fold photo: no "Since you liked" line, no settings line): the short-screen mode used to stick until the
+   screen turned, even after the room came back; each fit now starts without it and steps aside again only if it must */
+let fitIn=false;
+function fitArt(){if(fitIn)return fitArt1();fitIn=true;try{$('v-playing').classList.remove('tight');fitArt1()}finally{fitIn=false}}
+function fitArt1(){fitArt0();
  /* 5.1, wide screens: the right side (Up next, lyrics, This song) is as tall as the screen allows and scrolls by itself, so the player stays put */
  {const sd=document.querySelector('#v-playing .side');if(sd){const wide=$('v-playing').classList.contains('on')&&matchMedia('(min-width:680px)').matches&&!matchMedia('(vertical-viewport-segments:2),(device-posture:folded)').matches;
   if(!wide)sd.style.height='';else{
@@ -1841,10 +1845,13 @@ function fitArt(){fitArt0();
   /* the player is pinned to the screen (5.6): the right side runs from its top down to the tab bar, if one shows */
   const nv=document.querySelector('nav'),nb=nv&&nv.offsetHeight?nv.getBoundingClientRect().top:innerHeight;
   sd.style.height=Math.max(240,Math.floor(Math.min(innerHeight,nb)-sd.getBoundingClientRect().top-12))+'px'}}}const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`}
+/* 5.9 (David's 5.9 photos): the lowest thing in the player is the station's settings line when it shows, not the icon row
+   (measuring to the row left the line cut off on the phone and under the tab bar on the Fold) */
+const npLow=v=>{const s=$('stSum');return s&&!s.hidden&&s.offsetHeight?s:v.querySelector('.npbar')};
 function fitArt0(){
  const a=$('art'),v=$('v-playing');if(!a||!v.classList.contains('on')||matchMedia('(vertical-viewport-segments:2),(device-posture:folded)').matches){if(a){a.style.width='';a.style.height=''}return}
  /* 4.3, phone: the cover runs edge to edge from the top and takes whatever the song, buttons and icon row leave */
- if(matchMedia('(max-width:679px)').matches){const bar=v.querySelector('.npbar');if(!bar||!a.offsetWidth)return;a.style.width='';
+ if(matchMedia('(max-width:679px)').matches){const bar=npLow(v);if(!bar||!a.offsetWidth)return;a.style.width='';
   const xg=parseFloat(v.style.getPropertyValue('--xg'))||0,sb=parseFloat(getComputedStyle(v).paddingBottom)||0,rest=bar.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom+10+sb-3*xg;
   /* 5.0: a square card, as wide as the screen allows less its margins, below the "Playing from" line */
   const T=Math.max(0,a.getBoundingClientRect().top+(scrollY||0)),h=Math.round(Math.max(170,Math.min(innerWidth-40,innerHeight-rest-T)));if(Math.abs(h-a.offsetHeight)>1||Math.abs(h-a.offsetWidth)>1){a.style.height=h+'px';a.style.width=h+'px'}
@@ -1852,7 +1859,7 @@ function fitArt0(){
   const x=Math.max(0,Math.min(70,Math.floor((innerHeight-rest-T-h)/3)));if(x!==xg)v.style.setProperty('--xg',x+'px');
   if(innerHeight-rest-T<170&&!v.classList.contains('tight')){v.classList.add('tight');fitArt0()}return}
  a.style.height='';
- const tb=$('tabs'),low=v.querySelector('.npbar');if(!low||!a.offsetWidth)return;
+ const tb=$('tabs'),low=npLow(v);if(!low||!a.offsetWidth)return;
  /* 5.2: the room the page keeps under the player (the tab bar's and the page's padding), measured: guessing 12px left the page 26px too long on the Fold, so the player scrolled with the right side */
  const G=(parseFloat(getComputedStyle(v).paddingBottom)||0)+(parseFloat(getComputedStyle($('app')).paddingBottom)||0);
  /* one column: the three tabs stay in sight too, unless that would squeeze the cover under 200px (a short screen, or the lyrics line showing) */

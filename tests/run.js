@@ -137,6 +137,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(w > 0 && w < 60, 'the weekly card keeps its name at the bottom: ' + w);
     await ctx.close();
   };
+  tests['5.9: the station settings line under the icon row is fully on screen, phone and Fold'] = async () => {
+    /* 5.9 report (David, phone and Fold): the line was cut off at the bottom of the phone and missing under the tab bar on the Fold */
+    for (const vp of (process.env.VPS ? JSON.parse(process.env.VPS) : [{ width: 390, height: 844 }, { width: 360, height: 740 }, { width: 412, height: 915 }, { width: 884, height: 904 }, { width: 705, height: 784 }, { width: 1000, height: 700 }, { width: 768, height: 640 }])) {
+      const { ctx, page } = await open({ viewport: vp, mock: { audioSeconds: 60 } });
+      await startSong(page, 'dreams', 'Dreams'); await sleep(600);
+      const r = await S(page, () => { const e = document.getElementById('stSum'), b = e.getBoundingClientRect(), n = document.querySelector('nav'), nb = n && n.offsetHeight ? n.getBoundingClientRect().top : innerHeight; return { tight: document.getElementById('v-playing').classList.contains('tight'), shown: !e.hidden && b.height > 0, top: Math.round(b.top), bottom: Math.round(b.bottom), limit: Math.round(Math.min(innerHeight, nb)), text: e.textContent }; });
+      /* and the short-screen mode does not stick once there is room again */
+      if (vp.width === 884) { await S(page, () => { document.getElementById('v-playing').classList.add('tight'); fitArt(); }); await sleep(200);
+        ok(await S(page, () => !document.getElementById('v-playing').classList.contains('tight') && !document.getElementById('stSum').hidden && getComputedStyle(document.getElementById('why')).display !== 'none'), 'with room on the Fold, the why line and the settings line come back'); }
+      ok(r.tight ? !r.shown : r.shown && r.top >= 0 && r.bottom <= r.limit - (vp.width < 680 ? 16 : 0) + 1, vp.width + 'x' + vp.height + ': the settings line shows in full above the tab bar (a short screen hides it, with the why line): ' + JSON.stringify(r));
+      await ctx.close();
+    }
+  };
   tests['5.1: on the Fold the right side scrolls by itself; the player stays put'] = async () => {
     for (const vp of [{ width: 884, height: 904 }, { width: 705, height: 784 }, { width: 1000, height: 700 }, { width: 768, height: 640 }]) {
       const { ctx, page } = await open({ viewport: vp, mock: { audioSeconds: 60 } });

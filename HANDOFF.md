@@ -1,6 +1,11 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 5:30 PM Pacific)
+- **On claude/next, not built (next label 6.0), 908/0 both looks.** David's 5.9 photos: the settings line was cut off at the bottom of the
+  phone and missing on the Fold. Fix: `npLow(v)` (the settings line when shown, else the icon row) is what `fitArt0`
+  fits to; `fitArt` clears the sticky `tight` class first each time (`fitIn` guards the recursion via `fitArt1`), so
+  the why line + settings line come back once there is room. Test '5.9: the station settings line…' (7 sizes, 16px
+  clear on phones; both checks fail on build 161).
 - **Live: 5.9, build 161 (https://github.com/cypressreader/cyphonic/releases/download/v161/cyphonic.apk), 5:31 PM Pacific, 900/0 both looks, unseen on a phone.** `main` = `claude/next`. David's 5.8 photos (Fold, light look):
   - Covers sharper: `artAt(u,n)` asks Apple for 200/300/600 px (Data Saver keeps 100) on the Liked card, My Cyren,
     Recently played, Library covers (covOf0), Made for you. Liked card: name pinned to the bottom (`.meta{flex:none}`;
