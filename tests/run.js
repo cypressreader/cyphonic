@@ -267,6 +267,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.goto(page.url().split('#')[0] + '#stations'); await sleep(300);
     const n0 = await S(page, () => window.__native.calls.filter(c => c[0] === 'icy').length); await sleep(1500);
     eq(await S(page, () => window.__native.calls.filter(c => c[0] === 'icy').length), n0, 'away from Home and Explore it stops asking');
+    /* 5.9 (David): the More stations list under a playing station says what the others are playing */
+    await S(page, () => playMix('live', 'Live indie radio', [['n0', 'First FM'], ['k1', 'KEXP'], ['s2', 'Some Talk']].map(([id, n]) => mkTrack(n, 'USA', { k: 'live|' + id, file: 'https://audio.test/' + id + '.mp3', live: 1, tags: 'indie', it: { prev: 'https://audio.test/' + id + '.mp3', art: '', ms: 0 } })), '', 'Live radio'));
+    await page.waitForSelector('#v-playing.on');
+    await page.waitForFunction(() => /Now: Hatchie – Lose It Again/.test(document.getElementById('upnext').textContent), null, { timeout: 8000 }).catch(() => {});
+    const ups = await S(page, () => [...document.querySelectorAll('#upnext .row small')].map(x => x.textContent));
+    ok(ups.some(x => x === 'Now: Hatchie – Lose It Again'), 'More stations names the song on air for each station: ' + JSON.stringify(ups));
+    ok(ups.some(x => !/^Now:/.test(x)), 'a station with no song note keeps its country line: ' + JSON.stringify(ups));
     await ctx.close();
   };
   tests['Up next: twelve songs, and a thumbs up or down without playing'] = async () => {
@@ -962,6 +969,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#toastBtn');
     eq((await queue(page))[0].k, q0[0].k, 'Undo puts it back first in line');
     await noOverflow(page, 'Up next with crosses'); await shot(page, 'upnext-edit');
+    /* 5.9 (David): the icon row's station settings button, and the settings in a few words under it */
+    ok(/^(Deep cuts • )?(Familiar|Mostly familiar|Some new|Adventurous|Surprise me) • (Mellow|Calmer|Medium|Livelier|Upbeat) • /.test(await text(page, '#stSum')), 'the station’s settings show under the icon row: ' + await text(page, '#stSum'));
+    await page.click('#npSet'); await page.waitForSelector('#sheet.show');
+    ok(await S(page, () => sheetKind === 'station'), 'the station settings button opens the station’s settings');
+    await S(page, () => closeSheet()); await sleep(300);
+    /* 5.9 (David): block a song's artist from its menu in Up next, on this station or everywhere */
+    {const ak = s => s.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]/g, '');
+     const qa = await queue(page), now = await S(page, () => window.__cy.curSt().now.a), a1 = qa.find(x => ak(x.a) !== ak(now) && ak(x.a) !== ak(qa[0].a));
+     await page.locator(`#upnext [data-uqm="${a1.k}"]`).click(); await page.locator('#sheetBody [data-o=upban]').click(); await sleep(500);
+     ok((await queue(page)).every(x => ak(x.a) !== ak(a1.a)), 'Don’t play on this station takes every song by that artist out of Up next');
+     ok(await S(page, n => Object.values(window.__cy.curSt().ban || {}).includes(n), a1.a), 'and the station remembers it');
+     eq(await S(page, () => window.__cy.curSt().now.a), now, 'the song playing keeps playing');
+     await page.click('#toastBtn'); await sleep(300);
+     const a2 = (await queue(page)).find(x => ak(x.a) !== ak(now));
+     await page.locator(`#upnext [data-uqm="${a2.k}"]`).click(); await page.locator('#sheetBody [data-o=upbanall]').click(); await sleep(500);
+     ok(await S(page, n => Object.values(window.__cy.DB.banned).some(b => b.n === n), a2.a), 'Never play blocks the artist on every station');
+     ok((await queue(page)).every(x => ak(x.a) !== ak(a2.a)), 'and takes them out of Up next');
+     await page.click('#toastBtn'); await sleep(300);}
     /* swipe the album art */
     const swipe = (dx) => S(page, dx => { const el = document.getElementById('art'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       const T = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
@@ -1495,14 +1520,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page } = await open({ native: nativeInit, mock: { audioSeconds: 30 } });
     /* Play on: Android's own speaker list */
     await startSong(page, 'dreams', 'Dreams');
-    const ob = await S(page, () => { const b = document.getElementById('npOut'), r = b.getBoundingClientRect(), p = document.querySelector('.npbar').getBoundingClientRect(); return { shown: !b.hidden && r.width >= 44 && r.height >= 44, inRow: r.top >= p.top - 1 && r.bottom <= p.bottom + 1, name: b.getAttribute('aria-label') }; });
-    ok(ob.shown && ob.inRow, 'in the app, a Play on button sits in the player’s icon row, big enough to tap: ' + JSON.stringify(ob));
+    /* 5.9 (David): the speaker button lives in the top bar; the icon row has station settings in its place */
+    ok(!(await page.locator('#npOut').count()) && await page.locator('#npSet').isVisible(), 'the icon row has station settings where the speaker button was');
+    const playOn = async () => { await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=playon]'); await page.click('#sheet [data-o=playon]'); };
     await noOverflow(page, 'player with Play on'); await shot(page, 'v41-player-out');
     if (process.env.DBG) { for (let i = 0; i < 4; i++) { console.log(JSON.stringify(await S(page, () => { const r = document.getElementById('outBtn').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(); return [r.x, r.y, r.width, s.x, s.width, document.getElementById('app').className, document.getElementById('outBtn').hidden]; }))); await sleep(120); } }
-    eq(ob.name, 'Play on a speaker or headphones', 'it is named for screen readers');
-    await page.click('#npOut'); await sleep(100);
+    await playOn(); await sleep(100);
     ok(await S(page, () => window.__native.calls.some(c => c[0] === 'outputs')), 'tapping it opens Android’s speaker list');
-    await S(page, () => { window.__native.outHow = 'bluetooth'; }); await page.click('#npOut');
+    await S(page, () => { window.__native.outHow = 'bluetooth'; }); await playOn();
     await page.waitForFunction(() => /Bluetooth settings/.test(document.getElementById('toastMsg').textContent), null, { timeout: 3000 });
     ok(true, 'on an older phone that only has Bluetooth settings, it says what to do there');
     await page.goto(page.url().split('#')[0] + '#start');

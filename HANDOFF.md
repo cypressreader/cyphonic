@@ -1,6 +1,24 @@
 # Handoff
 
-## Active state (16 Dec 2026, 1:30 AM Pacific)
+## Active state (16 Dec 2026, 5:30 PM Pacific)
+- **On claude/next, not built (next label 5.9), 896/0 both looks.** David's 5.8 photos (Fold, light look):
+  - Covers sharper: `artAt(u,n)` asks Apple for 200/300/600 px (Data Saver keeps 100) on the Liked card, My Cyren,
+    Recently played, Library covers (covOf0), Made for you. Liked card: name pinned to the bottom (`.meta{flex:none}`;
+    it sat on the heart).
+  - My Cyren gray strip: `.mybg` is flex now (covers share the width), a failed cover removes itself.
+  - Player readability: `artTint` measures the cover's lightness; `:root.artdk` (light look) / `.artlt` (dark look)
+    strengthen the veil. No picture: `.backdrop .blur` takes `--cv` (the tile color) instead of #111.
+  - More stations names each station's song on air: `airKick` also reads the first 10 of the live station's list while the
+    player shows it; rows use `liveSub`. Test in 'saved radio stations…'.
+  - Fold Home: Recently played 2 rows of 3, Made for you = weekly card on top + mixes 2 by 2, each side scrolls by itself
+    (`fitHome` sets column heights down to the small player / tab bar; `.own`).
+  - Up next song menu: "Don't play <artist> on this station" / "Never play <artist>" (`banArtist(a0,every)`). Test in
+    'Up next editing…'.
+  - Asked David: what to do with the genre card row on Home (suggestions in chat).
+  - Player icon row: the speaker button (`#npOut`) is gone; `#npSet` (station settings, opens `stationSheet`) in its
+    place; the speaker is "Play on a speaker or headphones" in the ⋯ menu (`playon`, app only; the top bar's `#outBtn` is
+    hidden on the player). Under the row `#stSum` = "Mostly familiar • Medium • Any year" (`stSumFill`; not for
+    playlists or live radio).
 - **Asked, waiting on David:** he got a ChatGPT "editorial, premium" redesign brief (forest/charcoal/sage/ivory,
   serif headings, covers carry the color, fewer colored tiles, an Explore screen). My review + mock-ups of Home, Explore,
   Now playing, Library and the open Fold: https://claude.ai/artifact/NXdZPVJhUqKuQcsaGQGd4C. My take: good direction,
