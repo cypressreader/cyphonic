@@ -1,7 +1,7 @@
 # Handoff
 
 ## Active state (16 Dec 2026, 5:30 PM Pacific)
-- **On claude/next, not built (6.1, building), 910/0 both looks.** Tune it on a kind-of-music station (Shoegaze radio offered Foo
+- **Live: 6.1, build 163 (https://github.com/cypressreader/cyphonic/releases/download/v163/cyphonic.apk), 6:33 PM Pacific, 910/0 both looks.** `main` = `claude/next`. Tune it on a kind-of-music station (Shoegaze radio offered Foo
   Fighters / NIN / Billy Joel): `tagStation` keeps up to 30 artists behind the kind as `st.tagA` (cache key `tag2`);
   `tunePicks` on `sk tag:` offers only seed/tagA artists (own songs first, max 2 by seed artists), then `sim` rank<8;
   never 'fans' songs by other artists. Old genre stations have no tagA (seeds + sim only). Check in 'a kind of music…'
@@ -141,7 +141,7 @@
   "Cyren tablet player: 10 background styles" exists; delete only if he says so.
 
 ## Next 3 tasks
-1. David's feedback on 6.0: the settings line on the phone and the Fold. Then on 5.9: sharp covers, readable player over dark covers, More stations naming songs, Fold Home (two
+1. David's feedback on 6.1 (Tune it on a genre station) and 6.0: the settings line on the phone and the Fold. Then on 5.9: sharp covers, readable player over dark covers, More stations naming songs, Fold Home (two
    rows, stacked mixes, sides scrolling apart), genre row order, Station settings button + summary line, blocking an
    artist from Up next. Still from 5.8: player pinned on the Fold, the wider-cover look.
 2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
