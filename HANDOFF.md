@@ -1,9 +1,11 @@
 # Handoff
 
-## Active state (17 Dec 2026, 3:18 AM Pacific)
-- All 27 of the expert panel's ideas (page https://claude.ai/artifact/7LJEZFKM7q3pcRLMS6PdUu) are on `claude/next`,
-  NOT built. Waiting for David's "Build" (then bump APP_LABEL to 6.3 in both places and put the 6.3 notes below at
-  the TOP of whats-new.txt).
+## Active state (17 Dec 2026, 11:35 AM Pacific)
+- 6.3 is LIVE as build 166 (https://github.com/cypressreader/cyphonic/releases/download/v166/cyphonic.apk): all 27 of
+  the expert panel's ideas (page https://claude.ai/artifact/7LJEZFKM7q3pcRLMS6PdUu). Waiting for David's feedback from
+  listening. The first build try (11:00 AM) failed two tests on the build server: the era test blocked whoever played
+  after Next, which the new clock made more often the station's own artist (test now skips to another artist), and
+  the Range dial check depended on chance (now fixed numbers). Also made picking faster (cached per song).
 - Where they live in `www/index.html`: the block "6.3: the expert panel" before `scoreC` (featsOf, baseT, bpmD, langOf,
   offKind, srcLearn, loadPop/popLevel, loadMood/moodOf, CLOCK, DIVL, TIGHTY, newAgain, the classical helpers isClass/
   mvtOf/compOf/artLine/albumOf/workKeep), `panelCtx` before `pickOne`, `dayLean` after `arcTarget`; side trips:
