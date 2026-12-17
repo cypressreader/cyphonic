@@ -1,3 +1,17 @@
+6.3
+- Stations follow a radio programmer's rules: the same artist at most once every 4 songs, and no song (or a cover or live version of it) twice within 20.
+- Known songs and new ones take turns, by your Adventurous dial: on Familiar, three songs you know for every new one; on Adventurous, the other way round.
+- A song you heard on any station rests for 6 hours.
+- Every station is a little calmer late at night and a little brighter on weekday mornings, unless you set its energy yourself.
+- Smoother handoffs between songs: a song at half or double the tempo counts as the same pace, energy changes in steps, the mood (happy or sad) changes gradually, a change of style goes through a song that fits both, and two very long songs don't play back to back.
+- Each station learns which of its picks you like (the artist's own songs, artists like them, or what their fans play) and leans toward those. A skip also steers away from that song's close twins for the rest of your listen.
+- Up next is chosen as a set, with variety in decades and styles that grows with the Range dial.
+- Stations lean toward how mainstream (or not) your own listening is.
+- "You liked their…" under a song by an artist you've liked. A small dot marks an artist you haven't heard before; like their song and another of theirs comes up within a few songs.
+- Genre rules: country, soul, jazz and older music stay closer to their era; dance stations match tempo and key more closely; featured artists count as related on hip-hop and R&B stations; K-pop, Latin and other stations keep to their language; metal and punk stations stay metal and punk.
+- Classical: a symphony's movements play together, in order, and the composer is shown with the performers.
+- This song: see who played on the record and which label it came out on, and tap either for a station of their records. Other versions now starts with the original. "Their influences" and "Play their roots" walk back to who an artist grew up on, and "Their scene" plays artists from the same city and years.
+
 6.2
 - Every station stays close to what you started it from: its artists, artists like them, and its kind of music. Songs that are merely popular with its listeners come up far less.
 - New stations start at "Mostly close". To let one roam, turn up Range in Station settings (Nearby, Roam or Wander). Stations you already set keep your choice.
