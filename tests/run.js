@@ -439,7 +439,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* three quick skips */
     const q0 = (await queue(page)).map(q => q.k).join();
     for (let i = 0; i < 3; i++) { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t, 8000); }
-    eq(await toastText(page), 'Back to basics.', 'three quick skips in a row pull the station back');
+    ok(/^Lots of skips, so Up next goes back to .+ and songs you liked\.$/.test(await toastText(page)), 'three quick skips in a row pull the station back, and say so plainly: ' + await toastText(page));
     const top = (await queue(page)).slice(0, 2);
     ok(top.every(q => q.a === 'Fleetwood Mac'), 'Up next leads with the artist the station began with: ' + top.map(q => q.a).join(', '));
     const q1 = (await queue(page)).map(q => q.k).join(); await page.click('#toastBtn');
@@ -863,6 +863,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       /* R2: on Familiar, a slot for a known artist holds back a new one; the slot for something new doesn't */
       const nu = addCand(s, mkTrack('Unknown Song', 'Never Heard Band', { src: 'fans', rank: 2 })); const adv0 = s.adv; s.adv = 10;
       o.clock = [scoreC(s, nu, cx({ slot: 0 })), scoreC(s, nu, cx({ slot: 3 }))]; s.adv = adv0;
+      /* David's photo: an artist you've been skipping (heard often, so 'known') is not what the clock reaches for */
+      s.adv = 35; const sk = addCand(s, mkTrack('Skipped Before', 'Skipped Artist', { src: 'fans', rank: 2 })); DB.artists[artistKey('Skipped Artist')] = { n: 'Skipped Artist', p: 6, w: -.2 };
+      o.cool = [scoreC(s, sk, cx({ slot: 0 })), scoreC(s, nu, cx({ slot: 0 })), scoreC(s, sk, cx({ slot: 1 })), scoreC(s, nu, cx({ slot: 1 }))]; s.adv = adv0;
       /* D1, D2, M1: half-time matches, a leap in energy is held back, so is a jump in mood */
       const r1 = 'mb-flow-a', r2 = 'mb-flow-b'; CACHE.set('snd', r1, [86, 5]); CACHE.set('snd', r2, [140, 5]);
       const fa = addCand(s, mkTrack('Flow A', 'Flow Band A', { src: 'fans', rank: 2, r: r1 })), fb = addCand(s, mkTrack('Flow B', 'Flow Band B', { src: 'fans', rank: 2, r: r2 }));
@@ -900,6 +903,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(r.relaxed, 'when little else fits, the spacing gives way');
     ok(r.rest === -1 && r.restRelax, 'a song heard 4 hours ago rests (6 hours), unless little else fits');
     ok(r.clock[0] < r.clock[1] * .5, 'the clock: on Familiar a new artist is held back in a known-artist slot: ' + JSON.stringify(r.clock));
+    ok(r.cool[0] < r.cool[1] && r.cool[2] < r.cool[3] * .5, 'an artist you keep skipping is held back in every slot, below an artist you have never heard: ' + JSON.stringify(r.cool));
     ok(r.half[0] > (r.half[1] === 'country' ? 1.1 : 1.3), 'a song at half the tempo of the last one flows like the same pace: ' + JSON.stringify(r.half));
     ok(r.leap, 'a leap in energy is held back');
     ok(r.mood, 'a jump from happy to sad is held back');

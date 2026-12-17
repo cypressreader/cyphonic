@@ -1284,7 +1284,8 @@ function scoreC(st,c,ctx){
  /* the slider blends between the familiar and the discovery ways of weighing a song */
  let w=deep?wOf('deep'):wOf('familiar')*(1-adv)+wOf('discovery')*adv;
  if(!deep)w*=known?1-.7*adv:1+.35*adv;
- if(!c.tag&&!deep&&!isAuto(st)&&ctx.slot!=null){const want=CLOCK[adv<.3?0:adv<.6?1:2][ctx.slot],fam2=known||c.src==='own'||c.src==='seed'||!!DB.liked[k];if(want&&!fam2)w*=.35;else if(!want&&fam2)w*=.6}
+ /* 6.3 fix (David's photo: a row of "Playing less" songs): an artist you've been skipping is never a "known" pick for the clock: it is held back in both kinds of slot */
+ if(!c.tag&&!deep&&!isAuto(st)&&ctx.slot!=null){const want=CLOCK[adv<.3?0:adv<.6?1:2][ctx.slot],cool=!DB.liked[k]&&((ar&&ar.w<0)||((st.aw||{})[ak]<0)),fam2=!cool&&(known||c.src==='own'||c.src==='seed'||!!DB.liked[k]);if(cool||(want&&!fam2))w*=.35;else if(!want&&fam2)w*=.6}
  if(!c.tag&&st.sl){const x=st.sl[c.src==='seed'?'own':c.src];if(x)w*=clamp((x[0]+1)/(x[0]+x[1]+2)*2,.5,1.6)}
  {const E=ctx.echo;if(E&&!c.tag){if(c.src==='fans'&&E.by[c.by])w*=Math.pow(.8,E.by[c.by]);const f=c.it&&c.it.g&&fam(c.it.g);if(f&&E.g[f])w*=Math.pow(.7,E.g[f])}}
  /* a new station's first songs are its safest: the closest fan picks and the seed artist's best-known songs */
@@ -2107,7 +2108,8 @@ function basics(st){
  const pick=[],per={};for(const c of L){const ak=artistKey(c.a);if((per[ak]=(per[ak]||0)+1)>3)continue;pick.push(c);if(pick.length>=5)break}
  if(pick.length<2)return;const ks=new Set(pick.map(c=>c.k));
  st.queue=pick.concat(st.queue.filter(q=>!ks.has(q.k)));renderUpNext();save();
- toast('Back to basics.',()=>{st.queue=old;renderUpNext();save()});
+ /* 6.3 (David: "What does this even mean?"): say what happened, in plain words */
+ toast(`Lots of skips, so Up next goes back to ${st.seeds[0].a} and songs you liked.`,()=>{st.queue=old;renderUpNext();save()});
 }
 function skipWeight(pos,d){if(pos<=0)return 1;/* skipped before it began: a plain no */if(pos<5)return 1.5;if(pos<20)return 1;if(d&&d<=31)return 0;/* a 30-second preview, heard past 20 s */const f=d?pos/d:.5;if(f>=.8)return 0;if(pos<60)return .5;return f<.5?.25:.1}
 $('next').onclick=()=>{
