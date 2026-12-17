@@ -12,7 +12,7 @@
   mock-ups of today / first version / combined (my pick: charcoal + mint, serif only on My Cyren and the song title,
   one big card + small ones, its Home order, light mode): https://claude.ai/artifact/NL6DD2d4aLzXBZfavY9YuE.
   David picked the combined version + 8 moods: built as 5.5.
-- **5.8 (build 160 expected), 888/0 both looks.** On top of the Fold-rules fix below: Library "Play My Cyren" in the
+- **Live: 5.8, build 160 (https://github.com/cypressreader/cyphonic/releases/download/v160/cyphonic.apk), 888/0 both looks, unseen on a phone.** On top of the Fold-rules fix below: Library "Play My Cyren" in the
   header (`.lplay`, was the floating `.fab`); `symCov()` gives moods / gems / mixes / forgot their own symbol covers
   (covOf and the Library station rows); country tiles short (flag beside name); Rabbit hole card shows the seed's cover;
   `spreadArt` keeps a chart's lead artist 3 songs apart; `AIR`/`airKick` read saved radio stations' notes once a minute
