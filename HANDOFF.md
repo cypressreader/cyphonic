@@ -1,6 +1,9 @@
 # Handoff
 
-## Active state (16 Dec 2026, 5:30 PM Pacific)
+## Active state (17 Dec 2026, 12:58 AM Pacific)
+- Expert panel on recommendations and discovery: page https://claude.ai/artifact/7LJEZFKM7q3pcRLMS6PdUu (27 ideas, codes R1-R5, D1-D4, S1-S5, C1-C4, G1-G6, M1-M3; panel picks R1 R2 R3 R5 D1 S1 S3 C2 G2 G3). Waiting for David's Build/Skip picks; build nothing from it until he answers.
+
+## Earlier state (16 Dec 2026, 5:30 PM Pacific)
 - **Live: 6.2, build 164 (https://github.com/cypressreader/cyphonic/releases/download/v164/cyphonic.apk), 7:21 PM Pacific, 916/0 both looks.** `main` = `claude/next`. David: "every station should try to stay on genre or related to its
   seed ... tied to whatever the seed is and only wander off if the user wants it to". `relOf(st)` (cached on cands size +
   sim length): seed artists, tagA, first 30 similar artists (`rt.sim`), own/seed/sim candidates' artists, fp.core, any
