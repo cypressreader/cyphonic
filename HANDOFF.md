@@ -206,7 +206,7 @@
   "Cyren tablet player: 10 background styles" exists; delete only if he says so.
 
 ## Next 3 tasks
-1. Read the first full nightly listen (3:23 AM PT, 19 Dec): Actions "Nightly listen" log prints `Gemini (<model>): feel, version` per song. Check how many songs got feel, which models answered (3.6/3.8-flash often 503 -> 3-flash-preview / 3.1-flash-lite), any 429 stop, and that the tags make sense. Darkerside's bad flash-lite tags were cleared from KV sn:6 (18 Dec 3:50 AM) so it is re-heard. KV readable via api.cloudflare.com (proxy-injected).
+1. Read the first full nightly listen (scheduled 3:23 AM PT, 19 Dec; GitHub often starts it hours late: 18 Dec it ran 8:50 AM and found 0 songs, as nothing new was waiting): Actions "Nightly listen" log prints `Gemini (<model>): feel, version` per song. Check how many songs got feel, which models answered (3.6/3.8-flash often 503 -> 3-flash-preview / 3.1-flash-lite), any 429 stop, and that the tags make sense. Darkerside's bad flash-lite tags were cleared from KV sn:6 (18 Dec ~10 AM PT) so it is re-heard. KV readable via api.cloudflare.com (proxy-injected).
 2. David's feedback on 7.7 on his phone: feel stations, the reason line under Now playing, lyrics sync, wrong-version holds. Older unseen items: 6.0-6.2 station/settings, 4.7 weekly backup + restore.
 3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).
 
