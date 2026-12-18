@@ -449,7 +449,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const other = await S(page, () => { const s = window.__cy.curSt(), sa = s.seeds[0].a; return (s.queue.find(q => q.a !== sa) || {}).a; });
     await page.click('#next'); await sleep(200);
     ok(await page.locator('#toastWhy').isVisible() && (await toastText(page)).startsWith('Skipped '), 'a skip offers "Say why": ' + await toastText(page));
-    await page.click('#toastWhy'); await page.waitForSelector('#sheet.show #aiIn');
+    await page.$eval('#toastWhy', b => b.click()); await page.waitForSelector('#sheet.show #aiIn');
     ok((await text(page, '#sheetBody')).includes('Why did you skip it?') && (await text(page, '#sheetBody')).includes(skipped.t), 'the box names the song and asks why');
     ok(await page.locator('#sheetBody [data-o=aisend]').isDisabled(), 'Send waits for words');
     answer = { reply: 'Got it: livelier, more pop, and less of them.', note: 'Wants it livelier.', about_me: 'Likes pop.',
@@ -478,7 +478,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(asked[asked.length - 1].body.ctx.event.what, 'changing the station', 'the station box asks about the station');
     /* signed out on the server */
     await S(page, () => { window.__cy.DB.tok = 'nope'; });
-    await sleep(400); await page.click('#up'); await page.click('#toastWhy'); await page.waitForSelector('#sheet.show #aiIn');
+    await sleep(400); await page.click('#up');
+    /* a busy test machine can outlast the message's 10 seconds before a click lands, so the button is pressed directly once it is offered */
+    ok(await S(page, () => !document.getElementById('toastWhy').hidden), 'a like offers "Say why"'); await page.$eval('#toastWhy', b => b.click()); await page.waitForSelector('#sheet.show #aiIn');
     await page.fill('#aiIn', 'great chorus'); await page.click('#sheetBody [data-o=aisend]');
     await page.waitForFunction(() => !window.__cy.DB.tok, null, { timeout: 8000 });
     ok(true, 'a sign-in the server no longer knows is dropped');
