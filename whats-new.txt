@@ -1,3 +1,6 @@
+7.3
+- Likes stay on their station: a like made in the second Cyren was saving to your account could later disappear from that station’s taste. Fixed.
+
 7.2
 - Every skip offers "Say why" now, not only quick ones: tap it to tell Cyren what you didn’t like, or ignore it.
 

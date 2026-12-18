@@ -423,7 +423,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map();
     const CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); },
       list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) };
+    let slow = 0;
     const relay = async ctx => ctx.route(/\/apitest\/(acct|sync)$/, async r => { const q = r.request(), p = q.url().match(/(acct|sync)$/)[1];
+      if (slow && p === 'sync' && q.method() === 'POST') await sleep(slow);
       const res = await W.fetch(new Request('https://cypressreader.com/Cyren/api/' + p, { method: q.method(), headers: q.headers(), body: q.method() === 'POST' ? q.postData() : undefined }), { CY });
       r.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() }); });
     const dev = async () => { const o = await open({ test: { fast: true, api: '/apitest/', acct: true } }); await relay(o.ctx); await o.page.reload(); return o; };
@@ -465,6 +467,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await S(B.page, () => { acctLock(); }); await signIn(B.page, 'Sam', 'sam-pw'); await sync(B.page);
       ok(!(await names(B.page)) && !await S(B.page, () => Object.keys(window.__cy.DB.banned).length), 'a phone handed to Sam shows none of David’s stations');
       await sync(A.page); ok(/Dreams/.test(await names(A.page)), 'and David’s account still has them');
+      /* 7.3: a like made while a save is on its way is not lost later, once the phone has moved to another station */
+      await S(A.page, () => { window.__cy.DB.xfade = 3; save(); });
+      slow = 1500; const inflight = S(A.page, () => syncNow()); await sleep(500);
+      const lk = await S(A.page, () => { const st = window.__cy.curSt(), a = st.now.a, ak = artistKey(a); stTaste(st, ak, 1); save(); return { id: st.id, ak }; });
+      await inflight; slow = 0;
+      await S(A.page, () => { window.__cy.DB.cur = null; }); await sync(A.page); await sync(A.page);
+      ok(await S(A.page, x => { const st = window.__cy.DB.stations.find(s => s.id === x.id); return st && st.aw && st.aw[x.ak] > 0; }, lk), '7.3: a like made while saving stays on its station');
       const bk = await S(A.page, () => JSON.parse(backupData()).db);
       ok(!('sb' in bk) && !('tok' in bk), 'a backup file holds no sign-in or sync notes');
     } finally { for (const d of [A, B, C]) if (d) await d.ctx.close(); }
@@ -3051,6 +3060,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('#results li').count() > 0, 'the results stay open the whole time');
     const btns = await S(page, () => [...document.querySelectorAll('#results button')].every(b => b.getAttribute('aria-label') || b.textContent.trim()) && !document.querySelector('#results button button'));
     ok(btns, 'every button has a name, and none sits inside another');
+    await ctx.close();
+  };
+  tests['7.3: a like on a station shows under Your taste > This station'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4); await sleep(400);
+    await page.click('#up'); await sleep(300);
+    const info = await S(page, () => { const st = window.__cy.curSt(); return { sk: st.sk, auto: isAuto(st), aw: JSON.stringify(st.aw), a: st.now.a }; });
+    await S(page, () => { tScope = 'st'; tOpen(''); openSheet('Your taste', tasteSheet(), null, 'taste'); });
+    const txt = await text(page, '#sheetBody');
+    ok(txt.includes(info.a), 'This station lists the liked artist: ' + JSON.stringify(info) + ' :: ' + txt.slice(0, 200).replace(/\n/g, ' | '));
     await ctx.close();
   };
   tests['full songs from YouTube'] = async () => {
