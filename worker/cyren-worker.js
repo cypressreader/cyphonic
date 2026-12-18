@@ -17,6 +17,9 @@
  *      sign in"): the page is sent only with a valid sign-in cookie (cyt); otherwise a small sign-in page (GATE) is sent,
  *      which signs in, saves the sign-in where the app keeps its data (cyphonic.v1) and sets the cookie. Pictures, fonts
  *      and the manifest stay open (the home-screen icon needs them); they hold nothing of the app.
+ *   7. (6.8) keeps each person's stations, likes and settings with their account (/Cyren/api/sync, key 's:<name>'), so
+ *      a new phone or the website starts with them. GET answers {at, db}; POST {base, db} stores it only if nobody saved
+ *      since `base` (else 409 with the newer copy, which the app merges and sends again).
  *   6. (6.7) relays Apple's song search for the web version (/Cyren/api/it/...): asked from an iPhone, Apple's search
  *      sends a redirect to the Music app (musics://) or a refusal instead of results, so nothing played on David's
  *      friend's iPhone. Asked from here it answers normally; answers are kept at Cloudflare's edge for a day.
@@ -173,6 +176,7 @@ async function acct(req, env) {
     if (ukey(nn) !== key && await env.CY.get(ukey(nn))) return json({ error: 'exists' }, 409);
     u.n = nn; if (!self) { u.g = (u.g || 0) + 1; u.dev = {}; }
     await env.CY.delete(key); await save(env, u);
+    if (ukey(nn) !== key) { const sv = await env.CY.get('s:' + key.slice(2)); if (sv) { await env.CY.put('s:' + ukey(nn).slice(2), sv); await env.CY.delete('s:' + key.slice(2)); } }
     if (self) await env.CY.put('owner', nn.toLowerCase());
     const res = await listAll(), o = await res.json();
     if (self) o.t = await mint(env, u, me.cur);
@@ -181,7 +185,7 @@ async function acct(req, env) {
   else if (op === 'off' && !self) u.off = !!b.off;
   else if (op === 'lim') u.lim = Math.max(1, Math.min(10, Math.round(+b.lim) || LIM));
   else if (op === 'rmdev') { delete u.dev[String(b.dev || '')]; u.tries = []; }
-  else if (op === 'del' && !self) { await env.CY.delete(key); return listAll(); }
+  else if (op === 'del' && !self) { await env.CY.delete(key); await env.CY.delete('s:' + key.slice(2)); return listAll(); }
   else return json({ error: 'bad' }, 400);
   await save(env, u);
   if (self && op === 'outall') { const o = await (await listAll()).json(); o.t = await mint(env, u, me.cur); return json(o); }
@@ -205,6 +209,23 @@ const BUILD = { type: 'object', additionalProperties: false, required: ['done', 
     note: { type: 'string', description: 'Under 300 characters: what this listener wants from the station, to remember later.' } } } } };
 const BSYS = `You build stations for a personal music radio app called Cyren. The listener describes the station they want. If the description is clear enough to pick artists and settings, build it now (done true). Only if something important is unclear (for example "workout music" with no hint of style), ask ONE short question with 2 to 4 tap-to-answer choices (done false). Never ask more than two questions in total: once there are two answers, always build. Fill unused fields with empty strings, empty lists, or 0. You speak as Cyren, the app; never call yourself Claude.`;
 
+/* 6.8: a person's saved stations, kept with their account */
+const SYNCMAX = 3e6;
+async function sync(req, env) {
+  const me = await who(req, env);
+  if (!me) return json({ error: 'signin' }, 401);
+  const k = 's:' + ukey(me.n).slice(2), cur = await env.CY.get(k), at = cur ? +cur.slice(0, cur.indexOf('|')) : 0;
+  const now = () => cur ? new Response('{"at":' + at + ',"db":' + cur.slice(cur.indexOf('|') + 1) + '}', { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ at: 0, db: null });
+  if (req.method === 'GET') return now();
+  const t = await req.text();
+  if (t.length > SYNCMAX) return json({ error: 'big' }, 413);
+  let b; try { b = JSON.parse(t); } catch (e) { return json({ error: 'bad' }, 400); }
+  if (!b || !b.db || b.db.v !== 1 || !Array.isArray(b.db.stations)) return json({ error: 'bad' }, 400);
+  if ((+b.base || 0) !== at) { const r = now(); return new Response(r.body, { status: 409, headers: r.headers }); }
+  const nat = Math.max(Date.now(), at + 1);
+  await env.CY.put(k, nat + '|' + JSON.stringify(b.db));
+  return json({ at: nat });
+}
 function json(o, status) { return new Response(JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }); }
 
 async function ask(req, env) {
@@ -268,13 +289,11 @@ f.onsubmit=async ev=>{ev.preventDefault();if(!u.value.trim()||!p.value){e.textCo
  const x=r.d.error;e.textContent=x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'};
 </script></body></html>`;
 
+/* 6.7's relay did not work: Apple turns away requests from Cloudflare's servers (search 429, lookup 403). The browser asks
+   Apple itself, as before 6.7; this only sends a 6.7 page there. */
 async function apple(req, env, path, search) {
   if (!/^(search|lookup|[a-z]{2}\/rss\/topsongs\/[\w=\/]+)$/.test(path)) return new Response('Not found', { status: 404 });
-  if (!await who(req, env)) return json({ error: 'signin' }, 401);
-  let r;
-  try { r = await fetch('https://itunes.apple.com/' + path + search, { headers: { 'user-agent': 'Cyren/1.0', accept: 'application/json' }, cf: { cacheTtl: 86400, cacheEverything: true }, signal: AbortSignal.timeout(10000) }); }
-  catch (e) { return json({ error: 'busy' }, 502); }
-  return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': r.ok ? 'private, max-age=3600' : 'no-store', 'x-content-type-options': 'nosniff' } });
+  return new Response(null, { status: 307, headers: { location: 'https://itunes.apple.com/' + path + search, 'cache-control': 'no-store' } });
 }
 
 async function file(req, rest, env) {
@@ -298,6 +317,7 @@ export default {
     if (!m[1] || !u.pathname.startsWith('/Cyren/')) return Response.redirect(u.origin + '/Cyren/' + (m[2] || ''), 301);
     if (/^api\/it\//.test(m[2])) return req.method === 'GET' ? apple(req, env || {}, m[2].slice(7), u.search) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/acct') return req.method === 'POST' ? acct(req, env || {}) : new Response('Not found', { status: 404 });
+    if (m[2] === 'api/sync') return req.method === 'GET' || req.method === 'POST' ? sync(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/ai') return req.method === 'POST' ? ask(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/yt') return req.method !== 'POST' ? new Response('Not found', { status: 404 }) : await who(req, env || {}) ? search(req) : json({ error: 'signin' }, 401);
     return file(req, m[2], env || {});

@@ -1,3 +1,8 @@
+6.8
+- Your stations travel with your account: your stations, likes, dislikes, playlists and settings are saved with your username, so signing in on another phone or on the website brings them all back. Changes made on one device show up on the others, and nothing made on either is lost.
+- Each person’s things stay their own: someone else signing in on a phone sees only theirs.
+- The website asks Apple for songs directly again: 6.7’s way, through Cyren’s server, was turned away by Apple.
+
 6.7
 - iPhone: songs play on the web version. Apple sends an iPhone that asks for songs to the Music app instead, so the web version now asks Apple through Cyren’s own server.
 

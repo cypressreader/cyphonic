@@ -362,7 +362,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(ve.a.length >= 3 && new Set(ve.a).size === ve.a.length, 'one version per artist: ' + ve.a.join(', '));
     await ctx.close();
   };
-  tests['6.6/6.7: the web version: held back until sign-in, and Apple through Cyren’s server (an iPhone)'] = async () => {
+  tests['6.6: the web version: held back until sign-in, then it plays'] = async () => {
     /* David's friend's iPhone: Apple's search answers an iPhone with a redirect to the Music app, so nothing played.
        The whole web version runs here against the real worker, with stand-ins for GitHub, Apple and Cloudflare's storage. */
     const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map(), relayed = [];
@@ -377,8 +377,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     try {
       await mock.install(ctx, {});
       await ctx.addInitScript(() => { window.__CYTEST = { fast: true, acct: true }; });
-      /* an iPhone asking Apple's search directly gets nothing usable */
-      await ctx.route(/^https:\/\/itunes\.apple\.com\/search/, r => r.abort());
       await ctx.route(/^https:\/\/cypressreader\.com\/Cyren\//, async r => { const q = r.request();
         const res = await W.fetch(new Request(q.url(), { method: q.method(), headers: q.headers(), body: q.method() === 'POST' ? q.postData() : undefined }), { CY });
         r.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) }); });
@@ -392,11 +390,61 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(await S(page, () => window.__cy.DB.me === 'David' && window.__cy.DB.own), 'after signing in the app opens, already signed in');
       await search(page, 'dreams'); await page.locator('#results .row', { hasText: 'Dreams' }).first().click();
       await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.now && s.queue.length >= 3; }, null, { timeout: 15000 });
-      ok(relayed.some(u => u.includes('/search?')), 'Apple’s search goes through Cyren’s server: ' + relayed.length + ' asked');
       ok(!/Couldn’t reach Apple/.test(await toastText(page)) && (await title(page)).length > 0, 'and songs play: ' + await title(page));
       await S(page, () => { document.cookie = 'cyt=; path=/Cyren; max-age=0'; }); await page.reload(); await page.waitForSelector('#u');
       ok(await S(page, () => !window.__cy), 'without the sign-in the app is held back again');
     } finally { globalThis.fetch = realFetch; await ctx.close(); }
+  };
+  tests['6.8: stations and likes travel with the account'] = async () => {
+    /* David: "if they sign on a different phone or the website it has all of their stations likes dislikes etc saved" */
+    const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map();
+    const CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); },
+      list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) };
+    const relay = async ctx => ctx.route(/\/apitest\/(acct|sync)$/, async r => { const q = r.request(), p = q.url().match(/(acct|sync)$/)[1];
+      const res = await W.fetch(new Request('https://cypressreader.com/Cyren/api/' + p, { method: q.method(), headers: q.headers(), body: q.method() === 'POST' ? q.postData() : undefined }), { CY });
+      r.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() }); });
+    const dev = async () => { const o = await open({ test: { fast: true, api: '/apitest/', acct: true } }); await relay(o.ctx); await o.page.reload(); return o; };
+    const signIn = async (page, u, p) => { await page.waitForSelector('#gate:not([hidden])'); await page.fill('#gateU', u); await page.fill('#gateP', p); await page.click('#gateGo'); await page.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 }); };
+    const sync = page => S(page, () => syncNow());
+    const names = page => S(page, () => window.__cy.DB.stations.map(s => s.name).sort().join(', '));
+    const A = await dev(); let B, C;
+    try {
+      await A.page.waitForFunction(() => document.getElementById('gateH').textContent === 'Set up Cyren', null, { timeout: 8000 });
+      await signIn(A.page, 'David', 'owner-pw');
+      await startSong(A.page, 'dreams', 'Dreams'); await waitQueue(A.page, 4); await sleep(400); await A.page.click('#up');
+      const liked = await S(A.page, () => Object.keys(window.__cy.DB.liked));
+      await S(A.page, () => { window.__cy.DB.xfade = 7; save(); }); await sync(A.page);
+      ok(store.has('s:david'), 'the phone saves David’s stations to his account');
+      B = await dev(); C = await dev();
+      /* a new phone: everything is there after signing in */
+      await signIn(B.page, 'David', 'owner-pw'); await sync(B.page);
+      eq(await names(B.page), await names(A.page), 'a new phone has his stations');
+      ok(await S(B.page, k => k.every(x => window.__cy.DB.liked[x]), liked) && liked.length > 0, 'and his likes');
+      eq(await S(B.page, () => window.__cy.DB.xfade), 7, 'and his settings');
+      ok(await S(B.page, () => !!window.__cy.DB.tok && window.__cy.DB.dev !== undefined), 'but keeps its own sign-in');
+      /* both phones change things: each change reaches the other, nothing is lost */
+      await startSong(B.page, 'holocene', 'Holocene'); await waitQueue(B.page, 2);
+      await S(A.page, () => { window.__cy.DB.banned['zz test'] = { a: 'ZZ Test', ts: Date.now() }; save(); });
+      await sync(B.page); await sync(A.page); await sync(B.page);
+      ok(/Holocene/.test(await names(A.page)) && /Dreams/.test(await names(A.page)), 'a station made on the second phone reaches the first: ' + await names(A.page));
+      ok(await S(B.page, () => !!window.__cy.DB.banned['zz test']), 'a change made on the first reaches the second at the same time');
+      /* removing something on one phone removes it on the other (once the other has stopped playing it) */
+      await S(B.page, () => { au.pause(); window.__cy.DB.cur = null; }); await sleep(300); await sync(B.page); await sync(A.page);
+      await S(A.page, () => { const D = window.__cy.DB; D.stations = D.stations.filter(s => !/Holocene/.test(s.name) || s.id === D.cur); for (const k in D.liked) delete D.liked[k]; save(); });
+      const aNames = await names(A.page);
+      await sync(A.page); await S(B.page, () => { window.__cy.DB.cur = null; }); await sync(B.page);
+      eq(await names(B.page), aNames, 'a station removed on one phone goes on the other');
+      eq(await S(B.page, () => Object.keys(window.__cy.DB.liked).length), 0, 'and so does a like taken back');
+      /* someone else on a phone gets their own things, never David's */
+      await S(A.page, () => apiPost('acct', { op: 'add', name: 'Sam', pw: 'sam-pw' }));
+      await signIn(C.page, 'Sam', 'sam-pw'); await sync(C.page);
+      eq(await names(C.page), '', 'Sam starts with his own, empty, stations');
+      await S(B.page, () => { acctLock(); }); await signIn(B.page, 'Sam', 'sam-pw'); await sync(B.page);
+      ok(!(await names(B.page)) && !await S(B.page, () => Object.keys(window.__cy.DB.banned).length), 'a phone handed to Sam shows none of David’s stations');
+      await sync(A.page); ok(/Dreams/.test(await names(A.page)), 'and David’s account still has them');
+      const bk = await S(A.page, () => JSON.parse(backupData()).db);
+      ok(!('sb' in bk) && !('tok' in bk), 'a backup file holds no sign-in or sync notes');
+    } finally { for (const d of [A, B, C]) if (d) await d.ctx.close(); }
   };
   tests['6.5: sign in: the owner, People, three devices'] = async () => {
     const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map();
