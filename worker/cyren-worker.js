@@ -408,6 +408,11 @@ export default {
     if (/^api\/dzp\/\d{1,15}$/.test(m[2])) return req.method === 'GET' || req.method === 'HEAD' ? dzp(m[2].slice(8)) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/sync') return req.method === 'GET' || req.method === 'POST' ? sync(req, env || {}) : new Response('Not found', { status: 404 });
     if (/^api\/snd(\/(queue|put|want))?$/.test(m[2])) return snd(req, env || {}, m[2].slice(8), u);
+    /* 7.7: whether Google accepts the Gemini key (GEMINI_API_KEY, saved by David on Cloudflare): only the answer's status, never the key */
+    if (m[2] === 'api/gm/ping') { if (!await who(req, env || {})) return json({ error: 'signin' }, 401); if (!env.GEMINI_API_KEY) return json({ key: false });
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=50', { headers: { 'x-goog-api-key': env.GEMINI_API_KEY.trim() }, signal: AbortSignal.timeout(10000) }).catch(() => null);
+      const j = r && r.ok ? await r.json().catch(() => ({})) : {};
+      return json({ key: true, google: r ? r.status : 0, models: (j.models || []).map(x => x.name).filter(n => /flash/.test(n)).slice(0, 12) }); }
     if (m[2] === 'api/ai') return req.method === 'POST' ? ask(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/yt') return req.method !== 'POST' ? new Response('Not found', { status: 404 }) : await who(req, env || {}) ? search(req) : json({ error: 'signin' }, 401);
     return file(req, m[2], env || {});
