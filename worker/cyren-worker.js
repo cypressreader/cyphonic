@@ -241,11 +241,12 @@ async function ask(req, env) {
 
 const GATE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cyren</title>
 <meta name="theme-color" content="#111315"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Cyren">
 <style>:root{color-scheme:dark}body{margin:0;background:#111315;color:#fff;font:17px/1.5 system-ui,-apple-system,sans-serif}main{max-width:420px;margin:0 auto;padding:calc(48px + env(safe-area-inset-top)) 24px 40px}
 img{width:56px;height:56px}h1{font-size:30px;margin:12px 0 6px}p{color:#a7a7a7;margin:0}label{display:block;margin:18px 0 6px;font-weight:600}
 input{width:100%;height:50px;border-radius:16px;border:1.5px solid #25292b;background:#1b1e20;color:#fff;padding:0 14px;font-size:17px;box-sizing:border-box}input:focus{border-color:#4DE6A6;outline:none}
-button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}</style></head>
-<body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given.</p>
+button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#i{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#ddd}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}</style></head>
+<body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given.</p><p id="i" hidden>On iPhone, add Cyren to your Home Screen first (tap Share, then Add to Home Screen), then open it there and sign in. Signing in here in Safari would count as a separate device.</p>
 <form id="f" novalidate><label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
 <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p></form></main>
 <script>
@@ -254,6 +255,7 @@ const dev=db.dev||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(
 const ua=navigator.userAgent,dn=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android phone':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows computer':'A device';
 const post=b=>fetch('api/acct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>({s:r.status,d:await r.json().catch(()=>({}))}),()=>({s:0,d:{}}));
 let mode='login';post({op:'status'}).then(r=>{if(r.s===200&&r.d.owner===false){mode='setup';h.textContent='Set up Cyren';s.textContent='Choose your own username and password. You’ll be the owner.';b.textContent='Create my account';p.autocomplete='new-password'}});
+if(/iPhone|iPad/.test(ua)&&!navigator.standalone)i.hidden=false;
 setTimeout(()=>u.focus(),50);
 f.onsubmit=async ev=>{ev.preventDefault();if(!u.value.trim()||!p.value){e.textContent='Type your username and password.';return}
  b.disabled=true;e.textContent='';const r=await post({op:mode,u:u.value.trim(),p:p.value,dev,dn});b.disabled=false;
