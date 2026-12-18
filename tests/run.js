@@ -362,6 +362,63 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(ve.a.length >= 3 && new Set(ve.a).size === ve.a.length, 'one version per artist: ' + ve.a.join(', '));
     await ctx.close();
   };
+  tests['6.5: Tell Claude: say why, and the station changes'] = async () => {
+    const { ctx, page } = await open({ test: { fast: true, aiUrl: '/aitest' } });
+    const asked = [];
+    let answer = null;
+    await ctx.route(/\/aitest$/, r => { const q = r.request(); asked.push({ code: q.headers()['x-cyren-code'], body: JSON.parse(q.postData()) });
+      if (q.headers()['x-cyren-code'] !== 'abc') return r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"code"}' });
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) }); });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    await page.click('#up');
+    ok(await page.locator('#toastWhy').isHidden(), 'no "Say why" until Tell Claude is turned on');
+    await gear(page, 'ai'); await page.fill('#aiCode', 'abc'); await page.click('#sheetBody [data-o=aicode]');
+    ok(await S(page, () => window.__cy.DB.aic === 'abc') && /Tell Claude is on/.test(await toastText(page)), 'the code turns it on: ' + await toastText(page));
+    await page.click('#sheetClose'); await sleep(300);
+    /* a skip, then why (moving on from the song just liked is not a skip) */
+    await page.click('#next'); await sleep(300);
+    const skipped = await S(page, () => { const n = window.__cy.curSt().now; return { t: n.t, a: n.a }; });
+    const other = await S(page, () => { const s = window.__cy.curSt(), sa = s.seeds[0].a; return (s.queue.find(q => q.a !== sa) || {}).a; });
+    await page.click('#next'); await sleep(200);
+    ok(await page.locator('#toastWhy').isVisible() && (await toastText(page)).startsWith('Skipped '), 'a skip offers "Say why": ' + await toastText(page));
+    await page.click('#toastWhy'); await page.waitForSelector('#sheet.show #aiIn');
+    ok((await text(page, '#sheetBody')).includes('Why did you skip it?') && (await text(page, '#sheetBody')).includes(skipped.t), 'the box names the song and asks why');
+    ok(await page.locator('#sheetBody [data-o=aisend]').isDisabled(), 'Send waits for words');
+    answer = { reply: 'Got it: livelier, more pop, and less of them.', note: 'Wants it livelier.', about_me: 'Likes pop.',
+      actions: [{ do: 'energy', name: '', level: 4 }, { do: 'more_genre', name: 'Pop', level: 0 }, { do: 'less_artist', name: other, level: 0 }, { do: 'nonsense', name: 'x', level: 0 }, { do: 'energy', name: '', level: 9 }] };
+    await page.fill('#aiIn', 'too slow for a drive'); await page.press('#aiIn', 'Enter');
+    await page.waitForFunction(() => /Got it/.test(document.getElementById('toastMsg').textContent), null, { timeout: 8000 });
+    const q1 = asked[asked.length - 1];
+    ok(q1.code === 'abc' && q1.body.say === 'too slow for a drive' && q1.body.ctx.event.what === 'skipped' && q1.body.ctx.event.song.title === skipped.t && q1.body.ctx.station.built_on.length >= 1 && Array.isArray(q1.body.ctx.recent),
+      'Claude gets the words, the song, the station and what was played: ' + JSON.stringify(q1.body).slice(0, 300));
+    const st1 = await S(page, o => { const s = window.__cy.curSt(), ak = artistKey(o); return { e: s.energy, kw: s.kw, aw: (s.aw || {})[ak], cn: s.cn, aim: window.__cy.DB.aim, sheet: document.getElementById('sheet').classList.contains('show'), cl: (s.cl || []).length }; }, other);
+    ok(st1.e === 4 && st1.kw && st1.kw.pop === 1 && st1.aw < 0, 'the changes land: energy, a style, an artist; a bad level and an unknown change are ignored: ' + JSON.stringify(st1));
+    ok(st1.cn === 'Wants it livelier.' && st1.aim === 'Likes pop.' && st1.cl === 1 && !st1.sheet, 'the notes are kept and the box closes');
+    ok(await S(page, () => { const s = window.__cy.curSt(), c = { k: 'x|y', a: 'Nobody New', t: 'Y', src: 'fans', rank: 5, it: { g: 'Pop' } }, d = { k: 'x|z', a: 'Nobody New', t: 'Z', src: 'fans', rank: 5, it: { g: 'Rock' } };
+      TEST.noRandom = true; const x = scoreC(s, c, { ex: new Set(), last: '', cnt: {}, relax: true }), y = scoreC(s, d, { ex: new Set(), last: '', cnt: {}, relax: true }); TEST.noRandom = false; return x > y * 1.3; }), 'a style Claude leans toward scores higher');
+    await page.click('#toastBtn');
+    ok(await S(page, () => { const s = window.__cy.curSt(); return s.energy === 3 && !s.kw; }), 'one Undo puts the station back');
+    /* the station's own box: a block on this station, never the artist it is built on */
+    await openSt(page);
+    ok((await text(page, '#sheetBody')).includes('Claude remembers: Wants it livelier.'), 'the station shows what Claude remembers');
+    const seedA = await S(page, () => window.__cy.curSt().seeds[0].a);
+    answer = { reply: 'Done.', note: 'No ' + other + '.', about_me: '', actions: [{ do: 'ban_here', name: other, level: 0 }, { do: 'ban_here', name: seedA, level: 0 }, { do: 'era', name: '', level: 1980 }] };
+    await page.fill('#aiSt', 'no more ' + other); await page.click('#sheetBody [data-o=aist]');
+    await page.waitForFunction(() => document.getElementById('toastMsg').textContent === 'Done.', null, { timeout: 8000 });
+    const st2 = await S(page, o => { const s = window.__cy.curSt(); return { ban: Object.values(s.ban || {}), q: s.queue.filter(q => q.a === o).length, era: s.era, ev: asked => 0, aim: window.__cy.DB.aim }; }, other);
+    ok(st2.ban.length === 1 && st2.ban[0] === other && st2.q === 0 && st2.era === '1980' && st2.aim === 'Likes pop.', 'blocked here (not the station’s own artist), the era set, and an empty note leaves the old one: ' + JSON.stringify(st2));
+    eq(asked[asked.length - 1].body.ctx.event.what, 'changing the station', 'the station box asks about the station');
+    /* a wrong code */
+    await S(page, () => { window.__cy.DB.aic = 'nope'; });
+    await sleep(400); await page.click('#up'); await page.click('#toastWhy'); await page.waitForSelector('#sheet.show #aiIn');
+    await page.fill('#aiIn', 'great chorus'); await page.click('#sheetBody [data-o=aisend]');
+    await page.waitForFunction(() => /code isn’t right/.test(document.getElementById('toastMsg').textContent), null, { timeout: 8000 });
+    ok(await page.locator('#sheet.show #aiIn').inputValue() === 'great chorus', 'a wrong code says so, and the words stay for another try');
+    await page.click('#sheetClose'); await sleep(300);
+    await gear(page, 'ai'); await page.click('#sheetBody [data-o=aioff]');
+    ok(await S(page, () => !window.__cy.DB.aic), 'Turn off clears the code');
+    await ctx.close();
+  };
   tests['6.3: influences, a scene, and classical works kept whole'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
     const cors = { 'access-control-allow-origin': '*' }, asked = [];

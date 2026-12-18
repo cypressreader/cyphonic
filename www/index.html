@@ -252,6 +252,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .field{display:flex;gap:8px;margin-top:6px}
 .field input{flex:1;height:50px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);padding:0 14px;font-size:17px}
 .field input:focus{border-color:var(--emerald);outline:none}
+.aiT{display:block;width:100%;min-height:96px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);padding:12px 14px;font:inherit;font-size:17px;resize:vertical;box-sizing:border-box}.aiT:focus{border-color:var(--emerald);outline:none}
 .chip .rm{background:none;border:0;padding:0 0 0 4px;min-height:40px;min-width:28px;color:var(--soft);display:grid;place-items:center}
 .sugg{list-style:none;margin:6px 0 0;padding:0}
 .sugg button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 4px;min-height:50px;font-size:17px}
@@ -818,7 +819,7 @@ body:has(#app.playing)::before{display:none}
  <div id="sheetBody"></div>
 </div>
 
-<div class="toast" id="toast" role="status"><p id="toastMsg"></p><button id="toastAlt" hidden></button><button id="toastBtn" hidden>Undo</button></div>
+<div class="toast" id="toast" role="status"><p id="toastMsg"></p><button id="toastAlt" hidden></button><button id="toastWhy" hidden>Say why</button><button id="toastBtn" hidden>Undo</button></div>
 
 <script>
 'use strict';
@@ -1293,6 +1294,7 @@ function scoreC(st,c,ctx){
  const aw=st.aw?(ar?ar.w:0)*.4+(st.aw[ak]||0):ar?ar.w:0;w*=aw>0?1+Math.min(aw,3)*.3:Math.pow(.4,Math.min(-aw,3));
  w*=Math.pow(.55,DB.skipped[k]||0);
  if(DB.liked[k])w*=1.2;
+ if(st.kw&&c.it&&c.it.g){const g=c.it.g.toLowerCase();for(const x in st.kw)if(g.includes(x))w*=st.kw[x]>0?1.6:.2}/* 6.5: Claude's 'more/less of this style' */
  {const r=rng(st),k=OFFK[r];if(k<1&&st.g&&c.it&&c.it.g&&offKind(st.g,fam(c.it.g)))w*=k;if(stray(st,c))w*=STRAY[r];
   if(st.lang&&c.it&&r<5&&!c.tag&&langOf(c)!==st.lang&&!relOf(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
  if(st.era&&!yearOf(c))w*=.2;
@@ -2120,7 +2122,7 @@ $('next').onclick=()=>{
  if(QS.hold>0){QS.hold--;QS.n=0}else{const n=Date.now(),quick=k>=1&&st.kind!=='playlist';QS.n=quick?(QS.id===st.id&&n-QS.t<90000?QS.n+1:1):0;QS.t=n;QS.id=st.id}
  if(!k||st.kind==='playlist'||DB.liked[tr.k])return;/* moving on from a song you thumbed up is not a 'no' */
  DB.skipped[tr.k]=(DB.skipped[tr.k]||0)+k;const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs();stTaste(st,artistKey(tr.a),-.2*k);srcLearn(st,tr,0,k);save();
- if(QS.n>=3){QS.n=0;basics(st)}
+ if(QS.n>=3){QS.n=0;basics(st)}else if(k>=1&&aiOn())toast(`Skipped ${tr.t}.`,null,null,()=>aiWhy(st,tr,'skipped'));
 };
 $('up').onclick=async()=>{
  const st=curSt();if(!st||!st.now)return;
@@ -2135,7 +2137,7 @@ $('up').onclick=async()=>{
  {const w0=ar.w;ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);fpWiden(st,tr);srcLearn(st,tr,1,0);if(tr.nu)newAgain(st,tr)}save();renderPlaying();
  /* a thumbs up you can feel: a little burst and a buzz */
  {const b=$('up');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');const n=N();if(n&&n.tick)n.tick().catch(()=>{})}
- toast('More like this coming.');
+ toast('More like this coming.',null,null,()=>aiWhy(st,tr,'liked'));
  if(st.kind==='playlist')return;
  /* what fans of the song you just liked also play goes into the pool, and the best of it comes up next */
  try{
@@ -2144,7 +2146,7 @@ $('up').onclick=async()=>{
   const ex=new Set(st.queue.map(q=>q.k));ex.add(st.now?st.now.k:'');
   const pick=got.filter(c=>c.tag==='thumb'&&scoreC(st,c,{ex,last:st.now?artistKey(st.now.a):'',cnt:{},relax:false})>0)[0];
   if(pick&&curSt()===st){st.queue=st.queue.filter(q=>q.k!==pick.k);st.queue.unshift(pick);renderUpNext();save();
-   if(st.now===tr)toast(`More like this coming. ${pick.t} is up next.`);ensureIT(pick,false).catch(()=>{})}
+   if(st.now===tr)toast(`More like this coming. ${pick.t} is up next.`,null,null,sheetKind==='ai'?null:()=>aiWhy(st,tr,'liked'));ensureIT(pick,false).catch(()=>{})}
  }catch(e){}
 };
 $('down').onclick=()=>{
@@ -2164,8 +2166,9 @@ $('down').onclick=()=>{
  };
  setTimeout(()=>{
   advance(st);
-  if(wide)toast(`${tr.t} won’t play again, and ${a} will come up less.`,undo);
-  else toast(`${tr.t} won’t play on this station again.`,undo,{label:'Never play it',fn:()=>{never();save();toast(`${tr.t} won’t play on any station, and ${a} will come up less.`,undo)}});
+  const why=()=>aiWhy(st,tr,'disliked');
+  if(wide)toast(`${tr.t} won’t play again, and ${a} will come up less.`,undo,null,why);
+  else toast(`${tr.t} won’t play on this station again.`,undo,{label:'Never play it',fn:()=>{never();save();toast(`${tr.t} won’t play on any station, and ${a} will come up less.`,undo)}},why);
  },250);
 };
 /* Never play this artist: on this station first, everywhere with one more tap. Your taste lists every block and can lift it. */
@@ -2253,12 +2256,78 @@ function upOut(st,k){
   toast(`${tr.t} is out of Up next.`,()=>{if(was)DB.skipped[k]=was;else delete DB.skipped[k];delete DB.lastPlay[k];st.queue=st.queue.filter(q=>q.k!==k);st.queue.splice(i,0,tr);save();renderUpNext()});return}
 }
 
+/* ---------- 6.5: Tell Claude ----------
+   David: "When I thumbs down, skip, thumbs up or want to customize the station I can tell you why and you can start
+   learning and adapt the music." The listener types why; the web relay (worker/cyren-worker.js) asks Claude with
+   David's key, which never reaches the app; only the code David gives out (DB.aic) opens it. Claude answers with a
+   reply, changes from a fixed list (aiDo), and notes to remember: st.cn for the station, DB.aim for every station. */
+const AIU=TEST.aiUrl||(location.hostname==='cypressreader.com'?'/Cyren/api/ai':'https://cypressreader.com/Cyren/api/ai');
+const aiOn=()=>!!DB.aic;
+async function aiPost(body){
+ const H=natHttp(),hd={'Content-Type':'application/json','X-Cyren-Code':DB.aic};
+ if(H){const r=await H.request({url:AIU,method:'POST',headers:hd,data:body,connectTimeout:15000,readTimeout:45000});return {status:r.status,data:typeof r.data==='string'?JSON.parse(r.data||'{}'):r.data||{}}}
+ const r=await fetch(AIU,{method:'POST',headers:hd,body:JSON.stringify(body),signal:AbortSignal.timeout(45000)});return {status:r.status,data:await r.json().catch(()=>({}))};
+}
+function aiCtx(st,tr,ev){
+ const did=k=>DB.liked[k]?'liked':(st.no&&st.no[k])||DB.disliked[k]?'disliked':DB.skipped[k]?'skipped':'played';
+ const song=x=>x&&{artist:x.a,title:x.t,genre:(x.it&&x.it.g)||x.g||'',year:yearOf(x)||undefined};
+ return {station:{name:st.name,built_on:st.seeds.map(s=>s.type==='song'?`${s.t} by ${s.a}`:s.a),energy:`${st.energy||3} of 5 (${ENERGY[(st.energy||3)-1]})`,new_music:`${Math.round(advOf(st)*100)} of 100`,range:`${rng(st)} of 5 (${NEAR[rng(st)-1][0]})`,era:(ERAS.find(x=>x[0]===(st.era||''))||ERAS[0])[1],
+   leaning:st.kw||{},blocked_here:Object.values(st.ban||{})},
+  recent:DB.hist.filter(h=>h.sid===st.id).slice(0,12).map(h=>`${h.a} - ${h.t}${h.g?` (${h.g})`:''}: ${did(h.k)}`),
+  up_next:(st.queue||[]).slice(0,6).map(q=>`${q.a} - ${q.t}`),
+  event:tr?{what:ev,song:song(tr)}:{what:'changing the station'},
+  note_for_this_station:st.cn||'',about_me:DB.aim||'',earlier:(st.cl||[]).slice(-4)};
+}
+let AIQ=null;
+function aiWhy(st,tr,ev){
+ AIQ={st,tr,ev};const ask={liked:'What did you like about it?',disliked:'What didn’t you like?',skipped:'Why did you skip it?'}[ev];
+ openSheet('Tell Claude',`<section><label for="aiIn" class="sub" style="display:block;margin:0 0 8px"><b>${esc(tr.t)}</b> · ${esc(tr.a)}<br>${ask}</label><textarea id="aiIn" class="aiT" maxlength="500" enterkeyhint="send" placeholder="Too slow for this station"></textarea>
+ <button class="btn solid" data-o="aisend" data-needs="aiIn" disabled style="margin-top:12px">Send</button></section>`,null,'ai');
+ setTimeout(()=>{const i=$('aiIn');if(i)i.focus()},60);
+}
+async function aiSend(st,tr,ev,say,btn){
+ say=String(say||'').trim();if(!say||!st)return;
+ if(btn){btn.disabled=true;btn.textContent='Asking Claude…'}
+ let r;try{r=await aiPost({say,ctx:aiCtx(st,tr,ev)})}catch(e){r={status:0,data:{}}}
+ if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent='Send'}
+ const d=r.data||{};
+ if(r.status!==200||typeof d.reply!=='string'){toast(r.status===401?'That Claude code isn’t right. Check it in Settings.':d.error==='credit'?'Claude is out of credit for now.':d.error==='off'?'Tell Claude isn’t set up yet.':'Claude didn’t answer. Try again in a minute.');return}
+ if(sheetKind==='ai'||sheetKind==='station')closeSheet();
+ const undo=aiDo(st,d);
+ st.cl=(st.cl||[]).concat({say,reply:d.reply,on:tr?`${tr.t} by ${tr.a}`:'',ts:nowMs()}).slice(-6);
+ if(!d.keep){if(d.note)st.cn=String(d.note).slice(0,500);if(d.about_me)DB.aim=String(d.about_me).slice(0,400)}
+ save();toast(d.reply.slice(0,240),undo);
+}
+/* Claude's changes, each through what a tap would do; one Undo puts them all back */
+function aiDo(st,d){
+ const keys=['energy','adv','mode','r5','era','kw','aw','ban','seeds'],was=JSON.parse(JSON.stringify(keys.reduce((o,k)=>(o[k]=st[k],o),{}))),wasB=Object.assign({},DB.banned);
+ let n=0,adds=[];
+ for(const x of (Array.isArray(d.actions)?d.actions:[]).slice(0,8)){
+  const nm=String(x.name||'').trim().slice(0,80),ak=nm&&artistKey(nm),lv=Math.round(+x.level||0),seedA=!isAuto(st)&&ak===artistKey(st.seeds[0].a);
+  if(x.do==='ban_here'&&ak&&!seedA){st.ban=st.ban||{};st.ban[ak]=nm;n++}
+  else if(x.do==='ban_everywhere'&&ak){DB.banned[ak]={n:nm,ts:nowMs()};if(st.ban)delete st.ban[ak];n++}
+  else if((x.do==='more_artist'||x.do==='less_artist')&&ak){touchArtist(nm);stTaste(st,ak,x.do==='more_artist'?1.5:-1.5);n++}
+  else if((x.do==='more_genre'||x.do==='less_genre')&&nm){st.kw=st.kw||{};st.kw[nm.toLowerCase()]=x.do==='more_genre'?1:-1;n++}
+  else if(x.do==='add_artist'&&nm&&adds.length<2&&!st.seeds.some(s=>artistKey(s.a)===ak))adds.push(nm);
+  else if(x.do==='energy'&&lv>=1&&lv<=5){st.energy=lv;n++}
+  else if(x.do==='new_music'&&lv>=0&&lv<=100){st.adv=lv;st.mode=modeOf(st);n++}
+  else if(x.do==='range'&&lv>=1&&lv<=5){st.r5=lv;n++}
+  else if(x.do==='era'&&(lv===0||ERAS.some(e=>e[0]===String(lv)))){st.era=lv?String(lv):'';n++}
+ }
+ if(n){DB.stations.forEach(s=>{s.queue=(s.queue||[]).filter(q=>!bannedA(s,artistKey(q.a)))});if(st.now&&bannedA(st,artistKey(st.now.a))&&curSt()===st)advance(st);requeue(st);if(curSt()===st)renderPlaying()}
+ if(curSt()===st)for(const a of adds)addVariety(a,1);
+ if(!n&&!adds.length)return null;
+ return ()=>{Object.assign(st,was);for(const k of keys)if(was[k]===undefined)delete st[k];DB.banned=wasB;requeue(st);save();if(curSt()===st)renderPlaying();toast('Put back the way it was.')};
+}
+
 /* ---------- toast and sheets ---------- */
 let tt;
-function toast(msg,undo,alt){
+function toast(msg,undo,alt,why){
  $('toastMsg').textContent=msg;const b=$('toastBtn');b.hidden=!undo;b.onclick=()=>{undo();hideToast()};
  const c=$('toastAlt');c.hidden=!alt;if(alt){c.textContent=alt.label;c.onclick=()=>{hideToast();alt.fn()}}
- const el=$('toast');el.classList.add('show');clearTimeout(tt);el.dataset.ms=undo&&/ removed\.$/.test(msg)?0:alt||undo?10000:3800;toastGo();
+ /* 6.5: "Say why" (only once Tell Claude is set up) */
+ why=aiOn()?why:null;const y=$('toastWhy');y.hidden=!why;if(why)y.onclick=()=>{hideToast();why()};
+ const el=$('toast');el.classList.add('show');clearTimeout(tt);el.dataset.ms=undo&&/ removed\.$/.test(msg)?0:alt||undo||why?10000:3800;toastGo();
 }
 /* the countdown: stopped while a finger or the keyboard is on the message; a message that stays (a removed station) goes at the next tap elsewhere */
 function toastGo(){clearTimeout(tt);const ms=+$('toast').dataset.ms;if(ms)tt=setTimeout(hideToast,ms)}
@@ -2813,6 +2882,7 @@ function stationSheet(){
  const seeds=st.seeds.map((s,i)=>`<span class="chip seed">${esc(s.type==='song'?s.t:s.a)}${i?`<button class="rm" data-unseed="${i}" aria-label="Remove ${esc(s.a)}">${svgX}</button>`:''}</span>`).join('');
  const add=varietyIdeas(st).map(n=>`<button class="chip" data-var="${esc(n)}">${svgPlus}Add ${esc(n)}</button>`).join('');
  return `<section><h3>Tune it</h3><p class="sub">Hear four songs it might play and say which fit.</p><button class="btn" data-o="tune">Start</button></section>
+ ${aiOn()?`<section><h3>Tell Claude</h3><label for="aiSt" class="sub" style="display:block">Say how this station should change.</label><textarea id="aiSt" class="aiT" maxlength="500" enterkeyhint="send" placeholder="More 80s synth, fewer ballads"></textarea><button class="btn solid" data-o="aist" data-needs="aiSt" disabled style="margin-top:12px">Send</button>${st.cn?`<p class="fine" style="margin-top:12px"><b>Claude remembers:</b> ${esc(st.cn)}</p><button class="btn" data-o="aiforget">Forget this</button>`:''}</section>`:''}
  <section><h3>New music</h3><p class="sub">How often ${esc(st.name)} reaches past what you know.</p><div class="dial"><label for="adv">${esc(st.name)}: <output id="aOut">${advName(st)}</output></label><input type="range" id="adv" min="0" max="100" step="5" value="${Math.round(advOf(st)*100)}"><div class="ends"><span>Familiar</span><span>Surprise me</span></div><p class="fine" id="aSub" style="margin-top:6px">${advSub(st)}</p></div>
  </section>
  <section><h3>Energy</h3><p class="sub">Calmer or livelier.</p><div class="dial"><label for="energy">Energy: <output id="eOut">${ENERGY[st.energy-1]}</output></label><input type="range" id="energy" min="1" max="5" step="1" value="${st.energy}"><div class="ends"><span>Mellow</span><span>Upbeat</span></div></div></section>
@@ -2864,8 +2934,8 @@ const seedSheet=()=>`<div><button class="opt" data-o="seedgo"><svg width="22" he
 {const go=()=>{const st=curSt(),tr=st&&st.now;if(!tr)return;openSheet(tr.a,`<section><button class="btn solid" data-o="artgo" data-a="${esc(tr.a)}">Start ${esc(tr.a)} radio</button></section>`,$('artist'),'artist')};$('artist').onclick=go;$('artist').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}}
 $('opts').onclick=()=>{if(curSt()&&curSt().now)openSheet('Options',optionsSheet(),$('opts'),'options')};
 $('stBtn').onclick=()=>{if(curSt()){swGrp='';openSheet('Switch station',($('sheetBody').innerHTML='',switchSheet()),$('stBtn'),'switch')}};
-async function addVariety(name){
- const st=curSt();name=String(name||'').trim();if(!st||!name)return;
+async function addVariety(name,quiet){
+ const st=curSt();name=String(name||'').trim();if(!st||!name)return;const toast=quiet?()=>{}:window.toast;
  if(st.seeds.some(s=>artistKey(s.a)===artistKey(name))){toast(`${name} is already part of this station.`);return}
  const seed={type:'artist',a:name};st.seeds.push(seed);save();
  if(sheetKind==='station')resheet(stationSheet());
@@ -2932,6 +3002,9 @@ $('sheetBody').addEventListener('click',e=>{
  {const sg=e.target.closest('[data-swg]');if(sg){swGrp=swGrp===sg.dataset.swg?'':sg.dataset.swg;resheet(switchSheet());return}}
  if(libAct(act,o))return;
  if(act==='tired'){tiredOf();return}
+ if(act==='aisend'&&AIQ){aiSend(AIQ.st,AIQ.tr,AIQ.ev,$('aiIn').value,o);return}
+ if(act==='aist'&&st){aiSend(st,null,'',$('aiSt').value,o);return}
+ if(act==='aiforget'&&st){delete st.cn;delete st.cl;delete st.kw;save();resheet(stationSheet());toast('Claude’s notes for this station are cleared.');return}
  if(wakeAct(act))return;
  if(act==='sleepsheet'){openSheet('Sleep timer',sleepSheet(),$('opts'),'sleep');return}
  if(act==='sleep'){const m=o.dataset.m;sleepSet(m==='end'?'end':+m);closeSheet();return}
@@ -2956,6 +3029,9 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='stp'){stPg=o.dataset.pg||'';$('sheetBody').innerHTML=stationSheet();$('sheet').scrollTop=0;const f=$('sheetBody').querySelector('.sback,button');if(f)f.focus({preventScroll:true});return}
  if(act==='lbopen'){openUrl('https://listenbrainz.org/settings/');return}
  if(act==='lbpaste'){const put=t=>{if(t&&$('lbTok')){$('lbTok').value=String(t).trim();lbConnect()}else{toast('Nothing to paste. Hold the box and choose Paste.');if($('lbTok'))$('lbTok').focus()}};try{navigator.clipboard.readText().then(put,()=>put(''))}catch(e){put('')}return}
+ if(act==='aicode'){DB.aic=String($('aiCode').value||'').trim();save();reAbout();toast('Tell Claude is on. Tap “Say why” after a like, dislike or skip.');return}
+ if(act==='aioff'){DB.aic='';save();reAbout();toast('Tell Claude is off.');return}
+ if(act==='aimforget'){delete DB.aim;save();reAbout();return}
  if(act==='lbout'){DB.lbt='';DB.lbu='';DB.lbq=[];save();reAbout();toast('Disconnected from ListenBrainz.');return}
  if(act==='forget'){forgetAll();return}
  if(act==='backup'){backupNow();return}
@@ -2986,6 +3062,7 @@ $('sheetBody').addEventListener('keydown',e=>{
  if(e.key!=='Enter')return;
  if(e.target.id==='pIn'){e.preventDefault();addPandora()}
  if(e.target.id==='vIn'){e.preventDefault();const v=e.target.value;e.target.value='';addVariety(v)}
+ if((e.target.id==='aiIn'||e.target.id==='aiSt')&&!e.shiftKey){e.preventDefault();const b=$('sheetBody').querySelector('[data-o=aisend],[data-o=aist]');if(b&&!b.disabled)b.click()}
  if(e.target.id==='npIn'){e.preventDefault();addNew()}
  if(e.target.id==='mrIn'){e.preventDefault();libAct('mrsave')}
  if(e.target.id==='ngIn'){e.preventDefault();libAct('gnew')}
@@ -3578,7 +3655,7 @@ $('history').onclick=e=>{const all=e.target.closest('[data-hall]');if(all){openS
 let NU=null,NUBUSY=false,APPINFO=null;
 /* 4.7 (review): Settings is a short list of rows; each opens its own small page (setPg), with a way back on top */
 let setPg='';
-const SETP={play:'Playback',lyrics:'Lyrics',look:'Appearance',app:'Music app',lb:'Better suggestions',backup:'Backup and reset',about:'About Cyren'};
+const SETP={ai:'Tell Claude',play:'Playback',lyrics:'Lyrics',look:'Appearance',app:'Music app',lb:'Better suggestions',backup:'Backup and reset',about:'About Cyren'};
 const svgBack='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
 const svgChev='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 const chgOf=()=>DB.smooth===false?'off':blendLen()?String(blendLen()):'fade';
@@ -3595,6 +3672,8 @@ function aboutSheet(){
  ${IOS?'':`<div class="kv srow"><span><label for="chg"><b>Song changes</b></label></span><select id="chg" name="chg" ${SEL}>${[['off','Off'],['fade','Fade'],['3','Blend 3 seconds'],['6','Blend 6 seconds'],['12','Blend 12 seconds']].map(([k,t])=>`<option value="${k}" ${chgOf()===k?'selected':''}>${t}</option>`).join('')}</select></div>
  ${sw('level','Even volume','',DB.level!==false)}`}
  ${sw('clean','Skip explicit songs','',DB.clean,'id="cleanSw"')}</section>`;
+ if(setPg==='ai')return back+(DB.aic?`<section class="rows"><div class="kv srow"><span><b>On</b><small>“Say why” shows after you like, dislike or skip a song, and each station has a Tell Claude box.</small></span><button class="btn" data-o="aioff">Turn off</button></div></section>${DB.aim?`<section><h3>Claude remembers</h3><p class="sub">${esc(DB.aim)}</p><button class="btn" data-o="aimforget">Forget this</button></section>`:''}`
+  :`<section><p class="sub">Tell Claude why you liked or skipped a song, and it changes the station to match.</p><label for="aiCode" class="sub" style="display:block;margin:12px 0 0">The code you were given</label><div class="field"><input id="aiCode" type="password" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="btn solid" data-o="aicode" data-needs="aiCode" disabled>Turn on</button></div></section>`);
  if(setPg==='lyrics')return back+`<section class="rows">${sw('lyr','Lyrics','Tap the cover to read along.',DB.lyr!==false)}${sw('ly1','Show the current lyric','',DB.ly1)}</section>`;
  if(setPg==='look')return back+`<section><p class="sub" id="lookSub">Auto follows your phone.</p><div class="seg3" role="radiogroup" aria-labelledby="lookSub">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>`<button role="radio" aria-checked="${lk===k}" data-o="look" data-m="${k}">${t}</button>`).join('')}</div></section>`;
  if(setPg==='app')return back+`<section class="rows"><div class="kv srow"><span><label for="appSel"><b>Open songs in</b></label></span><select id="appSel" name="app" ${SEL}>${Object.keys(APPS).map(k=>`<option value="${k}" ${appKey()===k?'selected':''}>${APPS[k][0]}</option>`).join('')}</select></div>
@@ -3605,7 +3684,7 @@ function aboutSheet(){
  <div class="btns"><button class="btn" data-o="backup">Save a backup file</button><button class="btn" data-o="restore">Restore from a file</button></div><input type="file" id="restoreIn" accept="application/json,.json,text/plain" hidden>${N()&&N().keepBackup?'<p class="fine" style="margin-top:12px">Cyren also saves a backup by itself every week.</p><div id="abk"></div>':''}</section>
  <section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>`;
  if(setPg==='about')return back+`<section><h3>${v}</h3><p class="sub">Free. No account. Everything stays on this phone.</p><p class="fine">No song repeats within 3 hours, and no artist plays twice in a row.</p><p class="fine">Music data: ListenBrainz, MusicBrainz, AcousticBrainz, Apple, YouTube, LRCLIB, Wikipedia</p></section>`;
- return `${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<section class="rows">${row('play','Playback',ytHttp()&&DB.yt!==false?'Full songs':'Previews')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk])}${row('app','Music app',esc(appName()))}${row('','Your taste','','taste')}${row('lb','Better suggestions',DB.lbu?'On':'Off')}${row('backup','Backup and reset','')}</section>
+ return `${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<section class="rows">${row('play','Playback',ytHttp()&&DB.yt!==false?'Full songs':'Previews')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk])}${row('app','Music app',esc(appName()))}${row('','Your taste','','taste')}${row('lb','Better suggestions',DB.lbu?'On':'Off')}${row('ai','Tell Claude',DB.aic?'On':'Off')}${row('backup','Backup and reset','')}</section>
  <section class="rows"><div class="kv srow"><span><b id="appv">${line}</b>${NU&&!NUBUSY?`<small>${v}</small>`:''}</span>${N()?`<button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button>`:''}</div>
  ${av&&NU.notes?`<p class="fine" style="white-space:pre-line;margin:0 0 8px">${esc(NU.notes)}</p>`:''}${row('about','About Cyren','')}</section>`;
 }

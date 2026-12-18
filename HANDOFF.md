@@ -1,6 +1,8 @@
 # Handoff
 
-## Active state (17 Dec 2026, 12:10 PM Pacific)
+## Active state
+- **6.5 in progress (not built): "Tell Claude".** On claude/next, uncommitted to main. "Say why" on the like, dislike and skip messages, a Tell Claude box in station settings, and Settings > Tell Claude (a code, `DB.aic`). The app posts to `/Cyren/api/ai` (`AIU`; native goes through CapacitorHttp). The worker asks `claude-haiku-5-5` with structured output; the key is only in the worker secret `ANTHROPIC_API_KEY`, and the code is in `CYREN_CODE`. Actions are applied in `aiDo` (one Undo); notes go in `st.cn` (station), `DB.aim` (everywhere), and `st.cl` (last 6 exchanges); `st.kw` holds style leans used in scoreC. Test '6.5: Tell Claude' passes (16 checks). Preview page: https://claude.ai/artifact/H337pGpcqtXVDJ6PvvBVCW. Waiting on David's 3 answers (skips offer Say why? apply at once or confirm? one code?). Still to do: run the full suite in both looks, redeploy the worker WITH `keep_bindings:["secret_text"]`, add a whats-new 6.5 section and APP_LABEL, and David adds the two secrets.
+(17 Dec 2026, 12:10 PM Pacific)
 - 6.3 is LIVE as build 166 (https://github.com/cypressreader/cyphonic/releases/download/v166/cyphonic.apk): all 27 of
   the expert panel's ideas (page https://claude.ai/artifact/7LJEZFKM7q3pcRLMS6PdUu). Waiting for David's feedback from
   listening. The first build try (11:00 AM) failed two tests on the build server: the era test blocked whoever played
