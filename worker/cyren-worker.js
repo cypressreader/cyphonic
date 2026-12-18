@@ -212,8 +212,10 @@ const BUILD = { type: 'object', additionalProperties: false, required: ['done', 
   done: { type: 'boolean', description: 'true when the station is built; false to ask one question first.' },
   ask: { type: 'string', description: 'When done is false: one short, friendly question. Otherwise empty.' },
   choices: { type: 'array', items: { type: 'string' }, description: 'When done is false: 2 to 4 short tap-to-answer choices (a few words each). Otherwise empty.' },
-  station: { type: 'object', additionalProperties: false, required: ['name', 'artists', 'energy', 'new_music', 'range', 'era', 'more_genres', 'less_genres', 'feel', 'note'], properties: {
+  station: { type: 'object', additionalProperties: false, required: ['name', 'songs', 'artists', 'energy', 'new_music', 'range', 'era', 'more_genres', 'less_genres', 'feel', 'note'], properties: {
     name: { type: 'string', description: 'A short station name, 1 to 4 words, no word "radio" or "station".' },
+    songs: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['title', 'artist'], properties: { title: { type: 'string' }, artist: { type: 'string' } } },
+      description: 'Songs the station grows from (7.8): first every song the listener names, then 3 to 5 real, well-known songs that capture exactly the feel and sound they describe (not merely the artists\' biggest hits). Up to 6 in all. Exact titles and artists as music stores list them, with the listener\'s spelling corrected ("silver sun pickups" is Silversun Pickups).' },
     artists: { type: 'array', items: { type: 'string' }, description: '3 to 6 real, well-known artists that define the sound, most central first. Exact names as music stores list them.' },
     energy: { type: 'integer', description: '1 mellow to 5 upbeat; 3 if unsaid.' },
     new_music: { type: 'integer', description: '0 only well-known songs to 100 all discoveries; 30 if unsaid.' },

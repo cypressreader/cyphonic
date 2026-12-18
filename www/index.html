@@ -1148,8 +1148,9 @@ function poolSave(st){const rt=RT[st.id];if(!rt||!rt.cands.size||rt.savedN===rt.
  const c=[...rt.cands.values()].filter(x=>!x.dead).sort((a,b)=>(a.rank||0)-(b.rank||0)).slice(0,180).map(lite);
  try{localStorage.setItem(POOL+st.id,JSON.stringify({ts:nowMs(),c,sim:rt.sim.slice(0,30),sb:rt.simBy}));rt.savedN=rt.cands.size}catch(e){}}
 const isAuto=st=>!!(st&&/^(liked$|mood:|mix:|shuffle$|gems$|next:|roots:|scene:)/.test(st.sk||''));
-/* seeds after the first are 'added variety' only on your own stations: a blend's or a rabbit hole's are the station itself */
-const seedTag=(st,i)=>i&&!isAuto(st)&&!st.blend&&!st.trail?'variety':'';
+/* seeds after the first are 'added variety' only on your own stations: a blend's or a rabbit hole's are the station itself,
+   and so are the artists Cyren picks for a described station (7.8: as 'variety' they skipped the feel, energy and stray rules) */
+const seedTag=(st,i)=>i&&!isAuto(st)&&!st.blend&&!st.trail&&!st.built?'variety':'';
 const curSt=()=>DB.stations.find(s=>s.id===DB.cur)||null;
 const A=k=>DB.artists[k]||(DB.artists[k]={n:'',w:0,p:0});
 function touchArtist(name,it){const a=A(artistKey(name));if(!a.n)a.n=name;if(it&&it.aid&&artistKey(it.a)===artistKey(name))a.id=it.aid;return a}
@@ -2470,9 +2471,11 @@ async function buildAsk(){
 function buildAnswer(a){a=String(a||'').trim();if(!a||!BQ||!BQ.q)return;BQ.qa.push({q:BQ.q,a});BQ.q=null;buildAsk()}
 function buildStation(sp){
  const arts=[...new Set((sp.artists||[]).map(a=>String(a).trim()).filter(Boolean))].slice(0,6);
- if(!arts.length){closeSheet();toast('Cyren couldn’t pick artists for that. Try describing it another way.');return}
+ /* 7.8: the songs the listener named, and a few that fit the feel exactly, start the station: their listeners' favorites match a mood far better than an artist's whole fan base */
+ const sn=new Set(),songs=(Array.isArray(sp.songs)?sp.songs:[]).map(x=>({type:'song',t:String((x&&x.title)||'').trim().slice(0,120),a:String((x&&x.artist)||'').trim().slice(0,120)})).filter(x=>x.t&&x.a&&!sn.has(keyOf(x.t,x.a))&&sn.add(keyOf(x.t,x.a))).slice(0,6);
+ if(!arts.length&&!songs.length){closeSheet();toast('Cyren couldn’t pick artists for that. Try describing it another way.');return}
  const id='s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),cl=(v,a,b,d)=>Number.isFinite(+v)&&+v>=a&&+v<=b?Math.round(+v):d;
- const st={id,sk:'b|'+id,name:String(sp.name||'').trim().slice(0,40)||arts[0]+' and more',seeds:arts.map(a=>({type:'artist',a})),adv:cl(sp.new_music,0,100,30),aw:{},energy:cl(sp.energy,1,5,3),r5:cl(sp.range,1,5,2),
+ const st={id,sk:'b|'+id,name:String(sp.name||'').trim().slice(0,40)||(arts[0]||songs[0].a)+' and more',seeds:songs.concat(arts.map(a=>({type:'artist',a}))),adv:cl(sp.new_music,0,100,30),aw:{},energy:cl(sp.energy,1,5,3),r5:cl(sp.range,1,5,2),
   era:ERAS.some(e=>e[0]===String(sp.era))&&+sp.era?String(sp.era):'',when:nowMs(),now:null,queue:[],saved:false,fresh:1,built:1};
  st.mode=modeOf(st);
  const kw={};for(const g of (sp.more_genres||[]).slice(0,3))if(g)kw[String(g).toLowerCase().trim()]=1;for(const g of (sp.less_genres||[]).slice(0,3))if(g)kw[String(g).toLowerCase().trim()]=-1;if(Object.keys(kw).length)st.kw=kw;

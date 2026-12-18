@@ -565,6 +565,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/Picked by Cyren|For fans of|Fans of/.test(await text(page, '#why')) && !/Variety you added/.test(await text(page, '#why')), 'and it plays, saying Claude picked it: ' + await text(page, '#why'));
     await ctx.close();
   };
+  tests['7.8: a described station grows from the songs named, and every artist Cyren picks counts as the station'] = async () => {
+    /* David (18 Dec): "a station based on Three Seed by Silversun Pickups that feels like a late night drive, thoughtful" played
+       Chop Suey!, Basket Case and Baba O'Riley: Claude's artists after the first were "added variety", which skipped the feel,
+       energy and stray rules, and the song he named was dropped */
+    const { ctx, page } = await open({ test: { fast: true, api: '/apitest/' } });
+    await ctx.route(/\/apitest\/ai$/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ done: true, ask: '', choices: [], station: {
+      name: 'Late Night', songs: [{ title: 'Dreams', artist: 'Fleetwood Mac' }, { title: 'Let It Happen', artist: 'Tame Impala' }, { title: '', artist: 'x' }, { title: 'Dreams', artist: 'Fleetwood Mac' }],
+      artists: ['Fleetwood Mac', 'Tame Impala'], energy: 2, new_music: 30, range: 2, era: 0, more_genres: [], less_genres: [], feel: ['late-night'], note: '' } }) }));
+    await S(page, () => { window.__cy.DB.tok = 'abc'; window.__cy.renderApp(); });
+    await page.goto(page.url().split('#')[0] + '#start');
+    await page.fill('#bIn', 'like Dreams, for a late night drive'); await page.click('#bGo');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.name === 'Late Night' && s.now; }, null, { timeout: 10000 });
+    const st = await S(page, () => { const s = window.__cy.curSt(); return { seeds: s.seeds.map(x => x.type + ':' + (x.t || '') + ':' + x.a), now: s.now.t }; });
+    eq(st.seeds.join('|'), 'song:Dreams:Fleetwood Mac|song:Let It Happen:Tame Impala|artist::Fleetwood Mac|artist::Tame Impala', 'the named songs come first, each once, then the artists');
+    eq(st.now, 'Dreams', 'the station starts with the song named');
+    await waitQueue(page, 6);
+    const v = await S(page, () => { const s = window.__cy.curSt(); return s.queue.concat([s.now]).filter(c => c.tag === 'variety').length; });
+    eq(v, 0, 'none of the songs Cyren picked is treated as "added variety" (which skips the station’s rules)');
+    await ctx.close();
+  };
   tests['6.5: Tell Cyren: say why, and the station changes'] = async () => {
     const { ctx, page } = await open({ test: { fast: true, api: '/apitest/' } });
     const asked = [];
