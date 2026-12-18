@@ -505,7 +505,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const sams = [];
     for (let i = 0; i < 4; i++) { const d = await dev(); await d.page.waitForFunction(() => document.getElementById('gateH').textContent === 'Sign in to Cyren', null, { timeout: 8000 }); sams.push(d);
       if (!i) { await signIn(d.page, 'sam', 'wrong'); await d.page.waitForFunction(() => /isn’t right/.test(document.getElementById('gateErr').textContent), null, { timeout: 8000 }); ok(true, 'a wrong password says so'); }
-      await signIn(d.page, 'sam', 'sam-pw'); if (i < 3) await d.page.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 }); }
+      await signIn(d.page, 'sam', 'sam-pw');
+      /* a CI run once stuck here (18 Dec, not reproduced in 9 local runs): if it happens again, say what the screen said */
+      if (i < 3) await d.page.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 }).catch(async e => { throw new Error('Sam’s sign-in ' + i + ' stuck: "' + await text(d.page, '#gateErr').catch(() => '?') + '" button ' + (await d.page.locator('#gateGo').isDisabled().catch(() => '?') ? 'busy' : 'ready') + ' :: ' + e.message.split('\n')[0]); }); }
     ok(await S(sams[1].page, () => !window.__cy.DB.own) && (await sams[1].page.locator('#gear, #opts').count()) > 0, 'Sam signs in on three devices');
     await sams[3].page.waitForFunction(() => /already on 3 devices/.test(document.getElementById('gateErr').textContent), null, { timeout: 8000 });
     ok(await sams[3].page.locator('#gate').isVisible(), 'a fourth device is turned away');
