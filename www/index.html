@@ -698,7 +698,7 @@ body:has(#app.playing)::before{display:none}
      <input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Song or artist">
     </div>
     <ul class="list" id="results" aria-live="polite"></ul>
-    <div class="block" id="buildB" hidden><div class="bcard"><h2 class="sec" id="h-build">Describe a station</h2><p class="sub" id="buildSub">Say what you want to hear, and Claude builds it.</p>
+    <div class="block" id="buildB" hidden><div class="bcard"><h2 class="sec" id="h-build">Describe a station</h2><p class="sub" id="buildSub">Say what you want to hear, and Cyren builds it.</p>
      <textarea id="bIn" class="aiT" maxlength="400" aria-labelledby="h-build" aria-describedby="buildSub" placeholder="Upbeat 80s synth for a night drive"></textarea><button class="btn solid" id="bGo" disabled>Build it</button></div></div>
     <div class="block" id="recentBlock">
      <h2 class="sec">Recent searches</h2>
@@ -841,7 +841,7 @@ body:has(#app.playing)::before{display:none}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='6.5';
+const APP_LABEL='6.6';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1926,7 +1926,7 @@ function whyText(st,tr){
  if(tr.again)return 'An old favorite';
  if(tr.src==='liked')return 'You liked this';
  if(tr.tag==='thumb')return `Since you liked ${tr.by}`;
- if(st.built&&(tr.tag==='variety'||st.seeds.some(x=>artistKey(x.a)===artistKey(a))))return 'Picked by Claude';
+ if(st.built&&(tr.tag==='variety'||st.seeds.some(x=>artistKey(x.a)===artistKey(a))))return 'Picked by Cyren';
  if(tr.tag==='variety')return 'Variety you added';
  if(tr.src==='seed')return 'Started this station';
  const known=ar&&(ar.p>=2||ar.w>0);
@@ -2271,7 +2271,7 @@ function upOut(st,k){
   toast(`${tr.t} is out of Up next.`,()=>{if(was)DB.skipped[k]=was;else delete DB.skipped[k];delete DB.lastPlay[k];st.queue=st.queue.filter(q=>q.k!==k);st.queue.splice(i,0,tr);save();renderUpNext()});return}
 }
 
-/* ---------- 6.5: Tell Claude ----------
+/* ---------- 6.5: Tell Cyren ----------
    David: "When I thumbs down, skip, thumbs up or want to customize the station I can tell you why and you can start
    learning and adapt the music." The listener types why; the web relay (worker/cyren-worker.js) asks Claude with
    David's key, which never reaches the app; only the code David gives out (DB.aic) opens it. Claude answers with a
@@ -2291,7 +2291,7 @@ function aiCtx(st,tr,ev){
 let AIQ=null;
 function aiWhy(st,tr,ev){
  AIQ={st,tr,ev};const ask={liked:'What did you like about it?',disliked:'What didn’t you like?',skipped:'Why did you skip it?'}[ev];
- openSheet('Tell Claude',`<section><label for="aiIn" class="sub" style="display:block;margin:0 0 8px"><b>${esc(tr.t)}</b> · ${esc(tr.a)}<br>${ask}</label><textarea id="aiIn" class="aiT" maxlength="500" enterkeyhint="send" placeholder="Too slow for this station"></textarea>
+ openSheet('Tell Cyren',`<section><label for="aiIn" class="sub" style="display:block;margin:0 0 8px"><b>${esc(tr.t)}</b> · ${esc(tr.a)}<br>${ask}</label><textarea id="aiIn" class="aiT" maxlength="500" enterkeyhint="send" placeholder="Too slow for this station"></textarea>
  <button class="btn solid" data-o="aisend" data-needs="aiIn" disabled style="margin-top:12px">Send</button></section>`,null,'ai');
  setTimeout(()=>{const i=$('aiIn');if(i)i.focus()},60);
 }
@@ -2302,7 +2302,7 @@ async function aiSend(st,tr,ev,say,btn){
  if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent='Send'}
  const d=r.data||{};
  if(r.status===401){acctLock('Please sign in again.');return}
- if(r.status!==200||typeof d.reply!=='string'){toast(d.error==='day'?`That’s today’s ${d.day||40} requests to Claude. More tomorrow.`:d.error==='month'?'Claude is paused until next month.':d.error==='credit'?'Claude is out of credit for now.':d.error==='off'?'Tell Claude isn’t set up yet.':'Claude didn’t answer. Try again in a minute.');return}
+ if(r.status!==200||typeof d.reply!=='string'){toast(d.error==='day'?`That’s today’s ${d.day||40} requests to Cyren. More tomorrow.`:d.error==='month'?'Tell Cyren is paused until next month.':d.error==='credit'?'Tell Cyren is out of credit for now.':d.error==='off'?'Tell Cyren isn’t set up yet.':'Cyren didn’t answer. Try again in a minute.');return}
  if(sheetKind==='ai'||sheetKind==='station')closeSheet();
  const undo=aiDo(st,d);
  st.cl=(st.cl||[]).concat({say,reply:d.reply,on:tr?`${tr.t} by ${tr.a}`:'',ts:nowMs()}).slice(-6);
@@ -2334,7 +2334,7 @@ function aiDo(st,d){
 /* ---------- 6.5: Describe a station ----------
    David: "a user can type in what type of radio station they want to build. You take their answer, ask any clarifying
    questions you need then build it for them." Claude asks at most two questions (with answers to tap), then names the
-   station, picks its artists and sets its dials; the note it writes becomes the station's Tell Claude memory (st.cn). */
+   station, picks its artists and sets its dials; the note it writes becomes the station's Tell Cyren memory (st.cn). */
 let BQ=null;
 /* thinking: the logo with soft color moving through its lines */
 const THINK='<span class="think" aria-hidden="true"><img src="logo.png" alt=""><i></i></span>';
@@ -2342,9 +2342,9 @@ $('bIn').addEventListener('input',()=>{$('bGo').disabled=!$('bIn').value.trim()}
 $('bIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!$('bGo').disabled)$('bGo').click()}});
 $('bGo').onclick=()=>{BQ={say:$('bIn').value.trim(),qa:[],q:null,ch:[],busy:false};buildAsk()};
 function buildHtml(){
- const conv=`<p class="sub" style="margin:0"><b>You:</b> ${esc(BQ.say)}</p>${BQ.qa.map(x=>`<p class="bq"><b>Claude:</b> ${esc(x.q)}<br><b>You:</b> ${esc(x.a)}</p>`).join('')}`;
+ const conv=`<p class="sub" style="margin:0"><b>You:</b> ${esc(BQ.say)}</p>${BQ.qa.map(x=>`<p class="bq"><b>Cyren:</b> ${esc(x.q)}<br><b>You:</b> ${esc(x.a)}</p>`).join('')}`;
  if(BQ.busy||!BQ.q)return `<section>${conv}<p class="sub thinking" style="margin-top:16px" role="status">${THINK}${BQ.qa.length?'Cyren is building your station…':'Cyren is thinking…'}</p></section>`;
- return `<section>${conv}<p class="bq" id="bQ"><b>Claude:</b> ${esc(BQ.q)}</p><div class="chips" role="group" aria-labelledby="bQ" style="margin-top:12px">${BQ.ch.map(c=>`<button class="chip" data-o="bans" data-a="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+ return `<section>${conv}<p class="bq" id="bQ"><b>Cyren:</b> ${esc(BQ.q)}</p><div class="chips" role="group" aria-labelledby="bQ" style="margin-top:12px">${BQ.ch.map(c=>`<button class="chip" data-o="bans" data-a="${esc(c)}">${esc(c)}</button>`).join('')}</div>
  <label for="bAns" class="sub" style="display:block;margin:14px 0 0">Or type your answer</label><div class="field"><input id="bAns" autocomplete="off" maxlength="200" enterkeyhint="send"><button class="btn solid" data-o="bans" data-needs="bAns" disabled>Send</button></div></section>`;
 }
 async function buildAsk(){
@@ -2353,14 +2353,14 @@ async function buildAsk(){
  const r=await apiPost('ai',{mode:'build',say:BQ.say,qa:BQ.qa,ctx:{artists_they_like:top,their_stations:DB.stations.filter(s=>s.kind!=='playlist').slice(-10).map(s=>s.name),about_me:DB.aim||''}});
  BQ.busy=false;const d=r.data||{};
  if(r.status===401){closeSheet();acctLock('Please sign in again.');return}
- if(r.status!==200||d.refused||(!d.done&&!d.ask)){closeSheet();toast(d.error==='day'?`That’s today’s ${d.day||40} requests to Claude. More tomorrow.`:d.error==='month'?'Claude is paused until next month.':d.refused?'Claude can’t build that one. Try describing it another way.':'Claude didn’t answer. Try again in a minute.');return}
+ if(r.status!==200||d.refused||(!d.done&&!d.ask)){closeSheet();toast(d.error==='day'?`That’s today’s ${d.day||40} requests to Cyren. More tomorrow.`:d.error==='month'?'Tell Cyren is paused until next month.':d.refused?'Cyren can’t build that one. Try describing it another way.':'Cyren didn’t answer. Try again in a minute.');return}
  if(!d.done&&BQ.qa.length<2){BQ.q=d.ask;BQ.ch=(d.choices||[]).slice(0,4);if(sheetKind==='build')resheet(buildHtml());setTimeout(()=>{const c=$('sheetBody').querySelector('.chip');if(c)c.focus()},60);return}
  buildStation(d.station||{});
 }
 function buildAnswer(a){a=String(a||'').trim();if(!a||!BQ||!BQ.q)return;BQ.qa.push({q:BQ.q,a});BQ.q=null;buildAsk()}
 function buildStation(sp){
  const arts=[...new Set((sp.artists||[]).map(a=>String(a).trim()).filter(Boolean))].slice(0,6);
- if(!arts.length){closeSheet();toast('Claude couldn’t pick artists for that. Try describing it another way.');return}
+ if(!arts.length){closeSheet();toast('Cyren couldn’t pick artists for that. Try describing it another way.');return}
  const id='s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),cl=(v,a,b,d)=>Number.isFinite(+v)&&+v>=a&&+v<=b?Math.round(+v):d;
  const st={id,sk:'b|'+id,name:String(sp.name||'').trim().slice(0,40)||arts[0]+' and more',seeds:arts.map(a=>({type:'artist',a})),adv:cl(sp.new_music,0,100,30),aw:{},energy:cl(sp.energy,1,5,3),r5:cl(sp.range,1,5,2),
   era:ERAS.some(e=>e[0]===String(sp.era))&&+sp.era?String(sp.era):'',when:nowMs(),now:null,queue:[],saved:false,fresh:1,built:1};
@@ -2423,34 +2423,43 @@ async function acctCheck(force){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)acctCheck()});
 /* Settings > People (the owner only) */
-let PEO=null,PSel='';
+let PEO=null,PSel='',PShow=false;
 async function peopleLoad(op,extra){
  const r=await apiPost('acct',Object.assign({op:op||'list'},extra||{}));
  if(r.status===401){acctLock('Please sign in again.');return false}
  if(r.status!==200){toast(r.data.error==='exists'?'That username is taken.':r.data.error==='name'?'Use 2 to 30 letters or numbers for the username.':r.data.error==='short'?'Use at least 4 characters for the password.':r.status===0?'Can’t reach Cyren. Check your internet.':'That didn’t work. Try again.');return false}
- PEO=r.data;reAbout();return true;
+ if(r.data.t){DB.tok=r.data.t;DB.tokAt=nowMs();save()}PEO=r.data;reAbout();return true;
 }
 const when=t=>t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):'never';
 function peopleHtml(back){
  if(!PEO)return back+'<section><p class="sub">Loading…</p></section>';
  const p=PEO.people.find(x=>x.n===PSel);
- if(setPg==='person'&&p){const b2=`<button class="sback" data-o="setp" data-pg="people">${svgBack}People</button>`;
-  return b2+`<section><h3>${esc(p.n)}${p.owner?' (you)':''}${p.off?' · Off':''}</h3><p class="sub">${p.mo===1?'1 request':p.mo+' requests'} to Claude this month.</p></section>
-  <section><h3>Devices</h3><p class="sub">${p.dev.length} of ${p.lim} in use.</p>${p.dev.map(d=>`<div class="pdev"><span>${esc(d.dn||'A device')}<small>Last used ${when(d.last)}</small></span><button class="btn" data-o="prmdev" data-dev="${esc(d.id)}" aria-label="Remove ${esc(d.dn||'device')}">Remove</button></div>`).join('')}
+ if(setPg==='person'&&p){const b2=`<button class="sback" data-o="setp" data-pg="people">${svgBack}People</button>`,full=p.dev.length>=p.lim;
+  return b2+`<section><h3>Sign-in</h3><label for="pName" class="sub" style="display:block;margin:0">Username</label><div class="field"><input id="pName" value="${esc(p.n)}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30"><button class="btn" data-o="prename" data-needs="pName">Save</button></div>
+  <p class="sub" style="margin:14px 0 0">Password</p><div class="kv" style="min-height:44px"><span id="pPwShow" style="font-size:17px;letter-spacing:.04em">${p.pw?(PShow?esc(p.pw):'••••••••'):'<small class="sub">Set a new one to see it here.</small>'}</span>${p.pw?`<button class="btn" data-o="pshow" aria-pressed="${PShow}">${PShow?'Hide':'Show'}</button>`:''}</div>
+  <label for="pPw" class="sub" style="display:block;margin:10px 0 0">New password</label><div class="field"><input id="pPw" type="text" autocomplete="off" spellcheck="false"><button class="btn solid" data-o="ppw" data-needs="pPw" disabled>Set</button></div>
+  <p class="fine" style="margin-top:8px">${p.owner?'Changing your own keeps this phone signed in.':'Changing the username or password signs them out everywhere until they use the new one.'}</p></section>
+  <section><h3>Devices</h3><p class="sub" id="pDevSub">${p.dev.length} of ${p.lim} in use${full?' (full)':''}.</p>
+  <div class="kv srow" style="border-top:0"><span><b id="pLimL">Device limit</b></span><span style="display:flex;align-items:center;gap:6px" role="group" aria-labelledby="pLimL"><button class="btn" data-o="plim" data-d="-1" aria-label="Fewer devices" ${p.lim<=1?'disabled':''} style="min-width:46px;padding:0;justify-content:center">−</button><b aria-live="polite" style="min-width:2ch;text-align:center">${p.lim}</b><button class="btn" data-o="plim" data-d="1" aria-label="More devices" ${p.lim>=10?'disabled':''} style="min-width:46px;padding:0;justify-content:center">+</button></span></div>
+  ${p.dev.map(d=>`<div class="pdev"><span>${esc(d.dn||'A device')}<small>Last used ${when(d.last)}</small></span><button class="btn" data-o="prmdev" data-dev="${esc(d.id)}" aria-label="Sign out ${esc(d.dn||'this device')}">Sign out</button></div>`).join('')}
   ${p.tries.length?`<p class="note" style="margin-top:12px">Tried to sign in on another device: ${p.tries.map(t=>`${esc(t.dn)} (${when(t.ts)})`).join(', ')}.</p>`:''}
-  <div class="kv srow"><span><label for="pLim"><b>Device limit</b></label></span><select id="pLim" style="min-height:44px;font-size:17px;border-radius:8px;background:var(--panel);color:var(--ink);border:0;padding:0 8px">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${p.lim===n?'selected':''}>${n}</option>`).join('')}</select></div></section>
-  <section><h3>New password</h3>${p.owner?'':'<p class="sub">Signs them out everywhere until they use the new one.</p>'}<div class="field"><input id="pPw" type="text" autocomplete="off" spellcheck="false" aria-label="New password for ${esc(p.n)}"><button class="btn solid" data-o="ppw" data-needs="pPw" disabled>Set</button></div></section>
+  ${p.dev.length?`<button class="btn" data-o="poutall" style="margin-top:14px">Sign out of all devices</button><p class="fine" style="margin-top:6px">If a phone is lost or stolen. ${p.owner?'This phone stays signed in.':'Their password still works on a new phone.'}</p>`:''}</section>
+  <section><p class="sub" style="margin:0">${p.mo===1?'1 request':p.mo+' requests'} to Cyren this month.</p></section>
   ${p.owner?'':`<section><div class="btns"><button class="btn" data-o="poff">${p.off?'Turn on':'Turn off'}</button><button class="btn danger" data-o="pdel">Remove ${esc(p.n)}</button></div></section>`}`}
- return back+`<section><p class="sub">Claude this month: $${PEO.spent.toFixed(2)} of $${PEO.cap}. Each person gets ${PEO.day} requests a day.</p></section>
- <section class="rows">${PEO.people.map(x=>`<button class="srow nav" data-o="person" data-n="${esc(x.n)}"><b>${esc(x.n)}${x.owner?' (you)':''}</b><em>${x.off?'Off':`${x.dev.length} of ${x.lim} devices${x.tries.length?' · tried more':''}`}</em>${svgChev}</button>`).join('')}</section>
+ return back+`<section><p class="sub">Tell Cyren this month: $${PEO.spent.toFixed(2)} of $${PEO.cap}. Each person gets ${PEO.day} requests a day.</p></section>
+ <section class="rows">${PEO.people.map(x=>`<button class="srow nav" data-o="person" data-pn="${esc(x.n)}"><b>${esc(x.n)}${x.owner?' (you)':''}</b><em>${x.off?'Off':`${x.dev.length} of ${x.lim} devices${x.tries.length?' · tried more':''}`}</em>${svgChev}</button>`).join('')}</section>
  <section><h3>Add a person</h3><label for="nU" class="sub" style="display:block;margin:0">Username</label><div class="field"><input id="nU" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30"></div>
  <label for="nP" class="sub" style="display:block;margin:12px 0 0">Password</label><div class="field"><input id="nP" type="text" autocomplete="off" spellcheck="false"><button class="btn solid" data-o="padd" data-needs="nP" disabled>Add</button></div>
  <p class="fine" style="margin-top:10px">Send them the username and password yourself. Passwords are stored scrambled, so write them down; you can always set a new one.</p></section>`;
 }
 function peopleAct(act,o){
- if(act==='person'){PSel=o.dataset.n;setPg='person';$('sheetTitle').textContent=PSel;reAbout();$('sheet').scrollTop=0;peopleLoad();return true}
+ if(act==='person'){PSel=o.dataset.pn;PShow=false;setPg='person';$('sheetTitle').textContent=PSel;reAbout();$('sheet').scrollTop=0;peopleLoad();return true}
  if(act==='padd'){const u=$('nU').value.trim(),pw=$('nP').value;if(!u){toast('Type a username.');$('nU').focus();return true}peopleLoad('add',{name:u,pw}).then(ok=>{if(ok)toast(`Added ${u}. Send them their username and password.`)});return true}
  if(act==='ppw'){peopleLoad('pw',{name:PSel,pw:$('pPw').value}).then(ok=>{if(ok)toast('New password set.')});return true}
+ if(act==='pshow'){PShow=!PShow;reAbout();return true}
+ if(act==='plim'){const p=PEO.people.find(x=>x.n===PSel),n=p.lim+(+o.dataset.d);peopleLoad('lim',{name:PSel,lim:n}).then(ok=>{if(ok)toast(`${PSel} can use ${n===1?'1 device':n+' devices'}.`)});return true}
+ if(act==='poutall'){toast(`Sign ${PSel} out of every device?`,null,{label:'Sign out',fn:()=>peopleLoad('outall',{name:PSel}).then(ok=>{if(ok)toast(`${PSel} is signed out everywhere.`)})});return true}
+ if(act==='prename'){const to=$('pName').value.trim();if(!to||to===PSel)return true;const was=PSel;peopleLoad('rename',{name:was,to}).then(ok=>{if(ok){PSel=to;if(PEO.people.some(x=>x.owner&&x.n===to)){DB.me=to;save()}$('sheetTitle').textContent=to;reAbout();toast(`Renamed to ${to}.`)}});return true}
  if(act==='poff'){const p=PEO.people.find(x=>x.n===PSel);peopleLoad('off',{name:PSel,off:!p.off}).then(ok=>{if(ok)toast(p.off?`${PSel} is back on.`:`${PSel} is turned off.`)});return true}
  if(act==='prmdev'){peopleLoad('rmdev',{name:PSel,dev:o.dataset.dev}).then(ok=>{if(ok)toast('Device removed.')});return true}
  if(act==='pdel'){toast(`Remove ${PSel}? They won’t be able to sign in.`,null,{label:'Remove',fn:()=>{const n=PSel;peopleLoad('del',{name:n}).then(ok=>{if(ok){setPg='people';reAbout();toast(`${n} removed.`)}})}});return true}
@@ -2463,7 +2472,7 @@ let tt;
 function toast(msg,undo,alt,why){
  $('toastMsg').textContent=msg;const b=$('toastBtn');b.hidden=!undo;b.onclick=()=>{undo();hideToast()};
  const c=$('toastAlt');c.hidden=!alt;if(alt){c.textContent=alt.label;c.onclick=()=>{hideToast();alt.fn()}}
- /* 6.5: "Say why" (only once Tell Claude is set up) */
+ /* 6.5: "Say why" (only once Tell Cyren is set up) */
  why=aiOn()?why:null;const y=$('toastWhy');y.hidden=!why;if(why)y.onclick=()=>{hideToast();why()};
  const el=$('toast');el.classList.add('show');clearTimeout(tt);el.dataset.ms=undo&&/ removed\.$/.test(msg)?0:alt||undo||why?10000:3800;toastGo();
 }
@@ -3020,7 +3029,7 @@ function stationSheet(){
  const seeds=st.seeds.map((s,i)=>`<span class="chip seed">${esc(s.type==='song'?s.t:s.a)}${i?`<button class="rm" data-unseed="${i}" aria-label="Remove ${esc(s.a)}">${svgX}</button>`:''}</span>`).join('');
  const add=varietyIdeas(st).map(n=>`<button class="chip" data-var="${esc(n)}">${svgPlus}Add ${esc(n)}</button>`).join('');
  return `<section><h3>Tune it</h3><p class="sub">Hear four songs it might play and say which fit.</p><button class="btn" data-o="tune">Start</button></section>
- ${aiOn()?`<section><h3>Tell Claude</h3><label for="aiSt" class="sub" style="display:block">Say how this station should change.</label><textarea id="aiSt" class="aiT" maxlength="500" enterkeyhint="send" placeholder="More 80s synth, fewer ballads"></textarea><button class="btn solid" data-o="aist" data-needs="aiSt" disabled style="margin-top:12px">Send</button>${st.cn?`<p class="fine" style="margin-top:12px"><b>Claude remembers:</b> ${esc(st.cn)}</p><button class="btn" data-o="aiforget">Forget this</button>`:''}</section>`:''}
+ ${aiOn()?`<section><h3>Tell Cyren</h3><label for="aiSt" class="sub" style="display:block">Say how this station should change.</label><textarea id="aiSt" class="aiT" maxlength="500" enterkeyhint="send" placeholder="More 80s synth, fewer ballads"></textarea><button class="btn solid" data-o="aist" data-needs="aiSt" disabled style="margin-top:12px">Send</button>${st.cn?`<p class="fine" style="margin-top:12px"><b>Cyren remembers:</b> ${esc(st.cn)}</p><button class="btn" data-o="aiforget">Forget this</button>`:''}</section>`:''}
  <section><h3>New music</h3><p class="sub">How often ${esc(st.name)} reaches past what you know.</p><div class="dial"><label for="adv">${esc(st.name)}: <output id="aOut">${advName(st)}</output></label><input type="range" id="adv" min="0" max="100" step="5" value="${Math.round(advOf(st)*100)}"><div class="ends"><span>Familiar</span><span>Surprise me</span></div><p class="fine" id="aSub" style="margin-top:6px">${advSub(st)}</p></div>
  </section>
  <section><h3>Energy</h3><p class="sub">Calmer or livelier.</p><div class="dial"><label for="energy">Energy: <output id="eOut">${ENERGY[st.energy-1]}</output></label><input type="range" id="energy" min="1" max="5" step="1" value="${st.energy}"><div class="ends"><span>Mellow</span><span>Upbeat</span></div></div></section>
@@ -3142,7 +3151,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='tired'){tiredOf();return}
  if(act==='aisend'&&AIQ){aiSend(AIQ.st,AIQ.tr,AIQ.ev,$('aiIn').value,o);return}
  if(act==='aist'&&st){aiSend(st,null,'',$('aiSt').value,o);return}
- if(act==='aiforget'&&st){delete st.cn;delete st.cl;delete st.kw;save();resheet(stationSheet());toast('Claude’s notes for this station are cleared.');return}
+ if(act==='aiforget'&&st){delete st.cn;delete st.cl;delete st.kw;save();resheet(stationSheet());toast('Cyren’s notes for this station are cleared.');return}
  if(wakeAct(act))return;
  if(act==='sleepsheet'){openSheet('Sleep timer',sleepSheet(),$('opts'),'sleep');return}
  if(act==='sleep'){const m=o.dataset.m;sleepSet(m==='end'?'end':+m);closeSheet();return}
@@ -3217,7 +3226,6 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.name==='cc'){DB.cc=e.target.value;save();return}
  if(e.target.name==='app'){DB.app=e.target.value;save();renderApp();reAbout();return}
  if(e.target.name==='ai'){DB.ai=e.target.checked;save();renderApp();return}
- if(e.target.id==='pLim'){peopleLoad('lim',{name:PSel,lim:+e.target.value}).then(ok=>{if(ok)toast(`Device limit set to ${e.target.value}.`)});return}
  if(e.target.name==='lyr'){DB.lyr=e.target.checked;save();LY.k='';lyrTick();return}
  if(e.target.name==='ly1'){DB.ly1=e.target.checked;save();LY.i=-2;lyrTick();fitArt();return}
  if(e.target.name==='chg'){const v=e.target.value;DB.smooth=v!=='off';DB.xfade=+v||0;save();volTick();return}
@@ -3796,7 +3804,7 @@ $('history').onclick=e=>{const all=e.target.closest('[data-hall]');if(all){openS
 let NU=null,NUBUSY=false,APPINFO=null;
 /* 4.7 (review): Settings is a short list of rows; each opens its own small page (setPg), with a way back on top */
 let setPg='';
-const SETP={acct:'Account',people:'People',person:'People',ai:'Tell Claude',play:'Playback',lyrics:'Lyrics',look:'Appearance',app:'Music app',lb:'Better suggestions',backup:'Backup and reset',about:'About Cyren'};
+const SETP={acct:'Account',people:'People',person:'People',ai:'Tell Cyren',play:'Playback',lyrics:'Lyrics',look:'Appearance',app:'Music app',lb:'Better suggestions',backup:'Backup and reset',about:'About Cyren'};
 const svgBack='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
 const svgChev='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 const chgOf=()=>DB.smooth===false?'off':blendLen()?String(blendLen()):'fade';
@@ -3813,7 +3821,7 @@ function aboutSheet(){
  ${IOS?'':`<div class="kv srow"><span><label for="chg"><b>Song changes</b></label></span><select id="chg" name="chg" ${SEL}>${[['off','Off'],['fade','Fade'],['3','Blend 3 seconds'],['6','Blend 6 seconds'],['12','Blend 12 seconds']].map(([k,t])=>`<option value="${k}" ${chgOf()===k?'selected':''}>${t}</option>`).join('')}</select></div>
  ${sw('level','Even volume','',DB.level!==false)}`}
  ${sw('clean','Skip explicit songs','',DB.clean,'id="cleanSw"')}</section>`;
- if(setPg==='ai')return back+`<section class="rows">${sw('ai','Tell Claude','“Say why” after you like, dislike or skip a song, and a Tell Claude box in each station.',DB.ai!==false)}</section>${DB.aim?`<section><h3>Claude remembers</h3><p class="sub">${esc(DB.aim)}</p><button class="btn" data-o="aimforget">Forget this</button></section>`:''}`;
+ if(setPg==='ai')return back+`<section class="rows">${sw('ai','Tell Cyren','“Say why” after you like, dislike or skip a song, and a Tell Cyren box in each station.',DB.ai!==false)}</section>${DB.aim?`<section><h3>Cyren remembers</h3><p class="sub">${esc(DB.aim)}</p><button class="btn" data-o="aimforget">Forget this</button></section>`:''}`;
  if(setPg==='acct')return back+`<section class="rows"><div class="kv srow"><span><b>Signed in as ${esc(DB.me||'')}</b><small>${DB.own?'Owner':''}</small></span><button class="btn" data-o="signout">Sign out</button></div></section>`;
  if(setPg==='people'||setPg==='person')return peopleHtml(back);
  if(setPg==='lyrics')return back+`<section class="rows">${sw('lyr','Lyrics','Tap the cover to read along.',DB.lyr!==false)}${sw('ly1','Show the current lyric','',DB.ly1)}</section>`;
@@ -3826,7 +3834,7 @@ function aboutSheet(){
  <div class="btns"><button class="btn" data-o="backup">Save a backup file</button><button class="btn" data-o="restore">Restore from a file</button></div><input type="file" id="restoreIn" accept="application/json,.json,text/plain" hidden>${N()&&N().keepBackup?'<p class="fine" style="margin-top:12px">Cyren also saves a backup by itself every week.</p><div id="abk"></div>':''}</section>
  <section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>`;
  if(setPg==='about')return back+`<section><h3>${v}</h3><p class="sub">Free. No account. Everything stays on this phone.</p><p class="fine">No song repeats within 3 hours, and no artist plays twice in a row.</p><p class="fine">Music data: ListenBrainz, MusicBrainz, AcousticBrainz, Apple, YouTube, LRCLIB, Wikipedia</p></section>`;
- return `${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<section class="rows">${row('play','Playback',ytHttp()&&DB.yt!==false?'Full songs':'Previews')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk])}${row('app','Music app',esc(appName()))}${row('','Your taste','','taste')}${row('lb','Better suggestions',DB.lbu?'On':'Off')}${row('ai','Tell Claude',aiOn()?'On':'Off')}${DB.tok?row('acct','Account',esc(DB.me||'')):''}${DB.own?row('people','People',''):''}${row('backup','Backup and reset','')}</section>
+ return `${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<section class="rows">${row('play','Playback',ytHttp()&&DB.yt!==false?'Full songs':'Previews')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk])}${row('app','Music app',esc(appName()))}${row('','Your taste','','taste')}${row('lb','Better suggestions',DB.lbu?'On':'Off')}${row('ai','Tell Cyren',aiOn()?'On':'Off')}${DB.tok?row('acct','Account',esc(DB.me||'')):''}${DB.own?row('people','People',''):''}${row('backup','Backup and reset','')}</section>
  <section class="rows"><div class="kv srow"><span><b id="appv">${line}</b>${NU&&!NUBUSY?`<small>${v}</small>`:''}</span>${N()?`<button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button>`:''}</div>
  ${av&&NU.notes?`<p class="fine" style="white-space:pre-line;margin:0 0 8px">${esc(NU.notes)}</p>`:''}${row('about','About Cyren','')}</section>`;
 }

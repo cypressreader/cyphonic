@@ -1,7 +1,12 @@
+6.6
+- People: tapping a person now opens their page (it opened the station's settings when music was playing). Their page shows the username and password, both changeable (tap Show to see the password), each device with its own Sign out, a − / + device limit, and "Sign out of all devices" for a lost or stolen phone.
+- Everything says Cyren now: Tell Cyren, Cyren remembers, Picked by Cyren.
+- While Cyren thinks, its logo glows with soft color moving through its lines.
+
 6.5
-- Tell Claude: after you like, dislike or skip a song, tap "Say why" and say what you think in your own words. Claude changes the station to match, and its short reply says what changed. One Undo puts everything back.
-- Each station's settings have a Tell Claude box ("more 80s synth, fewer ballads"). It shows what Claude remembers about that station, and you can clear it.
-- Describe a station: on the Start page, say what you want to hear ("upbeat 80s synth for a night drive"). Claude may ask a quick question or two, then builds the station, names it and sets it up.
+- Tell Cyren: after you like, dislike or skip a song, tap "Say why" and say what you think in your own words. Cyren changes the station to match, and its short reply says what changed. One Undo puts everything back.
+- Each station's settings have a Tell Cyren box ("more 80s synth, fewer ballads"). It shows what Cyren remembers about that station, and you can clear it.
+- Describe a station: on the Start page, say what you want to hear ("upbeat 80s synth for a night drive"). Cyren may ask a quick question or two, then builds the station, names it and sets it up.
 - Sign in: everyone signs in once with a username and password. The owner adds people, sets their passwords, and sees their devices in Settings > People. Each person can use up to 3 devices.
 
 6.4

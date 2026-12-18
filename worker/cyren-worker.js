@@ -9,8 +9,9 @@
  *      station changed, and Claude answers with a short reply, changes from a fixed list, and a short note to remember.
  *      David's Anthropic key lives only here, as the worker secret ANTHROPIC_API_KEY; the app never sees it.
  *   4. (6.5) keeps the list of people who may use Cyren (/Cyren/api/acct), in the KV namespace 'cyren-people' (binding CY).
- *      The first account made is the owner; only the owner sees and changes the list. Passwords are stored only as salted
- *      PBKDF2 hashes. Each person may use up to `lim` devices (3 unless the owner changes it); a sign-in from one more is
+ *      The first account made is the owner; only the owner sees and changes the list. Passwords are checked against
+ *      salted PBKDF2 hashes; a copy the owner can read back (David: "their user name and password where I can change them")
+ *      is kept encrypted (AES-GCM, key 'pwkey' in the same storage) and is shown only on the owner's People page. Each person may use up to `lim` devices (3 unless the owner changes it); a sign-in from one more is
  *      refused and noted for the owner. Claude is capped at DAY requests a person a day and MONTH dollars a month in all.
  * Free plan. Deployed with the Cloudflare API (see README, "Web version"); a redeploy must keep the secret and the KV binding.
  */
@@ -52,7 +53,7 @@ Answer with changes from the fixed list, only ones their words support:
 - more_genre / less_genre: lean toward or away from a style. name is one short word as music stores label genres (e.g. "synth", "punk", "country", "electronic", "acoustic", "metal", "rap", "jazz").
 - add_artist: add an artist the station should also draw from (a real artist that fits what they asked for).
 - energy, new_music, range, era: set a dial to level.
-A skip or a dislike is often about the moment, not the artist: unless they say so, prefer less_artist over a ban. If their words are only about this one song, change nothing and say it's noted. Never invent facts about songs. Keep reply short and friendly; do not repeat the song or artist name more than once. Always rewrite note and about_me in full.`;
+A skip or a dislike is often about the moment, not the artist: unless they say so, prefer less_artist over a ban. If their words are only about this one song, change nothing and say it's noted. Never invent facts about songs. Keep reply short and friendly; do not repeat the song or artist name more than once. Always rewrite note and about_me in full. In reply you speak as Cyren, the app; never call yourself Claude.`;
 
 const DAY = 40, MONTH = 10, LIM = 3;
 const b64 = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -84,6 +85,16 @@ async function who(req, env) {
     u.cur = c.d; return u;
   } catch (e) { return null; }
 }
+async function pwKey(env) {
+  let k = await env.CY.get('pwkey');
+  if (!k) { k = b64(crypto.getRandomValues(new Uint8Array(32))); await env.CY.put('pwkey', k); }
+  return crypto.subtle.importKey('raw', ub64(k), 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+async function seal(env, pw) { const iv = crypto.getRandomValues(new Uint8Array(12));
+  return b64(iv) + '.' + b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await pwKey(env), enc.encode(pw)))); }
+async function unseal(env, e) { if (!e) return ''; try { const [iv, ct] = e.split('.');
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(iv) }, await pwKey(env), ub64(ct))); } catch (x) { return ''; } }
+async function setPw(env, u, pw) { u.s = b64(crypto.getRandomValues(new Uint8Array(16))); u.h = await hashPw(pw, u.s); u.e = await seal(env, pw); }
 const save = (env, u) => { const x = Object.assign({}, u); delete x.cur; return env.CY.put(ukey(u.n), JSON.stringify(x)); };
 const pub = u => ({ n: u.n, owner: !!u.owner, off: !!u.off, lim: u.lim || LIM, dev: Object.entries(u.dev || {}).map(([id, d]) => Object.assign({ id }, d)),
   tries: (u.tries || []).slice(-5), mo: u.use && u.use.m === today().slice(0, 7) ? u.use.mn : 0, last: Math.max(0, ...Object.values(u.dev || {}).map(d => d.last || 0)) });
@@ -101,8 +112,7 @@ async function acct(req, env) {
     let u;
     if (op === 'setup') {
       if (await env.CY.get('owner')) return json({ error: 'taken' }, 409);
-      const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
-      u = { n, s: salt, h: await hashPw(pw, salt), owner: true, lim: LIM, g: 0, dev: {}, made: now };
+      u = { n, owner: true, lim: LIM, g: 0, dev: {}, made: now }; await setPw(env, u, pw);
       await env.CY.put('owner', n.toLowerCase());
     } else {
       u = await env.CY.get(ukey(n), 'json');
@@ -128,7 +138,7 @@ async function acct(req, env) {
   if (op === 'out') { delete me.dev[me.cur]; await save(env, me); return json({ ok: 1 }); }
   if (!me.owner) return json({ error: 'owner' }, 403);
   const listAll = async () => { const r = await env.CY.list({ prefix: 'u:' }), all = [];
-    for (const k of r.keys) { const u = await env.CY.get(k.name, 'json'); if (u) all.push(pub(u)); }
+    for (const k of r.keys) { const u = await env.CY.get(k.name, 'json'); if (u) all.push(Object.assign(pub(u), { pw: await unseal(env, u.e) })); }
     const m = +(await env.CY.get('m:' + today().slice(0, 7)) || 0);
     return json({ people: all.sort((a, c) => (c.owner - a.owner) || a.n.localeCompare(c.n)), spent: m, cap: MONTH, day: DAY }); };
   if (op === 'list') return listAll();
@@ -138,21 +148,35 @@ async function acct(req, env) {
     if (!okName(n)) return json({ error: 'name' }, 400);
     if (pw.length < 4) return json({ error: 'short' }, 400);
     if (await env.CY.get(key)) return json({ error: 'exists' }, 409);
-    const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
-    await env.CY.put(key, JSON.stringify({ n, s: salt, h: await hashPw(pw, salt), lim: LIM, g: 0, dev: {}, made: now }));
+    const nu = { n, lim: LIM, g: 0, dev: {}, made: now }; await setPw(env, nu, pw);
+    await env.CY.put(key, JSON.stringify(nu));
     return listAll();
   }
   const u = await env.CY.get(key, 'json');
   if (!u) return json({ error: 'none' }, 404);
   const self = u.owner;
-  if (op === 'pw') { const pw = String(b.pw || ''); if (pw.length < 4) return json({ error: 'short' }, 400); u.s = b64(crypto.getRandomValues(new Uint8Array(16))); u.h = await hashPw(pw, u.s);
+  if (op === 'pw') { const pw = String(b.pw || ''); if (pw.length < 4) return json({ error: 'short' }, 400); await setPw(env, u, pw);
     if (!self) { u.g = (u.g || 0) + 1; u.dev = {}; } }
+  /* a lost or stolen phone: every device signs in again (the owner keeps the one in hand) */
+  else if (op === 'outall') { u.g = (u.g || 0) + 1; u.dev = self && u.dev[me.cur] ? { [me.cur]: u.dev[me.cur] } : {}; u.tries = []; }
+  else if (op === 'rename') {
+    const nn = String(b.to || '').trim();
+    if (!okName(nn)) return json({ error: 'name' }, 400);
+    if (ukey(nn) !== key && await env.CY.get(ukey(nn))) return json({ error: 'exists' }, 409);
+    u.n = nn; if (!self) { u.g = (u.g || 0) + 1; u.dev = {}; }
+    await env.CY.delete(key); await save(env, u);
+    if (self) await env.CY.put('owner', nn.toLowerCase());
+    const res = await listAll(), o = await res.json();
+    if (self) o.t = await mint(env, u, me.cur);
+    return json(o);
+  }
   else if (op === 'off' && !self) u.off = !!b.off;
   else if (op === 'lim') u.lim = Math.max(1, Math.min(10, Math.round(+b.lim) || LIM));
   else if (op === 'rmdev') { delete u.dev[String(b.dev || '')]; u.tries = []; }
   else if (op === 'del' && !self) { await env.CY.delete(key); return listAll(); }
   else return json({ error: 'bad' }, 400);
   await save(env, u);
+  if (self && op === 'outall') { const o = await (await listAll()).json(); o.t = await mint(env, u, me.cur); return json(o); }
   return listAll();
 }
 
@@ -171,7 +195,7 @@ const BUILD = { type: 'object', additionalProperties: false, required: ['done', 
     more_genres: { type: 'array', items: { type: 'string' }, description: 'Up to 3 one-word genre labels to lean toward, as music stores label genres.' },
     less_genres: { type: 'array', items: { type: 'string' }, description: 'Up to 3 one-word genre labels to avoid.' },
     note: { type: 'string', description: 'Under 300 characters: what this listener wants from the station, to remember later.' } } } } };
-const BSYS = `You build stations for a personal music radio app called Cyren. The listener describes the station they want. If the description is clear enough to pick artists and settings, build it now (done true). Only if something important is unclear (for example "workout music" with no hint of style), ask ONE short question with 2 to 4 tap-to-answer choices (done false). Never ask more than two questions in total: once there are two answers, always build. Fill unused fields with empty strings, empty lists, or 0.`;
+const BSYS = `You build stations for a personal music radio app called Cyren. The listener describes the station they want. If the description is clear enough to pick artists and settings, build it now (done true). Only if something important is unclear (for example "workout music" with no hint of style), ask ONE short question with 2 to 4 tap-to-answer choices (done false). Never ask more than two questions in total: once there are two answers, always build. Fill unused fields with empty strings, empty lists, or 0. You speak as Cyren, the app; never call yourself Claude.`;
 
 function json(o, status) { return new Response(JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }); }
 
@@ -205,7 +229,7 @@ async function ask(req, env) {
   { const t = m.usage || {}, cost = ((t.input_tokens || 0) * 0.10 + (t.output_tokens || 0) * 0.50) / 1e6;
     use.d++; use.mn++; me.use = use; await save(env, me);
     await env.CY.put(mk, String(+(await env.CY.get(mk) || 0) + cost)); }
-  if (m.stop_reason === 'refusal') return json(build ? { done: false, refused: 1 } : { reply: 'Claude can’t help with that one.', actions: [], note: '', about_me: '', keep: 1 });
+  if (m.stop_reason === 'refusal') return json(build ? { done: false, refused: 1 } : { reply: 'Cyren can’t help with that one.', actions: [], note: '', about_me: '', keep: 1 });
   const t = (m.content || []).find(c => c.type === 'text');
   try { return json(JSON.parse(t.text)); } catch (e) { return json({ error: 'busy' }, 502); }
 }

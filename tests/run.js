@@ -378,11 +378,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await signIn(P, 'David', 'owner-pw');
     await P.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 });
     ok(await S(P, () => window.__cy.DB.own && window.__cy.DB.me === 'David' && !document.body.children[0].inert), 'the first account is the owner, and the app opens');
+    /* David's video: People opened with a station playing, and a tap on a person opened the station's settings */
+    await startSong(P, 'dreams', 'Dreams'); await waitQueue(P, 4);
     await gear(P); ok(await P.locator('#sheetBody [data-pg=people]').count() === 1, 'the owner has People in Settings');
     await P.locator('#sheetBody [data-o=setp][data-pg=people]').click(); await P.waitForSelector('#sheetBody #nU');
     await P.fill('#nU', 'Sam'); await P.fill('#nP', 'sam-pw'); await P.click('#sheetBody [data-o=padd]');
-    await P.waitForSelector('#sheetBody [data-o=person][data-n=Sam]', { timeout: 8000 });
-    ok(/Claude this month: \$0\.00 of \$10/.test(await text(P, '#sheetBody')), 'People shows Claude’s spending this month');
+    await P.waitForSelector('#sheetBody [data-o=person][data-pn=Sam]', { timeout: 8000 });
+    ok(/Tell Cyren this month: \$0\.00 of \$10/.test(await text(P, '#sheetBody')), 'People shows Claude’s spending this month');
     /* Sam on three devices, then a fourth */
     const sams = [];
     for (let i = 0; i < 4; i++) { const d = await dev(); await d.page.waitForFunction(() => document.getElementById('gateH').textContent === 'Sign in to Cyren', null, { timeout: 8000 }); sams.push(d);
@@ -393,14 +395,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await sams[3].page.locator('#gate').isVisible(), 'a fourth device is turned away');
     await gear(sams[1].page); ok(await sams[1].page.locator('#sheetBody [data-pg=people]').count() === 0, 'Sam has no People page');
     /* the owner sees it and makes room */
-    await P.click('#sheetBody [data-o=person][data-n=Sam]'); await P.waitForSelector('#sheetBody [data-o=prmdev]');
+    await P.click('#sheetBody [data-o=person][data-pn=Sam]'); await P.waitForSelector('#sheetBody [data-o=prmdev]');
     const pg = await text(P, '#sheetBody');
     ok(/3 of 3 in use/.test(pg) && /Tried to sign in on another device/.test(pg), 'the owner sees Sam’s devices and the extra try');
     await P.locator('#sheetBody [data-o=prmdev]').first().click(); await P.waitForFunction(() => /2 of 3 in use/.test(document.getElementById('sheetBody').innerText), null, { timeout: 8000 });
-    await P.selectOption('#pLim', '4'); await P.waitForFunction(() => /2 of 4 in use/.test(document.getElementById('sheetBody').innerText), null, { timeout: 8000 });
-    ok(true, 'removing a device and raising the limit');
+    await P.click('#sheetBody [data-o=plim][data-d="1"]'); await P.waitForFunction(() => /2 of 4 in use/.test(document.getElementById('sheetBody').innerText), null, { timeout: 8000 });
+    ok(true, 'signing out a device and raising the limit with +');
+    ok(await P.locator('#sheetBody #pName').inputValue() === 'Sam' && /••••/.test(await text(P, '#pPwShow')), 'Sam’s page shows the username and a hidden password');
+    await P.click('#sheetBody [data-o=pshow]'); eq(await text(P, '#pPwShow'), 'sam-pw', 'Show reveals the password to the owner');
+    await P.click('#sheetBody [data-o=poutall]'); await P.click('#toastAlt');
+    await P.waitForFunction(() => /0 of 4 in use/.test(document.getElementById('sheetBody').innerText), null, { timeout: 8000 });
+    await S(sams[1].page, () => window.acctCheck(true)); await sams[1].page.waitForSelector('#gate:not([hidden])', { timeout: 8000 });
+    ok(true, 'Sign out of all devices signs every phone out');
+    await P.fill('#pName', 'Samuel'); await P.click('#sheetBody [data-o=prename]');
+    await P.waitForFunction(() => document.getElementById('sheetTitle').textContent === 'Samuel' && document.getElementById('pName').value === 'Samuel', null, { timeout: 8000 });
+    await signIn(sams[1].page, 'samuel', 'sam-pw'); await sams[1].page.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 });
+    ok(true, 'a new username works');
+    await P.click('#sheetBody .sback'); await P.waitForSelector('#sheetBody [data-o=person][data-pn=Samuel]'); ok(true, 'and People has a way back');
+    await P.click('#sheetBody [data-o=person][data-pn=Samuel]'); await P.waitForSelector('#sheetBody [data-o=poff]');
     /* turning Sam off signs every device out at the next check */
-    await P.click('#sheetBody [data-o=poff]'); await P.waitForFunction(() => /· Off/.test(document.getElementById('sheetBody').innerText), null, { timeout: 8000 });
+    await P.click('#sheetBody [data-o=poff]'); await P.waitForFunction(() => /Turn on/.test(document.getElementById('sheetBody').innerText), null, { timeout: 8000 });
     await S(sams[2].page, () => window.acctCheck(true));
     await sams[2].page.waitForSelector('#gate:not([hidden])', { timeout: 8000 });
     ok(/signed out/.test(await text(sams[2].page, '#gateErr')), 'a person turned off is signed out');
@@ -429,10 +443,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(JSON.stringify(st.seeds) === '["Fleetwood Mac","Eagles"]' && st.e === 4 && st.adv === 40 && st.r5 === 3 && st.era === '1980' && st.kw.rock === 1 && st.cn === 'Synth for driving.' && !st.open,
       'the station is built with Claude’s artists, dials, style and note: ' + JSON.stringify(st));
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.now && s.queue.length >= 4; }, null, { timeout: 15000 });
-    ok(/Picked by Claude|For fans of|Fans of/.test(await text(page, '#why')) && !/Variety you added/.test(await text(page, '#why')), 'and it plays, saying Claude picked it: ' + await text(page, '#why'));
+    ok(/Picked by Cyren|For fans of|Fans of/.test(await text(page, '#why')) && !/Variety you added/.test(await text(page, '#why')), 'and it plays, saying Claude picked it: ' + await text(page, '#why'));
     await ctx.close();
   };
-  tests['6.5: Tell Claude: say why, and the station changes'] = async () => {
+  tests['6.5: Tell Cyren: say why, and the station changes'] = async () => {
     const { ctx, page } = await open({ test: { fast: true, api: '/apitest/' } });
     const asked = [];
     let answer = null;
@@ -468,7 +482,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => { const s = window.__cy.curSt(); return s.energy === 3 && !s.kw; }), 'one Undo puts the station back');
     /* the station's own box: a block on this station, never the artist it is built on */
     await openSt(page);
-    ok((await text(page, '#sheetBody')).includes('Claude remembers: Wants it livelier.'), 'the station shows what Claude remembers');
+    ok((await text(page, '#sheetBody')).includes('Cyren remembers: Wants it livelier.'), 'the station shows what Cyren remembers');
     const seedA = await S(page, () => window.__cy.curSt().seeds[0].a);
     answer = { reply: 'Done.', note: 'No ' + other + '.', about_me: '', actions: [{ do: 'ban_here', name: other, level: 0 }, { do: 'ban_here', name: seedA, level: 0 }, { do: 'era', name: '', level: 1980 }] };
     await page.fill('#aiSt', 'no more ' + other); await page.click('#sheetBody [data-o=aist]');
@@ -477,17 +491,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(st2.ban.length === 1 && st2.ban[0] === other && st2.q === 0 && st2.era === '1980' && st2.aim === 'Likes pop.', 'blocked here (not the station’s own artist), the era set, and an empty note leaves the old one: ' + JSON.stringify(st2));
     eq(asked[asked.length - 1].body.ctx.event.what, 'changing the station', 'the station box asks about the station');
     /* signed out on the server */
-    await S(page, () => { window.__cy.DB.tok = 'nope'; });
+    await S(page, () => { window.__cy.DB.tok = 'nope'; const s = window.__cy.curSt(); s.era = ''; s.r5 = 2; });
     await sleep(400); await page.click('#up');
     /* a busy test machine can outlast the message's 10 seconds before a click lands, so the button is pressed directly once it is offered */
-    ok(await S(page, () => !document.getElementById('toastWhy').hidden), 'a like offers "Say why"'); await page.$eval('#toastWhy', b => b.click()); await page.waitForSelector('#sheet.show #aiIn');
+    ok(await S(page, () => !document.getElementById('toastWhy').hidden), 'a like offers "Say why": ' + await toastText(page) + ' / ' + await S(page, () => [window.__cy.DB.tok, window.__cy.DB.ai, document.getElementById('sheet').dataset.k])); await page.$eval('#toastWhy', b => b.click()); await page.waitForSelector('#sheet.show #aiIn');
     await page.fill('#aiIn', 'great chorus'); await page.click('#sheetBody [data-o=aisend]');
     await page.waitForFunction(() => !window.__cy.DB.tok, null, { timeout: 8000 });
     ok(true, 'a sign-in the server no longer knows is dropped');
     await S(page, () => { window.__cy.DB.tok = 'abc'; });
     await page.click('#sheetClose'); await sleep(300);
     await gear(page, 'ai'); await page.locator('#sheetBody input[name=ai]').uncheck();
-    ok(await S(page, () => window.__cy.DB.ai === false), 'Tell Claude can be switched off');
+    ok(await S(page, () => window.__cy.DB.ai === false), 'Tell Cyren can be switched off');
     await ctx.close();
   };
   tests['6.3: influences, a scene, and classical works kept whole'] = async () => {
