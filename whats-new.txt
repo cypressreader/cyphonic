@@ -1,3 +1,6 @@
+7.0
+- iPhone: songs play on the website (in 6.9 they kept loading). An iPhone’s browser starts a YouTube video only when the video itself is tapped, so on an iPhone Cyren plays the 30-second previews, and your first tap lets each next song start by itself.
+
 6.9
 - iPhone: songs play on the website. Apple won’t give an iPhone’s web browser song results (it sends it to the Music app), so on an iPhone Cyren finds songs on Deezer and plays Deezer’s 30-second previews. Apple’s charts still come from Apple.
 

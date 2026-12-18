@@ -841,7 +841,7 @@ body:has(#app.playing)::before{display:none}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='6.9';
+const APP_LABEL='7.0';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1435,6 +1435,14 @@ function requeue(st){const q=st.queue||[];st.drop=(st.drop||[]).concat(q.filter(
    A station plays each song in full from YouTube when Cyren finds it there (inside the Android app, and while "Full songs from YouTube" is on).
    Otherwise, or when no YouTube copy will play, it plays Apple's 30-second preview. "au" looks the same to the rest of the app either way. */
 const ap=new Audio();ap.preload='auto';
+/* 7.0: an iPhone lets a page start sound only from a tap; a song starts after Cyren has looked it up, too late, so the
+   first tap plays the player silently once, and from then on it may start each song itself */
+if(IOSWEB){const wake=()=>{removeEventListener('touchend',wake,true);removeEventListener('click',wake,true);if(!ap.paused)return;
+  const had=ap.getAttribute('src'),s0=had||'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==';
+  if(!had)ap.src=s0;ap.muted=true;const p=ap.play();
+  const done=()=>{ap.muted=false;if(ap.getAttribute('src')===s0&&!(typeof wantPlay!=='undefined'&&wantPlay&&had)){ap.pause();if(!had)ap.removeAttribute('src')}};
+  if(p&&p.then)p.then(done,done);else done()};
+ addEventListener('touchend',wake,true);addEventListener('click',wake,true)}
 let AWAY=false;/* the app is out of sight (Android says so: the web view itself is kept "visible", so the music is not paused) */
 const hid=()=>document.hidden||AWAY;
 window.cyAway=a=>{AWAY=!!a;if(AWAY)saveNow();beatGo()};
@@ -1442,7 +1450,9 @@ const natHttp=()=>{const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNa
 /* On the web (cypressreader.com/Cyren), a page may not search YouTube itself, so a small relay on the same site does it */
 const YTR=TEST.ytRelay||(location.hostname==='cypressreader.com'&&/^\/cyren\//i.test(location.pathname)?'/Cyren/api/yt':'');
 const ytHttp=()=>natHttp()||(YTR?{request:o=>fetch(YTR,{method:'POST',headers:{'Content-Type':'application/json','X-Cyren-Token':DB.tok||''},body:JSON.stringify(o.data),signal:AbortSignal.timeout(10000)}).then(async r=>({status:r.status,data:await r.text()}))}:null);
-const ytWanted=()=>DB.yt!==false&&!!ytHttp();
+/* 7.0: an iPhone's browser starts a YouTube video only when the video itself is tapped, so there the full song never
+   started and the song kept loading (David's friend); an iPhone's browser plays the previews */
+const ytWanted=()=>DB.yt!==false&&!!ytHttp()&&!(IOSWEB&&!natHttp());
 /* the YouTube player's own page script, loaded the first time a full song is wanted */
 let ytApiP=null;
 function ytApi(){

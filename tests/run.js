@@ -410,6 +410,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(dzAsked.some(u => /\/search\?/.test(u)), 'an iPhone finds songs on Deezer, through Cyren’s server');
       ok(!relayed.some(u => /\/search\?/.test(u)), 'and Cyren’s server never asks Apple');
       ok(await S(page, () => /^https:\/\/cypressreader\.com\/Cyren\/api\/dzp\/\d+$/.test(window.__cy.curSt().now.it.prev)), 'a song keeps a fixed address for its preview');
+      ok(await S(page, () => !ytWanted()), 'an iPhone’s browser plays previews, not YouTube (it starts a video only when the video is tapped)');
       await page.waitForFunction(() => ap.currentTime > 0.2, null, { timeout: 10000 }).catch(() => {});
       ok(await S(page, () => ap.currentTime > 0.2 && /\/dzp\//.test(ap.currentSrc)) && dzpOk > 0, 'and it plays its Deezer preview: ' + await title(page));
       ok(!/Couldn’t reach Apple/.test(await toastText(page)) && (await title(page)).length > 0, 'no “Couldn’t reach Apple” message');
