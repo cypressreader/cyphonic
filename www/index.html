@@ -845,7 +845,7 @@ body:has(#app.playing)::before{display:none}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='7.8.2';
+const APP_LABEL='7.9';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -2790,7 +2790,7 @@ async function shareTitle(url){const H=natHttp();if(!H||!/^https:\/\//.test(url)
   const r=await H.request({url,method:'GET'});const h=String(r.data||''),m=h.match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i)||h.match(/<title>([^<]+)<\/title>/i);
   return m?m[1].replace(/&amp;/g,'&').replace(/&#39;|&#x27;/g,"'").replace(/&quot;/g,'"'):''}catch(e){return ''}}
 window.cyShare=async text=>{
- {const b=blParse(text);if(b){blOffer(b);return}const x=stParse(text);if(x){stOffer(x);return}}
+ {const b=blParse(text);if(b){blOffer(b);return}const x=stParse(text);if(x){stOffer(x);return}if(/#pl=/.test(text)){plGot(await plParse(text));return}}
  const url=(String(text||'').match(/https?:\/\/\S+/)||[''])[0];let w=shareWords(text);
  if(!w&&url)w=shareWords(await shareTitle(url));
  if(!w){toast('Cyren couldn’t tell which song that was. Try searching for it.');location.hash='start';return}
@@ -3332,7 +3332,6 @@ $('sheetBody').addEventListener('click',e=>{
   const p={id:'p'+nowMs().toString(36),name,kind:'mine',ts:nowMs(),tracks:[]};DB.playlists.unshift(p);save();renderStations();plEdit=false;openSheet(p.name,playlistSheet(p),null,'playlist');toast(`${name} is ready. Add songs from the More button on any song.`);return}
  if(alongAct(act,o))return;
  if(tuneAct(act,o))return;
- if(act==='plplain'){sharePlaylist(o.dataset.id,'plain');return}
  if(/^(plrename|pledit|plup|pldown|plrm)$/.test(act)){
   const p=DB.playlists.find(x=>x.id===(o.dataset.id||plOpen));if(!p||p.auto)return;const i=+o.dataset.i,T=p.tracks;
   if(act==='plrename'){const v=String($('plName').value||'').trim();if(!v){toast('A playlist needs a name.');return}p.name=v;$('sheetTitle').textContent=v;toast('Renamed to '+v+'.')}
@@ -3348,6 +3347,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='teach'){teach();return}
  if(act==='station'){stPg='';openSheet(st.name,stationSheet(),$('stBtn'),'station');return}
  if(act==='stimp'&&stIn){stImport(stIn);return}
+ if(act==='plimp'&&plIn){plImport(plIn);return}
  if(act==='blmake'&&blIn){blMake(blIn);return}
  if(act==='blsend'){sendBlend();return}
  if(act==='playdisc'){playDisc();return}
@@ -3395,6 +3395,8 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='restore'){$('restoreIn').value='';$('restoreIn').click();return}
  if(act==='plshare'){sharePlaylist(o.dataset.id,'text');return}
  if(act==='plcsv'){sharePlaylist(o.dataset.id,'csv');return}
+ if(act==='plmove'){sharePlaylist(o.dataset.id,'move');return}
+ if(act==='plsend'){sendPlaylist(o.dataset.id);return}
  if(act==='pldel'){const i=DB.playlists.findIndex(p=>p.id===o.dataset.id);if(i>=0){const p=DB.playlists.splice(i,1)[0];save();closeSheet();renderStations();toast(`${p.name} removed.`,()=>{DB.playlists.splice(i,0,p);save();renderStations()})}return}
  const am=e.target.closest('[data-am]');if(am){openUrl(am.dataset.am);return}
  const us=e.target.closest('[data-unseed]');if(us){const s=st.seeds.splice(+us.dataset.unseed,1)[0];const rt=rtOf(st);for(const [k,c] of rt.cands)if(c.tag==='variety'&&artistKey(c.by)===artistKey(s.a)||c.tag==='variety'&&artistKey(c.a)===artistKey(s.a))rt.cands.delete(k);rt.done.delete('a|'+artistKey(s.a));st.queue=st.queue.filter(q=>rt.cands.has(q.k));fillQueue(st);renderUpNext();resheet(stationSheet());toast(`${s.a} removed from this station.`);return}
@@ -3515,9 +3517,10 @@ function playlistSheet(p){
  return `<section><p class="sub" style="margin-top:0">${p.kind==='radio'?(n===1?'1 live station':n+' live stations'):n===1?'1 song':n+' songs'}${p.auto?'. Every song you like joins by itself':p.kind==='liked'?' you liked':p.kind==='heard'?' this station played for you':''}${p.auto?'':' · saved '+esc(new Date(p.ts).toLocaleDateString([],{month:'long',day:'numeric'}))}. Tap a song to play from there.</p>
  <div class="btns"><button class="btn solid" data-o="plplay" data-id="${p.id}" ${n?'':'disabled'}>${svgPlay}Play</button><button class="btn" data-o="plshuf" data-id="${p.id}" ${n?'':'disabled'}>Shuffle</button></div></section>
  <section class="optlist">${p.kind==='radio'?'':`${R('plstation',icRadio,'Start a station from it','Songs like these, chosen fresh',!n)}
+ ${R('plmove',icCopy,'Move it to '+esc(appName()),'Copies the songs and opens TuneMyMusic, a free site that builds the whole playlist in '+esc(appName()))}
  ${R('along',icAdd,left&&left<n?`Keep adding to ${esc(appName())} (${left} left)`:`Add to ${esc(appName())}`,why,!n)}
+ ${R('plsend',icShare,'Send this playlist','A link that opens it in Cyren')}
  ${R('plshare',icShare,'Share the list','The song names, numbered')}
- ${R('plplain',icCopy,'Copy for import tools','Artist - Title lines for TuneMyMusic or Soundiiz, which build the whole playlist in '+esc(appName()))}
  ${R('plcsv',icSave,'Save as a file','A spreadsheet of the songs and their links')}`}
  ${p.auto?'':R('pledit',icList,plEdit?'Done changing':p.kind==='radio'?'Reorder or remove stations':'Reorder or remove songs','',!n,` aria-pressed="${plEdit}"`)}
  ${p.auto?'':R('pldel',icBin,'Remove this playlist','')}</section>
@@ -3602,10 +3605,11 @@ async function sharePlaylist(id,how){
    if(n&&n.shareFile){await n.shareFile({name:fname+'.csv',mime:'text/csv',data:b64(csv)});return}
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=fname+'.csv';document.body.append(a);a.click();a.remove();toast('Playlist file saved.');return;
   }
-  if(how==='plain'){
+  if(how==='move'){
    const plain=plTracks(p).map(t=>t.a+' - '+t.t).join('\n')+'\n';window.__lastExport={name:fname+'.txt',data:plain};
    try{await navigator.clipboard.writeText(plain)}catch(e){if(n&&n.shareText){await n.shareText({title:p.name,text:plain});return}throw e}
-   toast('Copied. Paste it into TuneMyMusic or Soundiiz to build the playlist.');return;
+   /* 7.9: TuneMyMusic's paste-a-list page for the reader's own app: paste, sign in there, and it builds the playlist */
+   {const u='https://www.tunemymusic.com/transfer/freetext-to-'+{apple:'apple-music',spotify:'spotify',ytm:'youtube-music'}[appKey()];window.__lastOpen=u;openUrl(u);toast('Copied. On TuneMyMusic, paste the songs, then sign in to '+appName()+' to build the playlist.');return}
   }
   const text=playlistText(p);window.__lastExport={name:fname+'.txt',data:text};
   if(n&&n.shareText){await n.shareText({title:p.name,text});return}
@@ -3650,6 +3654,36 @@ function stImport(x){
  if(!st){st={id:'s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),sk,name:x.name,seeds:x.seeds,mode:x.mode,adv:x.adv,deep:x.deep,aw:{},energy:x.energy,when:nowMs(),now:null,queue:[],saved:false,fresh:1};if(x.near)st.near=x.near;if(x.r5)st.r5=x.r5;if(x.era)st.era=x.era;DB.stations.push(st)}
  if(sheetOpen())closeSheet();wantPlay=true;openStation(st,true);toast(`${st.name} is in your Library now.`);
 }
+/* ---------- 7.9: send a playlist: a link that carries its name and songs, squeezed small, so it needs no account and
+   no server. Like a station link it opens the web version; the Android app takes it pasted in or shared to it ---------- */
+const PLLINK='https://cypressreader.com/Cyren/#pl=';
+const zpipe=async(d,C)=>new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new C('deflate-raw'))).arrayBuffer());
+const u8b64u=b=>{let o='';for(let i=0;i<b.length;i+=0x8000)o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(o).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+async function plLink(p){const j=JSON.stringify({n:p.name,s:plTracks(p).slice(0,500).map(t=>[t.t,t.a])});
+ if(window.CompressionStream)try{return PLLINK+'z'+u8b64u(await zpipe(j,CompressionStream))}catch(e){}
+ return PLLINK+'j'+b64u(j)}
+async function plParse(txt){
+ const m=/#pl=([zj])([A-Za-z0-9_-]{8,80000})/.exec(String(txt||''));if(!m)return null;
+ try{const j=JSON.parse(m[1]==='z'?new TextDecoder().decode(await zpipe(Uint8Array.from(atob(m[2].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),DecompressionStream)):unb64u(m[2]));
+  const cut=v=>String(v||'').trim().slice(0,200),seen=new Set();
+  const tracks=(Array.isArray(j.s)?j.s:[]).slice(0,500).map(x=>Array.isArray(x)?{t:cut(x[0]),a:cut(x[1]),url:'',alb:''}:{}).filter(x=>x.t&&x.a&&!seen.has(keyOf(x.t,x.a))&&seen.add(keyOf(x.t,x.a)));
+  return tracks.length?{name:cut(j.n).slice(0,60)||'A playlist',tracks}:null}catch(e){return null}}
+async function sendPlaylist(id){
+ const p=DB.playlists.find(x=>x.id===id);if(!p)return;const url=await plLink(p),text=`Listen to ${p.name} on Cyren: ${url}`,n=N();window.__lastShare=text;
+ try{
+  if(n&&n.shareText){await n.shareText({title:p.name,text});return}
+  if(navigator.share){await navigator.share({title:p.name,text:`Listen to ${p.name} on Cyren`,url});return}
+  await navigator.clipboard.writeText(text);toast('Link copied.');
+ }catch(e){if(e&&e.name==='AbortError')return;toast('Sharing didn’t work that time. Try again.')}
+}
+let plIn=null;
+const plGot=x=>x?plOffer(x):toast('That playlist link didn’t come through whole. Ask for it again.');
+function plOffer(x){plIn=x;const n=x.tracks.length;openSheet('A playlist for you',`<section><p class="sub"><b>${esc(x.name)}</b>, ${n===1?'1 song':n+' songs'}: ${esc(x.tracks.slice(0,3).map(t=>t.t+' by '+t.a).join(', '))}${n>3?' and more':''}.</p><div class="btns"><button class="btn solid" data-o="plimp">Add to my library</button></div></section>`,null,'plin')}
+function plImport(x){
+ /* the same songs sent twice don't make a second copy */
+ const sig=q=>q.map(t=>keyOf(t.t,t.a)).join('|');let p=DB.playlists.find(q=>q.kind==='mine'&&sig(q.tracks)===sig(x.tracks));
+ if(!p){p={id:'p'+nowMs().toString(36),name:x.name,kind:'mine',ts:nowMs(),tracks:x.tracks.map(t=>({...t}))};DB.playlists.unshift(p);save();renderStations()}
+ plIn=null;plEdit=false;openSheet(p.name,playlistSheet(p),null,'playlist');toast(`${p.name} is in your Library now.`)}
 let stIn=null;
 function stOffer(x){stIn=x;openSheet('A station for you',`<section><p class="sub"><b>${esc(x.name)}</b>, built from ${esc(x.seeds.map(s=>s.type==='song'?s.t+' by '+s.a:s.a).join(', '))}.</p><div class="btns"><button class="btn solid" data-o="stimp">Play it</button></div><p class="fine" style="margin-top:10px">It’s added to your library, where you can pin it or rename it.</p></section>`,null,'stin')}
 
@@ -3707,6 +3741,7 @@ function renderStart(){
 function doSearch(){
  const v=$('q').value.trim();clearTimeout(sT);const my=++sN;
  {const b=blParse(v);if(b){$('q').value='';blOffer(b);return}}
+ if(/#pl=[zj]/.test(v)){$('q').value='';plParse(v).then(plGot);return}
  {const x=stParse(v);if(x){sRes=[];$('results').innerHTML=`<li><button class="row" data-stlink="1"><span class="thumb">${tile(x.name)}</span><span class="meta"><b>${esc(x.name)}</b><small>A station someone sent you. Tap to play it</small></span>${svgPlay}</button></li>`;stIn=x;return}}
  if(v.length<2){sRes=[];$('results').innerHTML='';return}
  $('results').innerHTML=loadRow('Searching…');
@@ -4802,6 +4837,7 @@ async function updateTap(){
 const VIEWS=['start','explore','playing','stations'];let curView='';
 function route(){
  if(/^#bl=/.test(location.hash)){const x=blParse(location.hash);history.replaceState(null,'',location.pathname+location.search+'#'+(curSt()&&curSt().now?'playing':'start'));setTimeout(()=>x?blOffer(x):toast('That blend link didn’t come through whole. Ask for it again.'),50)}
+ if(/^#pl=/.test(location.hash)){const h=location.hash;history.replaceState(null,'',location.pathname+location.search+'#'+(curSt()&&curSt().now?'playing':'start'));plParse(h).then(x=>setTimeout(()=>plGot(x),50))}
  if(/^#st=/.test(location.hash)){const x=stParse(location.hash);history.replaceState(null,'',location.pathname+location.search+'#'+(curSt()&&curSt().now?'playing':'start'));if(x)setTimeout(()=>stOffer(x),50);else setTimeout(()=>toast('That station link didn’t come through whole. Ask for it again.'),50)}
  const st=curSt();
  let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):(st&&(st.now||loadingNow)?'playing':'start');

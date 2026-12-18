@@ -1,3 +1,7 @@
+7.9
+- Send a playlist: in a playlist, "Send this playlist" makes a link. Whoever opens it sees the playlist and can add it to their library with one tap, songs and order and all.
+- Move a playlist to your music app: "Move it to Spotify" (or Apple Music, or YouTube Music, whichever you use) copies the songs and opens TuneMyMusic, a free site that builds the whole playlist there. Paste, sign in, done.
+
 7.8.2
 - On a folding phone's inner screen and on tablets, the album cover is bigger: the row of small icons and the station's settings line now sit at the top of the right side, above Up next, and the cover takes the room they leave. The song name, progress and buttons stay under the cover, and Up next keeps its width.
 

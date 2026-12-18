@@ -218,7 +218,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.reload(); await page.goto(home + '#stations');
     await page.locator('#libTop .ptile', { hasText: 'Your radio stations' }).click();
     await page.waitForSelector('#sheet.show [data-o=plplay]').catch(() => {});
-    if (await page.locator('#sheet.show [data-o=plplay]').count()) { ok(!/Start a station from it|Copy for import/.test(await text(page, '#sheetBody')) && /2 live stations/.test(await text(page, '#sheetBody')), 'its page counts stations and has no song-only actions'); await page.click('#sheetBody [data-o=plplay]'); }
+    if (await page.locator('#sheet.show [data-o=plplay]').count()) { ok(!/Start a station from it|Move it to|Send this playlist/.test(await text(page, '#sheetBody')) && /2 live stations/.test(await text(page, '#sheetBody')), 'its page counts stations and has no song-only actions'); await page.click('#sheetBody [data-o=plplay]'); }
     await page.waitForFunction(() => document.getElementById('title').textContent === 'KEXP', null, { timeout: 8000 });
     await page.goto(home + '#playing'); await sleep(500); await shot(page, 'radio-playing');
     ok(await S(page, () => /audio\.test\/k1\.mp3/.test(window.__cy.au.src)) && await text(page, '#plabel') === 'Live', 'after a restart, a pinned station plays live straight away');
@@ -492,7 +492,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await P.waitForFunction(() => document.getElementById('gateH').textContent === 'Set up Cyren', null, { timeout: 8000 });
     ok(await S(P, () => !!document.querySelector('main, #app') ? [...document.body.children].filter(e => e.id !== 'gate' && e.tagName !== 'SCRIPT').every(e => e.inert) : true), 'before anyone signs in, Cyren asks for an owner and the rest of the app is out of reach');
     await signIn(P, 'David', 'owner-pw');
-    await P.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 });
+    await P.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 }).catch(async e => { console.log('GATEDBG', JSON.stringify(await S(P, () => [document.getElementById('gateH').textContent, document.getElementById('gateErr').textContent, document.getElementById('gateU').value, document.getElementById('gateP').value.length, document.getElementById('gateGo').disabled]))); throw e; });
     ok(await S(P, () => window.__cy.DB.own && window.__cy.DB.me === 'David' && !document.body.children[0].inert), 'the first account is the owner, and the app opens');
     /* David's video: People opened with a station playing, and a tap on a person opened the station's settings */
     await startSong(P, 'dreams', 'Dreams'); await waitQueue(P, 4);
@@ -508,7 +508,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         await d.page.fill('#gateP', 'half-typed'); await S(d.page, () => acctLock('Please sign in again.')); eq(await d.page.inputValue('#gateP'), 'half-typed', 'a background sign-out while the sign-in screen is up keeps what was typed (it stopped a build)'); }
       await signIn(d.page, 'sam', 'sam-pw');
       /* a CI run once stuck here (18 Dec, not reproduced in 9 local runs): if it happens again, say what the screen said */
-      if (i < 3) await d.page.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 }).catch(async e => { throw new Error('Sam’s sign-in ' + i + ' stuck: "' + await text(d.page, '#gateErr').catch(() => '?') + '" button ' + (await d.page.locator('#gateGo').isDisabled().catch(() => '?') ? 'busy' : 'ready') + ' :: ' + e.message.split('\n')[0]); }); }
+      if (i < 3) await d.page.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 }).catch(async e => { throw new Error('Sam’s sign-in ' + i + ' stuck: "' + await text(d.page, '#gateErr').catch(() => '?') + '" button ' + (await d.page.locator('#gateGo').isDisabled().catch(() => '?') ? 'busy' : 'ready') + ' fields ' + JSON.stringify(await S(d.page, () => [document.getElementById('gateU').value, document.getElementById('gateP').value.length, document.getElementById('gate').hidden, document.activeElement && document.activeElement.id]).catch(() => '?')) + ' :: ' + e.message.split('\n')[0]); }); }
     ok(await S(sams[1].page, () => !window.__cy.DB.own) && (await sams[1].page.locator('#gear, #opts').count()) > 0, 'Sam signs in on three devices');
     await sams[3].page.waitForFunction(() => /already on 3 devices/.test(document.getElementById('gateErr').textContent), null, { timeout: 8000 });
     ok(await sams[3].page.locator('#gate').isVisible(), 'a fourth device is turned away');
@@ -1369,10 +1369,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(JSON.stringify((await pls())[0].t), JSON.stringify([s1]), 'Remove takes a song out');
     await page.click('#toastBtn'); eq(JSON.stringify((await pls())[0].t), JSON.stringify([s2, s1]), 'and Undo puts it back where it was');
     await page.locator('[data-o=pledit]').click();
-    /* copy for import tools */
-    await page.locator('[data-o=plplain]').click();
+    /* move it to the reader's app: copies Artist - Title lines for TuneMyMusic */
+    await S(page, () => { window.__wo = window.open; window.open = () => null; });
+    await page.locator('[data-o=plmove]').click(); await sleep(200);
+    await S(page, () => { window.open = window.__wo; });
     const plain = await S(page, () => window.__lastExport.data);
-    ok(/^.+ - .+\n.+ - .+\n$/.test(plain) && plain.split('\n')[0].endsWith(' - ' + s2), 'Copy for import tools gives Artist - Title lines: ' + JSON.stringify(plain));
+    ok(/^.+ - .+\n.+ - .+\n$/.test(plain) && plain.split('\n')[0].endsWith(' - ' + s2), 'Move it to gives Artist - Title lines: ' + JSON.stringify(plain));
     eq(await S(page, () => navigator.clipboard.readText()), plain, 'and they are on the clipboard');
     /* add-along */
     await page.locator('[data-o=along]').click(); await page.waitForSelector('#alHead');
@@ -2211,6 +2213,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* rename */
     await page.locator('#stations .lrow', { hasText: 'Sunday jazz' }).locator('.more').click(); await page.locator('[data-o=mren]').click();
     await page.fill('#mrIn', 'Sunday morning jazz'); await page.press('#mrIn', 'Enter');
+    await page.locator('#stations .row', { hasText: 'Sunday morning jazz' }).first().waitFor({ timeout: 5000 }).catch(() => {}); /* a busy machine draws the list a moment later */
     ok(await page.locator('#stations .row', { hasText: 'Sunday morning jazz' }).count() === 1, 'a station can be renamed');
     /* a group */
     await page.locator('#stations .lrow', { hasText: 'Sunday morning jazz' }).locator('.more').click(); await page.locator('[data-o=mgrp]').click();
@@ -2267,6 +2270,52 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForSelector('#v-start.on'); await page.fill('#q', link);
     await page.waitForSelector('[data-stlink]'); ok(/Our road songs/.test(await text(page, '#results')), 'a pasted link shows the station to play');
     await page.goto(page.url().split('#')[0] + '#st=bm90IGEgc3RhdGlvbg'); await sleep(300);
+    ok(/didn’t come through/.test(await toastText(page)), 'a broken link says so');
+    await ctx.close();
+  };
+  tests['7.9: send a playlist by link, and move it to your music app'] = async () => {
+    let { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await page.waitForSelector('#v-start.on');
+    const songs = Array.from({ length: 120 }, (_, i) => ({ t: 'Song number ' + i, a: 'Artist ' + (i % 17), url: '', alb: '' }));
+    songs[1] = { t: 'Dreams', a: 'Fleetwood Mac', url: '', alb: '' }; songs[2] = { t: 'Señorita – “live”', a: 'Café Tacvba', url: '', alb: '' };
+    await S(page, sg => { window.__cy.DB.playlists.unshift({ id: 'pmine', name: 'Road trip', kind: 'mine', ts: Date.now(), tracks: sg }); navigator.clipboard.writeText = t => { window.__clip = t; return Promise.resolve(); }; }, songs);
+    await page.goto(page.url().split('#')[0] + '#stations'); await page.locator('#playlists .row', { hasText: 'Road trip' }).click(); await page.waitForSelector('[data-o=plsend]');
+    await page.locator('[data-o=plsend]').click(); await sleep(400);
+    const link = await S(page, () => window.__clip || '');
+    ok(/^Listen to Road trip on Cyren: https:\/\/cypressreader\.com\/Cyren\/#pl=z[A-Za-z0-9_-]+$/.test(link), 'the link names the playlist and opens Cyren: ' + link.slice(0, 90));
+    ok(link.length < 2600, '120 songs still make a short enough link to send (' + link.length + ' characters)');
+    /* Move it to: copies Artist - Title lines and opens TuneMyMusic's page for the reader's app */
+    await S(page, () => { window.__cy.DB.app = 'spotify'; window.open = () => null; });
+    await page.click('#sheetClose'); await sleep(300);
+    await page.goto(page.url().split('#')[0] + '#stations'); await page.locator('#playlists .row', { hasText: 'Road trip' }).click(); await page.waitForSelector('[data-o=plmove]');
+    ok(/Move it to Spotify/.test(await text(page, '#sheetBody')), 'the row names the reader’s music app');
+    await page.locator('[data-o=plmove]').click(); await sleep(300);
+    const mv = await S(page, () => [window.__clip, window.__lastOpen]);
+    ok(mv[0].startsWith('Artist 0 - Song number 0\nFleetwood Mac - Dreams\n') && mv[1] === 'https://www.tunemymusic.com/transfer/freetext-to-spotify', 'it copies the songs and opens TuneMyMusic for Spotify: ' + JSON.stringify([mv[0].slice(0, 50), mv[1]]));
+    ok(/paste the songs/.test(await toastText(page)), 'and says what to do there');
+    await ctx.close();
+    /* someone opens it */
+    ({ ctx, page } = await open({ mock: { audioSeconds: 30 }, hash: '#pl=' + link.split('#pl=')[1] }));
+    await page.waitForSelector('[data-o=plimp]', { timeout: 6000 });
+    ok(/Road trip, 120 songs: Song number 0 by Artist 0, Dreams by Fleetwood Mac, Señorita – “live” by Café Tacvba and more/.test(await text(page, '#sheetBody')), 'they see what it is: ' + await text(page, '#sheetBody'));
+    ok(!/#pl=/.test(page.url()), 'the address is tidied');
+    await page.locator('[data-o=plimp]').click(); await page.waitForSelector('[data-o=plplay]');
+    const got = await S(page, () => window.__cy.DB.playlists.filter(p => p.kind === 'mine').map(p => [p.name, p.tracks.length, p.tracks[2].t, p.tracks[2].a]));
+    eq(JSON.stringify(got), JSON.stringify([['Road trip', 120, 'Señorita – “live”', 'Café Tacvba']]), 'the whole playlist is in their library, accents and all');
+    await page.locator('[data-o=plplay]').click();
+    /* the made-up songs aren't in the stand-in catalog, so it skips ahead to the first one that is */
+    await page.waitForFunction(() => document.getElementById('title').textContent === 'Dreams', null, { timeout: 8000 });
+    ok(true, 'and it plays, skipping songs it cannot find');
+    /* the same link again makes no second copy */
+    await page.goto(page.url().split('#')[0] + '#pl=' + link.split('#pl=')[1]); await page.waitForSelector('[data-o=plimp]'); await page.locator('[data-o=plimp]').click(); await sleep(300);
+    eq(await S(page, () => window.__cy.DB.playlists.filter(p => p.kind === 'mine').length), 1, 'opening the same link twice keeps one copy');
+    await ctx.close();
+    /* pasted into the search box (the Android app), and a broken link */
+    ({ ctx, page } = await open({ mock: { audioSeconds: 30 } }));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', link);
+    await page.waitForSelector('[data-o=plimp]', { timeout: 6000 }); ok(/Road trip/.test(await text(page, '#sheetBody')), 'a pasted link offers the playlist');
+    await page.click('#sheetClose');
+    await page.goto(page.url().split('#')[0] + '#pl=zbm90IGEgcGxheWxpc3Q'); await sleep(500);
     ok(/didn’t come through/.test(await toastText(page)), 'a broken link says so');
     await ctx.close();
   };
