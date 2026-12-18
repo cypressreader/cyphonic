@@ -1,3 +1,11 @@
+7.7
+- Cyren now hears how songs feel: each night, along with tempo and key, Google's Gemini listens to new songs and notes their feel (chill, rainy-day, late-night, heartbreak and so on), how they sound, and what the words are about.
+- Describe a station by feel ("cozy rainy-day music") and it leans toward songs that sound that way.
+- Under the song now playing, a short reason: what it sounds like and why it fits (for example "Soft piano ballad, for the sad feel").
+- Fewer wrong versions: a live take, karaoke track, sped-up or slowed edit listed as the song itself is held back, unless your station is about that kind.
+- Tell Cyren understands more: "less sad", "nothing about breakups" or "more late-night feel" now work, and Cyren's helper knows what each recent song sounds like.
+- Lyrics stay in step: when the timed words were made for a different recording (a radio edit, a music video), Cyren finds timing that matches the song's length, or shows the words without timing instead of drifting.
+
 7.6
 - Smoother flow for new songs: each night Cyren listens to the songs you and your friends play that no free source has measured yet (most music from 2022 on), and learns their tempo, energy, key and mood. The next day those songs blend into stations like older ones do.
 
