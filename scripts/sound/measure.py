@@ -24,21 +24,27 @@ def get(url, data=None, headers=None, timeout=30):
 
 
 def preview(t, a):
-    """a 30-second clip: Apple's first, Deezer's if Apple has none"""
+    """a 30-second clip: Apple's first, Deezer's if Apple has none (each asked twice; a busy answer is common)"""
     q = urllib.parse.quote(a + ' ' + t)
     norm = lambda s: ''.join(ch for ch in s.lower() if ch.isalnum())
-    try:
-        for r in json.loads(get('https://itunes.apple.com/search?media=music&entity=song&limit=5&term=' + q)).get('results', []):
-            if r.get('previewUrl') and norm(a) in norm(r.get('artistName', '')) and norm(t)[:12] in norm(r.get('trackName', '')):
-                return r['previewUrl']
-    except Exception:
-        pass
-    try:
-        for r in json.loads(get('https://api.deezer.com/search?limit=5&q=' + q)).get('data', []):
-            if r.get('preview') and norm(a) in norm((r.get('artist') or {}).get('name', '')) and norm(t)[:12] in norm(r.get('title', '')):
-                return r['preview']
-    except Exception:
-        pass
+    fits = lambda an, tn: norm(a) in norm(an or '') and norm(t)[:12] in norm(tn or '')
+    for n in range(2):
+        try:
+            for r in json.loads(get('https://itunes.apple.com/search?media=music&entity=song&limit=10&term=' + q)).get('results', []):
+                if r.get('previewUrl') and fits(r.get('artistName'), r.get('trackName')):
+                    return r['previewUrl']
+            break
+        except Exception as e:
+            print('  Apple:', type(e).__name__, str(e)[:80]); time.sleep(3)
+    for n in range(2):
+        try:
+            for r in json.loads(get('https://api.deezer.com/search?limit=10&q=' + q)).get('data', []):
+                if r.get('preview') and fits((r.get('artist') or {}).get('name'), r.get('title')):
+                    return r['preview']
+            break
+        except Exception as e:
+            print('  Deezer:', type(e).__name__, str(e)[:80]); time.sleep(3)
+    print('  no clip found for', repr(t[:40]))
     return ''
 
 
