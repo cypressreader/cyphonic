@@ -86,26 +86,30 @@ def main():
     print(len(want), 'songs to hear')
     if not want:
         return
-    ear = Ear(); out = {}; t0 = time.time()
+    ear = Ear(); out = {}; fail = []; t0 = time.time()
     with tempfile.TemporaryDirectory() as d:
         for i, s in enumerate(want):
             v = 0
             try:
                 u = preview(s['t'], s['a'])
                 if u:
-                    f = os.path.join(d, 'p%d' % i)
+                    ext = os.path.splitext(urllib.parse.urlparse(u).path)[1].lower()
+                    f = os.path.join(d, 'p%d%s' % (i, ext if ext in ('.m4a', '.mp3', '.aac') else '.m4a'))  # Essentia knows a file by its ending
                     with open(f, 'wb') as fh:
                         fh.write(get(u, timeout=60))
                     v = ear.hear(f) or 0
                     os.remove(f)
             except Exception as e:
-                print('  could not hear', i, type(e).__name__)
+                print('  could not hear', i, type(e).__name__, str(e)[:120])
+                if s.get('n', 0) < 2:
+                    fail.append(s['k'])
+                    continue  # stays on the list: tried again on the next two nights
             out[s['k']] = v
             if len(out) >= 50:
                 get(API + 'snd/put', {'r': out}, auth()); out = {}
             time.sleep(0.3)
-    if out:
-        get(API + 'snd/put', {'r': out}, auth())
+    if out or fail:
+        get(API + 'snd/put', {'r': out, 'f': fail}, auth())
     print('done in %d s' % (time.time() - t0))
 
 

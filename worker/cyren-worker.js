@@ -281,12 +281,15 @@ async function snd(req, env, sub, u) {
       return json({ s });
     }
     if (req.method !== 'POST') return json({ error: 'no' }, 405);
-    const r = ((await req.json().catch(() => ({}))) || {}).r || {}, by = {};
+    const b = (await req.json().catch(() => ({}))) || {}, r = b.r || {}, by = {}, fl = {};
     for (const [k, v] of Object.entries(r)) if (sndOk(k)) (by[sndSh(k)] = by[sndSh(k)] || {})[k] = v && typeof v === 'object' ? v : 0;
+    /* a song that could not be heard tonight stays on the list, counted, for another try */
+    for (const k of (Array.isArray(b.f) ? b.f : []).filter(sndOk)) { (fl[sndSh(k)] = fl[sndSh(k)] || []).push(k); by[sndSh(k)] = by[sndSh(k)] || {}; }
     for (const i of Object.keys(by)) {
       const sn = (await env.CY.get('sn:' + i, 'json')) || {}, sq = (await env.CY.get('sq:' + i, 'json')) || {};
       Object.assign(sn, by[i]); for (const k in by[i]) delete sq[k];
-      await env.CY.put('sn:' + i, JSON.stringify(sn));
+      for (const k of fl[i] || []) if (sq[k]) sq[k].n = (sq[k].n || 0) + 1;
+      if (Object.keys(by[i]).length) await env.CY.put('sn:' + i, JSON.stringify(sn));
       if (Object.keys(sq).length) await env.CY.put('sq:' + i, JSON.stringify(sq)); else await env.CY.delete('sq:' + i);
     }
     return json({ ok: Object.keys(r).length });
