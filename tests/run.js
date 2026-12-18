@@ -362,6 +362,42 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(ve.a.length >= 3 && new Set(ve.a).size === ve.a.length, 'one version per artist: ' + ve.a.join(', '));
     await ctx.close();
   };
+  tests['6.6/6.7: the web version: held back until sign-in, and Apple through Cyren’s server (an iPhone)'] = async () => {
+    /* David's friend's iPhone: Apple's search answers an iPhone with a redirect to the Music app, so nothing played.
+       The whole web version runs here against the real worker, with stand-ins for GitHub, Apple and Cloudflare's storage. */
+    const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map(), relayed = [];
+    const CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); },
+      list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (u, o) => { u = String(u); const f = u.match(/\/www\/(.+)$/);
+      if (f) { const p = path.join(WWW, f[1]); return fs.existsSync(p) ? new Response(fs.readFileSync(p)) : new Response('nf', { status: 404 }); }
+      if (u.startsWith('https://itunes.apple.com/')) { relayed.push(u); const r = mock.itunes(new URL(u)); return new Response(r.body != null ? r.body : JSON.stringify(r.json), { status: r.status || 200 }); }
+      return realFetch(u, o); };
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, locale: 'en-US', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+    try {
+      await mock.install(ctx, {});
+      await ctx.addInitScript(() => { window.__CYTEST = { fast: true, acct: true }; });
+      /* an iPhone asking Apple's search directly gets nothing usable */
+      await ctx.route(/^https:\/\/itunes\.apple\.com\/search/, r => r.abort());
+      await ctx.route(/^https:\/\/cypressreader\.com\/Cyren\//, async r => { const q = r.request();
+        const res = await W.fetch(new Request(q.url(), { method: q.method(), headers: q.headers(), body: q.method() === 'POST' ? q.postData() : undefined }), { CY });
+        r.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) }); });
+      const page = await ctx.newPage();
+      page.on('pageerror', e => { errors.push(String(e)); console.log('   PAGE ERROR: ' + e); });
+      await page.goto('https://cypressreader.com/Cyren/'); await page.waitForSelector('#u');
+      ok(await S(page, () => !window.__cy && document.getElementById('h').textContent === 'Set up Cyren'), 'a new visitor gets only the sign-in page, never the app');
+      ok(await page.locator('#i').isVisible(), 'an iPhone in Safari is told to add Cyren to the Home Screen first');
+      await page.fill('#u', 'David'); await page.fill('#p', 'pw1234'); await page.click('#b');
+      await page.waitForFunction(() => window.__cy && document.getElementById('gate').hidden, null, { timeout: 10000 });
+      ok(await S(page, () => window.__cy.DB.me === 'David' && window.__cy.DB.own), 'after signing in the app opens, already signed in');
+      await search(page, 'dreams'); await page.locator('#results .row', { hasText: 'Dreams' }).first().click();
+      await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.now && s.queue.length >= 3; }, null, { timeout: 15000 });
+      ok(relayed.some(u => u.includes('/search?')), 'Apple’s search goes through Cyren’s server: ' + relayed.length + ' asked');
+      ok(!/Couldn’t reach Apple/.test(await toastText(page)) && (await title(page)).length > 0, 'and songs play: ' + await title(page));
+      await S(page, () => { document.cookie = 'cyt=; path=/Cyren; max-age=0'; }); await page.reload(); await page.waitForSelector('#u');
+      ok(await S(page, () => !window.__cy), 'without the sign-in the app is held back again');
+    } finally { globalThis.fetch = realFetch; await ctx.close(); }
+  };
   tests['6.5: sign in: the owner, People, three devices'] = async () => {
     const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map();
     const CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); },

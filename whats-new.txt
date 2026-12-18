@@ -1,3 +1,6 @@
+6.7
+- iPhone: songs play on the web version. Apple sends an iPhone that asks for songs to the Music app instead, so the web version now asks Apple through Cyren’s own server.
+
 6.6
 - People: tapping a person now opens their page (it opened the station's settings when music was playing). Their page shows the username and password, both changeable (tap Show to see the password), each device with its own Sign out, a − / + device limit, and "Sign out of all devices" for a lost or stolen phone.
 - The web version shows nothing but a sign-in page until you sign in.

@@ -17,6 +17,9 @@
  *      sign in"): the page is sent only with a valid sign-in cookie (cyt); otherwise a small sign-in page (GATE) is sent,
  *      which signs in, saves the sign-in where the app keeps its data (cyphonic.v1) and sets the cookie. Pictures, fonts
  *      and the manifest stay open (the home-screen icon needs them); they hold nothing of the app.
+ *   6. (6.7) relays Apple's song search for the web version (/Cyren/api/it/...): asked from an iPhone, Apple's search
+ *      sends a redirect to the Music app (musics://) or a refusal instead of results, so nothing played on David's
+ *      friend's iPhone. Asked from here it answers normally; answers are kept at Cloudflare's edge for a day.
  * Free plan. Deployed with the Cloudflare API (see README, "Web version"); a redeploy must keep the secret and the KV binding.
  */
 /* 'web' is a marker the build moves to a version only after every test has passed on it (build-apk.yml), so a push
@@ -265,6 +268,15 @@ f.onsubmit=async ev=>{ev.preventDefault();if(!u.value.trim()||!p.value){e.textCo
  const x=r.d.error;e.textContent=x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'};
 </script></body></html>`;
 
+async function apple(req, env, path, search) {
+  if (!/^(search|lookup|[a-z]{2}\/rss\/topsongs\/[\w=\/]+)$/.test(path)) return new Response('Not found', { status: 404 });
+  if (!await who(req, env)) return json({ error: 'signin' }, 401);
+  let r;
+  try { r = await fetch('https://itunes.apple.com/' + path + search, { headers: { 'user-agent': 'Cyren/1.0', accept: 'application/json' }, cf: { cacheTtl: 86400, cacheEverything: true }, signal: AbortSignal.timeout(10000) }); }
+  catch (e) { return json({ error: 'busy' }, 502); }
+  return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': r.ok ? 'private, max-age=3600' : 'no-store', 'x-content-type-options': 'nosniff' } });
+}
+
 async function file(req, rest, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Not found', { status: 404 });
   const p = rest || 'index.html';
@@ -284,6 +296,7 @@ export default {
     const m = u.pathname.match(/^\/cyren(\/(.*))?$/i);
     if (!m) return new Response('Not found', { status: 404 });
     if (!m[1] || !u.pathname.startsWith('/Cyren/')) return Response.redirect(u.origin + '/Cyren/' + (m[2] || ''), 301);
+    if (/^api\/it\//.test(m[2])) return req.method === 'GET' ? apple(req, env || {}, m[2].slice(7), u.search) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/acct') return req.method === 'POST' ? acct(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/ai') return req.method === 'POST' ? ask(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/yt') return req.method !== 'POST' ? new Response('Not found', { status: 404 }) : await who(req, env || {}) ? search(req) : json({ error: 'signin' }, 401);
