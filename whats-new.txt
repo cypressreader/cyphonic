@@ -1,3 +1,6 @@
+7.1
+- iPhone: full songs on the website. Turn on Settings > Playback > Full songs. The song’s video shows on the cover: tap it once to start, and after that each song plays in full by itself while Cyren is on screen. When the screen locks, an iPhone stops web videos, so the 30-second previews play until you come back.
+
 7.0
 - iPhone: songs play on the website (in 6.9 they kept loading). An iPhone’s browser starts a YouTube video only when the video itself is tapped, so on an iPhone Cyren plays the 30-second previews, and your first tap lets each next song start by itself.
 

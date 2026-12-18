@@ -50,6 +50,8 @@ img{display:block}
 .stbtn b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stbtn .mode{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .ytbox{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:0;pointer-events:none;z-index:-1;overflow:hidden}
+.ytbox.ytshow{opacity:1;pointer-events:auto;z-index:5;border-radius:16px;background:#000}.ytbox.ytshow iframe{width:100%;height:100%}
+.ytcap{position:absolute;left:0;right:0;bottom:0;margin:0;padding:10px 12px;font-size:14px;text-align:center;color:#fff;background:linear-gradient(transparent,rgb(0 0 0/.75));pointer-events:none}
 .art{width:min(100%,320px);aspect-ratio:1;margin:0 auto;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.45);background:var(--panel)}
 .art img,.art svg,.thumb img,.thumb svg{display:block;width:100%;height:100%;object-fit:cover}
 .info{text-align:center;margin-top:20px}
@@ -841,7 +843,7 @@ body:has(#app.playing)::before{display:none}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='7.0';
+const APP_LABEL='7.1';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1452,7 +1454,11 @@ const YTR=TEST.ytRelay||(location.hostname==='cypressreader.com'&&/^\/cyren\//i.
 const ytHttp=()=>natHttp()||(YTR?{request:o=>fetch(YTR,{method:'POST',headers:{'Content-Type':'application/json','X-Cyren-Token':DB.tok||''},body:JSON.stringify(o.data),signal:AbortSignal.timeout(10000)}).then(async r=>({status:r.status,data:await r.text()}))}:null);
 /* 7.0: an iPhone's browser starts a YouTube video only when the video itself is tapped, so there the full song never
    started and the song kept loading (David's friend); an iPhone's browser plays the previews */
-const ytWanted=()=>DB.yt!==false&&!!ytHttp()&&!(IOSWEB&&!natHttp());
+const IYT=()=>IOSWEB&&!natHttp();
+/* 7.1 (David: "How do they hear the full song the way the app does?"): on an iPhone's browser full songs are a switch,
+   off unless chosen (DB.ytI). The video shows on the cover, is tapped once to start, then the next ones start by
+   themselves on the same player; with the screen locked an iPhone stops web videos, so previews play then */
+const ytWanted=()=>!!ytHttp()&&(IYT()?DB.ytI===true&&!document.hidden:DB.yt!==false);
 /* the YouTube player's own page script, loaded the first time a full song is wanted */
 let ytApiP=null;
 function ytApi(){
@@ -1500,19 +1506,29 @@ const au=(()=>{
    try{o.setVolume(0);o.unMute();o.seekTo(0,true)}catch(e){}
    if(old){if(blend>0&&was){me.blendIn=blend;fadeOut(old,blend)}else{try{old.stopVideo()}catch(e){}}}},
   /* loads a song's video on the second player, quietly and paused, so it is ready when its turn comes */
-  prep(id){if(!id||Z.id===id||(Y.ids[Y.i]===id&&me.yt))return;if(Z.fade){Z.want=id;return}
+  prep(id){if(IYT())return;if(!id||Z.id===id||(Y.ids[Y.i]===id&&me.yt))return;if(Z.fade){Z.want=id;return}
    Z.id=id;Z.ready=false;
    ytApi().then(()=>{if(Z.id!==id)return;const o=other();
     if(o){if(o.loadVideoById)try{o.mute();o.loadVideoById(id)}catch(e){Z.id=''}return}
     if(!Y.p)return;mk(id,p=>{if(Z.id===id&&p!==Y.p){p.mute();p.loadVideoById(id)}})}).catch(()=>{Z.id=''})},
   get prepped(){return Z.ready?Z.id:''},
-  blendIn:0,
+  blendIn:0,tapped:false,
   onYtFail:null
  };
  for(const n of ['play','pause','ended','error','timeupdate','waiting','playing'])ap.addEventListener(n,()=>{if(!me.yt)fire(n)});
  function ytOff(){fadeEnd();if(!me.yt)return;me.yt=false;Y.to=-1;Y.want=false;Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;Y.cued='';if(Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
  /* a video that never starts (it is blocked here, or the network is gone) counts as one that won't play */
- function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen;Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&Y.s!==1&&Y.s!==2){if(navigator.onLine===false)armStall();else nextVideo()}},TEST.ytStall||25000)}
+ function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen,wait=IYT()&&!me.tapped;
+  Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&Y.s!==1&&Y.s!==2){if(navigator.onLine===false)armStall();else if(wait)toPreview();else nextVideo()}},wait?(TEST.ytTap||20000):TEST.ytStall||25000)}
+ /* an iPhone: nobody tapped the video in time, or the screen locked. The preview plays; the video was not at fault */
+ function toPreview(){const want=Y.want||Y.s===1,fb=Y.fb;ytOff();ytPlace();if(fb){ap.src=fb;if(want)ap.play().catch(()=>{})}}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&IYT()&&me.yt&&(Y.want||Y.s===1))toPreview()});
+ /* an iPhone's browser starts a video only from a tap on it, so there the playing video lies on the cover */
+ function ytPlace(){if(!IYT())return;for(const p of PL){const f=p.getIframe&&p.getIframe(),b=f&&f.closest('.ytbox');if(!b)continue;
+   const a=$('art'),r=a&&a.getBoundingClientRect(),on=p===Y.p&&me.yt&&curView==='playing'&&r&&r.width>0;
+   b.classList.toggle('ytshow',!!on);b.querySelector('.ytcap').hidden=!(on&&!me.tapped);
+   if(on)Object.assign(b.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})}}
+ if(IOSWEB)setInterval(ytPlace,400);
  function ytCue(play){
   const g=Y.gen,id=Y.ids[Y.i];
   ytApi().then(YT=>{if(g!==Y.gen||!me.yt)return;
@@ -1526,6 +1542,7 @@ const au=(()=>{
  }
  function mk(id,ready){
   const box=document.createElement('div');box.className='ytbox';box.setAttribute('aria-hidden','true');const el=document.createElement('div');box.appendChild(el);document.body.appendChild(box);
+  if(IYT()){box.removeAttribute('aria-hidden');const c=document.createElement('p');c.className='ytcap';c.hidden=true;c.textContent='Tap the video to play the full song';box.appendChild(c)}
   const p=new YT.Player(el,{width:200,height:200,videoId:id,playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,iv_load_policy:3,origin:location.origin},
    events:{onReady:()=>{const f=box.querySelector('iframe');if(f){f.tabIndex=-1;f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}ready(p)},
     onStateChange:e=>{if(p===Y.p)ytState(e.data);else spare(p,e.data)},
@@ -1540,7 +1557,7 @@ const au=(()=>{
  function fadeEnd(){const f=Z.fade;if(!f)return;Z.fade=null;clearTimeout(f.t);try{f.p.stopVideo()}catch(e){}if(Z.want){const w=Z.want;Z.want='';me.prep(w)}}
  function ytState(s){
   if(!me.yt)return;Y.s=s;
-  if(s===1){clearTimeout(Y.stall);Y.end=false;Y.self=false;try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){try{Y.self=true;Y.p.pauseVideo()}catch(e){}return}
+  if(s===1){clearTimeout(Y.stall);Y.end=false;Y.self=false;if(!me.tapped&&IYT()){me.tapped=true;ytPlace()}try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){try{Y.self=true;Y.p.pauseVideo()}catch(e){}return}
    if(!Y.tick)Y.tick=setInterval(()=>{if(me.yt&&Y.s===1)fire('timeupdate')},500);fire('playing');fire('timeupdate');return}
   clearInterval(Y.tick);Y.tick=0;
   if(s===0){if(Y.end)return;Y.end=true;Y.want=false;fire('timeupdate');fire('ended');return}
@@ -3013,7 +3030,7 @@ function lsMonth(){const ym=ymOf(nowMs()),S=DB.stats;return S[ym]||(S[ym]={m:0,n
 /* Full songs: of the last 20 songs heard with full songs switched on, how many played in full. Almost none means
    YouTube's answers have changed: say so once in Settings, and stop asking on every song for an hour. */
 function fullNote(full){
- if(!ytWanted()||navigator.onLine===false||DB.ytPause>nowMs())return;
+ if(!ytWanted()||navigator.onLine===false||DB.ytPause>nowMs()||IYT()&&!au.tapped)return;
  const L=DB.fullLog=(DB.fullLog||[]).concat(full?1:0).slice(-20);
  if(full){if(DB.ytBad){DB.ytBad=false;reAbout()}return}
  if(L.length>=20&&L.reduce((a,b)=>a+b,0)<=1){DB.ytBad=true;DB.ytPause=nowMs()+3600e3;DB.fullLog=L.slice(-16);reAbout()}}
@@ -3317,6 +3334,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.name==='lb'){DB.lb=e.target.checked;save();return}
  if(e.target.name==='level'){DB.level=e.target.checked;save();volTick();return}
  if(e.target.name==='yt'){DB.yt=e.target.checked;save();reAbout();return}
+ if(e.target.name==='ytI'){DB.ytI=e.target.checked;save();reAbout();if(DB.ytI)toast('The next song plays in full. Tap its video on the cover to start it.');return}
  if(e.target.name==='clean'){DB.clean=e.target.checked;save();if(st&&st.kind!=='playlist'){misfit=0;requeue(st);renderUpNext()}return}
  if(!st)return;
  if(e.target.id==='energy'){st.energy=+e.target.value;requeue(st);renderPlaying();toast(`${ENERGY[st.energy-1]} energy. Up next has changed to match.`);return}
@@ -3902,7 +3920,7 @@ function aboutSheet(){
  const sw=(name,t,sub,on,x)=>`<label class="kv srow" style="cursor:pointer"><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><input type="checkbox" role="switch" name="${name}" ${on?'checked':''} ${x||''} ${SW}></label>`;
  const row=(pg,t,val,o)=>`<button class="srow nav" data-o="${o||'setp'}" data-pg="${pg}"><b>${t}</b><em>${val||''}</em>${svgChev}</button>`;
  const back=`<button class="sback" data-o="setp" data-pg=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Settings</button>`;
- if(setPg==='play')return back+`<section class="rows">${ytHttp()?sw('yt','Full songs',natHttp()?'From YouTube. Off plays 30-second previews.':'From YouTube. They stop when an iPhone locks.',DB.yt!==false,'id="ytSw"'):''}
+ if(setPg==='play')return back+`<section class="rows">${ytHttp()?IYT()?sw('ytI','Full songs','From YouTube, while Cyren is on screen: tap the video once to start. With the screen locked, 30-second previews play.',DB.ytI===true,'id="ytSw"'):sw('yt','Full songs',natHttp()?'From YouTube. Off plays 30-second previews.':'From YouTube. They stop when an iPhone locks.',DB.yt!==false,'id="ytSw"'):''}
  ${IOS?'':`<div class="kv srow"><span><label for="chg"><b>Song changes</b></label></span><select id="chg" name="chg" ${SEL}>${[['off','Off'],['fade','Fade'],['3','Blend 3 seconds'],['6','Blend 6 seconds'],['12','Blend 12 seconds']].map(([k,t])=>`<option value="${k}" ${chgOf()===k?'selected':''}>${t}</option>`).join('')}</select></div>
  ${sw('level','Even volume','',DB.level!==false)}`}
  ${sw('clean','Skip explicit songs','',DB.clean,'id="cleanSw"')}</section>`;
@@ -3919,7 +3937,7 @@ function aboutSheet(){
  <div class="btns"><button class="btn" data-o="backup">Save a backup file</button><button class="btn" data-o="restore">Restore from a file</button></div><input type="file" id="restoreIn" accept="application/json,.json,text/plain" hidden>${N()&&N().keepBackup?'<p class="fine" style="margin-top:12px">Cyren also saves a backup by itself every week.</p><div id="abk"></div>':''}</section>
  <section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>`;
  if(setPg==='about')return back+`<section><h3>${v}</h3><p class="sub">Free. No account. Everything stays on this phone.</p><p class="fine">No song repeats within 3 hours, and no artist plays twice in a row.</p><p class="fine">Music data: ListenBrainz, MusicBrainz, AcousticBrainz, Apple, YouTube, LRCLIB, Wikipedia</p></section>`;
- return `${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<section class="rows">${row('play','Playback',ytHttp()&&DB.yt!==false?'Full songs':'Previews')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk])}${row('app','Music app',esc(appName()))}${row('','Your taste','','taste')}${row('lb','Better suggestions',DB.lbu?'On':'Off')}${row('ai','Tell Cyren',aiOn()?'On':'Off')}${DB.tok?row('acct','Account',esc(DB.me||'')):''}${DB.own?row('people','People',''):''}${row('backup','Backup and reset','')}</section>
+ return `${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<section class="rows">${row('play','Playback',ytHttp()&&(IYT()?DB.ytI===true:DB.yt!==false)?'Full songs':'Previews')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk])}${row('app','Music app',esc(appName()))}${row('','Your taste','','taste')}${row('lb','Better suggestions',DB.lbu?'On':'Off')}${row('ai','Tell Cyren',aiOn()?'On':'Off')}${DB.tok?row('acct','Account',esc(DB.me||'')):''}${DB.own?row('people','People',''):''}${row('backup','Backup and reset','')}</section>
  <section class="rows"><div class="kv srow"><span><b id="appv">${line}</b>${NU&&!NUBUSY?`<small>${v}</small>`:''}</span>${N()?`<button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button>`:''}</div>
  ${av&&NU.notes?`<p class="fine" style="white-space:pre-line;margin:0 0 8px">${esc(NU.notes)}</p>`:''}${row('about','About Cyren','')}</section>`;
 }

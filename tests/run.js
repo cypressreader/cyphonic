@@ -2120,8 +2120,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   /* YouTube's player, in miniature: the same calls and the same state numbers (-1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued) */
   const ytFakeApi = `(function(){window.YT={Player:function(el,o){const me=this,L=window.__yt;let s=-1,t0=0,base=0,id=o.videoId,cur='',muted=false,vol=100;L.ps=L.ps||[];L.ps.push(me);const f=document.createElement('iframe');f.src='about:blank';f.width=o.width;f.height=o.height;el.replaceWith(f);
    const set=n=>{s=n;setTimeout(()=>o.events.onStateChange&&o.events.onStateChange({data:n}),0)};
-   const load=(v,play)=>{id=v;base=0;t0=0;(muted?(L.preps=L.preps||[]):L.loads).push(v);L.current=v;cur=v;set(play?3:5);if(L.blocked.has(v)||L.blocked.has('*')){setTimeout(()=>o.events.onError&&o.events.onError({data:150}),20);return}if(play)setTimeout(()=>{if(cur===v){t0=Date.now();set(1)}},40)};
-   me.loadVideoById=v=>load(v,true);me.cueVideoById=v=>load(v,false);
+   const load=(v,play)=>{id=v;base=0;t0=0;(muted?(L.preps=L.preps||[]):L.loads).push(v);L.current=v;cur=v;set(play?3:5);if(L.blocked.has(v)||L.blocked.has('*')){setTimeout(()=>o.events.onError&&o.events.onError({data:150}),20);return}if(play&&!(L.needTap&&!L.tapped))setTimeout(()=>{if(cur===v){t0=Date.now();set(1)}},40)};
+   me.loadVideoById=v=>load(v,true);me.cueVideoById=v=>load(v,false);me.getIframe=()=>f;L.tap=()=>{L.tapped=true;L.ps[L.ps.length-1].playVideo()};
    me.playVideo=()=>{if(L.blocked.has(id)||L.blocked.has('*'))return;if(s!==1){t0=Date.now();set(1)}};
    me.pauseVideo=()=>{if(s===1){base+=(Date.now()-t0)/1000;set(2)}};
    me.stopVideo=()=>{base=0;set(5)};me.seekTo=v=>{base=v;t0=Date.now();(L.seeks=L.seeks||[]).push(v)};
@@ -2969,6 +2969,60 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(t.n > 50 && t.now >= 119, 'the bar is drawn up to where the song is');
     ok(t.sat > 40, 'the played part is drawn in those colors, not plain white: ' + t.sat);
     await shot(page, 'web-bar');
+    await ctx.close();
+  };
+  tests['7.1: full songs on an iPhone’s browser: tap the video once, then they play; previews with the screen locked'] = async () => {
+    const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+    const { ctx, page } = await open({ ctx: { userAgent: IPH }, mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500, ytTap: 2500, ytRelay: '/relay', api: '/apitest/' } });
+    await ctx.route(/\/relay$/, r => { const d = JSON.parse(r.request().postData() || '{}'); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ytAnswer(d.query, d.query)) }); });
+    await ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }));
+    /* Deezer through Cyren's server, made from the stand-in catalog; previews are the stand-in clip */
+    await ctx.route(/\/apitest\/dz\//, r => { const q = new URL(r.request().url()), am = /^artist:"(.*)"$/.exec(q.searchParams.get('q') || '');
+      const it = new URL('https://itunes.apple.com/search?media=music&entity=song&limit=' + (q.searchParams.get('limit') || 8) + '&term=' + encodeURIComponent(am ? am[1] : q.searchParams.get('q') || '') + (am ? '&attribute=artistTerm' : ''));
+      const m = mock.itunes(it), res = ((m.json || JSON.parse(m.body || '{}')).results || []).filter(x => x.kind === 'song');
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: res.map(x => ({ id: x.trackId, readable: true, title: x.trackName, duration: Math.round((x.trackTimeMillis || 241000) / 1000), preview: 'x', artist: { id: x.artistId, name: x.artistName }, album: { id: x.collectionId, title: x.collectionName, cover_big: x.artworkUrl100 } })) }) }); });
+    await ctx.route(/^https:\/\/cypressreader\.com\/Cyren\/api\/dzp\//, r => r.fulfill({ status: 200, contentType: 'audio/wav', body: mock.wav(30) }));
+    await ctx.addInitScript(() => { window.__yt = { search: [], loads: [], blocked: new Set(), needTap: true }; });
+    await page.reload(); await page.waitForSelector('#v-start.on');
+    ok(await S(page, () => IYT() && !ytWanted()), 'on an iPhone’s browser full songs start off');
+    await gear(page); await page.locator('#sheetBody [data-pg=play]').click(); await page.waitForSelector('#sheetBody input[name=ytI]');
+    ok(/tap the video once/.test(await text(page, '#sheetBody')), 'the switch says how it works');
+    await page.locator('#sheetBody input[name=ytI]').check({ force: true }); await page.click('#sheetClose');
+    ok(await S(page, () => window.__cy.DB.ytI === true && ytWanted()), 'switched on');
+    await startSong(page, 'dreams', 'Dreams');
+    await page.waitForFunction(() => window.__cy.au.yt && document.querySelector('.ytbox.ytshow'), null, { timeout: 8000 });
+    const box = await S(page, () => { const b = document.querySelector('.ytbox.ytshow').getBoundingClientRect(), a = document.getElementById('art').getBoundingClientRect(), c = document.querySelector('.ytbox.ytshow .ytcap');
+      return { same: Math.abs(b.left - a.left) < 2 && Math.abs(b.top - a.top) < 2 && Math.abs(b.width - a.width) < 2, cap: c && !c.hidden && c.textContent }; });
+    ok(box.same, 'the video lies on the cover');
+    eq(box.cap, 'Tap the video to play the full song', 'and asks for the one tap');
+    await S(page, () => window.__yt.tap());
+    await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    ok(await S(page, () => window.__cy.au.tapped && document.querySelector('.ytbox.ytshow .ytcap').hidden), 'after the tap the full song plays and the note goes');
+    /* the next song starts by itself on the same player */
+    await S(page, () => window.__yt.end()); await sleep(600);
+    await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    ok(await S(page, () => window.__yt.ps.length === 1 && window.__yt.loads.length >= 2), 'the next song plays in full by itself, on the one player');
+    /* the screen locks: the preview takes over */
+    await S(page, () => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await sleep(500);
+    ok(await S(page, () => !window.__cy.au.yt && /dzp/.test(window.__cy.au.src) && !window.__cy.au.paused), 'with the screen locked the preview plays: ' + await S(page, () => window.__cy.au.src));
+    await ctx.close();
+  };
+  tests['7.1: an iPhone nobody taps: after a while the preview plays'] = async () => {
+    const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+    const { ctx, page } = await open({ ctx: { userAgent: IPH }, mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500, ytTap: 1500, ytRelay: '/relay', api: '/apitest/' }, store: { v: 1, stations: [], ytI: true } });
+    await ctx.route(/\/relay$/, r => { const d = JSON.parse(r.request().postData() || '{}'); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ytAnswer(d.query, d.query)) }); });
+    await ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }));
+    await ctx.route(/\/apitest\/dz\//, r => { const q = new URL(r.request().url()), m = mock.itunes(new URL('https://itunes.apple.com/search?media=music&entity=song&limit=8&term=' + encodeURIComponent((q.searchParams.get('q') || '').replace(/^artist:"(.*)"$/, '$1'))));
+      const res = ((m.json || JSON.parse(m.body || '{}')).results || []).filter(x => x.kind === 'song');
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: res.map(x => ({ id: x.trackId, readable: true, title: x.trackName, duration: Math.round((x.trackTimeMillis || 241000) / 1000), preview: 'x', artist: { id: x.artistId, name: x.artistName }, album: { id: x.collectionId, title: x.collectionName } })) }) }); });
+    await ctx.route(/^https:\/\/cypressreader\.com\/Cyren\/api\/dzp\//, r => r.fulfill({ status: 200, contentType: 'audio/wav', body: mock.wav(30) }));
+    await ctx.addInitScript(() => { window.__yt = { search: [], loads: [], blocked: new Set(), needTap: true }; });
+    await page.reload(); await page.waitForSelector('#v-start.on');
+    await startSong(page, 'dreams', 'Dreams');
+    await page.waitForFunction(() => !window.__cy.au.yt && /dzp/.test(window.__cy.au.src) && !window.__cy.au.paused, null, { timeout: 10000 });
+    ok(await S(page, () => window.__yt.loads.length >= 1), 'the preview plays instead of waiting forever for a tap');
+    ok(await S(page, () => !window.__cy.DB.ytBad && !Object.keys(JSON.parse(localStorage.getItem('cyphonic.c.ytx') || '{}')).length), 'and the video is not marked as broken');
     await ctx.close();
   };
   tests['full songs from YouTube'] = async () => {
