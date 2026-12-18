@@ -18,7 +18,9 @@ UA = {'User-Agent': 'Cyren-nightly/1'}
 
 def get(url, data=None, headers=None, timeout=30):
     h = dict(UA, **(headers or {}))
-    if data is not None:
+    if isinstance(data, bytes):
+        h.setdefault('Content-Type', 'text/plain')  # 7.8: a clip goes as it is (the server hands it to Google unread)
+    elif data is not None:
         data = json.dumps(data).encode(); h['Content-Type'] = 'application/json'
     with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=h), timeout=timeout) as r:
         return r.read()
@@ -82,11 +84,12 @@ def feel(path, s, state):
         return None
     mime = 'audio/mpeg' if path.endswith('.mp3') else 'audio/mp4'
     with open(path, 'rb') as fh:
-        body = {'t': s['t'], 'a': s['a'], 'mime': mime, 'audio': base64.b64encode(fh.read()).decode(), 'm': os.environ.get('FEEL_MODEL', '')}
-    for n in range(2):
+        body = base64.b64encode(fh.read())
+    url = API + 'snd/feel?' + urllib.parse.urlencode({'t': s['t'], 'a': s['a'], 'mime': mime, 'm': os.environ.get('FEEL_MODEL', '')})
+    for n in range(3):
         try:
             state['n'] += 1
-            x = json.loads(get(API + 'snd/feel', body, auth(), timeout=130))
+            x = json.loads(get(url, body, auth(), timeout=130))
             print('  Gemini (%s): %s, %s' % (x.get('m', '?'), ', '.join(x.get('fl') or []), x.get('v')))
             time.sleep(4)  # well inside the free tier's requests a minute
             return x
@@ -97,7 +100,9 @@ def feel(path, s, state):
                     state['stop'] = True; print('  Gemini is out of requests for today; the rest get their feel on a later night')
                     return None
                 time.sleep(65)
-            elif e.code in (400, 503):
+            elif e.code == 503:
+                time.sleep(30)  # 7.8: Cloudflare refusing Cyren's server for a while (error 1102, 18 Dec): wait, then try again
+            elif e.code == 400:
                 return None
             else:
                 time.sleep(5)
@@ -125,6 +130,18 @@ def compare():
             for m in os.environ['COMPARE'].split(','):
                 os.environ['FEEL_MODEL'] = m
                 print(t, '|', m, '|', json.dumps(feel(f, {'t': t, 'a': a}, {'n': 0, 'stop': False})))
+
+
+def save(b):
+    """7.8: hand what was heard to Cyren's server; a refusal (error 1102 ended the 18 Dec run and lost its last songs) is
+    tried again after a pause, and a run never stops over it: songs not saved stay on the list for another night"""
+    for n in range(4):
+        try:
+            get(API + 'snd/put', b, auth()); return True
+        except Exception as e:
+            print('  could not save (%s); trying again' % str(e)[:80]); time.sleep(30 * (n + 1))
+    print('  could not save %d songs; they stay on the list' % len(b.get('r', {})))
+    return False
 
 
 def main():
@@ -169,11 +186,11 @@ def main():
             if s.get('fl') and not v:
                 continue  # a song heard before keeps its numbers
             out[s['k']] = v
-            if len(out) >= 50:
-                get(API + 'snd/put', {'r': out}, auth()); out = {}
+            if len(out) >= 50 and save({'r': out}):
+                out = {}
             time.sleep(0.3)
     if out or fail:
-        get(API + 'snd/put', {'r': out, 'f': fail}, auth())
+        save({'r': out, 'f': fail})
     print('done in %d s; Gemini asked %d times' % (time.time() - t0, gem['n']))
 
 

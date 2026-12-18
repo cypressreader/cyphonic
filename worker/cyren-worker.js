@@ -284,7 +284,7 @@ const sndOk = x => typeof x === 'string' && x.length > 0 && x.length <= 200;
 async function snd(req, env, sub, u) {
   if (sub === 'queue' || sub === 'put' || sub === 'feel') {
     if (!await ghJob(req)) return json({ error: 'no' }, 403);
-    if (sub === 'feel') return feel(req, env);
+    if (sub === 'feel') return feel(req, env, u);
     if (sub === 'queue') {
       const s = [], back = [];
       for (let i = 0; i < SNDN; i++) {
@@ -341,22 +341,30 @@ const GSCH = { type: 'OBJECT', required: ['feel', 'version', 'desc', 'about'], p
   version: { type: 'STRING', enum: VERS, description: 'original: the artist\'s own studio recording. live: recorded at a concert (crowd, room sound). cover: someone else performing another artist\'s song. remix, sped_up, slowed, karaoke (backing track for singing along), instrumental (no vocals, of a song that has them), acoustic (stripped-down version), demo.' },
   desc: { type: 'STRING', description: 'Under 50 characters, lower case, no song or artist name: what it sounds like, e.g. "slow, hopeful piano ballad".' },
   about: { type: 'STRING', description: 'What the lyrics are about in 2 to 5 lower-case words, or empty if there are no clear words in the clip.' } } };
-async function feel(req, env) {
+async function feel(req, env, u) {
   if (!env.GEMINI_API_KEY) return json({ error: 'nokey' }, 503);
-  const b = await req.json().catch(() => null);
-  if (!b || !sndOk(b.t) || !sndOk(b.a) || typeof b.audio !== 'string' || b.audio.length > 3e6 || !/^audio\/(mp4|mpeg|aac)$/.test(b.mime || '')) return json({ error: 'bad' }, 400);
+  /* 7.8: the clip comes as its base64 text alone, the song's names in the address, and is handed to Google as it came: reading
+     and rewriting a megabyte of JSON cost 25-70 ms of computing a song against the free plan's 10, and Cloudflare began
+     refusing the nightly listen (error 1102, 18 Dec). The old JSON form is still taken. */
+  let b;
+  if (/json/.test(req.headers.get('content-type') || '')) { b = await req.json().catch(() => null); if (b && typeof b.audio !== 'string') b = null; }
+  else { const q = u.searchParams; b = { t: q.get('t') || '', a: q.get('a') || '', mime: q.get('mime') || '', m: q.get('m') || '', audio: await req.arrayBuffer().catch(() => null) }; }
+  const size = b && b.audio ? (typeof b.audio === 'string' ? b.audio.length : b.audio.byteLength) : 0;
+  if (!b || !sndOk(b.t) || !sndOk(b.a) || !size || size > 3e6 || !/^audio\/(mp4|mpeg|aac)$/.test(b.mime || '')) return json({ error: 'bad' }, 400);
   const say = `This is a 30-second preview of "${b.t}" by ${b.a}, from a music store. Listen to it and describe the recording you hear.`;
   /* 7.7: Google's newer flash models hear best but are often busy (503); try them in turn, then the light one.
      The light model is not trusted on 'version' (trial runs: it called originals covers). */
   const OK = ['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'];
   const list = OK.includes(b.m) ? [b.m] : env.GEMINI_MODEL ? [env.GEMINI_MODEL] : ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite'];
+  /* the request to Google, put together around the clip without reading it (a Blob joins the parts natively, and can be sent again to the next model) */
+  const gb = new Blob(['{"contents":[{"role":"user","parts":[{"inline_data":{"mime_type":' + JSON.stringify(b.mime) + ',"data":"', b.audio,
+    '"}},{"text":' + JSON.stringify(say) + '}]}],"generationConfig":' + JSON.stringify({ responseMimeType: 'application/json', responseSchema: GSCH, temperature: 0.2 }) + '}']), body = () => gb;
   let r, m, why = '';
   for (m of list) {
     try {
       r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', signal: AbortSignal.timeout(25000),
         headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY.trim() },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: b.mime, data: b.audio } }, { text: say }] }],
-          generationConfig: { responseMimeType: 'application/json', responseSchema: GSCH, temperature: 0.2 } }) });
+        body: body() });
     } catch (e) { r = null; continue; }
     if (r.ok) break;
     why = await r.text().catch(() => '');
