@@ -60,6 +60,7 @@ img{display:block}
 .why{display:flex;align-items:flex-start;justify-content:center;gap:7px;margin:10px auto 0;font-size:15px;color:var(--soft);max-width:36ch;text-align:left}
 .why svg{flex:none;color:var(--acc);margin-top:3px}
 /* 6.3 M2: a small dot, no words, by a song from an artist you haven't heard before */
+.why .hw{display:block;font-size:13px;margin-top:2px;opacity:.9}
 .why .nd{flex:none;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-top:9px}
 .sound{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px;min-height:28px}
 .sound span{font-size:15px;color:var(--soft);border:1px solid var(--line2);border-radius:99px;padding:2px 10px}
@@ -1090,22 +1091,34 @@ async function loadSound(ids){
 /* most records are mastered loud, so the top of the scale is stretched: a mid-tempo pop song lands near 6, not 9 */
 function abSnd(bpm,loud,dn,rg){if(bpm>165)bpm/=2;loud=loud||.5;dn=dn||1;const e=.5*loud+.3*clamp((bpm-60)/100,0,1)+.2*clamp(dn-.8,0,1);
  return [Math.round(bpm),Math.round(1+9*Math.pow(clamp((e-.1)/.85,0,1),1.6))].concat(typeof rg==='number'?[Math.round(rg*10)/10]:[])}
+const FEELS=['chill','upbeat','happy','sad','melancholy','hopeful','romantic','sensual','angry','dark','dreamy','nostalgic','party','workout','focus','sleepy','rainy-day','late-night','road-trip','summer','cozy','epic','heartbreak','empowering','spiritual','peaceful','gritty','euphoric','playful','tense'];
+const VERW={live:/\blive\b/i,cover:/\bcover/i,remix:/remix|\bmix\b/i,sped_up:/sped/i,slowed:/slowed/i,karaoke:/karaoke/i,instrumental:/instrumental/i,acoustic:/acoustic|unplugged/i,demo:/\bdemo/i};
+const stVer=st=>st.seeds.map(x=>x.type==='song'?x.t:'').join(' ')+' '+st.name+' '+Object.keys(st.kw||{}).join(' ');
+/* 7.7: a reason under the song, from what Gemini heard and how the energy moves from the song before */
+function heardWhy(st,tr){const X=esx(tr.k);if(!X||!X.d)return '';
+ const p=DB.hist.find(h=>h.sid===st.id&&h.k!==tr.k),a=sndOf(p),b=sndOf(tr),mv=a&&b&&!a.est&&!b.est?b.en-a.en:0;
+ const fe=st.fe&&X.f.find(x=>st.fe[x]>0);
+ return X.d.charAt(0).toUpperCase()+X.d.slice(1)+(fe?`, for the ${fe} feel`:mv<=-2?', to bring the energy down':mv>=2?', to lift the energy':'')}
 /* 7.6 (David: "build the nightly Essentia job"): songs nobody has measured (AcousticBrainz stopped in 2022, so most
    new releases) are heard once a night by Essentia on GitHub (scripts/sound/measure.py), the toolkit AcousticBrainz
    used, and kept on Cyren's server for everyone signed in. The app names the ones it is missing (once in two days) and
    picks up the numbers: [bpm, energy, replay gain, key, mood], or 0 when the song could not be heard */
 const essQ=new Map();let essT=0;
-const essOf=k=>{const v=k&&CACHE.get('es',k);return v||null};
+const essOf=k=>{const v=k&&CACHE.get('es',k);return v&&v[0]?v:null};
+/* 7.7: what Gemini heard in a song: f its feel words, v which version (original, live, cover...), d a few words on how it sounds, ab what it is about */
+const esx=k=>{const v=k&&CACHE.get('es',k);return v&&v[5]||null};
 function essWant(list){if(!DB.tok||TEST.noEss)return;
- for(const c of list){if(!c||!c.k||c.file||essQ.has(c.k)||CACHE.get('es',c.k)!==undefined||CACHE.get('esq',c.k,12*3600e3)!==undefined)continue;
+ for(const c of list){if(!c||!c.k||c.file||essQ.has(c.k)||CACHE.get('esq',c.k,12*3600e3)!==undefined)continue;
+  {const e=CACHE.get('es',c.k);if(e!==undefined&&(e===0||e[5]||CACHE.get('es',c.k,2*DAY)!==undefined))continue}/* 7.7: heard before Gemini joined: asked again for its feel after two days */
   if(c.r&&CACHE.get('snd',c.r)===undefined)continue;/* AcousticBrainz not asked yet */
-  if(c.r&&CACHE.get('snd',c.r)&&moodOf(c)!=null)continue;essQ.set(c.k,c)}
+  essQ.set(c.k,c)}
  if(essQ.size){clearTimeout(essT);essT=setTimeout(essGo,TEST.fast?50:4000)}}
 async function essGo(){const L=[...essQ.values()].slice(0,100);L.forEach(c=>essQ.delete(c.k));if(!L.length)return;
  const r=await apiPost('snd?k='+encodeURIComponent(L.map(c=>c.k).join('\n')),null,'GET');if(r.status!==200)return;
  const got=(r.data||{}).r||{},miss=[];let any=0;
  for(const c of L){const v=got[c.k];
-  if(v!==undefined){CACHE.set('es',c.k,v&&v.bpm?abSnd(v.bpm,v.loud,v.dn,typeof v.rg==='number'?v.rg:null).slice(0,2).concat([typeof v.rg==='number'?v.rg:null,camelot(v.kk,v.ks),typeof v.md==='number'?v.md:null]):0);any++}
+  if(v!==undefined){const x5=v&&v.fl?{f:v.fl,v:v.v||'',d:v.d||'',ab:v.ab||''}:null;
+   CACHE.set('es',c.k,v&&(v.bpm||x5)?(v.bpm?abSnd(v.bpm,v.loud,v.dn,typeof v.rg==='number'?v.rg:null).slice(0,2):[0,0]).concat([typeof v.rg==='number'?v.rg:null,v.kk?camelot(v.kk,v.ks):0,typeof v.md==='number'?v.md:null]).concat(x5?[x5]:[]):0);any++}
   else{if(CACHE.get('esq',c.k,2*DAY)===undefined)miss.push({k:c.k,t:c.t,a:c.a});CACHE.set('esq',c.k,CACHE.get('esq',c.k)||1)}}
  if(miss.length)apiPost('snd/want',{s:miss});
  if(any){renderSound();const st=curSt();if(st)dialVet(st)}
@@ -1362,7 +1375,13 @@ function scoreC(st,c,ctx){
  const aw=st.aw?(ar?ar.w:0)*.4+(st.aw[ak]||0):ar?ar.w:0;w*=aw>0?1+Math.min(aw,3)*.3:Math.pow(.4,Math.min(-aw,3));
  w*=Math.pow(.55,DB.skipped[k]||0);
  if(DB.liked[k])w*=1.2;
- if(st.kw&&c.it&&c.it.g){const g=c.it.g.toLowerCase();for(const x in st.kw)if(g.includes(x))w*=st.kw[x]>0?1.6:.2}/* 6.5: Claude's 'more/less of this style' */
+ const X=esx(c.k);
+ if(st.kw){const g=((c.it&&c.it.g)||'').toLowerCase()+' '+(X?X.f.join(' ')+' '+X.d:'');for(const x in st.kw)if(g.includes(x))w*=st.kw[x]>0?1.6:.2}/* 6.5: Claude's 'more/less of this style' (7.7: and how it sounds) */
+ /* 7.7 (Gemini listens): how a song feels and what it is about, for a station built from a description or told by Tell Cyren */
+ if(X&&!c.tag){if(st.fe){let hit=0,pos=0;for(const x in st.fe){if(st.fe[x]>0)pos++;if(X.f.includes(x)){hit++;w*=st.fe[x]>0?1.8:.15}}if(pos&&!hit)w*=.55}
+  if(st.tp&&X.ab)for(const x in st.tp)if(X.ab.includes(x))w*=st.tp[x]>0?1.6:.1;
+  /* the wrong version: a live take, cover, remix or karaoke track listed as the song itself is held back, unless the station is about that kind */
+  if(X.v&&X.v!=='original'&&!VERW[X.v].test(stVer(st)))w*=X.v==='acoustic'||X.v==='demo'?.4:.03}
  {const r=rng(st),k=OFFK[r];if(k<1&&st.g&&c.it&&c.it.g&&offKind(st.g,fam(c.it.g)))w*=k;if(stray(st,c))w*=STRAY[r];
   {const dk=rtOf(st).dzK;if(dk&&c.src!=='own'&&c.src!=='seed'&&dk.has(ak))w*=1.3}/* 7.5: Deezer agrees */
   if(st.lang&&c.it&&r<5&&!c.tag&&langOf(c)!==st.lang&&!relOf(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
@@ -2117,7 +2136,7 @@ function renderPlaying(){
  const art=tr.live?(tr.song&&tr.song.art?bigArt(tr.song.art):''):tr.it&&tr.it.art?bigArt(tr.it.art):'';
  if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.live?tr.t:tr.a)}">`:tile(tr.live?tr.t:tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';artTint(art);if(!art&&tr.live)setCv(monoOf(tr.t)[1])}
  {const sh=shown(tr);$('title').textContent=sh.t;$('artist').textContent=artLine(sh)}renderTrail();
-  $('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+'</span>'+(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'');
+  {const hw=st.kind!=='playlist'&&!tr.live?heardWhy(st,tr):'';$('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'}$('why').innerHTML+=(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'');
  $('up').setAttribute('aria-pressed',!!DB.liked[shown(tr).k]);$('down').setAttribute('aria-pressed','false');$('up').hidden=!!tr.live&&!tr.song;$('down').hidden=!!tr.live;
  renderModes();renderSound();renderPreview();renderUpNext();keepAlive();
  {const tk=tr.k+(tr.live&&tr.song?'|'+tr.song.k:'');if(TABK!==tk){TABK=tk;if(tabOn==='Ly')renderLy();if(tabOn==='Ab')renderAb()}}
@@ -2367,10 +2386,11 @@ const aiOn=()=>!!DB.tok&&DB.ai!==false;
 const aiPost=body=>apiPost('ai',body);
 function aiCtx(st,tr,ev){
  const did=k=>DB.liked[k]?'liked':(st.no&&st.no[k])||DB.disliked[k]?'disliked':DB.skipped[k]?'skipped':'played';
- const song=x=>x&&{artist:x.a,title:x.t,genre:(x.it&&x.it.g)||x.g||'',year:yearOf(x)||undefined};
+ const heard=k=>{const X=esx(k);return X?{sound:X.d,feel:X.f.join(', '),about:X.ab||undefined,version:X.v!=='original'?X.v:undefined}:undefined};
+ const song=x=>x&&{artist:x.a,title:x.t,genre:(x.it&&x.it.g)||x.g||'',year:yearOf(x)||undefined,heard:heard(x.k)};
  return {station:{name:st.name,built_on:st.seeds.map(s=>s.type==='song'?`${s.t} by ${s.a}`:s.a),energy:`${st.energy||3} of 5 (${ENERGY[(st.energy||3)-1]})`,new_music:`${Math.round(advOf(st)*100)} of 100`,range:`${rng(st)} of 5 (${NEAR[rng(st)-1][0]})`,era:(ERAS.find(x=>x[0]===(st.era||''))||ERAS[0])[1],
-   leaning:st.kw||{},blocked_here:Object.values(st.ban||{})},
-  recent:DB.hist.filter(h=>h.sid===st.id).slice(0,12).map(h=>`${h.a} - ${h.t}${h.g?` (${h.g})`:''}: ${did(h.k)}`),
+   leaning:Object.assign({},st.kw||{},st.fe||{},Object.fromEntries(Object.entries(st.tp||{}).map(([k,v])=>['lyrics about '+k,v]))),blocked_here:Object.values(st.ban||{})},
+  recent:DB.hist.filter(h=>h.sid===st.id).slice(0,12).map(h=>{const X=esx(h.k);return `${h.a} - ${h.t}${h.g?` (${h.g})`:''}${X&&X.d?` [${X.d}${X.ab?'; about '+X.ab:''}]`:''}: ${did(h.k)}`}),
   up_next:(st.queue||[]).slice(0,6).map(q=>`${q.a} - ${q.t}`),
   event:tr?{what:ev,song:song(tr)}:{what:'changing the station'},
   note_for_this_station:st.cn||'',about_me:DB.aim||'',earlier:(st.cl||[]).slice(-4)};
@@ -2398,7 +2418,7 @@ async function aiSend(st,tr,ev,say,btn){
 }
 /* Claude's changes, each through what a tap would do; one Undo puts them all back */
 function aiDo(st,d){
- const keys=['energy','adv','mode','r5','era','kw','aw','ban','seeds'],was=JSON.parse(JSON.stringify(keys.reduce((o,k)=>(o[k]=st[k],o),{}))),wasB=Object.assign({},DB.banned);
+ const keys=['energy','adv','mode','r5','era','kw','fe','tp','aw','ban','seeds'],was=JSON.parse(JSON.stringify(keys.reduce((o,k)=>(o[k]=st[k],o),{}))),wasB=Object.assign({},DB.banned);
  let n=0,adds=[];
  for(const x of (Array.isArray(d.actions)?d.actions:[]).slice(0,8)){
   const nm=String(x.name||'').trim().slice(0,80),ak=nm&&artistKey(nm),lv=Math.round(+x.level||0),seedA=!isAuto(st)&&ak===artistKey(st.seeds[0].a);
@@ -2406,6 +2426,8 @@ function aiDo(st,d){
   else if(x.do==='ban_everywhere'&&ak){DB.banned[ak]={n:nm,ts:nowMs()};if(st.ban)delete st.ban[ak];n++}
   else if((x.do==='more_artist'||x.do==='less_artist')&&ak){touchArtist(nm);stTaste(st,ak,x.do==='more_artist'?1.5:-1.5);n++}
   else if((x.do==='more_genre'||x.do==='less_genre')&&nm){st.kw=st.kw||{};st.kw[nm.toLowerCase()]=x.do==='more_genre'?1:-1;n++}
+  else if((x.do==='more_feel'||x.do==='less_feel')&&FEELS.includes(nm.toLowerCase())){st.fe=st.fe||{};st.fe[nm.toLowerCase()]=x.do==='more_feel'?1:-1;n++}
+  else if((x.do==='more_topic'||x.do==='less_topic')&&/^[a-z' -]{2,24}$/i.test(nm)){st.tp=st.tp||{};st.tp[nm.toLowerCase()]=x.do==='more_topic'?1:-1;n++}
   else if(x.do==='add_artist'&&nm&&adds.length<2&&!st.seeds.some(s=>artistKey(s.a)===ak))adds.push(nm);
   else if(x.do==='energy'&&lv>=1&&lv<=5){st.energy=lv;n++}
   else if(x.do==='new_music'&&lv>=0&&lv<=100){st.adv=lv;st.mode=modeOf(st);n++}
@@ -2453,6 +2475,7 @@ function buildStation(sp){
   era:ERAS.some(e=>e[0]===String(sp.era))&&+sp.era?String(sp.era):'',when:nowMs(),now:null,queue:[],saved:false,fresh:1,built:1};
  st.mode=modeOf(st);
  const kw={};for(const g of (sp.more_genres||[]).slice(0,3))if(g)kw[String(g).toLowerCase().trim()]=1;for(const g of (sp.less_genres||[]).slice(0,3))if(g)kw[String(g).toLowerCase().trim()]=-1;if(Object.keys(kw).length)st.kw=kw;
+ {const fe={};for(const f of (sp.feel||[]).slice(0,3))if(FEELS.includes(f))fe[f]=1;if(Object.keys(fe).length)st.fe=fe}
  if(sp.note)st.cn=String(sp.note).slice(0,500);
  st.cl=[{say:BQ.say,reply:'Built '+st.name,on:'',ts:nowMs()}];
  DB.stations.push(st);save();closeSheet();$('bIn').value='';$('bGo').disabled=true;BQ=null;
@@ -3304,7 +3327,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='tired'){tiredOf();return}
  if(act==='aisend'&&AIQ){aiSend(AIQ.st,AIQ.tr,AIQ.ev,$('aiIn').value,o);return}
  if(act==='aist'&&st){aiSend(st,null,'',$('aiSt').value,o);return}
- if(act==='aiforget'&&st){delete st.cn;delete st.cl;delete st.kw;save();resheet(stationSheet());toast('Cyren’s notes for this station are cleared.');return}
+ if(act==='aiforget'&&st){delete st.cn;delete st.cl;delete st.kw;delete st.fe;delete st.tp;save();resheet(stationSheet());toast('Cyren’s notes for this station are cleared.');return}
  if(wakeAct(act))return;
  if(act==='sleepsheet'){openSheet('Sleep timer',sleepSheet(),$('opts'),'sleep');return}
  if(act==='sleep'){const m=o.dataset.m;sleepSet(m==='end'?'end':+m);closeSheet();return}

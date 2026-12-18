@@ -55,7 +55,11 @@ async function search(req) {
   return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 }
 
-const ACTS = ['ban_here', 'ban_everywhere', 'more_artist', 'less_artist', 'more_genre', 'less_genre', 'add_artist', 'energy', 'new_music', 'range', 'era'];
+/* 7.7: the words Gemini may tag a song's feel with, which the station builder and Tell Cyren also use */
+const FEEL = ['chill', 'upbeat', 'happy', 'sad', 'melancholy', 'hopeful', 'romantic', 'sensual', 'angry', 'dark', 'dreamy', 'nostalgic', 'party', 'workout', 'focus', 'sleepy',
+  'rainy-day', 'late-night', 'road-trip', 'summer', 'cozy', 'epic', 'heartbreak', 'empowering', 'spiritual', 'peaceful', 'gritty', 'euphoric', 'playful', 'tense'];
+const VERS = ['original', 'live', 'cover', 'remix', 'sped_up', 'slowed', 'karaoke', 'instrumental', 'acoustic', 'demo'];
+const ACTS = ['ban_here', 'ban_everywhere', 'more_artist', 'less_artist', 'more_genre', 'less_genre', 'more_feel', 'less_feel', 'more_topic', 'less_topic', 'add_artist', 'energy', 'new_music', 'range', 'era'];
 const SCHEMA = { type: 'object', additionalProperties: false, required: ['reply', 'actions', 'note', 'about_me'], properties: {
   reply: { type: 'string', description: 'One or two short, warm sentences to the listener saying what will change. Plain words.' },
   actions: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['do', 'name', 'level'], properties: {
@@ -69,6 +73,9 @@ Answer with changes from the fixed list, only ones their words support:
 - ban_here / ban_everywhere: never play an artist on this station / anywhere. Only when they clearly never want that artist.
 - more_artist / less_artist: play an artist more or less on this station.
 - more_genre / less_genre: lean toward or away from a style. name is one short word as music stores label genres (e.g. "synth", "punk", "country", "electronic", "acoustic", "metal", "rap", "jazz").
+- more_feel / less_feel: lean toward or away from how songs feel. name is exactly one of: ${FEEL.join(', ')}.
+- more_topic / less_topic: lean toward or away from what the lyrics are about. name is one lower-case word (e.g. "breakup", "drinking", "god", "money", "death", "love").
+Songs may come with what Cyren heard in them: sound (a few words), feel, about (the lyrics), version. Use these to understand what they mean; never claim more than they say.
 - add_artist: add an artist the station should also draw from (a real artist that fits what they asked for).
 - energy, new_music, range, era: set a dial to level.
 A skip or a dislike is often about the moment, not the artist: unless they say so, prefer less_artist over a ban. If their words are only about this one song, change nothing and say it's noted. Never invent facts about songs. Keep reply short and friendly; do not repeat the song or artist name more than once. Always rewrite note and about_me in full. In reply you speak as Cyren, the app; never call yourself Claude.`;
@@ -205,7 +212,7 @@ const BUILD = { type: 'object', additionalProperties: false, required: ['done', 
   done: { type: 'boolean', description: 'true when the station is built; false to ask one question first.' },
   ask: { type: 'string', description: 'When done is false: one short, friendly question. Otherwise empty.' },
   choices: { type: 'array', items: { type: 'string' }, description: 'When done is false: 2 to 4 short tap-to-answer choices (a few words each). Otherwise empty.' },
-  station: { type: 'object', additionalProperties: false, required: ['name', 'artists', 'energy', 'new_music', 'range', 'era', 'more_genres', 'less_genres', 'note'], properties: {
+  station: { type: 'object', additionalProperties: false, required: ['name', 'artists', 'energy', 'new_music', 'range', 'era', 'more_genres', 'less_genres', 'feel', 'note'], properties: {
     name: { type: 'string', description: 'A short station name, 1 to 4 words, no word "radio" or "station".' },
     artists: { type: 'array', items: { type: 'string' }, description: '3 to 6 real, well-known artists that define the sound, most central first. Exact names as music stores list them.' },
     energy: { type: 'integer', description: '1 mellow to 5 upbeat; 3 if unsaid.' },
@@ -214,6 +221,7 @@ const BUILD = { type: 'object', additionalProperties: false, required: ['done', 
     era: { type: 'integer', description: '0 any; or 1960 (60s and earlier), 1970, 1980, 1990, 2000, 2010, 2020.' },
     more_genres: { type: 'array', items: { type: 'string' }, description: 'Up to 3 one-word genre labels to lean toward, as music stores label genres.' },
     less_genres: { type: 'array', items: { type: 'string' }, description: 'Up to 3 one-word genre labels to avoid.' },
+    feel: { type: 'array', items: { type: 'string', enum: FEEL }, description: 'Up to 3 words for how the songs should feel (a mood, a moment, a setting); empty if the description says nothing about it.' },
     note: { type: 'string', description: 'Under 300 characters: what this listener wants from the station, to remember later.' } } } } };
 const BSYS = `You build stations for a personal music radio app called Cyren. The listener describes the station they want. If the description is clear enough to pick artists and settings, build it now (done true). Only if something important is unclear (for example "workout music" with no hint of style), ask ONE short question with 2 to 4 tap-to-answer choices (done false). Never ask more than two questions in total: once there are two answers, always build. Fill unused fields with empty strings, empty lists, or 0. You speak as Cyren, the app; never call yourself Claude.`;
 
@@ -272,13 +280,19 @@ async function ghJob(req) {
 const SNDN = 8, sndSh = k => { let h = 0; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % SNDN; };
 const sndOk = x => typeof x === 'string' && x.length > 0 && x.length <= 200;
 async function snd(req, env, sub, u) {
-  if (sub === 'queue' || sub === 'put') {
+  if (sub === 'queue' || sub === 'put' || sub === 'feel') {
     if (!await ghJob(req)) return json({ error: 'no' }, 403);
+    if (sub === 'feel') return feel(req, env);
     if (sub === 'queue') {
-      const s = [];
-      for (let i = 0; i < SNDN; i++) { const v = await env.CY.get('sq:' + i, 'json'); if (v) s.push(...Object.values(v)); }
+      const s = [], back = [];
+      for (let i = 0; i < SNDN; i++) {
+        const v = await env.CY.get('sq:' + i, 'json'); if (v) s.push(...Object.values(v));
+        /* 7.7: songs heard before Gemini joined (or when it was busy) get their feel on a later night, three tries at most */
+        const h = await env.CY.get('sn:' + i, 'json') || {};
+        for (const [k, x] of Object.entries(h)) if (x && typeof x === 'object' && !x.fl && (x.ft || 0) < 3 && x.t && back.length < 300) back.push({ k, t: x.t, a: x.a, fl: 1, ft: x.ft || 0 });
+      }
       s.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-      return json({ s });
+      return json({ s: s.concat(back) });
     }
     if (req.method !== 'POST') return json({ error: 'no' }, 405);
     const b = (await req.json().catch(() => ({}))) || {}, r = b.r || {}, by = {}, fl = {};
@@ -287,7 +301,7 @@ async function snd(req, env, sub, u) {
     for (const k of (Array.isArray(b.f) ? b.f : []).filter(sndOk)) { (fl[sndSh(k)] = fl[sndSh(k)] || []).push(k); by[sndSh(k)] = by[sndSh(k)] || {}; }
     for (const i of Object.keys(by)) {
       const sn = (await env.CY.get('sn:' + i, 'json')) || {}, sq = (await env.CY.get('sq:' + i, 'json')) || {};
-      Object.assign(sn, by[i]); for (const k in by[i]) delete sq[k];
+      for (const [k, v] of Object.entries(by[i])) { if (v && sq[k] && !v.t) { v.t = sq[k].t; v.a = sq[k].a; } if (v && sn[k] && typeof sn[k] === 'object') Object.assign(sn[k], v); else if (v || !(k in sn)) sn[k] = v; delete sq[k]; }
       for (const k of fl[i] || []) if (sq[k]) sq[k].n = (sq[k].n || 0) + 1;
       if (Object.keys(by[i]).length) await env.CY.put('sn:' + i, JSON.stringify(sn));
       if (Object.keys(sq).length) await env.CY.put('sq:' + i, JSON.stringify(sq)); else await env.CY.delete('sq:' + i);
@@ -303,8 +317,13 @@ async function snd(req, env, sub, u) {
     for (const i of Object.keys(by)) {
       const sn = (await env.CY.get('sn:' + i, 'json')) || {}, sq = (await env.CY.get('sq:' + i, 'json')) || {};
       let add = 0;
-      for (const x of by[i]) if (!(x.k in sn) && !sq[x.k] && Object.keys(sq).length < 600) { sq[x.k] = { k: x.k, t: x.t, a: x.a, ts: Date.now() }; add++; }
+      let fix = 0;
+      for (const x of by[i]) {
+        if (!(x.k in sn) && !sq[x.k] && Object.keys(sq).length < 600) { sq[x.k] = { k: x.k, t: x.t, a: x.a, ts: Date.now() }; add++; }
+        else if (sn[x.k] && typeof sn[x.k] === 'object' && !sn[x.k].t) { sn[x.k].t = x.t; sn[x.k].a = x.a; fix++; }  /* 7.7: heard before names were kept: Gemini can now be asked */
+      }
       if (add) { await env.CY.put('sq:' + i, JSON.stringify(sq)); n += add; }
+      if (fix) await env.CY.put('sn:' + i, JSON.stringify(sn));
     }
     return json({ ok: n });
   }
@@ -312,6 +331,32 @@ async function snd(req, env, sub, u) {
   for (const k of keys) (by[sndSh(k)] = by[sndSh(k)] || []).push(k);
   for (const i of Object.keys(by)) { const sn = (await env.CY.get('sn:' + i, { type: 'json', cacheTtl: 300 })) || {}; for (const k of by[i]) if (k in sn) out[k] = sn[k]; }
   return json({ r: out });
+}
+/* 7.7: Gemini listens to a clip the nightly job sends (it holds no key; Cyren's server does): how the song feels, a few
+   words describing it, what it is about, and whether it is the original recording or a live take, cover, remix... */
+const GSCH = { type: 'OBJECT', required: ['feel', 'version', 'desc', 'about'], properties: {
+  feel: { type: 'ARRAY', items: { type: 'STRING', enum: FEEL }, description: '1 to 4 words for how this song feels.' },
+  version: { type: 'STRING', enum: VERS, description: 'original: the artist\'s own studio recording. live: recorded at a concert (crowd, room sound). cover: someone else performing another artist\'s song. remix, sped_up, slowed, karaoke (backing track for singing along), instrumental (no vocals, of a song that has them), acoustic (stripped-down version), demo.' },
+  desc: { type: 'STRING', description: 'Under 50 characters, lower case, no song or artist name: what it sounds like, e.g. "slow, hopeful piano ballad".' },
+  about: { type: 'STRING', description: 'What the lyrics are about in 2 to 5 lower-case words, or empty if there are no clear words in the clip.' } } };
+async function feel(req, env) {
+  if (!env.GEMINI_API_KEY) return json({ error: 'nokey' }, 503);
+  const b = await req.json().catch(() => null);
+  if (!b || !sndOk(b.t) || !sndOk(b.a) || typeof b.audio !== 'string' || b.audio.length > 3e6 || !/^audio\/(mp4|mpeg|aac)$/.test(b.mime || '')) return json({ error: 'bad' }, 400);
+  const say = `This is a 30-second preview of "${b.t}" by ${b.a}, from a music store. Listen to it and describe the recording you hear.`;
+  let r;
+  try {
+    r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + (env.GEMINI_MODEL || 'gemini-3.1-flash-lite') + ':generateContent', { method: 'POST', signal: AbortSignal.timeout(60000),
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY.trim() },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: b.mime, data: b.audio } }, { text: say }] }],
+        generationConfig: { responseMimeType: 'application/json', responseSchema: GSCH, temperature: 0.2 } }) });
+  } catch (e) { return json({ error: 'busy' }, 502); }
+  if (!r.ok) return json({ error: 'gemini', status: r.status }, r.status === 429 ? 429 : 502);
+  try {
+    const j = await r.json(), x = JSON.parse(j.candidates[0].content.parts.map(p => p.text || '').join(''));
+    return json({ fl: (x.feel || []).filter(w => FEEL.includes(w)).slice(0, 4), v: VERS.includes(x.version) ? x.version : 'original',
+      d: String(x.desc || '').slice(0, 60), ab: String(x.about || '').slice(0, 50) });
+  } catch (e) { return json({ error: 'odd' }, 502); }
 }
 function json(o, status) { return new Response(JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }); }
 
@@ -407,7 +452,7 @@ export default {
     if (/^api\/dz\//.test(m[2])) return req.method === 'GET' ? dz(req, env || {}, m[2].slice(7), u.search) : new Response('Not found', { status: 404 });
     if (/^api\/dzp\/\d{1,15}$/.test(m[2])) return req.method === 'GET' || req.method === 'HEAD' ? dzp(m[2].slice(8)) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/sync') return req.method === 'GET' || req.method === 'POST' ? sync(req, env || {}) : new Response('Not found', { status: 404 });
-    if (/^api\/snd(\/(queue|put|want))?$/.test(m[2])) return snd(req, env || {}, m[2].slice(8), u);
+    if (/^api\/snd(\/(queue|put|want|feel))?$/.test(m[2])) return snd(req, env || {}, m[2].slice(8), u);
     /* 7.7: whether Google accepts the Gemini key (GEMINI_API_KEY, saved by David on Cloudflare): only the answer's status, never the key */
     if (m[2] === 'api/gm/ping') { if (!await who(req, env || {})) return json({ error: 'signin' }, 401); if (!env.GEMINI_API_KEY) return json({ key: false });
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=50', { headers: { 'x-goog-api-key': env.GEMINI_API_KEY.trim() }, signal: AbortSignal.timeout(10000) }).catch(() => null);

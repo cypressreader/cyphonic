@@ -7,11 +7,12 @@ toolkit AcousticBrainz used), and sends the numbers back. Run by .github/workflo
   python3 measure.py               the real run, inside GitHub Actions: it shows the server the ID GitHub signs for this job
   python3 measure.py a.mp3 b.mp3   measures local files and prints the numbers (no server)
 """
-import json, os, sys, tempfile, time, urllib.parse, urllib.request
+import base64, json, os, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 API = os.environ.get('CYREN_API', 'https://cypressreader.com/Cyren/api/')
 MODELS = os.environ.get('CYREN_MODELS', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models'))
 MAX = int(os.environ.get('MAX_SONGS', '300'))
+FEEL_MAX = int(os.environ.get('MAX_FEEL', '400'))  # 7.7: Gemini's free tier allows a few hundred a day
 UA = {'User-Agent': 'Cyren-nightly/1'}
 
 
@@ -75,6 +76,35 @@ class Ear:
                 'kk': kk, 'ks': ks, 'md': round(hp - sd, 2)}
 
 
+def feel(path, s, state):
+    """7.7: Gemini listens to the same clip, through Cyren's server (which holds the key): feel, version, a few words, what it is about"""
+    if state['stop'] or state['n'] >= FEEL_MAX:
+        return None
+    mime = 'audio/mpeg' if path.endswith('.mp3') else 'audio/mp4'
+    with open(path, 'rb') as fh:
+        body = {'t': s['t'], 'a': s['a'], 'mime': mime, 'audio': base64.b64encode(fh.read()).decode()}
+    for n in range(2):
+        try:
+            state['n'] += 1
+            x = json.loads(get(API + 'snd/feel', body, auth(), timeout=90))
+            time.sleep(4)  # well inside the free tier's requests a minute
+            return x
+        except urllib.error.HTTPError as e:
+            print('  Gemini:', e.code)
+            if e.code == 429:
+                if n:
+                    state['stop'] = True; print('  Gemini is out of requests for today; the rest get their feel on a later night')
+                    return None
+                time.sleep(65)
+            elif e.code in (400, 503):
+                return None
+            else:
+                time.sleep(5)
+        except Exception as e:
+            print('  Gemini:', type(e).__name__); time.sleep(5)
+    return None
+
+
 def auth():
     """a fresh ID from GitHub for this job (each lasts minutes, the run can take an hour)"""
     tok = json.loads(get(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'] + '&audience=cyren-snd',
@@ -92,7 +122,7 @@ def main():
     print(len(want), 'songs to hear')
     if not want:
         return
-    ear = Ear(); out = {}; fail = []; t0 = time.time()
+    ear = Ear(); out = {}; fail = []; t0 = time.time(); gem = {'n': 0, 'stop': False}
     with tempfile.TemporaryDirectory() as d:
         for i, s in enumerate(want):
             v = 0
@@ -103,20 +133,31 @@ def main():
                     f = os.path.join(d, 'p%d%s' % (i, ext if ext in ('.m4a', '.mp3', '.aac') else '.m4a'))  # Essentia knows a file by its ending
                     with open(f, 'wb') as fh:
                         fh.write(get(u, timeout=60))
-                    v = ear.hear(f) or 0
+                    v = {} if s.get('fl') else (ear.hear(f) or 0)  # a song heard before only needs its feel
+                    if v != 0:
+                        tried = not gem['stop'] and gem['n'] < FEEL_MAX
+                        g = feel(f, s, gem)
+                        if g and g.get('fl') is not None:
+                            v.update(g)
+                        elif tried:
+                            v['ft'] = s.get('ft', 0) + 1  # Gemini could not say: three tries in all
+                        if v:
+                            v.update({'t': s['t'], 'a': s['a']})  # kept, so the feel can be asked for on a later night
                     os.remove(f)
             except Exception as e:
                 print('  could not hear', i, type(e).__name__, str(e)[:120])
                 if s.get('n', 0) < 2:
                     fail.append(s['k'])
                     continue  # stays on the list: tried again on the next two nights
+            if s.get('fl') and not v:
+                continue  # a song heard before keeps its numbers
             out[s['k']] = v
             if len(out) >= 50:
                 get(API + 'snd/put', {'r': out}, auth()); out = {}
             time.sleep(0.3)
     if out or fail:
         get(API + 'snd/put', {'r': out, 'f': fail}, auth())
-    print('done in %d s' % (time.time() - t0))
+    print('done in %d s; Gemini asked %d times' % (time.time() - t0, gem['n']))
 
 
 if __name__ == '__main__':
