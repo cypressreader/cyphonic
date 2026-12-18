@@ -87,6 +87,7 @@ def feel(path, s, state):
         try:
             state['n'] += 1
             x = json.loads(get(API + 'snd/feel', body, auth(), timeout=130))
+            print('  Gemini (%s): %s, %s' % (x.get('m', '?'), ', '.join(x.get('fl') or []), x.get('v')))
             time.sleep(4)  # well inside the free tier's requests a minute
             return x
         except urllib.error.HTTPError as e:
