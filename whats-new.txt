@@ -1,3 +1,8 @@
+7.8
+- Describe a station now follows your description: every artist Cyren picks counts as part of the station, so the feel, energy and flow you asked for apply to all of its songs. Before, most picks skipped those rules, which is how a thoughtful late-night station could play loud rock anthems.
+- Name a song in your description ("a station based on Three Seed by Silversun Pickups") and the station starts with it, then grows from that song and a few others that fit the feel you describe.
+- Stations you described before this update get the fix when you open them; describe one again to have it start from a song.
+
 7.7
 - Cyren now hears how songs feel: each night, along with tempo and key, Google's Gemini listens to new songs and notes their feel (chill, rainy-day, late-night, heartbreak and so on), how they sound, and what the words are about.
 - Describe a station by feel ("cozy rainy-day music") and it leans toward songs that sound that way.
