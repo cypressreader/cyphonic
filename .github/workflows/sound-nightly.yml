@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12', cache: pip, cache-dependency-path: scripts/sound/requirements.txt }
       - run: pip install -r scripts/sound/requirements.txt
+      - run: which ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)   # makes the small copy Gemini hears
       - uses: actions/cache@v4
         with: { path: scripts/sound/models, key: essentia-models-1 }
       - name: Essentia's models

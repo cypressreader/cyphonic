@@ -7,7 +7,7 @@ toolkit AcousticBrainz used), and sends the numbers back. Run by .github/workflo
   python3 measure.py               the real run, inside GitHub Actions: it shows the server the ID GitHub signs for this job
   python3 measure.py a.mp3 b.mp3   measures local files and prints the numbers (no server)
 """
-import base64, json, os, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import base64, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 API = os.environ.get('CYREN_API', 'https://cypressreader.com/Cyren/api/')
 MODELS = os.environ.get('CYREN_MODELS', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models'))
@@ -83,8 +83,17 @@ def feel(path, s, state):
     if state['stop'] or state['n'] >= FEEL_MAX:
         return None
     mime = 'audio/mpeg' if path.endswith('.mp3') else 'audio/mp4'
+    small = path + '.g.mp3'
+    try:  # 7.8: Google hears audio at a low rate anyway; a one-channel 32 kbps copy is a quarter the size, and Cyren's server's computing time per song (the free plan allows 10 ms) shrinks with it
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-ac', '1', '-ar', '16000', '-b:a', '32k', small], check=True, timeout=60)
+        if os.path.getsize(small) > 20000:
+            path, mime = small, 'audio/mpeg'
+    except Exception:
+        pass
     with open(path, 'rb') as fh:
         body = base64.b64encode(fh.read())
+    if path == small:
+        os.remove(small)
     url = API + 'snd/feel?' + urllib.parse.urlencode({'t': s['t'], 'a': s['a'], 'mime': mime, 'm': os.environ.get('FEEL_MODEL', '')})
     for n in range(3):
         try:
