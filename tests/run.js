@@ -584,6 +584,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const v = await S(page, () => { const s = window.__cy.curSt(); return s.queue.concat([s.now]).filter(c => c.tag === 'variety').length; });
     eq(v, 0, 'none of the songs Cyren picked is treated as "added variety" (which skips the station’s rules)');
     await ctx.close();
+    /* a station described before 7.8 still has 'variety' picks saved in Up next and in its saved pool: they go when it opens */
+    const old = { v: 1, stations: [{ id: 'b1', sk: 'b|b1', name: 'Old Built', built: 1, seeds: [{ type: 'artist', a: 'Fleetwood Mac' }, { type: 'artist', a: 'Tame Impala' }], adv: 30, energy: 3, r5: 2, when: 1, aw: {},
+      queue: [{ k: 'x|1', t: 'Wrong One', a: 'Limp Bizkit', src: 'variety', tag: 'variety', by: 'Tame Impala', rank: 0 }, { k: 'x|2', t: 'Right One', a: 'Fleetwood Mac', src: 'own', tag: '', by: 'Fleetwood Mac', rank: 0 }] }], cur: 'b1' };
+    const o2 = await open({ test: { fast: true }, store: old });
+    await o2.page.evaluate(() => localStorage.setItem('cyphonic.pool.b1', JSON.stringify({ ts: Date.now(), c: [{ k: 'x|3', t: 'Also Wrong', a: 'Slipknot', src: 'variety', tag: 'variety', by: 'Tame Impala', rank: 0 }], sim: [] })));
+    await o2.page.reload(); await sleep(800);
+    const q2 = await S(o2.page, () => { const s = window.__cy.DB.stations[0]; window.__cy.fillQueue(s); return s.queue.map(q => q.t); });
+    ok(!q2.includes('Wrong One') && !q2.includes('Also Wrong'), 'an older described station drops its "added variety" picks when it opens: ' + JSON.stringify(q2));
+    await o2.ctx.close();
   };
   tests['6.5: Tell Cyren: say why, and the station changes'] = async () => {
     const { ctx, page } = await open({ test: { fast: true, api: '/apitest/' } });

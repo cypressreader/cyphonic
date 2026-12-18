@@ -1143,7 +1143,10 @@ const RT={};/* what is only kept while the app is open: each station's pool of c
 const rtOf=st=>RT[st.id]||(RT[st.id]=poolLoad(st,{cands:new Map(),done:new Set(),sim:[],simBy:'',expanded:new Set(),loading:0,simDone:new Set()}));
 /* each station's pool of songs is kept on the phone, so a station opened after a restart plays at once; its seeds refresh it in the background */
 const POOL='cyphonic.pool.';
-function poolLoad(st,rt){try{const j=JSON.parse(localStorage.getItem(POOL+st.id)||'null');if(j&&nowMs()-j.ts<7*DAY){for(const c of j.c)rt.cands.set(c.k,c);rt.sim=j.sim||[];rt.simBy=j.sb||'';rt.restored=true}}catch(e){}return rt}
+function poolLoad(st,rt){
+ /* 7.8: a described station built before 7.8 kept its picks as 'added variety': they go, and come back as the station's own */
+ if(st.built&&(st.queue||[]).some(q=>q.tag==='variety'))st.queue=st.queue.filter(q=>q.tag!=='variety');
+ try{const j=JSON.parse(localStorage.getItem(POOL+st.id)||'null');if(j&&nowMs()-j.ts<7*DAY){for(const c of j.c)if(!(st.built&&c.tag==='variety'))rt.cands.set(c.k,c);rt.sim=j.sim||[];rt.simBy=j.sb||'';rt.restored=true}}catch(e){}return rt}
 function poolSave(st){const rt=RT[st.id];if(!rt||!rt.cands.size||rt.savedN===rt.cands.size||st.kind==='playlist')return;
  const c=[...rt.cands.values()].filter(x=>!x.dead).sort((a,b)=>(a.rank||0)-(b.rank||0)).slice(0,180).map(lite);
  try{localStorage.setItem(POOL+st.id,JSON.stringify({ts:nowMs(),c,sim:rt.sim.slice(0,30),sb:rt.simBy}));rt.savedN=rt.cands.size}catch(e){}}
