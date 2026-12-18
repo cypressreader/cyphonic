@@ -1,3 +1,6 @@
+7.5
+- Better next picks: Cyren now asks two sources which artists go together (an open listening-history service and Deezer) instead of one. Artists both name come first, and if one source knows nothing about a song, the other fills in.
+
 7.4
 - A station started from a brand-new song now mixes in other artists: when nobody’s listening history covers the song yet, Cyren uses what fans of the artist’s best-known songs play, and swaps out the repeats once it has them.
 - Starting a station on an artist clears an old skip against them, so their songs no longer say "Playing less".

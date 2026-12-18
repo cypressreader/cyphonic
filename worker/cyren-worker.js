@@ -17,7 +17,8 @@
  *      sign in"): the page is sent only with a valid sign-in cookie (cyt); otherwise a small sign-in page (GATE) is sent,
  *      which signs in, saves the sign-in where the app keeps its data (cyphonic.v1) and sets the cookie. Pictures, fonts
  *      and the manifest stay open (the home-screen icon needs them); they hold nothing of the app.
- *   8. (6.9) Deezer for iPhones on the web: /Cyren/api/dz/<search|artist/N/top|album/N> (signed in) finds songs, and
+ *   8. (6.9) Deezer for iPhones on the web: /Cyren/api/dz/<search|artist/N/top|album/N> (7.5: also search/artist and
+ *      artist/N/related, the second opinion on which artists go together) (signed in) finds songs, and
  *      /Cyren/api/dzp/<track> sends a song to a fresh 30-second preview (Deezer signs them for about 15 minutes).
  *   7. (6.8) keeps each person's stations, likes and settings with their account (/Cyren/api/sync, key 's:<name>'), so
  *      a new phone or the website starts with them. GET answers {at, db}; POST {base, db} stores it only if nobody saved
@@ -215,7 +216,7 @@ const BSYS = `You build stations for a personal music radio app called Cyren. Th
    Deezer's 30-second previews are signed for about 15 minutes, so a song keeps this address and is sent to a fresh one
    each time it plays. Previews are public, so no sign-in is asked (an <audio> element may not send it everywhere). */
 async function dz(req, env, path, search) {
-  if (!/^(search|artist\/\d{1,15}\/top|album\/\d{1,15})$/.test(path)) return new Response('Not found', { status: 404 });
+  if (!/^(search|search\/artist|artist\/\d{1,15}\/(top|related)|album\/\d{1,15})$/.test(path)) return new Response('Not found', { status: 404 });
   if (!await who(req, env)) return json({ error: 'signin' }, 401);
   let r;
   try { r = await fetch('https://api.deezer.com/' + path + search, { cf: { cacheTtl: 86400, cacheEverything: true }, signal: AbortSignal.timeout(10000) }); }

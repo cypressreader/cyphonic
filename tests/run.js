@@ -3084,6 +3084,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     { const w = await S(page, () => window.__cy.DB.artists['fleetwood mac'].w); ok(w >= 0, 'starting the station wiped the old skip mark: ' + w); }
     await ctx.close();
   };
+  tests['7.5: two sources of similar artists: Deezer joins ListenBrainz, and artists both name come first'] = async () => {
+    const { ctx, page } = await open({ test: { fast: true, api: 'https://cyren.test/api/' } });
+    const asked = [];
+    await ctx.route(/^https:\/\/cyren\.test\/api\/dz\//, r => { const u = r.request().url(); asked.push(u.replace('https://cyren.test/api/', ''));
+      const body = /search\/artist/.test(u) ? { data: [{ id: 9, name: 'Fleetwood Mac' }] } : /artist\/9\/related/.test(u) ? { data: ['Heart', 'Led Zeppelin', 'Stevie Nicks', 'Jefferson Airplane'].map((name, i) => ({ id: 100 + i, name })) } : {};
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }); });
+    await S(page, () => { window.__cy.DB.tok = 't'; });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8);
+    await page.waitForFunction(() => { const r = window.__cy.RT[window.__cy.curSt().id]; return r && r.dzSim && r.lbSim && [...r.cands.values()].some(c => c.src === 'sim'); }, null, { timeout: 10000 }).catch(() => {});
+    const R = await S(page, () => { const r = window.__cy.RT[window.__cy.curSt().id]; return { sim: (r.sim || []).map(x => x[0]), simA: [...new Set([...r.cands.values()].filter(c => c.src === 'sim').map(c => c.a))] }; });
+    ok(asked.some(u => /^dz\/artist\/9\/related/.test(u)), 'Deezer was asked for artists related to the seed: ' + asked.join(', '));
+    eq(R.sim[0], 'Led Zeppelin', 'the artist both sources name comes first: ' + R.sim.slice(0, 6).join(', '));
+    ok(R.sim.includes('Heart') && R.sim.includes('The Beatles'), 'both sources’ other artists are kept: ' + R.sim.slice(0, 8).join(', '));
+    ok(R.simA.includes('Led Zeppelin'), 'songs come from the artist both sources agree on: ' + R.simA.join(', '));
+    await ctx.close();
+  };
   tests['full songs from YouTube'] = async () => {
     /* 1: choosing the right video from a search answer */
     let { ctx, page } = await open({});

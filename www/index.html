@@ -843,7 +843,7 @@ body:has(#app.playing)::before{display:none}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='7.4';
+const APP_LABEL='7.5';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1144,7 +1144,9 @@ async function loadSeed(st,seed,tag){
  const jobs=[];
  const fans=async(t,a,r)=>{r=r||await resolveSong(t,a);if(!r)return 0;
   const got=addFans(st,await simRec(r),t,tag);got.forEach(c=>{if(!c.sa)c.sa=sa});
-  if(!rt.sim.length&&!tag){try{const m=await artistMbid(r);if(m){rt.sim=await simArt(m);rt.simBy=a}}catch(e){}}return got.length};
+  if(!(rt.lbSim||[]).length&&!tag){try{const m=await artistMbid(r);if(m){rt.lbSim=await simArt(m);rt.simBy=rt.simBy||a;simMix(rt)}}catch(e){}}return got.length};
+ /* 7.5: Deezer's related artists for the station's own seed, asked at the same time */
+ if(!tag&&DB.tok)jobs.push(dzSim(seed.a).then(l=>{if(l&&l.length){rt.dzSim=l;rt.dzK=new Set(l.map(artistKey));if(!rt.simBy)rt.simBy=seed.a;simMix(rt)}}).catch(()=>{}));
  try{
   if(seed.type==='song'){
    const self=addCand(st,mkTrack(seed.t,seed.a,{src:tag||'seed',tag:tag||'',by:seed.t,rank:0,it:seed.it||null,r:seed.r||''}));
@@ -1168,6 +1170,19 @@ async function loadSeed(st,seed,tag){
   Promise.all(jobs).finally(()=>{rt.loading--;if(rt.refill&&!rt.loading){rt.refill=false;requeue(st)}else fillQueue(st);if(curSt()===st)renderPlaying();simExpand(st)});
  }
 }
+/* 7.5 (David: "Is there a way to check them all and get a better idea of the next recommendation?"): two sources of
+   "listeners of A also play B": ListenBrainz (open listening history) and Deezer (its related artists, through Cyren's
+   server, signed in). An artist both name comes first and their songs are favored; the rest take turns, so one source
+   with nothing (a song too new for ListenBrainz) leaves the other */
+function dzSim(a){return cached('dzsim',artistKey(a),30*DAY,async()=>{
+ const s=await apiPost('dz/search/artist?q='+encodeURIComponent(a)+'&limit=5',null,'GET');if(s.status!==200)return undefined;
+ const hit=((s.data||{}).data||[]).find(x=>x&&artistKey(x.name||'')===artistKey(a));if(!hit)return [];
+ const r=await apiPost('dz/artist/'+(+hit.id)+'/related?limit=40',null,'GET');if(r.status!==200)return undefined;
+ return ((r.data||{}).data||[]).filter(x=>x&&x.name).map(x=>x.name)})}
+function simMix(rt){const L=rt.lbSim||[],D=rt.dzSim||[];if(!L.length&&!D.length)return;
+ const dk=new Set(D.map(artistKey)),lk=new Set(L.map(x=>artistKey(x[0]))),lo=L.filter(x=>!dk.has(artistKey(x[0]))),dO=D.filter(n=>!lk.has(artistKey(n))).map(n=>[n,'',0]);
+ const out=L.filter(x=>dk.has(artistKey(x[0])));for(let i=0;i<Math.max(lo.length,dO.length);i++){if(lo[i])out.push(lo[i]);if(dO[i])out.push(dO[i])}
+ rt.sim=out;rt.relN=''}
 /* a few songs from artists that listeners of the seed artist also play (names from ListenBrainz, songs from Apple) */
 async function simExpand(st){
  const rt=rtOf(st);if(st.kind==='playlist')return;
@@ -1329,6 +1344,7 @@ function scoreC(st,c,ctx){
  if(DB.liked[k])w*=1.2;
  if(st.kw&&c.it&&c.it.g){const g=c.it.g.toLowerCase();for(const x in st.kw)if(g.includes(x))w*=st.kw[x]>0?1.6:.2}/* 6.5: Claude's 'more/less of this style' */
  {const r=rng(st),k=OFFK[r];if(k<1&&st.g&&c.it&&c.it.g&&offKind(st.g,fam(c.it.g)))w*=k;if(stray(st,c))w*=STRAY[r];
+  {const dk=rtOf(st).dzK;if(dk&&c.src!=='own'&&c.src!=='seed'&&dk.has(ak))w*=1.3}/* 7.5: Deezer agrees */
   if(st.lang&&c.it&&r<5&&!c.tag&&langOf(c)!==st.lang&&!relOf(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
  if(st.era&&!yearOf(c))w*=.2;
  if(!c.tag&&st.g==='classical'){const mv=mvtOf(c);if(mv&&mv.n!=='I')w*=.3}
