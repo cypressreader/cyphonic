@@ -899,7 +899,7 @@ function saveNow(){clearTimeout(saveT);
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
 /* small caches of what the free services answered, so a station restarts fast and they are asked less */
-const CACHE={caps:{simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,vis:400,lrc:80,wiki:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
+const CACHE={caps:{simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,lrc2:80,lrc3:80,vis:400,lrc:80,wiki:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
  ns(n){if(!this.mem[n]){try{this.mem[n]=JSON.parse(localStorage.getItem('cyphonic.c.'+n)||'{}')}catch(e){this.mem[n]={}}}return this.mem[n]},
  get(n,k,ttl){const e=this.ns(n)[k];if(!e)return undefined;if(ttl&&nowMs()-e[0]>ttl)return undefined;return e[1]},
  set(n,k,v){const m=this.ns(n);m[k]=[nowMs(),v];this.dirty.add(n);clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),1500)},
@@ -1380,8 +1380,9 @@ function scoreC(st,c,ctx){
  /* 7.7 (Gemini listens): how a song feels and what it is about, for a station built from a description or told by Tell Cyren */
  if(X&&!c.tag){if(st.fe){let hit=0,pos=0;for(const x in st.fe){if(st.fe[x]>0)pos++;if(X.f.includes(x)){hit++;w*=st.fe[x]>0?1.8:.15}}if(pos&&!hit)w*=.55}
   if(st.tp&&X.ab)for(const x in st.tp)if(X.ab.includes(x))w*=st.tp[x]>0?1.6:.1;
-  /* the wrong version: a live take, cover, remix or karaoke track listed as the song itself is held back, unless the station is about that kind */
-  if(X.v&&X.v!=='original'&&!VERW[X.v].test(stVer(st)))w*=X.v==='acoustic'||X.v==='demo'?.4:.03}
+  /* the wrong version: a live take, cover, remix or karaoke track listed as the song itself is held back, unless the station is about that kind.
+     Hard only when the song's own name or album says so too; Gemini alone can mistake an original for a cover (trial runs), so its word alone is a gentle push */
+  if(X.v&&X.v!=='original'&&VERW[X.v]&&!VERW[X.v].test(stVer(st))){const nm=((c.it&&(c.it.t+' '+(c.it.alb||'')))||'');w*=VERW[X.v].test(nm)?.03:/^(live|karaoke|sped_up|slowed)$/.test(X.v)?.3:X.v==='acoustic'||X.v==='demo'?.8:.6}}
  {const r=rng(st),k=OFFK[r];if(k<1&&st.g&&c.it&&c.it.g&&offKind(st.g,fam(c.it.g)))w*=k;if(stray(st,c))w*=STRAY[r];
   {const dk=rtOf(st).dzK;if(dk&&c.src!=='own'&&c.src!=='seed'&&dk.has(ak))w*=1.3}/* 7.5: Deezer agrees */
   if(st.lang&&c.it&&r<5&&!c.tag&&langOf(c)!==st.lang&&!relOf(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
@@ -2800,18 +2801,36 @@ $('sleepChip').onclick=()=>openSheet('Sleep timer',sleepSheet(),$('sleepChip'),'
 /* ---------- lyrics, from LRCLIB (free, no key). With a full song the timed lines move along with it; a 30-second
    preview starts somewhere in the middle of the song, so it gets the words without the timing. ---------- */
 const LRC='https://lrclib.net/api';
-const LY={k:'',d:null,lines:[],i:-2};
+const LY={k:'',d:null,lines:[],i:-2,rf:''};
 const lyrClean=t=>String(t||'').replace(/\s*[\(\[][^\)\]]*(remaster|version|edit|mono|stereo|live|feat|with)[^\)\]]*[\)\]]/ig,'').replace(/\s[-–]\s.*(remaster|version|edit).*$/i,'').trim();
 async function lyricsOf(tr){
- const c=CACHE.get('lrc',tr.k,30*DAY);if(c!==undefined)return c;
+ const c=CACHE.get('lrc2',tr.k,30*DAY);if(c!==undefined)return c;
  const q='artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t));let j=null;
- try{j=await getJSON(LRC+'/get?'+q,{tries:1,timeout:10000})}catch(e){if(!e.status)throw e}
+ /* 7.7: asked with the song's length, so the timing is for this recording, not a radio edit or a video's */
+ const ms=tr.it&&tr.it.ms;
+ try{j=await getJSON(LRC+'/get?'+q+(ms?'&duration='+Math.round(ms/1000):''),{tries:1,timeout:10000})}catch(e){if(!e.status)throw e}
+ if(ms&&(!j||!j.syncedLyrics))try{j=await getJSON(LRC+'/get?'+q,{tries:1,timeout:10000})||j}catch(e){if(!e.status)throw e}
  if(!j||!(j.syncedLyrics||j.plainLyrics)){try{const L=await getJSON(LRC+'/search?'+q,{tries:1,timeout:10000}),A=Array.isArray(L)?L:[];j=A.find(x=>x.syncedLyrics)||A.find(x=>x.plainLyrics)||j}catch(e){if(!e.status)throw e}}
- const v=j&&!j.instrumental&&(j.syncedLyrics||j.plainLyrics)?{s:j.syncedLyrics||'',p:j.plainLyrics||''}:0;
- CACHE.set('lrc',tr.k,v);return v;
+ const v=j&&!j.instrumental&&(j.syncedLyrics||j.plainLyrics)?{s:j.syncedLyrics||'',p:j.plainLyrics||'',du:+j.duration||0}:0;
+ CACHE.set('lrc2',tr.k,v);return v;
 }
 function lrcParse(t){const out=[];for(const ln of String(t||'').split('\n')){const m=/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/.exec(ln.trim());if(m)out.push([+m[1]*60+ +m[2],m[3]])}return out}
-const lyrTimed=()=>!!(LY.d&&LY.d.s&&au.yt);
+/* 7.7 (David: "check why lyrics are not always in sync"): the timed words fit one recording. When what is playing (often
+   a YouTube video, whose intro can be longer) differs in length by more than 3 seconds, a timing made for that length is
+   looked for once; if there is none, the words show without timing rather than out of step */
+const lyrDur=()=>au.duration>0&&isFinite(au.duration)?au.duration:0;
+const lyrFits=()=>{const d=lyrDur();return !LY.d.du||!d||Math.abs(d-LY.d.du)<=3};
+const lyrTimed=()=>!!(LY.d&&LY.d.s&&au.yt&&!LY.d.off&&lyrFits());
+async function lyrRefit(tr){
+ const d=lyrDur(),k=tr.k,c=CACHE.get('lrc3',k+'|'+Math.round(d),30*DAY);
+ let s=c;if(s===undefined){s='';
+  try{const L=await getJSON(LRC+'/search?artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t)),{tries:1,timeout:10000});
+   const m=(Array.isArray(L)?L:[]).filter(x=>x.syncedLyrics&&x.duration&&Math.abs(x.duration-d)<=2).sort((a,b)=>Math.abs(a.duration-d)-Math.abs(b.duration-d))[0];
+   if(m)s=[m.syncedLyrics,m.duration]}catch(e){return}
+  CACHE.set('lrc3',k+'|'+Math.round(d),s)}
+ if(LY.k!==k||!LY.d)return;
+ if(s){LY.d=Object.assign({},LY.d,{s:s[0],du:s[1]})}else LY.d=Object.assign({},LY.d,{off:1});
+ LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender();lyrTick()}
 function lyrLines(){return lyrTimed()?lrcParse(LY.d.s).map(x=>x[1]):String(LY.d&&(LY.d.p||LY.d.s.replace(/^\[[^\]]*\]\s*/gm,''))||'').split('\n')}
 function lyrLoad(tr){
  LY.k=tr.k;LY.d=null;LY.i=-2;LY.got=false;$('lyr').hidden=true;if(DB.lyr===false)return;
@@ -2821,6 +2840,7 @@ function lyrTick(){
  const st=curSt(),tr=st&&st.now;if(!tr||DB.lyr===false){$('lyr').hidden=true;$('ly1').hidden=true;return}
  if(LY.k!==tr.k){lyrLoad(tr);lyvRender();return}
  if(!LY.d){$('lyr').hidden=true;$('ly1').hidden=true;return}
+ if(LY.d.s&&au.yt&&!LY.d.off&&!lyrFits()&&LY.rf!==tr.k+'|'+Math.round(lyrDur())){LY.rf=tr.k+'|'+Math.round(lyrDur());lyrRefit(tr)}
  let i=-1,L;
  if(lyrTimed()){L=lrcParse(LY.d.s);const t=(au.currentTime||0)+.3;for(let j=0;j<L.length;j++){if(L[j][0]<=t)i=j;else break}}
  if(i===LY.i&&!$('lyr').hidden)return;LY.i=i;$('lyr').hidden=false;

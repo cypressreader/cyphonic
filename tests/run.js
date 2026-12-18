@@ -2813,6 +2813,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await shot(page, 'discovery-start');
     await ctx.close();
   };
+  tests['7.7: lyrics timed for another recording are swapped for a matching timing, or shown without timing'] = async () => {
+    for (const fits of [true, false]) {
+      let r = await ytOpen(); let { ctx, page } = r; const searched = [];
+      const H = { 'access-control-allow-origin': '*' };
+      await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => x.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ instrumental: false, duration: 262, plainLyrics: 'Early one\nEarly two', syncedLyrics: '[00:01.00] Early one\n[00:03.00] Early two\n[00:30.00] Early three' }) }));
+      await ctx.route(/^https:\/\/lrclib\.net\/api\/search/, x => { searched.push(1); x.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify(fits ? [{ duration: 262, syncedLyrics: '[00:01.00] Early one' }, { duration: 241.4, syncedLyrics: '[00:01.00] Right one\n[00:03.00] Right two\n[00:30.00] Right three' }] : [{ duration: 262, syncedLyrics: '[00:01.00] Early one' }]) }); });
+        await page.evaluate(() => { window.__v = (id, title, len, ch) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: [] } }); });
+        await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q === x.a + ' ' + x.t) || { t: q, a: q }; return mk(tr.t, tr.a); }; }, ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
+      await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+      await page.locator('#results .row', { hasText: 'Song' }).first().click();
+      await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+      await S(page, () => { window.__cy.au.currentTime = 3.5; }); await sleep(1200);
+      if (fits) eq(await text(page, '#lyrNow'), 'Right two', 'the video (4:01) and the first timing (4:22) differ, so a timing made for 4:01 is used, in step: searched ' + searched.length);
+      else { eq(await text(page, '#lyrNext'), 'Tap for all the words', 'with no timing for this length, the words show without timing, not out of step');
+        eq(await text(page, '#lyrNow'), 'Early one', 'starting from the first line'); }
+      await ctx.close();
+    }
+  };
   tests['lyrics'] = async () => {
     let r = await ytOpen(); let { ctx, page } = r; const asked = [];
     await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => { const u = new URL(x.request().url()); asked.push(u.searchParams.get('track_name'));

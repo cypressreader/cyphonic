@@ -86,7 +86,7 @@ def feel(path, s, state):
     for n in range(2):
         try:
             state['n'] += 1
-            x = json.loads(get(API + 'snd/feel', body, auth(), timeout=90))
+            x = json.loads(get(API + 'snd/feel', body, auth(), timeout=130))
             time.sleep(4)  # well inside the free tier's requests a minute
             return x
         except urllib.error.HTTPError as e:
