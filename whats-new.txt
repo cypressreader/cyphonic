@@ -1,3 +1,6 @@
+7.8.1
+- Behind the scenes: the nightly listen that learns how new songs sound and feel no longer overloads Cyren's server, and keeps what it learned even when the server is busy. Nothing changes in the app itself.
+
 7.8
 - Describe a station now follows your description: every artist Cyren picks counts as part of the station, so the feel, energy and flow you asked for apply to all of its songs. Before, most picks skipped those rules, which is how a thoughtful late-night station could play loud rock anthems.
 - Name a song in your description ("a station based on Three Seed by Silversun Pickups") and the station starts with it, then grows from that song and a few others that fit the feel you describe.
