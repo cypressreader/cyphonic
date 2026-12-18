@@ -1,0 +1,33 @@
+# 7.6: Cyren's nightly listen. Hears the songs your group played or lined up that no free source has measured
+# (tempo, energy, key, mood) with Essentia, and gives the numbers to Cyren's server. See scripts/sound/measure.py.
+name: Nightly listen
+on:
+  schedule:
+    - cron: '23 11 * * *'   # 3:23 AM Pacific
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/sound/RUN']
+permissions:
+  contents: read
+  id-token: write   # the signed ID Cyren's server checks; no secret needed
+concurrency: { group: sound-nightly, cancel-in-progress: false }
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: scripts/sound/requirements.txt }
+      - run: pip install -r scripts/sound/requirements.txt
+      - uses: actions/cache@v4
+        with: { path: scripts/sound/models, key: essentia-models-1 }
+      - name: Essentia's models
+        run: |
+          mkdir -p scripts/sound/models && cd scripts/sound/models
+          for u in feature-extractors/discogs-effnet/discogs-effnet-bs64-1.pb classification-heads/mood_happy/mood_happy-discogs-effnet-1.pb classification-heads/mood_sad/mood_sad-discogs-effnet-1.pb; do
+            [ -s "$(basename $u)" ] || curl -sSfL --retry 3 -O "https://essentia.upf.edu/models/$u"; done
+      - name: Listen
+        env: { MAX_SONGS: '800' }
+        run: python3 scripts/sound/measure.py

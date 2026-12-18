@@ -1,3 +1,6 @@
+7.6
+- Smoother flow for new songs: each night Cyren listens to the songs you and your friends play that no free source has measured yet (most music from 2022 on), and learns their tempo, energy, key and mood. The next day those songs blend into stations like older ones do.
+
 7.5
 - Better next picks: Cyren now asks two sources which artists go together (an open listening-history service and Deezer) instead of one. Artists both name come first, and if one source knows nothing about a song, the other fills in.
 

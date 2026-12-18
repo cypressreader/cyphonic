@@ -3100,6 +3100,60 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(R.simA.includes('Led Zeppelin'), 'songs come from the artist both sources agree on: ' + R.simA.join(', '));
     await ctx.close();
   };
+  tests['7.6: the nightly listen: the server keeps the songs to hear, takes results only from the GitHub job, and the app uses them'] = async () => {
+    /* 1: the server, with a stand-in for its storage and for GitHub's published keys */
+    const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map();
+    const CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : (t === 'json' || (t && t.type === 'json')) ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); },
+      list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) };
+    const C = globalThis.crypto.subtle, kp = await C.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+    const other = await C.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+    const pub = await C.exportKey('jwk', kp.publicKey), b64u = b => Buffer.from(b).toString('base64url');
+    const jwt = async (claims, key) => { const h = b64u(JSON.stringify({ alg: 'RS256', kid: 'k1', typ: 'JWT' })), p = b64u(JSON.stringify(claims));
+      return h + '.' + p + '.' + b64u(new Uint8Array(await C.sign('RSASSA-PKCS1-v1_5', (key || kp).privateKey, Buffer.from(h + '.' + p)))); };
+    const good = { iss: 'https://token.actions.githubusercontent.com', aud: 'cyren-snd', repository: 'cypressreader/cyphonic', job_workflow_ref: 'cypressreader/cyphonic/.github/workflows/sound-nightly.yml@refs/heads/main', exp: Math.floor(Date.now() / 1000) + 300 };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (u, o) => String(u) === 'https://token.actions.githubusercontent.com/.well-known/jwks' ? new Response(JSON.stringify({ keys: [Object.assign({ kid: 'k1', use: 'sig', alg: 'RS256' }, pub)] })) : realFetch(u, o);
+    const call = async (p, o) => { const r = await W.fetch(new Request('https://cypressreader.com/Cyren/api/' + p, o), { CY }); return { status: r.status, data: await r.json().catch(() => null) }; };
+    try {
+      const su = await call('acct', { method: 'POST', body: JSON.stringify({ op: 'setup', u: 'owner1', p: 'pass1234', dev: 'd1', dn: 'Phone' }) }), tok = su.data && su.data.t;
+      ok(!!tok, 'signed in: ' + JSON.stringify(su.data));
+      const H = { 'x-cyren-token': tok, 'content-type': 'application/json' };
+      eq((await call('snd/want', { method: 'POST', body: JSON.stringify({ s: [{ k: 'a', t: 'Darkerside', a: 'David Kushner' }] }) })).status, 401, 'naming songs needs a sign-in');
+      eq((await call('snd/want', { method: 'POST', headers: H, body: JSON.stringify({ s: [{ k: 'darkerside|david kushner', t: 'Darkerside', a: 'David Kushner' }, { k: 'dreams|fleetwood mac', t: 'Dreams', a: 'Fleetwood Mac' }, { k: 'x'.repeat(300), t: 'x', a: 'y' }] }) })).data.ok, 2, 'two songs wait to be heard (a too-long name is refused)');
+      eq((await call('snd/want', { method: 'POST', headers: H, body: JSON.stringify({ s: [{ k: 'dreams|fleetwood mac', t: 'Dreams', a: 'Fleetwood Mac' }] }) })).data.ok, 0, 'a song already waiting is not added twice');
+      eq((await call('snd/queue', { headers: { authorization: 'Bearer ' + await jwt(good, other) } })).status, 403, 'an ID signed by anyone but GitHub is refused');
+      eq((await call('snd/queue', { headers: { authorization: 'Bearer ' + await jwt(Object.assign({}, good, { repository: 'someone/else', job_workflow_ref: 'someone/else/.github/workflows/sound-nightly.yml@refs/heads/main' })) } })).status, 403, 'another repository’s job is refused');
+      eq((await call('snd/queue', { headers: { authorization: 'Bearer ' + await jwt(Object.assign({}, good, { exp: Math.floor(Date.now() / 1000) - 5 })) } })).status, 403, 'an expired ID is refused');
+      eq((await call('snd/queue', { headers: H })).status, 403, 'a person’s sign-in cannot read the list');
+      const q = await call('snd/queue', { headers: { authorization: 'Bearer ' + await jwt(good) } });
+      eq(q.data.s.map(x => x.t).sort().join(','), 'Darkerside,Dreams', 'the nightly job gets the songs to hear');
+      eq((await call('snd/put', { method: 'POST', headers: { authorization: 'Bearer ' + await jwt(good) }, body: JSON.stringify({ r: { 'darkerside|david kushner': { bpm: 81.3, loud: 0.941, dn: 1.02, rg: -11.9, kk: 'Bb', ks: 'minor', md: -0.1 }, 'dreams|fleetwood mac': 0 } }) })).status, 200, 'and sends back what it heard');
+      eq((await call('snd/queue', { headers: { authorization: 'Bearer ' + await jwt(good) } })).data.s.length, 0, 'heard songs leave the list');
+      const g = await call('snd?k=' + encodeURIComponent('darkerside|david kushner\ndreams|fleetwood mac\nunknown|x'), { headers: H });
+      eq(JSON.stringify(g.data.r), JSON.stringify({ 'darkerside|david kushner': { bpm: 81.3, loud: 0.941, dn: 1.02, rg: -11.9, kk: 'Bb', ks: 'minor', md: -0.1 }, 'dreams|fleetwood mac': 0 }), 'the app gets the numbers (0 for a song that could not be heard)');
+      eq((await call('snd/want', { method: 'POST', headers: H, body: JSON.stringify({ s: [{ k: 'darkerside|david kushner', t: 'Darkerside', a: 'David Kushner' }] }) })).data.ok, 0, 'a heard song is not asked for again');
+      ok([...store.keys()].filter(k => /^s[nq]:/.test(k)).length <= 16, 'kept in a few keys, not one per song');
+    } finally { globalThis.fetch = realFetch; }
+
+    /* 2: the app: a song AcousticBrainz never measured gets the nightly numbers */
+    const { ctx, page } = await open({ test: { fast: true, api: 'https://cyren.test/api/' }, mock: { abDown: true } });
+    const wanted = [];
+    await ctx.route(/^https:\/\/cyren\.test\/api\/snd/, r => { const u = new URL(r.request().url());
+      if (u.pathname.endsWith('/want')) { wanted.push(...JSON.parse(r.request().postData()).s.map(x => x.t)); return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":1}' }); }
+      const ks = (u.searchParams.get('k') || '').split('\n'), out = {};
+      for (const k of ks) if (/^fleetwood mac\|dreams$/.test(k)) out[k] = { bpm: 120.3, loud: 0.954, dn: 1.436, rg: -12.4, kk: 'C', ks: 'major', md: -0.13 };
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ r: out }) }); });
+    await S(page, () => { window.__cy.DB.tok = 't'; });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    await page.waitForFunction(() => { const c = window.__cy; return c.CACHE.get('es', c.curSt().now.k); }, null, { timeout: 8000 }).catch(() => {});
+    const e = await S(page, () => { const c = window.__cy, k = c.curSt().now.k; return { es: c.CACHE.get('es', k), snd: c.sndOf(c.curSt().now) }; });
+    eq(JSON.stringify(e.es), JSON.stringify([120, 7, -12.4, 20, -0.13]), 'Dreams: 120 beats a minute, energy 7, C major (8B on the DJ wheel), a little sad');
+    eq(e.snd && e.snd.bpm, 120, 'the station’s flow uses the measured tempo');
+    await page.waitForFunction(() => true, null, { timeout: 100 });
+    await sleep(500);
+    ok(wanted.length > 0 && !wanted.includes('Dreams'), 'songs not yet heard are named for tonight, the heard one is not: ' + wanted.slice(0, 5).join(', '));
+    await ctx.close();
+  };
   tests['full songs from YouTube'] = async () => {
     /* 1: choosing the right video from a search answer */
     let { ctx, page } = await open({});

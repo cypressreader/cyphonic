@@ -26,6 +26,11 @@
  *   6. (6.7) relays Apple's song search for the web version (/Cyren/api/it/...): asked from an iPhone, Apple's search
  *      sends a redirect to the Music app (musics://) or a refusal instead of results, so nothing played on David's
  *      friend's iPhone. Asked from here it answers normally; answers are kept at Cloudflare's edge for a day.
+ *   9. (7.6) the nightly listen (/Cyren/api/snd): the app names songs nobody has measured (new releases: AcousticBrainz
+ *      stopped in 2022); a GitHub job (scripts/sound/measure.py) collects them each night, showing the ID GitHub signs
+ *      for each of its jobs (checked against GitHub's published keys: only this repository's sound-nightly.yml), hears each 30-second preview with Essentia and sends back tempo, loudness,
+ *      danceability, key and mood, which the app asks for (signed in). Kept in SNDN keys each for waiting and measured
+ *      songs ('sq:N', 'sn:N'), so a day's writes stay well inside the free plan's 1,000.
  * Free plan. Deployed with the Cloudflare API (see README, "Web version"); a redeploy must keep the secret and the KV binding.
  */
 /* 'web' is a marker the build moves to a version only after every test has passed on it (build-apk.yml), so a push
@@ -248,6 +253,63 @@ async function sync(req, env) {
   await env.CY.put(k, nat + '|' + JSON.stringify(b.db));
   return json({ at: nat });
 }
+/* a GitHub Actions job's signed ID (OIDC): from GitHub, for Cyren, from this repository's nightly listen, not expired */
+const b64u = x => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((x.length + 3) % 4)), c => c.charCodeAt(0));
+async function ghJob(req) {
+  try {
+    const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), [h, p, sg] = t.split('.');
+    if (!sg) return false;
+    const hd = JSON.parse(new TextDecoder().decode(b64u(h))), pl = JSON.parse(new TextDecoder().decode(b64u(p)));
+    if (hd.alg !== 'RS256' || pl.iss !== 'https://token.actions.githubusercontent.com' || pl.aud !== 'cyren-snd' || pl.repository !== 'cypressreader/cyphonic'
+      || !/^cypressreader\/cyphonic\/\.github\/workflows\/sound-nightly\.yml@refs\/heads\/(main|claude\/[\w.-]+)$/.test(pl.job_workflow_ref || '') || !(pl.exp * 1000 > Date.now())) return false;
+    const ks = await (await fetch('https://token.actions.githubusercontent.com/.well-known/jwks', { cf: { cacheTtl: 3600, cacheEverything: true } })).json();
+    const jwk = (ks.keys || []).find(k => k.kid === hd.kid);
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(sg), new TextEncoder().encode(h + '.' + p));
+  } catch (e) { return false; }
+}
+const SNDN = 8, sndSh = k => { let h = 0; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % SNDN; };
+const sndOk = x => typeof x === 'string' && x.length > 0 && x.length <= 200;
+async function snd(req, env, sub, u) {
+  if (sub === 'queue' || sub === 'put') {
+    if (!await ghJob(req)) return json({ error: 'no' }, 403);
+    if (sub === 'queue') {
+      const s = [];
+      for (let i = 0; i < SNDN; i++) { const v = await env.CY.get('sq:' + i, 'json'); if (v) s.push(...Object.values(v)); }
+      s.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      return json({ s });
+    }
+    if (req.method !== 'POST') return json({ error: 'no' }, 405);
+    const r = ((await req.json().catch(() => ({}))) || {}).r || {}, by = {};
+    for (const [k, v] of Object.entries(r)) if (sndOk(k)) (by[sndSh(k)] = by[sndSh(k)] || {})[k] = v && typeof v === 'object' ? v : 0;
+    for (const i of Object.keys(by)) {
+      const sn = (await env.CY.get('sn:' + i, 'json')) || {}, sq = (await env.CY.get('sq:' + i, 'json')) || {};
+      Object.assign(sn, by[i]); for (const k in by[i]) delete sq[k];
+      await env.CY.put('sn:' + i, JSON.stringify(sn));
+      if (Object.keys(sq).length) await env.CY.put('sq:' + i, JSON.stringify(sq)); else await env.CY.delete('sq:' + i);
+    }
+    return json({ ok: Object.keys(r).length });
+  }
+  if (!await who(req, env)) return json({ error: 'signin' }, 401);
+  if (sub === 'want') {
+    if (req.method !== 'POST') return json({ error: 'no' }, 405);
+    const list = ((((await req.json().catch(() => ({}))) || {}).s) || []).slice(0, 80).filter(x => x && sndOk(x.k) && sndOk(x.t) && sndOk(x.a)), by = {};
+    for (const x of list) (by[sndSh(x.k)] = by[sndSh(x.k)] || []).push(x);
+    let n = 0;
+    for (const i of Object.keys(by)) {
+      const sn = (await env.CY.get('sn:' + i, 'json')) || {}, sq = (await env.CY.get('sq:' + i, 'json')) || {};
+      let add = 0;
+      for (const x of by[i]) if (!(x.k in sn) && !sq[x.k] && Object.keys(sq).length < 600) { sq[x.k] = { k: x.k, t: x.t, a: x.a, ts: Date.now() }; add++; }
+      if (add) { await env.CY.put('sq:' + i, JSON.stringify(sq)); n += add; }
+    }
+    return json({ ok: n });
+  }
+  const keys = (u.searchParams.get('k') || '').split('\n').filter(sndOk).slice(0, 120), by = {}, out = {};
+  for (const k of keys) (by[sndSh(k)] = by[sndSh(k)] || []).push(k);
+  for (const i of Object.keys(by)) { const sn = (await env.CY.get('sn:' + i, { type: 'json', cacheTtl: 300 })) || {}; for (const k of by[i]) if (k in sn) out[k] = sn[k]; }
+  return json({ r: out });
+}
 function json(o, status) { return new Response(JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }); }
 
 async function ask(req, env) {
@@ -342,6 +404,7 @@ export default {
     if (/^api\/dz\//.test(m[2])) return req.method === 'GET' ? dz(req, env || {}, m[2].slice(7), u.search) : new Response('Not found', { status: 404 });
     if (/^api\/dzp\/\d{1,15}$/.test(m[2])) return req.method === 'GET' || req.method === 'HEAD' ? dzp(m[2].slice(8)) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/sync') return req.method === 'GET' || req.method === 'POST' ? sync(req, env || {}) : new Response('Not found', { status: 404 });
+    if (/^api\/snd(\/(queue|put|want))?$/.test(m[2])) return snd(req, env || {}, m[2].slice(8), u);
     if (m[2] === 'api/ai') return req.method === 'POST' ? ask(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/yt') return req.method !== 'POST' ? new Response('Not found', { status: 404 }) : await who(req, env || {}) ? search(req) : json({ error: 'signin' }, 401);
     return file(req, m[2], env || {});

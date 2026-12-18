@@ -1,0 +1,113 @@
+"""Cyren's nightly listen (7.6): measures songs that no free source has measured yet.
+
+Asks Cyren's server for the songs your group played or lined up whose tempo, energy, key and mood nobody knows
+(new releases: AcousticBrainz stopped in 2022), listens to each one's 30-second preview with Essentia (the same
+toolkit AcousticBrainz used), and sends the numbers back. Run by .github/workflows/sound-nightly.yml.
+
+  python3 measure.py               the real run, inside GitHub Actions: it shows the server the ID GitHub signs for this job
+  python3 measure.py a.mp3 b.mp3   measures local files and prints the numbers (no server)
+"""
+import json, os, sys, tempfile, time, urllib.parse, urllib.request
+
+API = os.environ.get('CYREN_API', 'https://cypressreader.com/Cyren/api/')
+MODELS = os.environ.get('CYREN_MODELS', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models'))
+MAX = int(os.environ.get('MAX_SONGS', '300'))
+UA = {'User-Agent': 'Cyren-nightly/1'}
+
+
+def get(url, data=None, headers=None, timeout=30):
+    h = dict(UA, **(headers or {}))
+    if data is not None:
+        data = json.dumps(data).encode(); h['Content-Type'] = 'application/json'
+    with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=h), timeout=timeout) as r:
+        return r.read()
+
+
+def preview(t, a):
+    """a 30-second clip: Apple's first, Deezer's if Apple has none"""
+    q = urllib.parse.quote(a + ' ' + t)
+    norm = lambda s: ''.join(ch for ch in s.lower() if ch.isalnum())
+    try:
+        for r in json.loads(get('https://itunes.apple.com/search?media=music&entity=song&limit=5&term=' + q)).get('results', []):
+            if r.get('previewUrl') and norm(a) in norm(r.get('artistName', '')) and norm(t)[:12] in norm(r.get('trackName', '')):
+                return r['previewUrl']
+    except Exception:
+        pass
+    try:
+        for r in json.loads(get('https://api.deezer.com/search?limit=5&q=' + q)).get('data', []):
+            if r.get('preview') and norm(a) in norm((r.get('artist') or {}).get('name', '')) and norm(t)[:12] in norm(r.get('title', '')):
+                return r['preview']
+    except Exception:
+        pass
+    return ''
+
+
+class Ear:
+    def __init__(self):
+        import essentia
+        essentia.log.infoActive = False; essentia.log.warningActive = False
+        import essentia.standard as es
+        self.es = es
+        self.emb = es.TensorflowPredictEffnetDiscogs(graphFilename=os.path.join(MODELS, 'discogs-effnet-bs64-1.pb'), output='PartitionedCall:1')
+        self.happy = es.TensorflowPredict2D(graphFilename=os.path.join(MODELS, 'mood_happy-discogs-effnet-1.pb'), output='model/Softmax')
+        self.sad = es.TensorflowPredict2D(graphFilename=os.path.join(MODELS, 'mood_sad-discogs-effnet-1.pb'), output='model/Softmax')
+
+    def hear(self, path):
+        """the numbers AcousticBrainz kept, so the app treats them the same way: bpm, average loudness,
+        danceability, replay gain, key, scale, and happy minus sad"""
+        es = self.es
+        x = es.MonoLoader(filename=path, sampleRate=44100)()
+        if len(x) < 44100 * 5:
+            return None
+        p, _ = es.MusicExtractor(lowlevelStats=['mean'], rhythmStats=['mean'], tonalStats=['mean'])(path)
+        kk, ks, _ = es.KeyExtractor()(x)  # its key is the one AcousticBrainz kept; the extractor's own picked Bb major for "Happy" (F minor)
+        bpm, loud, dn, rg = p['rhythm.bpm'], p['lowlevel.average_loudness'], p['rhythm.danceability'], p['metadata.audio_properties.replay_gain']
+        x16 = es.MonoLoader(filename=path, sampleRate=16000, resampleQuality=4)()
+        e = self.emb(x16)
+        hp = float(self.happy(e)[:, 0].mean()); sd = float(self.sad(e)[:, 1].mean())
+        return {'bpm': round(float(bpm), 1), 'loud': round(loud, 3), 'dn': round(float(dn), 3), 'rg': round(float(rg), 1),
+                'kk': kk, 'ks': ks, 'md': round(hp - sd, 2)}
+
+
+def auth():
+    """a fresh ID from GitHub for this job (each lasts minutes, the run can take an hour)"""
+    tok = json.loads(get(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'] + '&audience=cyren-snd',
+                         headers={'Authorization': 'Bearer ' + os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']}))['value']
+    return {'Authorization': 'Bearer ' + tok}
+
+
+def main():
+    if len(sys.argv) > 1:
+        ear = Ear()
+        for p in sys.argv[1:]:
+            print(os.path.basename(p), json.dumps(ear.hear(p)))
+        return
+    want = json.loads(get(API + 'snd/queue', headers=auth()))['s'][:MAX]
+    print(len(want), 'songs to hear')
+    if not want:
+        return
+    ear = Ear(); out = {}; t0 = time.time()
+    with tempfile.TemporaryDirectory() as d:
+        for i, s in enumerate(want):
+            v = 0
+            try:
+                u = preview(s['t'], s['a'])
+                if u:
+                    f = os.path.join(d, 'p%d' % i)
+                    with open(f, 'wb') as fh:
+                        fh.write(get(u, timeout=60))
+                    v = ear.hear(f) or 0
+                    os.remove(f)
+            except Exception as e:
+                print('  could not hear', i, type(e).__name__)
+            out[s['k']] = v
+            if len(out) >= 50:
+                get(API + 'snd/put', {'r': out}, auth()); out = {}
+            time.sleep(0.3)
+    if out:
+        get(API + 'snd/put', {'r': out}, auth())
+    print('done in %d s' % (time.time() - t0))
+
+
+if __name__ == '__main__':
+    main()

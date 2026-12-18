@@ -843,7 +843,7 @@ body:has(#app.playing)::before{display:none}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='7.5';
+const APP_LABEL='7.6';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -898,7 +898,7 @@ function saveNow(){clearTimeout(saveT);
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
 /* small caches of what the free services answered, so a station restarts fast and they are asked less */
-const CACHE={caps:{simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,yt:900,ytx:300,vis:400,lrc:80,wiki:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
+const CACHE={caps:{simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,vis:400,lrc:80,wiki:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
  ns(n){if(!this.mem[n]){try{this.mem[n]=JSON.parse(localStorage.getItem('cyphonic.c.'+n)||'{}')}catch(e){this.mem[n]={}}}return this.mem[n]},
  get(n,k,ttl){const e=this.ns(n)[k];if(!e)return undefined;if(ttl&&nowMs()-e[0]>ttl)return undefined;return e[1]},
  set(n,k,v){const m=this.ns(n);m[k]=[nowMs(),v];this.dirty.add(n);clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),1500)},
@@ -1080,26 +1080,46 @@ async function loadSound(ids){
    for(const r of part){
     const d=j&&j[r]&&j[r]['0'];
     if(!d||!d.rhythm||!d.rhythm.bpm){CACHE.set('snd',r,0);continue}
-    let bpm=d.rhythm.bpm;if(bpm>165)bpm/=2;
-    const loud=(d.lowlevel&&d.lowlevel.average_loudness)||.5,dn=d.rhythm.danceability||1;
-    const e=.5*loud+.3*clamp((bpm-60)/100,0,1)+.2*clamp(dn-.8,0,1);
-    /* most records are mastered loud, so the top of the scale is stretched: a mid-tempo pop song lands near 6, not 9 */
     const rg=d.metadata&&d.metadata.audio_properties&&d.metadata.audio_properties.replay_gain;
     if(d.tonal&&d.tonal.key_key){const kc=camelot(d.tonal.key_key,d.tonal.key_scale);if(kc)CACHE.set('key',r,kc)}
-    CACHE.set('snd',r,[Math.round(bpm),Math.round(1+9*Math.pow(clamp((e-.1)/.85,0,1),1.6))].concat(typeof rg==='number'?[Math.round(rg*10)/10]:[]));
+    CACHE.set('snd',r,abSnd(d.rhythm.bpm,d.lowlevel&&d.lowlevel.average_loudness,d.rhythm.danceability,rg));
    }
   }catch(e){break}
  }
 }
+/* most records are mastered loud, so the top of the scale is stretched: a mid-tempo pop song lands near 6, not 9 */
+function abSnd(bpm,loud,dn,rg){if(bpm>165)bpm/=2;loud=loud||.5;dn=dn||1;const e=.5*loud+.3*clamp((bpm-60)/100,0,1)+.2*clamp(dn-.8,0,1);
+ return [Math.round(bpm),Math.round(1+9*Math.pow(clamp((e-.1)/.85,0,1),1.6))].concat(typeof rg==='number'?[Math.round(rg*10)/10]:[])}
+/* 7.6 (David: "build the nightly Essentia job"): songs nobody has measured (AcousticBrainz stopped in 2022, so most
+   new releases) are heard once a night by Essentia on GitHub (scripts/sound/measure.py), the toolkit AcousticBrainz
+   used, and kept on Cyren's server for everyone signed in. The app names the ones it is missing (once in two days) and
+   picks up the numbers: [bpm, energy, replay gain, key, mood], or 0 when the song could not be heard */
+const essQ=new Map();let essT=0;
+const essOf=k=>{const v=k&&CACHE.get('es',k);return v||null};
+function essWant(list){if(!DB.tok||TEST.noEss)return;
+ for(const c of list){if(!c||!c.k||c.file||essQ.has(c.k)||CACHE.get('es',c.k)!==undefined||CACHE.get('esq',c.k,12*3600e3)!==undefined)continue;
+  if(c.r&&CACHE.get('snd',c.r)===undefined)continue;/* AcousticBrainz not asked yet */
+  if(c.r&&CACHE.get('snd',c.r)&&moodOf(c)!=null)continue;essQ.set(c.k,c)}
+ if(essQ.size){clearTimeout(essT);essT=setTimeout(essGo,TEST.fast?50:4000)}}
+async function essGo(){const L=[...essQ.values()].slice(0,100);L.forEach(c=>essQ.delete(c.k));if(!L.length)return;
+ const r=await apiPost('snd?k='+encodeURIComponent(L.map(c=>c.k).join('\n')),null,'GET');if(r.status!==200)return;
+ const got=(r.data||{}).r||{},miss=[];let any=0;
+ for(const c of L){const v=got[c.k];
+  if(v!==undefined){CACHE.set('es',c.k,v&&v.bpm?abSnd(v.bpm,v.loud,v.dn,typeof v.rg==='number'?v.rg:null).slice(0,2).concat([typeof v.rg==='number'?v.rg:null,camelot(v.kk,v.ks),typeof v.md==='number'?v.md:null]):0);any++}
+  else{if(CACHE.get('esq',c.k,2*DAY)===undefined)miss.push({k:c.k,t:c.t,a:c.a});CACHE.set('esq',c.k,CACHE.get('esq',c.k)||1)}}
+ if(miss.length)apiPost('snd/want',{s:miss});
+ if(any){renderSound();const st=curSt();if(st)dialVet(st)}
+ if(essQ.size)essT=setTimeout(essGo,TEST.fast?50:1500)}
 /* a song's key as DJs count it (the Camelot wheel): 1-12 round the circle of fifths, +12 for major. Next door, or the same number, mixes smoothly */
 function camelot(k,sc){const pc={C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11}[k];if(pc===undefined)return 0;
  const maj=sc!=='minor',n=((((maj?pc:pc+3)%12)*7)%12+7)%12+1;return n+(maj?12:0)}
-const keyIn=tr=>tr&&tr.r?CACHE.get('key',tr.r)||0:0;
+const keyIn=tr=>tr&&tr.r&&CACHE.get('key',tr.r)||(tr&&(essOf(tr.k)||[])[3])||0;
 function keyFit(a,b){if(!a||!b)return 1;const na=(a-1)%12,nb=(b-1)%12,d=Math.min((na-nb+12)%12,(nb-na+12)%12);return d===0||(d===1&&(a>12)===(b>12))?1:.85}
-const sndReal=tr=>!!(tr&&((tr.r&&CACHE.get('snd',tr.r))||CACHE.get('snd2',tr.k)));
+const sndReal=tr=>!!(tr&&((tr.r&&CACHE.get('snd',tr.r))||essOf(tr.k)||CACHE.get('snd2',tr.k)));
 function sndOf(tr){
  if(!tr)return null;
  if(tr.r){const s=CACHE.get('snd',tr.r);if(s)return {bpm:s[0],en:s[1]}}
+ {const m=essOf(tr.k);if(m)return {bpm:m[0],en:m[1]}}
  {const m=tr.k&&CACHE.get('snd2',tr.k);if(m)return {bpm:m[0],en:m[1],own:true}}
  const g=tr.it&&tr.it.g;if(g){for(const [re,e] of GENRE_E)if(re.test(g))return {en:e,est:true}}
  return null;
@@ -1305,7 +1325,7 @@ async function loadMood(ids){ids=[...new Set(ids.filter(r=>r&&CACHE.get('md',r)=
  for(let i=0;i<ids.length;i+=25){const part=ids.slice(i,i+25);let j;try{j=await getJSON(AB+'/high-level?recording_ids='+part.join(';'),{timeout:20000})}catch(e){break}
   for(const r of part){const h=j&&j[r]&&j[r]['0']&&j[r]['0'].highlevel,hp=h&&h.mood_happy&&h.mood_happy.all,sd=h&&h.mood_sad&&h.mood_sad.all;
    CACHE.set('md',r,hp&&sd&&typeof hp.happy==='number'&&typeof sd.sad==='number'?Math.round((hp.happy-sd.sad)*100)/100:'')}}}
-const moodOf=tr=>{const m=tr&&tr.r?CACHE.get('md',tr.r):'';return typeof m==='number'?m:null};
+const moodOf=tr=>{const m=tr&&tr.r?CACHE.get('md',tr.r):'';if(typeof m==='number')return m;const e=tr&&essOf(tr.k);return e&&typeof e[4]==='number'?e[4]:null};
 /* R2: the clock. Every 4 songs, how many are by artists you know and how many are new, by the Adventurous dial */
 const CLOCK=[[1,1,1,0],[1,0,1,0],[1,0,0,0]];
 /* S3: how much Up next leans toward variety (other decades, other kinds) as it fills, by the Range dial */
@@ -1416,6 +1436,7 @@ function fillQueue(st,want){
  }
  if(rtOf(st).loading&&st.queue.length)rtOf(st).refill=true;
  if(st.queue.length<want)expand(st);
+ essWant(st.queue.concat([...rtOf(st).cands.values()].slice(0,150)));
  vet(st);
  save();
 }
@@ -2658,7 +2679,7 @@ const SLEEP={at:0,end:false},WAKE={at:0},SOFT={in:0,out:0};
 function levelOf(){
  if(DB.level===false)return 1;
  /* measured by AcousticBrainz, or else heard from Apple's preview when Cyren measured its tempo */
- const st=curSt(),tr=st&&st.now,d=tr&&tr.r&&CACHE.get('snd',tr.r),d2=tr&&CACHE.get('snd2',tr.k),rg=d&&typeof d[2]==='number'?d[2]:d2&&typeof d2[2]==='number'?d2[2]:null;
+ const st=curSt(),tr=st&&st.now,d=tr&&tr.r&&CACHE.get('snd',tr.r),d2=tr&&(essOf(tr.k)||CACHE.get('snd2',tr.k)),rg=d&&typeof d[2]==='number'?d[2]:d2&&typeof d2[2]==='number'?d2[2]:null;
  if(rg===null)return .63;
  return clamp(Math.pow(10,Math.min(0,au.yt?Math.max(rg,-4):rg)/20),.3,1);
 }
