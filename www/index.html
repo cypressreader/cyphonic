@@ -3273,6 +3273,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='lbtok'){lbConnect();return}
  if(act==='setp'){setPg=o.dataset.pg||'';if(setPg==='people')peopleLoad();$('sheetTitle').textContent=SETP[setPg]||'Settings';$('sheetBody').innerHTML=aboutSheet();abkFill();$('sheet').scrollTop=0;const f=$('sheetBody').querySelector(setPg?'.sback':'.srow.nav');if(f)f.focus({preventScroll:true});return}
  if(act==='playon'){closeSheet();$('outBtn').click();return}
+ if(act==='srban'){closeSheet();srBan(srA);return}
  if(act==='upban'||act==='upbanall'){const tr=st&&(st.queue||[]).find(q=>q.k===upK);if(tr)banArtist(tr.a,act==='upbanall');return}
  if(act==='upfirst'||act==='upout'){closeSheet();(act==='upfirst'?upFirst:upOut)(st,upK);return}
  if(act==='stp'){stPg=o.dataset.pg||'';$('sheetBody').innerHTML=stationSheet();$('sheet').scrollTop=0;const f=$('sheetBody').querySelector('.sback,button');if(f)f.focus({preventScroll:true});return}
@@ -3614,12 +3615,36 @@ function doSearch(){
   for(const s of songs){const ak=artistKey(s.a);if(seen.has(ak))continue;seen.add(ak);if(ak&&(ak.includes(nv)||nv.includes(ak)))arts.push({type:'artist',a:s.a,art:s.art||'',aid:s.aid})}
   const tg=tagHit(v);
   sRes=(tg?[{type:'tag',a:tg}]:[]).concat(arts.slice(0,2)).concat(songs.slice(0,8).map(s=>({type:'song',t:s.t,a:s.a,r:s.r||'',it:s.lb?null:s,art:s.art||''})));
-  $('results').innerHTML=sRes.length?sRes.map((c,i)=>`<li><button class="row" data-pick="${i}"><span class="thumb">${thumbOf({a:c.a,art:c.art})}</span><span class="meta"><b>${esc(c.type==='song'?c.t:c.type==='tag'?c.a+' radio':c.a)}</b><small>${esc(c.type==='song'?c.a:c.type==='tag'?'A kind of music':'Artist station')}</small></span><span class="kind">${c.type==='song'?'Song':c.type==='tag'?'Radio':'Artist'}</span></button></li>`).join(''):`<li class="empty">No match for “${esc(v)}”. Try the song title and the artist together.</li>`;
+  $('results').innerHTML=sRes.length?sRes.map((c,i)=>`<li class="lrow"><button class="row" style="min-width:0" data-pick="${i}"><span class="thumb">${thumbOf({a:c.a,art:c.art})}</span><span class="meta"><b>${esc(c.type==='song'?c.t:c.type==='tag'?c.a+' radio':c.a)}</b><small>${esc(c.type==='song'?c.a:c.type==='tag'?'A kind of music':'Artist station')}</small></span><span class="kind">${c.type==='song'?'Song':c.type==='tag'?'Radio':'Artist'}</span></button>${srBtns(c,i)}</li>`).join(''):`<li class="empty">No match for “${esc(v)}”. Try the song title and the artist together.</li>`;
  },TEST.fast?30:450);
 }
 $('q').oninput=doSearch;
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('q').blur();doSearch()}});
-$('results').onclick=e=>{if(e.target.closest('[data-stlink]')&&stIn){$('q').value='';stImport(stIn);return}const b=e.target.closest('[data-pick]');if(!b)return;const c=sRes[+b.dataset.pick];if(!c)return;
+/* 7.1 (David: "like songs directly from search as well? Or thumbs down a song or artist from search?"): a song in the
+   results has thumbs down, thumbs up and a menu with Never play the artist; an artist has the menu. A like from search
+   belongs to no one station: it joins Liked songs and counts everywhere. A thumbs down here means never, on any station. */
+let srA='';
+const srBtns=(c,i)=>c.type==='tag'?'':(c.type==='song'?`<button class="uqt" data-srd="${i}" aria-pressed="${!!DB.disliked[keyOf(c.t,c.a)]}" aria-label="Never play ${esc(c.t)}">${svgDn}</button><button class="uqt" data-sru="${i}" aria-pressed="${!!DB.liked[keyOf(c.t,c.a)]}" aria-label="Like ${esc(c.t)}">${svgUp}</button>`:'')+`<button class="unq" data-srm="${i}" aria-haspopup="dialog" aria-label="More for ${esc(c.type==='song'?c.t:c.a)}">${svgMore}</button>`;
+function srMark(){for(const b of $('results').querySelectorAll('[data-sru],[data-srd]')){const c=sRes[+(b.dataset.sru||b.dataset.srd)];if(c)b.setAttribute('aria-pressed',String(!!(b.dataset.sru?DB.liked:DB.disliked)[keyOf(c.t,c.a)]))}}
+function srThumb(c,up){const k=keyOf(c.t,c.a),a=c.a,ar=touchArtist(a,c.it),w0=ar.w,was={l:DB.liked[k],d:DB.disliked[k],dl:DB.dl[k]};
+ const put=(o,v)=>{if(v===undefined)delete DB[o][k];else DB[o][k]=v};
+ const undo=()=>{ar.w=w0;put('liked',was.l);put('disliked',was.d);put('dl',was.dl);save();srMark()};
+ if(up){if(was.l){delete DB.liked[k];ar.w=Math.max(ar.w-1,0);save();srMark();toast('Like removed.',undo);return}
+  DB.liked[k]={t:c.t,a,r:c.r||'',art:c.art||'',url:c.it&&c.it.url||'',alb:c.it&&c.it.alb||'',ts:nowMs(),lp:nowMs(),sid:''};lsMonth().up++;
+  delete DB.disliked[k];delete DB.dl[k];delete DB.skipped[k];ar.w=Math.max(ar.w,0)+1;save();srMark();toast(`Liked ${c.t}. It’s with your liked songs.`,undo);return}
+ if(was.d){delete DB.disliked[k];delete DB.dl[k];save();srMark();toast(`${c.t} can play again.`,undo);return}
+ DB.disliked[k]=nowMs();DB.dl[k]={t:c.t,a};delete DB.liked[k];ar.w=Math.min(ar.w,0)-1;
+ for(const s of DB.stations)s.queue=(s.queue||[]).filter(q=>q.k!==k);save();srMark();if(curSt())renderUpNext();
+ toast(`${c.t} won’t play on any station, and ${a} will come up less.`,undo)}
+function srBan(n){if(!n)return;const ak=artistKey(n),was=DB.banned[ak];if(was){toast(`${n} is already blocked.`);return}
+ DB.banned[ak]={n,ts:nowMs()};for(const s of DB.stations)s.queue=(s.queue||[]).filter(q=>artistKey(q.a)!==ak);save();
+ const st=curSt();if(st){fillQueue(st);renderUpNext()}
+ toast(`${n} won’t play on any station.`,()=>{delete DB.banned[ak];save();const s=curSt();if(s){fillQueue(s);renderUpNext()}toast(`${n} is allowed again.`)})}
+$('results').onclick=e=>{
+ {const t=e.target.closest('[data-sru],[data-srd]');if(t){const c=sRes[+(t.dataset.sru||t.dataset.srd)];if(c)srThumb(c,!!t.dataset.sru);return}}
+ {const m=e.target.closest('[data-srm]');if(m){const c=sRes[+m.dataset.srm];if(!c)return;srA=c.a;
+  openSheet(c.type==='song'?c.t:c.a,`<section class="rows"><button class="srow nav" data-o="srban"><span><b>Never play ${esc(c.a)}</b><small>On any station</small></span></button></section>`,m,'srmore');return}}
+ if(e.target.closest('[data-stlink]')&&stIn){$('q').value='';stImport(stIn);return}const b=e.target.closest('[data-pick]');if(!b)return;const c=sRes[+b.dataset.pick];if(!c)return;
  if(c.type==='tag'){$('q').value='';$('results').innerHTML='';sRes=[];tagStation(c.a);return}
  const label=c.type==='song'?c.t:c.a;DB.recent=[label].concat(DB.recent.filter(r=>r!==label)).slice(0,5);
  $('q').value='';$('results').innerHTML='';sRes=[];

@@ -3025,6 +3025,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => !window.__cy.DB.ytBad && !Object.keys(JSON.parse(localStorage.getItem('cyphonic.c.ytx') || '{}')).length), 'and the video is not marked as broken');
     await ctx.close();
   };
+  tests['7.1: like, thumbs down and block an artist right from search'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await page.waitForSelector('#v-start.on'); await search(page, 'dreams');
+    const row = page.locator('#results li', { hasText: 'Dreams' }).filter({ has: page.locator('[data-sru]') }).first();
+    const key = await S(page, () => { const c = sRes.find(x => x.type === 'song' && x.t === 'Dreams'); return keyOf(c.t, c.a); });
+    await shot(page, 'search-buttons');
+    await row.locator('[data-sru]').click();
+    ok(await S(page, k => { const l = window.__cy.DB.liked[k]; return !!l && l.sid === ''; }, key), 'a like from search joins your liked songs, for every station');
+    eq(await row.locator('[data-sru]').getAttribute('aria-pressed'), 'true', 'and the button shows it');
+    ok(/Liked Dreams/.test(await toastText(page)), 'and says so');
+    await page.click('#toastBtn');
+    ok(await S(page, k => !window.__cy.DB.liked[k], key), 'Undo takes the like back');
+    await row.locator('[data-srd]').click();
+    ok(await S(page, k => !!window.__cy.DB.disliked[k] && !window.__cy.DB.liked[k], key), 'a thumbs down from search means never');
+    ok(/won’t play on any station/.test(await toastText(page)), 'and says so');
+    await row.locator('[data-srd]').click();
+    ok(await S(page, k => !window.__cy.DB.disliked[k], key), 'a second tap lets it play again');
+    const art = await S(page, () => sRes.find(x => x.type === 'song' && x.t === 'Dreams').a);
+    await row.locator('[data-srm]').click(); await page.waitForSelector('#sheetBody [data-o=srban]');
+    ok(new RegExp('Never play ' + art).test(await text(page, '#sheetBody')), 'the menu offers Never play the artist');
+    await page.click('#sheetBody [data-o=srban]');
+    ok(await S(page, a => !!window.__cy.DB.banned[artistKey(a)], art), 'and blocks them everywhere');
+    ok(await page.locator('#results li').count() > 0, 'the results stay open the whole time');
+    const btns = await S(page, () => [...document.querySelectorAll('#results button')].every(b => b.getAttribute('aria-label') || b.textContent.trim()) && !document.querySelector('#results button button'));
+    ok(btns, 'every button has a name, and none sits inside another');
+    await ctx.close();
+  };
   tests['full songs from YouTube'] = async () => {
     /* 1: choosing the right video from a search answer */
     let { ctx, page } = await open({});
