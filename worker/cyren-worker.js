@@ -17,6 +17,8 @@
  *      sign in"): the page is sent only with a valid sign-in cookie (cyt); otherwise a small sign-in page (GATE) is sent,
  *      which signs in, saves the sign-in where the app keeps its data (cyphonic.v1) and sets the cookie. Pictures, fonts
  *      and the manifest stay open (the home-screen icon needs them); they hold nothing of the app.
+ *   8. (6.9) Deezer for iPhones on the web: /Cyren/api/dz/<search|artist/N/top|album/N> (signed in) finds songs, and
+ *      /Cyren/api/dzp/<track> sends a song to a fresh 30-second preview (Deezer signs them for about 15 minutes).
  *   7. (6.8) keeps each person's stations, likes and settings with their account (/Cyren/api/sync, key 's:<name>'), so
  *      a new phone or the website starts with them. GET answers {at, db}; POST {base, db} stores it only if nobody saved
  *      since `base` (else 409 with the newer copy, which the app merges and sends again).
@@ -209,6 +211,25 @@ const BUILD = { type: 'object', additionalProperties: false, required: ['done', 
     note: { type: 'string', description: 'Under 300 characters: what this listener wants from the station, to remember later.' } } } } };
 const BSYS = `You build stations for a personal music radio app called Cyren. The listener describes the station they want. If the description is clear enough to pick artists and settings, build it now (done true). Only if something important is unclear (for example "workout music" with no hint of style), ask ONE short question with 2 to 4 tap-to-answer choices (done false). Never ask more than two questions in total: once there are two answers, always build. Fill unused fields with empty strings, empty lists, or 0. You speak as Cyren, the app; never call yourself Claude.`;
 
+/* 6.9: on an iPhone the web version finds songs on Deezer (Apple's search sends an iPhone's browser to the Music app).
+   Deezer's 30-second previews are signed for about 15 minutes, so a song keeps this address and is sent to a fresh one
+   each time it plays. Previews are public, so no sign-in is asked (an <audio> element may not send it everywhere). */
+async function dz(req, env, path, search) {
+  if (!/^(search|artist\/\d{1,15}\/top|album\/\d{1,15})$/.test(path)) return new Response('Not found', { status: 404 });
+  if (!await who(req, env)) return json({ error: 'signin' }, 401);
+  let r;
+  try { r = await fetch('https://api.deezer.com/' + path + search, { cf: { cacheTtl: 86400, cacheEverything: true }, signal: AbortSignal.timeout(10000) }); }
+  catch (e) { return json({ error: 'busy' }, 502); }
+  return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+}
+async function dzp(id) {
+  try {
+    const r = await fetch('https://api.deezer.com/track/' + id, { cf: { cacheTtl: 300, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
+    const j = await r.json(), u = j && j.preview;
+    if (u && /^https:\/\/[\w.-]+\.dzcdn\.net\//.test(u)) return new Response(null, { status: 302, headers: { location: u, 'cache-control': 'no-store' } });
+    return new Response('Not found', { status: 404 });
+  } catch (e) { return new Response('Busy', { status: 502 }); }
+}
 /* 6.8: a person's saved stations, kept with their account */
 const SYNCMAX = 3e6;
 async function sync(req, env) {
@@ -317,6 +338,8 @@ export default {
     if (!m[1] || !u.pathname.startsWith('/Cyren/')) return Response.redirect(u.origin + '/Cyren/' + (m[2] || ''), 301);
     if (/^api\/it\//.test(m[2])) return req.method === 'GET' ? apple(req, env || {}, m[2].slice(7), u.search) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/acct') return req.method === 'POST' ? acct(req, env || {}) : new Response('Not found', { status: 404 });
+    if (/^api\/dz\//.test(m[2])) return req.method === 'GET' ? dz(req, env || {}, m[2].slice(7), u.search) : new Response('Not found', { status: 404 });
+    if (/^api\/dzp\/\d{1,15}$/.test(m[2])) return req.method === 'GET' || req.method === 'HEAD' ? dzp(m[2].slice(8)) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/sync') return req.method === 'GET' || req.method === 'POST' ? sync(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/ai') return req.method === 'POST' ? ask(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/yt') return req.method !== 'POST' ? new Response('Not found', { status: 404 }) : await who(req, env || {}) ? search(req) : json({ error: 'signin' }, 401);

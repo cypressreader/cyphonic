@@ -362,24 +362,41 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(ve.a.length >= 3 && new Set(ve.a).size === ve.a.length, 'one version per artist: ' + ve.a.join(', '));
     await ctx.close();
   };
-  tests['6.6: the web version: held back until sign-in, then it plays'] = async () => {
+  tests['6.6/6.9: the web version on an iPhone: held back until sign-in, then songs come from Deezer and play'] = async () => {
     /* David's friend's iPhone: Apple's search answers an iPhone with a redirect to the Music app, so nothing played.
        The whole web version runs here against the real worker, with stand-ins for GitHub, Apple and Cloudflare's storage. */
-    const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map(), relayed = [];
+    const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map(), relayed = [], dzAsked = [];
     const CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); },
       list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) };
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (u, o) => { u = String(u); const f = u.match(/\/www\/(.+)$/);
       if (f) { const p = path.join(WWW, f[1]); return fs.existsSync(p) ? new Response(fs.readFileSync(p)) : new Response('nf', { status: 404 }); }
       if (u.startsWith('https://itunes.apple.com/')) { relayed.push(u); const r = mock.itunes(new URL(u)); return new Response(r.body != null ? r.body : JSON.stringify(r.json), { status: r.status || 200 }); }
+      /* Deezer, made from the same stand-in catalog */
+      if (u.startsWith('https://api.deezer.com/')) { dzAsked.push(u); const q = new URL(u), tr = q.pathname.match(/^\/track\/(\d+)$/);
+        if (tr) return new Response(JSON.stringify({ id: +tr[1], preview: 'https://cdnt-preview.dzcdn.net/api/1/' + tr[1] + '.mp3?hdnea=exp=1' }));
+        const am = /^artist:"(.*)"$/.exec(q.searchParams.get('q') || ''), it = new URL('https://itunes.apple.com/search?media=music&entity=song&limit=' + (q.searchParams.get('limit') || 8) + '&term=' + encodeURIComponent(am ? am[1] : q.searchParams.get('q') || '') + (am ? '&attribute=artistTerm' : ''));
+        const r = mock.itunes(it), res = ((r.json || JSON.parse(r.body || '{}')).results || []).filter(x => x.kind === 'song');
+        return new Response(JSON.stringify({ data: res.map(x => ({ id: x.trackId, readable: true, title: x.trackName, duration: 200, explicit_lyrics: false, preview: 'https://cdnt-preview.dzcdn.net/old.mp3',
+          artist: { id: x.artistId, name: x.artistName }, album: { id: x.collectionId, title: x.collectionName, cover_big: 'https://cdn-images.dzcdn.net/images/cover/' + x.collectionId + '/500x500.jpg' } })) })); }
       return realFetch(u, o); };
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, locale: 'en-US', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
     try {
       await mock.install(ctx, {});
+      await ctx.route(/^https:\/\/[\w.-]+\.dzcdn\.net\/.*\.mp3/, r => r.fulfill({ status: 200, contentType: 'audio/wav', body: mock.wav(1.2) }));
+      await ctx.route(/^https:\/\/cdn-images\.dzcdn\.net\//, r => r.fulfill({ status: 404, body: '' }));
+      /* Apple's search answers an iPhone's browser with a jump to the Music app: nothing usable */
+      await ctx.route(/^https:\/\/itunes\.apple\.com\/search/, r => r.abort());
       await ctx.addInitScript(() => { window.__CYTEST = { fast: true, acct: true }; });
       await ctx.route(/^https:\/\/cypressreader\.com\/Cyren\//, async r => { const q = r.request();
         const res = await W.fetch(new Request(q.url(), { method: q.method(), headers: q.headers(), body: q.method() === 'POST' ? q.postData() : undefined }), { CY });
         r.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) }); });
+      /* the preview address: the real worker answers with a fresh Deezer link (checked here), which the browser plays
+         (Chromium in tests does not follow a stand-in's redirect for audio, so the clip is handed over directly) */
+      let dzpOk = 0;
+      await ctx.route(/^https:\/\/cypressreader\.com\/Cyren\/api\/dzp\//, async r => { const res = await W.fetch(new Request(r.request().url()), { CY });
+        if (res.status === 302 && /^https:\/\/cdnt-preview\.dzcdn\.net\//.test(res.headers.get('location'))) dzpOk++;
+        r.fulfill({ status: 200, contentType: 'audio/wav', body: mock.wav(1.2) }); });
       const page = await ctx.newPage();
       page.on('pageerror', e => { errors.push(String(e)); console.log('   PAGE ERROR: ' + e); });
       await page.goto('https://cypressreader.com/Cyren/'); await page.waitForSelector('#u');
@@ -390,7 +407,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(await S(page, () => window.__cy.DB.me === 'David' && window.__cy.DB.own), 'after signing in the app opens, already signed in');
       await search(page, 'dreams'); await page.locator('#results .row', { hasText: 'Dreams' }).first().click();
       await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.now && s.queue.length >= 3; }, null, { timeout: 15000 });
-      ok(!/Couldn’t reach Apple/.test(await toastText(page)) && (await title(page)).length > 0, 'and songs play: ' + await title(page));
+      ok(dzAsked.some(u => /\/search\?/.test(u)), 'an iPhone finds songs on Deezer, through Cyren’s server');
+      ok(!relayed.some(u => /\/search\?/.test(u)), 'and Cyren’s server never asks Apple');
+      ok(await S(page, () => /^https:\/\/cypressreader\.com\/Cyren\/api\/dzp\/\d+$/.test(window.__cy.curSt().now.it.prev)), 'a song keeps a fixed address for its preview');
+      await page.waitForFunction(() => ap.currentTime > 0.2, null, { timeout: 10000 }).catch(() => {});
+      ok(await S(page, () => ap.currentTime > 0.2 && /\/dzp\//.test(ap.currentSrc)) && dzpOk > 0, 'and it plays its Deezer preview: ' + await title(page));
+      ok(!/Couldn’t reach Apple/.test(await toastText(page)) && (await title(page)).length > 0, 'no “Couldn’t reach Apple” message');
       await S(page, () => { document.cookie = 'cyt=; path=/Cyren; max-age=0'; }); await page.reload(); await page.waitForSelector('#u');
       ok(await S(page, () => !window.__cy), 'without the sign-in the app is held back again');
     } finally { globalThis.fetch = realFetch; await ctx.close(); }
