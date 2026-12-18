@@ -253,6 +253,11 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .field input{flex:1;height:50px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);padding:0 14px;font-size:17px}
 .field input:focus{border-color:var(--emerald);outline:none}
 .gate{position:fixed;inset:0;z-index:90;background:var(--bg);color:var(--ink);overflow:auto;padding:calc(48px + env(safe-area-inset-top)) 24px 40px}.gate>div{max-width:420px;margin:0 auto}.gate h1{font-size:30px;margin:0 0 8px}.gate label{display:block;margin:18px 0 6px;font-weight:600}.gate input{width:100%;height:50px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;font-size:17px;box-sizing:border-box}.gate input:focus{border-color:var(--emerald);outline:none}.gate .btn{margin-top:24px;width:100%;justify-content:center}.gate .err{color:#ff8a80;min-height:1.5em;margin:14px 0 0}
+.think{position:relative;display:inline-block;width:32px;height:32px;flex:none;vertical-align:middle}.think img{display:block;width:100%;height:100%;animation:thGlow 2.6s ease-in-out infinite alternate}
+.think i{position:absolute;inset:0;-webkit-mask:url(logo.png) center/contain no-repeat;mask:url(logo.png) center/contain no-repeat;background:linear-gradient(120deg,transparent 30%,#8ff7d0 42%,#7cc8ff 50%,#c9a8ff 58%,transparent 70%) 0 0/300% 300%;opacity:.9;animation:thFlow 2.2s ease-in-out infinite}
+@keyframes thFlow{from{background-position:100% 100%}to{background-position:0 0}}@keyframes thGlow{to{filter:hue-rotate(25deg) brightness(1.12)}}
+@media (prefers-reduced-motion:reduce){.think img,.think i{animation:none}.think i{opacity:0}}
+.thinking{display:flex;align-items:center;gap:10px}
 .bcard{border-radius:16px;background:var(--panel);padding:16px}.bcard h2{margin:0 0 4px}.bcard .btn{margin-top:12px}.bq{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--el)}
 .pdev{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.pdev small{display:block;color:var(--soft)}
 .aiT{display:block;width:100%;min-height:96px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);padding:12px 14px;font:inherit;font-size:17px;resize:vertical;box-sizing:border-box}.aiT:focus{border-color:var(--emerald);outline:none}
@@ -2292,7 +2297,7 @@ function aiWhy(st,tr,ev){
 }
 async function aiSend(st,tr,ev,say,btn){
  say=String(say||'').trim();if(!say||!st)return;
- if(btn){btn.disabled=true;btn.textContent='Asking Claude…'}
+ if(btn){btn.disabled=true;btn.innerHTML=THINK+'Cyren is thinking…'}
  const r=await aiPost({say,ctx:aiCtx(st,tr,ev)});
  if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent='Send'}
  const d=r.data||{};
@@ -2331,12 +2336,14 @@ function aiDo(st,d){
    questions you need then build it for them." Claude asks at most two questions (with answers to tap), then names the
    station, picks its artists and sets its dials; the note it writes becomes the station's Tell Claude memory (st.cn). */
 let BQ=null;
+/* thinking: the logo with soft color moving through its lines */
+const THINK='<span class="think" aria-hidden="true"><img src="logo.png" alt=""><i></i></span>';
 $('bIn').addEventListener('input',()=>{$('bGo').disabled=!$('bIn').value.trim()});
 $('bIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!$('bGo').disabled)$('bGo').click()}});
 $('bGo').onclick=()=>{BQ={say:$('bIn').value.trim(),qa:[],q:null,ch:[],busy:false};buildAsk()};
 function buildHtml(){
  const conv=`<p class="sub" style="margin:0"><b>You:</b> ${esc(BQ.say)}</p>${BQ.qa.map(x=>`<p class="bq"><b>Claude:</b> ${esc(x.q)}<br><b>You:</b> ${esc(x.a)}</p>`).join('')}`;
- if(BQ.busy||!BQ.q)return `<section>${conv}<p class="sub" style="margin-top:16px" role="status">${BQ.qa.length?'Building your station…':'Claude is thinking…'}</p></section>`;
+ if(BQ.busy||!BQ.q)return `<section>${conv}<p class="sub thinking" style="margin-top:16px" role="status">${THINK}${BQ.qa.length?'Cyren is building your station…':'Cyren is thinking…'}</p></section>`;
  return `<section>${conv}<p class="bq" id="bQ"><b>Claude:</b> ${esc(BQ.q)}</p><div class="chips" role="group" aria-labelledby="bQ" style="margin-top:12px">${BQ.ch.map(c=>`<button class="chip" data-o="bans" data-a="${esc(c)}">${esc(c)}</button>`).join('')}</div>
  <label for="bAns" class="sub" style="display:block;margin:14px 0 0">Or type your answer</label><div class="field"><input id="bAns" autocomplete="off" maxlength="200" enterkeyhint="send"><button class="btn solid" data-o="bans" data-needs="bAns" disabled>Send</button></div></section>`;
 }
