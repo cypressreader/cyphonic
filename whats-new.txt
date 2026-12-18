@@ -1,3 +1,6 @@
+7.2
+- Every skip offers "Say why" now, not only quick ones: tap it to tell Cyren what you didn’t like, or ignore it.
+
 7.1
 - Search: each song has thumbs down and thumbs up, and a menu with Never play the artist (artists have the menu too). A like from search joins your liked songs for every station; a thumbs down there means never, on any station. Each one has Undo.
 - iPhone: full songs on the website. Turn on Settings > Playback > Full songs. The song’s video shows on the cover: tap it once to start, and after that each song plays in full by itself while Cyren is on screen. When the screen locks, an iPhone stops web videos, so the 30-second previews play until you come back.

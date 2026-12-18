@@ -566,6 +566,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { window.__cy.DB.tok = 'abc'; });
     /* a skip, then why (moving on from the song just liked is not a skip) */
     await page.click('#next'); await sleep(300);
+    ok(await page.locator('#toastWhy').isVisible(), '7.2: moving on from a liked song still offers "Say why"');
     const skipped = await S(page, () => { const n = window.__cy.curSt().now; return { t: n.t, a: n.a }; });
     const other = await S(page, () => { const s = window.__cy.curSt(), sa = s.seeds[0].a; return (s.queue.find(q => q.a !== sa) || {}).a; });
     await page.click('#next'); await sleep(200);
