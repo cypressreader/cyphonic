@@ -82,7 +82,7 @@ def feel(path, s, state):
         return None
     mime = 'audio/mpeg' if path.endswith('.mp3') else 'audio/mp4'
     with open(path, 'rb') as fh:
-        body = {'t': s['t'], 'a': s['a'], 'mime': mime, 'audio': base64.b64encode(fh.read()).decode()}
+        body = {'t': s['t'], 'a': s['a'], 'mime': mime, 'audio': base64.b64encode(fh.read()).decode(), 'm': os.environ.get('FEEL_MODEL', '')}
     for n in range(2):
         try:
             state['n'] += 1
@@ -112,7 +112,23 @@ def auth():
     return {'Authorization': 'Bearer ' + tok}
 
 
+def compare():
+    """trial: how each Gemini model hears a few known songs (prints only, saves nothing)"""
+    songs = [('Darkerside', 'David Kushner'), ('Happy', 'Pharrell Williams'), ('Dreams', 'Fleetwood Mac'), ('Someone Like You', 'Adele'), ('Smells Like Teen Spirit', 'Nirvana')]
+    with tempfile.TemporaryDirectory() as d:
+        for t, a in songs:
+            u = preview(t, a)
+            f = os.path.join(d, 'c' + (os.path.splitext(urllib.parse.urlparse(u).path)[1] or '.m4a'))
+            with open(f, 'wb') as fh:
+                fh.write(get(u, timeout=60))
+            for m in os.environ['COMPARE'].split(','):
+                os.environ['FEEL_MODEL'] = m
+                print(t, '|', m, '|', json.dumps(feel(f, {'t': t, 'a': a}, {'n': 0, 'stop': False})))
+
+
 def main():
+    if os.environ.get('COMPARE'):
+        return compare()
     if len(sys.argv) > 1:
         ear = Ear()
         for p in sys.argv[1:]:
