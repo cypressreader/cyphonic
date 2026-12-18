@@ -90,7 +90,7 @@ def feel(path, s, state):
             time.sleep(4)  # well inside the free tier's requests a minute
             return x
         except urllib.error.HTTPError as e:
-            print('  Gemini:', e.code)
+            print('  Gemini:', e.code, e.read()[:160].decode('utf-8', 'replace'))
             if e.code == 429:
                 if n:
                     state['stop'] = True; print('  Gemini is out of requests for today; the rest get their feel on a later night')

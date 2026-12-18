@@ -351,12 +351,12 @@ async function feel(req, env) {
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: b.mime, data: b.audio } }, { text: say }] }],
         generationConfig: { responseMimeType: 'application/json', responseSchema: GSCH, temperature: 0.2 } }) });
   } catch (e) { return json({ error: 'busy' }, 502); }
-  if (!r.ok) return json({ error: 'gemini', status: r.status }, r.status === 429 ? 429 : 502);
+  if (!r.ok) { const why = await r.text().catch(() => ''); return json({ error: 'gemini', status: r.status, why: (why.match(/"message":\s*"([^"]{0,140})/) || [])[1] || '' }, r.status === 429 ? 429 : 502); }
   try {
     const j = await r.json(), x = JSON.parse(j.candidates[0].content.parts.map(p => p.text || '').join(''));
     return json({ fl: (x.feel || []).filter(w => FEEL.includes(w)).slice(0, 4), v: VERS.includes(x.version) ? x.version : 'original',
       d: String(x.desc || '').slice(0, 60), ab: String(x.about || '').slice(0, 50) });
-  } catch (e) { return json({ error: 'odd' }, 502); }
+  } catch (e) { return json({ error: 'odd', why: String(e).slice(0, 100) }, 502); }
 }
 function json(o, status) { return new Response(JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }); }
 
