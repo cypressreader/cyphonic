@@ -206,11 +206,8 @@
   "Cyren tablet player: 10 background styles" exists; delete only if he says so.
 
 ## Next 3 tasks
-1. David's feedback on 6.2 (stations staying near their seed; new default Mostly close), 6.1 (Tune it on a genre station) and 6.0: the settings line on the phone and the Fold. Then on 5.9: sharp covers, readable player over dark covers, More stations naming songs, Fold Home (two
-   rows, stacked mixes, sides scrolling apart), genre row order, Station settings button + summary line, blocking an
-   artist from Up next. Still from 5.8: player pinned on the Fold, the wider-cover look.
-2. From 4.7, still unseen on a phone: the weekly backup and "Restore the backup from <date>"; credits, Other versions
-   and country decades on a real network.
+1. Read the first full nightly listen (3:23 AM PT, 19 Dec): Actions "Nightly listen" log prints `Gemini (<model>): feel, version` per song. Check how many songs got feel, which models answered (3.6/3.8-flash often 503 -> 3-flash-preview / 3.1-flash-lite), any 429 stop, and that the tags make sense. Darkerside's bad flash-lite tags were cleared from KV sn:6 (18 Dec 3:50 AM) so it is re-heard. KV readable via api.cloudflare.com (proxy-injected).
+2. David's feedback on 7.7 on his phone: feel stations, the reason line under Now playing, lyrics sync, wrong-version holds. Older unseen items: 6.0-6.2 station/settings, 4.7 weekly backup + restore.
 3. Check the morning services check ran clean (Actions, "Check the real services"; an open `services` issue = down).
 
 ## Earlier builds
