@@ -29,5 +29,5 @@ jobs:
           for u in feature-extractors/discogs-effnet/discogs-effnet-bs64-1.pb classification-heads/mood_happy/mood_happy-discogs-effnet-1.pb classification-heads/mood_sad/mood_sad-discogs-effnet-1.pb; do
             [ -s "$(basename $u)" ] || curl -sSfL --retry 3 -O "https://essentia.upf.edu/models/$u"; done
       - name: Listen
-        env: { MAX_SONGS: '800', COMPARE: "${{ github.event_name == 'push' && 'gemini-2.5-flash,gemini-3-flash-preview' || '' }}" }
+        env: { MAX_SONGS: '800', COMPARE: "${{ github.event_name == 'push' && 'gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash' || '' }}" }
         run: python3 scripts/sound/measure.py

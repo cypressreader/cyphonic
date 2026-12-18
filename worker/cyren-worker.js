@@ -346,7 +346,7 @@ async function feel(req, env) {
   const say = `This is a 30-second preview of "${b.t}" by ${b.a}, from a music store. Listen to it and describe the recording you hear.`;
   let r;
   try {
-    r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + (['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-3.1-flash-lite'].includes(b.m) ? b.m : env.GEMINI_MODEL || 'gemini-3.1-flash-lite') + ':generateContent', { method: 'POST', signal: AbortSignal.timeout(60000),
+    r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + (['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'].includes(b.m) ? b.m : env.GEMINI_MODEL || 'gemini-3.1-flash-lite') + ':generateContent', { method: 'POST', signal: AbortSignal.timeout(60000),
       headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY.trim() },
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: b.mime, data: b.audio } }, { text: say }] }],
         generationConfig: { responseMimeType: 'application/json', responseSchema: GSCH, temperature: 0.2 } }) });
