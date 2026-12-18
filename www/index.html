@@ -2390,8 +2390,10 @@ async function apiPost(p,body){
 const devId=()=>DB.dev||(DB.dev=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)),save(),DB.dev);
 const devName=()=>{const u=navigator.userAgent,m=u.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/);return m&&!/^wv$|^K$/.test(m[1])?m[1].trim():/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android phone':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows computer':'A device'};
 let gateMode='in';
+/* on the web the server sends the app only with a sign-in cookie (worker GATE), so the cookie follows the sign-in */
+const tokSet=t=>{DB.tok=t||'';if(location.hostname==='cypressreader.com')document.cookie=t?'cyt='+t+'; path=/Cyren; max-age=31536000; secure; samesite=lax':'cyt=; path=/Cyren; max-age=0'};
 function acctLock(msg){
- DB.tok='';DB.own=false;save();renderApp();if(!GATE)return;
+ tokSet('');DB.own=false;save();renderApp();if(!GATE)return;
  try{au.pause()}catch(e){}
  for(const el of document.body.children)if(el.id!=='gate'&&el.tagName!=='SCRIPT')el.inert=true;
  $('gate').hidden=false;$('gateErr').textContent=msg||'';$('gateP').value='';
@@ -2408,7 +2410,7 @@ $('gateF').onsubmit=async e=>{
  if(gateMode==='setup'&&pw.length<4){$('gateErr').textContent='Use at least 4 characters for the password.';return}
  b.disabled=true;$('gateErr').textContent='';
  const r=await apiPost('acct',{op:gateMode==='setup'?'setup':'login',u,p:pw,dev:devId(),dn:devName()});b.disabled=false;
- if(r.status===200&&r.data.t){DB.tok=r.data.t;DB.me=r.data.n;DB.own=!!r.data.owner;DB.tokAt=nowMs();save();acctOpen();toast(`Signed in as ${r.data.n}.`);return}
+ if(r.status===200&&r.data.t){tokSet(r.data.t);DB.me=r.data.n;DB.own=!!r.data.owner;DB.tokAt=nowMs();save();acctOpen();toast(`Signed in as ${r.data.n}.`);return}
  const er=r.data.error;
  $('gateErr').textContent=er==='devices'?`This account is already on ${r.data.lim} devices. Ask the owner to make room.`:er==='wrong'?'That username or password isn’t right.':er==='off'?'This account is turned off. Ask the owner.':er==='wait'?'Too many tries. Wait an hour and try again.':er==='taken'?'Cyren already has an owner. Sign in instead.':er==='bad'?'Use 2 to 30 letters or numbers for the username.':r.status===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.';
  if(er==='taken')acctLock();
@@ -2428,7 +2430,7 @@ async function peopleLoad(op,extra){
  const r=await apiPost('acct',Object.assign({op:op||'list'},extra||{}));
  if(r.status===401){acctLock('Please sign in again.');return false}
  if(r.status!==200){toast(r.data.error==='exists'?'That username is taken.':r.data.error==='name'?'Use 2 to 30 letters or numbers for the username.':r.data.error==='short'?'Use at least 4 characters for the password.':r.status===0?'Can’t reach Cyren. Check your internet.':'That didn’t work. Try again.');return false}
- if(r.data.t){DB.tok=r.data.t;DB.tokAt=nowMs();save()}PEO=r.data;reAbout();return true;
+ if(r.data.t){tokSet(r.data.t);DB.tokAt=nowMs();save()}PEO=r.data;reAbout();return true;
 }
 const when=t=>t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):'never';
 function peopleHtml(back){

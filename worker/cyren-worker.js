@@ -13,6 +13,10 @@
  *      salted PBKDF2 hashes; a copy the owner can read back (David: "their user name and password where I can change them")
  *      is kept encrypted (AES-GCM, key 'pwkey' in the same storage) and is shown only on the owner's People page. Each person may use up to `lim` devices (3 unless the owner changes it); a sign-in from one more is
  *      refused and noted for the owner. Claude is capped at DAY requests a person a day and MONTH dollars a month in all.
+ *   5. (6.6) holds the app itself back until someone signs in (David: "Make the server hold back everything unless they
+ *      sign in"): the page is sent only with a valid sign-in cookie (cyt); otherwise a small sign-in page (GATE) is sent,
+ *      which signs in, saves the sign-in where the app keeps its data (cyphonic.v1) and sets the cookie. Pictures, fonts
+ *      and the manifest stay open (the home-screen icon needs them); they hold nothing of the app.
  * Free plan. Deployed with the Cloudflare API (see README, "Web version"); a redeploy must keep the secret and the KV binding.
  */
 /* 'web' is a marker the build moves to a version only after every test has passed on it (build-apk.yml), so a push
@@ -76,7 +80,8 @@ async function mint(env, u, dev) {
 }
 /* the person a token belongs to, or null: a bad signature, a changed password, a removed device or a person turned off */
 async function who(req, env) {
-  const t = req.headers.get('x-cyren-token') || '', [body, sig] = t.split('.');
+  const ck = (req.headers.get('cookie') || '').match(/(?:^|;\s*)cyt=([\w.-]+)/);
+  const t = req.headers.get('x-cyren-token') || (ck ? ck[1] : ''), [body, sig] = t.split('.');
   if (!body || !sig || !env.CY) return null;
   try {
     if (!await crypto.subtle.verify('HMAC', await signKey(env), ub64(sig), enc.encode(body))) return null;
@@ -234,16 +239,41 @@ async function ask(req, env) {
   try { return json(JSON.parse(t.text)); } catch (e) { return json({ error: 'busy' }, 502); }
 }
 
-async function file(req, rest) {
+const GATE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cyren</title>
+<meta name="theme-color" content="#111315"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>:root{color-scheme:dark}body{margin:0;background:#111315;color:#fff;font:17px/1.5 system-ui,-apple-system,sans-serif}main{max-width:420px;margin:0 auto;padding:calc(48px + env(safe-area-inset-top)) 24px 40px}
+img{width:56px;height:56px}h1{font-size:30px;margin:12px 0 6px}p{color:#a7a7a7;margin:0}label{display:block;margin:18px 0 6px;font-weight:600}
+input{width:100%;height:50px;border-radius:16px;border:1.5px solid #25292b;background:#1b1e20;color:#fff;padding:0 14px;font-size:17px;box-sizing:border-box}input:focus{border-color:#4DE6A6;outline:none}
+button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}</style></head>
+<body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given.</p>
+<form id="f" novalidate><label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
+<label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p></form></main>
+<script>
+const K='cyphonic.v1';let db={};try{db=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(x){}
+const dev=db.dev||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));
+const ua=navigator.userAgent,dn=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android phone':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows computer':'A device';
+const post=b=>fetch('api/acct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>({s:r.status,d:await r.json().catch(()=>({}))}),()=>({s:0,d:{}}));
+let mode='login';post({op:'status'}).then(r=>{if(r.s===200&&r.d.owner===false){mode='setup';h.textContent='Set up Cyren';s.textContent='Choose your own username and password. You’ll be the owner.';b.textContent='Create my account';p.autocomplete='new-password'}});
+setTimeout(()=>u.focus(),50);
+f.onsubmit=async ev=>{ev.preventDefault();if(!u.value.trim()||!p.value){e.textContent='Type your username and password.';return}
+ b.disabled=true;e.textContent='';const r=await post({op:mode,u:u.value.trim(),p:p.value,dev,dn});b.disabled=false;
+ if(r.s===200&&r.d.t){let cur={};try{cur=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(x){}
+  if(!cur.v)cur.v=1;Object.assign(cur,{tok:r.d.t,me:r.d.n,own:!!r.d.owner,tokAt:Date.now(),dev});localStorage.setItem(K,JSON.stringify(cur));
+  document.cookie='cyt='+r.d.t+'; path=/Cyren; max-age=31536000; secure; samesite=lax';location.reload();return}
+ const x=r.d.error;e.textContent=x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'};
+</script></body></html>`;
+
+async function file(req, rest, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Not found', { status: 404 });
   const p = rest || 'index.html';
+  if (p.endsWith('.html') && !(await who(req, env))) return new Response(GATE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
   if (!/^[\w-]+(\/[\w-]+)*\.(html|js|css|png|webmanifest|json|woff2?|ttf|svg)$/.test(p)) return new Response('Not found', { status: 404 });
   let r = await fetch(RAW + p, { cf: { cacheTtl: 120, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
   if (r.status === 404) r = await fetch(RAW_MAIN + p, { cf: { cacheTtl: 120, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) return new Response('Not found', { status: 404 });
   const ext = p.split('.').pop();
   return new Response(r.body, { headers: { 'content-type': TYPES[ext] || 'application/octet-stream', 'x-content-type-options': 'nosniff',
-    'cache-control': ext === 'html' || ext === 'webmanifest' ? 'no-cache' : 'public, max-age=3600' } });
+    'cache-control': ext === 'html' ? 'private, no-store' : ext === 'webmanifest' ? 'no-cache' : 'public, max-age=3600' } });
 }
 
 export default {
@@ -255,6 +285,6 @@ export default {
     if (m[2] === 'api/acct') return req.method === 'POST' ? acct(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/ai') return req.method === 'POST' ? ask(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/yt') return req.method !== 'POST' ? new Response('Not found', { status: 404 }) : await who(req, env || {}) ? search(req) : json({ error: 'signin' }, 401);
-    return file(req, m[2]);
+    return file(req, m[2], env || {});
   }
 };
