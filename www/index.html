@@ -2507,7 +2507,8 @@ function acctLock(msg){
  tokSet('');DB.own=false;save();renderApp();if(!GATE)return;
  try{au.pause()}catch(e){}
  for(const el of document.body.children)if(el.id!=='gate'&&el.tagName!=='SCRIPT')el.inert=true;
- $('gate').hidden=false;$('gateErr').textContent=msg||'';$('gateP').value='';
+ /* 7.7 fix (a build stopped on it): a second lock while the sign-in screen is up (a background request turned away) no longer wipes a password just typed */
+ if($('gate').hidden){$('gateP').value='';$('gateErr').textContent=msg||''}$('gate').hidden=false;
  apiPost('acct',{op:'status'}).then(r=>{gateMode=r.status===200&&r.data.owner===false?'setup':'in';
   $('gateH').textContent=gateMode==='setup'?'Set up Cyren':'Sign in to Cyren';
   $('gateSub').textContent=gateMode==='setup'?'Choose your own username and password. You’ll be the owner, and you’ll add everyone else from Settings.':'Use the username and password you were given.';
