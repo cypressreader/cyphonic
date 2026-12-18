@@ -25,7 +25,7 @@ env:
   # update check always sees a GitHub build as newer. (Run 1 is build 101, run 2 is build 102...)
   RUN: ${{ github.run_number }}
   # Shown to people as the version. Must match APP_LABEL in www/index.html.
-  APP_LABEL: "7.3"
+  APP_LABEL: "7.4"
 
 jobs:
   test:

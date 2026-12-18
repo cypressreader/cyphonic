@@ -120,7 +120,7 @@ function listenbrainz(u) {
     const hit = CAT.filter(c => { const hay = ' ' + norm(c.a) + ' ' + norm(c.t) + ' '; return toks.every(x => hay.includes(' ' + x)); }).slice(0, 10);
     return { json: hit.map(c => ({ recording_name: c.t, recording_mbid: c.r, release_name: 'x', release_mbid: null, artist_credit_name: c.a, artist_credit_id: 1 })) };
   }
-  if (u.pathname === '/similar-recordings/json') { const id = P.get('recording_mbids'); return { json: simrec[id] || rotated(id) }; }
+  if (u.pathname === '/similar-recordings/json') { const id = P.get('recording_mbids'), c0 = CAT.find(x => x.r === id); if (c0 && (opts.noFans || []).includes(c0.t)) return { json: [] }; return { json: simrec[id] || rotated(id) }; }
   if (u.pathname === '/1/lb-radio/tags') return { json: P.get('tag') === 'vaporwave' ? [] : CAT.slice(2, 40).map(c => ({ recording_mbid: c.r, percent: 1, source: 'recording', tag_count: 3 })) };
   if (/^\/1\/popularity\//.test(u.pathname)) return { json: [] };
   if (u.pathname === '/similar-artists/json') { return { json: simart[P.get('artist_mbids')] || simart[FM] }; }

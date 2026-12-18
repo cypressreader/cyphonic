@@ -843,7 +843,7 @@ body:has(#app.playing)::before{display:none}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='7.3';
+const APP_LABEL='7.4';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1142,14 +1142,17 @@ async function loadSeed(st,seed,tag){
  const rt=rtOf(st),id=(seed.type==='song'?keyOf(seed.t,seed.a):'a|'+artistKey(seed.a)),sa=artistKey(seed.a);
  if(rt.done.has(id))return;rt.done.add(id);rt.loading++;
  const jobs=[];
- const fans=async(t,a,r)=>{r=r||await resolveSong(t,a);if(!r)return;
-  addFans(st,await simRec(r),t,tag).forEach(c=>{if(!c.sa)c.sa=sa});
-  if(!rt.sim.length&&!tag){try{const m=await artistMbid(r);if(m){rt.sim=await simArt(m);rt.simBy=a}}catch(e){}}};
+ const fans=async(t,a,r)=>{r=r||await resolveSong(t,a);if(!r)return 0;
+  const got=addFans(st,await simRec(r),t,tag);got.forEach(c=>{if(!c.sa)c.sa=sa});
+  if(!rt.sim.length&&!tag){try{const m=await artistMbid(r);if(m){rt.sim=await simArt(m);rt.simBy=a}}catch(e){}}return got.length};
  try{
   if(seed.type==='song'){
    const self=addCand(st,mkTrack(seed.t,seed.a,{src:tag||'seed',tag:tag||'',by:seed.t,rank:0,it:seed.it||null,r:seed.r||''}));
-   jobs.push(fans(seed.t,seed.a,seed.r).then(()=>resolveSong(seed.t,seed.a)).then(r=>{if(r){self.r=r;seed.r=r;loadSound([r]).then(renderSound)}}).catch(()=>{}));
-   jobs.push(itArtistSongs(seed.a).then(l=>addArtistSongs(st,l,'own',seed.a,tag).forEach(c=>{if(!c.sa)c.sa=sa})).catch(()=>{}));
+   const fj=fans(seed.t,seed.a,seed.r).catch(()=>0),oj=itArtistSongs(seed.a).then(l=>{addArtistSongs(st,l,'own',seed.a,tag).forEach(c=>{if(!c.sa)c.sa=sa});return l}).catch(()=>[]);
+   jobs.push(fj.then(()=>resolveSong(seed.t,seed.a)).then(r=>{if(r){self.r=r;seed.r=r;loadSound([r]).then(renderSound)}}).catch(()=>{}),oj);
+   /* 7.4 (David's "Darkerside radio" was all David Kushner): a song too new for anyone's listening history to cover borrows
+      what fans of its artist's best-known songs play */
+   jobs.push(Promise.all([fj,oj]).then(([n,l])=>n>=10?0:Promise.all(l.filter(x=>keyOf(x.t,x.a)!==self.k).slice(0,3).map(x=>fans(x.t,x.a).catch(()=>0)))));
    await Promise.race([Promise.all(jobs),sleep(TEST.fast?400:2500)]);
   }else{
    let top=[];try{top=await itArtistSongs(seed.a)}catch(e){}
@@ -1270,7 +1273,7 @@ const offKind=(sg,cf)=>cf!==sg&&!(sg==='rock'&&(cf==='metal'||cf==='punk'));
 async function newAgain(st,tr){if(!st||st.kind==='playlist')return;let L=[];try{L=await itArtistSongs(tr.a)}catch(e){return}if(curSt()!==st)return;
  const ex=new Set((st.queue||[]).map(q=>q.k).concat(st.now?[st.now.k]:[]));
  const s=L.find(x=>{const k=keyOf(x.t,x.a);return !ex.has(k)&&!DB.lastPlay[k]&&!DB.disliked[k]&&baseT(x.t)!==baseT(tr.t)});if(!s)return;
- const c=addCand(st,mkTrack(s.t,s.a,{it:s,src:'thumb',tag:'thumb',by:tr.t,rank:0}));st.queue=(st.queue||[]).filter(q=>q.k!==c.k);st.queue.splice(Math.min(3,st.queue.length),0,c);save();renderUpNext()}
+ const c=addCand(st,mkTrack(s.t,s.a,{it:s,src:'thumb',tag:'thumb',by:tr.t,rank:0}));c.rx=0;st.queue=(st.queue||[]).filter(q=>q.k!==c.k);st.queue.splice(Math.min(3,st.queue.length),0,c);save();renderUpNext()}
 function srcLearn(st,tr,l,k){if(!st||!tr||st.kind==='playlist'||tr.tag||tr.live)return;const g=tr.src==='seed'?'own':tr.src;if(!/^(own|sim|fans|liked)$/.test(g))return;
  st.sl=st.sl||{};const x=st.sl[g]||(st.sl[g]=[0,0]);x[0]+=l;x[1]+=k;
  /* S2: for the rest of this listen, a skip also leans away from that song's close twins: the same "fans also play" list, and its kind if off the station's */
@@ -1375,7 +1378,7 @@ function pickOne(st,ex,last,cnt){
   const prev=(st.queue||[])[st.queue.length-1]||st.now,fp=fpOf(st);
  let best=null,bs=0;const ctx={ex,last,cnt,relax,flow:sndOf(prev),key:keyIn(prev),tgt:arcTarget(st),fp,core:rt.core,...panelCtx(st,prev),bal:st.blend?(st.now?[st.now]:[]).concat(st.queue||[]).slice(-2).reduce((n,q)=>{const d=bSide(st,q);return n+(d==='t'?1:d==='m'?-1:0)},0):0};
   for(const c of rt.cands.values()){const s=scoreC(st,c,ctx);if(s>bs){bs=s;best=c}}
-  if(best)return best;
+  if(best){best.rx=relax?rt.cands.size:0;return best}
  }
  return null;
 }
@@ -1383,6 +1386,8 @@ function fillQueue(st,want){
  if(!st)return;st.queue=st.queue||[];
  if(st.kind==='playlist')return;
  want=want||12; /* 5.8 (David): twelve songs to look over, not six */
+ /* 7.4: songs picked only because nothing else was there yet (the same artist again and again) make room once the pool has grown */
+ {const n=rtOf(st).cands.size;if(st.queue.slice(1).some(q=>q.rx&&n>q.rx))st.queue=st.queue.filter((q,i)=>!i||!q.rx||n<=q.rx)}
  /* songs a 'Make a new one' left behind stay out of every pick, the every-twelfth rediscovery too */
  const ex=new Set(st.queue.map(q=>q.k).concat(Object.keys(st.ex||{})));if(st.now)ex.add(st.now.k);
  const cnt={};st.queue.forEach(q=>{const a=artistKey(q.a);cnt[a]=(cnt[a]||0)+1});
@@ -2086,7 +2091,9 @@ function startStation(seed,o){
  o=o||{};wantPlay=true;
  const sk=seed.type==='song'?'s|'+keyOf(seed.t,seed.a):'a|'+artistKey(seed.a);
  let st=DB.stations.find(s=>s.sk===sk);
- if(!st){st={id:'s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),sk,name:(seed.type==='song'?seed.t:seed.a)+' radio',seeds:[seed],mode:'familiar',adv:30,aw:{},energy:3,when:nowMs(),now:null,queue:[],saved:false,fresh:1};if(o.tmp)st.tmp=1;DB.stations.push(st)}
+ if(!st){st={id:'s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),sk,name:(seed.type==='song'?seed.t:seed.a)+' radio',seeds:[seed],mode:'familiar',adv:30,aw:{},energy:3,when:nowMs(),now:null,queue:[],saved:false,fresh:1};if(o.tmp)st.tmp=1;DB.stations.push(st);
+  /* 7.4 (David: "they all say playing less even though it's the first time I looked them up"): starting a station on an artist wipes an old skip's mark against them */
+  const ar=DB.artists[artistKey(seed.a)];if(ar&&ar.w<0)ar.w=0}
  if(seed.it)touchArtist(seed.a,seed.it);
  openStation(st,true);
 }
@@ -2272,7 +2279,7 @@ function renderApp(){$('buildB').hidden=!aiOn();$('openAMt').textContent='Open i
 /* Up next by hand: press and hold a song to drag it to a new place, swipe it sideways to take it out (with Undo).
    From the keyboard, Alt with the up or down arrow moves the focused song. */
 let upJust=0;
-function upMove(st,from,to){if(from===to||from<0||to<0||to>=Math.min(12,st.queue.length))return;const [x]=st.queue.splice(from,1);st.queue.splice(to,0,x);save();renderUpNext()}
+function upMove(st,from,to){if(from===to||from<0||to<0||to>=Math.min(12,st.queue.length))return;const [x]=st.queue.splice(from,1);x.rx=0;st.queue.splice(to,0,x);save();renderUpNext()}
 {const U=$('upnext');let g=null;
  U.addEventListener('dragstart',e=>e.preventDefault());
  U.addEventListener('pointerdown',e=>{const li=e.target.closest('li');if(!li||e.target.closest('.unq,.uqt')||e.button||!li.querySelector('[data-k]'))return;const st=curSt();if(!st||st.kind==='playlist')return;
@@ -2306,7 +2313,7 @@ function upThumb(st,k,up){const tr=st.queue.find(q=>q.k===k);if(!tr)return;const
  st.queue=st.queue.filter(q=>q.k!==k&&(artistKey(q.a)!==artistKey(a)||q.tag));fillQueue(st);save();renderUpNext();
  toast(`${tr.t} won’t play on this station.`,()=>{if(st.no)delete st.no[k];ar.w=w0;if(st.aw){if(sw0===undefined)delete st.aw[artistKey(a)];else st.aw[artistKey(a)]=sw0}if(liked)DB.liked[k]=liked;st.queue=q0;save();renderUpNext()});
 }
-function upFirst(st,k){const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0];st.queue.unshift(tr);save();renderUpNext();toast(`${tr.t} plays next.`)}
+function upFirst(st,k){const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0];tr.rx=0;st.queue.unshift(tr);save();renderUpNext();toast(`${tr.t} plays next.`)}
 function upOut(st,k){
  {if(!st)return;const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0],was=DB.skipped[k];
   /* taking a song out before it plays is a soft no, the same as half a skip, and it won't be lined up again today */

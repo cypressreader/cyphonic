@@ -3072,6 +3072,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(txt.includes(info.a), 'This station lists the liked artist: ' + JSON.stringify(info) + ' :: ' + txt.slice(0, 200).replace(/\n/g, ' | '));
     await ctx.close();
   };
+  tests['7.4: a song with no listening history still gets a station of many artists, and its artist is not marked Playing less'] = async () => {
+    const { ctx, page } = await open({ mock: { noFans: ['Dreams'] } });
+    await S(page, () => { const a = window.__cy.DB.artists; a['fleetwood mac'] = { n: 'Fleetwood Mac', w: -0.1, p: 1 }; });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8); await sleep(1500);
+    const q = await queue(page), arts = new Set(q.map(x => x.a));
+    ok(arts.size >= 4, 'Up next has songs by several artists, not just the seed\'s: ' + q.map(x => x.a).join(', '));
+    const fm = q.filter(x => x.a === 'Fleetwood Mac').length;
+    ok(fm <= Math.ceil(q.length / 2), 'the seed artist is at most half of Up next: ' + fm + ' of ' + q.length);
+    eq(await page.locator('#upnext .pill.cool').count(), 0, 'no song says Playing less on a station just started for that artist');
+    { const w = await S(page, () => window.__cy.DB.artists['fleetwood mac'].w); ok(w >= 0, 'starting the station wiped the old skip mark: ' + w); }
+    await ctx.close();
+  };
   tests['full songs from YouTube'] = async () => {
     /* 1: choosing the right video from a search answer */
     let { ctx, page } = await open({});
