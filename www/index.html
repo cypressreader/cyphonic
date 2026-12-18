@@ -456,6 +456,7 @@ html{overflow-x:clip}
  :root[data-look=light]:where(:not(.seg)) #v-playing #art{box-shadow:0 30px 70px rgb(0 0 0/.35),0 0 0 1px rgb(0 0 0/.08)}
  :where(:root:not(.seg)) #v-playing .info h2{font-size:22px;line-height:1.2}:where(:root:not(.seg)) #v-playing .info p{font-size:17px;margin-top:2px}:where(:root:not(.seg)) #v-playing .why{font-size:14px;margin-top:6px}
  :where(:root:not(.seg)) #v-playing .controls{margin-top:10px}:where(:root:not(.seg)) #v-playing .npbar{margin-top:6px}
+ #v-playing .side>.npbar{flex:none;width:100%;margin:0 auto;padding-top:0}#v-playing .side>.stsum{flex:none;margin:2px 0 10px}
 }
 .search label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}.search input{height:48px;font-size:17px}.search svg{bottom:12px}
 .jgrid>:only-child{grid-column:1/-1}
@@ -844,7 +845,7 @@ body:has(#app.playing)::before{display:none}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='7.8.1';
+const APP_LABEL='7.8.2';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -2088,7 +2089,11 @@ function renderUpNext(){
    screen turned, even after the room came back; each fit now starts without it and steps aside again only if it must */
 let fitIn=false;
 function fitArt(){if(fitIn)return fitArt1();fitIn=true;try{$('v-playing').classList.remove('tight');fitArt1()}finally{fitIn=false}}
-function fitArt1(){fitArt0();
+/* 7.8.2 (David, Fold): on the inner screen the icon row and the station's settings line sit at the top of the right side,
+   above the tabs, so the cover takes their room; the song, its progress and the buttons stay under the cover, Up next keeps its width */
+function npPlace(){const v=$('v-playing'),b=v.querySelector('.npbar'),s=$('stSum'),m=$('modes'),w=matchMedia('(min-width:680px)').matches&&!document.documentElement.classList.contains('seg'),p=w?v.querySelector('.side'):m.parentNode,r=w?$('tabs'):m;
+ if(b.parentNode!==p||b.nextElementSibling!==s){p.insertBefore(b,r);p.insertBefore(s,r)}}
+function fitArt1(){npPlace();fitArt0();
  /* 5.1, wide screens: the right side (Up next, lyrics, This song) is as tall as the screen allows and scrolls by itself, so the player stays put */
  {const sd=document.querySelector('#v-playing .side');if(sd){const wide=$('v-playing').classList.contains('on')&&matchMedia('(min-width:680px)').matches&&!matchMedia('(vertical-viewport-segments:2),(device-posture:folded)').matches;
   if(!wide)sd.style.height='';else{
@@ -2098,7 +2103,7 @@ function fitArt1(){fitArt0();
   sd.style.height=Math.max(240,Math.floor(Math.min(innerHeight,nb)-sd.getBoundingClientRect().top-12))+'px'}}}const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`}
 /* 5.9 (David's 5.9 photos): the lowest thing in the player is the station's settings line when it shows, not the icon row
    (measuring to the row left the line cut off on the phone and under the tab bar on the Fold) */
-const npLow=v=>{const s=$('stSum');return s&&!s.hidden&&s.offsetHeight?s:v.querySelector('.npbar')};
+const npLow=v=>{if(v.querySelector('.side>.npbar'))return v.querySelector('.controls');const s=$('stSum');return s&&!s.hidden&&s.offsetHeight?s:v.querySelector('.npbar')};
 function fitArt0(){
  const a=$('art'),v=$('v-playing');if(!a||!v.classList.contains('on')||matchMedia('(vertical-viewport-segments:2),(device-posture:folded)').matches){if(a){a.style.width='';a.style.height=''}return}
  /* 4.3, phone: the cover runs edge to edge from the top and takes whatever the song, buttons and icon row leave */

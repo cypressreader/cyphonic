@@ -1,3 +1,6 @@
+7.8.2
+- On a folding phone's inner screen and on tablets, the album cover is bigger: the row of small icons and the station's settings line now sit at the top of the right side, above Up next, and the cover takes the room they leave. The song name, progress and buttons stay under the cover, and Up next keeps its width.
+
 7.8.1
 - Behind the scenes: the nightly listen that learns how new songs sound and feel no longer overloads Cyren's server, and keeps what it learned even when the server is busy. Nothing changes in the app itself.
 

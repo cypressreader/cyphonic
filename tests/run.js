@@ -2527,9 +2527,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.waitForSelector('#v-start.on');
       for (const [q, n] of [['holocene', 'Holocene'], ['let it happen', 'Let It Happen'], ['dreams', 'Dreams']]) { await startSong(page, q, n); await waitQueue(page, 3); }
       await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(500);
-      const p = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), b = document.querySelector('.npbar').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(); return { art: Math.round(a.width), gap: Math.round(n.top - b.bottom), top: Math.round(s.top), sy: scrollY }; });
+      const p = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), b = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(), i = document.querySelector('.npbar').getBoundingClientRect(), t = document.getElementById('tabs').getBoundingClientRect(); return { art: Math.round(a.width), gap: Math.round(n.top - b.bottom), top: Math.round(s.top), sy: scrollY, icons: i.left > a.right && i.bottom <= t.top, side: Math.round(t.width) }; });
       ok(p.art >= 360, `${w}x${h}: the cover is big on the inner screen (${p.art}px)`);
-      ok(p.gap >= 0 && p.gap <= 120 && p.sy === 0, `${w}x${h}: the player fills the column down to the tabs without scrolling: ` + JSON.stringify(p));
+      /* 7.8.2 (David): the icon row and the settings line moved to the top of the right side, so the cover takes their room; Up next keeps its width */
+      ok(p.icons && p.art >= (w === 884 ? 420 : 395) && p.side >= 360, `${w}x${h}: the icon row sits above the tabs on the right and the cover takes its room: ` + JSON.stringify(p));
+      ok(p.gap >= 0 && p.gap <= 120 && p.sy === 0, `${w}x${h}: the player (down to its buttons) fills the column down to the tab bar without scrolling: ` + JSON.stringify(p));
       ok(p.top >= 12, `${w}x${h}: “Playing from” keeps clear of the status bar (${p.top}px from the top)`);
       await shot(page, 'v44-player-' + w);
       await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#jbi:not([hidden]) .jt'); await sleep(300);
