@@ -1418,7 +1418,9 @@ function scoreC(st,c,ctx){
   if(st.tp&&X.ab)for(const x in st.tp)if(X.ab.includes(x))w*=st.tp[x]>0?1.6:.1;
   if(st.aw&&!isAuto(st)&&st.kind!=='playlist'){const T=tasteOf(st);
    if(T.fl&&X.f.length){let m=1,n=0;for(const f of X.f)if(T.fl[f]){m*=T.fl[f];n++}if(n)w*=clamp(Math.pow(m,1/Math.sqrt(n)),.6,1.6)}
-   if(X.sy&&T.P&&c.src!=='seed')w*=clamp(.5+1.4*(syCos(X.sy,T.P)-(T.N?.4*syCos(X.sy,T.N):0)),.5,1.7)}
+   if(X.sy&&T.P&&c.src!=='seed')/* set against David's own history (19 Dec: 21 likes, 29 skips on one station, each like left out of the station's sound when it was scored): liked songs
+      sat at .51, played-through ones at .42, skipped ones at .39, and a liked song scored above a skipped one 7 times in 10 on sound alone */
+    w*=clamp(1+2.5*(syCos(X.sy,T.P)-(T.N?.4*syCos(X.sy,T.N):0)-.42),.5,1.8)}
   /* the wrong version: a live take, cover, remix or karaoke track listed as the song itself is held back, unless the station is about that kind.
      Hard only when the song's own name or album says so too; Gemini alone can mistake an original for a cover (trial runs), so its word alone is a gentle push */
   if(X.v&&X.v!=='original'&&VERW[X.v]&&!VERW[X.v].test(stVer(st))){const nm=((c.it&&(c.it.t+' '+(c.it.alb||'')))||'');w*=VERW[X.v].test(nm)?.03:/^(live|karaoke|sped_up|slowed)$/.test(X.v)?.3:X.v==='acoustic'||X.v==='demo'?.8:.6}}
