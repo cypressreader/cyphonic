@@ -10,6 +10,12 @@ import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.content.ContextCompat;
+import androidx.window.java.layout.WindowInfoTrackerCallbackAdapter;
+import androidx.window.layout.DisplayFeature;
+import androidx.window.layout.FoldingFeature;
+import androidx.window.layout.WindowInfoTracker;
+import androidx.window.layout.WindowLayoutInfo;
 import com.getcapacitor.BridgeActivity;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -41,6 +47,34 @@ public class MainActivity extends BridgeActivity {
         shared = null;
         return s;
     }
+
+    /** 9.0: where the Fold's hinge is while it stands half-open like a laptop ({"top":..,"bottom":..} in page pixels), else "null". */
+    static volatile String fold = "null";
+    private WindowInfoTrackerCallbackAdapter foldTracker;
+    private final androidx.core.util.Consumer<WindowLayoutInfo> foldListener = info -> {
+        String v = "null";
+        try {
+            float d = getResources().getDisplayMetrics().density;
+            for (DisplayFeature f : info.getDisplayFeatures()) {
+                if (!(f instanceof FoldingFeature)) continue;
+                FoldingFeature ff = (FoldingFeature) f;
+                if (ff.getState() == FoldingFeature.State.HALF_OPENED && ff.getOrientation() == FoldingFeature.Orientation.HORIZONTAL) {
+                    android.graphics.Rect b = ff.getBounds();
+                    v = "{\"top\":" + Math.round(b.top / d) + ",\"bottom\":" + Math.round(b.bottom / d) + "}";
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "hinge: " + t);
+        }
+        if (v.equals(fold)) return;
+        fold = v;
+        try {
+            WebView wv = getBridge().getWebView();
+            if (wv != null) wv.evaluateJavascript("window.cyFold&&window.cyFold(" + fold + ")", null);
+        } catch (Throwable t) {
+            // the page asks for it when it starts (launchCmd)
+        }
+    };
 
     private void readShare(Intent i, boolean running) {
         if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
@@ -151,12 +185,23 @@ public class MainActivity extends BridgeActivity {
     public void onStart() {
         super.onStart();
         tellAway(false);
+        try {
+            if (foldTracker == null) foldTracker = new WindowInfoTrackerCallbackAdapter(WindowInfoTracker.getOrCreate(this));
+            foldTracker.addWindowLayoutInfoListener(this, ContextCompat.getMainExecutor(this), foldListener);
+        } catch (Throwable t) {
+            Log.w(TAG, "no hinge reports: " + t);
+        }
     }
 
     @Override
     public void onStop() {
         super.onStop();
         tellAway(true);
+        try {
+            if (foldTracker != null) foldTracker.removeWindowLayoutInfoListener(foldListener);
+        } catch (Throwable t) {
+            // nothing to remove
+        }
         // shown over the lock screen only for the alarm itself
         if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(false);
     }

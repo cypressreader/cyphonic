@@ -291,6 +291,7 @@ public class CyPhonicPlugin extends Plugin {
         r.put("cmd", c == null ? "" : c);
         String sh = MainActivity.takeShared();
         r.put("share", sh == null ? "" : sh);
+        r.put("fold", MainActivity.fold);
         call.resolve(r);
     }
 

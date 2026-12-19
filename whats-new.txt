@@ -1,3 +1,12 @@
+9.0
+- A new look. Cyren is now a dark forest green with a bright green accent (a warm paper color in the light look), and song titles, headings and station names are set in a new serif font.
+- The player glows in the colors of the song's cover, and the glow breathes slowly in time with the song.
+- The play bar keeps its waves; the glow around the dot is gone, so it no longer gets cut off at the edges.
+- The buttons under the player now say what they do: Lyrics, Station, Tune and Up next. On the phone, a card under them shows the next song; tap it to see the whole list.
+- Home greets you by the time of day and asks "What should we play?". Your recent plays are now "Your Rotation", your mixes are "New Frequencies", and a new "Unexpected Finds" row suggests a rabbit hole or a style next door to what you play most.
+- On the open Fold, the tabs move to a bar down the left side and the small player sits along the bottom. Songs in the Up next list stay on one line.
+- On the Fold standing half-open like a laptop, the cover and song sit on the top half and the buttons on the bottom half.
+
 8.0.2
 - The play bar is back to the waves it had before 8.0: three soft hills in the cover's colors, on the player and the small player. The thin lines from 8.0 are gone.
 

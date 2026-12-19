@@ -128,6 +128,11 @@ g2, n1 = re.subn(r'versionCode\s*=?\s*\d+', 'versionCode %s' % BUILD, g, count=1
 g2, n2 = re.subn(r'versionName\s*=?\s*"[^"]*"', 'versionName "%s"' % LABEL, g2, count=1)
 if n1 != 1 or n2 != 1:
     die('Could not set the version number in build.gradle (versionCode found: %d, versionName found: %d).' % (n1, n2))
+# 9.0: the Fold's hinge position (for the half-open layout) comes from androidx.window
+if 'androidx.window:window-java' not in g2:
+    g2, n3 = re.subn(r'(dependencies\s*\{)', r'\1\n    implementation "androidx.window:window-java:1.3.0"', g2, count=1)
+    if n3 != 1:
+        die('Could not add the hinge library to build.gradle.')
 open(GRADLE, 'w', encoding='utf-8').write(g2)
 say('version %s (build %s)' % (LABEL, BUILD))
 
