@@ -2627,7 +2627,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq((await look(page))[0], 'dark', 'the choice is remembered after the app restarts');
     /* shapes */
     eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip')).borderRadius), '8px', 'mood buttons have the small corners of the covers, not a pill');
-    eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip.on')).backgroundColor), (process.env.LOOK === 'light' ? 'rgb(31, 107, 55)' : 'rgb(133, 243, 107)'), 'the picked mood is filled green');
+    eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip.on')).backgroundColor), 'rgb(133, 243, 107)', 'the picked mood is filled green');
     await page.goto(page.url().split('#')[0] + '#playing'); await page.click('#stBtn'); await page.waitForSelector('#swModes button');
     ok(await S(page, () => { const m = document.getElementById('swModes'), b = [...m.children].map(x => x.getBoundingClientRect()); return getComputedStyle(m).gap.startsWith('0') && b.every((r, i) => !i || Math.abs(r.left - b[i - 1].right) < 1) && b.every(r => r.height >= 44); }), 'the four modes are one joined bar, each part still big enough to tap');
     eq(await S(page, () => getComputedStyle(document.querySelector('#swModes [aria-pressed=true]')).backgroundColor), 'rgb(238, 243, 238)', 'the picked mode is the filled part');
