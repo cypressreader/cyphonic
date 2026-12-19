@@ -435,7 +435,7 @@ const ua=navigator.userAgent,dn=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad
 const post=b=>fetch('api/acct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>({s:r.status,d:await r.json().catch(()=>({}))}),()=>({s:0,d:{}}));
 let mode='login';post({op:'status'}).then(r=>{if(r.s===200&&r.d.owner===false){mode='setup';h.textContent='Set up Cyren';s.textContent='Choose your own username and password. You’ll be the owner.';b.textContent='Create my account';p.autocomplete='new-password'}});
 if(/iPhone|iPad/.test(ua)&&!navigator.standalone)i.hidden=false;
-setTimeout(()=>u.focus(),50);
+setTimeout(()=>{if(!document.activeElement||document.activeElement===document.body)u.focus()},50);
 f.onsubmit=async ev=>{ev.preventDefault();if(!u.value.trim()||!p.value){e.textContent='Type your username and password.';return}
  b.disabled=true;e.textContent='';const r=await post({op:mode,u:u.value.trim(),p:p.value,dev,dn});b.disabled=false;
  if(r.s===200&&r.d.t){let cur={};try{cur=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(x){}
