@@ -135,6 +135,7 @@ img{display:block}
 .nowb i{width:3px;background:var(--mint);border-radius:1px;animation:nowb 1s ease-in-out infinite alternate}
 .nowb i:nth-child(1){height:40%}.nowb i:nth-child(2){height:100%;animation-delay:-.4s}.nowb i:nth-child(3){height:65%;animation-delay:-.7s}
 @keyframes nowb{to{transform:scaleY(.35)}}.aupaused .nowb i{animation-play-state:paused}.nowb.inl{position:static;flex:none;height:16px;padding:0 4px;background:none}.nowb i{transform-origin:bottom}
+#artist{position:relative}#artist::after{content:'';position:absolute;inset:-8px 0}
 .ghead{display:flex;align-items:center;justify-content:space-between;margin:24px 0 8px}.ghead h2{margin:0}
 .ghead button{position:relative;background:var(--panel);border:0;border-radius:8px;color:var(--ink);font-size:15px;font-weight:600;min-height:36px;padding:0 12px}.ghead button::after{content:'';position:absolute;inset:-4px 0}
 .grow{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
@@ -293,7 +294,7 @@ html{overflow-x:clip}
  #moods .shelf{grid-template-columns:repeat(4,minmax(0,1fr))}
  .hero h1{font-size:28px}
  .startgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:36px;align-items:start}
- .sheet{bottom:auto;top:50%;border-radius:16px;transform:translateY(-40%);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+ .sheet{bottom:auto;top:calc(50% - 60px);max-height:max(260px,calc(100dvh - 190px));border-radius:16px;transform:translateY(-40%);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
  .sheet.show{transform:translateY(-50%);opacity:1;pointer-events:auto}
  .sheet .grab{display:none}
 }
@@ -349,7 +350,7 @@ html{overflow-x:clip}
 .mgo b{display:block;font-size:15px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.mgo small{display:block;font-size:13px;color:var(--soft);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mb{width:46px;height:48px;flex:none;border:0;background:none;color:var(--ink);display:grid;place-items:center;border-radius:50%}
 .mb[aria-pressed=true]{color:var(--acc)}.mb.busy svg{animation:spin 1s linear infinite}
-.app.hasmini{padding-bottom:calc(164px + var(--sb))}.app.hasmini~.toast{bottom:calc(156px + var(--sb))}.app.playing~.toast{top:calc(var(--st) + 64px);bottom:auto}
+.app.hasmini{padding-bottom:calc(164px + var(--sb))}.app.hasmini~.toast{bottom:calc(156px + var(--sb))}.app.playing~.toast{top:calc(var(--st) + 6px);bottom:auto}
 .car{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;grid-template-rows:auto auto 1.25fr 1fr 1fr;gap:12px;padding:calc(14px + var(--st)) 16px calc(16px + var(--sb))}
 .car[hidden]{display:none}
 .carTop{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
@@ -552,7 +553,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 .lplay{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 10px;margin-right:6px;border:0;border-radius:20px;background:var(--mint);color:var(--on);font:inherit;font-size:15px;font-weight:600}.lplay[hidden],.lib0 .lplay{display:none}@media(max-width:439px){.lpw{display:none}}
 /* 5.8: thumbs on each Up next song */
 .uqt{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--soft);border-radius:8px;padding:0}.uqt[aria-pressed=true]{color:var(--mint)}.uqt[aria-pressed=true] path{fill:currentColor}
-#upnext .grip{display:none}#upnext li{gap:0!important}@media(min-width:680px){#upnext .row{gap:10px}#upnext .thumb{width:40px;height:40px}}
+#upnext .grip{display:none}#upnext li{gap:0!important}#upnext .row{gap:10px}#upnext .thumb{width:40px;height:40px}#upnext .uqt,#upnext .unq{width:40px}
 .cov.sym,.thumb.sym{display:grid;place-items:center;background:linear-gradient(135deg,var(--m1),var(--m2));color:#fff}.cov.sym>svg,.thumb.sym>svg{width:52%;height:52%}
 /* 5.8, the panel: country tiles were tall squares with an empty middle; now a short card, the flag beside the name */
 .stile.world .cov{aspect-ratio:auto;min-height:64px;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;column-gap:10px;row-gap:1px;padding:10px 12px}
@@ -1603,7 +1604,7 @@ const au=(()=>{
   /* blend: seconds the last song keeps playing, fading out, under this one (only when this one was loaded ahead) */
   useYt(ids,fb,k,blend){ap.pause();ap.removeAttribute('src');try{ap.load()}catch(e){}
    const o=other(),old=Y.p,was=me.yt&&Y.s===1&&Y.want,swap=!!(o&&Z.id&&Z.id===ids[0]&&o.playVideo&&!(Z.fade&&Z.fade.p===o));
-   me.yt=true;Y.to=-1;Y.ids=ids.slice();Y.i=0;Y.fb=fb||'';Y.k=k||'';Y.end=false;Y.err=null;Y.s=-1;Y.cued='';Y.gen++;
+   me.yt=true;Y.to=-1;Y.ids=ids.slice();Y.i=0;Y.fb=fb||'';Y.k=k||'';Y.end=false;Y.err=null;Y.s=-1;Y.mid=false;Y.cued='';Y.gen++;
    clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;me.blendIn=0;
    if(!swap){if(Z.id===ids[0]){Z.id='';Z.ready=false}ytCue(false);return}
    Y.p=o;Y.cued=ids[0];Y.s=Z.ready?2:3;Z.id='';Z.ready=false;
@@ -1623,7 +1624,13 @@ const au=(()=>{
  function ytOff(){fadeEnd();if(!me.yt)return;me.yt=false;Y.to=-1;Y.want=false;Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;Y.cued='';if(Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
  /* a video that never starts (it is blocked here, or the network is gone) counts as one that won't play */
  function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen,wait=IYT()&&!me.tapped;
-  Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&Y.s!==1&&Y.s!==2){if(navigator.onLine===false)armStall();else if(wait)toPreview();else nextVideo()}},wait?(TEST.ytTap||20000):TEST.ytStall||25000)}
+  /* 8.0: a video that has not started in 15 s (a weak signal, mostly) gives way to the preview at once, instead of two more videos at 25 s each;
+     the song is marked as having no playable video only when that happens to it twice, or YouTube itself refuses it. A song stuck loading
+     half way through moves on to the next one */
+  Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&Y.s!==1&&Y.s!==2){if(navigator.onLine===false)armStall();else if(wait)toPreview();
+    else if(Y.mid){Y.err={code:2};fire('error')}
+    else if(!Y.fb)nextVideo();
+    else{const k=Y.k,n=me.stalls[k]=(me.stalls[k]||0)+1;if(n>=2&&me.onYtFail)try{me.onYtFail(k)}catch(e){}toPreview()}}},wait?(TEST.ytTap||20000):TEST.ytStall||15000)}
  /* an iPhone: nobody tapped the video in time, or the screen locked. The preview plays; the video was not at fault */
  function toPreview(){const want=Y.want||Y.s===1,fb=Y.fb;ytOff();ytPlace();if(fb){ap.src=fb;if(want)ap.play().catch(()=>{})}}
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&IYT()&&me.yt&&(Y.want||Y.s===1))toPreview()});
@@ -1650,22 +1657,23 @@ const au=(()=>{
   const p=new YT.Player(el,{width:200,height:200,videoId:id,playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,iv_load_policy:3,origin:location.origin},
    events:{onReady:()=>{const f=box.querySelector('iframe');if(f){f.tabIndex=-1;f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}ready(p)},
     onStateChange:e=>{if(p===Y.p)ytState(e.data);else spare(p,e.data)},
-    onError:()=>{if(p===Y.p){if(me.yt)nextVideo()}else if(!(Z.fade&&Z.fade.p===p)){Z.id='';Z.ready=false}}}});
+    onError:()=>{/* 8.0: a video that will not play is remembered, so it is not loaded again twice a second while the song before it plays */
+     if(p===Y.p){if(me.yt){me.dead.add(Y.ids[Y.i]);nextVideo()}}else if(!(Z.fade&&Z.fade.p===p)){if(Z.id)me.dead.add(Z.id);Z.id='';Z.ready=false}}}});
   PL.push(p);return p}
  /* the second player, loading ahead: once it has started (muted) it waits, paused, with the start of the song in hand */
  function spare(p,s){if(Z.fade&&Z.fade.p===p)return;if(s===1&&Z.id&&!Z.ready){Z.ready=true;try{p.pauseVideo()}catch(e){}}}
  /* the last song of a blend fades out on its own player, then that player is free to load the next one */
  function fadeOut(p,secs){const v0=Y.vol,t0=Date.now();Z.fade={p,t:0};
   const tick=()=>{if(!Z.fade||Z.fade.p!==p)return;const f=1-(Date.now()-t0)/(secs*1000);
-   if(f<=0){fadeEnd();return}try{p.setVolume(Math.round(v0*f*100))}catch(e){}Z.fade.t=setTimeout(tick,100)};tick()}
+   if(f<=0){fadeEnd();return}try{p.setVolume(Math.round(v0*Math.sin(f*1.5708)*100))}catch(e){}Z.fade.t=setTimeout(tick,100)};tick()}
  function fadeEnd(){const f=Z.fade;if(!f)return;Z.fade=null;clearTimeout(f.t);try{f.p.stopVideo()}catch(e){}if(Z.want){const w=Z.want;Z.want='';me.prep(w)}}
  function ytState(s){
   if(!me.yt)return;Y.s=s;
-  if(s===1){clearTimeout(Y.stall);Y.end=false;Y.self=false;if(!me.tapped&&IYT()){me.tapped=true;ytPlace()}try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){try{Y.self=true;Y.p.pauseVideo()}catch(e){}return}
+  if(s===1){clearTimeout(Y.stall);Y.mid=true;Y.end=false;Y.self=false;if(!me.tapped&&IYT()){me.tapped=true;ytPlace()}try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){try{Y.self=true;Y.p.pauseVideo()}catch(e){}return}
    if(!Y.tick)Y.tick=setInterval(()=>{if(me.yt&&Y.s===1)fire('timeupdate')},500);fire('playing');fire('timeupdate');return}
   clearInterval(Y.tick);Y.tick=0;
   if(s===0){if(Y.end)return;Y.end=true;Y.want=false;fire('timeupdate');fire('ended');return}
-  if(s===3){fire('waiting');return}
+  if(s===3){fire('waiting');if(Y.want)armStall();return}
   /* paused by something other than Cyren (Android, a phone call): show it as paused. A pause Cyren asked for can arrive late, after the next song has started: that one is ignored */
   if(s===2&&Y.self){Y.self=false;return}
   if(s===2&&Y.want){Y.want=false;clearTimeout(Y.stall);fire('pause')}
@@ -1675,8 +1683,11 @@ const au=(()=>{
  function giveUp(){const want=Y.want,fb=Y.fb,k=Y.k;ytOff();if(me.onYtFail&&navigator.onLine!==false)try{me.onYtFail(k)}catch(e){}
   if(!fb){Y.err={code:4};fire('error');return}
   ap.src=fb;if(want)ap.play().catch(()=>{})}
+ me.dead=new Set();me.stalls={};
  return me;
 })();
+/* 8.0: a song's videos without the ones that refused to play; the saved list forgets them too */
+function ytLive(k,ids){if(!ids||!ids.length||!ids.some(x=>au.dead.has(x)))return ids;const L=ids.filter(x=>!au.dead.has(x));CACHE.set('yt',k,L);return L}
 let ytLooking='',wantPlay=false,tok=0,fails=0,loadingNow=false,startedAt=0,misfit=0;
 function fmt(x){x=Math.max(0,Math.floor(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
 let verT=0;
@@ -1709,7 +1720,7 @@ async function playTrack(st,tr,o){
   return advance(st,{quiet:true})}
  misfit=0;
  /* the full song from YouTube, when it can be found */
- let yv=[];if(ytWanted()){ytLooking=tr.k;try{yv=await ytFind(tr,it)}catch(e){}if(ytLooking===tr.k)ytLooking='';if(my!==tok)return}
+ let yv=[];if(ytWanted()){ytLooking=tr.k;try{yv=ytLive(tr.k,await ytFind(tr,it))||[]}catch(e){}if(ytLooking===tr.k)ytLooking='';if(my!==tok)return}
  loadingNow=false;fails=0;
  if(DB.liked[tr.k])DB.liked[tr.k].lp=nowMs();
  {const ar=touchArtist(tr.a,it);if(!ar.p&&!(ar.w>0))tr.nu=1;ar.p++}
@@ -1732,11 +1743,13 @@ async function playTrack(st,tr,o){
 }
 /* Finds the song on YouTube: the same title and artist, about as long as Apple says the song is, and not a cover, a live take or a remix
    (unless that is what the song itself is). The artist's own upload or the official audio comes first: music videos often open with a scene before the song. */
-const YT_BAD=/\b(cover|covers|karaoke|instrumental|live|remix|reaction|slowed|sped|nightcore|8d|extended|hour|hours|loop|tutorial|lesson|piano|acoustic|reverb|boosted|mashup|parody|teaser|trailer|snippet|preview|shorts|chords|guitar|drum|drums|bass)\b/;
+const YT_BAD=/\b(cover|covers|karaoke|instrumental|live|remix|reaction|slowed|sped|nightcore|8d|extended|hour|hours|loop|tutorial|lesson|piano|acoustic|reverb|boosted|mashup|parody|teaser|trailer|snippet|preview|shorts|chords|guitar|drum|drums|bass|demo|vivo|unplugged|session|sessions|concert|tour)\b/;
 const ytSecs=t=>{const p=String(t||'').split(':').map(Number);if(!p.length||p.some(isNaN))return 0;return p.reduce((a,b)=>a*60+b,0)};
 function ytPick(j,tr,it){
  const want=norm(tr.t),ak=artistKey(tr.a),own=norm(tr.t+' '+tr.a+' '+(it&&it.alb||'')),len=it&&it.ms?it.ms/1000:0,out=[];
  if(!want||!ak)return [];
+ /* 8.0: a song credited to two artists ("Calvin Harris & Dua Lipa") is filed on YouTube under the first one, the other named with a comma: the first name alone is enough */
+ const a1=ak.split(/ and | x | feat | featuring | with |, /)[0],aks=a1!==ak&&a1.length>=4?[ak,a1]:[ak],bare=x=>x.replace(/ ?(official|vevo|music)$/,'');
  (function walk(o,d){if(!o||typeof o!=='object'||d>40||out.length>40)return;
   if(o.videoRenderer){const v=o.videoRenderer;out.push(v);return}
   for(const k in o)walk(o[k],d+1)})(j,0);
@@ -1746,17 +1759,19 @@ function ytPick(j,tr,it){
   const title=((v.title&&(v.title.runs||[]).map(r=>r.text).join(''))||(v.title&&v.title.simpleText)||''),nt=' '+norm(title)+' ';
   const ch=norm(((v.ownerText||v.longBylineText||{}).runs||[{}])[0].text||''),secs=ytSecs(v.lengthText&&v.lengthText.simpleText);
   if(!secs||!nt.includes(' '+want+' '))continue;
-  const chArt=ch===ak||ch===ak+' topic'||ch.replace(/ ?(official|vevo|music)$/,'')===ak.replace(/ /g,'')||ch.replace(/ ?(official|vevo|music)$/,'')===ak;
-  if(!chArt&&!nt.includes(' '+ak+' '))continue;
+  const chArt=aks.some(a=>ch===a||ch===a+' topic'||bare(ch)===a.replace(/ /g,'')||bare(ch)===a);
+  if(!chArt&&!aks.some(a=>nt.includes(' '+a+' ')))continue;
   const bad=YT_BAD.exec(nt);if(bad&&!(' '+own+' ').includes(' '+bad[1]+' '))continue;
   const off=len?Math.abs(secs-len):0;
-  if(len?off>(chArt?40:15):(secs<60||secs>900))continue;
+  if(len?off>(chArt?25:15):(secs<60||secs>600))continue;
   const badges=JSON.stringify(v.ownerBadges||[]);
   let sc=-off/8;
   if(chArt)sc+=3;if(/VERIFIED_ARTIST/.test(badges))sc+=2;
   if(/ (official )?audio /.test(nt)||ch.endsWith(' topic'))sc+=2;
   if(/ (official )?(music )?video /.test(nt))sc-=1;
   if(/ lyrics? /.test(nt))sc-=.5;
+  /* 8.0: "Stay" is not "Stay With Me Tonight": an ordinary word right after the title, in a video that does not also name it cleanly, counts against it */
+  {const m=nt.split(' '+want+' ').slice(1).map(x=>x.split(' ')[0]);if(m.length&&m.every(x=>x&&!/^(official|audio|video|lyrics?|lyric|hd|hq|4k|remaster(ed)?|visuali[sz]er|music|feat|ft|featuring|by|from|\d{4}|mv|explicit|clean|version|single|album|original|stereo|mono)$/.test(x)&&!aks.some(a=>a.split(' ')[0]===x)))sc-=3}
   if(ch.endsWith(' topic')||/ (official )?audio /.test(nt))CACHE.set('yta',v.videoId,1);
   ok.push({id:v.videoId,sc})}
  return ok.sort((a,b)=>b.sc-a.sc).slice(0,3).map(x=>x.id);
@@ -1823,12 +1838,12 @@ function songEnd(tr,d){if(!au.yt||!tr||!tr.it||!tr.it.ms||!(d>0))return d;const 
 function blendTick(){
  const st=curSt();if(!st||!st.now||!au.yt||!wantPlay||au.paused||loadingNow||leftTok===tok)return;
  const t=au.currentTime||0,d=au.duration;if(!(d>0)||!isFinite(d))return;
- const end=songEnd(st.now,d),nx=st.queue[0],ids=nx&&nx.it&&!IOS&&CACHE.get('yt',nx.k,30*DAY);
+ const end=songEnd(st.now,d),nx=st.queue[0],ids=nx&&nx.it&&!IOS&&ytLive(nx.k,CACHE.get('yt',nx.k,30*DAY));
  /* Up next can change after a song starts: the song now first in line is looked up once */
  if(nx&&!IOS&&!ids&&!nxAsked.has(nx.k)&&ytWanted()){nxAsked.add(nx.k);(nx.it?Promise.resolve(nx.it):ensureIT(nx,false)).then(x=>x&&ytFind(nx,x)).catch(()=>{})}
  if(ids&&ids.length&&(t>15||end-t<35))au.prep(ids[0]);
  const xf=albumNext(st.now,nx)?0:blendLen(),ready=!!(ids&&ids.length&&au.prepped===ids[0]);
- if(xf&&ready&&end-t<=xf){leftTok=tok;songDone(st,xf);return}
+ if(xf&&ready&&end-t<=xf&&!SLEEP.end){leftTok=tok;songDone(st,xf);return}/* 8.0: the last song before the sleep timer plays to its end and fades */
  if(end<d-.5&&t>=end){leftTok=tok;songDone(st,0)}
 }
 au.addEventListener('timeupdate',blendTick);
@@ -1993,7 +2008,7 @@ function togglePlay(){
 let kaLast='',kaOn='';/* kaOn: the song whose notification is showing, so a pause at 0:00 keeps it */
 /* what Android shows on the notification and the lock screen. The position goes only with a change (play, pause, a jump,
    a new song): Android moves the bar along by itself from there. force: send the position even if nothing else changed */
-function keepAlive(force){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{const du=au.duration,m={dur:du>0&&isFinite(du)?Math.round(du*10)/10:0,on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:!au.paused,title:tr?shown(tr).t:'',artist:tr?(tr.song?shown(tr).a+' · '+tr.t:tr.a):'',album:tr&&tr.it&&tr.it.alb||'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[shown(tr).k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast&&force!==true)return;kaLast=key;n.playing(Object.assign({pos:Math.round((au.currentTime||0)*10)/10},m)).catch(()=>{})}catch(e){}}
+function keepAlive(force){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{const du=au.duration,m={dur:du>0&&isFinite(du)?Math.round(du*10)/10:0,on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:!au.paused||(wantPlay&&loadingNow),title:tr?shown(tr).t:'',artist:tr?(tr.song?shown(tr).a+' · '+tr.t:tr.a):'',album:tr&&tr.it&&tr.it.alb||'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[shown(tr).k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast&&force!==true)return;kaLast=key;n.playing(Object.assign({pos:Math.round((au.currentTime||0)*10)/10},m)).catch(()=>{})}catch(e){}}
 /* buttons on the lock screen, the notification, headphones and the car arrive here */
 window.cyMedia=(cmd,v)=>{const st=curSt();if(!st||!st.now)return;
  if(cmd==='seek'){const d=au.duration;if(d>0&&isFinite(d)&&v>=0){au.currentTime=clamp(+v,0,d-.5);renderPreview();setTimeout(()=>keepAlive(true),300)}return}
@@ -2284,7 +2299,13 @@ function basics(st){
    which version chose it, so a change to the picking can be judged by what happened next (scripts/scorecard.js) */
 function histEnd(st,e){const h=DB.hist[0],tr=st&&st.now;if(!h||!tr||h.k!==tr.k||h.sid!==st.id||h.e)return;h.e=e;h.p=Math.round(au.currentTime||0);h.d=Math.round(au.duration>0&&isFinite(au.duration)?au.duration:0)}
 function skipWeight(pos,d){if(pos<=0)return 1;/* skipped before it began: a plain no */if(pos<5)return 1.5;if(pos<20)return 1;if(d&&d<=31)return 0;/* a 30-second preview, heard past 20 s */const f=d?pos/d:.5;if(f>=.8)return 0;if(pos<60)return .5;return f<.5?.25:.1}
+/* 8.0: a skip fades the song out over a moment, as pause does, instead of cutting it */
+let skipT=0;
 $('next').onclick=()=>{
+ if(skipT)return;
+ if(!TEST.fast&&!IOS&&DB.smooth!==false&&!au.paused&&!au.ended&&!loadingNow&&curSt()&&curSt().now){SOFT.out=nowMs();SOFT.in=0;volTick();skipT=setTimeout(()=>{skipT=0;SOFT.out=0;skipNow()},170);return}
+ skipNow()};
+function skipNow(){
  const st=curSt();if(!st||!st.now)return;const tr=st.now;wantPlay=true;
  const pos=au.currentTime||0,d=au.duration>0&&isFinite(au.duration)?au.duration:0,ended=au.ended,k=ended?0:skipWeight(pos,d);
  histEnd(st,ended?'f':'s');
@@ -2760,17 +2781,21 @@ function levelOf(){
  if(rg===null)return .63;
  return clamp(Math.pow(10,Math.min(0,au.yt?Math.max(rg,-4):rg)/20),.3,1);
 }
-let volT=0;
+let volT=0,LV={k:'',v:1};
 function volTick(){
  const t=au.currentTime||0,d=au.duration,now=nowMs();let f=1;
  if(DB.smooth!==false){const st=curSt(),tr=st&&st.now,pv=st&&st.past&&st.past[st.past.length-1];
-  if(au.blendIn)f=Math.min(1,t/au.blendIn);else if(!albumNext(pv,tr))f=Math.min(1,t/1.5);
-  if(d>0&&isFinite(d)&&!albumNext(tr,st&&st.queue[0])&&!(blendLen()&&au.prepped))f=Math.min(f,Math.max(0,(songEnd(tr,d)-t)/2.5))}
+  /* 8.0: a blend keeps its loudness through the middle (a sine curve in, a cosine out; a straight line dipped by 3 dB), and a full song starts
+     almost at once so its first hit is heard; a preview, which begins part way into a song, still eases in */
+  if(au.blendIn)f=Math.sin(Math.min(1,t/au.blendIn)*1.5708);else if(!albumNext(pv,tr))f=Math.min(1,t/(au.yt?.25:1.5));
+  if(d>0&&isFinite(d)&&!albumNext(tr,st&&st.queue[0])&&!(blendLen()&&au.prepped&&!SLEEP.end))f=Math.min(f,Math.max(0,(songEnd(tr,d)-t)/2.5))}
  if(SOFT.out)f*=Math.max(0,1-(now-SOFT.out)/250);else if(SOFT.in){const r=(now-SOFT.in)/250;if(r>=1)SOFT.in=0;else f*=Math.max(0,r)}
  if(SLEEP.at){if(now>=SLEEP.at){sleepStop();return}f*=Math.min(1,(SLEEP.at-now)/12000)}
  /* the wake-up alarm starts quietly and reaches full volume over a minute */
  if(WAKE.at){const r=(now-WAKE.at)/60000;if(r>=1)WAKE.at=0;else f*=.15+.85*Math.max(0,r)}
- const v=Math.round(levelOf()*f*100)/100;if(Math.abs((au.volume??1)-v)>=.01)au.volume=v;
+ /* 8.0: a loudness measurement that arrives after a song has started moves the volume there over a few seconds, not in one step */
+ {const k=((curSt()||{}).now||{}).k||'',L=levelOf();if(LV.k!==k||LV.on!==DB.level||(au.currentTime||0)<1)LV={k,v:L,on:DB.level};else LV.v+=clamp(L-LV.v,-.015,.015)}
+ const v=Math.round(LV.v*f*100)/100;if(Math.abs((au.volume??1)-v)>=.01)au.volume=v;
 }
 function volSync(){clearInterval(volT);volT=0;if(!au.paused){volTick();volT=setInterval(volTick,120)}}
 for(const e of ['play','playing','pause','ended'])au.addEventListener(e,volSync);
@@ -3523,7 +3548,7 @@ const amLink=t=>t.url||'https://music.apple.com/search?term='+encodeURIComponent
 /* every thumbs-up song, from every station, newest first */
 function likedAll(){return Object.keys(DB.liked).map(k=>Object.assign({k},DB.liked[k])).sort((a,b)=>b.ts-a.ts)}
 const likeUrl=l=>l.url||(l.it&&l.it.url)||'',likeAlb=l=>l.alb||(l.it&&l.it.alb)||'';
-const likedRow=l=>{const body=`<span><b>${esc(l.t)}</b><small>${esc(l.a)}${l.src==='pandora'?' · added by you':''}</small></span>`;
+const likedRow=l=>{const body=`<span class="thumb" style="flex:none;width:40px;height:40px;align-self:center">${thumbOf(l)}</span><span><b>${esc(l.t)}</b><small>${esc(l.a)}${l.src==='pandora'?' · added by you':''}</small></span>`;
  return tEdit?`<li><label class="tck"><input type="checkbox" data-tk="${esc(l.k)}" ${tSel[l.k]?'checked':''}>${body}</label></li>`:`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(l.t)}" data-pa="${esc(l.a)}">${body}</button>${openB(songLink({t:l.t,a:l.a,url:likeUrl(l)}),l.t)}</li>`};
 function likedSheet(){
  const L=likedAll();tPg='liked';

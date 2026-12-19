@@ -3374,6 +3374,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(JSON.stringify(pick.a), JSON.stringify([A[3], A[1], A[5]]), 'the artist’s official audio comes first, then their video, then a lyric video; the cover, the hour-long loop and the other song are left out');
     eq(pick.none.length, 0, 'a video much longer than the song Apple knows is not used');
     eq(pick.live.length, 1, 'a live video is used when the song itself is the live one');
+    /* 8.0: a song by two artists is found on the first one's channel, and "Stay" is not answered with "Stay With Me Tonight" */
+    const p8 = await S(page, ([duo, stay]) => ({ duo: window.__cy.ytPick(duo, { t: 'Happier', a: 'Marshmello & Bastille' }, { ms: 214000 }), stay: window.__cy.ytPick(stay, { t: 'Stay', a: 'Rihanna' }, { ms: 240000 }) }),
+      [{ x: [ytVid('duoduoduo01', 'Marshmello ft. Bastille - Happier (Official Audio)', '3:34', 'Marshmello')] }, { x: [ytVid('staywith001', 'Rihanna - Stay With Me Tonight (Official Audio)', '4:00', 'Rihanna'), ytVid('staystay001', 'Rihanna - Stay (Official Audio)', '4:00', 'Rihanna')] }]);
+    eq(p8.duo.length, 1, 'a song credited to two artists is found on the first artist’s channel');
+    eq(p8.stay[0], 'staystay001', 'the song itself comes before a longer-named other song: ' + p8.stay.join(','));
     /* a real YouTube answer, recorded once (tests/fixtures/yt-dreams.json) */
     const real = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'yt-dreams.json'), 'utf8'));
     const rp = await S(page, j => window.__cy.ytPick(j, { t: 'Dreams', a: 'Fleetwood Mac' }, { ms: 257800, alb: 'Rumours' }), real);

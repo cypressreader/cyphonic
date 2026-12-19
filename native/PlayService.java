@@ -5,12 +5,15 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.Icon;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -49,6 +52,15 @@ public class PlayService extends Service {
     private long posMs = 0, posAt = 0, durMs = 0;
     private Bitmap art;
     private final Handler main = new Handler(Looper.getMainLooper());
+    /* headphones pulled out or a Bluetooth speaker gone: the music pauses, so it never carries on out of the phone's own speaker */
+    private boolean unplugOn = false;
+    private final BroadcastReceiver unplug = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (!playing || !AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(i.getAction())) return;
+            CyPhonicPlugin.media("pause");
+        }
+    };
     /** True while the service runs, so the Home Screen widget knows its buttons can reach the music. */
     static volatile boolean alive = false;
 
@@ -159,6 +171,14 @@ public class PlayService extends Service {
     }
 
     private void ensureSession() {
+        if (!unplugOn) {
+            try {
+                registerReceiver(unplug, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+                unplugOn = true;
+            } catch (Throwable t) {
+                // ignore
+            }
+        }
         if (session != null) return;
         session = new MediaSession(this, "CyPhonic");
         session.setCallback(new MediaSession.Callback() {
@@ -333,6 +353,12 @@ public class PlayService extends Service {
 
     @Override
     public void onDestroy() {
+        try {
+            if (unplugOn) unregisterReceiver(unplug);
+        } catch (Throwable t) {
+            // ignore
+        }
+        unplugOn = false;
         try {
             if (wake != null && wake.isHeld()) wake.release();
         } catch (Throwable t) {
