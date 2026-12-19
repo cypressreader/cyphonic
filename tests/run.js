@@ -881,7 +881,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(up > 40, 'while a song plays, the lines rise over the played part of the bar: ' + up); await shot(page, 'wave');
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mini:not([hidden])'); await sleep(500);
     const mb = await S(page, () => { const cv = document.getElementById('miniBar'), m = document.getElementById('mini').getBoundingClientRect(), b = cv.getBoundingClientRect(), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; const t = document.getElementById('miniT').getBoundingClientRect(); return { n, inside: b.left >= m.left - 1 && b.right <= m.right + 1 && b.top <= m.top && b.bottom >= m.top, clear: t.top > m.top }; });
-    ok(mb.n > 200 && mb.inside && mb.clear, '5.6: the small player is one full-width strip with the wave along its top edge, above the song name: ' + JSON.stringify(mb)); await shot(page, 'wave-mini');
+    ok(mb.n > 200 && mb.inside && mb.clear, '5.6: the small player is one full-width strip with the progress line along its top edge, above the song name: ' + JSON.stringify(mb)); await shot(page, 'wave-mini');
+    /* 8.0.2 (David: the moving lines don't work on the small player): only a plain line there */
+    eq(await S(page, () => { const cv = document.getElementById('miniBar'), k = cv.width / cv.clientWidth, a = window.__cy.au, px = cv.clientWidth * a.currentTime / a.duration, d = cv.getContext('2d').getImageData(0, 0, Math.max(1, Math.floor((px - 20) * k)), Math.floor(6 * k)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; }), 0, 'the small player has a plain progress line, no moving lines above it');
     await page.goto(page.url().split('#')[0] + '#playing'); await sleep(300);
     await S(page, () => window.__cy.au.pause());
     await page.waitForFunction(() => !window.__cy.BEAT.raf, null, { timeout: 4000 }).catch(() => {});
