@@ -1,3 +1,6 @@
+8.0.1
+- The play bar's lines rise higher and wave more, the way they did in the preview. In 8.0 they came out flatter than intended.
+
 8.0
 - Sounds-like matching: the nightly listen now notes what each song sounds like (shoegaze, soft rock, house and about 400 other styles). A station leans toward songs that sound like its own and like the ones you liked there, and away from ones that sound nothing like them. It grows over the next nights as more songs are heard.
 - Stations learn their own feel: when the songs you like on a station share a feel (dreamy, late-night, upbeat) that the ones you skip don't, the station favors it by itself. No need to describe it.
