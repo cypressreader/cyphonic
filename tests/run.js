@@ -429,7 +429,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const res = await W.fetch(new Request('https://cypressreader.com/Cyren/api/' + p, { method: q.method(), headers: q.headers(), body: q.method() === 'POST' ? q.postData() : undefined }), { CY });
       r.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() }); });
     const dev = async () => { const o = await open({ test: { fast: true, api: '/apitest/', acct: true } }); await relay(o.ctx); await o.page.reload(); return o; };
-    const signIn = async (page, u, p) => { await page.waitForSelector('#gate:not([hidden])'); await page.fill('#gateU', u); await page.fill('#gateP', p); await page.click('#gateGo'); await page.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 }); };
+    const signIn = async (page, u, p) => { await page.waitForSelector('#gate:not([hidden])'); await sleep(150); for (;;) { await page.fill('#gateU', u); await page.fill('#gateP', p); if (await page.inputValue('#gateU') === u && await page.inputValue('#gateP') === p) break; } await page.click('#gateGo'); await page.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 }); };
     const sync = page => S(page, () => syncNow());
     const names = page => S(page, () => window.__cy.DB.stations.map(s => s.name).sort().join(', '));
     const A = await dev(); let B, C;
@@ -487,7 +487,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const res = await W.fetch(new Request('https://cypressreader.com/Cyren/api/acct', { method: 'POST', headers: q.headers(), body: q.postData() }), { CY });
       r.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() }); });
     const dev = async () => { const o = await open({ test: { fast: true, api: '/apitest/', acct: true } }); await relay(o.ctx); await o.page.reload(); return o; };
-    const signIn = async (page, u, p) => { await page.waitForSelector('#gate:not([hidden])'); await page.fill('#gateU', u); await page.fill('#gateP', p); await page.click('#gateGo'); };
+    /* the screen puts the cursor in the username box 60 ms after it appears; typing that started before then can land in the wrong box (it stopped a build), so wait for it */
+    const signIn = async (page, u, p) => { await page.waitForSelector('#gate:not([hidden])'); await sleep(150); for (;;) { await page.fill('#gateU', u); await page.fill('#gateP', p); if (await page.inputValue('#gateU') === u && await page.inputValue('#gateP') === p) break; } await page.click('#gateGo'); };
     const own = await dev(), P = own.page;
     await P.waitForFunction(() => document.getElementById('gateH').textContent === 'Set up Cyren', null, { timeout: 8000 });
     ok(await S(P, () => !!document.querySelector('main, #app') ? [...document.body.children].filter(e => e.id !== 'gate' && e.tagName !== 'SCRIPT').every(e => e.inert) : true), 'before anyone signs in, Cyren asks for an owner and the rest of the app is out of reach');
@@ -505,7 +506,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const sams = [];
     for (let i = 0; i < 4; i++) { const d = await dev(); await d.page.waitForFunction(() => document.getElementById('gateH').textContent === 'Sign in to Cyren', null, { timeout: 8000 }); sams.push(d);
       if (!i) { await signIn(d.page, 'sam', 'wrong'); await d.page.waitForFunction(() => /isn’t right/.test(document.getElementById('gateErr').textContent), null, { timeout: 8000 }); ok(true, 'a wrong password says so');
-        await d.page.fill('#gateP', 'half-typed'); await S(d.page, () => acctLock('Please sign in again.')); eq(await d.page.inputValue('#gateP'), 'half-typed', 'a background sign-out while the sign-in screen is up keeps what was typed (it stopped a build)'); }
+        await d.page.fill('#gateP', 'half-typed'); await S(d.page, () => acctLock('Please sign in again.')); eq(await d.page.inputValue('#gateP'), 'half-typed', 'a background sign-out while the sign-in screen is up keeps what was typed (it stopped a build)');
+        await sleep(200); eq(await S(d.page, () => document.activeElement.id), 'gateP', 'and leaves the cursor in the password box'); }
       await signIn(d.page, 'sam', 'sam-pw');
       /* a CI run once stuck here (18 Dec, not reproduced in 9 local runs): if it happens again, say what the screen said */
       if (i < 3) await d.page.waitForSelector('#gate[hidden]', { state: 'attached', timeout: 8000 }).catch(async e => { throw new Error('Sam’s sign-in ' + i + ' stuck: "' + await text(d.page, '#gateErr').catch(() => '?') + '" button ' + (await d.page.locator('#gateGo').isDisabled().catch(() => '?') ? 'busy' : 'ready') + ' fields ' + JSON.stringify(await S(d.page, () => [document.getElementById('gateU').value, document.getElementById('gateP').value.length, document.getElementById('gate').hidden, document.activeElement && document.activeElement.id]).catch(() => '?')) + ' :: ' + e.message.split('\n')[0]); }); }

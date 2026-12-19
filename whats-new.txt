@@ -1,3 +1,6 @@
+7.9.1
+- Sign-in screen: if Cyren signs you out in the background while you are typing your password, the cursor now stays in the password box. Before, it jumped to the username box and the rest of the password was typed there, in plain sight.
+
 7.9
 - Send a playlist: in a playlist, "Send this playlist" makes a link. Whoever opens it sees the playlist and can add it to their library with one tap, songs and order and all.
 - Move a playlist to your music app: "Move it to Spotify" (or Apple Music, or YouTube Music, whichever you use) copies the songs and opens TuneMyMusic, a free site that builds the whole playlist there. Paste, sign in, done.
