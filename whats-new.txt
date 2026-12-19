@@ -1,3 +1,16 @@
+9.3
+- The player comes alive: the cover's colors drift slowly across the whole screen, and every so often a soft light swells and fades, in time with the music when Cyren knows the tempo. A new song fades in its colors. In the light look the cover's color now fills the screen instead of a white wash. Phones set to reduce motion keep it still.
+- The Up next card under the phone player is gone; the Up next button opens the list, and the cover has the room.
+- A new light look, Mist: cool and clean, with white cards and thin lines instead of shadows. The album art brings the color.
+- Every button is now a round-ended pill of the same height, so Send and Forget this match.
+- Tune: how much new music, energy and range are one even track of five steps, with the two ends named and your choice in the middle. Era is one row that scrolls sideways. "Cyren remembers" is now "Your station so far", a picture of what the station has become.
+- Artists in a station are round pictures in a row (See all shows them all), the songs it started from are covers, and ideas to add have a + on them.
+- Library on the phone: Liked songs is a wide banner, the cards sit two by two under it, and Your listening is one line. Every station shows four of its own covers, and the one playing has small moving bars.
+- Library on the open Fold: your stations on the left, the one you pick on the right with its big cover, Play, Tune and its songs.
+- Describe a station is one rounded box with the send arrow inside it, a slowly drifting glow, and three ideas to tap.
+- New Frequencies: the covers fill each card, with the name over a dark fade at the bottom.
+- Explore: moods are colored tiles with a big faint icon, and each country shows its own top covers with a small flag.
+
 9.2
 - On the open Fold the player is two sides, like YouTube Music: the cover fills the left half with the song and buttons under it, and Up next is always open on the right. Lyrics and This song are tabs beside it, and the Lyrics button turns the right side to the words in large type.
 - The player now covers the whole screen on every phone and on the Fold: no tabs or small player under it. The down arrow at the top left closes it.

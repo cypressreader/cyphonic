@@ -131,8 +131,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       for (const [t, a] of [['Let It Happen', 'Tame Impala'], ['Holocene', 'Bon Iver']]) D.liked[c.keyOf(t, a)] = { t, a, r: '', ts: Date.now(), lp: Date.now(), sid: 'x' };
       for (const a of ['Tame Impala', 'Bon Iver', 'Fleetwood Mac', 'Radiohead', 'Portishead', 'Massive Attack']) { const k = c.artistKey(a); D.artists[k] = Object.assign(D.artists[k] || { p: 0 }, { n: a, w: 2 }); await c.itArtistSongs(a); } });
     await S(page, () => window.__cy.loadWeekly()); await page.goto(page.url().split('#')[0] + '#start'); await sleep(600); await S(page, () => window.__cy.renderMfy()); await sleep(300);
-    const g = await S(page, () => [...document.querySelectorAll('#mfyTiles>.stile:not(:first-child)')].map(b => { const c = b.querySelector('.cov,.pa').getBoundingClientRect(), x = b.querySelector('b').getBoundingClientRect(), s = b.querySelector('small').getBoundingClientRect(), r = b.getBoundingClientRect(); return [Math.round(x.top - c.bottom), Math.round(r.bottom - s.bottom)]; }));
-    ok(g.length >= 3 && g.every(([a, b]) => a >= 4 && b >= 4), 'every name starts below its cover and fits inside its tile: ' + JSON.stringify(g));
+    /* 9.3 (David: 'tiny icons'): the covers fill the whole card and the name sits on a dark fade at its foot, so it is always readable */
+    const g = await S(page, () => [...document.querySelectorAll('#mfyTiles>.stile:not(:first-child)')].map(b => { const c = b.querySelector('.cov,.pa').getBoundingClientRect(), x = b.querySelector('b').getBoundingClientRect(), s = b.querySelector('small').getBoundingClientRect(), r = b.getBoundingClientRect(); return [Math.round(c.height - r.height), Math.round(x.top - r.top), Math.round(r.bottom - s.bottom), getComputedStyle(b.querySelector('b')).color]; }));
+    ok(g.length >= 3 && g.every(([f, t, b, col]) => f >= -2 && t >= 40 && b >= 4 && col === 'rgb(255, 255, 255)'), 'every card is filled by its covers, the name in white near its foot, inside the card: ' + JSON.stringify(g));
     const w = await S(page, () => { const t = document.querySelector('#mfyTiles>.stile:first-child'), b = t.querySelector('b').getBoundingClientRect(), r = t.getBoundingClientRect(); return Math.round(r.bottom - b.bottom); });
     ok(w > 0 && w < 60, 'the weekly card keeps its name at the bottom: ' + w);
     await ctx.close();
