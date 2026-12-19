@@ -5000,7 +5000,7 @@ function spreadArt(T,gap){gap=gap||3;const left=T.slice(),out=[];
  while(left.length){const near=out.slice(-gap).map(t=>leadArt(t.a));let i=left.findIndex(t=>!near.includes(leadArt(t.a)));if(i<0)i=0;out.push(left.splice(i,1)[0])}
  return out}
 function worldArt(c){const L=CACHE.get('chart2',c,DAY)||[],a=[...new Set(L.map(x=>x.art).filter(Boolean))].slice(0,4);return a.length>=4?`<span class="g">${a.map(x=>`<img src="${esc(x)}" alt="" loading="lazy">`).join('')}</span>`:''}
-async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;for(const w of WORLD){if(CACHE.get('chart2',w[0],DAY))continue;await sleep(TEST.fast?0:400);try{await chartOf(w[0])}catch(e){}
+async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(1500);for(const w of WORLD){if(CACHE.get('chart2',w[0],DAY))continue;await sleep(400);try{await chartOf(w[0])}catch(e){}
  const b=$('worldTiles').querySelector(`[data-world="${w[0]}"] .cov`);if(b&&!b.querySelector('.g')){const h=worldArt(w[0]);if(h)b.insertAdjacentHTML('afterbegin',h)}}}
 async function playWorld(c){
  const w=WORLD.find(x=>x[0]===c);if(!w)return;let L=[];
