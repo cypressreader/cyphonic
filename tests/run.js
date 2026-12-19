@@ -142,7 +142,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     for (const vp of (process.env.VPS ? JSON.parse(process.env.VPS) : [{ width: 390, height: 844 }, { width: 360, height: 740 }, { width: 412, height: 915 }, { width: 884, height: 904 }, { width: 705, height: 784 }, { width: 1000, height: 700 }, { width: 768, height: 640 }])) {
       const { ctx, page } = await open({ viewport: vp, mock: { audioSeconds: 60 } });
       await startSong(page, 'dreams', 'Dreams'); await sleep(600);
-      const r = await S(page, () => { const e = document.getElementById('stSum'), b = e.getBoundingClientRect(), n = document.querySelector('nav'), nb = n && n.offsetHeight ? n.getBoundingClientRect().top : innerHeight; return { tight: document.getElementById('v-playing').classList.contains('tight'), shown: !e.hidden && b.height > 0, top: Math.round(b.top), bottom: Math.round(b.bottom), limit: Math.round(Math.min(innerHeight, nb)), text: e.textContent }; });
+      const r = await S(page, () => { const e = document.getElementById('stSum'), b = e.getBoundingClientRect(), n = document.querySelector('nav'), nb = n && n.offsetHeight && n.getBoundingClientRect().width > innerWidth / 2 ? n.getBoundingClientRect().top : innerHeight /* 9.0: a rail down the side limits nothing */; return { tight: document.getElementById('v-playing').classList.contains('tight'), shown: !e.hidden && b.height > 0, top: Math.round(b.top), bottom: Math.round(b.bottom), limit: Math.round(Math.min(innerHeight, nb)), text: e.textContent }; });
       /* and the short-screen mode does not stick once there is room again */
       if (vp.width === 884) { await S(page, () => { document.getElementById('v-playing').classList.add('tight'); fitArt(); }); await sleep(200);
         ok(await S(page, () => !document.getElementById('v-playing').classList.contains('tight') && !document.getElementById('stSum').hidden && getComputedStyle(document.getElementById('why')).display !== 'none'), 'with room on the Fold, the why line and the settings line come back'); }
@@ -159,7 +159,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.click('#liveChips [data-n="Live jazz radio"]');
       await page.waitForFunction(() => document.getElementById('title').textContent === 'Station 0', null, { timeout: 8000 }); await sleep(400);
       const m = await S(page, () => { const p = document.getElementById('pUp'), d = document.scrollingElement; return { page: d.scrollHeight - innerHeight, ph: p.clientHeight, ps: p.scrollHeight }; });
-      m.side = await S(page, () => { const r = document.querySelector('#v-playing .side').getBoundingClientRect().bottom, n = document.querySelector('nav'), b = n.offsetHeight ? n.getBoundingClientRect().top : innerHeight; return Math.round(r - b); }); /* 5.6: the player is pinned; the right side ends just above the tabs */
+      m.side = await S(page, () => { const r = document.querySelector('#v-playing .side').getBoundingClientRect().bottom, n = document.querySelector('nav'), b = n.offsetHeight && n.getBoundingClientRect().width > innerWidth / 2 ? n.getBoundingClientRect().top : innerHeight /* 9.0: a rail down the side limits nothing */; return Math.round(r - b); }); /* 5.6: the player is pinned; the right side ends just above the tabs */
       ok(m.side <= 1 && m.page <= 1 && m.ps > m.ph + 200, vp.width + 'x' + vp.height + ': the long list scrolls inside the right side and never makes the page longer than the player: ' + JSON.stringify(m));
       const a0 = await S(page, () => document.getElementById('art').getBoundingClientRect().top);
       const at = async id => { const r = await page.locator('#' + id).boundingBox(); await page.mouse.move(r.x + r.width / 2, r.y + Math.min(r.height, 300) / 2); };
@@ -1551,7 +1551,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on');
     ok(/Cyren/.test(await text(page, '.brand')) && !/DISCOVERY/.test(await text(page, '.brand')), 'brand and tagline show');
-    eq(await S(page, () => getComputedStyle(document.body).backgroundColor), process.env.LOOK === 'light' ? 'rgb(247, 248, 246)' : 'rgb(17, 19, 21)', 'the page takes the look’s background');
+    eq(await S(page, () => getComputedStyle(document.body).backgroundColor), process.env.LOOK === 'light' ? 'rgb(242, 240, 232)' : 'rgb(11, 16, 13)' /* 9.0: forest and paper */, 'the page takes the look’s background');
     ok(/Inter/.test(await S(page, () => getComputedStyle(document.body).fontFamily)), 'Inter font');
     ok(await S(page, () => document.fonts.ready.then(() => document.fonts.check('600 17px Inter'))), 'the bundled Inter font loads');
     await noOverflow(page, 'start'); await shot(page, 'phone-start');
@@ -2543,7 +2543,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
       await S(page, () => { const st = window.__cy.curSt(); st.queue[0].tag = 'thumb'; st.queue[0].by = 'x'; st.queue[1].tag = 'variety'; window.__cy.renderUpNext(); });
       await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(400);
-      const r = await S(page, () => { const c = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), nt = n.height ? n.top : innerHeight; return { gap: Math.round(nt - c.bottom), art: document.getElementById('art').offsetWidth, sy: scrollY }; });
+      const r = await S(page, () => { const c = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), nt = n.height && n.width < innerWidth / 2 ? innerHeight : n.height ? n.top : innerHeight; return { gap: Math.round(nt - c.bottom), art: document.getElementById('art').offsetWidth, sy: scrollY }; });
       ok(r.gap >= 0 && r.sy === 0, `${name}: the player buttons sit above the tab bar without scrolling (${r.gap}px to spare, cover ${r.art}px)`);
       ok(r.art >= 140, `${name}: the cover stays at least 140px (${r.art}px)`);
       const m = await S(page, () => [...document.querySelectorAll('#upnext li')].slice(0, 2).map(li => { const b = li.querySelector('.meta b'), row = li.querySelector('.row'); return [b.clientWidth, row.clientWidth, !!li.querySelector('.meta .pill,.meta .hrt')]; }));
@@ -2564,7 +2564,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       else ok(one[1] >= 13 && (!one[0] || one[1] === 13), `${name}: a very long name fits, or shrinks to 13px before it wraps (${one[1]}px, wraps: ${one[0]})`);
       const cut = await S(page, () => [...document.querySelectorAll('body *')].filter(e => (getComputedStyle(e).textOverflow === 'ellipsis' && e.clientWidth > 1) || (e.offsetParent && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'hidden' && e.textContent.trim() && !e.children.length)).map(e => (e.id || e.className) + ': ' + e.textContent.trim().slice(0, 20)));
       ok(!cut.length, `${name}: nothing is cut off with "..." ` + JSON.stringify(cut));
-      const r = await S(page, () => { const n = document.getElementById('stName'), b = document.getElementById('stBtn').getBoundingClientRect(), g = document.getElementById('gear') || document.querySelector('header button:last-of-type'); const c = document.querySelector('#v-playing .controls').getBoundingClientRect(), nav = document.querySelector('nav').getBoundingClientRect(), navTop = nav.height ? nav.top : innerHeight; return { full: n.textContent, lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight || 20)), w: Math.round(b.width), left: Math.round(b.left), right: Math.round(b.right), gap: Math.round(navTop - c.bottom), sy: scrollY }; });
+      const r = await S(page, () => { const n = document.getElementById('stName'), b = document.getElementById('stBtn').getBoundingClientRect(), g = document.getElementById('gear') || document.querySelector('header button:last-of-type'); const c = document.querySelector('#v-playing .controls').getBoundingClientRect(), nav = document.querySelector('nav').getBoundingClientRect(), navTop = nav.height && nav.width > innerWidth / 2 ? nav.top : innerHeight; return { full: n.textContent, lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight || 20)), w: Math.round(b.width), left: Math.round(b.left), right: Math.round(b.right), gap: Math.round(navTop - c.bottom), sy: scrollY }; });
       ok(r.left >= 0 && r.right <= w, `${name}: the station name stays on screen ` + JSON.stringify(r));
       ok(r.gap >= 0 && r.sy === 0, `${name}: the player buttons still sit above the tab bar (${r.gap}px to spare)`);
       await shot(page, 'wrap-' + w + 'x' + h + '-' + stn.length);
@@ -2578,7 +2578,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.waitForSelector('#v-start.on');
       for (const [q, n] of [['holocene', 'Holocene'], ['let it happen', 'Let It Happen'], ['dreams', 'Dreams']]) { await startSong(page, q, n); await waitQueue(page, 3); }
       await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(500);
-      const p = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), b = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(), i = document.querySelector('.npbar').getBoundingClientRect(), t = document.getElementById('tabs').getBoundingClientRect(); return { art: Math.round(a.width), gap: Math.round(n.top - b.bottom), top: Math.round(s.top), sy: scrollY, icons: i.left > a.right && i.bottom <= t.top, side: Math.round(t.width) }; });
+      const p = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), b = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(), i = document.querySelector('.npbar').getBoundingClientRect(), t = document.getElementById('tabs').getBoundingClientRect(); return { art: Math.round(a.width), gap: Math.round((n.width > innerWidth / 2 ? n.top : innerHeight) - b.bottom), top: Math.round(s.top), sy: scrollY, icons: i.left > a.right && i.bottom <= t.top, side: Math.round(t.width) }; });
       ok(p.art >= 360, `${w}x${h}: the cover is big on the inner screen (${p.art}px)`);
       /* 7.8.2 (David): the icon row and the settings line moved to the top of the right side, so the cover takes their room; Up next keeps its width */
       ok(p.icons && p.art >= (w === 884 ? 420 : 395) && p.side >= 360, `${w}x${h}: the icon row sits above the tabs on the right and the cover takes its room: ` + JSON.stringify(p));
@@ -2595,9 +2595,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['4.0: the look follows the phone, or stays light or dark; soft-corner buttons and a joined bar'] = async () => {
     const look = p => S(p, () => [document.documentElement.dataset.look || 'dark', getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body).color]);
     const d = await open({ mock: { audioSeconds: 30 }, viewport: { width: 374, height: 860 }, colorScheme: 'dark' }), page = d.page; await page.waitForSelector('#v-start.on');
-    eq((await look(page)).join('|'), 'dark|rgb(17, 19, 21)|rgb(255, 255, 255)', 'a phone in dark mode gets the dark look');
+    eq((await look(page)).join('|'), 'dark|rgb(11, 16, 13)|rgb(238, 243, 238)', 'a phone in dark mode gets the dark look');
     await page.emulateMedia({ colorScheme: 'light' }); await sleep(200);
-    eq((await look(page)).join('|'), 'light|rgb(247, 248, 246)|rgb(18, 18, 18)', 'when the phone turns light, Auto follows it');
+    eq((await look(page)).join('|'), 'light|rgb(242, 240, 232)|rgb(19, 34, 26)', 'when the phone turns light, Auto follows it');
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     await gear(page, 'look'); await page.waitForSelector('.seg3');
     eq(await text(page, '#sheetTitle'), 'Appearance', 'Appearance has its own page in Settings');
@@ -2627,10 +2627,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq((await look(page))[0], 'dark', 'the choice is remembered after the app restarts');
     /* shapes */
     eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip')).borderRadius), '8px', 'mood buttons have the small corners of the covers, not a pill');
-    eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip.on')).backgroundColor), 'rgb(77, 230, 166)', 'the picked mood is filled mint');
+    eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip.on')).backgroundColor), (process.env.LOOK === 'light' ? 'rgb(31, 107, 55)' : 'rgb(133, 243, 107)'), 'the picked mood is filled green');
     await page.goto(page.url().split('#')[0] + '#playing'); await page.click('#stBtn'); await page.waitForSelector('#swModes button');
     ok(await S(page, () => { const m = document.getElementById('swModes'), b = [...m.children].map(x => x.getBoundingClientRect()); return getComputedStyle(m).gap.startsWith('0') && b.every((r, i) => !i || Math.abs(r.left - b[i - 1].right) < 1) && b.every(r => r.height >= 44); }), 'the four modes are one joined bar, each part still big enough to tap');
-    eq(await S(page, () => getComputedStyle(document.querySelector('#swModes [aria-pressed=true]')).backgroundColor), 'rgb(255, 255, 255)', 'the picked mode is the filled part');
+    eq(await S(page, () => getComputedStyle(document.querySelector('#swModes [aria-pressed=true]')).backgroundColor), 'rgb(238, 243, 238)', 'the picked mode is the filled part');
     await noOverflow(page, 'player'); await d.ctx.close();
   };
 
@@ -2820,7 +2820,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('#trail [data-tr="0"]').click();
     eq(await S(page, () => window.__cy.curSt().trail.length + '|' + window.__cy.curSt().seeds[0].a), '1|' + tr.trail[0], 'tapping a stop goes back there');
     await shot(page, 'rabbit-hole');
-    const fit = await S(page, () => { const nr = document.querySelector('nav').getBoundingClientRect(), n = nr.height ? nr.top : innerHeight, c = document.querySelector('.npbar').getBoundingClientRect().bottom; return c <= n + 1; });
+    const fit = await S(page, () => { const nr = document.querySelector('nav').getBoundingClientRect(), n = nr.height && nr.width > innerWidth / 2 ? nr.top : innerHeight, c = document.querySelector('.npbar').getBoundingClientRect().bottom; return c <= n + 1; });
     ok(fit, 'with the trail, the player still fits the Fold cover screen');
     /* 4. Hidden gems */
     await page.goto(page.url().split('#')[0] + '#start'); await page.click('#mfyTiles [data-mfy=gems]');
