@@ -146,6 +146,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       /* and the short-screen mode does not stick once there is room again */
       if (vp.width === 884) { await S(page, () => { document.getElementById('v-playing').classList.add('tight'); fitArt(); }); await sleep(200);
         ok(await S(page, () => !document.getElementById('v-playing').classList.contains('tight') && !document.getElementById('stSum').hidden && getComputedStyle(document.getElementById('why')).display !== 'none'), 'with room on the Fold, the why line and the settings line come back'); }
+      if (vp.width >= 680) { ok(!r.shown, vp.width + 'x' + vp.height + ': on the Fold the settings line steps aside for the cover (9.1; it heads the Tune sheet)'); await ctx.close(); continue; }
       ok(r.tight ? !r.shown : r.shown && r.top >= 0 && r.bottom <= r.limit - (vp.width < 680 ? 16 : 0) + 1, vp.width + 'x' + vp.height + ': the settings line shows in full above the tab bar (a short screen hides it, with the why line): ' + JSON.stringify(r));
       await ctx.close();
     }
@@ -158,6 +159,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#liveChips [data-live]');
       await page.click('#liveChips [data-n="Live jazz radio"]');
       await page.waitForFunction(() => document.getElementById('title').textContent === 'Station 0', null, { timeout: 8000 }); await sleep(400);
+      /* 9.1 (David: the cover center stage): Up next is a panel that slides in from the right; it starts closed */
+      ok(await S(page, () => getComputedStyle(document.getElementById('side')).visibility === 'hidden' && document.getElementById('npUp').getAttribute('aria-expanded') === 'false'), vp.width + 'x' + vp.height + ': Up next starts tucked away, the cover alone in the middle');
+      await page.click('#npUp'); await sleep(450);
+      ok(await S(page, () => getComputedStyle(document.getElementById('side')).visibility === 'visible' && document.activeElement.id === 'tabUp' && document.getElementById('npUp').getAttribute('aria-expanded') === 'true'), vp.width + 'x' + vp.height + ': the Up next button slides the list in and puts the cursor on it');
       const m = await S(page, () => { const p = document.getElementById('pUp'), d = document.scrollingElement; return { page: d.scrollHeight - innerHeight, ph: p.clientHeight, ps: p.scrollHeight }; });
       m.side = await S(page, () => { const r = document.querySelector('#v-playing .side').getBoundingClientRect().bottom, n = document.querySelector('nav'), b = n.offsetHeight && n.getBoundingClientRect().width > innerWidth / 2 ? n.getBoundingClientRect().top : innerHeight /* 9.0: a rail down the side limits nothing */; return Math.round(r - b); }); /* 5.6: the player is pinned; the right side ends just above the tabs */
       ok(m.side <= 1 && m.page <= 1 && m.ps > m.ph + 200, vp.width + 'x' + vp.height + ': the long list scrolls inside the right side and never makes the page longer than the player: ' + JSON.stringify(m));
@@ -181,6 +186,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (vp.width === 884) ok(!/not\s*\((vertical-viewport-segments|device-posture)/.test(fs.readFileSync(path.join(__dirname, '../www/index.html'), 'utf8')) && await S(page, () => !document.documentElement.classList.contains('seg') && getComputedStyle(document.getElementById('v-playing')).position === 'fixed'), 'no Fold rule depends on words an older phone does not know');
       ok(await S(page, () => getComputedStyle(document.documentElement).overflowY === 'hidden'), vp.width + 'x' + vp.height + ': with the player open the page itself cannot scroll (5.5 report from the Fold)');
       ok(b0[1] <= 1 && b0[2] && b1[0] === b0[0] && b1[1] > 0, vp.width + 'x' + vp.height + ': This song with a long story scrolls inside the right side; the player stays put: ' + JSON.stringify([b0, b1]));
+      await page.focus('#tabAb'); await page.keyboard.press('Escape'); await sleep(450);
+      ok(await S(page, () => getComputedStyle(document.getElementById('side')).visibility === 'hidden' && document.activeElement.id === 'npUp'), vp.width + 'x' + vp.height + ': Escape slides the panel away and the cursor goes back to the Up next button');
       await ctx.close();
     }
   };
@@ -2578,11 +2585,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.waitForSelector('#v-start.on');
       for (const [q, n] of [['holocene', 'Holocene'], ['let it happen', 'Let It Happen'], ['dreams', 'Dreams']]) { await startSong(page, q, n); await waitQueue(page, 3); }
       await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(500);
-      const p = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), b = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(), i = document.querySelector('.npbar').getBoundingClientRect(), t = document.getElementById('tabs').getBoundingClientRect(); return { art: Math.round(a.width), gap: Math.round((n.width > innerWidth / 2 ? n.top : innerHeight) - b.bottom), top: Math.round(s.top), sy: scrollY, icons: i.left > a.right && i.bottom <= t.top, side: Math.round(t.width) }; });
+      const p = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), b = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(), i = document.querySelector('.npbar').getBoundingClientRect(), t = document.getElementById('tabs').getBoundingClientRect(); return { art: Math.round(a.width), gap: Math.round((n.width > innerWidth / 2 ? n.top : innerHeight) - b.bottom), top: Math.round(s.top), sy: scrollY, icons: i.top >= b.bottom && Math.abs((i.left + i.right) / 2 - (a.left + a.right) / 2) < 2, low: Math.round((n.width > innerWidth / 2 ? n.top : innerHeight) - i.bottom) }; });
       ok(p.art >= 360, `${w}x${h}: the cover is big on the inner screen (${p.art}px)`);
-      /* 7.8.2 (David): the icon row and the settings line moved to the top of the right side, so the cover takes their room; Up next keeps its width */
-      ok(p.icons && p.art >= (w === 884 ? 420 : 395) && p.side >= 360, `${w}x${h}: the icon row sits above the tabs on the right and the cover takes its room: ` + JSON.stringify(p));
-      ok(p.gap >= 0 && p.gap <= 120 && p.sy === 0, `${w}x${h}: the player (down to its buttons) fills the column down to the tab bar without scrolling: ` + JSON.stringify(p));
+      /* 9.1 (David, 19 Dec: 'album art should be center stage'): one centered column, the icon row under the buttons, Up next slides in;
+         the cover is bigger than 7.8.2's (427px at 884x904) */
+      ok(p.icons && p.art >= (w === 884 ? 430 : 470), `${w}x${h}: the cover is center stage, the icon row centered under the buttons: ` + JSON.stringify(p));
+      ok(p.low >= 0 && p.low <= 40 && p.sy === 0, `${w}x${h}: the player (down to its icon row) fills the screen down to the tab bar without scrolling: ` + JSON.stringify(p));
       ok(p.top >= 12, `${w}x${h}: “Playing from” keeps clear of the status bar (${p.top}px from the top)`);
       await shot(page, 'v44-player-' + w);
       await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#jbi:not([hidden]) .jt'); await sleep(300);

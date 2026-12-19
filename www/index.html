@@ -804,6 +804,7 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 .sheet .rows{background:var(--panel);border-radius:20px}
 .sheet .btn:not(.solid){border:0;border-radius:99px;background:var(--el);color:var(--ink)}
 .sheet section .chip{border-radius:99px}
+@media(min-width:680px){:where(:root:not(.seg)) #v-playing #stSum{display:none}} /* 9.1: on the Fold the settings line lives at the top of the Tune sheet; the cover takes its room */
 </style>
 </head>
 <body>
@@ -974,7 +975,7 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='9.0';
+const APP_LABEL='9.1';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -2307,7 +2308,7 @@ function fitArt0(){
  /* one column: the three tabs stay in sight too, unless that would squeeze the cover under 200px (a short screen, or the lyrics line showing) */
  const room=el=>a.offsetWidth-(el.getBoundingClientRect().bottom+scrollY+G-innerHeight);
  const c=tb.getBoundingClientRect().left<=a.getBoundingClientRect().right&&room(tb)>=200?tb:low;
- const max=Math.min(560,a.parentElement.clientWidth),over=c.getBoundingClientRect().bottom+scrollY+G-innerHeight;
+ const max=Math.min(560,a.parentElement.clientWidth),over=c===low?c.getBoundingClientRect().bottom+14-Math.min(innerHeight,navTop()):c.getBoundingClientRect().bottom+scrollY+G-innerHeight;/* 9.1: the player is pinned, so it runs down to the tab bar itself */
  const w=Math.round(Math.max(140,Math.min(max,a.offsetWidth-over)));if(Math.abs(w-a.offsetWidth)>1)a.style.width=w+'px';v.style.setProperty('--aw',Math.max(360,w)+'px');
  /* a short screen: the smallest cover still isn't enough, so the why-line and the chips step aside */
  if(a.offsetWidth-over<140&&!v.classList.contains('tight')){v.classList.add('tight');fitArt()}

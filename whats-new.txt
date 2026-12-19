@@ -1,3 +1,11 @@
+9.1
+- On the open Fold the album cover is center stage: one calm column with a bigger cover. Up next slides in from the right when you tap Up next, and slides away with the X, the Escape key or the button again.
+- The tabs (Home, Explore, Library) stay along the bottom on every screen; the side rail from 9.0 is gone.
+- Home on the Fold is one column that scrolls as a whole, instead of two sides scrolling separately.
+- The Library is one column on the Fold, and its small icons all share one quiet style.
+- Settings, Tune and Switch station now match the rest of the app: rounded cards, the same title font, round buttons.
+- The glow behind the player now visibly swells and fades with the music (it was too faint to see). Phones set to reduce motion keep it still.
+
 9.0
 - A new look. Cyren is now a dark forest green with a bright green accent (a warm paper color in the light look), and song titles, headings and station names are set in a new serif font.
 - The player glows in the colors of the song's cover, and the glow breathes slowly in time with the song.
