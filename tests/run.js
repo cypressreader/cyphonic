@@ -3175,6 +3175,54 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(txt.includes(info.a), 'This station lists the liked artist: ' + JSON.stringify(info) + ' :: ' + txt.slice(0, 200).replace(/\n/g, ' | '));
     await ctx.close();
   };
+  tests['8.0: a thumbs up from another station counts here only where the song belongs'] = async () => {
+    const { ctx, page } = await open({ test: { fast: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
+    await page.waitForFunction(() => [...rtOf(window.__cy.curSt()).cands.values()].filter(c => c.src === 'fans').length > 5, null, { timeout: 10000 });
+    const r = await S(page, () => { const DB = window.__cy.DB, st = window.__cy.curSt(), rel = relOf(st), C = [...rtOf(st).cands.values()].filter(c => !c.tag && !DB.liked[c.k] && !DB.lastPlay[c.k]);
+      const out = C.find(c => c.src === 'fans' && !rel.has(artistKey(c.a)) && !DB.artists[artistKey(c.a)]), inn = C.find(c => c.src === 'own' && c.k !== st.now.k);
+      if (!out || !inn) return { miss: [!!out, !!inn] };
+      const sc = c => { TEST.noRandom = true; const v = scoreC(st, c, { ex: new Set(), last: '', cnt: {}, relax: true, slot: 0 }); TEST.noRandom = false; return v; };
+      const like = (c, sid) => { DB.liked[c.k] = { t: c.t, a: c.a, ts: 1, lp: 1, sid }; DB.artists[artistKey(c.a)] = Object.assign(DB.artists[artistKey(c.a)] || { p: 0 }, { w: 2, p: 3 }); };
+      const o0 = sc(out), i0 = sc(inn); like(out, 'another'); like(inn, 'another'); const o1 = sc(out), i1 = sc(inn);
+      DB.liked[out.k].sid = st.id; const o2 = sc(out);
+      return { o0, o1, o2, i0, i1 }; });
+    /* the scorecard's notes: each play remembers what kind of pick it was and how it ended */
+    const t0 = await title(page); await page.click('#up'); await page.click('#next'); await waitTitleChange(page, t0);
+    const h = await S(page, () => window.__cy.DB.hist.slice(0, 2)), APP_LABEL = await S(page, () => APP_LABEL);
+    ok(h[1].e === 's' && h[1].l === 1 && typeof h[1].p === 'number' && h[1].v === APP_LABEL && 'src' in h[1], 'a play remembers that it was liked, then skipped, how far in, and which version chose it (' + JSON.stringify([h[1].e, h[1].l, h[1].p, h[1].v, h[1].src]) + ')');
+    ok(!h[0].e, 'the song now playing has no ending yet');
+    ok(!r.miss, 'the station has a stranger and one of its own to compare (' + JSON.stringify(r.miss) + ')');
+    ok(r.o1 <= r.o0 * 1.0001, 'a song by an artist from outside the station gets no lift from a like made on another station (' + r.o0 + ' -> ' + r.o1 + ')');
+    ok(r.o2 > r.o1 * 1.15, 'liked on this station, the same song is lifted');
+    ok(r.i1 / r.i0 > r.o1 / r.o0 * 1.3, 'a song by one of the station’s own artists keeps the lift from a like made elsewhere (' + (r.i1 / r.i0).toFixed(2) + ' against ' + (r.o1 / r.o0).toFixed(2) + ')');
+    await ctx.close();
+  };
+  tests['8.0: a station leans toward songs that sound like its own, and learns the feel of its likes'] = async () => {
+    const { ctx, page } = await open({ test: { fast: true, noEss: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
+    await page.waitForFunction(() => [...rtOf(window.__cy.curSt()).cands.values()].filter(c => c.src === 'fans').length > 8, null, { timeout: 10000 });
+    const r = await S(page, () => { const DB = window.__cy.DB, st = window.__cy.curSt(), rt = rtOf(st), C = [...rt.cands.values()];
+      const X = (k, f, sy) => CACHE.set('es', k, [0, 0, null, 0, null, Object.assign({ f, v: '', d: '', ab: '' }, sy ? { sy } : {})]);
+      const sc = c => { delete rt.ta; TEST.noRandom = true; const v = scoreC(st, c, { ex: new Set(), last: '', cnt: {}, relax: true }); TEST.noRandom = false; return v; };
+      const F = C.filter(c => c.src === 'fans' && !c.tag), [a, b, d, e] = F, own = C.filter(c => c.src === 'seed' || (c.src === 'own' && c.rank < 8));
+      const a0 = sc(a), b0 = sc(b), d0 = sc(d), e0 = sc(e);
+      /* how it sounds: the station's own songs are soft rock (style 1 and 2); a is too, b is something else, and nothing is known of d */
+      own.forEach(c => X(c.k, [], [1, 50, 2, 30])); X(a.k, [], [1, 60, 2, 20, 5, 10]); X(b.k, [], [9, 60, 8, 20]);
+      const a1 = sc(a), b1 = sc(b), d1 = sc(d);
+      /* the feel: three dreamy songs liked here, three angry ones skipped early; nobody asked for dreamy */
+      const H = (k, o) => DB.hist.push(Object.assign({ k, t: k, a: 'x', sid: st.id, ts: 5 }, o));
+      for (let i = 0; i < 3; i++) { X('up' + i, ['dreamy', 'chill']); H('up' + i, { e: 'f', l: 1 }); X('dn' + i, ['angry', 'chill']); H('dn' + i, { e: 's', p: 8 }); }
+      X(d.k, ['dreamy']); X(e.k, ['angry']); const d2 = sc(d), e2 = sc(e);
+      X(e.k, ['chill']); const e3 = sc(e);
+      return { a: a1 / a0, b: b1 / b0, d: d1 / d0, fd: d2 / d0, fe: e2 / e0, fc: e3 / e0, own: own.length }; });
+    ok(r.own > 0 && r.a > 1.3, 'a song that sounds like the station’s own is leaned toward (x' + r.a.toFixed(2) + ')');
+    ok(r.b < 0.7, 'one that sounds nothing like them is leaned away from (x' + r.b.toFixed(2) + ')');
+    ok(Math.abs(r.d - 1) < 1e-6, 'a song nobody has heard yet is neither favored nor held back');
+    ok(r.fd > 1.3 && r.fe < 0.75, 'the feel its likes share is favored, the feel of its early skips held back (x' + r.fd.toFixed(2) + ', x' + r.fe.toFixed(2) + ')');
+    ok(Math.abs(r.fc - 1) < 0.05, 'a feel found on both sides tips nothing (x' + r.fc.toFixed(2) + ')');
+    await ctx.close();
+  };
   tests['7.4: a song with no listening history still gets a station of many artists, and its artist is not marked Playing less'] = async () => {
     const { ctx, page } = await open({ mock: { noFans: ['Dreams'] } });
     await S(page, () => { const a = window.__cy.DB.artists; a['fleetwood mac'] = { n: 'Fleetwood Mac', w: -0.1, p: 1 }; });
@@ -3191,7 +3239,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page } = await open({ test: { fast: true, api: 'https://cyren.test/api/' } });
     const asked = [];
     await ctx.route(/^https:\/\/cyren\.test\/api\/dz\//, r => { const u = r.request().url(); asked.push(u.replace('https://cyren.test/api/', ''));
-      const body = /search\/artist/.test(u) ? { data: [{ id: 9, name: 'Fleetwood Mac' }] } : /artist\/9\/related/.test(u) ? { data: ['Heart', 'Led Zeppelin', 'Stevie Nicks', 'Jefferson Airplane'].map((name, i) => ({ id: 100 + i, name })) } : {};
+      const body = /search\/artist/.test(u) ? { data: [{ id: 9, name: 'Fleetwood Mac' }] } : /artist\/9\/related/.test(u) ? { data: ['Heart', 'Led Zeppelin', 'Stevie Nicks', 'Jefferson Airplane'].map((name, i) => ({ id: 100 + i, name })) } : /artist\/9\/radio/.test(u) ? { data: [{ title: 'Radio Only Song', artist: { name: 'Radio Band' } }, { title: 'Gypsy', artist: { name: 'Fleetwood Mac' } }] } : {};
       r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }); });
     await S(page, () => { window.__cy.DB.tok = 't'; });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8);
@@ -3201,6 +3249,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(R.sim[0], 'Led Zeppelin', 'the artist both sources name comes first: ' + R.sim.slice(0, 6).join(', '));
     ok(R.sim.includes('Heart') && R.sim.includes('The Beatles'), 'both sources’ other artists are kept: ' + R.sim.slice(0, 8).join(', '));
     ok(R.simA.includes('Led Zeppelin'), 'songs come from the artist both sources agree on: ' + R.simA.join(', '));
+    /* 8.0: Deezer's radio for the artist is a second source of songs */
+    await page.waitForFunction(() => { const r = window.__cy.RT[window.__cy.curSt().id]; return r.dzR && [...r.cands.values()].some(c => c.t === 'Radio Only Song'); }, null, { timeout: 10000 }).catch(() => {});
+    const D = await S(page, () => { const st = window.__cy.curSt(), r = rtOf(st), C = [...r.cands.values()], ro = C.find(c => c.t === 'Radio Only Song'), sc = c => { TEST.noRandom = true; const v = scoreC(st, c, { ex: new Set(), last: '', cnt: {}, relax: true }); TEST.noRandom = false; return v; };
+      const f = C.find(c => c.src === 'fans' && !c.tag && !c.dzo && sc(c) > 0.001);
+      const f0 = sc(f); r.dzR.add(f.k); const f1 = sc(f); r.dzR.delete(f.k);
+      const was = ro && { src: ro.src, dzo: ro.dzo, rank: ro.rank }; if (ro) addFans(st, [['', ro.t, ro.a]], 'Dreams', '');
+      return { was, now: ro && { dzo: ro.dzo, rank: ro.rank }, lift: f1 / f0, own: C.some(c => c.dzo && c.a === 'Fleetwood Mac') }; });
+    ok(asked.some(u => /^dz\/artist\/9\/radio/.test(u)) && D.was && D.was.src === 'fans' && D.was.dzo === 1 && D.was.rank >= 25, 'a song only Deezer’s radio names joins the fans’ picks, further down: ' + JSON.stringify(D.was));
+    ok(!D.own, 'the artist’s own songs are not taken from the radio');
+    ok(Math.abs(D.lift - 1.3) < 0.01, 'a song the fans and the radio both name is leaned toward (x' + D.lift.toFixed(2) + ')');
+    ok(D.now && !D.now.dzo && D.now.rank === 0, 'and when the fans name a radio song later, it counts as theirs');
     await ctx.close();
   };
   tests['7.7: what Gemini heard: feel stations, lyric topics, the wrong-version check, the reason line and Tell Cyren'] = async () => {
@@ -3267,13 +3326,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const q = await call('snd/queue', { headers: { authorization: 'Bearer ' + await jwt(good) } });
       eq(q.data.s.map(x => x.t).sort().join(','), 'Darkerside,Dreams', 'the nightly job gets the songs to hear');
       eq((await call('snd/put', { method: 'POST', headers: { authorization: 'Bearer ' + await jwt(good) }, body: JSON.stringify({ r: { 'darkerside|david kushner': { bpm: 81.3, loud: 0.941, dn: 1.02, rg: -11.9, kk: 'Bb', ks: 'minor', md: -0.1, fl: ['dark'], v: 'original', d: 'moody pop', ab: 'temptation' }, 'dreams|fleetwood mac': 0 } }) })).status, 200, 'and sends back what it heard');
+      /* 8.0: a song heard before the styles were kept goes back on the list for those alone */
+      { const b = (await call('snd/queue', { headers: { authorization: 'Bearer ' + await jwt(good) } })).data.s;
+        ok(b.length === 1 && b[0].t === 'Darkerside' && b[0].fl === 1 && b[0].need === 's', 'a song heard without its styles is listed again, for the styles only: ' + JSON.stringify(b)); }
+      await call('snd/put', { method: 'POST', headers: { authorization: 'Bearer ' + await jwt(good) }, body: JSON.stringify({ r: { 'darkerside|david kushner': { sy: [345, 48, 308, 20] } } }) });
       eq((await call('snd/queue', { headers: { authorization: 'Bearer ' + await jwt(good) } })).data.s.length, 0, 'heard songs leave the list');
       await call('snd/want', { method: 'POST', headers: H, body: JSON.stringify({ s: [{ k: 'late|song', t: 'Late', a: 'Song' }] }) });
       await call('snd/put', { method: 'POST', headers: { authorization: 'Bearer ' + await jwt(good) }, body: JSON.stringify({ r: {}, f: ['late|song'] }) });
       const q2 = await call('snd/queue', { headers: { authorization: 'Bearer ' + await jwt(good) } });
       eq(JSON.stringify(q2.data.s.map(x => [x.t, x.n])), '[["Late",1]]', 'a song that could not be heard stays on the list, its tries counted');
       const g = await call('snd?k=' + encodeURIComponent('darkerside|david kushner\ndreams|fleetwood mac\nunknown|x'), { headers: H });
-      eq(JSON.stringify(g.data.r), JSON.stringify({ 'darkerside|david kushner': Object.assign({ bpm: 81.3, loud: 0.941, dn: 1.02, rg: -11.9, kk: 'Bb', ks: 'minor', md: -0.1, fl: ['dark'], v: 'original', d: 'moody pop', ab: 'temptation' }, { t: 'Darkerside', a: 'David Kushner' }), 'dreams|fleetwood mac': 0 }), 'the app gets the numbers and what Gemini heard (0 for a song that could not be heard)');
+      eq(JSON.stringify(g.data.r), JSON.stringify({ 'darkerside|david kushner': Object.assign({ bpm: 81.3, loud: 0.941, dn: 1.02, rg: -11.9, kk: 'Bb', ks: 'minor', md: -0.1, fl: ['dark'], v: 'original', d: 'moody pop', ab: 'temptation' }, { t: 'Darkerside', a: 'David Kushner', sy: [345, 48, 308, 20] }), 'dreams|fleetwood mac': 0 }), 'the app gets the numbers and what Gemini heard (0 for a song that could not be heard)');
       await call('snd/put', { method: 'POST', headers: { authorization: 'Bearer ' + await jwt(good) }, body: JSON.stringify({ r: { 'old|one': { bpm: 100, t: 'Old', a: 'One' } } }) });
       const q3 = await call('snd/queue', { headers: { authorization: 'Bearer ' + await jwt(good) } });
       ok(q3.data.s.some(x => x.t === 'Old' && x.fl === 1), 'a song heard before Gemini joined comes back once, for its feel only: ' + JSON.stringify(q3.data.s));

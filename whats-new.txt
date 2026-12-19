@@ -1,3 +1,10 @@
+8.0
+- Sounds-like matching: the nightly listen now notes what each song sounds like (shoegaze, soft rock, house and about 400 other styles). A station leans toward songs that sound like its own and like the ones you liked there, and away from ones that sound nothing like them. It grows over the next nights as more songs are heard.
+- Stations learn their own feel: when the songs you like on a station share a feel (dreamy, late-night, upbeat) that the ones you skip don't, the station favors it by itself. No need to describe it.
+- A thumbs up stays where it belongs: a song you liked on one station no longer gets a lift on another unless its artist is one of that station's own.
+- A second source for what plays next: Deezer's radio for the station's artist joins the fans' picks. Songs both name come first, and stations for songs with little listening data have more to choose from.
+- Behind the scenes: each song now remembers how it ended (played through, skipped and how far in, liked), so every change to the picking can be judged by what you did next.
+
 7.9.1
 - Sign-in screen: if Cyren signs you out in the background while you are typing your password, the cursor now stays in the password box. Before, it jumped to the username box and the rest of the password was typed there, in plain sight.
 

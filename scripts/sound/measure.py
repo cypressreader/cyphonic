@@ -58,6 +58,7 @@ class Ear:
         import essentia.standard as es
         self.es = es
         self.emb = es.TensorflowPredictEffnetDiscogs(graphFilename=os.path.join(MODELS, 'discogs-effnet-bs64-1.pb'), output='PartitionedCall:1')
+        self.act = es.TensorflowPredictEffnetDiscogs(graphFilename=os.path.join(MODELS, 'discogs-effnet-bs64-1.pb'))  # 8.0: the same model's 400 styles (shoegaze, soft rock, tribal house...)
         self.happy = es.TensorflowPredict2D(graphFilename=os.path.join(MODELS, 'mood_happy-discogs-effnet-1.pb'), output='model/Softmax')
         self.sad = es.TensorflowPredict2D(graphFilename=os.path.join(MODELS, 'mood_sad-discogs-effnet-1.pb'), output='model/Softmax')
 
@@ -75,7 +76,21 @@ class Ear:
         e = self.emb(x16)
         hp = float(self.happy(e)[:, 0].mean()); sd = float(self.sad(e)[:, 1].mean())
         return {'bpm': round(float(bpm), 1), 'loud': round(loud, 3), 'dn': round(float(dn), 3), 'rg': round(float(rg), 1),
-                'kk': kk, 'ks': ks, 'md': round(hp - sd, 2)}
+                'kk': kk, 'ks': ks, 'md': round(hp - sd, 2), 'sy': self.styles(x16)}
+
+    def styles(self, x16):
+        """8.0, how it sounds: the ten strongest of the model's 400 styles as [number, strength 0-100, ...]. Two songs sound alike
+        when these overlap (tried on 16 songs: Three Seed sat next to Lazy Eye and Only Shallow, and furthest from Baba O'Riley)"""
+        a = self.act(x16).mean(axis=0)
+        out = []
+        for i in sorted(range(len(a)), key=lambda i: -a[i])[:10]:
+            if a[i] >= 0.03:
+                out += [int(i), int(round(float(a[i]) * 100))]
+        return out
+
+    def styles_of(self, path):
+        x16 = self.es.MonoLoader(filename=path, sampleRate=16000, resampleQuality=4)()
+        return self.styles(x16) if len(x16) >= 16000 * 5 else []
 
 
 def feel(path, s, state):
@@ -176,10 +191,14 @@ def main():
                     f = os.path.join(d, 'p%d%s' % (i, ext if ext in ('.m4a', '.mp3', '.aac') else '.m4a'))  # Essentia knows a file by its ending
                     with open(f, 'wb') as fh:
                         fh.write(get(u, timeout=60))
-                    v = {} if s.get('fl') else (ear.hear(f) or 0)  # a song heard before only needs its feel
+                    need = s.get('need', 'f') if s.get('fl') else 'f'  # a song heard before only needs its feel (f), its styles (s), or both
+                    v = {} if s.get('fl') else (ear.hear(f) or 0)
+                    if v != 0 and 's' in need and s.get('fl'):
+                        sy = ear.styles_of(f)
+                        v.update({'sy': sy} if sy else {'st': s.get('st', 0) + 1})
                     if v != 0:
-                        tried = not gem['stop'] and gem['n'] < FEEL_MAX
-                        g = feel(f, s, gem)
+                        tried = 'f' in need and not gem['stop'] and gem['n'] < FEEL_MAX
+                        g = feel(f, s, gem) if 'f' in need else None
                         if g and g.get('fl') is not None:
                             v.update(g)
                         elif tried:
