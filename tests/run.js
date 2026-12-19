@@ -628,8 +628,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('#sheetBody [data-o=aisend]').isDisabled(), 'Send waits for words');
     answer = { reply: 'Got it: livelier, more pop, and less of them.', note: 'Wants it livelier.', about_me: 'Likes pop.',
       actions: [{ do: 'energy', name: '', level: 4 }, { do: 'more_genre', name: 'Pop', level: 0 }, { do: 'less_artist', name: other, level: 0 }, { do: 'nonsense', name: 'x', level: 0 }, { do: 'energy', name: '', level: 9 }] };
+    /* every message shown from here on is kept, so a reply covered by a later one still counts and a miss says what came instead */
+    await S(page, () => { window.__toasts = []; new MutationObserver(() => window.__toasts.push(document.getElementById('toastMsg').textContent)).observe(document.getElementById('toastMsg'), { childList: true, characterData: true, subtree: true }); });
     await page.fill('#aiIn', 'too slow for a drive'); await page.press('#aiIn', 'Enter');
-    await page.waitForFunction(() => /Got it/.test(document.getElementById('toastMsg').textContent), null, { timeout: 8000 });
+    const gotIt = await page.waitForFunction(() => window.__toasts.some(t => /Got it/.test(t)), null, { timeout: 8000 }).then(() => true, () => false);
+    ok(gotIt, 'Claude’s answer shows: ' + JSON.stringify(await S(page, () => [window.__toasts, document.getElementById('sheet').dataset.k, document.getElementById('aiIn') && document.getElementById('aiIn').value])) + ' asked ' + asked.length);
+    if (!gotIt) { await ctx.close(); return; }
     const q1 = asked[asked.length - 1];
     ok(q1.code === 'abc' && q1.body.say === 'too slow for a drive' && q1.body.ctx.event.what === 'skipped' && q1.body.ctx.event.song.title === skipped.t && q1.body.ctx.station.built_on.length >= 1 && Array.isArray(q1.body.ctx.recent),
       'Claude gets the words, the song, the station and what was played: ' + JSON.stringify(q1.body).slice(0, 300));
