@@ -66,7 +66,7 @@ const SCHEMA = { type: 'object', additionalProperties: false, required: ['reply'
     do: { type: 'string', enum: ACTS },
     name: { type: 'string', description: 'The artist, or the genre word (e.g. "synth", "country", "metal"). Empty for energy, new_music, range, era.' },
     level: { type: 'integer', description: 'energy 1-5 (1 mellow, 5 upbeat); new_music 0-100 (0 only what they know, 100 all new); range 1-5 (1 stay close to the station, 5 wander); era: 0 any, 1960 (60s and earlier), 1970, 1980, 1990, 2000, 2010, 2020. 0 otherwise.' } } } },
-  note: { type: 'string', description: "What to remember about this listener's taste on THIS station, rewritten in full, under 400 characters. Keep what still holds from the old note." },
+  note: { type: 'string', description: "A portrait of what THIS station has become, rewritten in full, under 300 characters: its sound and mood now, what it leans toward and away from, in the present tense, as if describing the station to a friend (e.g. 'Hushed, echoing trip-hop and dream pop with big voices; calm, never pushy; less of the jangly indie'). Fold in what still holds from the old note. Never a log of the last request, never 'the listener said' or a single song's name." },
   about_me: { type: 'string', description: 'What holds on every station (e.g. "dislikes heavy autotune"), rewritten in full, under 300 characters. Keep the old one if nothing new.' } } };
 const SYSTEM = `You help tune a personal music radio app called Cyren. The listener tells you, in their own words, why they liked or skipped a song, or how they want a station to change. You get the station (its seed artists and settings), recent songs with what the listener did, the song in question, your notes so far, and their words.
 Answer with changes from the fixed list, only ones their words support:
@@ -224,7 +224,7 @@ const BUILD = { type: 'object', additionalProperties: false, required: ['done', 
     more_genres: { type: 'array', items: { type: 'string' }, description: 'Up to 3 one-word genre labels to lean toward, as music stores label genres.' },
     less_genres: { type: 'array', items: { type: 'string' }, description: 'Up to 3 one-word genre labels to avoid.' },
     feel: { type: 'array', items: { type: 'string', enum: FEEL }, description: 'Up to 3 words for how the songs should feel (a mood, a moment, a setting); empty if the description says nothing about it.' },
-    note: { type: 'string', description: 'Under 300 characters: what this listener wants from the station, to remember later.' } } } } };
+    note: { type: 'string', description: 'Under 300 characters: a portrait of the station in the present tense (its sound, mood, what it leans toward and away from), as if describing it to a friend.' } } } } };
 const BSYS = `You build stations for a personal music radio app called Cyren. The listener describes the station they want. If the description is clear enough to pick artists and settings, build it now (done true). Only if something important is unclear (for example "workout music" with no hint of style), ask ONE short question with 2 to 4 tap-to-answer choices (done false). Never ask more than two questions in total: once there are two answers, always build. Fill unused fields with empty strings, empty lists, or 0. You speak as Cyren, the app; never call yourself Claude.`;
 
 /* 6.9: on an iPhone the web version finds songs on Deezer (Apple's search sends an iPhone's browser to the Music app).
