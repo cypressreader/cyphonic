@@ -159,10 +159,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#liveChips [data-live]');
       await page.click('#liveChips [data-n="Live jazz radio"]');
       await page.waitForFunction(() => document.getElementById('title').textContent === 'Station 0', null, { timeout: 8000 }); await sleep(400);
-      /* 9.1 (David: the cover center stage): Up next is a panel that slides in from the right; it starts closed */
-      ok(await S(page, () => getComputedStyle(document.getElementById('side')).visibility === 'hidden' && document.getElementById('npUp').getAttribute('aria-expanded') === 'false'), vp.width + 'x' + vp.height + ': Up next starts tucked away, the cover alone in the middle');
-      await page.click('#npUp'); await sleep(450);
-      ok(await S(page, () => getComputedStyle(document.getElementById('side')).visibility === 'visible' && document.activeElement.id === 'tabUp' && document.getElementById('npUp').getAttribute('aria-expanded') === 'true'), vp.width + 'x' + vp.height + ': the Up next button slides the list in and puts the cursor on it');
+      /* 9.2 (David picked YouTube Music's two panes): Up next is always open on the right, beside the cover; no tab bar under the player */
+      ok(await S(page, () => { const sd = document.getElementById('side').getBoundingClientRect(), a = document.getElementById('art').getBoundingClientRect(); return getComputedStyle(document.getElementById('side')).visibility === 'visible' && sd.left >= a.right && sd.width > 250 && !document.getElementById('upnext').offsetParent === false; }), vp.width + 'x' + vp.height + ': Up next is open on the right, beside the cover');
+      ok(await page.locator('nav').isHidden() && await page.locator('#npUp').isHidden() && await page.locator('#npClose').isVisible() && await page.locator('#tabLy').isVisible(), vp.width + 'x' + vp.height + ': no tab bar and no Up next button on the player; a down arrow closes it; Lyrics is a tab on the right');
       const m = await S(page, () => { const p = document.getElementById('pUp'), d = document.scrollingElement; return { page: d.scrollHeight - innerHeight, ph: p.clientHeight, ps: p.scrollHeight }; });
       m.side = await S(page, () => { const r = document.querySelector('#v-playing .side').getBoundingClientRect().bottom, n = document.querySelector('nav'), b = n.offsetHeight && n.getBoundingClientRect().width > innerWidth / 2 ? n.getBoundingClientRect().top : innerHeight /* 9.0: a rail down the side limits nothing */; return Math.round(r - b); }); /* 5.6: the player is pinned; the right side ends just above the tabs */
       ok(m.side <= 1 && m.page <= 1 && m.ps > m.ph + 200, vp.width + 'x' + vp.height + ': the long list scrolls inside the right side and never makes the page longer than the player: ' + JSON.stringify(m));
@@ -186,8 +185,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (vp.width === 884) ok(!/not\s*\((vertical-viewport-segments|device-posture)/.test(fs.readFileSync(path.join(__dirname, '../www/index.html'), 'utf8')) && await S(page, () => !document.documentElement.classList.contains('seg') && getComputedStyle(document.getElementById('v-playing')).position === 'fixed'), 'no Fold rule depends on words an older phone does not know');
       ok(await S(page, () => getComputedStyle(document.documentElement).overflowY === 'hidden'), vp.width + 'x' + vp.height + ': with the player open the page itself cannot scroll (5.5 report from the Fold)');
       ok(b0[1] <= 1 && b0[2] && b1[0] === b0[0] && b1[1] > 0, vp.width + 'x' + vp.height + ': This song with a long story scrolls inside the right side; the player stays put: ' + JSON.stringify([b0, b1]));
-      await page.focus('#tabAb'); await page.keyboard.press('Escape'); await sleep(450);
-      ok(await S(page, () => getComputedStyle(document.getElementById('side')).visibility === 'hidden' && document.activeElement.id === 'npUp'), vp.width + 'x' + vp.height + ': Escape slides the panel away and the cursor goes back to the Up next button');
+      /* the Lyrics button turns the right side to the words and back */
+      await page.click('#lyBtn'); await sleep(200);
+      ok(await S(page, () => document.getElementById('tabLy').getAttribute('aria-selected') === 'true' && document.getElementById('lyBtn').getAttribute('aria-pressed') === 'true' && document.getElementById('lyv').hidden), vp.width + 'x' + vp.height + ': the Lyrics button opens the Lyrics tab on the right, the cover stays');
+      await page.click('#lyBtn'); await sleep(200);
+      ok(await S(page, () => document.getElementById('tabUp').getAttribute('aria-selected') === 'true' && document.getElementById('lyBtn').getAttribute('aria-pressed') === 'false'), vp.width + 'x' + vp.height + ': and again goes back to Up next');
       await ctx.close();
     }
   };
@@ -1239,15 +1241,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await openSt(page); await page.locator('[data-era=""]').click(); ok(/Any year/.test(await toastText(page)), 'Any year lifts the era');
     /* how far it roams */
     const g = await S(page, () => window.__cy.curSt().g); ok(!!g, 'the station knows its kind of music from its first song: ' + g);
-    eq(await text(page, '#nOut'), 'Mostly close', 'a station starts Mostly close (6.2: it wanders only if you say so)');
-    await page.locator('#near').fill('1'); await page.locator('#near').dispatchEvent('change');
+    eq(await text(page, '#near [aria-checked=true]'), 'Mostly close', 'a station starts Mostly close (6.2: it wanders only if you say so)');
+    await page.click('#near [data-v="1"]');
     ok(/Stay close/.test(await toastText(page)), 'Stay close confirms it');
     { const sc = await settled(() => { const c = window.__cy, st = c.curSt(), q = st.queue; return q.length >= 3 && q.every(x => x.it && c.fam(x.it.g) === st.g); }); ok(sc, 'Stay close keeps Up next to the station’s own kind of music: ' + JSON.stringify(await S(page, () => { const c = window.__cy, st = c.curSt(); return [st.g, st.queue.map(x => x.it ? c.fam(x.it.g) : '?')]; }))); }
-    eq(await S(page, () => document.getElementById('near').max), '5', 'the range has five steps');
-    await page.locator('#near').fill('4'); await page.locator('#near').dispatchEvent('change');
+    eq(await S(page, () => String(document.querySelectorAll('#near [role=radio]').length)), '5', 'the range has five steps');
+    await page.click('#near [data-v="4"]');
     ok(/^Roam/.test(await toastText(page)), 'a step between Balanced and Wander: ' + await toastText(page));
     eq(await S(page, () => { const st = window.__cy.curSt(), r5 = st.r5; delete st.r5; st.near = 3; const v = window.__cy.rng(st); st.r5 = r5; delete st.near; return v; }), 5, 'a station saved as Wander before stays Wander');
-    await page.locator('#near').fill('5'); await page.locator('#near').dispatchEvent('change');
+    await page.click('#near [data-v="5"]');
     await page.click('#sheetClose');
     /* clean lyrics */
     await gear(page, 'play'); await page.waitForSelector('#cleanSw'); await page.locator('#cleanSw').check();
@@ -1682,7 +1684,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await sleep(600);
     await openSt(page); await page.waitForSelector('#sheet.show');
     const body = await text(page, '#sheetBody');
-    for (const w of ['New music', 'Familiar', 'Surprise me', 'new artists an hour', 'Deep cuts', 'Energy', 'Mellow', 'Upbeat', 'Artists in this station', 'Range', 'Save as a playlist', 'Your taste']) ok(body.includes(w), 'station sheet has "' + w + '"');
+    for (const w of ['How much new music', 'Familiar', 'Surprise me', 'new artists an hour', 'Deep cuts', 'Energy', 'Mellow', 'Upbeat', 'Artists in this station', 'Range', 'Save as a playlist', 'Your taste']) ok(body.includes(w), 'station sheet has "' + w + '"');
     await shot(page, 'phone-station-sheet');
     const fam = await queue(page);
     ok(fam.filter(x => x.src === 'fans' && x.rank < 40 || x.src === 'own' && x.rank < 12 || x.src === 'sim').length >= 5, 'Familiar favours the closest songs: ' + fam.map(x => x.src + x.rank).join(' '));
@@ -2580,16 +2582,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     }
   };
   tests['4.4: the Fold inner screen uses its room; names never break letter by letter'] = async () => {
-    for (const [w, h] of [[884, 904], [832, 1000]]) {
+    /* 9.2: 884x820 is David's Fold with Samsung's app bar along the bottom, where 9.1's cover went small */
+    for (const [w, h] of [[884, 904], [832, 1000], [884, 820]]) {
       const { ctx, page } = await open({ viewport: { width: w, height: h }, mock: { audioSeconds: 30 } });
       await page.waitForSelector('#v-start.on');
       for (const [q, n] of [['holocene', 'Holocene'], ['let it happen', 'Let It Happen'], ['dreams', 'Dreams']]) { await startSong(page, q, n); await waitQueue(page, 3); }
       await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(500);
       const p = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), b = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(), i = document.querySelector('.npbar').getBoundingClientRect(), t = document.getElementById('tabs').getBoundingClientRect(); return { art: Math.round(a.width), gap: Math.round((n.width > innerWidth / 2 ? n.top : innerHeight) - b.bottom), top: Math.round(s.top), sy: scrollY, icons: i.top >= b.bottom && Math.abs((i.left + i.right) / 2 - (a.left + a.right) / 2) < 2, low: Math.round((n.width > innerWidth / 2 ? n.top : innerHeight) - i.bottom) }; });
       ok(p.art >= 360, `${w}x${h}: the cover is big on the inner screen (${p.art}px)`);
-      /* 9.1 (David, 19 Dec: 'album art should be center stage'): one centered column, the icon row under the buttons, Up next slides in;
-         the cover is bigger than 7.8.2's (427px at 884x904) */
-      ok(p.icons && p.art >= (w === 884 ? 430 : 470), `${w}x${h}: the cover is center stage, the icon row centered under the buttons: ` + JSON.stringify(p));
+      /* 9.2 (David picked YouTube Music's two panes): the cover fills the left side, the icon row centered under the buttons */
+      ok(p.icons && p.art >= (h === 820 ? 400 : w === 884 ? 440 : 420), `${w}x${h}: the cover fills the left side, the icon row centered under the buttons: ` + JSON.stringify(p));
+      /* and a long name takes two or three lines in a smaller size, never pushing the buttons off the screen or the cover small */
+      const lt = await S(page, () => { document.getElementById('title').textContent = 'Ladies and Gentlemen We Are Floating in Space (Remastered 2021 Deluxe Edition)'; fitArt(); const t = document.getElementById('title'), f = parseFloat(getComputedStyle(t).fontSize); return { lines: Math.round(t.offsetHeight / (f * 1.18)), f, art: Math.round(document.getElementById('art').getBoundingClientRect().width), low: Math.round(innerHeight - document.querySelector('.npbar').getBoundingClientRect().bottom), dots: t.scrollWidth > t.clientWidth || getComputedStyle(t).textOverflow === 'ellipsis' }; });
+      ok(lt.lines <= 3 && lt.f >= 18 && lt.art >= (h === 820 ? 360 : 400) && lt.low >= 0 && !lt.dots, `${w}x${h}: a long song name shrinks to fit, nothing cut off, the cover stays big: ` + JSON.stringify(lt));
+      await S(page, () => { document.getElementById('title').textContent = 'Dreams'; fitArt(); });
       ok(p.low >= 0 && p.low <= 40 && p.sy === 0, `${w}x${h}: the player (down to its icon row) fills the screen down to the tab bar without scrolling: ` + JSON.stringify(p));
       ok(p.top >= 12, `${w}x${h}: “Playing from” keeps clear of the status bar (${p.top}px from the top)`);
       await shot(page, 'v44-player-' + w);

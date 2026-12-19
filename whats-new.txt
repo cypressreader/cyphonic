@@ -1,3 +1,11 @@
+9.2
+- On the open Fold the player is two sides, like YouTube Music: the cover fills the left half with the song and buttons under it, and Up next is always open on the right. Lyrics and This song are tabs beside it, and the Lyrics button turns the right side to the words in large type.
+- The player now covers the whole screen on every phone and on the Fold: no tabs or small player under it. The down arrow at the top left closes it.
+- Song names are in a plain bold font, on two lines at most. A long name gets smaller instead of taller, so the cover keeps its size (checked at the Fold's real height, with Samsung's app bar along the bottom).
+- Settings is a page of its own, in groups (Listening, Your stations, Your data), and each row has an icon and a line saying what it does.
+- Tuning a station is a page of its own too. How much new music, energy and range are one-tap choices instead of sliders.
+- Home on the Fold uses the whole width, and its rows of covers scroll sideways with smaller covers, so you see more at once.
+
 9.1
 - On the open Fold the album cover is center stage: one calm column with a bigger cover. Up next slides in from the right when you tap Up next, and slides away with the X, the Escape key or the button again.
 - The tabs (Home, Explore, Library) stay along the bottom on every screen; the side rail from 9.0 is gone.
