@@ -1697,7 +1697,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(/^Deep cut$/.test(await text(page, '#why')), 'deep cut why line: ' + await text(page, '#why')); await openSt(page); await page.waitForSelector('#sheet.show'); }
     /* Discovery */
     await page.locator('#deep').uncheck();
-    await page.locator('#adv').fill('100'); await page.locator('#adv').dispatchEvent('change');
+    await page.click('#adv [data-v="100"]');
     ok(/Surprise me: About 8 new artists an hour/.test(await toastText(page)), 'slider toast: ' + await toastText(page));
     const disc = await queue(page);
     const known = await S(page, () => Object.entries(window.__cy.DB.artists).filter(([k, a]) => a.p >= 2 || a.w > 0).map(x => x[0]));
@@ -1707,11 +1707,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* judged on songs whose energy is known: wait until Up next holds at least three of them */
     const avg = async () => { await page.waitForFunction(() => { const c = window.__cy; return c.curSt().queue.filter(x => c.sndOf(x)).length >= 3; }, null, { timeout: 10000 }).catch(() => {}); return avg0(); };
     const avg0 = async () => S(page, () => { const c = window.__cy, q = c.curSt().queue.map(x => c.sndOf(x)).filter(Boolean); return q.reduce((a, b) => a + b.en, 0) / q.length; });
-    await page.locator('#adv').fill('50'); await page.locator('#adv').dispatchEvent('change');
-    await page.locator('#energy').fill('1'); await page.locator('#energy').dispatchEvent('change');
+    await page.click('#adv [data-v="50"]');
+    await page.click('#energy [data-v="1"]');
     ok(/Mellow energy\. Up next has changed/.test(await toastText(page)), 'energy toast');
     const mellow = await avg();
-    await page.locator('#energy').fill('5'); await page.locator('#energy').dispatchEvent('change');
+    await page.click('#energy [data-v="5"]');
     const upbeat = await avg();
     /* 6.2: a station stays near its seed unless you widen its range, so Upbeat finds the liveliest songs near Fleetwood Mac, not anywhere */
     ok(mellow < 4 && upbeat >= 5 && upbeat - mellow >= 3, `the energy dial steers the station (mellow ${mellow.toFixed(1)}, upbeat ${upbeat.toFixed(1)})`);
@@ -1720,7 +1720,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const swap2 = await S(page, async () => { const c = window.__cy, st = c.curSt(), q = st.queue.find(x => !x.tag && !c.DB.lastPlay[x.k] && !c.sndOf(x) && !x.it); if (!q) return 'none'; c.CACHE.set('it', q.k, { t: q.t, a: q.a, g: 'Singer/Songwriter', prev: 'https://audio.test/x' }); await c.ensureIT(q); return st.queue.some(x => x.k === q.k); });
     eq(swap2, false, 'and so is one whose genre says mellow, the moment Apple tells Cyren its genre');
     ok(/Upbeat energy/.test(await modeLine(page)), 'energy shows in the mode line');
-    await page.locator('#energy').fill('3'); await page.locator('#energy').dispatchEvent('change');
+    await page.click('#energy [data-v="3"]');
     /* add variety: a suggestion chip */
     const chip = page.locator('#variety [data-var]').first(); const name = (await chip.innerText()).replace(/^Add /, '').trim();
     await chip.click();
