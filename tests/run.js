@@ -874,11 +874,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => { const m = document.getElementById('mark'), c = getComputedStyle(m); return !m.style.transform && c.transform === 'none'; }), 'the logo itself never moves');
     const seen = new Set(); for (let i = 0; i < 12; i++) { seen.add((await ink(page)).h); await sleep(60); }
     ok(seen.size > 6, 'the bar keeps moving while the song plays (' + seen.size + ' different frames of 12)');
-    /* 5.2: the wave from Samsung's media panel rises over the played part, and lies flat when paused */
+    /* 8.0: three thin lines glide over the played part and pour into the dot; flat when paused */
     const above = () => S(page, () => { const cv = document.getElementById('eq'), k = cv.width / cv.clientWidth, a = window.__cy.au, px = cv.clientWidth * a.currentTime / a.duration, top = Math.floor((cv.clientHeight / 2 - 2) * k), d = cv.getContext('2d').getImageData(0, 0, Math.max(1, Math.floor((px - 24) * k)), top).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
     await page.waitForFunction(() => window.__cy.au.currentTime > 2.5, null, { timeout: 6000 }).catch(() => {});
     let up = 0; for (let i = 0; i < 6; i++) { up = Math.max(up, await above()); await sleep(80); }
-    ok(up > 40, 'while a song plays, hills rise over the played part of the bar: ' + up); await shot(page, 'wave');
+    ok(up > 40, 'while a song plays, the lines rise over the played part of the bar: ' + up); await shot(page, 'wave');
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mini:not([hidden])'); await sleep(500);
     const mb = await S(page, () => { const cv = document.getElementById('miniBar'), m = document.getElementById('mini').getBoundingClientRect(), b = cv.getBoundingClientRect(), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; const t = document.getElementById('miniT').getBoundingClientRect(); return { n, inside: b.left >= m.left - 1 && b.right <= m.right + 1 && b.top <= m.top && b.bottom >= m.top, clear: t.top > m.top }; });
     ok(mb.n > 200 && mb.inside && mb.clear, '5.6: the small player is one full-width strip with the wave along its top edge, above the song name: ' + JSON.stringify(mb)); await shot(page, 'wave-mini');
@@ -887,7 +887,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => !window.__cy.BEAT.raf, null, { timeout: 4000 }).catch(() => {});
     const p1 = await ink(page); await sleep(250); const p2 = await ink(page);
     ok(!(await S(page, () => window.__cy.BEAT.raf)) && p1.n > 0 && p1.h === p2.h, 'paused: the bar stops where it is, and nothing keeps drawing');
-    eq(await above(), 0, 'paused: the wave settles into a flat line');
+    eq(await above(), 0, 'paused: the lines settle into a flat line');
     await S(page, () => window.__cy.au.play());
     await page.waitForFunction(() => window.__cy.BEAT.raf, null, { timeout: 4000 }).catch(() => {});
     ok(await S(page, () => !!window.__cy.BEAT.raf), 'play again: the bar moves again');
