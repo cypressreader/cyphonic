@@ -835,11 +835,40 @@ body:has(.app.playing) nav{display:none}
 .sheet .btn:not(.solid){border:0;border-radius:99px;background:var(--el);color:var(--ink)}
 .sheet section .chip{border-radius:99px}
 @media(min-width:680px){:where(:root:not(.seg)) #v-playing #stSum{display:none}} /* 9.1: on the Fold the settings line lives at the top of the Tune sheet; the cover takes its room */
+/* ===== 9.3 (David, 19 Dec: 'background glow far stronger, noticed now and then, never distracting'; plan page 'Cyren: bringing it to life').
+   1. The player's living background: a small blurred copy of the cover scaled up (cheap), two soft shapes in the cover's colors
+   drifting on 37 s and 53 s cycles that never line up, and a bloom that swells and fades every 32 beats (20-40 s; 26 s with no tempo).
+   Only transform and opacity move. It is not drawn while the player is closed; reduced motion holds it still.
+   Light look: tinted by the cover, never washed to white (David, 19 Dec: 'a bit more of the effect, maybe 15% more'). */
+@property --c1{syntax:'<color>';inherits:true;initial-value:#4DE6A6}
+@property --c2{syntax:'<color>';inherits:true;initial-value:#00E5D0}
+:root{transition:--c1 1.4s,--c2 1.4s}
+.backdrop>i{display:none;position:absolute;pointer-events:none}
+.playing .backdrop>i{display:block}
+.playing .backdrop .blur,.seg .playing .backdrop .blur{display:block;inset:auto;left:37.5%;top:30%;width:25%;height:25%;filter:blur(28px) saturate(1.5);transform:scale(4.6);opacity:.85;animation:none;transition:none}
+:root[data-look=light] .playing .backdrop .blur{opacity:.8}
+.backdrop .blur.xf{animation:cyXf 1.4s ease-out}
+@keyframes cyXf{from{opacity:0}}
+.backdrop .b1,.backdrop .b2{inset:-25%;will-change:transform;animation:cyD1 37s ease-in-out infinite alternate}
+.backdrop .b1{background:radial-gradient(40% 35% at 30% 30%,var(--c1),transparent 70%);opacity:.9}
+.backdrop .b2{background:radial-gradient(45% 40% at 70% 75%,var(--c2),transparent 70%);opacity:.8;animation-name:cyD2;animation-duration:53s}
+:root[data-look=light] .backdrop .b1{opacity:.85}:root[data-look=light] .backdrop .b2{opacity:.75}
+@keyframes cyD1{from{transform:translate(-6%,-4%) rotate(-10deg) scale(1)}to{transform:translate(7%,6%) rotate(12deg) scale(1.15)}}
+@keyframes cyD2{from{transform:translate(6%,5%) rotate(8deg) scale(1.1)}to{transform:translate(-8%,-6%) rotate(-12deg) scale(.95)}}
+.backdrop .bloom{inset:0;background:radial-gradient(60% 45% at 50% 35%,color-mix(in oklab,var(--c1) 60%,#fff),transparent 70%);opacity:0;mix-blend-mode:screen;animation:cyBloom var(--bl,26s) ease-in-out infinite 3s}
+:root[data-look=light] .backdrop .bloom{mix-blend-mode:soft-light}
+@keyframes cyBloom{0%,100%{opacity:0}10%,14%{opacity:.45}33%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.backdrop .b1,.backdrop .b2,.backdrop .bloom,.backdrop .blur.xf{animation:none!important}}
+/* the veil keeps the words readable: dark darkens toward the buttons; light lifts toward a pale tint of the cover, not white */
+:where(:root:not(.seg)) .playing .backdrop::after,:root.artlt:not([data-look=light]):where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(0 0 0/.06),rgb(0 0 0/.14) 45%,rgb(var(--vl)/.42) 82%,rgb(var(--vl)/.6))}
+:root.artlt:not([data-look=light]):where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(0 0 0/.15),rgb(0 0 0/.3) 45%,rgb(var(--vl)/.55) 82%,rgb(var(--vl)/.72))}
+:root[data-look=light]:where(:not(.seg)) .playing .backdrop::after,:root[data-look=light].artdk:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(var(--vl)/.08),rgb(var(--vl)/.22) 42%,color-mix(in srgb,var(--cv) 24%,rgb(var(--vl)/.58)) 80%,color-mix(in srgb,var(--cv) 20%,rgb(var(--vl)/.72)))}
+:root[data-look=light].artdk:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(var(--vl)/.55),rgb(var(--vl)/.4) 20%,rgb(var(--vl)/.3) 42%,color-mix(in srgb,var(--cv) 24%,rgb(var(--vl)/.62)) 80%,color-mix(in srgb,var(--cv) 20%,rgb(var(--vl)/.76)))}
 </style>
 </head>
 <body>
 <div class="app" id="app">
- <div class="backdrop" aria-hidden="true"><div class="blur" id="blur"></div></div>
+ <div class="backdrop" aria-hidden="true"><div class="blur" id="blur"></div><i class="b1"></i><i class="b2"></i><i class="bloom"></i></div>
  <header class="top">
   <div class="brand"><span class="markbox" aria-hidden="true"><img id="mark" src="logo.png" width="34" height="34" alt=""></span><span>Cyren<small></small></span></div>
   <button class="gear" id="carBtn" aria-label="Car mode" aria-haspopup="dialog" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11M5 11h14a2 2 0 0 1 2 2v4H3v-4a2 2 0 0 1 2-2ZM6 17v2M18 17v2"/><path d="M7.5 14h.01M16.5 14h.01"/></svg></button>
@@ -920,7 +949,7 @@ body:has(.app.playing) nav{display:none}
      <button class="ctl flat" id="next"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 7-10 7V5Z"/><path d="M19 5v14" stroke-linecap="round"/></svg></span><span class="vh">Next</span></button>
      <button class="ctl" id="up" aria-pressed="false"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/></svg></span><span class="vh">Like</span></button>
     </div>
-    <div class="npbar" role="group" aria-label="Lyrics, station from this song, station settings and up next"><button id="lyBtn" aria-pressed="false" aria-label="Lyrics"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 9v3M13 9v3"/></svg><span class="nl">Lyrics</span></button><button id="npSeed" aria-label="Start a station from this song" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg><span class="nl">Station</span></button><button id="npSet" aria-label="Tune this station" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="nl">Tune</span></button><button id="npUp" aria-label="Up next"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg><span class="nl">Up next</span></button></div><p class="why stsum" id="stSum" hidden></p><button class="peek" id="npPeek" hidden><span class="thumb" id="peekArt"></span><span class="meta"><small>Up next</small><b id="peekT"></b></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+    <div class="npbar" role="group" aria-label="Lyrics, station from this song, station settings and up next"><button id="lyBtn" aria-pressed="false" aria-label="Lyrics"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 9v3M13 9v3"/></svg><span class="nl">Lyrics</span></button><button id="npSeed" aria-label="Start a station from this song" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg><span class="nl">Station</span></button><button id="npSet" aria-label="Tune this station" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="nl">Tune</span></button><button id="npUp" aria-label="Up next"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg><span class="nl">Up next</span></button></div><p class="why stsum" id="stSum" hidden></p>
     <div class="modes" id="modes" role="group" aria-label="How adventurous this station is"></div>
     <button class="lyr" id="lyr" hidden><span class="lyrH">Lyrics</span><span class="lyrNow" id="lyrNow"></span><span class="lyrNext" id="lyrNext"></span></button>
     <button class="sleepchip" id="sleepChip" hidden aria-haspopup="dialog"></button>
@@ -2092,8 +2121,10 @@ function setLook(m){try{if(m==='auto')localStorage.removeItem('cyphonic.look');e
 try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{SYSN=null;applyLook()})}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){SYSN=null;applyLook()}});
 setTimeout(applyLook,0);
+/* 9.3: the cover's two colors also drift behind the player (--c1, --c2) */
+const tintSet=c=>{TINT.c=c;ROOT.style.setProperty('--c1',c[0]);ROOT.style.setProperty('--c2',c[1])};
 function artTint(src){
- if(TINT.k===src)return;TINT.k=src;TINT.c=['#4DE6A6','#00E5D0'];if(!src){setCv('');ROOT.classList.add('artdk');ROOT.classList.remove('artlt');return}
+ if(TINT.k===src)return;TINT.k=src;tintSet(['#4DE6A6','#00E5D0']);if(!src){setCv('');ROOT.classList.add('artdk');ROOT.classList.remove('artlt');return}
  const im=new Image();im.crossOrigin='anonymous';
  im.onload=()=>{try{
   const c=document.createElement('canvas');c.width=c.height=12;const x=c.getContext('2d');x.drawImage(im,0,0,12,12);const d=x.getImageData(0,0,12,12).data,px=[];
@@ -2102,10 +2133,10 @@ function artTint(src){
   if(TINT.k!==src)return;
   /* 5.9 (David): how light the cover is, so the player's veil can keep the words readable over it */
   {const L=px.reduce((v,p)=>v+p.l,0)/px.length;ROOT.classList.toggle('artdk',L<.38);ROOT.classList.toggle('artlt',L>.72)}
-  px.sort((a,b)=>b.w-a.w);const a=px[0];if(!a||a.s<.15){setCv('#8a8a8a');TINT.c=['hsl(0 0% 62%)','hsl(0 0% 82%)'];eqDraw();return}/* a black-and-white cover: gray, not Cyren's green (David, 15 Dec) */
+  px.sort((a,b)=>b.w-a.w);const a=px[0];if(!a||a.s<.15){setCv('#8a8a8a');tintSet(['hsl(0 0% 62%)','hsl(0 0% 82%)']);eqDraw();return}/* a black-and-white cover: gray, not Cyren's green (David, 15 Dec) */
   const b=px.find(p=>p.s>=.15&&Math.abs(((p.h-a.h+540)%360)-180)>25)||a;
   const css=(p,dl)=>`hsl(${p.h.toFixed(0)} ${Math.round(Math.max(.5,p.s)*100)}% ${Math.round(clamp(p.l+dl,.55,.74)*100)}%)`;
-  setCv(css(a,0));TINT.c=[css(a,0),b===a?`hsl(${(a.h+28).toFixed(0)} ${Math.round(Math.max(.5,a.s)*100)}% ${Math.round(clamp(a.l+.12,.55,.8)*100)}%)`:css(b,.06)];{const st=curSt();if(st&&st.now&&st.now.it&&(st.now.it.art===src||bigArt(st.now.it.art)===src)){st.tint=TINT.c.slice();save()}}eqDraw()}catch(e){}};
+  setCv(css(a,0));tintSet([css(a,0),b===a?`hsl(${(a.h+28).toFixed(0)} ${Math.round(Math.max(.5,a.s)*100)}% ${Math.round(clamp(a.l+.12,.55,.8)*100)}%)`:css(b,.06)]);{const st=curSt();if(st&&st.now&&st.now.it&&(st.now.it.art===src||bigArt(st.now.it.art)===src)){st.tint=TINT.c.slice();save()}}eqDraw()}catch(e){}};
  im.src=src;
 }
 /* draws the bar; true while the song moves on screen */
@@ -2294,8 +2325,6 @@ function renderUpNext(){
   const sd=sideOf(st,s),deep=modeOf(st)==='deep'&&((s.src==='own'&&s.rank>=10)||(s.src==='sim'&&s.rank>=8));
   const pill=ar&&ar.w<0?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':s.tag==='variety'?(vSaid?'':(vSaid=true,lab('','✦','Added variety'))):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
   return `<li style="display:flex;align-items:center;gap:6px">${st.kind==='playlist'?'':'<span class="grip" aria-hidden="true"></span>'}<button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)}${s.tag==='thumb'?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="uqt" data-uqd="${esc(s.k)}" aria-label="Not for me: ${esc(s.t)}">${svgDn}</button><button class="uqt" data-uqu="${esc(s.k)}" aria-pressed="${!!DB.liked[s.k]}" aria-label="Like ${esc(s.t)}">${svgUp}</button><button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}</li>`}).join('');
- /* 9.0: the next song, on a card under the player (phone) */
- {const n=(st.queue||[])[0],k=$('npPeek'),on=!!n&&st.id!=='live';if(k.hidden===on)k.hidden=!on;if(on){const t=n.t+' · '+n.a;if($('peekT').textContent!==t){$('peekT').textContent=t;$('peekArt').innerHTML=thumbOf(n)}}}
  $('upnext').innerHTML=rows||(rt.loading||rt.expanding?loadRow('Finding songs for this station…'):st.kind==='playlist'?`<li class="empty">${st.id==='fresh'?'That’s the whole mix.':'That’s the end of the playlist.'}</li>`:'<li class="empty">Nothing lined up yet.</li>');
 
 }
@@ -2308,15 +2337,14 @@ function fitArt(){if(fitIn)return fitArt1();fitIn=true;try{$('v-playing').classL
    above the tabs, so the cover takes their room; the song, its progress and the buttons stay under the cover, Up next keeps its width */
 function npPlace(){const v=$('v-playing'),b=v.querySelector('.npbar'),s=$('stSum'),m=$('modes'),w=false,p=w?v.querySelector('.side'):m.parentNode,r=w?$('tabs'):m;
  if(b.parentNode!==p||b.nextElementSibling!==s){p.insertBefore(b,r);p.insertBefore(s,r)}
- /* 9.0: the Up next card follows the settings line (the side panel hides it on wide screens) */
- {const k=$('npPeek');if(k&&s.nextElementSibling!==k)p.insertBefore(k,r)}}
+}
 function fitTitle(){const e=$('title');if(!e||!e.offsetWidth)return;const mx=sideWide()?30:26,v=$('v-playing');let f=mx;v.style.setProperty('--tf',f+'px');
  while(f>18&&e.offsetHeight>Math.ceil(f*1.18*2)+2)v.style.setProperty('--tf',--f+'px')}
 function fitArt1(){npPlace();fitTitle();fitArt0();
 const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`}
 /* 5.9 (David's 5.9 photos): the lowest thing in the player is the station's settings line when it shows, not the icon row
    (measuring to the row left the line cut off on the phone and under the tab bar on the Fold) */
-const npLow=v=>{if(v.querySelector('.side>.npbar'))return v.querySelector('.controls');{const k=$('npPeek');if(k&&!k.hidden&&k.offsetHeight)return k}const s=$('stSum');return s&&!s.hidden&&s.offsetHeight?s:v.querySelector('.npbar')};
+const npLow=v=>{if(v.querySelector('.side>.npbar'))return v.querySelector('.controls');const s=$('stSum');return s&&!s.hidden&&s.offsetHeight?s:v.querySelector('.npbar')};
 function fitArt0(){
  const a=$('art'),v=$('v-playing');if(!a||!v.classList.contains('on')||ROOT.classList.contains('seg')){if(a){a.style.width='';a.style.height=''}return}
  /* 4.3, phone: the cover runs edge to edge from the top and takes whatever the song, buttons and icon row leave */
@@ -2345,7 +2373,7 @@ const fitSt=()=>{const m=$('stMode');if(m.dataset.f)m.textContent=m.dataset.f;fo
 addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitSt();fitArt()});if(window.ResizeObserver)new ResizeObserver(()=>fitArt()).observe(document.querySelector('#npOn>div'));
 function renderPlaying(){
  /* 9.0: the cover's light swells and settles once every eight beats when the song's tempo is known */
- {const b=+(((curSt()||{}).now||{}).bpm)||0,v=b>40&&b<250?(480/b).toFixed(2)+'s':'7.5s';if(ROOT.style.getPropertyValue('--br')!==v)ROOT.style.setProperty('--br',v)}
+ {const b=+(((curSt()||{}).now||{}).bpm)||0,v=b>40&&b<250?clamp(1920/b,20,40).toFixed(1)+'s':'26s';if(ROOT.style.getPropertyValue('--bl')!==v)ROOT.style.setProperty('--bl',v)}
  {const s0=curSt();$('prev').disabled=!pastOf(s0).length}
  
  const st=curSt(),on=!!(st&&st.now);renderMini();
@@ -2356,7 +2384,7 @@ function renderPlaying(){
  $('stName').textContent=st.name;
  stSumFill(st);$('stMode').textContent=st.kind==='playlist'?(st.sub||(st.id==='fresh'?'Updated every Friday':st.shuf?'Playlist · shuffled':'Playlist')):`${modeOf(st)==='deep'?'Deep cuts · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=st.kind==='playlist'?'':`${ENERGY[st.energy-1]} energy`;fitSt();
  const art=tr.live?(tr.song&&tr.song.art?bigArt(tr.song.art):''):tr.it&&tr.it.art?bigArt(tr.it.art):'';
- if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.live?tr.t:tr.a)}">`:tile(tr.live?tr.t:tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';artTint(art);if(!art&&tr.live)setCv(monoOf(tr.t)[1])}
+ if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.live?tr.t:tr.a)}">`:tile(tr.live?tr.t:tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';{const u=$('blur');u.classList.remove('xf');void u.offsetWidth;u.classList.add('xf')}artTint(art);if(!art&&tr.live)setCv(monoOf(tr.t)[1])}
  {const sh=shown(tr);$('title').textContent=sh.t;$('artist').textContent=artLine(sh)}renderTrail();
   {const hw=st.kind!=='playlist'&&!tr.live?heardWhy(st,tr):'';$('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'}$('why').innerHTML+=(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'');
  $('up').setAttribute('aria-pressed',!!DB.liked[shown(tr).k]);$('down').setAttribute('aria-pressed','false');$('up').hidden=!!tr.live&&!tr.song;$('down').hidden=!!tr.live;
@@ -3121,7 +3149,7 @@ $('lyBtn').onclick=()=>{if(sideWide()){lyOn(false);tabGo(tabOn==='Ly'?'Up':'Ly')
 $('lyv').onclick=()=>{if(!String(getSelection()||''))lyOn(false)};
 /* 9.2: on a wide screen Up next is always open on the right, so the Lyrics button turns that side to the words and back */
 const sideWide=()=>matchMedia('(min-width:680px)').matches&&!ROOT.classList.contains('seg');
-$('npUp').onclick=$('npPeek').onclick=()=>tabGo('Up',true);
+$('npUp').onclick=()=>tabGo('Up',true);
 /* 5.6 (David: car mode doesn't need a spot under the player; it stays at the top and in the menu): a station from the song playing */
 $('npSeed').onclick=()=>{const st=curSt(),tr=st&&st.now;if(!tr)return;if(st.id==='disc'){startStation({type:'song',t:tr.t,a:tr.a,r:tr.r||'',it:tr.it||null});return}openSheet('Start a station',seedSheet(),$('npSeed'),'options')};
 $('npSet').onclick=()=>{const st=curSt();if(!st)return;stPg='';openSheet(st.name,stationSheet(),$('npSet'),'station')};
