@@ -1246,7 +1246,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await openSt(page); await page.locator('[data-era=""]').click(); ok(/Any year/.test(await toastText(page)), 'Any year lifts the era');
     /* how far it roams */
     const g = await S(page, () => window.__cy.curSt().g); ok(!!g, 'the station knows its kind of music from its first song: ' + g);
-    eq(await text(page, '#near [aria-checked=true]'), 'Mostly close', 'a station starts Mostly close (6.2: it wanders only if you say so)');
+    eq(await S(page, () => document.querySelector('#near [aria-checked=true]').getAttribute('aria-label')), 'Mostly close', 'a station starts Mostly close (6.2: it wanders only if you say so)');
     await page.click('#near [data-v="1"]');
     ok(/Stay close/.test(await toastText(page)), 'Stay close confirms it');
     { const sc = await settled(() => { const c = window.__cy, st = c.curSt(), q = st.queue; return q.length >= 3 && q.every(x => x.it && c.fam(x.it.g) === st.g); }); ok(sc, 'Stay close keeps Up next to the station’s own kind of music: ' + JSON.stringify(await S(page, () => { const c = window.__cy, st = c.curSt(); return [st.g, st.queue.map(x => x.it ? c.fam(x.it.g) : '?')]; }))); }
@@ -1729,13 +1729,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/Upbeat energy/.test(await modeLine(page)), 'energy shows in the mode line');
     await page.click('#energy [data-v="3"]');
     /* add variety: a suggestion chip */
-    const chip = page.locator('#variety [data-var]').first(); const name = (await chip.innerText()).replace(/^Add /, '').trim();
+    const chip = page.locator('#variety [data-var]').first(); const name = await chip.getAttribute('data-var'); /* 9.3: the chip is a picture with the name under it */
+    eq((await chip.locator('.nm').innerText()).replace(/\s+/g, ' ').trim(), 'Add ' + name, 'the idea reads Add and the artist’s name');
     await chip.click();
     await page.waitForFunction(() => /You’ll hear them in the mix/.test(document.getElementById('toastMsg').textContent), null, { timeout: 10000 });
     ok(new RegExp('Added ' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await toastText(page)), 'variety toast: ' + await toastText(page));
     let q = await queue(page);
     ok(q[0].tag === 'variety' && q[0].a === name, 'the added artist comes up next');
-    ok((await page.locator('.chip.seed').allInnerTexts()).some(t => t.trim() === name), 'the added artist shows as part of the station');
+    ok((await page.locator('.chip.seed .nm').allInnerTexts()).some(t => t.trim() === name), 'the added artist shows as part of the station');
     ok(/Added variety/.test(await page.locator('#upnext .row').first().innerText()), 'Up next marks added variety');
     /* add variety: typed */
     await page.fill('#vIn', 'Radiohead'); await page.locator('[data-o=addvar]').click();
