@@ -1,5 +1,5 @@
 8.0.2
-- The small player at the bottom shows a plain progress line again. The moving lines stay on the full player, where they have room.
+- The play bar is back to the waves it had before 8.0: three soft hills in the cover's colors, on the player and the small player. The thin lines from 8.0 are gone.
 
 8.0.1
 - The play bar's lines rise higher and wave more, the way they did in the preview. In 8.0 they came out flatter than intended.

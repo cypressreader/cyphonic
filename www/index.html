@@ -73,7 +73,7 @@ img{display:block}
 .pp.busy svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .pbar{flex:1}
-.eq{display:block;width:100%;height:44px;margin:-16px 0 -4px;touch-action:none;cursor:pointer;border-radius:8px}
+.eq{display:block;width:100%;height:44px;margin:-10px 0;touch-action:none;cursor:pointer;border-radius:8px}
 .eq:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .ptime{display:flex;justify-content:space-between;font-size:15px;color:var(--soft);margin-top:5px;font-variant-numeric:tabular-nums}
 .controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:360px;margin:20px auto 0}
@@ -1952,7 +1952,7 @@ function eqDraw(){
  if(hid())return false;
  const d=((curSt()||{}).now||{}).live?0:au.duration&&isFinite(au.duration)?au.duration:au.yt?0:30,t=EQ.drag??(au.currentTime||0),p=d?clamp(t/d,0,1):0;
  const still=calm(),now=performance.now()/1000,dt=Math.min(.1,now-(EQ.lt||now));EQ.lt=now;
- if(!au.paused&&!still)EQ.t=(EQ.t||0)+dt;EQ.a=still?(au.paused?0:1):(EQ.a||0)+((au.paused||!d?0:1)-(EQ.a||0))*Math.min(1,dt*3.2);
+ if(!au.paused&&!still)EQ.t=(EQ.t||0)+dt;EQ.a=still?(au.paused?0:1):(EQ.a||0)+((au.paused||!d?0:1)-(EQ.a||0))*Math.min(1,dt*5);
  /* the big bar on the player, and a thin one on the small player (David, 15 Dec) */
  const on=eqPaint(EQ.cv,1,d,p,still)|eqPaint($('miniBar'),.5,d,p,still);
  const cv=EQ.cv;cv.setAttribute('aria-valuemax',Math.round(d));cv.setAttribute('aria-valuenow',Math.round(t));cv.setAttribute('aria-valuetext',d?fmt(t)+' of '+fmt(d):'Not started');
@@ -1962,25 +1962,22 @@ function eqPaint(cv,k,d,p,still){
  const w=cv?cv.clientWidth:0,hc=w?cv.clientHeight:0;if(!w||!hc)return 0;
  const dpr=Math.min(3,window.devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(hc*dpr);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,hc);
- const big=k===1,lw=big?6:3,r=big?9.5:5,xw=w*p,y=big?hc-13:hc-r-1,bar=(x0,ww,f)=>{c.fillStyle=f;c.beginPath();if(c.roundRect)c.roundRect(x0,y-lw/2,ww,lw,lw/2);else c.rect(x0,y-lw/2,ww,lw);c.fill()};
+ const big=k===1,lw=big?6:3,r=big?9.5:5,xw=w*p,y=big?hc/2+3:hc-r-1,bar=(x0,ww,f)=>{c.fillStyle=f;c.beginPath();if(c.roundRect)c.roundRect(x0,y-lw/2,ww,lw,lw/2);else c.rect(x0,y-lw/2,ww,lw);c.fill()};
  const lt=ROOT.dataset.look==='light',ink=lt?'#121212':'#fff';
  bar(0,w,lt?'rgba(0,0,0,.16)':'rgba(255,255,255,.2)');
  /* 5.4: a stream has no length, so a live station shows one solid line */
  if(!d&&((curSt()||{}).now||{}).live){bar(0,w,lt?'#0a8f5c':'#4DE6A6');return 1}
  if(d&&xw>0){
+  /* the wave from Samsung's media panel (David, 15 Dec): three hills in the cover's colors (its second color, its own, a pale shade of it) slide toward the dot, white shine where they cross; small at the start of a song, growing as it plays, swelling slowly on its own; flat when paused */
   const hs=x=>{const m=/^hsl\(([\d.]+) ([\d.]+)% ([\d.]+)%\)$/.exec(x);return m?[+m[1],+m[2],+m[3]]:null},viv=(x,l)=>{const h=hs(x);return h?`hsl(${h[0]} ${h[1]<20?h[1]:Math.max(h[1],90)}% ${lt?Math.min(l,44):l}%)`:lt?'#0a8f5c':x},[t0,t1]=TINT.c||[ink,ink];
   /* 5.2: Samsung shows the cover's colors at full strength (a dark navy cover gives a bright blue), so do we */
   const c0=viv(t0,60),c1=viv(t1,hs(t1)&&hs(t0)&&Math.abs(((hs(t1)[0]-hs(t0)[0]+540)%360)-180)>150?42:56),pale=viv(t0,lt?70:85);
-  /* 8.0 (David picked "Ribbon + Calm" from six tries): three thin glowing lines in the cover's colors glide along the played part, then sink and draw together over the last stretch so they pour into the middle of the dot; the dot breathes slowly; flat when paused. A black-and-white cover gets white and silver lines */
-  const px=clamp(xw,r+.5,w-r-.5),T=EQ.t||0,A=(big?11.4:4.8)*EQ.a*(.4+.6*sm(px/(.4*w))),tail=Math.min(px*.6,big?78:36),lift=(big?9:4)*EQ.a,gy=(hs(t0)||[0,99])[1]<20;
-  /* 8.0.2 (David: on the small player the lines don't work): the small player shows a plain line and dot */
-  if(big&&EQ.a>.02){c.save();c.lineCap=c.lineJoin='round';c.globalAlpha=.9;
-   (gy?[[viv(t0,lt?44:74),1.9],[lt?'#121212':'#fff',2.4],[viv(t0,lt?30:88),1.5]]:[[c1,1.9],[viv(t0,66),2.4],[pale,1.5]]).forEach(([col,lwd],i)=>{const l=WAVE[i],lam=w*(.32+.09*i),g=c.createLinearGradient(0,0,px,0);
-    g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.35,col);g.addColorStop(1,col);c.strokeStyle=g;c.lineWidth=big?lwd:lwd*.6;c.shadowColor=col;c.shadowBlur=lt?0:big?9:4;c.beginPath();
-    for(let x=0;x<=px;x+=2){const u=6.2832*x/lam-T*l.s*.34+l.p,e=sm(x/(.3*px))*sm((px-x)/tail),yy=y-lift*e-A*e*(Math.sin(u)*.7+Math.sin(u*1.7+T*.22+i)*.3);x?c.lineTo(x,yy):c.moveTo(x,yy)}
-    c.lineTo(px,y);c.stroke()});c.restore()}
+  const px=clamp(xw,r+.5,w-r-.5),T=EQ.t||0,A=(big?15:8)*EQ.a*(.2+.8*sm(px/(.55*w)))*(still?1:.62+.38*(.5+.5*Math.sin(T*.55))*(.7+.3*Math.sin(T*.23+1)));
+  if(A>.3){const yb=y-lw/2+.5,Y=WAVE.map(l=>{const a=[],lam=(w*.22+px*.5)*l.k*1.2;for(let x=0;x<=px;x+=2){const u=6.2832*x/lam-T*l.s+l.p;a.push(A*l.m*(.28+.72*Math.pow(.5+.5*Math.sin(u),1.3))*(.7+.3*Math.sin(6.2832*x/(lam*1.9)+T*l.s*.45+l.p*2))*sm(x/(.32*px))*sm((px-x)/(.1*px+12*k)))}return a}),
+   path=a=>{c.beginPath();c.moveTo(0,yb);a.forEach((v,i)=>c.lineTo(i*2,yb-v));c.lineTo(px,yb);c.closePath()};
+   c.save();[c1,c0,pale].forEach((f,i)=>{c.globalAlpha=WAVE[i].a;c.fillStyle=f;path(Y[i]);c.fill()});c.globalAlpha=lt?.5:.78;path(Y[2]);c.clip();c.fillStyle='#fff';path(Y[0]);c.fill();c.restore()}
   bar(0,Math.max(lw,xw),c0);
-  {const br=still||!big?.5:(.5+.5*Math.sin(T*1.25))*EQ.a,hr=r*(big?2.3:1.6)*(1+.55*br),g=c.createRadialGradient(px,y,r*.6,px,y,hr);g.addColorStop(0,c0);g.addColorStop(1,'rgba(0,0,0,0)');c.save();c.globalAlpha=(lt?.5:1)*(.45+.4*br);c.fillStyle=g;c.beginPath();c.arc(px,y,hr,0,6.2832);c.fill();c.restore()}
+  {const g=c.createRadialGradient(px,y,r*.6,px,y,r*(big?2.3:1.6));g.addColorStop(0,c0);g.addColorStop(1,'rgba(0,0,0,0)');c.save();c.globalAlpha=lt?.35:.7;c.fillStyle=g;c.beginPath();c.arc(px,y,r*(big?2.3:1.6),0,6.2832);c.fill();c.restore()}
   c.save();c.shadowColor=c0;c.shadowBlur=big?14:7;c.fillStyle=c0;c.beginPath();c.arc(px,y,r,0,6.2832);c.fill();c.restore();c.lineWidth=big?3:1.6;c.strokeStyle='#fff';c.beginPath();c.arc(px,y,r-(big?1.5:.8),0,6.2832);c.stroke()}
  return 1;
 }
