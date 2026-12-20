@@ -294,8 +294,9 @@ async function snd(req, env, sub, u) {
         const h = await env.CY.get('sn:' + i, 'json') || {};
         /* 8.0: and songs heard before the styles were kept get those (two tries); `need` says which: f feel, s styles */
         for (const [k, x] of Object.entries(h)) { if (!x || typeof x !== 'object' || !x.t) continue;
-          const f = !x.fl && (x.ft || 0) < 3, y = !x.sy && (x.st || 0) < 2;
-          if ((f && back.length < 300) || (y && back.length < 700)) back.push({ k, t: x.t, a: x.a, fl: 1, ft: x.ft || 0, st: x.st || 0, need: (f ? 'f' : '') + (y ? 's' : '') }); }
+          /* 20 Dec review (C4): and songs heard before singing-or-instrumental was kept get that (two tries): v */
+          const f = !x.fl && (x.ft || 0) < 3, y = !x.sy && (x.st || 0) < 2, z = x.vo == null && (x.vt || 0) < 2;
+          if ((f && back.length < 300) || ((y || z) && back.length < 700)) back.push({ k, t: x.t, a: x.a, fl: 1, ft: x.ft || 0, st: x.st || 0, vt: x.vt || 0, need: (f ? 'f' : '') + (y ? 's' : '') + (z ? 'v' : '') }); }
       }
       s.sort((a, b) => (a.ts || 0) - (b.ts || 0));
       return json({ s: s.concat(back) });

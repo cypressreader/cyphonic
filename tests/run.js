@@ -2531,8 +2531,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(k.slice(4).join(','), '1,1,0.85,1', 'a relative key or the next one along mixes; far keys are nudged down; unknown is neutral');
     const sk = await S(page, () => { const f = window.__cy.skipWeight; return [f(3, 240), f(12, 240), f(40, 240), f(100, 240), f(150, 240), f(220, 240), f(25, 30), f(0, 240)]; });
     eq(sk.join(','), '1.5,1,0.5,0.25,0.1,0,0,1', 'a skip counts less the later it comes; a preview heard past 20 s is not a skip; one before the song starts is a plain skip: ' + sk);
-    const arc = await S(page, () => { const c = window.__cy, st = { energy: 3, seeds: [], ai: 0 }; const out = []; const was = c.curSt(); st.seeds = was.seeds; st.id = was.id; for (let i = 0; i < 8; i++) { st.ai = i; out.push(c.arcTarget(st)); } return out; });
-    ok(arc[0] === null || (arc[5] > arc[0] && arc[7] < arc[5]), 'the arc builds to a peak, then takes a breather: ' + arc);
+    const arc = await S(page, () => { const c = window.__cy, st = { energy: 3, seeds: [], ai: 0 }; const out = []; const was = c.curSt(); st.seeds = was.seeds; st.id = was.id; for (let i = 0; i < 8; i++) { out.push(c.arcTarget(st, i)); } return out; });
+    ok(arc[0] === null || (arc[3] > arc[0] && arc[4] < arc[3]), 'the arc builds to a peak, then takes a breather: ' + arc);
     const tw = await S(page, () => { const c = window.__cy, D = c.DB, a = D.stations[0], b = JSON.parse(JSON.stringify(a)); b.id = 'other'; b.aw = {}; D.stations.push(b); a.aw = a.aw || {};
       const ak = 'testartist'; D.artists[ak] = { n: 'Test', w: 0, p: 0 }; const w0 = D.artists[ak].w; D.artists[ak].w = 1; c.stTaste(a, ak, 1 - w0);
       const eff = s => (D.artists[ak].w * .4) + (s.aw[ak] || 0); return [eff(a), eff(b)]; });
@@ -3149,7 +3149,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await gear(page, 'play'); await page.locator('input[name=level]').check(); await page.click('#sheetClose');
     await S(page, () => { const tr = window.__cy.curSt().now; tr.r = tr.r || 'rec-test'; window.__cy.CACHE.set('snd', tr.r, [120, 6, -10]); window.__cy.volTick(); });
     const v = await S(page, () => window.__cy.au.volume);
-    ok(v > .28 && v < .35, 'with same volume on, a song measured 10 dB loud plays at about a third: ' + v);
+    ok(v > .33 && v < .37, 'with same volume on, a song measured 10 dB loud plays at about a third (9 dB down, the most the wider range turns a song down): ' + v);
     await gear(page, 'play'); await page.locator('input[name=level]').uncheck(); await page.click('#sheetClose');
     await S(page, () => window.__cy.volTick()); eq(await S(page, () => window.__cy.au.volume), 1, 'off again: full volume');
     /* sleep timer: from the song's options */
@@ -3600,6 +3600,127 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     globalThis.fetch = async (u, q) => { if (String(u).includes('api.anthropic.com')) { asks++; return new Response(JSON.stringify({ usage: {}, content: [{ type: 'text', text: JSON.stringify({ say: 'Bristol trip hop.', periods: [], peers: [], roots: [], heirs: [], essentials: [], feel: [], dont: [] }) }] })); } return realFetch(u, q); };
     try { const b1 = await (await call('brief', { kind: 'artist', a: 'Portishead' }, su.t, { ANTHROPIC_API_KEY: 'k' })).json(), b2 = await (await call('brief', { kind: 'artist', a: 'portishead ' }, su.t, { ANTHROPIC_API_KEY: 'k' })).json();
       ok(b1.say === 'Bristol trip hop.' && b2.say === b1.say && asks === 1, 'the server writes a brief once and gives everyone the kept copy (asked ' + asks + ' time)'); } finally { globalThis.fetch = realFetch; }
+    await ctx.close();
+  };
+  tests['20 Dec review, flow: where the music starts and ends, blends chosen per pair, a thread between songs, the wave by songs heard, volume, one energy scale'] = async () => {
+    const r = await ytOpen({ test: { fast: true, ytStall: 1500, noBrief: true, noDzTop: true, noDzGain: true } }); const { ctx, page } = r;
+    await page.evaluate(() => { window.__v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); });
+    await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q === x.a + ' ' + x.t) || { t: q, a: q }; return mk(tr.t, tr.a); }; }, ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    /* F1 */
+    const f1 = await S(page, async () => { const o = {}, ft = fetchT; let asked = '';
+      fetchT = async u => { asked = u; return { ok: true, status: 200, json: async () => [{ videoID: 'zzzzzzzzzzz', segments: [{ segment: [0, 50], videoDuration: 280 }] }, { videoID: 'abc12345678', segments: [{ segment: [0, 21.8], videoDuration: 280 }, { segment: [249, 280], videoDuration: 280 }, { segment: [100, 110], videoDuration: 280 }] }] }; };
+      TEST.sb = 'https://sb.test/'; o.seg = (await sbOf('abc12345678')).join(); o.asked = asked.replace(/[0-9a-f]{4}\?/, 'HASH?'); fetchT = async () => ({ ok: false, status: 404 }); o.none = (await sbOf('nothing0000')).join();
+      fetchT = async () => ({ ok: false, status: 500 }); o.down = await sbOf('serverdown0'); o.kept = CACHE.get('sb', 'serverdown0'); fetchT = ft; delete TEST.sb;
+      const st = window.__cy.curSt(), id = au.src.slice(-11); o.end0 = songEnd(st.now, 241); CACHE.set('sb', id, [0, 200]); o.end1 = songEnd(st.now, 241); CACHE.set('sb', id, [0, 0]);
+      for (const p of window.__yt.search) void p; return o; });
+    eq(f1.seg + ' | ' + f1.asked + ' | ' + f1.none + ' | ' + f1.down + ' ' + f1.kept, '21.8,249 | https://sb.test/HASH?categories=%5B%22music_offtopic%22%5D | 0,0 | undefined undefined', 'F1: the opening and closing non-music parts are read (asked by hash, nothing kept when the list is down)');
+    ok(f1.end0 === 241 && f1.end1 === 200, 'F1: the song ends where the closing part begins: ' + f1.end0 + ', ' + f1.end1);
+    /* F1: the next upload starts after its spoken opening */
+    const cur = await S(page, () => window.__yt.current); await S(page, () => { const st = window.__cy.curSt(), mark = v => v && v.forEach && v.forEach(id => CACHE.set('sb', id, [7, 0])); for (const q of st.queue.slice(0, 2)) mark(CACHE.get('yt', q.k)); window.__sbAll = true; const set = CACHE.set.bind(CACHE); CACHE.set = (ns, k, v) => { set(ns, k, v); if (ns === 'yt' && v && v.forEach) v.forEach(id => set('sb', id, [7, 0])); }; });
+    const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0, 10000);
+    await page.waitForFunction(c => window.__yt.current !== c && window.__cy.au.yt && (window.__yt.seeks || []).includes(7), cur, { timeout: 8000 }).catch(() => {});
+    ok(await S(page, () => (window.__yt.seeks || []).includes(7)), 'F1: a full song starts after its opening non-music part: ' + JSON.stringify(await S(page, () => window.__yt.seeks)));
+    /* F2 */
+    const f2 = await S(page, () => { const T = (g, x) => Object.assign({ t: 'S', a: 'A', it: { g, d: '2015-01-01' } }, x || {}), o = {}; delete DB.xfade; DB.smooth = true;
+      CACHE.set('snd', 'd1', [124, 7]); CACHE.set('snd', 'd2', [126, 7]); CACHE.set('key', 'd1', 5); CACHE.set('key', 'd2', 5); CACHE.set('snd', 'p1', [100, 8]); CACHE.set('snd', 'p2', [140, 8]); CACHE.set('snd', 'p3', [101, 5]); CACHE.set('key', 'p1', 1); CACHE.set('key', 'p4', 6); CACHE.set('snd', 'p4', [100, 8]);
+      o.auto = chgOf(); o.pop = blendFor(T('Pop'), T('Pop')); o.old = blendFor(T('Rock', { it: { g: 'Rock', d: '1977-02-04' } }), T('Rock')); o.classical = blendFor(T('Classical'), T('Pop')); o.jazz = blendFor(T('Pop'), T('Jazz'));
+      o.live = blendFor(T('Rock', { t: 'Song (Live at Leeds)' }), T('Rock')); o.hiphop = blendFor(T('Hip-Hop/Rap'), T('Pop')); o.dance = blendFor(T('Dance', { r: 'd1' }), T('Electronic', { r: 'd2' }));
+      o.tempo = blendFor(T('Pop', { r: 'p1' }), T('Pop', { r: 'p2' })); o.drop = blendFor(T('Pop', { r: 'p1' }), T('Pop', { r: 'p3' })); o.clash = blendFor(T('Pop', { r: 'p1' }), T('Pop', { r: 'p4' }));
+      DB.xfade = 3; o.fixed = blendFor(T('Dance', { r: 'd1' }), T('Electronic', { r: 'd2' })); o.sel = chgOf(); DB.xfade = 'auto'; o.sel2 = chgOf(); DB.smooth = false; o.off = chgOf(); DB.smooth = true; delete DB.xfade; return o; });
+    eq(JSON.stringify(f2), JSON.stringify({ auto: 'auto', pop: 6, old: 9, classical: 0, jazz: 0, live: 0, hiphop: 3, dance: 11, tempo: 3, drop: 3, clash: 3, fixed: 3, sel: '3', sel2: 'auto', off: 'off' }), 'F2: Auto chooses the blend for each pair, and a set length still wins');
+    /* F3, F4, F5, F6 */
+    const o = await S(page, () => { const st = window.__cy.curSt(), rt = rtOf(st), o = {}; TEST.noRandom = true;
+      const mk = (t, a, x) => addCand(st, mkTrack(t, a, Object.assign({ src: 'fans', rank: 20 }, x || {}))); ['Twin Act', 'Odd Act'].forEach(a => { mk('Pad A', a); mk('Pad B', a); });
+      const es = (c, sy) => CACHE.set('es', c.k, [100, 6, -8, 5, 0.5, { f: [], v: 'original', d: '', ab: '', sy }]);
+      const prev = mkTrack('Before', 'Prior Act', {}); es(prev, [1, 0.9, 2, 0.4]); const twin = mk('Twin Tune', 'Twin Act'), odd = mk('Odd Tune', 'Odd Act'), bare = mk('Bare Tune', 'Twin Act'); es(twin, [1, 0.9, 2, 0.4]); es(odd, [7, 0.9, 8, 0.4]);
+      const cx = x => Object.assign({ ex: new Set(), last: '', cnt: {}, relax: false, ...panelCtx(st, prev), pn: null, slot: null, mood: null }, x || {}), sc = (c, x) => scoreC(st, c, cx(x));
+      const b0 = sc(twin, { psy: null }), b1 = sc(odd, { psy: null }); o.twin = sc(twin, { turn: false }) / b0; o.odd = sc(odd, { turn: false }) / b1; o.turnTwin = sc(twin, { turn: true }) / b0; o.turnOdd = sc(odd, { turn: true }) / b1; o.bare = sc(bare, { turn: false }) / sc(bare, { psy: null });
+      st.thr = 2; o.t2 = panelCtx(st, prev).turn; st.thr = 3; o.t3 = panelCtx(st, prev).turn; st.thr = 0;
+      /* F4 */
+      const fp = st.fp, seeds = st.seeds, nm = st.name; st.seeds = [{ type: 'artist', a: 'Wave Band' }]; st.fp = { art: 1, e0: 4, e1: 8, y0: 0, y1: 0, core: [] }; st.energy = 3;
+      o.wave = Array.from({ length: 15 }, (x, i) => arcTarget(st, i) - dayLean(st)).map(v => Math.round(v * 10) / 10).join(); st.name = 'Wind down'; o.mellow = Math.round((arcTarget(st, 10) - dayLean(st)) * 10) / 10; st.name = nm; st.energy = 5; o.dial = arcTarget(st, 10); st.energy = 3;
+      const S0 = { t: SIT.t, n: SIT.n }, q = st.queue; SIT.t = Date.now(); SIT.n = 4; st.queue = q.slice(0, 2); o.pos = arcPos(st); SIT.t = Date.now() - 31 * 60e3; o.away = [sitN(), arcPos(st)].join(); sitTick(); o.fresh = SIT.n; sitTick(); o.second = SIT.n;
+      const own = addCand(st, mkTrack('Known Hit', 'Wave Band', { src: 'own', rank: 2 })), deepc = addCand(st, mkTrack('Lesser Known', 'Wave Band', { src: 'own', rank: 9 }));
+      o.open = sc(own, { pos: 0, psy: null }) / sc(own, { pos: 3, psy: null }); o.open2 = sc(deepc, { pos: 0, psy: null }) / sc(deepc, { pos: 3, psy: null });
+      st.seeds = seeds; st.fp = fp; st.queue = q; SIT.t = S0.t; SIT.n = S0.n;
+      /* F5 */
+      const k = st.now.k, lv = g => { CACHE.set('dzg', k, g); return Math.round(levelOf() * 100) / 100; }; const yt = au.yt; o.lv = [lv(-10), lv(-4), lv(-1), lv(2.5), lv(6)].join(); o.yt = yt;
+      CACHE.set('dzg', k, 0); const r0 = st.now.r; st.now.r = 'lvl'; CACHE.set('snd', 'lvl', [100, 5, -6]); o.ab = Math.round(levelOf() * 100) / 100; CACHE.set('snd', 'lvl', [100, 5]); const e = CACHE.get('es', k), s2 = CACHE.get('snd2', k); CACHE.set('es', k, 0); CACHE.set('snd2', k, 0); o.unknown = levelOf(); CACHE.set('es', k, e || 0); CACHE.set('snd2', k, s2 || 0); st.now.r = r0;
+      /* F6 */
+      const cal = DB.cal; DB.cal = []; const ph = mkTrack('Phone Only', 'Meter Act', {}); CACHE.set('snd2', ph.k, [120, 5, null, 0.3]); o.raw = JSON.stringify(sndOf(ph));
+      for (let i = 0; i < 49; i++) DB.cal.push([1 + i % 9, 2 + i % 9]); calFit.n = -1; o.at49 = sndOf(ph).en; DB.cal.push([3, 4]); calFit.n = -1; o.at50 = sndOf(ph).en; CACHE.set('snd2', ph.k, [120, 5, null, 0.05]); o.unsure = sndOf(ph).bpm;
+      const pr = mkTrack('Paired', 'Meter Act', {}); CACHE.set('snd2', pr.k, [100, 4, null, 0.4]); CACHE.set('es', pr.k, [100, 6, -8, 5, 0.5]); const n0 = DB.cal.length; calAdd(pr.k); calAdd(pr.k); o.pair = DB.cal.length - n0 + ':' + DB.cal[DB.cal.length - 1]; DB.cal = cal; calFit.n = -1;
+      TEST.noRandom = false; return o; });
+    ok(Math.abs(o.twin - 1.4) < 0.01 && Math.abs(o.odd - 0.7) < 0.01 && Math.abs(o.bare - 1) < 0.005, 'F3: a near twin of the last song is lifted 40%, a stranger held back 30%, an unheard song left alone (' + o.twin.toFixed(2) + ', ' + o.odd.toFixed(2) + ')');
+    ok(o.turnOdd > o.turnTwin && Math.abs(o.turnTwin - 0.75) < 0.01 && o.t2 === false && o.t3 === true, 'F3: every fourth pick turns to another corner (' + o.turnTwin.toFixed(2) + ', ' + o.turnOdd.toFixed(2) + ')');
+    eq(o.wave, '6,6.5,7,7.8,5.4,6,6.5,7,7.4,7.8,8,7.2,6.4,5.4,4.6', 'F4: a 15-song wave: opener, build, first peak, breather, longer build, main peak at song 11, glide down');
+    ok(o.mellow === 7 && o.dial === (await S(page, () => ETARGET[4])), 'F4: half size on a mellow station, flat when the Energy dial is set by hand (' + o.mellow + ', ' + o.dial + ')');
+    eq(o.pos + ' ' + o.away + ' ' + o.fresh + ' ' + o.second, '7 -1,2 0 1', 'F4: the place in the wave counts songs heard this sitting, and 30 minutes away starts over');
+    ok(Math.abs(o.open - 2.5) < 0.01 && Math.abs(o.open2 - 1) < 0.01, 'F4: a sitting opens with a well-known song by the station’s own artist');
+    eq(o.lv + ' ' + o.ab + ' ' + o.unknown, (o.yt ? '0.47,0.47,0.67,1,1 0.47' : '0.35,0.47,0.67,1,1 0.38') + ' 0.6', 'F5: loud songs play about half way down so quiet ones can meet them; Deezer first, then the measured number, a middle setting when unknown');
+    eq(o.raw + ' ' + o.at49 + ' ' + o.at50 + ' ' + o.unsure + ' ' + o.pair, '{"bpm":120,"en":5,"own":true} 5 6 0 1:4,6', 'F6: from 50 pairs on the phone’s readings are moved onto the library’s scale; an unsure tempo is ignored');
+    await ctx.close();
+  };
+  tests['20 Dec review, curation: periods, an hour planned like a show, the real connection under a song, mood recipes, kinds with a decade'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30, years: true }, test: { fast: true, noBrief: true, noDzTop: true, noDzGain: true } });
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click(); await waitQueue(page, 6);
+    const o = await S(page, () => { const st = window.__cy.curSt(), rt = rtOf(st), o = {}; TEST.noRandom = true;
+      const keep = { seeds: st.seeds, fp: st.fp, ai: st.ai, pn: st.pn, br: st.br, adv: st.adv, queue: st.queue };
+      const cx = x => Object.assign({ ex: new Set(), last: '', cnt: {}, relax: false, ...panelCtx(st, null), pn: null, slot: null, per: null, want: '', psy: null }, x || {}), sc = (c, x) => scoreC(st, c, cx(x));
+      /* C2 */
+      st.seeds = [{ type: 'artist', a: 'Era Band' }]; st.fp = { art: 1, y0: 1972, y1: 1990, e0: 0, e1: 0, core: [] };
+      const own = (t, y, x) => addCand(st, mkTrack(t, 'Era Band', Object.assign({ src: 'own', rank: 20, it: { t, a: 'Era Band', d: y + '-01-01', alb: 'Album ' + y, n: 3 } }, x || {})));
+      const E = [1968, 1969, 1970, 1971].map((y, i) => own('Early ' + i, y)), C = [1976, 1978, 1980, 1984].map((y, i) => own('Classic ' + i, y)), L = [1995, 1999, 2004].map((y, i) => own('Late ' + i, y));
+      o.per = JSON.stringify(periodsOf(st)); const pN = n => { st.pn = n; return (periodNow(st) || ["none"])[0]; }; o.p0 = pN(0); o.p1 = pN(5); o.p2 = pN(10); o.p3 = pN(15); o.p4 = pN(20); o.dbg = JSON.stringify(rt.pl);
+      const base = sc(C[0]); o.inP = sc(C[0], { per: ['classic', 1975, 1987] }) / base; o.outP = sc(E[0], { per: ['classic', 1975, 1987] }) / sc(E[0]);
+      st.br = { say: 'x', peers: {}, dont: [], feel: [], roots: [], heirs: [], per: [['early', 1967, 1972, []], ['classic', 1973, 1985, []]] }; o.perB = periodsOf(st).map(p => p[0] + p[1]).join(); st.br = keep.br;
+      st.seeds = [{ type: 'artist', a: 'Era Band' }, { type: 'artist', a: 'Other' }]; o.many = periodsOf(st); st.seeds = [{ type: 'artist', a: 'Era Band' }];
+      /* C5 */
+      st.adv = 50; o.plan = Array.from({ length: 12 }, (x, i) => { st.ai = i; return planWant(st); }).join();
+      st.br = { say: 'x', peers: { [artistKey('Peer Act')]: ['Peer Act', 'Label mate on Sub Pop'] }, dont: [], feel: [], roots: ['Root Act'], heirs: ['Heir Act'], per: [] }; rt.relN = '';
+      const root = addCand(st, mkTrack('Root Song', 'Root Act', { src: 'sim', rank: 1 })); root.rl = 'root'; const heir = addCand(st, mkTrack('Heir Song', 'Heir Act', { src: 'sim', rank: 1 })); heir.rl = 'heir';
+      o.plan2 = Array.from({ length: 12 }, (x, i) => { st.ai = i; return planWant(st); }).join(); st.adv = 10; st.ai = 11; o.low = planWant(st); st.adv = 90; st.ai = 6; o.high = planWant(st); st.adv = 50;
+      st.seeds = [{ type: 'artist', a: 'Era Band' }, { type: 'artist', a: 'Other' }]; st.ai = 2; o.multi = planWant(st); st.seeds = [{ type: 'artist', a: 'Era Band' }];
+      const peer = addCand(st, mkTrack('Peer Song', 'Peer Act', { src: 'fans', rank: 20 })), wild = addCand(st, mkTrack('Wild Song', 'Nobody Known', { src: 'fans', rank: 20 }));
+      const R = (c, W) => Math.round(sc(c, { want: W }) / sc(c) * 100) / 100; C[1].dc = 1; C[0].dc = 0;
+      o.roles = [R(C[0], 'own'), R(peer, 'own'), R(peer, 'peer'), R(C[0], 'peer'), R(C[1], 'deep'), R(C[0], 'deep'), R(root, 'root'), R(peer, 'root'), R(heir, 'heir'), R(wild, 'wild'), R(peer, 'wild')].join();
+      /* C6 */
+      const W = c => whyText(st, c); o.why = [W(root), W(heir), W(peer), W(C[1]), W(C[0]), W(own('Long One', 1980, { it: { t: 'Long One', a: 'Era Band', d: '1980-01-01', alb: 'An Album With A Very Long Name Indeed, Volume Two', n: 2 }, rank: 3 })), W(own('Hits One', 1981, { it: { t: 'Hits One', a: 'Era Band', d: '1981-01-01', alb: 'Greatest Hits', n: 2 }, rank: 30 }))].join(' | ');
+      CACHE.set('facts', artistKey('Peer Act'), [['From', 'Seattle, Washington']]); CACHE.set('facts', artistKey('Town Mate'), [['From', 'Seattle, Washington']]); delete st.br.peers[artistKey('Peer Act')];
+      const mate = mkTrack('Mate Song', 'Town Mate', { src: 'fans', rank: 5, it: { t: 'Mate Song', a: 'Town Mate', d: '1991-05-01' } }); peer.it = { t: 'Peer Song', a: 'Peer Act', d: '1992-01-01' }; st.queue = [mate, peer]; o.place = W(peer); st.queue = [peer]; o.noPlace = W(peer);
+      Object.assign(st, keep); rt.relN = '';
+      /* C4 */
+      const lk = (t, a, f) => { const k = keyOf(t, a); DB.liked[k] = { t, a, ts: Date.now(), sid: 'x' }; CACHE.set('es', k, [100, 5, -8, 5, 0.2, { f, v: 'original', d: '', ab: '' }]); };
+      lk('Calm One', 'Quiet A', ['focus', 'chill']); lk('Calm Two', 'Quiet B', ['peaceful']); lk('Calm Three', 'Quiet C', ['dreamy', 'focus']); lk('Loud One', 'Loud A', ['party', 'focus']); lk('Calm Four', 'Quiet A', ['focus']);
+      o.songs = moodSongs(MOODR.focus).map(l => l.t).sort().join();
+      const ms = { sk: 'mood:focus', seeds: st.seeds, name: 'Focus', energy: 2, fe: Object.assign({}, MOODR.focus.fe), mr: { bpm: MOODR.focus.bpm, md: null, vo: 1 }, queue: [], id: st.id }; const mc = (t, x, snd) => { const c = addCand(st, mkTrack(t, 'Mood Act', { src: 'fans', rank: 20 })); CACHE.set('es', c.k, [snd || 100, 5, -8, 5, 0.2, Object.assign({ f: ['focus'], v: 'original', d: '', ab: '' }, x)]); return c; };
+      const sm = (c) => scoreC(ms, c, { ex: new Set(), last: '', cnt: {}, relax: true }), plain = sm(mc('Plain', {})); o.inst = sm(mc('Instrumental', { vo: 10 })) / plain; o.sung = sm(mc('Sung', { vo: 90 })) / plain; o.busy = sm(mc('Busy', { vo: 50, eg: 80 })) / plain; o.fast = sm(mc('Fast', {}, 160)) / plain;
+      TEST.noRandom = false; return o; });
+    eq(o.per + ' ' + [o.p0, o.p1, o.p2, o.p3, o.p4].join(), '[["early",0,1974],["classic",1975,1987],["late",1988,9999]] classic,early,classic,late,classic', 'C2: an artist station opens in the classic period and moves between periods in runs of five songs');
+    ok(Math.abs(o.inP - 1.5) < 0.01 && Math.abs(o.outP - 0.55) < 0.01 && o.perB === 'early1967,classic1973' && o.many === null, 'C2: the artist’s songs from the current period are favored; the brief’s periods win; a station of several artists has none');
+    eq(o.plan, 'own,peer,own,peer,deep,peer,own,peer,peer,own,peer,wild', 'C5: the hour’s plan, with peers standing in while no root or heir is known');
+    eq(o.plan2 + ' ' + o.low + ' ' + o.high + ' ' + o.multi, 'own,peer,own,peer,deep,peer,own,root,peer,own,heir,wild own wild peer', 'C5: a root and an heir get their places; the Adventurous dial moves one place; several artists share the own places');
+    eq(o.roles, '1.6,0.75,1.6,0.75,6,0.75,4,0.75,4,1.6,0.75', 'C5: each place leans toward the songs that fill it');
+    eq(o.why, 'An influence on Era Band | Influenced by Era Band | Label mate on Sub Pop | Deep cut from Album 1978 (1978) | Track 3 of Album 1976 (1976) | A fan favorite | More from them', 'C6: the line under a song names the real connection');
+    ok(o.place === 'Seattle, 1992, like the song before' && /^For fans of /.test(o.noPlace), 'C6: the same town and years as the song before is said, and only then: ' + o.place + ' | ' + o.noPlace);
+    eq(o.songs, 'Calm One,Calm Three,Calm Two', 'C4: a mood starts from liked songs that carry its feel, one per artist, none with an unwanted feel');
+    ok(Math.abs(o.inst - 1.6) < 0.01 && Math.abs(o.sung - 0.55) < 0.01 && Math.abs(o.busy - 0.7) < 0.01 && Math.abs(o.fast - 0.5) < 0.01, 'C4: Focus leans to little singing, away from songs that demand attention and from tempos outside its range (' + [o.inst, o.sung, o.busy, o.fast].map(x => x.toFixed(2)) + ')');
+    /* C4: opening a mood with enough liked songs that carry the feel */
+    const md = await S(page, () => { moodStation('focus'); const st = window.__cy.curSt(); return { sk: st.sk, seeds: st.seeds.map(x => x.type).join(), fe: st.fe && st.fe.focus, bpm: st.mr && st.mr.bpm.join(), fp: !!fpOf(st) }; });
+    eq(JSON.stringify(md), JSON.stringify({ sk: 'mood:focus', seeds: 'song,song,song', fe: 1, bpm: '55,125', fp: false }), 'C4: Focus is built from its recipe and three liked songs');
+    /* C7 */
+    const c7 = await S(page, () => ({ a: JSON.stringify(tagEra('90s alternative')), b: JSON.stringify(tagEra("soul 70's")), c: JSON.stringify(tagEra('1980s new wave radio')), d: tagEra('alternative'), e: tagEra('90s zzzznotakind'), lab: eraLab('1990') + '|' + eraLab('') }));
+    ok(/"era":"1990"/.test(c7.a) && /alternative/i.test(c7.a) && /"era":"1970"/.test(c7.b) && /"era":"1980"/.test(c7.c) && c7.d === null && c7.e === null && c7.lab === '90s |', 'C7: a decade typed with a kind is understood: ' + JSON.stringify(c7));
+    await page.evaluate(() => { location.hash = 'start'; }); await page.waitForSelector('#v-start.on'); await page.fill('#q', '70s soul');
+    await page.waitForFunction(() => /70s .*radio/i.test(document.getElementById('results').textContent), null, { timeout: 8000 });
+    await page.locator('#results .row', { hasText: /70s .*radio/i }).first().click();
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && /^tag:.*:1970$/.test(s.sk || ''); }, null, { timeout: 10000 });
+    const ts = await S(page, () => { const s = window.__cy.curSt(); return { name: s.name, era: s.era, n: s.seeds.length, desc: s.desc }; });
+    ok(/^70s .+ radio$/.test(ts.name) && ts.era === '1970' && ts.n >= 2 && /1970 to 1979/.test(ts.desc), 'C7: the station carries the decade, a lineup and a one-line description: ' + JSON.stringify(ts));
     await ctx.close();
   };
   tests['20 Dec review, sound: one-tap Wrong version, a second search when only a music video is found, and the shared list of uploads'] = async () => {

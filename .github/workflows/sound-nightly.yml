@@ -29,6 +29,9 @@ jobs:
           mkdir -p scripts/sound/models && cd scripts/sound/models
           for u in feature-extractors/discogs-effnet/discogs-effnet-bs64-1.pb classification-heads/mood_happy/mood_happy-discogs-effnet-1.pb classification-heads/mood_sad/mood_sad-discogs-effnet-1.pb; do
             [ -s "$(basename $u)" ] || curl -sSfL --retry 3 -O "https://essentia.upf.edu/models/$u"; done
+          # singing or instrumental, and how engaging: optional, the listen goes on without them
+          for u in classification-heads/voice_instrumental/voice_instrumental-discogs-effnet-1.pb classification-heads/engagement/engagement_2c-discogs-effnet-1.pb; do
+            [ -s "$(basename $u)" ] || curl -sSfL --retry 3 -O "https://essentia.upf.edu/models/$u" || rm -f "$(basename $u)"; done
       - name: Listen
         env: { MAX_SONGS: "${{ github.event_name == 'push' && '30' || '800' }}" }   # a trial run (a push of RUN) hears 30
         run: python3 scripts/sound/measure.py

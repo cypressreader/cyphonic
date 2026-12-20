@@ -61,6 +61,25 @@ class Ear:
         self.act = es.TensorflowPredictEffnetDiscogs(graphFilename=os.path.join(MODELS, 'discogs-effnet-bs64-1.pb'))  # 8.0: the same model's 400 styles (shoegaze, soft rock, tribal house...)
         self.happy = es.TensorflowPredict2D(graphFilename=os.path.join(MODELS, 'mood_happy-discogs-effnet-1.pb'), output='model/Softmax')
         self.sad = es.TensorflowPredict2D(graphFilename=os.path.join(MODELS, 'mood_sad-discogs-effnet-1.pb'), output='model/Softmax')
+        # 20 Dec review (C4): singing or instrumental, and how much a song demands attention. Both heads are optional: a night without the files hears as before
+        head = lambda n: es.TensorflowPredict2D(graphFilename=os.path.join(MODELS, n), output='model/Softmax') if os.path.exists(os.path.join(MODELS, n)) else None
+        self.voice = head('voice_instrumental-discogs-effnet-1.pb'); self.engage = head('engagement_2c-discogs-effnet-1.pb')
+
+    def voice_of(self, e):
+        """vo: how sure the model is that someone sings (0-100); eg: how engaging, attention-taking, it finds the song (0-100)"""
+        out = {}
+        try:
+            if self.voice is not None:
+                out['vo'] = int(round(float(self.voice(e)[:, 1].mean()) * 100))  # classes: instrumental, voice
+            if self.engage is not None:
+                out['eg'] = int(round(float(self.engage(e)[:, 1].mean()) * 100))  # classes: not engaging, engaging
+        except Exception as x:
+            print('  voice head failed', type(x).__name__, str(x)[:80])
+        return out
+
+    def voice_only(self, path):
+        x16 = self.es.MonoLoader(filename=path, sampleRate=16000, resampleQuality=4)()
+        return self.voice_of(self.emb(x16)) if len(x16) >= 16000 * 5 else {}
 
     def hear(self, path):
         """the numbers AcousticBrainz kept, so the app treats them the same way: bpm, average loudness,
@@ -75,8 +94,10 @@ class Ear:
         x16 = es.MonoLoader(filename=path, sampleRate=16000, resampleQuality=4)()
         e = self.emb(x16)
         hp = float(self.happy(e)[:, 0].mean()); sd = float(self.sad(e)[:, 1].mean())
-        return {'bpm': round(float(bpm), 1), 'loud': round(loud, 3), 'dn': round(float(dn), 3), 'rg': round(float(rg), 1),
-                'kk': kk, 'ks': ks, 'md': round(hp - sd, 2), 'sy': self.styles(x16)}
+        out = {'bpm': round(float(bpm), 1), 'loud': round(loud, 3), 'dn': round(float(dn), 3), 'rg': round(float(rg), 1),
+               'kk': kk, 'ks': ks, 'md': round(hp - sd, 2), 'sy': self.styles(x16)}
+        out.update(self.voice_of(e))
+        return out
 
     def styles(self, x16):
         """8.0, how it sounds: the ten strongest of the model's 400 styles as [number, strength 0-100, ...]. Two songs sound alike
@@ -196,6 +217,9 @@ def main():
                     if v != 0 and 's' in need and s.get('fl'):
                         sy = ear.styles_of(f)
                         v.update({'sy': sy} if sy else {'st': s.get('st', 0) + 1})
+                    if v != 0 and 'v' in need and s.get('fl'):
+                        vo = ear.voice_only(f)
+                        v.update(vo if 'vo' in vo else {'vt': s.get('vt', 0) + 1})
                     if v != 0:
                         tried = 'f' in need and not gem['stop'] and gem['n'] < FEEL_MAX
                         g = feel(f, s, gem) if 'f' in need else None
