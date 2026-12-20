@@ -2303,7 +2303,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         /* Android's visualizer, in miniature: asking grants it; the test sends the levels */
         visStart: P(o => { log.vis = (log.vis || []).concat([o && o.ask ? 'ask' : 'start']); log.visGranted = log.visGranted || !!(o && o.ask); return { granted: log.visGranted, on: log.visGranted }; }), visStop: P(() => { log.vis = (log.vis || []).concat(['stop']); return { granted: log.visGranted, on: false }; }),
         addListener: (n, cb) => { if (n === 'vis') window.__visCb = cb; return Promise.resolve({ remove() {} }); } },
-      CapacitorHttp: { request: o => { if (!/youtubei\/v1\/search/.test(o.url)) return Promise.reject(new Error('only YouTube goes through here in this test'));
+      CapacitorHttp: { request: o => { if (/apitest\/ytv/.test(o.url)) { if (o.method === 'POST') { (window.__yt.told = window.__yt.told || []).push(o.data); return Promise.resolve({ status: 200, data: { ok: 1 } }); } return Promise.resolve({ status: 200, data: { r: window.__yt.shared || {} } }); }
+        if (!/youtubei\/v1\/search/.test(o.url)) return Promise.reject(new Error('only YouTube goes through here in this test'));
         log.search.push(o.data.query); if (log.searchStatus !== 200) return Promise.resolve({ status: log.searchStatus, data: '' });
         return new Promise(r => setTimeout(() => r({ status: 200, data: JSON.stringify(window.__ytAnswer(o.data.query)) }), 30)); } } } };
   };
@@ -2312,7 +2313,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    const set=n=>{s=n;setTimeout(()=>o.events.onStateChange&&o.events.onStateChange({data:n}),0)};
    const load=(v,play)=>{id=v;base=0;t0=0;(muted?(L.preps=L.preps||[]):L.loads).push(v);L.current=v;cur=v;set(play?3:5);if(L.blocked.has(v)||L.blocked.has('*')){setTimeout(()=>o.events.onError&&o.events.onError({data:150}),20);return}if(play&&!(L.needTap&&!L.tapped))setTimeout(()=>{if(cur===v){t0=Date.now();set(1)}},40)};
    me.loadVideoById=v=>load(v,true);me.cueVideoById=v=>load(v,false);me.getIframe=()=>f;L.tap=()=>{L.tapped=true;L.ps[L.ps.length-1].playVideo()};
-   me.playVideo=()=>{if(L.blocked.has(id)||L.blocked.has('*'))return;if(s!==1){t0=Date.now();set(1)}};
+   me._buf=()=>{base=me.getCurrentTime();set(3)};L.buffer=()=>live()._buf();me.playVideo=()=>{if(L.stuck||L.blocked.has(id)||L.blocked.has('*'))return;if(s!==1){t0=Date.now();set(1)}};
    me.pauseVideo=()=>{if(s===1){base+=(Date.now()-t0)/1000;set(2)}};
    me.stopVideo=()=>{base=0;set(5)};me.seekTo=v=>{base=v;t0=Date.now();(L.seeks=L.seeks||[]).push(v)};
    me.getCurrentTime=()=>s===1?base+(Date.now()-t0)/1000:base;me.getDuration=()=>s===-1||s===5&&!base?0:241;
@@ -3513,6 +3514,43 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => true, null, { timeout: 100 });
     await sleep(500);
     ok(wanted.length > 0 && !wanted.includes('Dreams'), 'songs not yet heard are named for tonight, the heard one is not: ' + wanted.slice(0, 5).join(', '));
+    await ctx.close();
+  };
+  tests['20 Dec review, sound: one-tap Wrong version, a second search when only a music video is found, and the shared list of uploads'] = async () => {
+    const r = await ytOpen({ test: { fast: true, ytStall: 1500, api: '/apitest/' }, store: { v: 1, stations: [], tok: 'a.b' } }); const { ctx, page } = r;
+    await page.evaluate(() => { window.__v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); });
+    await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q === x.a + ' ' + x.t) || { t: q, a: q }; return mk(tr.t, tr.a); }; }, ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
+    await page.locator('#results .row', { hasText: 'Song' }).first().click();
+    await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
+    const b = await S(page, () => ({ id: window.__yt.current, k: window.__cy.curSt().now.k, t: window.__cy.curSt().now.t, n: window.__yt.search.length }));
+    eq(b.n >= 1 && (await S(page, k => window.__yt.search.filter(q => / audio$/.test(q)).length)) === 0, true, 'S5: the official audio was found, so no second search');
+    await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=wrongver]'); await page.click('#sheetBody [data-o=wrongver]');
+    await page.waitForFunction(id => window.__yt.current !== id && window.__cy.au.yt && window.__cy.au.currentTime > 0.05, b.id, { timeout: 8000 });
+    const a = await S(page, k => ({ id: window.__yt.current, t: window.__cy.curSt().now.t, no: (window.__cy.DB.ytNo || {})[k] || [], dis: !!window.__cy.DB.disliked[k], sk: JSON.stringify(window.__cy.curSt().skp || {}) }), b.k);
+    eq(a.t, b.t, 'S11: Wrong version keeps the same song playing');
+    ok(a.id !== b.id && a.no.includes(b.id), 'S11: from another upload, and the first one is retired on this phone: ' + JSON.stringify(a));
+    ok(!a.dis && a.sk === '{}', 'S11: nothing counts against the song: ' + JSON.stringify(a));
+    await sleep(300); const told = await S(page, () => window.__yt.told || []);
+    ok(told.some(x => x.k === b.k && x.id === b.id && x.v === 'no'), 'S3: the wrong upload is reported to the shared list: ' + JSON.stringify(told));
+    /* S3: an upload two listeners reported is never chosen; S5: a music video alone asks once more, with the album and "audio" */
+    const A = ytAnswer('Dreams', 'Fleetwood Mac').contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents[0].itemSectionRenderer.contents.map(v => v.videoRenderer.videoId);
+    const two = await S(page, async ([k, A]) => { const c = window.__cy; c.CACHE.set('ytv', k + '2', { no: [A[3]], ok: '' }); const tr = { k: k + '2', t: 'Dreams', a: 'Fleetwood Mac' };
+      const ids = await c.ytFind(tr, { ms: 241000, alb: 'Rumours' });
+      const n0 = window.__yt.search.length, keep = window.__ytAnswer; window.__ytAnswer = q => ({ x: [window.__v('videoonly01', 'Fleetwood Mac - Dreams (Official Music Video)', '4:24', 'Fleetwood Mac')] });
+      const v = await c.ytFind({ k: k + '3', t: 'Dreams', a: 'Fleetwood Mac' }, { ms: 241000, alb: 'Rumours' }); const qs = window.__yt.search.slice(n0); window.__ytAnswer = keep; return { ids, v, qs }; }, [b.k, A]);
+    ok(two.ids.length && !two.ids.includes(A[3]), 'S3: an upload reported by two listeners is left out: ' + two.ids.join(','));
+    eq(two.qs.join(' | '), 'Fleetwood Mac Dreams | Fleetwood Mac Dreams Rumours audio', 'S5: only a music video was found, so one more search names the album and asks for audio');
+    eq(two.v.join(','), 'videoonly01', 'S5: and the music video is still used when nothing better turns up');
+    /* S6: a pause to buffer in the middle of a song is waited out with one nudge; only a long silence gives up on the upload */
+    const mid = await S(page, () => ({ id: window.__yt.current, sk: (window.__yt.seeks || []).length })); await S(page, () => window.__yt.buffer());
+    await sleep(2100);
+    const m1 = await S(page, () => ({ id: window.__yt.current, yt: !!window.__cy.au.yt, s: window.__yt.ps.find(p => !p._m() && p._id() === window.__yt.current)._s(), sk: (window.__yt.seeks || []).length }));
+    ok(m1.yt && m1.id === mid.id && m1.s === 1 && m1.sk === mid.sk + 1, 'S6: one short wait, one nudge, and the same full song carries on: ' + JSON.stringify(m1));
+    await S(page, () => { window.__yt.stuck = true; window.__yt.buffer(); }); await sleep(2100);
+    ok(await S(page, () => !!window.__cy.au.yt), 'S6: after the first wait the full song is still given a chance');
+    const tS = await title(page); await waitTitleChange(page, tS, 8000);
+    ok(true, 'S6: a silence three waits long moves on to the next song');
     await ctx.close();
   };
   tests['full songs from YouTube'] = async () => {

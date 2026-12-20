@@ -1960,7 +1960,7 @@ const au=(()=>{
   /* blend: seconds the last song keeps playing, fading out, under this one (only when this one was loaded ahead) */
   useYt(ids,fb,k,blend){ap.pause();ap.removeAttribute('src');try{ap.load()}catch(e){}
    const o=other(),old=Y.p,was=me.yt&&Y.s===1&&Y.want,swap=!!(o&&Z.id&&Z.id===ids[0]&&o.playVideo&&!(Z.fade&&Z.fade.p===o));
-   me.yt=true;Y.to=-1;Y.ids=ids.slice();Y.i=0;Y.fb=fb||'';Y.k=k||'';Y.end=false;Y.err=null;Y.s=-1;Y.mid=false;Y.cued='';Y.gen++;
+   me.yt=true;Y.to=-1;Y.ids=ids.slice();Y.i=0;Y.fb=fb||'';Y.k=k||'';Y.end=false;Y.err=null;Y.s=-1;Y.mid=false;Y.nudge=0;Y.cued='';Y.gen++;
    clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;me.blendIn=0;
    if(!swap){if(Z.id===ids[0]){Z.id='';Z.ready=false}ytCue(false);return}
    Y.p=o;Y.cued=ids[0];Y.s=Z.ready?2:3;Z.id='';Z.ready=false;
@@ -1986,7 +1986,8 @@ const au=(()=>{
      the song is marked as having no playable video only when that happens to it twice, or YouTube itself refuses it. A song stuck loading
      half way through moves on to the next one */
   Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&Y.s!==1&&Y.s!==2){if(navigator.onLine===false)armStall();else if(wait)toPreview();
-    else if(Y.mid){Y.err={code:2};fire('error')}
+    /* S6 (20 Dec review): a song that stops to load part-way (a tunnel, a weak spot) is waited for, about 45 s in all, and nudged once to the same second; only then does the radio move on. A song that never starts keeps the fast rule */
+    else if(Y.mid){if((Y.nudge=(Y.nudge||0)+1)<3){if(Y.nudge===1)try{Y.p.seekTo(Y.p.getCurrentTime(),true);Y.p.playVideo()}catch(e){}armStall()}else{Y.err={code:2};fire('error')}}
     else if(!Y.fb)nextVideo();
     else{const k=Y.k,n=me.stalls[k]=(me.stalls[k]||0)+1;if(n>=2&&me.onYtFail)try{me.onYtFail(k)}catch(e){}toPreview()}}},wait?(TEST.ytTap||20000):TEST.ytStall||15000)}
  /* an iPhone: nobody tapped the video in time, or the screen locked. The preview plays; the video was not at fault */
@@ -2027,7 +2028,7 @@ const au=(()=>{
  function fadeEnd(){const f=Z.fade;if(!f)return;Z.fade=null;clearTimeout(f.t);try{f.p.stopVideo()}catch(e){}if(Z.want){const w=Z.want;Z.want='';me.prep(w)}}
  function ytState(s){
   if(!me.yt)return;Y.s=s;
-  if(s===1){clearTimeout(Y.stall);Y.mid=true;Y.end=false;Y.self=false;if(!me.tapped&&IYT()){me.tapped=true;ytPlace()}try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){try{Y.self=true;Y.p.pauseVideo()}catch(e){}return}
+  if(s===1){clearTimeout(Y.stall);Y.mid=true;Y.nudge=0;Y.end=false;Y.self=false;if(!me.tapped&&IYT()){me.tapped=true;ytPlace()}try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){try{Y.self=true;Y.p.pauseVideo()}catch(e){}return}
    if(!Y.tick)Y.tick=setInterval(()=>{if(me.yt&&Y.s===1)fire('timeupdate')},500);fire('playing');fire('timeupdate');return}
   clearInterval(Y.tick);Y.tick=0;
   if(s===0){if(Y.end)return;Y.end=true;Y.want=false;fire('timeupdate');fire('ended');return}
@@ -2115,7 +2116,7 @@ function ytPick(j,tr,it){
  if(!want||!ak)return [];
  /* 8.0: a song credited to two artists ("Calvin Harris & Dua Lipa") is filed on YouTube under the first one, the other named with a comma: the first name alone is enough */
  const a1=ak.split(/ and | x | feat | featuring | with |, /)[0],aks=a1!==ak&&a1.length>=4?[ak,a1]:[ak],bare=x=>x.replace(/ ?(official|vevo|music)$/,'');
- (function walk(o,d){if(!o||typeof o!=='object'||d>40||out.length>40)return;
+ (function walk(o,d){if(!o||typeof o!=='object'||d>40||out.length>80)return;
   if(o.videoRenderer){const v=o.videoRenderer;out.push(v);return}
   for(const k in o)walk(o[k],d+1)})(j,0);
  const ok=[];
@@ -2151,19 +2152,32 @@ function ytPick(j,tr,it){
   /* 8.0: "Stay" is not "Stay With Me Tonight": an ordinary word right after the title, in a video that does not also name it cleanly, counts against it */
   {const m=nt.split(' '+want+' ').slice(1).map(x=>x.split(' ')[0]);if(m.length&&m.every(x=>x&&!/^(official|audio|video|lyrics?|lyric|hd|hq|4k|remaster(ed)?|visuali[sz]er|music|feat|ft|featuring|by|from|\d{4}|mv|explicit|clean|version|single|album|original|stereo|mono)$/.test(x)&&!aks.some(a=>a.split(' ')[0]===x)))sc-=3}
   if(ch.endsWith(' topic')||/ (official )?audio /.test(nt))CACHE.set('yta',v.videoId,1);
-  ok.push({id:v.videoId,sc})}
- return ok.sort((a,b)=>b.sc-a.sc).slice(0,3).map(x=>x.id);
+  if(!ok.some(o=>o.id===v.videoId))ok.push({id:v.videoId,sc,aud,lo,off})}
+ ok.sort((a,b)=>b.sc-a.sc);const ids=ok.slice(0,3).map(x=>x.id);
+ /* S5: the best find is a music video or a loose match: worth one more search */
+ ids.weak=!ok.length||!ok[0].aud||ok[0].lo||ok[0].off>3;return ids;
 }
 const ytBusy=new Map();
+/* S3: what every listener's reports say about this song's uploads (Cyren's server: wrong ones, and the one proven by being played to the end). Asked once a
+   month per song, only when signed in; no answer changes nothing */
+function ytShared(k){const c=CACHE.get('ytv',k,30*DAY);if(c!==undefined)return Promise.resolve(c);if(!DB.tok)return Promise.resolve(null);
+ return apiPost('ytv?k='+encodeURIComponent(k),null,'GET').then(r=>{if(r.status!==200)return null;const e=(r.data.r||{})[k]||{no:[],ok:''};CACHE.set('ytv',k,e);return e}).catch(()=>null)}
+function ytTell(k,id,v){if(!DB.tok||!k||!id)return;const e=CACHE.get('ytv',k,30*DAY)||{no:[],ok:''};if(v==='ok'){if(e.ok===id||CACHE.get('ytok',k+id,30*DAY))return;CACHE.set('ytok',k+id,1)}apiPost('ytv',{k,id,v}).catch(()=>{})}
 function ytFind(tr,it){
  if(CACHE.get('ytx',tr.k,3*DAY)||DB.ytPause>nowMs())return Promise.resolve([]);
  const no=DB.ytNo&&DB.ytNo[tr.k],c=CACHE.get('yt',tr.k,30*DAY);if(c!==undefined)return Promise.resolve(no?c.filter(x=>!no.includes(x)):c);
  if(ytBusy.has(tr.k))return ytBusy.get(tr.k);
  const H=ytHttp();if(!H)return Promise.resolve([]);
- const p=H.request({url:'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',method:'POST',headers:{'Content-Type':'application/json'},
-   data:{context:{client:{clientName:'WEB',clientVersion:'2.'+new Date().toISOString().slice(0,7).replace('-','')+'01.00.00',hl:'en',gl:cc()}},query:tr.a+' '+tr.t,params:'EgIQAQ%3D%3D'},connectTimeout:8000,readTimeout:10000})
-  .then(r=>{if(!(r.status>=200&&r.status<300))throw new Error('yt '+r.status);
-   const ids=ytPick(typeof r.data==='string'?JSON.parse(r.data):r.data,tr,it);CACHE.set('yt',tr.k,ids);return no?ids.filter(x=>!no.includes(x)):ids})
+ const ask=q=>H.request({url:'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',method:'POST',headers:{'Content-Type':'application/json'},
+   data:{context:{client:{clientName:'WEB',clientVersion:'2.'+new Date().toISOString().slice(0,7).replace('-','')+'01.00.00',hl:'en',gl:cc()}},query:q,params:'EgIQAQ%3D%3D'},connectTimeout:8000,readTimeout:10000})
+  .then(r=>{if(!(r.status>=200&&r.status<300))throw new Error('yt '+r.status);return typeof r.data==='string'?JSON.parse(r.data):r.data});
+ const sh=ytShared(tr.k);
+ const p=ask(tr.a+' '+tr.t).then(async j=>{let ids=ytPick(j,tr,it);
+   /* S5: when the best find is a music video or a loose match, one more search that names the album and asks for the audio; both answers are ranked together */
+   if(ids.weak&&!TEST.noYt2){const j2=await ask(tr.a+' '+tr.t+(it&&it.alb&&norm(it.alb)!==norm(tr.t)?' '+it.alb:'')+' audio').catch(()=>null);if(j2)ids=ytPick({a:j,b:j2},tr,it)}
+   return [...ids]},async e=>{const s=await sh;if(s&&s.ok)return [s.ok];throw e})
+  .then(async ids=>{const s=await sh;if(s){ids=ids.filter(x=>!(s.no||[]).includes(x));if(s.ok&&!(no||[]).includes(s.ok)&&ids[0]!==s.ok)ids=[s.ok,...ids.filter(x=>x!==s.ok)].slice(0,3)}
+   CACHE.set('yt',tr.k,ids);return no?ids.filter(x=>!no.includes(x)):ids})
   .finally(()=>ytBusy.delete(tr.k));
  ytBusy.set(tr.k,p);return p;
 }
@@ -2202,7 +2216,7 @@ async function measureAhead(st,my){
   if(it&&it.prev&&my===tok){await beatLoad(it.prev,q.k,true);dialVet(st)}}}
 /* hearing a song to the end counts a little in its artist's favor. It never does the work of a thumbs up. */
 const nudge=(a,by,st)=>{const ar=A(artistKey(a)),w0=ar.w;if(ar.w<.9)ar.w=Math.min(.9,ar.w+by);stTaste(st,artistKey(a),ar.w-w0)};
-function songDone(st,blend){if(SLEEP.end){sleepStop();return}if(st.now&&st.kind!=='playlist')nudge(st.now.a,.06,st);histEnd(st,'f');advance(st,{blend})}
+function songDone(st,blend){{const y=au.yid,t=st.now;if(y&&t&&y.k===t.k)ytTell(t.k,y.id,'ok')}if(SLEEP.end){sleepStop();return}if(st.now&&st.kind!=='playlist')nudge(st.now.a,.06,st);histEnd(st,'f');advance(st,{blend})}
 au.addEventListener('ended',()=>{const st=curSt();if(!st)return;if(leftTok&&leftTok===tok)return;songDone(st)});
 au.addEventListener('playing',()=>{leftTok=0});
 /* ---------- song changes like a DJ's ----------
@@ -2886,7 +2900,7 @@ async function aiSend(st,tr,ev,say,btn){
    That YouTube upload is never used for the song again (the next best one is), and the skip is taken back. */
 const WRONGREC=/\b(cover|a cover version|covered by|live (version|recording|take)|interview|talk(ing|s)? over|someone talking|people talking|speaking|spoken|commentary|wrong version|not the (original|real|studio)|different version|crowd noise)\b/i;
 function wrongRec(st,tr){
- if(tr.yid){const L=(DB.ytNo=DB.ytNo||{})[tr.k]||[];if(!L.includes(tr.yid))DB.ytNo[tr.k]=L.concat(tr.yid).slice(-5)}
+ if(tr.yid){const L=(DB.ytNo=DB.ytNo||{})[tr.k]||[];if(!L.includes(tr.yid)){DB.ytNo[tr.k]=L.concat(tr.yid).slice(-5);ytTell(tr.k,tr.yid,'no')}}
  if(tr.dis){const ak=artistKey(tr.a);if(tr.dwd)A(ak).w-=tr.dwd;if(tr.sdw)stTaste(st,ak,-tr.sdw);tr.dwd=tr.sdw=tr.dis=0;if(st.no)delete st.no[tr.k];delete DB.disliked[tr.k];if(DB.dl)delete DB.dl[tr.k]}
  if(tr.skw){const ak=artistKey(tr.a),k=tr.skw,M=skM(st);M[tr.k]=(M[tr.k]||0)-k;if(M[tr.k]<=0)delete M[tr.k];if(isAuto(st))A(ak).w+=.2*k;stTaste(st,ak,.2*k);tr.skw=0}
  return true}
@@ -3758,6 +3772,7 @@ function optionsSheet(){
  ${o('addpl',svgPlusBig,'Add to a playlist',`Keep ${esc(tr.t)} in a playlist of your own`)}
  ${o('openam',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>`,'Open in '+esc(appName()),esc($('openHint').textContent))}
  ${o('sendsong',icShare,'Send this song','')}
+ ${au.yid&&au.yid.k===tr.k?o('wrongver',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-4l2 2M20 3v4h-4M20 15a8 8 0 0 1-14 4l-2-2M4 21v-4h4"/></svg>`,'Wrong version','Live, a cover, a different cut? Play another recording of this song.'):''}
  ${o('tired',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>`,'Hide this song for a month',`Hide ${esc(tr.t)} for a month. It isn’t a dislike.`)}
  ${o('ban',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>`,'Never play '+esc(tr.a),`Keep ${esc(tr.a)} off this station, or off every station`)}
  ${o('seedthis',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>`,'Start a station from this song',`A new station built around ${esc(tr.t)}`)}
@@ -3849,6 +3864,8 @@ $('sheetBody').addEventListener('click',e=>{
  {const sg=e.target.closest('[data-swg]');if(sg){swGrp=swGrp===sg.dataset.swg?'':sg.dataset.swg;resheet(switchSheet());return}}
  if(libAct(act,o))return;
  if(act==='tired'){tiredOf();return}
+ /* S11: one tap for 'this is the wrong recording': the upload is retired (here, and reported to the shared list), nothing counts against the song, and the next best upload plays from the start */
+ if(act==='wrongver'){const st=curSt(),tr=st&&st.now,y=au.yid;closeSheet();if(tr&&y&&y.k===tr.k){tr.yid=y.id;wrongRec(st,tr);save();toast('Trying another recording of '+tr.t+'.');playTrack(st,tr,{})}return}
  if(act==='aisend'&&AIQ){aiSend(AIQ.st,AIQ.tr,AIQ.ev,$('aiIn').value,o);return}
  if(act==='aist'&&st){aiSend(st,null,'',$('aiSt').value,o);return}
  if(act==='aiforget'&&st){delete st.cn;delete st.cl;delete st.kw;delete st.fe;delete st.tp;save();resheet(stationSheet());toast('Cyren’s notes for this station are cleared.');return}

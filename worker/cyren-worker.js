@@ -338,6 +338,33 @@ async function snd(req, env, sub, u) {
   for (const i of Object.keys(by)) { const sn = (await env.CY.get('sn:' + i, { type: 'json', cacheTtl: 300 })) || {}; for (const k of by[i]) if (k in sn) out[k] = sn[k]; }
   return json({ r: out });
 }
+/* 20 Dec review S3: one small shared list of YouTube uploads per song. Listeners report an upload as the wrong recording (two different people retire it
+   for everyone) and the upload a song played to the end from is remembered as proven. Only a song key and a video id are kept, plus a short scrambled
+   mark of who reported, so one person counts once. GET ?k=<keys, one per line> -> {r:{key:{no:[ids],ok:id}}}; POST {k,id,v:'no'|'ok'}. 30 writes a day each. */
+const ytvId = x => typeof x === 'string' && /^[\w-]{11}$/.test(x);
+async function ytv(req, env, u) {
+  const me = await who(req, env);
+  if (!me) return json({ error: 'signin' }, 401);
+  if (req.method === 'GET') {
+    const keys = (u.searchParams.get('k') || '').split('\n').filter(sndOk).slice(0, 40), by = {}, out = {};
+    for (const k of keys) (by[sndSh(k)] = by[sndSh(k)] || []).push(k);
+    for (const i of Object.keys(by)) { const yv = (await env.CY.get('yv:' + i, { type: 'json', cacheTtl: 300 })) || {};
+      for (const k of by[i]) { const e = yv[k]; if (e) out[k] = { no: Object.keys(e.n || {}).filter(id => e.n[id].length >= 2), ok: e.o || '' }; } }
+    return json({ r: out });
+  }
+  if (req.method !== 'POST') return json({ error: 'no' }, 405);
+  const b = (await req.json().catch(() => ({}))) || {};
+  if (!sndOk(b.k) || !ytvId(b.id) || (b.v !== 'no' && b.v !== 'ok')) return json({ error: 'bad' }, 400);
+  const day = 'yw:' + ukey(me.n).slice(2) + ':' + today(), n = +(await env.CY.get(day) || 0);
+  if (n >= 30) return json({ error: 'day' }, 429);
+  const tag = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ytv|' + ukey(me.n))))).slice(0, 8);
+  const sk = 'yv:' + sndSh(b.k), yv = (await env.CY.get(sk, 'json')) || {}, e = yv[b.k] = yv[b.k] || {};
+  if (b.v === 'no') { e.n = e.n || {}; const L = e.n[b.id] = e.n[b.id] || []; if (L.includes(tag)) return json({ ok: 1 }); L.push(tag); if (e.o === b.id && L.length >= 2) e.o = '';
+    const ids = Object.keys(e.n); if (ids.length > 8) delete e.n[ids[0]]; }
+  else { if (e.o === b.id || (e.n && e.n[b.id] && e.n[b.id].length >= 2)) return json({ ok: 1 }); e.o = b.id; }
+  await env.CY.put(sk, JSON.stringify(yv)); await env.CY.put(day, String(n + 1), { expirationTtl: 172800 });
+  return json({ ok: 1 });
+}
 /* 7.7: Gemini listens to a clip the nightly job sends (it holds no key; Cyren's server does): how the song feels, a few
    words describing it, what it is about, and whether it is the original recording or a live take, cover, remix... */
 const GSCH = { type: 'OBJECT', required: ['feel', 'version', 'desc', 'about'], properties: {
@@ -477,6 +504,7 @@ export default {
     if (/^api\/dzp\/\d{1,15}$/.test(m[2])) return req.method === 'GET' || req.method === 'HEAD' ? dzp(m[2].slice(8)) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/sync') return req.method === 'GET' || req.method === 'POST' ? sync(req, env || {}) : new Response('Not found', { status: 404 });
     if (/^api\/snd(\/(queue|put|want|feel))?$/.test(m[2])) return snd(req, env || {}, m[2].slice(8), u);
+    if (m[2] === 'api/ytv') return ytv(req, env || {}, u);
     /* 7.7: whether Google accepts the Gemini key (GEMINI_API_KEY, saved by David on Cloudflare): only the answer's status, never the key */
     if (m[2] === 'api/gm/ping') { if (!await who(req, env || {})) return json({ error: 'signin' }, 401); if (!env.GEMINI_API_KEY) return json({ key: false });
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=50', { headers: { 'x-goog-api-key': env.GEMINI_API_KEY.trim() }, signal: AbortSignal.timeout(10000) }).catch(() => null);
