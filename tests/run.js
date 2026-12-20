@@ -138,6 +138,64 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(w > 0 && w < 60, 'the weekly card keeps its name at the bottom: ' + w);
     await ctx.close();
   };
+  tests['9.4: on the open Fold Up next is a line through time, no box, hold a song for its menu'] = async () => {
+    /* David, 20 Dec: picked 'a line through time' with press and hold, 'the glass bowl around the right side doesn't flow' */
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 884, height: 904 } });
+    await page.waitForSelector('#v-start.on'); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    for (let i = 0; i < 2; i++) { const t0 = await text(page, '#title'); await page.click('#next'); await page.waitForFunction(t => document.getElementById('title').textContent !== t, t0); await sleep(400); }
+    const v = await S(page, () => { const st = window.__cy.curSt(), U = document.getElementById('upnext'), vis = e => !!e && e.getBoundingClientRect().height > 0, side = getComputedStyle(document.querySelector('#v-playing .side'));
+      return { past: [...U.querySelectorAll(':scope>.tp')].filter(vis).length, now: vis(U.querySelector(':scope>.tn')) && U.querySelector('.tn b').textContent === st.now.t && U.querySelector('.tn').getAttribute('aria-current') === 'true',
+        first: U.querySelector(':scope>li:not(.tp):not(.tn) [data-k]').dataset.k === st.queue[0].k, thumbs: [...U.querySelectorAll('.uqt')].filter(vis).length, more: U.querySelectorAll('.unq[aria-label]').length,
+        oneLine: [...U.querySelectorAll(':scope>li:not(.tn) .meta b')].filter(b => b.textContent.length < 30).every(b => b.getBoundingClientRect().height < 30), dots: getComputedStyle(U.querySelector(':scope>li:not(.tn)'), '::after').content, radius: side.borderTopLeftRadius, border: side.borderTopWidth, hint: vis(document.getElementById('upHint')) }; });
+    ok(v.past === 2 && v.now && v.first, 'the two songs just played, then the playing one, then Up next in order: ' + JSON.stringify(v));
+    ok(v.thumbs === 0 && v.oneLine && v.dots === 'none', 'no buttons and no dots on the rows, and a usual name keeps one line: ' + JSON.stringify(v));
+    ok(v.radius === '0px' && v.border === '0px' && v.hint, 'no box around the right side, and a hint says to hold a song: ' + JSON.stringify(v));
+    /* hold a song and let go: its menu; Like from it */
+    const row = page.locator('#upnext>li:not(.tp):not(.tn) [data-k]').nth(2), k = await row.getAttribute('data-k'), bx = await row.boundingBox();
+    await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down(); await sleep(600); await page.mouse.up();
+    ok(await page.waitForSelector('#sheet.show #sheetBody [data-o=uplike]', { timeout: 2000 }).then(() => sleep(400)).then(() => page.locator('#sheet.show #sheetBody [data-o=uplike]').isVisible()).catch(() => false), 'holding a song opens its menu with Like, and it stays open: ' + JSON.stringify(await S(page, () => [document.getElementById('sheet').className, document.getElementById('sheet').dataset.k, document.getElementById('sheetTitle').textContent, document.querySelectorAll('#upnext li.drag').length])));
+    await page.click('#sheetBody [data-o=uplike]'); await sleep(300);
+    ok(await S(page, k => !!window.__cy.DB.liked[k], k) && await S(page, () => document.getElementById('upHint').hidden), 'Like from the menu likes it, and the hint goes once used');
+    /* hold and move: the song changes place, no menu */
+    const q0 = await S(page, () => window.__cy.curSt().queue.slice(0, 4).map(q => q.k)), r1 = await page.locator('#upnext>li:not(.tp):not(.tn) [data-k]').nth(0).boundingBox();
+    await page.mouse.move(r1.x + r1.width / 2, r1.y + r1.height / 2); await page.mouse.down(); await sleep(500); await page.mouse.move(r1.x + r1.width / 2, r1.y + r1.height * 1.6, { steps: 6 }); await page.mouse.up(); await sleep(300);
+    const q1 = await S(page, () => window.__cy.curSt().queue.slice(0, 4).map(q => q.k));
+    ok(q1[1] === q0[0] && !(await page.locator('#sheet.show').isVisible().catch(() => false)), 'hold and move still drags a song to a new place: ' + JSON.stringify([q0, q1]));
+    /* tap a song that already played: it plays again */
+    await sleep(500); const pk = await page.locator('#upnext>.tp [data-pk]').last().getAttribute('data-pk'); await page.locator('#upnext>.tp [data-pk]').last().click();
+    ok(await page.waitForFunction(k => window.__cy.curSt().now.k === k, pk, { timeout: 5000 }).then(() => true, () => false), 'tapping a song that played plays it again');
+    await ctx.close();
+    /* the phone keeps its buttons and no timeline */
+    const c2 = await open({ mock: { audioSeconds: 60 } }); await c2.page.waitForSelector('#v-start.on'); await startSong(c2.page, 'dreams', 'Dreams'); await waitQueue(c2.page, 4);
+    const ph = await S(c2.page, () => ({ tl: [...document.querySelectorAll('#upnext>.tp,#upnext>.tn')].some(e => e.getBoundingClientRect().height > 0), th: [...document.querySelectorAll('#upnext .uqt')].filter(e => e.getBoundingClientRect().width > 0).length }));
+    ok(!ph.tl && ph.th >= 8, 'the phone keeps its like and dislike buttons and shows no timeline: ' + JSON.stringify(ph));
+    await c2.ctx.close();
+  };
+  tests['9.4: Library on the open Fold: sections on the left, the one picked on the right'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 884, height: 904 } });
+    await page.waitForSelector('#v-start.on'); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
+    await S(page, () => { const c = window.__cy, D = c.DB; for (const [t, a] of [['Let It Happen', 'Tame Impala'], ['Holocene', 'Bon Iver']]) D.liked[c.keyOf(t, a)] = { t, a, r: '', ts: Date.now(), lp: Date.now(), sid: 'x' }; });
+    await page.goto(page.url().split('#')[0] + '#stations'); await sleep(500);
+    const vis = sel => S(page, sel => { const e = document.querySelector(sel); return !!e && e.getBoundingClientRect().height > 0; }, sel);
+    const nav = await S(page, () => [...document.querySelectorAll('#libNav [data-sec]')].map(b => b.dataset.sec + ':' + b.getAttribute('aria-pressed')));
+    ok(nav.includes('st:true') && nav.includes('liked:false') && nav.includes('hist:false') && nav.includes('stats:null'), 'the left lists the sections, Stations picked: ' + JSON.stringify(nav));
+    ok(await vis('#stations') && !(await vis('#history')) && !(await vis('#libF')) && await text(page, '#libSecH') === 'Stations', 'the right shows the stations under a heading, no chips');
+    const lb = await S(page, () => { const n = document.getElementById('libNav').getBoundingClientRect(), s = document.getElementById('stations').getBoundingClientRect(), h = document.querySelector('#h-st').getBoundingClientRect(), p = document.getElementById('libFab').getBoundingClientRect(); return [n.right <= s.left, h.bottom <= p.top + 2 || h.right <= p.left]; });
+    ok(lb.every(Boolean), 'sections and the list sit side by side, and the Library title clears the Play button: ' + JSON.stringify(lb));
+    await page.click('#libNav [data-sec=hist]'); await sleep(200);
+    ok(await vis('#history') && !(await vis('#stations')) && await text(page, '#libSecH') === 'History', 'History shows only the history');
+    await page.click('#libNav [data-sec=liked]'); await sleep(200);
+    ok(await vis('#likedAll [data-likes]') && !(await vis('#stations')) && !(await vis('#history')), 'Liked songs shows the liked songs and their radio: ' + JSON.stringify(await S(page, () => { const v = document.getElementById('v-stations'), r = document.getElementById('likedAll').getBoundingClientRect(); return [v.dataset.sec, document.getElementById('ltiles').hidden, document.getElementById('likedBox').hidden, r.height, document.getElementById('likedAll').innerHTML.length, getComputedStyle(document.getElementById('ltiles')).display]; })));
+    await page.click('#libNav [data-sec=stats]'); await page.waitForSelector('#sheet.show'); ok((await text(page, '#sheetTitle')) === 'Your listening', 'Your listening opens from the foot of the list');
+    await page.keyboard.press('Escape'); await sleep(300);
+    await page.click('#libNav [data-sec=st]'); await page.locator('#stations [data-st]').first().click(); await sleep(400);
+    ok(/#playing/.test(page.url()), 'tapping a station opens it, as on the phone');
+    await ctx.close();
+    const c2 = await open({ mock: { audioSeconds: 60 } }); await c2.page.waitForSelector('#v-start.on'); await startSong(c2.page, 'dreams', 'Dreams'); await waitQueue(c2.page, 4);
+    await c2.page.goto(c2.page.url().split('#')[0] + '#stations'); await sleep(400);
+    ok(await S(c2.page, () => document.getElementById('libNav').hidden && document.getElementById('libF').getBoundingClientRect().height > 0), 'the phone keeps its chips and has no section list');
+    await c2.ctx.close();
+  };
   tests['5.9: the station settings line under the icon row is fully on screen, phone and Fold'] = async () => {
     /* 5.9 report (David, phone and Fold): the line was cut off at the bottom of the phone and missing under the tab bar on the Fold */
     for (const vp of (process.env.VPS ? JSON.parse(process.env.VPS) : [{ width: 390, height: 844 }, { width: 360, height: 740 }, { width: 412, height: 915 }, { width: 884, height: 904 }, { width: 705, height: 784 }, { width: 1000, height: 700 }, { width: 768, height: 640 }])) {
@@ -2565,7 +2623,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const r = await S(page, () => { const c = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), nt = n.height && n.width < innerWidth / 2 ? innerHeight : n.height ? n.top : innerHeight; return { gap: Math.round(nt - c.bottom), art: document.getElementById('art').offsetWidth, sy: scrollY }; });
       ok(r.gap >= 0 && r.sy === 0, `${name}: the player buttons sit above the tab bar without scrolling (${r.gap}px to spare, cover ${r.art}px)`);
       ok(r.art >= 140, `${name}: the cover stays at least 140px (${r.art}px)`);
-      const m = await S(page, () => [...document.querySelectorAll('#upnext li')].slice(0, 2).map(li => { const b = li.querySelector('.meta b'), row = li.querySelector('.row'); return [b.clientWidth, row.clientWidth, !!li.querySelector('.meta .pill,.meta .hrt')]; }));
+      const m = await S(page, () => [...document.querySelectorAll('#upnext li:has([data-k])')].slice(0, 2).map(li => { const b = li.querySelector('.meta b'), row = li.querySelector('.row'); return [b.clientWidth, row.clientWidth, !!li.querySelector('.meta .pill,.meta .hrt')]; }));
       ok(m.length === 2 && m.every(([b, row, p]) => p && b >= row * .55), `${name}: in Up next the label sits under the artist and the name keeps the row: ` + JSON.stringify(m));
       await shot(page, 'fit-' + w + 'x' + h);
       await ctx.close();
