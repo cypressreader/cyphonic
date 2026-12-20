@@ -1,3 +1,8 @@
+9.4
+- Up next on the open Fold is a line through time: the two songs that just played (dimmed, tap one to hear it again), the one playing, then what's coming up. No box around it any more, so the cover's colors run across the whole screen.
+- No buttons on the songs there: hold a song and let go for its menu, with Like, Not for me, Play next and Remove, each with its icon. Hold and move still drags a song to a new place. A song you already liked says so in the menu. The phone keeps its buttons.
+- Library on the open Fold: the sections are listed on the left, each with its own icon (Liked songs, Stations, Playlists, Radio, New songs, History), and the one you pick fills the right side. Your listening is a card under the list. Tapping a station opens it, as on the phone.
+
 9.3.1
 - Library on the open Fold: the right side is now about the station you picked, not a copy of the small player. It has a bigger cover with Play and Tune on one line, its settings in a few words, the songs you liked on it, and what it played lately.
 - The Play button at the top of Library no longer runs into the word "Library" on the Fold.
