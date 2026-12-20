@@ -2881,6 +2881,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* 5.7 report (Argentina): Apple's search could not find a chart's newest songs, so six were skipped in a row.
        The chart gives each song's own number, and Apple answers for that */
     for (const x of mock.CAT.slice(5, 25)) m.searchMiss.add(mock.norm(x.t));
+    /* the app remembers songs it has found: if a station earlier in this test happened to play one of the chart's songs,
+       it is not looked up again and this check failed at random (9.3 build, once in four runs). Start from songs it has not found */
+    await S(page, L => { const c = window.__cy, it = c.CACHE.ns('it'); for (const [t, a] of L) delete it[c.keyOf(t, a)]; }, mock.CAT.slice(5, 25).map(x => [x.t, x.a]));
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=jp]'); await page.click('#sheetBody [data-o=wnow]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:jp' && s.now; }, null, { timeout: 8000 });
     ok(/^#\d+ in Japan$/.test(await text(page, '#why')), 'a country chart says where each song stands: ' + await text(page, '#why'));
