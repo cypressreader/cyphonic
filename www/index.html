@@ -1016,6 +1016,10 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
  .secs[data-sec=news] .cols,.secs[data-sec=hist] .cols{display:flex;flex-direction:column-reverse}
  .secs[data-sec=hist] #libSide>h2{display:none}
 }
+/* 9.4.2: mix covers */
+.mixc{display:block;position:relative;overflow:hidden;background:#0b0d0c;container-type:inline-size}.mixc>img{display:block;width:100%;height:100%;object-fit:cover}
+.mixc>b{position:absolute;left:9%;right:9%;bottom:8%;font-family:var(--display);font-weight:500;font-size:12.5cqw;line-height:1.08;letter-spacing:-.01em;color:#fff;text-shadow:0 1px 10px rgb(0 0 0/.5);-webkit-line-clamp:unset;display:block}
+#moods .stile.mood .cov.mimg{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-height:144px;padding:12px;border-left:0;border-radius:12px;background:#0b0d0c;color:#fff}#moods .cov.mimg>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#moods .cov.mimg::before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 30%,rgb(0 0 0/.8))}#moods .stile.mood .cov.mimg>b,#moods .stile.mood .cov.mimg>small{position:relative;z-index:2;color:#fff;opacity:1}#moods .stile.mood .cov.mimg>small{opacity:.85}
 </style>
 </head>
 <body>
@@ -4344,7 +4348,12 @@ function covOf(x){
     one. They wear their own symbol and colors in the Library, as on Home and Explore */
  return symCov(x)||covOf0(x);
 }
-function symCov(x,cls){let sym=null;try{sym=x.sk&&/^mood:/.test(x.sk)?MOODC[x.sk.slice(5)]:x.sk==='gems'?['#d8b43c','#5a4410',DI.gems]:x.id==='forgot'?['#c98a5a','#5a2f14',DI.wk]:/^mix:/.test(x.sk||'')?['#3a9fb0','#123f4a',DI.next]:null}catch(e){}
+/* 9.4.2: covers for the mixes (David picked H: a sign for each kind, drawn for Cyren). One picture per kind of mix;
+   on Home the name is written over it in the app's own font, in lists the name is already beside it */
+const MIXC={wk:'weekly',gems:'gems',forgot:'forgot',fresh:'fresh','mix:all':'daily'};for(const f of ['rock','pop','hiphop','soul','country','dance','jazz','classical','latin','reggae','gospel'])MIXC['mix:'+f]=f;for(const f of ['wind','chill','focus','happy','drive','workout','deep','new'])MIXC['mood:'+f]=f;
+const mixKey=x=>x.sk==='gems'?'gems':x.id==='forgot'||x.id==='wk'||x.id==='fresh'?x.id:x.sk||'';
+const mixImg=(k,cls,name)=>MIXC[k]?`<span class="${cls||'cov'} mixc" aria-hidden="true"><img src="covers/${MIXC[k]}.webp" alt="" loading="lazy" decoding="async">${name?`<b>${esc(name)}</b>`:''}</span>`:'';
+function symCov(x,cls){{const m=mixImg(mixKey(x),cls);if(m)return m}let sym=null;try{sym=x.sk&&/^mood:/.test(x.sk)?MOODC[x.sk.slice(5)]:x.sk==='gems'?['#d8b43c','#5a4410',DI.gems]:x.id==='forgot'?['#c98a5a','#5a2f14',DI.wk]:/^mix:/.test(x.sk||'')?['#3a9fb0','#123f4a',DI.next]:null}catch(e){}
  return sym&&sym[2]&&!(/^mix:/.test(x.sk||'')&&covArts(x).length>=4)?`<span class="${cls||'cov'} sym" style="--m1:${sym[0]};--m2:${sym[1]}" aria-hidden="true">${sym[2]}</span>`:''}
 function covArts(x){const seen=new Set(),arts=[];for(const t of [x.now,...(x.past||[]).slice().reverse(),...(x.queue||[])]){const a=t&&t.it&&t.it.art;if(a&&!seen.has(a)){seen.add(a);arts.push(a)}if(arts.length>=4)break}return arts}
 function covOf0(x){
@@ -4490,7 +4499,7 @@ function switchSheet(){
  <div class="btns" style="margin-top:18px"><button class="btn" data-o="golib">Open your whole library</button></div>`;
 }
 function renderMoods(){const warmM=moodSeeds().length>=2;$('moods').hidden=!DB.stations.length;
- $('moods').innerHTML=`<h2 class="sec">Moods</h2><p class="sub" style="margin:0 0 4px">${warmM?'Your favorite artists, steered by energy.':'Like songs by 2 artists to open these.'}</p><div class="shelf">${MOODS.map(m=>`<button class="stile mood${warmM?'':' cold'}" data-mood="${m[0]}" title="${esc(m[3])}" style="--m1:${MOODC[m[0]][0]};--m2:${MOODC[m[0]][1]}"><span class="cov" aria-hidden="true">${MOODC[m[0]][2]}<b>${m[1]}</b><small>${esc(m[3])}</small></span><span class="vh"><b>${m[1]}</b></span></button>`).join('')}</div>`}
+ $('moods').innerHTML=`<h2 class="sec">Moods</h2><p class="sub" style="margin:0 0 4px">${warmM?'Your favorite artists, steered by energy.':'Like songs by 2 artists to open these.'}</p><div class="shelf">${MOODS.map(m=>`<button class="stile mood${warmM?'':' cold'}" data-mood="${m[0]}" title="${esc(m[3])}" style="--m1:${MOODC[m[0]][0]};--m2:${MOODC[m[0]][1]}"><span class="cov mimg" aria-hidden="true"><img src="covers/${m[0]}.webp" alt="" loading="lazy" decoding="async"><b>${m[1]}</b><small>${esc(m[3])}</small></span><span class="vh"><b>${m[1]}</b></span></button>`).join('')}</div>`}
 function renderStations(){
  libSecF();
  {const z=!DB.stations.length&&!DB.playlists.length&&!Object.keys(DB.liked).length&&!DB.hist.length;$('lib0').hidden=!z;$('v-stations').classList.toggle('lib0',z)}
@@ -4748,14 +4757,14 @@ function dailyMix(f){
 }
 function renderMfy(){
  const mx=dailyMixes(),f=DB.fresh,fr=f&&f.tracks&&f.tracks.length;
- const T=(go,name,sub,art)=>`<button class="stile" data-mfy="${esc(go)}"><span class="cov${art.length>=4?' q':''}">${art.length?art.slice(0,4).map(a=>`<img src="${esc(artAt(a,200))}" alt="" loading="lazy">`).join(''):tile(name)}</span><span><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`;
+ const T=(go,name,sub,art)=>MIXC[go]?`<button class="stile" data-mfy="${esc(go)}">${mixImg(go,'cov')}<span><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`:`<button class="stile" data-mfy="${esc(go)}"><span class="cov${art.length>=4?' q':''}">${art.length?art.slice(0,4).map(a=>`<img src="${esc(artAt(a,200))}" alt="" loading="lazy">`).join(''):tile(name)}</span><span><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`;
  const artOf=l=>{const out=[];for(const a of l){const t=CACHE.get('top',artistKey(a));if(t&&t[0]&&t[0].art)out.push(t[0].art);if(out.length>=4)break}return out};
  const h=mx.map(m=>T('mix:'+m.f,m.name,dayPick(m.arts.slice(0,12),3,m.f.length).join(', '),artOf(dayPick(m.arts.slice(0,12),4,m.f.length)))).join('')+(fr?T('fresh','Fresh finds','New this week from your artists',f.tracks.slice(0,4).map(t=>t.it&&t.it.art).filter(Boolean)):'');
  const w=DB.wk&&DB.wk.week===mondayKey()&&DB.wk.tracks,arts=l=>l.map(t=>t.it&&t.it.art||caaUrl(t.caa)).filter(Boolean);
- const wk=w&&w.length?`<button class="stile" data-mfy="wk"><span class="pa"><span class="cov q">${arts(w.slice(0,4)).map(a=>`<img src="${esc(artAt(a,300))}" alt="" loading="lazy">`).join('')||tile('Weekly')}</span><span class="newb">New Monday</span></span><span><b>Your weekly discovery</b><small>${w.length===1?'1 song':w.length+' songs'}</small></span></button>`:'';
- const gem=warmArtists().length>=2?GT('data-mfy="gems"','Hidden gems','Deep cuts and small artists','#d8b43c','#5a4410',DI.gems):'';
+ const wk=w&&w.length?`<button class="stile" data-mfy="wk"><span class="pa">${mixImg('wk','cov')}<span class="newb">New Monday</span></span><span><b>Your weekly discovery</b><small>${w.length===1?'1 song':w.length+' songs'}</small></span></button>`:'';
+ const gem=warmArtists().length>=2?T('gems','Hidden gems','Deep cuts and small artists',[]):'';
  const lbp=(DB.lbu&&DB.lbpl&&DB.lbpl.list||[]).map(p=>{const c=CACHE.get('lbpl',p.m);const a=c?arts(c.slice(0,4)):[];return a.length>=4?T('lb:'+p.id,p.name,p.sub,a):GT(`data-mfy="lb:${p.id}"`,p.name,p.sub,'#eb743b','#6a2a10',DI.lb)}).join('');
-const fg=forgotten().length>=15?GT('data-mfy="forgot"','Forgotten favorites','Not heard in months','#c98a5a','#5a2f14',DI.wk):'';
+const fg=forgotten().length>=15?T('forgot','Forgotten favorites','Not heard in months',[]):'';
 const h2=wk+h+gem+fg+lbp;
  $('mfy').hidden=!h2;$('mfyTiles').innerHTML=h2;renderExplore();
 }

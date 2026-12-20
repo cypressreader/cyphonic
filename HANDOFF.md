@@ -538,3 +538,5 @@ Tick each when done on `claude/next`. Order: playback core, then station brain, 
 - YouTube's player endpoint returns LOGIN_REQUIRED from a data center, so loudness comes from AcousticBrainz instead.
 - Don't spoof a User-Agent toward YouTube.
 - The headless test browser can't stream YouTube or play Apple's previews live; that's the test machine, not the app.
+
+- Mix covers (20 Dec): David's Nano Banana pictures in `www/covers/*.webp` (24, 480px). `MIXC`/`mixKey`/`mixImg` map weekly, gems, forgot, fresh, daily, genre mixes (incl. gospel) and `mood:*`; Moods shelf on Explore uses `.cov.mimg`. Worker now serves `.webp` (deployed).

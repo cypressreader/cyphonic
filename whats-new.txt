@@ -3,6 +3,7 @@
 - "Playing less" in Up next now means the artist was turned down on this station, and it never shows on a song you've liked.
 - Skips from before this version move to the station they happened on, so new stations start fresh.
 - Saying a skipped song was a cover now counts as the wrong recording, like a live version: that upload won't play again and the skip doesn't count against the song.
+- New artwork for the mixes and moods: Your Weekly Mix, Hidden Gems, Forgotten Favorites, Fresh Finds, the daily and genre mixes, and every mood on Explore now have their own covers.
 
 9.4.1
 - Library on the open Fold: the left side (Library, Play and the list of sections) now stays exactly where it is while the right side scrolls, and no longer jumps when you pick another section.

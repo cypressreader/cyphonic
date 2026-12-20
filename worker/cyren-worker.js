@@ -36,7 +36,7 @@
 /* 'web' is a marker the build moves to a version only after every test has passed on it (build-apk.yml), so a push
  * that fails its tests never reaches the web version. Until the marker exists, main is served as before. */
 const RAW = 'https://raw.githubusercontent.com/cypressreader/cyphonic/web/www/', RAW_MAIN = 'https://raw.githubusercontent.com/cypressreader/cyphonic/main/www/';
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png',
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', webp: 'image/webp',
   webmanifest: 'application/manifest+json', json: 'application/json', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', svg: 'image/svg+xml' };
 
 async function search(req) {
