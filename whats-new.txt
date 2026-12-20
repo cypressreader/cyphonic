@@ -1,3 +1,8 @@
+9.4.1
+- Library on the open Fold: the left side (Library, Play and the list of sections) now stays exactly where it is while the right side scrolls, and no longer jumps when you pick another section.
+- When you skip a song and say it was the wrong recording (a live take, a cover, or someone talking or an interview over it), Cyren now says so, never plays that upload of the song again, and finds the regular one next time. The skip no longer counts against the song or the band. Same for "Not for me".
+- YouTube uploads that are interviews, commentary, podcasts or reaction videos are passed over when looking for a song.
+
 9.4
 - Up next on the open Fold is a line through time: the two songs that just played (dimmed, tap one to hear it again), the one playing, then what's coming up. No box around it any more, so the cover's colors run across the whole screen.
 - No buttons on the songs there: hold a song and let go for its menu, with Like, Not for me, Play next and Remove, each with its icon. Hold and move still drags a song to a new place. A song you already liked says so in the menu. The phone keeps its buttons.

@@ -993,11 +993,11 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
  /* Library: sections on the left */
  #v-stations.on.secs{max-width:1100px;display:grid;grid-template-columns:240px minmax(0,1fr);column-gap:32px;align-items:start}
  #v-stations.secs>*{grid-column:2;min-width:0}
- #v-stations.secs>.lhead{grid-column:1;grid-row:1;flex-wrap:wrap;row-gap:8px}
- #v-stations.secs>.lhead h1{flex-basis:100%}
- #libSecH{display:none}#v-stations.secs #libSecH{display:block;grid-row:1;align-self:end;margin:0 0 4px;font-family:var(--display);font-weight:500;font-size:28px}
+ #libNav>.lhead{flex-wrap:wrap;row-gap:8px;padding-bottom:14px}
+ #libNav>.lhead h1{flex-basis:100%}
+ #libSecH{display:none}#v-stations.secs #libSecH{display:block;grid-row:1;align-self:start;margin:0 0 4px;padding-top:20px;font-family:var(--display);font-weight:500;font-size:28px}
  #v-stations.secs .lpw,#v-stations.secs .lfil,#v-stations.secs #statsBtn{display:none}
- #libNav{grid-column:1!important;grid-row:2/span 30;position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;padding-bottom:96px}
+ #libNav{grid-column:1!important;grid-row:1/span 30;position:sticky;top:var(--lt,0);height:0;display:flex;flex-direction:column;gap:2px}#libNav>*{flex:none}
  .lnav{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 10px 6px 6px;border:0;border-radius:16px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .2s}
  .lnav:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
  .lni{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--el);color:var(--ink);transition:background .2s,color .2s}.lni svg{width:20px;height:20px}
@@ -1189,7 +1189,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='9.4';
+const APP_LABEL='9.4.1';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1962,6 +1962,8 @@ const au=(()=>{
     if(o){if(o.loadVideoById)try{o.mute();o.loadVideoById(id)}catch(e){Z.id=''}return}
     if(!Y.p)return;mk(id,p=>{if(Z.id===id&&p!==Y.p){p.mute();p.loadVideoById(id)}})}).catch(()=>{Z.id=''})},
   get prepped(){return Z.ready?Z.id:''},
+  /* 9.4.1: the YouTube upload playing now, and for which song */
+  get yid(){return me.yt&&Y.ids[Y.i]?{k:Y.k,id:Y.ids[Y.i]}:null},
   blendIn:0,tapped:false,
   onYtFail:null
  };
@@ -2088,7 +2090,7 @@ async function playTrack(st,tr,o){
 }
 /* Finds the song on YouTube: the same title and artist, about as long as Apple says the song is, and not a cover, a live take or a remix
    (unless that is what the song itself is). The artist's own upload or the official audio comes first: music videos often open with a scene before the song. */
-const YT_BAD=/\b(cover|covers|karaoke|instrumental|live|remix|reaction|slowed|sped|nightcore|8d|extended|hour|hours|loop|tutorial|lesson|piano|acoustic|reverb|boosted|mashup|parody|teaser|trailer|snippet|preview|shorts|chords|guitar|drum|drums|bass|demo|vivo|unplugged|session|sessions|concert|tour)\b/;
+const YT_BAD=/\b(cover|covers|karaoke|instrumental|live|remix|reaction|slowed|sped|nightcore|8d|extended|hour|hours|loop|tutorial|lesson|piano|acoustic|reverb|boosted|mashup|parody|teaser|trailer|snippet|preview|shorts|chords|guitar|drum|drums|bass|demo|vivo|unplugged|session|sessions|concert|tour|interview|interviews|commentary|podcast|documentary|reacts|explains|breakdown|episode)\b/;
 const ytSecs=t=>{const p=String(t||'').split(':').map(Number);if(!p.length||p.some(isNaN))return 0;return p.reduce((a,b)=>a*60+b,0)};
 function ytPick(j,tr,it){
  const want=norm(tr.t),ak=artistKey(tr.a),own=norm(tr.t+' '+tr.a+' '+(it&&it.alb||'')),len=it&&it.ms?it.ms/1000:0,out=[];
@@ -2124,13 +2126,13 @@ function ytPick(j,tr,it){
 const ytBusy=new Map();
 function ytFind(tr,it){
  if(CACHE.get('ytx',tr.k,3*DAY)||DB.ytPause>nowMs())return Promise.resolve([]);
- const c=CACHE.get('yt',tr.k,30*DAY);if(c!==undefined)return Promise.resolve(c);
+ const no=DB.ytNo&&DB.ytNo[tr.k],c=CACHE.get('yt',tr.k,30*DAY);if(c!==undefined)return Promise.resolve(no?c.filter(x=>!no.includes(x)):c);
  if(ytBusy.has(tr.k))return ytBusy.get(tr.k);
  const H=ytHttp();if(!H)return Promise.resolve([]);
  const p=H.request({url:'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',method:'POST',headers:{'Content-Type':'application/json'},
    data:{context:{client:{clientName:'WEB',clientVersion:'2.'+new Date().toISOString().slice(0,7).replace('-','')+'01.00.00',hl:'en',gl:cc()}},query:tr.a+' '+tr.t,params:'EgIQAQ%3D%3D'},connectTimeout:8000,readTimeout:10000})
   .then(r=>{if(!(r.status>=200&&r.status<300))throw new Error('yt '+r.status);
-   const ids=ytPick(typeof r.data==='string'?JSON.parse(r.data):r.data,tr,it);CACHE.set('yt',tr.k,ids);return ids})
+   const ids=ytPick(typeof r.data==='string'?JSON.parse(r.data):r.data,tr,it);CACHE.set('yt',tr.k,ids);return no?ids.filter(x=>!no.includes(x)):ids})
   .finally(()=>ytBusy.delete(tr.k));
  ytBusy.set(tr.k,p);return p;
 }
@@ -2659,6 +2661,7 @@ $('next').onclick=()=>{
 function skipNow(){
  const st=curSt();if(!st||!st.now)return;const tr=st.now;wantPlay=true;
  const pos=au.currentTime||0,d=au.duration>0&&isFinite(au.duration)?au.duration:0,ended=au.ended,k=ended?0:skipWeight(pos,d);
+ {const y=au.yid;tr.yid=y&&y.k===tr.k?y.id:''}
  histEnd(st,ended?'f':'s');
  if(!advance(st))return;
  /* 7.2 (David: "when skipping a song can it ask a small why?"): every skip offers Say why, not only quick ones */
@@ -2666,7 +2669,7 @@ function skipNow(){
  /* going forward again after Previous is not a skip */
  if(QS.hold>0){QS.hold--;QS.n=0}else{const n=Date.now(),quick=k>=1&&st.kind!=='playlist';QS.n=quick?(QS.id===st.id&&n-QS.t<90000?QS.n+1:1):0;QS.t=n;QS.id=st.id}
  if(!k||st.kind==='playlist'||DB.liked[tr.k]){if(!ended)ask();return}/* moving on from a song you thumbed up is not a 'no' */
- DB.skipped[tr.k]=(DB.skipped[tr.k]||0)+k;const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs();stTaste(st,artistKey(tr.a),-.2*k);srcLearn(st,tr,0,k);save();
+ DB.skipped[tr.k]=(DB.skipped[tr.k]||0)+k;tr.skw=k;const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs();stTaste(st,artistKey(tr.a),-.2*k);srcLearn(st,tr,0,k);save();
  if(QS.n>=3){QS.n=0;basics(st)}else ask();
 };
 $('up').onclick=async()=>{
@@ -2701,7 +2704,7 @@ $('down').onclick=()=>{
  const wide=st.kind==='playlist';
  const never=()=>{DB.disliked[k]=nowMs();DB.dl[k]=name;if(st.no)delete st.no[k];ar.w=Math.min(was.w,0)-1};
  if(wide)never();else{st.no=st.no||{};st.no[k]=Object.assign({ts:nowMs()},name);ar.w=Math.min(ar.w,0)-.5}
- const sw0=st.aw&&st.aw[artistKey(a)];stTaste(st,artistKey(a),ar.w-was.w);
+ const sw0=st.aw&&st.aw[artistKey(a)];stTaste(st,artistKey(a),ar.w-was.w);tr.dwd=(ar.w-was.w)||0;tr.dis=1;
  delete DB.liked[k];histEnd(st,'d');
  $('down').setAttribute('aria-pressed','true');save();
  st.queue=st.queue.filter(q=>artistKey(q.a)!==artistKey(a)||q.tag);
@@ -2817,7 +2820,7 @@ const aiPost=body=>apiPost('ai',body);
 function aiCtx(st,tr,ev){
  const did=k=>DB.liked[k]?'liked':(st.no&&st.no[k])||DB.disliked[k]?'disliked':DB.skipped[k]?'skipped':'played';
  const heard=k=>{const X=esx(k);return X?{sound:X.d,feel:X.f.join(', '),about:X.ab||undefined,version:X.v!=='original'?X.v:undefined}:undefined};
- const song=x=>x&&{artist:x.a,title:x.t,genre:(x.it&&x.it.g)||x.g||'',year:yearOf(x)||undefined,heard:heard(x.k)};
+ const song=x=>x&&{played_from:x.yid?'an upload on YouTube, not the record company file':undefined,artist:x.a,title:x.t,genre:(x.it&&x.it.g)||x.g||'',year:yearOf(x)||undefined,heard:heard(x.k)};
  return {station:{name:st.name,built_on:st.seeds.map(s=>s.type==='song'?`${s.t} by ${s.a}`:s.a),energy:`${st.energy||3} of 5 (${ENERGY[(st.energy||3)-1]})`,new_music:`${Math.round(advOf(st)*100)} of 100`,range:`${rng(st)} of 5 (${NEAR[rng(st)-1][0]})`,era:(ERAS.find(x=>x[0]===(st.era||''))||ERAS[0])[1],
    leaning:Object.assign({},st.kw||{},st.fe||{},Object.fromEntries(Object.entries(st.tp||{}).map(([k,v])=>['lyrics about '+k,v]))),blocked_here:Object.values(st.ban||{})},
   recent:DB.hist.filter(h=>h.sid===st.id).slice(0,12).map(h=>{const X=esx(h.k);return `${h.a} - ${h.t}${h.g?` (${h.g})`:''}${X&&X.d?` [${X.d}${X.ab?'; about '+X.ab:''}]`:''}: ${did(h.k)}`}),
@@ -2827,6 +2830,7 @@ function aiCtx(st,tr,ev){
 }
 let AIQ=null;
 function aiWhy(st,tr,ev){
+ {const y=au.yid;if(y&&y.k===tr.k)tr.yid=y.id}
  AIQ={st,tr,ev};const ask={liked:'What did you like about it?',disliked:'What didn’t you like?',skipped:'Why did you skip it?'}[ev];
  openSheet('Tell Cyren',`<section><label for="aiIn" class="sub" style="display:block;margin:0 0 8px"><b>${esc(tr.t)}</b> · ${esc(tr.a)}<br>${ask}</label><textarea id="aiIn" class="aiT" maxlength="500" enterkeyhint="send" placeholder="Too slow for this station"></textarea>
  <button class="btn solid" data-o="aisend" data-needs="aiIn" disabled style="margin-top:12px">Send</button></section>`,null,'ai');
@@ -2841,11 +2845,20 @@ async function aiSend(st,tr,ev,say,btn){
  if(r.status===401){acctLock('Please sign in again.');return}
  if(r.status!==200||typeof d.reply!=='string'){toast(d.error==='day'?`That’s today’s ${d.day||40} requests to Cyren. More tomorrow.`:d.error==='month'?'Tell Cyren is paused until next month.':d.error==='credit'?'Tell Cyren is out of credit for now.':d.error==='off'?'Tell Cyren isn’t set up yet.':'Cyren didn’t answer. Try again in a minute.');return}
  if(sheetKind==='ai'||sheetKind==='station')closeSheet();
+ const wr=tr&&ev!=='liked'&&((d.actions||[]).some(x=>x&&x.do==='wrong_recording')||WRONGREC.test(say))&&wrongRec(st,tr);
  const undo=aiDo(st,d);
  st.cl=(st.cl||[]).concat({say,reply:d.reply,on:tr?`${tr.t} by ${tr.a}`:'',ts:nowMs()}).slice(-6);
  if(!d.keep){if(d.note)st.cn=String(d.note).slice(0,500);if(d.about_me)DB.aim=String(d.about_me).slice(0,400)}
- save();toast(d.reply.slice(0,240),undo);
+ save();toast((wr&&!/record|version|upload|live|talk|interview/i.test(d.reply)?`${d.reply.trim()} That recording of ${tr.t} won’t play again, and the skip doesn’t count against the song.`:d.reply).slice(0,300),undo);
 }
+/* 9.4.1 (David: a skip for a live take with an interview over it got no mention): the recording was wrong, not the song.
+   That YouTube upload is never used for the song again (the next best one is), and the skip is taken back. */
+const WRONGREC=/\b(live (version|recording|take)|interview|talk(ing|s)? over|someone talking|people talking|speaking|spoken|commentary|wrong version|not the (original|real|studio)|different version|crowd noise)\b/i;
+function wrongRec(st,tr){
+ if(tr.yid){const L=(DB.ytNo=DB.ytNo||{})[tr.k]||[];if(!L.includes(tr.yid))DB.ytNo[tr.k]=L.concat(tr.yid).slice(-5)}
+ if(tr.dis){const ak=artistKey(tr.a);if(tr.dwd){A(ak).w-=tr.dwd;stTaste(st,ak,-tr.dwd)}tr.dwd=tr.dis=0;if(st.no)delete st.no[tr.k];delete DB.disliked[tr.k];if(DB.dl)delete DB.dl[tr.k]}
+ if(tr.skw){const ak=artistKey(tr.a),k=tr.skw;DB.skipped[tr.k]=(DB.skipped[tr.k]||0)-k;if(DB.skipped[tr.k]<=0)delete DB.skipped[tr.k];A(ak).w+=.2*k;stTaste(st,ak,.2*k);tr.skw=0}
+ return true}
 /* Claude's changes, each through what a tap would do; one Undo puts them all back */
 function aiDo(st,d){
  const keys=['energy','adv','mode','r5','era','kw','fe','tp','aw','ban','seeds'],was=JSON.parse(JSON.stringify(keys.reduce((o,k)=>(o[k]=st[k],o),{}))),wasB=Object.assign({},DB.banned);
@@ -4515,12 +4528,13 @@ let libSec='';
 const LSECS=[['liked','Liked songs','<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'],['st','Stations','<circle cx="12" cy="12" r="1.8"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'],
  ['pl','Playlists','<path d="M4 6h11M4 11h11M4 16h6M17 16V6l4-1"/><circle cx="15" cy="16.5" r="2"/>'],['radio','Radio','<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l9-5M6 12h4M6 16h4"/><circle cx="15.5" cy="14" r="2.5"/>'],
  ['news','New songs','<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>'],['hist','History','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>']];
-function libNavR(){const v=$('v-stations'),n=$('libNav'),w=libWide()&&!v.classList.contains('lib0');v.classList.toggle('secs',w);n.hidden=!w;if(!w){delete v.dataset.sec;n.innerHTML='';return}
+function libNavR(){const v=$('v-stations'),n=$('libNav'),w=libWide()&&!v.classList.contains('lib0');v.classList.toggle('secs',w);n.hidden=!w;const h=$('h-st').parentNode;n.querySelectorAll('.lnav').forEach(b=>b.remove());if(!w){delete v.dataset.sec;if(h.parentNode===n)v.prepend(h);return}
+ if(h.parentNode!==n)n.prepend(h);v.style.setProperty('--lt',v.getBoundingClientRect().top+scrollY+parseFloat(getComputedStyle(v).paddingTop)+'px');
  const nl=Object.keys(DB.liked).length,rp=radioPl(),nn=(DB.news&&DB.news.items||[]).length,nf=DB.fresh&&DB.fresh.tracks?DB.fresh.tracks.length:0;
  const has={liked:nl||rp,st:1,pl:1,radio:rp,news:nn||nf||newsBusy||freshBusy,hist:DB.hist.length};
  const cnt={liked:nl||'',st:DB.stations.filter(s=>s.kind!=='playlist').length,pl:DB.playlists.filter(p=>p.kind!=='radio').length,radio:'',news:nn?nn+' new':'',hist:DB.hist.length};
- n.innerHTML=LSECS.filter(([k])=>has[k]).map(([k,l,d])=>`<button class="lnav" data-sec="${k}" aria-pressed="${libSec===k}"><i class="lni">${ic(d)}</i><b>${l}</b>${cnt[k]?`<small>${cnt[k]}</small>`:''}</button>`).join('')
-  +`<button class="lnav lstat" data-sec="stats" aria-haspopup="dialog">${$('statsBtn').innerHTML}</button>`;
+n.insertAdjacentHTML('beforeend',LSECS.filter(([k])=>has[k]).map(([k,l,d])=>`<button class="lnav" data-sec="${k}" aria-pressed="${libSec===k}"><i class="lni">${ic(d)}</i><b>${l}</b>${cnt[k]?`<small>${cnt[k]}</small>`:''}</button>`).join('')
+  +`<button class="lnav lstat" data-sec="stats" aria-haspopup="dialog">${$('statsBtn').innerHTML}</button>`);
  v.dataset.sec=libQ?'find':libSec;$('libSecH').textContent=libQ?'Search':(LSECS.find(x=>x[0]===libSec)||[0,''])[1]}
 const libSecF=()=>{if(!libWide())return;const nl=Object.keys(DB.liked).length;if(!libSec)libSec=DB.lsec||'st';if(libSec==='radio'&&!radioPl()||libSec==='liked'&&!nl&&!radioPl()||libSec==='hist'&&!DB.hist.length)libSec='st';libF=libQ?'all':{st:'st',pl:'pl',radio:'radio'}[libSec]||'all'};
 addEventListener('resize',()=>{if($('v-stations').classList.contains('on')&&libWide()!==$('v-stations').classList.contains('secs'))renderStations()});

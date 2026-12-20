@@ -59,7 +59,7 @@ async function search(req) {
 const FEEL = ['chill', 'upbeat', 'happy', 'sad', 'melancholy', 'hopeful', 'romantic', 'sensual', 'angry', 'dark', 'dreamy', 'nostalgic', 'party', 'workout', 'focus', 'sleepy',
   'rainy-day', 'late-night', 'road-trip', 'summer', 'cozy', 'epic', 'heartbreak', 'empowering', 'spiritual', 'peaceful', 'gritty', 'euphoric', 'playful', 'tense'];
 const VERS = ['original', 'live', 'cover', 'remix', 'sped_up', 'slowed', 'karaoke', 'instrumental', 'acoustic', 'demo'];
-const ACTS = ['ban_here', 'ban_everywhere', 'more_artist', 'less_artist', 'more_genre', 'less_genre', 'more_feel', 'less_feel', 'more_topic', 'less_topic', 'add_artist', 'energy', 'new_music', 'range', 'era'];
+const ACTS = ['ban_here', 'ban_everywhere', 'more_artist', 'less_artist', 'more_genre', 'less_genre', 'more_feel', 'less_feel', 'more_topic', 'less_topic', 'add_artist', 'energy', 'new_music', 'range', 'era', 'wrong_recording'];
 const SCHEMA = { type: 'object', additionalProperties: false, required: ['reply', 'actions', 'note', 'about_me'], properties: {
   reply: { type: 'string', description: 'One or two short, warm sentences to the listener saying what will change. Plain words.' },
   actions: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['do', 'name', 'level'], properties: {
@@ -78,6 +78,7 @@ Answer with changes from the fixed list, only ones their words support:
 Songs may come with what Cyren heard in them: sound (a few words), feel, about (the lyrics), version. Use these to understand what they mean; never claim more than they say.
 - add_artist: add an artist the station should also draw from (a real artist that fits what they asked for).
 - energy, new_music, range, era: set a dial to level.
+- wrong_recording: the recording that played was not the usual studio version of the song: a live take, a cover, a remix, a crowd, or people talking or an interview over it. Use it whenever their words say so (name empty, level 0); the song itself is fine, so change nothing about the artist. In reply, say that recording won't play again and the skip won't count against the song.
 A skip or a dislike is often about the moment, not the artist: unless they say so, prefer less_artist over a ban. If their words are only about this one song, change nothing and say it's noted. Never invent facts about songs. Keep reply short and friendly; do not repeat the song or artist name more than once. Always rewrite note and about_me in full. In reply you speak as Cyren, the app; never call yourself Claude.`;
 
 const DAY = 40, MONTH = 10, LIM = 3;

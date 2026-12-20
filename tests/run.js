@@ -186,6 +186,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await vis('#history') && !(await vis('#stations')) && await text(page, '#libSecH') === 'History', 'History shows only the history');
     await page.click('#libNav [data-sec=liked]'); await sleep(200);
     ok(await vis('#likedAll [data-likes]') && !(await vis('#stations')) && !(await vis('#history')), 'Liked songs shows the liked songs and their radio: ' + JSON.stringify(await S(page, () => { const v = document.getElementById('v-stations'), r = document.getElementById('likedAll').getBoundingClientRect(); return [v.dataset.sec, document.getElementById('ltiles').hidden, document.getElementById('likedBox').hidden, r.height, document.getElementById('likedAll').innerHTML.length, getComputedStyle(document.getElementById('ltiles')).display]; })));
+    /* 9.4.1 report (David, Fold): the left side moved when the right side scrolled or the section changed */
+    const tops = await S(page, async () => { const w = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('div'); f.style.height = '2000px'; document.getElementById('v-stations').appendChild(f); const o = [];
+      for (const k of ['news', 'liked', 'hist', 'st']) { const b = document.querySelector('#libNav [data-sec=' + k + ']'); if (!b) continue; b.click(); await w(250); for (const y of [0, 600]) { scrollTo(0, y); await w(150); o.push(Math.round(document.getElementById('h-st').getBoundingClientRect().top) + '/' + Math.round(document.querySelector('#libNav [data-sec=st]').getBoundingClientRect().top)); } }
+      f.remove(); scrollTo(0, 0); return o; });
+    ok(tops.length >= 6 && tops.every(t => t === tops[0]), 'the left side stays put while the right scrolls and between sections: ' + JSON.stringify(tops));
     await page.click('#libNav [data-sec=stats]'); await page.waitForSelector('#sheet.show'); ok((await text(page, '#sheetTitle')) === 'Your listening', 'Your listening opens from the foot of the list');
     await page.keyboard.press('Escape'); await sleep(300);
     await page.click('#libNav [data-sec=st]'); await page.locator('#stations [data-st]').first().click(); await sleep(400);
@@ -663,6 +668,45 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const q2 = await S(o2.page, () => { const s = window.__cy.DB.stations[0]; window.__cy.fillQueue(s); return s.queue.map(q => q.t); });
     ok(!q2.includes('Wrong One') && !q2.includes('Also Wrong'), 'an older described station drops its "added variety" picks when it opens: ' + JSON.stringify(q2));
     await o2.ctx.close();
+  };
+  tests['9.4.1: a skip for the wrong recording (live, someone talking) drops that upload, not the song'] = async () => {
+    /* David: skipped Substitution because the YouTube upload had an interview over it, said so, and the app never mentioned it */
+    const { ctx, page } = await open({ test: { fast: true, api: '/apitest/' } });
+    const asked = []; let answer = null;
+    await ctx.route(/\/apitest\/ai$/, r => { asked.push(JSON.parse(r.request().postData())); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) }); });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    await S(page, () => { window.__cy.DB.tok = 'abc'; });
+    await page.click('#next'); await sleep(300);
+    /* the mock plays previews; say the song was playing from a YouTube upload, as on the phone */
+    const sk = await S(page, () => { const s = window.__cy.curSt(), tr = s.now; return { t: tr.t, a: tr.a, k: tr.k }; });
+    await S(page, () => { const tr = window.__cy.curSt().now; CACHE.set('yt', tr.k, ['aaaaaaaaaaa', 'bbbbbbbbbbb']); });
+    const w0 = await S(page, a => window.__cy.DB.artists[artistKey(a)] ? window.__cy.DB.artists[artistKey(a)].w : 0, sk.a);
+    await S(page, () => { const tr = window.__cy.curSt().now; const o = Object.getOwnPropertyDescriptor(au, 'yid'); Object.defineProperty(au, 'yid', { get: () => ({ k: tr.k, id: 'aaaaaaaaaaa' }), configurable: true }); window.__yidO = o; });
+    await page.click('#next'); await sleep(300);
+    await S(page, () => { Object.defineProperty(au, 'yid', window.__yidO); });
+    ok(await S(page, k => !!window.__cy.DB.skipped[k], sk.k), 'the skip counts at first');
+    await page.$eval('#toastWhy', b => b.click()); await page.waitForSelector('#sheet.show #aiIn');
+    answer = { reply: 'Noted.', note: '', about_me: '', actions: [] };
+    await S(page, () => { window.__toasts = []; new MutationObserver(() => window.__toasts.push(document.getElementById('toastMsg').textContent)).observe(document.getElementById('toastMsg'), { childList: true, characterData: true, subtree: true }); });
+    await page.fill('#aiIn', 'I like the original song but this version had an artist interview over the track');
+    await page.waitForFunction(() => { const b = document.querySelector('#sheetBody [data-o=aisend]'); return b && !b.disabled; }, null, { timeout: 4000 }).catch(() => {});
+    await page.click('#sheetBody [data-o=aisend]');
+    const said = await page.waitForFunction(() => window.__toasts.some(t => /recording/.test(t)), null, { timeout: 15000 }).then(() => true, () => false);
+    ok(said, 'the answer says that recording will not play again: ' + JSON.stringify(await S(page, () => window.__toasts)));
+    ok(asked.length && /YouTube/.test(asked[0].ctx.event.song.played_from || ''), 'Claude is told it played from a YouTube upload');
+    const r = await S(page, o => { const D = window.__cy.DB; return { no: (D.ytNo || {})[o.k], sk: D.skipped[o.k], w: D.artists[artistKey(o.a)] ? D.artists[artistKey(o.a)].w : 0 }; }, sk);
+    ok(r.no && r.no[0] === 'aaaaaaaaaaa' && !r.sk && Math.abs(r.w - w0) < 1e-9, 'that upload is set aside and the skip is taken back (song and artist untouched): ' + JSON.stringify([r, w0]));
+    eq(await S(page, async k => { const tr = window.__cy.DB.hist.find(h => h.k === k); return (await ytFind({ k, t: tr.t, a: tr.a }, {})).join(); }, sk.k), 'bbbbbbbbbbb', 'next time the next best upload plays');
+    /* Claude's own word for it works too, on a dislike */
+    const dk = await S(page, () => window.__cy.curSt().now.k);
+    await page.click('#down'); await page.waitForFunction(() => /on this station again/.test(document.getElementById('toastMsg').textContent), null, { timeout: 4000 });
+    ok(await S(page, k => !!(window.__cy.curSt().no || {})[k] || !!window.__cy.DB.disliked[k], dk), 'the "Not for me" counts at first');
+    await page.$eval('#toastWhy', b => b.click()).catch(() => {}); await page.waitForSelector('#sheet.show #aiIn');
+    answer = { reply: 'That was a live take; that recording won’t play again.', note: '', about_me: '', actions: [{ do: 'wrong_recording', name: '', level: 0 }] };
+    await page.fill('#aiIn', 'crowd was too loud'); await page.click('#sheetBody [data-o=aisend]');
+    await page.waitForFunction(() => window.__toasts.some(t => /live take/.test(t)), null, { timeout: 15000 }).catch(() => {});
+    ok(await S(page, k => !window.__cy.DB.disliked[k] && !(window.__cy.curSt().no || {})[k], dk), 'a "Not for me" for the wrong recording is taken back: ' + JSON.stringify(await S(page, k => [window.__toasts, (window.__cy.curSt().no || {})[k], window.__cy.DB.disliked[k], document.getElementById('sheet').className], dk)));
+    await ctx.close();
   };
   tests['6.5: Tell Cyren: say why, and the station changes'] = async () => {
     const { ctx, page } = await open({ test: { fast: true, api: '/apitest/' } });
