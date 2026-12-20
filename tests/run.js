@@ -3523,7 +3523,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         none: c.ytPick(ans, { t: 'Dreams', a: 'Fleetwood Mac' }, { ms: 120000 }), live: c.ytPick(ans2, { t: 'Dreams (Live)', a: 'Fleetwood Mac' }, { ms: 241000 }) }; },
       [ytAnswer('Dreams', 'Fleetwood Mac'), { x: [ytVid('livelivelix', 'Fleetwood Mac - Dreams (Live)', '4:02', 'Fleetwood Mac')] }]);
     const A = ytAnswer('Dreams', 'Fleetwood Mac').contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents[0].itemSectionRenderer.contents.map(v => v.videoRenderer.videoId);
-    eq(JSON.stringify(pick.a), JSON.stringify([A[3], A[1], A[5]]), 'the artist’s official audio comes first, then their video, then a lyric video; the cover, the hour-long loop and the other song are left out');
+    eq(JSON.stringify(pick.a), JSON.stringify([A[3], A[5], A[1]]), 'the artist’s official audio comes first, then a lyric video of the right length, then their music video (23 s longer: a last resort since the 20 Dec review); the cover, the hour-long loop and the other song are left out');
     eq(pick.none.length, 0, 'a video much longer than the song Apple knows is not used');
     eq(pick.live.length, 1, 'a live video is used when the song itself is the live one');
     /* 8.0: a song by two artists is found on the first one's channel, and "Stay" is not answered with "Stay With Me Tonight" */
@@ -3531,6 +3531,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       [{ x: [ytVid('duoduoduo01', 'Marshmello ft. Bastille - Happier (Official Audio)', '3:34', 'Marshmello')] }, { x: [ytVid('staywith001', 'Rihanna - Stay With Me Tonight (Official Audio)', '4:00', 'Rihanna'), ytVid('staystay001', 'Rihanna - Stay (Official Audio)', '4:00', 'Rihanna')] }]);
     eq(p8.duo.length, 1, 'a song credited to two artists is found on the first artist’s channel');
     eq(p8.stay[0], 'staystay001', 'the song itself comes before a longer-named other song: ' + p8.stay.join(','));
+    /* 20 Dec review S1/S2/S4: a wrong version named inside brackets is refused, length is strict by kind of upload, clean and re-recorded copies are told apart */
+    const BADT = ['(Karaoke Version)', '(Live Version)', '(Live from the Royal Albert Hall)', '(Sped Up Version)', '(Skrillex Remix)', '(Acoustic Version)', '(Slowed + Reverb)', '(Instrumental Version)', '(Piano Version)', '(Cover Version)', '(8D Audio Version)', '(Nightcore Mix)', '(Demo Version)', '(Extended Mix)', '(Acapella Version)', '[Vocals Only] (Edit)'];
+    const sv = await S(page, B => { const c = window.__cy, tr = { t: 'Dreams', a: 'Fleetwood Mac' }, it = { ms: 241000, alb: 'Rumours', x: 0 };
+      const one = (id, t, len, ch, i2) => c.ytPick({ x: [{ videoRenderer: { videoId: id, title: { runs: [{ text: t }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] } } }] }, tr, i2 || it).length;
+      return { bad: B.filter(b => one('badbadbad01', 'Fleetwood Mac - Dreams ' + b, '4:01', 'Fleetwood Mac')), good: one('goodgood001', 'Fleetwood Mac - Dreams (2004 Remaster)', '4:01', 'Fleetwood Mac'),
+        fast: one('fastfast001', 'Fleetwood Mac - Dreams (Lyrics)', '3:53', 'Lyric Land'), near: one('nearnear001', 'Fleetwood Mac - Dreams (Lyrics)', '4:02', 'Lyric Land'),
+        short: one('shortaudio1', 'Fleetwood Mac - Dreams (Official Audio)', '3:50', 'Fleetwood Mac'), long: one('longaudio01', 'Fleetwood Mac - Dreams (Official Audio)', '4:15', 'Fleetwood Mac'),
+        clean: one('cleanclean1', 'Fleetwood Mac - Dreams (Clean)', '4:01', 'Fleetwood Mac', { ms: 241000, x: 1 }), tv: c.ytPick({ x: [{ videoRenderer: { videoId: 'origorig001', title: { runs: [{ text: 'Taylor Swift - Love Story' }] }, lengthText: { simpleText: '3:56' }, ownerText: { runs: [{ text: 'Taylor Swift' }] } } }] }, { t: "Love Story (Taylor's Version)", a: 'Taylor Swift' }, { ms: 236000 }).length,
+        order: c.ytPick({ x: [['videovideo1', 'Fleetwood Mac - Dreams (Official Music Video)', '4:19'], ['exactexact1', 'Fleetwood Mac - Dreams (Official Audio)', '4:01']].map(v => ({ videoRenderer: { videoId: v[0], title: { runs: [{ text: v[1] }] }, lengthText: { simpleText: v[2] }, ownerText: { runs: [{ text: 'Fleetwood Mac' }] } } })) }, tr, it) }; }, BADT);
+    eq(sv.bad.join(' | '), '', 'S1: a wrong version named inside brackets is refused');
+    eq(sv.good, 1, 'S1: a remaster of the same recording is still used');
+    eq(sv.fast + '/' + sv.near, '0/1', 'S2: a stranger’s copy 8 s short (sped up) is refused, one within 2 s is used');
+    eq(sv.short + '/' + sv.long, '0/1', 'S2: the artist’s own audio may run long, never 11 s short');
+    eq(sv.clean, 0, 'S4: the explicit song is not answered with a clean copy');
+    eq(sv.tv, 0, 'S4: Taylor’s Version is not answered with the original recording');
+    eq(sv.order.join(','), 'exactexact1,videovideo1', 'S2: a music video 18 s off is a last resort behind the exact audio');
     /* a real YouTube answer, recorded once (tests/fixtures/yt-dreams.json) */
     const real = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'yt-dreams.json'), 'utf8'));
     const rp = await S(page, j => window.__cy.ytPick(j, { t: 'Dreams', a: 'Fleetwood Mac' }, { ms: 257800, alb: 'Rumours' }), real);
