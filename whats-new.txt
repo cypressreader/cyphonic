@@ -1,3 +1,9 @@
+9.4.2
+- A skip or "Not for me" now counts only on the station where you did it. Skipping a rock song on a romance station no longer makes that song or band come up less on your other stations. To keep something off everywhere, use "Never play it", block the artist everywhere, or tell Cyren.
+- "Playing less" in Up next now means the artist was turned down on this station, and it never shows on a song you've liked.
+- Skips from before this version move to the station they happened on, so new stations start fresh.
+- Saying a skipped song was a cover now counts as the wrong recording, like a live version: that upload won't play again and the skip doesn't count against the song.
+
 9.4.1
 - Library on the open Fold: the left side (Library, Play and the list of sections) now stays exactly where it is while the right side scrolls, and no longer jumps when you pick another section.
 - When you skip a song and say it was the wrong recording (a live take, a cover, or someone talking or an interview over it), Cyren now says so, never plays that upload of the song again, and finds the regular one next time. The skip no longer counts against the song or the band. Same for "Not for me".

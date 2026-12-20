@@ -1189,7 +1189,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='9.4.1';
+const APP_LABEL='9.4.2';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1636,6 +1636,13 @@ function fpWiden(st,c){const f=st.fp;if(!f||!c)return;const y=yearOf(c),s=sndOf(
  if(y&&f.y0){f.y0=Math.min(f.y0,y-2);f.y1=Math.max(f.y1,y+2)}if(s&&!s.est&&f.e1){f.e0=Math.min(f.e0,s.en-1);f.e1=Math.max(f.e1,s.en+1)}
  const ak=artistKey(c.a);if(!f.core.includes(ak)){f.core.push(ak);if(f.core.length>40)f.core.shift()}}
 /* likes are kept per station too: on this station a thumb counts fully, elsewhere 40% (the app-wide share) */
+/* 9.4.2 (David: "just because I don't want a rock song on a romance station doesn't mean I don't like that song everywhere
+   unless I specify that"): a skip or a "Not for me" counts on its own station. Only a mix drawn from everything (no station
+   of its own) keeps its skips with the whole app, and "Never play it", a block everywhere, or words to Cyren reach further. */
+const skM=st=>!st||isAuto(st)?DB.skipped:(st.skp=st.skp||{});
+const skd=(st,k)=>(st&&!isAuto(st)?(st.skp||{})[k]:DB.skipped[k])||0;
+const unskip=k=>{delete DB.skipped[k];DB.stations.forEach(s=>{if(s.skp)delete s.skp[k]})};
+const allSk=()=>DB.stations.reduce((o,s)=>{for(const k in s.skp||{})o[k]=(o[k]||0)+s.skp[k];return o},Object.assign({},DB.skipped));
 function stTaste(st,ak,d){if(!st||!d||st.kind==='playlist'||isAuto(st))return;st.aw=st.aw||{};st.aw[ak]=clamp((st.aw[ak]||0)+d*.6,-3,3)}
 function energyTarget(st){if(st.energy!==3)return ETARGET[st.energy-1];const s=seedSound(st);return s?s.en:null}
 function seedSound(st){const s=st.seeds[0];if(!s)return null;const c=rtOf(st).cands.get(s.type==='song'?keyOf(s.t,s.a):'');return sndOf(c)||(s.r?sndOf({r:s.r}):null)}
@@ -1753,7 +1760,7 @@ function scoreC(st,c,ctx){
  /* a new station's first songs are its safest: the closest fan picks and the seed artist's best-known songs */
  if((st.plays||0)<2&&(st.ai||0)<3){if(c.src==='fans'&&c.rank<6)w*=1.8;else if(c.src==='own'&&c.rank<5)w*=1.4;else if(c.src==='sim')w*=.4}
  const gw=ar?ar.w:0,aw=st.aw?(gw>0&&!bel?0:gw)*.4+(st.aw[ak]||0):gw;w*=aw>0?1+Math.min(aw,3)*.3:Math.pow(.4,Math.min(-aw,3));
- w*=Math.pow(.55,DB.skipped[k]||0);
+ w*=Math.pow(.55,skd(st,k));
  if(LK&&bel)w*=1.2;
  const X=esx(c.k);
  if(st.kw){const g=((c.it&&c.it.g)||'').toLowerCase()+' '+(X?X.f.join(' ')+' '+X.d:'');for(const x in st.kw)if(g.includes(x))w*=st.kw[x]>0?1.6:.2}/* 6.5: Claude's 'more/less of this style' (7.7: and how it sounds) */
@@ -2480,7 +2487,7 @@ function renderUpNext(){
   const ar=DB.artists[artistKey(s.a)];
   const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
   const sd=sideOf(st,s),deep=modeOf(st)==='deep'&&((s.src==='own'&&s.rank>=10)||(s.src==='sim'&&s.rank>=8));
-  const pill=ar&&ar.w<0?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':s.tag==='variety'?(vSaid?'':(vSaid=true,lab('','✦','Added variety'))):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
+  const pill=!DB.liked[s.k]&&(ar&&ar.w<0||(st.aw||{})[artistKey(s.a)]<0)?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':s.tag==='variety'?(vSaid?'':(vSaid=true,lab('','✦','Added variety'))):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
   return `<li style="display:flex;align-items:center;gap:6px">${st.kind==='playlist'?'':'<span class="grip" aria-hidden="true"></span>'}<button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)}${s.tag==='thumb'?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="uqt" data-uqd="${esc(s.k)}" aria-label="Not for me: ${esc(s.t)}">${svgDn}</button><button class="uqt" data-uqu="${esc(s.k)}" aria-pressed="${!!DB.liked[s.k]}" aria-label="Like ${esc(s.t)}">${svgUp}</button><button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}</li>`}).join('');
  /* 9.4 (David picked 'a line through time' for the Fold): the two songs just played and the one playing sit above Up next on one
     list (the open Fold only); no buttons on the open Fold, hold a song for its menu, so names keep one line */
@@ -2631,7 +2638,7 @@ $('prev').onclick=()=>{
 function pastGo(st,back){QS.n=0;QS.hold++;
  const cur=st.now;st.queue=(st.queue||[]).filter(q=>q.k!==cur.k&&q.k!==back.k);st.queue.unshift(cur);
  /* going back to a song says you wanted to hear it: a skip counted against it is taken back */
- if(DB.skipped[back.k]){delete DB.skipped[back.k];A(artistKey(back.a)).w+=.2;stTaste(st,artistKey(back.a),.2)}else if(st.kind!=='playlist')nudge(back.a,.1,st);
+ if(skd(st,back.k)){delete skM(st)[back.k];if(isAuto(st))A(artistKey(back.a)).w+=.2;stTaste(st,artistKey(back.a),.2)}else if(st.kind!=='playlist')nudge(back.a,.1,st);
  wantPlay=true;playTrack(st,back,{back:true});
 }
 function pastPlay(st,k){st.past=pastOf(st);const i=st.past.findIndex(t=>t.k===k);if(i<0||!st.now)return;pastGo(st,st.past.splice(i,1)[0])}
@@ -2641,7 +2648,7 @@ const QS={n:0,t:0,id:'',hold:0};
 function basics(st){
  const rt=rtOf(st),seeds=new Set(st.seeds.map(s=>artistKey(s.a))),old=st.queue.slice(),ex=new Set([st.now?st.now.k:'']);(st.past||[]).slice(-10).forEach(p=>ex.add(p.k));
  const here=k=>+!!(DB.liked[k]&&DB.liked[k].sid===st.id);/* liked on this station, not just anywhere */
- const L=[...rt.cands.values()].filter(c=>!ex.has(c.k)&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(DB.skipped[c.k]>0)&&!bannedA(st,artistKey(c.a))&&(here(c.k)||seeds.has(artistKey(c.a)))).sort((a,b)=>here(b.k)-here(a.k)||(a.rank||0)-(b.rank||0));
+ const L=[...rt.cands.values()].filter(c=>!ex.has(c.k)&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(skd(st,c.k)>0)&&!bannedA(st,artistKey(c.a))&&(here(c.k)||seeds.has(artistKey(c.a)))).sort((a,b)=>here(b.k)-here(a.k)||(a.rank||0)-(b.rank||0));
  const pick=[],per={};for(const c of L){const ak=artistKey(c.a);if((per[ak]=(per[ak]||0)+1)>3)continue;pick.push(c);if(pick.length>=5)break}
  if(pick.length<2)return;const ks=new Set(pick.map(c=>c.k));
  st.queue=pick.concat(st.queue.filter(q=>!ks.has(q.k)));renderUpNext();save();
@@ -2669,7 +2676,7 @@ function skipNow(){
  /* going forward again after Previous is not a skip */
  if(QS.hold>0){QS.hold--;QS.n=0}else{const n=Date.now(),quick=k>=1&&st.kind!=='playlist';QS.n=quick?(QS.id===st.id&&n-QS.t<90000?QS.n+1:1):0;QS.t=n;QS.id=st.id}
  if(!k||st.kind==='playlist'||DB.liked[tr.k]){if(!ended)ask();return}/* moving on from a song you thumbed up is not a 'no' */
- DB.skipped[tr.k]=(DB.skipped[tr.k]||0)+k;tr.skw=k;const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs();stTaste(st,artistKey(tr.a),-.2*k);srcLearn(st,tr,0,k);save();
+ {const M=skM(st);M[tr.k]=(M[tr.k]||0)+k}tr.skw=k;if(isAuto(st)){const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs()}stTaste(st,artistKey(tr.a),-.2*k);srcLearn(st,tr,0,k);save();
  if(QS.n>=3){QS.n=0;basics(st)}else ask();
 };
 $('up').onclick=async()=>{
@@ -2681,7 +2688,7 @@ $('up').onclick=async()=>{
   save();renderPlaying();return}
  const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
  if(DB.liked[k]){const w0=ar.w;delete DB.liked[k];ar.w=Math.max(ar.w-1,0);stTaste(st,artistKey(a),ar.w-w0);save();renderPlaying();toast('Like removed.');return}
- DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];delete DB.skipped[k];if(DB.hist[0]&&DB.hist[0].k===k&&DB.hist[0].sid===st.id)DB.hist[0].l=1;
+ DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];unskip(k);if(DB.hist[0]&&DB.hist[0].k===k&&DB.hist[0].sid===st.id)DB.hist[0].l=1;
  {const w0=ar.w;ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);fpWiden(st,tr);srcLearn(st,tr,1,0);if(tr.nu)newAgain(st,tr)}save();renderPlaying();
  /* a thumbs up you can feel: a little burst and a buzz */
  {const b=$('up');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');const n=N();if(n&&n.tick)n.tick().catch(()=>{})}
@@ -2703,8 +2710,8 @@ $('down').onclick=()=>{
  /* on a station a thumbs down means "not here"; one tap more makes it "never". On a playlist there is no station to keep it off, so it is "never" */
  const wide=st.kind==='playlist';
  const never=()=>{DB.disliked[k]=nowMs();DB.dl[k]=name;if(st.no)delete st.no[k];ar.w=Math.min(was.w,0)-1};
- if(wide)never();else{st.no=st.no||{};st.no[k]=Object.assign({ts:nowMs()},name);ar.w=Math.min(ar.w,0)-.5}
- const sw0=st.aw&&st.aw[artistKey(a)];stTaste(st,artistKey(a),ar.w-was.w);tr.dwd=(ar.w-was.w)||0;tr.dis=1;
+ if(wide)never();else{st.no=st.no||{};st.no[k]=Object.assign({ts:nowMs()},name)}
+ const sw0=st.aw&&st.aw[artistKey(a)],dd=wide?ar.w-was.w:-.5;stTaste(st,artistKey(a),dd);tr.dwd=wide?dd||0:0;tr.sdw=dd;tr.dis=1;
  delete DB.liked[k];histEnd(st,'d');
  $('down').setAttribute('aria-pressed','true');save();
  st.queue=st.queue.filter(q=>artistKey(q.a)!==artistKey(a)||q.tag);
@@ -2795,19 +2802,19 @@ function upMenu(st,k,from){const tr=st.queue.find(q=>q.k===k);if(!tr)return;upK=
 function upThumb(st,k,up){const tr=st.queue.find(q=>q.k===k);if(!tr)return;const a=tr.a,ar=touchArtist(a,tr.it),w0=ar.w;
  if(up){if(DB.liked[k]){delete DB.liked[k];ar.w=Math.max(ar.w-1,0);stTaste(st,artistKey(a),ar.w-w0);save();renderUpNext();toast('Like removed.');return}
   DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;
-  delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];delete DB.skipped[k];ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);
+  delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];unskip(k);ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);
   save();renderUpNext();const n=N();if(n&&n.tick)n.tick().catch(()=>{});toast(`Liked ${tr.t}. More like it coming.`);return}
  const q0=st.queue.slice(),liked=DB.liked[k],sw0=st.aw&&st.aw[artistKey(a)];
- st.no=st.no||{};st.no[k]={ts:nowMs(),t:tr.t,a};ar.w=Math.min(ar.w,0)-.5;stTaste(st,artistKey(a),ar.w-w0);delete DB.liked[k];
+ st.no=st.no||{};st.no[k]={ts:nowMs(),t:tr.t,a};stTaste(st,artistKey(a),-.5);delete DB.liked[k];
  st.queue=st.queue.filter(q=>q.k!==k&&(artistKey(q.a)!==artistKey(a)||q.tag));fillQueue(st);save();renderUpNext();
  toast(`${tr.t} won’t play on this station.`,()=>{if(st.no)delete st.no[k];ar.w=w0;if(st.aw){if(sw0===undefined)delete st.aw[artistKey(a)];else st.aw[artistKey(a)]=sw0}if(liked)DB.liked[k]=liked;st.queue=q0;save();renderUpNext()});
 }
 function upFirst(st,k){const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0];tr.rx=0;st.queue.unshift(tr);save();renderUpNext();toast(`${tr.t} plays next.`)}
 function upOut(st,k){
- {if(!st)return;const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0],was=DB.skipped[k];
+ {if(!st)return;const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0],M=skM(st),was=M[k];
   /* taking a song out before it plays is a soft no, the same as half a skip, and it won't be lined up again today */
-  DB.skipped[k]=(was||0)+.5;DB.lastPlay[k]=nowMs();fillQueue(st);renderUpNext();
-  toast(`${tr.t} is out of Up next.`,()=>{if(was)DB.skipped[k]=was;else delete DB.skipped[k];delete DB.lastPlay[k];st.queue=st.queue.filter(q=>q.k!==k);st.queue.splice(i,0,tr);save();renderUpNext()});return}
+  M[k]=(was||0)+.5;DB.lastPlay[k]=nowMs();fillQueue(st);renderUpNext();
+  toast(`${tr.t} is out of Up next.`,()=>{if(was)M[k]=was;else delete M[k];delete DB.lastPlay[k];st.queue=st.queue.filter(q=>q.k!==k);st.queue.splice(i,0,tr);save();renderUpNext()});return}
 }
 
 /* ---------- 6.5: Tell Cyren ----------
@@ -2818,7 +2825,7 @@ function upOut(st,k){
 const aiOn=()=>!!DB.tok&&DB.ai!==false;
 const aiPost=body=>apiPost('ai',body);
 function aiCtx(st,tr,ev){
- const did=k=>DB.liked[k]?'liked':(st.no&&st.no[k])||DB.disliked[k]?'disliked':DB.skipped[k]?'skipped':'played';
+ const did=k=>DB.liked[k]?'liked':(st.no&&st.no[k])||DB.disliked[k]?'disliked':skd(st,k)?'skipped':'played';
  const heard=k=>{const X=esx(k);return X?{sound:X.d,feel:X.f.join(', '),about:X.ab||undefined,version:X.v!=='original'?X.v:undefined}:undefined};
  const song=x=>x&&{played_from:x.yid?'an upload on YouTube, not the record company file':undefined,artist:x.a,title:x.t,genre:(x.it&&x.it.g)||x.g||'',year:yearOf(x)||undefined,heard:heard(x.k)};
  return {station:{name:st.name,built_on:st.seeds.map(s=>s.type==='song'?`${s.t} by ${s.a}`:s.a),energy:`${st.energy||3} of 5 (${ENERGY[(st.energy||3)-1]})`,new_music:`${Math.round(advOf(st)*100)} of 100`,range:`${rng(st)} of 5 (${NEAR[rng(st)-1][0]})`,era:(ERAS.find(x=>x[0]===(st.era||''))||ERAS[0])[1],
@@ -2853,11 +2860,11 @@ async function aiSend(st,tr,ev,say,btn){
 }
 /* 9.4.1 (David: a skip for a live take with an interview over it got no mention): the recording was wrong, not the song.
    That YouTube upload is never used for the song again (the next best one is), and the skip is taken back. */
-const WRONGREC=/\b(live (version|recording|take)|interview|talk(ing|s)? over|someone talking|people talking|speaking|spoken|commentary|wrong version|not the (original|real|studio)|different version|crowd noise)\b/i;
+const WRONGREC=/\b(cover|a cover version|covered by|live (version|recording|take)|interview|talk(ing|s)? over|someone talking|people talking|speaking|spoken|commentary|wrong version|not the (original|real|studio)|different version|crowd noise)\b/i;
 function wrongRec(st,tr){
  if(tr.yid){const L=(DB.ytNo=DB.ytNo||{})[tr.k]||[];if(!L.includes(tr.yid))DB.ytNo[tr.k]=L.concat(tr.yid).slice(-5)}
- if(tr.dis){const ak=artistKey(tr.a);if(tr.dwd){A(ak).w-=tr.dwd;stTaste(st,ak,-tr.dwd)}tr.dwd=tr.dis=0;if(st.no)delete st.no[tr.k];delete DB.disliked[tr.k];if(DB.dl)delete DB.dl[tr.k]}
- if(tr.skw){const ak=artistKey(tr.a),k=tr.skw;DB.skipped[tr.k]=(DB.skipped[tr.k]||0)-k;if(DB.skipped[tr.k]<=0)delete DB.skipped[tr.k];A(ak).w+=.2*k;stTaste(st,ak,.2*k);tr.skw=0}
+ if(tr.dis){const ak=artistKey(tr.a);if(tr.dwd)A(ak).w-=tr.dwd;if(tr.sdw)stTaste(st,ak,-tr.sdw);tr.dwd=tr.sdw=tr.dis=0;if(st.no)delete st.no[tr.k];delete DB.disliked[tr.k];if(DB.dl)delete DB.dl[tr.k]}
+ if(tr.skw){const ak=artistKey(tr.a),k=tr.skw,M=skM(st);M[tr.k]=(M[tr.k]||0)-k;if(M[tr.k]<=0)delete M[tr.k];if(isAuto(st))A(ak).w+=.2*k;stTaste(st,ak,.2*k);tr.skw=0}
  return true}
 /* Claude's changes, each through what a tap would do; one Undo puts them all back */
 function aiDo(st,d){
@@ -4229,7 +4236,7 @@ function srThumb(c,up){const k=keyOf(c.t,c.a),a=c.a,ar=touchArtist(a,c.it),w0=ar
  const undo=()=>{ar.w=w0;put('liked',was.l);put('disliked',was.d);put('dl',was.dl);save();srMark()};
  if(up){if(was.l){delete DB.liked[k];ar.w=Math.max(ar.w-1,0);save();srMark();toast('Like removed.',undo);return}
   DB.liked[k]={t:c.t,a,r:c.r||'',art:c.art||'',url:c.it&&c.it.url||'',alb:c.it&&c.it.alb||'',ts:nowMs(),lp:nowMs(),sid:''};lsMonth().up++;
-  delete DB.disliked[k];delete DB.dl[k];delete DB.skipped[k];ar.w=Math.max(ar.w,0)+1;save();srMark();toast(`Liked ${c.t}. It’s with your liked songs.`,undo);return}
+  delete DB.disliked[k];delete DB.dl[k];unskip(k);ar.w=Math.max(ar.w,0)+1;save();srMark();toast(`Liked ${c.t}. It’s with your liked songs.`,undo);return}
  if(was.d){delete DB.disliked[k];delete DB.dl[k];save();srMark();toast(`${c.t} can play again.`,undo);return}
  DB.disliked[k]=nowMs();DB.dl[k]={t:c.t,a};delete DB.liked[k];ar.w=Math.min(ar.w,0)-1;
  for(const s of DB.stations)s.queue=(s.queue||[]).filter(q=>q.k!==k);save();srMark();if(curSt())renderUpNext();
@@ -4512,7 +4519,7 @@ function renderStations(){
  const pls=libSort(DB.playlists.filter(p=>libMatch(p)&&(libF==='radio'?p.kind==='radio':libF!=='pl'||p.kind!=='radio')));
  $('playlists').innerHTML=pls.map(p=>lrow(p,`data-pl="${esc(p.id)}"`,p.kind==='radio'?covOf(p):thumbOf({a:p.name,art:(plTracks(p).find(t=>t.it&&t.it.art)||{it:{}}).it.art||''}),0,p.kind==='radio'?'Radio · '+(p.tracks.length===1?'1 live station':p.tracks.length+' live stations'):'Playlist · '+(plTracks(p).length===1?'1 song':plTracks(p).length+' songs')+(p.auto?' · keeps itself up to date':p.kind==='liked'?' you liked':p.kind==='next'?' from what was coming up':p.kind==='heard'?' you heard':''))).join('')||(libQ||libF==='radio'?'':'<li><button class="row dash" data-newpl="1" aria-haspopup="dialog"><span class="thumb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="meta"><b>Create your first playlist</b><small>Add songs from any song’s ⋯ button</small></span></button></li>');
  $('history').innerHTML=DB.hist.slice(0,libWide()&&libSec==='hist'?30:5).map((h,i)=>{const k=h.k;
-  const mark=DB.liked[k]?svgUp:DB.disliked[k]?svgDn:DB.tired[k]>nowMs()?'<small class="ico">Hidden for a month</small>':DB.skipped[k]?'<small class="ico">Skipped</small>':'';
+  const mark=DB.liked[k]?svgUp:DB.disliked[k]?svgDn:DB.tired[k]>nowMs()?'<small class="ico">Hidden for a month</small>':allSk()[k]?'<small class="ico">Skipped</small>':'';
   return `<li><button class="row" data-h="${i}"><span class="thumb">${thumbOf(h)}</span><span class="meta"><b>${esc(h.t)}</b><small>${esc(h.a)}${h.sn&&h.sid!==DB.cur?' · '+esc(h.sn):''}</small></span>${mark}<small class="ico tm">${esc(whenText(h.ts))}</small></button></li>`}).join('')+(DB.hist.length?`<li><button class="row" data-hall="1" aria-haspopup="dialog"><span class="meta"><b>All history</b><small>${DB.hist.length===1?'1 song':DB.hist.length.toLocaleString()+' songs'}</small></span></button></li>`:'')||'<li class="empty">Songs you play show here.</li>';
  libRender();libNavR();
 }
@@ -4602,7 +4609,7 @@ const tDis=k=>tHas(DB.disliked,k)+DB.stations.reduce((n,s)=>n+tHas(s.no||{},k),0
 const tOpen=pg=>{tPg=pg||'';tSort='';tN=50;tEdit=false;tSel={}};
 function tasteData(){
  const c=curSt(),st=tScope==='st'&&c&&c.kind!=='playlist'&&!isAuto(c)?c:null,D={more:[],less:[],ban:[],no:[]},num=(n,one,many)=>n===1?one:n+' '+many;
- const why=(k,up)=>{if(up){const n=tCnt(DB.liked,k);return n?num(n,'1 liked song','liked songs'):''}const d=tDis(k),sk=Math.round(tCnt(DB.skipped,k));return [d&&num(d,'1 dislike','dislikes'),sk&&(sk===1?'Skipped once':'Skipped '+sk+' times')].filter(Boolean).join(' · ')};
+ const why=(k,up)=>{if(up){const n=tCnt(DB.liked,k);return n?num(n,'1 liked song','liked songs'):''}const d=tDis(k),sk=Math.round(tCnt(allSk(),k));return [d&&num(d,'1 dislike','dislikes'),sk&&(sk===1?'Skipped once':'Skipped '+sk+' times')].filter(Boolean).join(' · ')};
  const art=(k,n,w,sid)=>({k,n,w:Math.abs(w),sid:sid||'',sn:'',sub:why(k,w>0)});
  if(st){for(const k in st.aw||{}){const w=st.aw[k],n=(DB.artists[k]||{}).n;if(n&&!DB.banned[k]&&!(st.ban||{})[k])(w>=.5?D.more:w<=-.3?D.less:[]).push(art(k,n,w,st.id))}
   for(const k in st.ban||{})D.ban.push({k,n:st.ban[k],sid:st.id,sn:''});for(const k in st.no||{})D.no.push({k,sid:st.id,sn:'',n:st.no[k].t,sub:st.no[k].a})}
@@ -4635,7 +4642,7 @@ function tList(title,back,sorts){
  if(!tSort)tSort=sorts[0][0];
  return `${back}<section><div class="field"><input id="tQ" type="search" autocomplete="off" placeholder="Search" aria-label="Search ${esc(title)}" style="flex:1 1 auto"><button class="btn" data-o="tedit" aria-pressed="${tEdit}" style="flex:none">${tEdit?'Done':'Edit'}</button></div>
  <div class="chips" role="group" aria-label="Sort" style="margin-top:10px">${sorts.map(([k,l])=>`<button class="chip${tSort===k?' on':''}" data-o="tsort" data-s="${k}" aria-pressed="${tSort===k}">${l}</button>`).join('')}</div>
- <ul class="likes" id="tList" style="margin-top:6px">${tRows()}</ul>${tPg==='less'&&!tEdit&&Object.keys(DB.skipped).length?`<button class="btn" data-o="tdo" data-a="skips" style="margin-top:14px">Forget all skips</button>`:''}</section><div class="tact" id="tBar">${tBar()}</div>`}
+ <ul class="likes" id="tList" style="margin-top:6px">${tRows()}</ul>${tPg==='less'&&!tEdit&&Object.keys(allSk()).length?`<button class="btn" data-o="tdo" data-a="skips" style="margin-top:14px">Forget all skips</button>`:''}</section><div class="tact" id="tBar">${tBar()}</div>`}
 function tasteSheet(){
  const D=tasteData(),c=curSt(),canSt=c&&c.kind!=='playlist'&&!isAuto(c);if(!canSt)tScope='all';
  if(tPg&&TP[tPg])return tList(TP[tPg],`<button class="sback" data-o="tpg" data-pg="">${svgBack}Your taste</button>`,tPg==='more'||tPg==='less'?[['top','Strongest'],['az','A to Z']]:tScope==='st'?[['new','Newest'],['az','A to Z']]:[['new','Newest'],['az','A to Z'],['st','By station']]);
@@ -4643,9 +4650,15 @@ function tasteSheet(){
   return `<section><h3>${TP[pg]}${L.length?` <small class="tn">${L.length.toLocaleString()}</small>`:''}</h3><ul class="likes" id="${TID[pg]}">${L.slice(0,5).map(x=>tRow(x,'',mx)).join('')||`<li class="empty">${TEMPTY[pg]}</li>`}</ul>${L.length?`<button class="srow nav" data-o="tpg" data-pg="${pg}"><b>${L.length>5?'See all '+L.length.toLocaleString():'Edit'}</b>${svgChev}</button>`:''}</section>`};
  return `${canSt?`<div class="chips" role="group" aria-label="Taste for" style="margin:0 0 12px"><button class="chip${tScope==='all'?' on':''}" data-o="tscope" data-s="all" aria-pressed="${tScope==='all'}">Everywhere</button><button class="chip${tScope==='st'?' on':''}" data-o="tscope" data-s="st" aria-pressed="${tScope==='st'}">This station</button></div>`:''}${['more','less','ban','no'].map(card).join('')}`}
 /* every taste change can be taken back: keep what it touches, and put it back on Undo */
-const tSnap=()=>JSON.stringify([DB.artists,DB.banned,DB.disliked,DB.dl,DB.skipped,DB.stations.map(x=>[x.id,x.ban||{},x.no||{},x.aw||{}])]);
+const tSnap=()=>JSON.stringify([DB.artists,DB.banned,DB.disliked,DB.dl,DB.skipped,DB.stations.map(x=>[x.id,x.ban||{},x.no||{},x.aw||{},x.skp||{}])]);
 const tBack=j=>{const [a,b,d,l,k,S]=JSON.parse(j);DB.artists=a;DB.banned=b;DB.disliked=d;DB.dl=l;DB.skipped=k;S.forEach(([id,bn,no,aw])=>{const x=DB.stations.find(y=>y.id===id);if(x){x.ban=bn;x.no=no;x.aw=aw}})};
 /* skips fade: an artist only ever skipped, never disliked, goes back to neutral 60 days after the last skip */
+/* 9.4.2: skips from before were kept for the whole app; each goes to the station it happened on, and an artist held back
+   everywhere only by skips or a "Not for me" on one station is no longer held back everywhere (the station keeps its own say) */
+function skMove(){if(DB.skv2)return;DB.skv2=1;
+ for(const k in DB.skipped){const h=DB.hist.find(x=>x.k===k&&x.sid),st=h&&DB.stations.find(s=>s.id===h.sid);if(st&&!isAuto(st)){const M=skM(st);M[k]=(M[k]||0)+DB.skipped[k];delete DB.skipped[k]}}
+ for(const k in DB.artists){const a=DB.artists[k];if(a.w<0&&!tHas(DB.disliked,k)&&!DB.banned[k]){a.w=0;delete a.sk}}
+ save()}
 function skipFade(){const now=nowMs();for(const k in DB.artists){const a=DB.artists[k];if(!(a.w<0)||tDis(k)){delete a.sk;continue}if(!a.sk){a.sk=now;continue}
   if(now-a.sk>60*DAY){a.w=0;delete a.sk;for(const x in DB.skipped)if(x.startsWith(k+'|'))delete DB.skipped[x];DB.stations.forEach(x=>{if(x.aw&&x.aw[k]<0)delete x.aw[k]})}}}
 function tasteAct(act,o){
@@ -4663,7 +4676,7 @@ function tasteAct(act,o){
   const again=()=>{save();tSel={};if(sheetKind==='liked')resheet(likedSheet());renderStations();renderStart();if(curSt())renderPlaying()};again();
   toast(was.length===1?`${was[0][1].t} removed.`:`${was.length} songs removed.`,()=>{was.forEach(([k,l])=>DB.liked[k]=l);ws.forEach(([ar,w])=>ar.w=w);again()});return true}
  const snap=tSnap();let msg='',name='';
- if(a==='skips'){DB.skipped={};for(const k in DB.artists){const x=DB.artists[k];if(x.w<0&&!tDis(k)){x.w=0;delete x.sk;DB.stations.forEach(y=>{if(y.aw&&y.aw[k]<0)delete y.aw[k]})}}msg='Skips forgotten.'}
+ if(a==='skips'){DB.skipped={};DB.stations.forEach(y=>delete y.skp);for(const k in DB.artists){const x=DB.artists[k];if(x.w<0&&!tDis(k)){x.w=0;delete x.sk;DB.stations.forEach(y=>{if(y.aw&&y.aw[k]<0)delete y.aw[k]})}}msg='Skips forgotten.'}
  else ids.forEach(id=>{const [k,sid]=id.split('\n'),s=DB.stations.find(x=>x.id===sid);
   if(a==='tforget'){const x=DB.artists[k];if(!x)return;name=x.n;if(s){if(s.aw)delete s.aw[k]}else{x.w=0;delete x.sk}}
   if(a==='unban'){name=s?s.ban[k]:(DB.banned[k]||{}).n;if(s)delete s.ban[k];else delete DB.banned[k]}
@@ -5247,7 +5260,7 @@ function tuneAct(act,o){
  T.picks.forEach((c,i)=>{const v=T.say[i],ar=touchArtist(c.a,c.it);
   const w0=ar.w;
   if(v===1){yes++;ar.w=Math.max(ar.w,0)+.5;stTaste(st,artistKey(c.a),ar.w-w0);fpWiden(st,c);c.tag='thumb';c.src='thumb';c.by=c.t;st.queue=st.queue.filter(q=>q.k!==c.k);st.queue.unshift(c)}
-  if(v===-1){no++;st.no=st.no||{};st.no[c.k]={t:c.t,a:c.a,ts:nowMs()};ar.w=Math.min(ar.w,0)-.3;stTaste(st,artistKey(c.a),ar.w-w0);st.queue=st.queue.filter(q=>artistKey(q.a)!==artistKey(c.a)||q.tag)}});
+  if(v===-1){no++;st.no=st.no||{};st.no[c.k]={t:c.t,a:c.a,ts:nowMs()};stTaste(st,artistKey(c.a),-.3);st.queue=st.queue.filter(q=>artistKey(q.a)!==artistKey(c.a)||q.tag)}});
  TUNE=null;st.tuned=1;save();closeSheet();if(curSt()===st){fillQueue(st);renderUpNext()}
  toast(yes+no?`Tuned: ${yes?yes+(yes===1?' song fits':' songs fit'):''}${yes&&no?', ':''}${no?no+(no===1?' doesn’t':' don’t'):''}.`:'Nothing changed.');
  return true;
@@ -5350,7 +5363,7 @@ function route(){
 addEventListener('hashchange',route);
 /* start-up: the last station comes back paused, ready to play */
 (function boot(){
- const st=curSt();try{skipFade()}catch(e){}
+ const st=curSt();try{skMove();skipFade()}catch(e){}
  setTimeout(()=>{if(BADSTART)badStart();else autoBackup()},TEST.fast?300:6000);setInterval(autoBackup,6*3600e3);
  /* the web version asks the browser to keep its data; in Safari (not on the Home Screen) it says once how to keep it */
  if(!N()){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}

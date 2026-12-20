@@ -684,7 +684,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { const tr = window.__cy.curSt().now; const o = Object.getOwnPropertyDescriptor(au, 'yid'); Object.defineProperty(au, 'yid', { get: () => ({ k: tr.k, id: 'aaaaaaaaaaa' }), configurable: true }); window.__yidO = o; });
     await page.click('#next'); await sleep(300);
     await S(page, () => { Object.defineProperty(au, 'yid', window.__yidO); });
-    ok(await S(page, k => !!window.__cy.DB.skipped[k], sk.k), 'the skip counts at first');
+    ok(await S(page, k => !!(window.__cy.curSt().skp || {})[k], sk.k), 'the skip counts at first');
     await page.$eval('#toastWhy', b => b.click()); await page.waitForSelector('#sheet.show #aiIn');
     answer = { reply: 'Noted.', note: '', about_me: '', actions: [] };
     await S(page, () => { window.__toasts = []; new MutationObserver(() => window.__toasts.push(document.getElementById('toastMsg').textContent)).observe(document.getElementById('toastMsg'), { childList: true, characterData: true, subtree: true }); });
@@ -694,7 +694,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const said = await page.waitForFunction(() => window.__toasts.some(t => /recording/.test(t)), null, { timeout: 15000 }).then(() => true, () => false);
     ok(said, 'the answer says that recording will not play again: ' + JSON.stringify(await S(page, () => window.__toasts)));
     ok(asked.length && /YouTube/.test(asked[0].ctx.event.song.played_from || ''), 'Claude is told it played from a YouTube upload');
-    const r = await S(page, o => { const D = window.__cy.DB; return { no: (D.ytNo || {})[o.k], sk: D.skipped[o.k], w: D.artists[artistKey(o.a)] ? D.artists[artistKey(o.a)].w : 0 }; }, sk);
+    const r = await S(page, o => { const D = window.__cy.DB; return { no: (D.ytNo || {})[o.k], sk: (window.__cy.curSt().skp || {})[o.k], w: D.artists[artistKey(o.a)] ? D.artists[artistKey(o.a)].w : 0 }; }, sk);
     ok(r.no && r.no[0] === 'aaaaaaaaaaa' && !r.sk && Math.abs(r.w - w0) < 1e-9, 'that upload is set aside and the skip is taken back (song and artist untouched): ' + JSON.stringify([r, w0]));
     eq(await S(page, async k => { const tr = window.__cy.DB.hist.find(h => h.k === k); return (await ytFind({ k, t: tr.t, a: tr.a }, {})).join(); }, sk.k), 'bbbbbbbbbbb', 'next time the next best upload plays');
     /* Claude's own word for it works too, on a dislike */
@@ -706,6 +706,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.fill('#aiIn', 'crowd was too loud'); await page.click('#sheetBody [data-o=aisend]');
     await page.waitForFunction(() => window.__toasts.some(t => /live take/.test(t)), null, { timeout: 15000 }).catch(() => {});
     ok(await S(page, k => !window.__cy.DB.disliked[k] && !(window.__cy.curSt().no || {})[k], dk), 'a "Not for me" for the wrong recording is taken back: ' + JSON.stringify(await S(page, k => [window.__toasts, (window.__cy.curSt().no || {})[k], window.__cy.DB.disliked[k], document.getElementById('sheet').className], dk)));
+    await ctx.close();
+  };
+  tests['9.4.2: a skip or Not for me counts on its own station only; a liked song never says Playing less'] = async () => {
+    /* David: "just because I don't want a rock song on a romance station doesn't mean I don't like that song everywhere unless I specify that" */
+    const { ctx, page } = await open({ test: { fast: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const sk = await S(page, () => { const tr = window.__cy.curSt().now; return { k: tr.k, a: tr.a }; });
+    await page.click('#next'); await sleep(300);
+    const r = await S(page, o => { const D = window.__cy.DB, st = window.__cy.curSt(), other = { id: 'other', name: 'Romance', seeds: [{ type: 'artist', a: 'Adele' }], queue: [] };
+      return { here: skd(st, o.k), there: skd(other, o.k), all: !!D.skipped[o.k], w: (D.artists[artistKey(o.a)] || {}).w || 0, aw: (st.aw || {})[artistKey(o.a)] || 0 }; }, sk);
+    ok(r.here > 0 && r.there === 0 && !r.all && r.w === 0 && r.aw < 0, 'the skip counts on this station and nowhere else: ' + JSON.stringify(r));
+    /* Playing less: only for this station's own say, and never on a song you liked */
+    const p = await S(page, () => { const st = window.__cy.curSt(), D = window.__cy.DB, q = st.queue, a = q[0], b = q.find(x => artistKey(x.a) !== artistKey(a.a));
+      st.aw = Object.assign({}, st.aw, { [artistKey(a.a)]: -1, [artistKey(b.a)]: -1 }); D.liked[a.k] = { t: a.t, a: a.a, r: '', ts: Date.now(), lp: Date.now(), sid: st.id };
+      renderUpNext(); const row = k => document.querySelector('#upnext [data-k="' + CSS.escape(k) + '"]').textContent; return [/Playing less/.test(row(a.k)), /Playing less/.test(row(b.k))]; });
+    ok(!p[0] && p[1], 'a liked song never says Playing less; a song by an artist turned down here does: ' + JSON.stringify(p));
+    /* skips kept by older versions move to the station they happened on; an artist held back only by them is not held back everywhere */
+    const m = await S(page, () => { const D = window.__cy.DB, st = window.__cy.curSt(), h = D.hist.find(x => x.sid === st.id);
+      D.skv2 = 0; D.skipped = { [h.k]: 1 }; st.skp = {}; D.artists['old skip band'] = { n: 'Old Skip Band', w: -.4, p: 0 }; D.artists['never band'] = { n: 'Never Band', w: -1, p: 0 }; D.disliked['never band|song'] = Date.now();
+      skMove(); return { moved: (st.skp || {})[h.k], left: Object.keys(D.skipped).length, w1: D.artists['old skip band'].w, w2: D.artists['never band'].w }; });
+    ok(m.moved === 1 && m.left === 0 && m.w1 === 0 && m.w2 === -1, 'older skips move to their station; Never play it still counts everywhere: ' + JSON.stringify(m));
+    ok(await S(page, () => WRONGREC.test('it was a cover version') && WRONGREC.test('cover') && !WRONGREC.test('too slow')), 'a cover counts as the wrong recording');
     await ctx.close();
   };
   tests['6.5: Tell Cyren: say why, and the station changes'] = async () => {
@@ -1191,14 +1213,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     for (let i = 0; i < 2; i++) { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t, 8000); seq.push(await title(page)); }
     await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 6000 }).catch(() => {});
     ok(!(await page.locator('#prev').isDisabled()), 'after moving on, Previous is switched on');
-    const skipsBefore = await S(page, () => JSON.stringify(window.__cy.DB.skipped));
+    const skipsBefore = await S(page, () => JSON.stringify(window.__cy.curSt().skp || {}));
     /* back one */
     await page.click('#prev'); await waitTitleChange(page, seq[2], 8000);
     eq(await title(page), seq[1], 'Previous goes back to the song before');
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime < 3, null, { timeout: 6000 }).catch(() => {});
     ok(await S(page, () => !window.__cy.au.paused && window.__cy.au.currentTime < 3), 'and it plays from its start');
     ok(new RegExp(seq[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await page.locator('#upnext .row').first().innerText()), 'the song you left is first in Up next');
-    ok(await S(page, ([b, t]) => { const now = window.__cy.DB.skipped, was = JSON.parse(b), k = Object.keys(was).find(x => x.endsWith('|' + window.__cy.norm(t))); return Object.keys(now).length === Object.keys(was).length - 1 && k && !(k in now); }, [skipsBefore, seq[1]]), 'going back takes back the skip that was counted against that song, and adds none');
+    ok(await S(page, ([b, t]) => { const now = window.__cy.curSt().skp || {}, was = JSON.parse(b), k = Object.keys(was).find(x => x.endsWith('|' + window.__cy.norm(t))); return Object.keys(now).length === Object.keys(was).length - 1 && k && !(k in now); }, [skipsBefore, seq[1]]), 'going back takes back the skip that was counted against that song, and adds none');
     /* back again, to the very first */
     await page.click('#prev'); await waitTitleChange(page, seq[1], 8000);
     eq(await title(page), seq[0], 'Previous again reaches the first song');
@@ -1732,7 +1754,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* skip early = soft no */
     await page.click('#next'); await waitTitleChange(page, 'Dreams');
     ok(!/soft no/.test(await toastText(page)), 'a skip needs no message');
-    eq(await S(page, () => Object.keys(window.__cy.DB.skipped).length), 1, 'the skip is remembered');
+    eq(await S(page, () => Object.keys(window.__cy.curSt().skp || {}).length + Object.keys(window.__cy.DB.skipped).length * 10), 1, 'the skip is remembered, on this station only (9.4.2)');
     const song = await title(page), artist = await text(page, '#artist');
     /* thumbs up */
     await page.click('#up');
@@ -1749,7 +1771,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/won’t play on this station again/.test(await toastText(page)), 'thumbs down toast says it is for this station');
     eq(await text(page, '#toastAlt'), 'Never play it', 'and offers to make it everywhere');
     ok(await S(page, () => Object.keys(window.__cy.curSt().no).length === 1 && Object.keys(window.__cy.DB.disliked).length === 0), 'the song is kept off this station only');
-    ok(await S(page, a => window.__cy.DB.artists[artistKey(a)].w < 0, badArtist), 'the artist is cooled');
+    ok(await S(page, a => (window.__cy.curSt().aw || {})[artistKey(a)] < 0 && !(window.__cy.DB.artists[artistKey(a)].w < 0), badArtist), 'the artist is cooled on this station, not everywhere (9.4.2)');
     ok((await queue(page)).every(x => x.t !== bad), 'the banned song is not in Up next');
     await page.click('#toastBtn');
     await page.waitForFunction(b => document.getElementById('title').textContent === b, bad);
@@ -1780,7 +1802,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(twice.length, 0, 'no artist plays twice in a row (' + twice.join(',') + ')');
     const cooledIdx = arts.map((a, i) => a === badArtist ? i : -1).filter(i => i >= 0);
     ok(cooledIdx.length <= 2, 'the cooled artist comes up less: ' + cooledIdx.length + ' of 46');
-    eq(await S(page, () => Object.keys(window.__cy.DB.skipped).length), 1, 'songs heard past 20 seconds are not counted as skips');
+    eq(await S(page, () => Object.keys(window.__cy.curSt().skp || {}).length), 1, 'songs heard past 20 seconds are not counted as skips');
     /* the 3-hour rule itself */
     const r = await S(page, () => { const c = window.__cy, st = c.curSt(), k = st.now.k, cand = c.RT[st.id].cands.get(k); const ctx = { ex: new Set(), last: '', cnt: {}, relax: true };
       const now = c.scoreC(st, cand, ctx); c.DB.lastPlay[k] = Date.now() - 3.1 * 3600e3; const later = c.scoreC(st, cand, ctx); return { now, later }; });
