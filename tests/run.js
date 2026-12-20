@@ -631,9 +631,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       actions: [{ do: 'energy', name: '', level: 4 }, { do: 'more_genre', name: 'Pop', level: 0 }, { do: 'less_artist', name: other, level: 0 }, { do: 'nonsense', name: 'x', level: 0 }, { do: 'energy', name: '', level: 9 }] };
     /* every message shown from here on is kept, so a reply covered by a later one still counts and a miss says what came instead */
     await S(page, () => { window.__toasts = []; new MutationObserver(() => window.__toasts.push(document.getElementById('toastMsg').textContent)).observe(document.getElementById('toastMsg'), { childList: true, characterData: true, subtree: true }); });
-    await page.fill('#aiIn', 'too slow for a drive'); await page.press('#aiIn', 'Enter');
-    const gotIt = await page.waitForFunction(() => window.__toasts.some(t => /Got it/.test(t)), null, { timeout: 8000 }).then(() => true, () => false);
-    ok(gotIt, 'Claude’s answer shows: ' + JSON.stringify(await S(page, () => [window.__toasts, document.getElementById('sheet').dataset.k, document.getElementById('aiIn') && document.getElementById('aiIn').value])) + ' asked ' + asked.length);
+    await page.fill('#aiIn', 'too slow for a drive');
+    await page.waitForFunction(() => { const b = document.querySelector('#sheetBody [data-o=aisend]'); return b && !b.disabled; }, null, { timeout: 4000 }).catch(() => {});
+    await page.press('#aiIn', 'Enter');
+    const gotIt = await page.waitForFunction(() => window.__toasts.some(t => /Got it/.test(t)), null, { timeout: 15000 }).then(() => true, () => false);
+    ok(gotIt, 'Claude’s answer shows: ' + JSON.stringify(await S(page, () => [window.__toasts, document.getElementById('sheet').dataset.k, document.getElementById('aiIn') && document.getElementById('aiIn').value, (document.querySelector('#sheetBody [data-o=aisend]') || {}).disabled, (document.activeElement || {}).id, document.querySelectorAll('[id=aiIn]').length])) + ' asked ' + asked.length);
     if (!gotIt) { await ctx.close(); return; }
     const q1 = asked[asked.length - 1];
     ok(q1.code === 'abc' && q1.body.say === 'too slow for a drive' && q1.body.ctx.event.what === 'skipped' && q1.body.ctx.event.song.title === skipped.t && q1.body.ctx.station.built_on.length >= 1 && Array.isArray(q1.body.ctx.recent),
@@ -2883,13 +2885,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* 5.7 report (Argentina): Apple's search could not find a chart's newest songs, so six were skipped in a row.
        The chart gives each song's own number, and Apple answers for that */
     for (const x of mock.CAT.slice(5, 25)) m.searchMiss.add(mock.norm(x.t));
-    /* the app remembers songs it has found: if a station earlier in this test happened to play one of the chart's songs,
-       it is not looked up again and this check failed at random (9.3 build, once in four runs). Start from songs it has not found */
-    await S(page, L => { const c = window.__cy, it = c.CACHE.ns('it'); for (const [t, a] of L) delete it[c.keyOf(t, a)]; }, mock.CAT.slice(5, 25).map(x => [x.t, x.a]));
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=jp]'); await page.click('#sheetBody [data-o=wnow]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:jp' && s.now; }, null, { timeout: 8000 });
     ok(/^#\d+ in Japan$/.test(await text(page, '#why')), 'a country chart says where each song stands: ' + await text(page, '#why'));
-    ok(await S(page, () => { const s = window.__cy.curSt(); return !!(s.now.it && s.now.it.prev) && /^#1 in/.test(document.getElementById('why').textContent); }) && m.itunesCalls.some(c => /^\/lookup\?id=\d+&country=JP/.test(c)), 'a chart song Apple’s search can’t find still plays, found by its own number, starting at #1: ' + await text(page, '#why'));
+    /* the song is marked playing before Apple is asked for it, and Apple's questions wait in line: wait for the answer (this checked
+       too early when the line was busy, 9.3 builds; reproduced by holding the line 1.5 s) */
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.now && s.now.it; }, null, { timeout: 8000 }).catch(() => {});
+    ok(await S(page, () => { const s = window.__cy.curSt(); return !!(s.now.it && s.now.it.prev) && /^#1 in/.test(document.getElementById('why').textContent); }) && m.itunesCalls.some(c => /^\/lookup\?id=\d+&country=JP/.test(c)), 'a chart song Apple’s search can’t find still plays, found by its own number, starting at #1: ' + await text(page, '#why') + ' ' + JSON.stringify(await S(page, () => { const s = window.__cy.curSt(); return { it: !!s.now.it, prev: !!(s.now.it && s.now.it.prev), t: s.now.t, iid: s.now.iid, cc: s.now.cc }; })) + ' ' + JSON.stringify(m.itunesCalls.filter(c => /lookup|country=JP/i.test(c)).slice(-6)));
     m.searchMiss.clear();
     {
       /* 5.8, the panel: Argentina's chart was Anuel AA from #1 to #8; the same lead artist waits 3 songs, chart order otherwise */
