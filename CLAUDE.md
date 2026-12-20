@@ -40,3 +40,11 @@ serves `www/` straight from `main` and relays the YouTube search.
 **Local Android build check** (before a Build that touches `native/`): copy `www native scripts/prepare_android.py icons`
 into a scratch folder, `npx cap add android`, `APP_LABEL=x.y python3 scripts/prepare_android.py`, `npx cap sync android`,
 then in `android/`: `ANDROID_HOME=/opt/android-sdk ./gradlew assembleRelease lintRelease --no-daemon -q --max-workers=1`.
+
+## Review pages: "the Listening Booth" style (David's favorite, named 20 Dec 2026)
+When David asks for suggestions "in the style I like" or "Listening Booth": a dark plum page (`#0e0c10`, panels `#18151b`), Archivo
+headings, Inter text, coral accent `#ff5d73`, a spinning record in the header, tabs across the top (Start here = the panel's picks,
+then one tab per expert panel with its verdict), one card per idea (Today / Change / Who does this / Uses), buttons
+Build / With changes / Skip plus a note, marks saved in the page's `decisions` collection (doc id = card id; `choice` y|c|n, `note`),
+"Copy my picks" bar at the bottom. Template and builder: `review/booth-2026-12-20/template.html` + `build.py` (reads `out-*.json`);
+`cap.js` photographs the app with the stand-in services.

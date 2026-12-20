@@ -1,0 +1,270 @@
+{
+ "verdict": "Cyren already follows a radio programmer's rulebook better than most free apps: artist spacing, energy arcs, key and tempo flow, whole classical works, and a listener that hears every song. What it lacks is a point of view: stations know which songs fans share but not what the artist is known for, which period matters, who the true peers are, or what a deep cut really is, so they sound well sequenced but not yet curated.",
+ "experts": "A music-analysis musicologist, a head of editorial playlists, a record-store critic, and specialists in jazz, classical, hip-hop and R&B, country, electronic, Latin, metal and punk, pop and world music.",
+ "how": "Artist stations take Apple's 50 most popular songs by the artist, add what fans of their three biggest songs also play (ListenBrainz), then songs by similar artists named by ListenBrainz and Deezer, plus Deezer's own radio for that artist. Song stations do the same around one song and stay within about four years and two energy steps of it. Kind-of-music stations (typed, such as 'Shoegaze') pull 60 tagged songs, find the artists that appear most and run an ordinary station from the top five. Moods, daily mixes, Hidden gems and My Cyren are all built from your own favorite artists: moods turn the energy dial, daily mixes group favorites by broad kind and rotate four a day, Hidden gems switches on deep cuts, and My Cyren blends the starting points of your own stations with an energy that suits the hour. Weekly discovery finds 30 artists you have never played from what fans of your liked songs play; Fresh finds is this fortnight's releases from artists you like; Forgotten favorites is what you loved and have not heard for three months. Around the world plays each country's daily chart, or a decade built from artists who started then. Side trips cover a whole album, other versions of a song, a producer's or songwriter's work, a label, an artist's influences, a city's scene, a rabbit hole that steps to a new artist every four songs, a path between two artists, and a blend with a friend. Described stations are set up by the AI, which picks artists, songs, dials and feel words from your sentence. Every pick is then scored on about thirty rules, from artist spacing to key, tempo, mood, era, language and how the song sounds.",
+ "good": [
+  "Sequencing is already professional: an artist at most once in four songs, no repeat of a title within twenty, a six-hour rest for any song, energy that builds and eases over eight songs, tempo and key matching that is strict for dance music and relaxed for country and classical.",
+  "Changes of kind go through an artist who belongs to both sides, and moods shift gradually instead of lurching from cheerful to bleak.",
+  "Classical movements are kept with their work and played in order, with the composer named beside the performer.",
+  "The nightly listen hears each song for feel, subject, version and 400 styles, and each station learns its own sound from what you like and skip on it.",
+  "Likes and skips belong to the station they happened on, so a romance station and a rock station do not pollute each other.",
+  "Two independent sources of 'fans also play' are cross-checked, and an artist or song both agree on is favored.",
+  "The side trips are things only a music person would think of: other versions with the original first, a producer's songs, a label's roster, a city's scene in a given decade, an artist's influences.",
+  "Wrong versions (karaoke, sped up, live takes passed off as the song) are caught by both name and ear."
+ ],
+ "walk": [
+  {
+   "station": "Miles Davis",
+   "hears": "Mostly Kind of Blue and a few other famous cuts, then Coltrane, Bill Evans, Brubeck's Take Five, Chet Baker and Mingus, with the odd electric-era track dropped in between ballads.",
+   "wince": "No sense of his periods, his quintet records are missed because they are credited to a slightly different name, and the sidemen and labels that define each period play no part."
+  },
+  {
+   "station": "90s alternative (typed)",
+   "hears": "The words are not recognized, so the listener gets song matches for the phrase; typing 'Alternative' gives five artists from any decade and their fans' favorites.",
+   "wince": "A decade plus a kind of music is the most common request in radio and it has no answer here, and the lineup of a kind is drawn almost at random."
+  },
+  {
+   "station": "Kendrick Lamar",
+   "hears": "His biggest singles from every album back to back, then J. Cole, Drake, Travis Scott, SZA, Future and Baby Keem, with guests correctly counted as part of the station.",
+   "wince": "It is a hits reel: no album tracks, no label mates such as ScHoolboy Q or Jay Rock, no West Coast roots, and playing Drake straight after 'Not Like Us' shows nobody was thinking."
+  },
+  {
+   "station": "Focus (mood)",
+   "hears": "Your usual favorite artists at their quieter end, singing included, which for a rock fan means an hour of ballads.",
+   "wince": "Focus music is defined by few vocals, steady tempo and nothing that grabs attention, none of which is checked; it is a volume setting, not a mood."
+  },
+  {
+   "station": "Beethoven (composer)",
+   "hears": "Fur Elise, the Moonlight first movement and symphony openings from budget collections, then Mozart and Chopin, with whole works kept together when the names line up.",
+   "wince": "Excerpts from '50 Best' albums by unnamed orchestras, ordered by pop-style energy rules, are exactly what classical listeners avoid."
+  },
+  {
+   "station": "Bad Bunny",
+   "hears": "His hits, then Rauw Alejandro, Karol G, Feid, J Balvin and Myke Towers, staying in Spanish as it should.",
+   "wince": "All Latin music counts as one kind, so salsa, corridos and reggaeton are interchangeable to the station, and Brazilian songs are filed as Spanish."
+  },
+  {
+   "station": "Come On Eileen (a one-hit wonder's song)",
+   "hears": "The song, a good run of early-80s hits its fans share, and every few songs another Dexys track labeled a fan favorite.",
+   "wince": "On a one-hit wonder's station the artist's other songs should be rare; the station is about the song and its moment."
+  }
+ ],
+ "items": [
+  {
+   "title": "A written brief for every station",
+   "today": "A station knows its starting artist, the songs their fans also play, and a broad kind of music such as 'rock' or 'jazz'. It has no idea what the artist is known for, which years matter, who their true peers are, or what would be out of place.",
+   "change": "The first time anyone starts a station from an artist, have the server write a short brief once and keep it for everyone: one sentence on what the station is, the artist's periods with years and key albums, 8 to 12 true peers each with a reason (label mate, same scene, same producer, rival), 4 roots, 4 heirs, and 3 don'ts. Give the AI the Wikipedia opening paragraph and the Wikidata facts the app already fetches so it works from facts, not memory. The app then uses the brief as rules: peers count as the station's own artists, don'ts are held back, the periods drive the 'early stuff' controls, and the sentence shows under the station name.",
+   "uses": "The server's existing small AI (one short call per artist, ever, kept in the server's store), Wikipedia, Wikidata",
+   "like": "Apple Music editors write a description and guard rails for every station; Pandora's analysts did the same by hand",
+   "impact": "H",
+   "size": "L",
+   "pick": true,
+   "risk": "For little-known artists the AI may invent peers, so only names that Apple and the fan data both recognize should be used, and artists with no Wikipedia page get no brief.",
+   "evidence": "worker/cyren-worker.js:229 BSYS and :406 (the existing Claude call) for a new 'brief' mode with KV cache; www/index.html relOf 1656 (add peers), scoreC 1734 (don'ts via st.kw), stSumFill 3351 (description), rootsOf 3410 / factsOf 3424 (grounding facts)"
+  },
+  {
+   "title": "Know which period of the artist you mean",
+   "today": "A station started from a song stays near that song's years. A station started from an artist has no sense of time at all, so 1959 Miles Davis and 1986 Miles Davis, or early and late Taylor Swift, sit side by side.",
+   "change": "Sort the artist's songs into periods (early, classic, late) from their release years, or from the brief when there is one. An artist station opens in the classic period and moves between periods in runs of several songs instead of jumping every song. A song station favors the artist's other songs from the same period and peers who were active in those years.",
+   "uses": "Nothing new (release years the app already has); better with the brief",
+   "like": "Pandora treated early and late work by one artist as different music; jazz and classic rock radio programmers always have",
+   "impact": "H",
+   "size": "M",
+   "pick": true,
+   "risk": "Artists with a short career have only one period, so the rule must quietly switch off for them.",
+   "evidence": "fpOf 1634 (fingerprint is only built for a song seed: artist seeds get no years), scoreC fingerprint block ~1800, loadSeed artist branch 1561"
+  },
+  {
+   "title": "Real deep cuts, real essentials",
+   "today": "'Deep cuts' means songs 11 to 50 on Apple's list of an artist's 50 most popular songs. Those are still well-known songs. True album tracks never play, and 'A fan favorite' is simply the top 12 of that list.",
+   "change": "Fetch the artist's studio albums once (leaving out hits collections, live albums and deluxe repeats) and label every track: essential (top songs), album favorite (popular but never a single), or deep cut (the rest). Deep cuts mode and Hidden gems draw from true deep cuts, and ordinary stations play one about every eighth song, labeled 'Deep cut from' plus the album and year.",
+   "uses": "Apple's free album lookup (already used for 'Play the album'), ListenBrainz or Deezer play counts",
+   "like": "College radio and album-rock stations; the 'deep cuts' shows on satellite radio",
+   "impact": "H",
+   "size": "M",
+   "pick": true,
+   "risk": "Deep cuts are less likely to have a good full-length copy on YouTube, so more of them may fall back to the 30-second preview.",
+   "evidence": "itArtistSongs 1325 (50 songs by relevance is the whole catalog), scoreC wOf 'own' case 1755 (deep = rank>=10), whyText 2455, gemsStation 5042, albumOf 1678, HITSALB 1334"
+  },
+  {
+   "title": "Mood stations built from how songs feel, not how loud they are",
+   "today": "Each of the eight moods is your favorite artists with the energy dial turned up or down. Focus is just your usual artists at 'Calmer', vocals and all. Feel good and Drive are both 'Livelier' and differ only in name.",
+   "change": "Give each mood a recipe: the feel words wanted and unwanted (the nightly listen already tags every song with words such as focus, cozy, road-trip, euphoric), a tempo range, how happy or sad, and for Focus and Wind down a strong lean toward songs with little or no singing. Start the mood from your liked SONGS that carry that feel instead of from whole artists. Add two free measurements to the nightly listen: singing versus instrumental, and how much a song demands attention.",
+   "uses": "Nothing new for the feel words and happy/sad score; two more free Essentia models in the nightly listen for vocals and attention",
+   "like": "Spotify's Focus and Chill editors; Pandora's analysts scored vocals, mood and attention separately from genre",
+   "impact": "H",
+   "size": "M",
+   "pick": true,
+   "risk": "Only songs the nightly listen has heard carry feel words, so a mood may lean on a smaller set of songs for the first days.",
+   "evidence": "MOODS 4718 and moodStation 4772 (sets only energy/adv/deep, never st.fe), FEELS 1444, scoreC st.fe block ~1775, moodOf 1730, scripts/sound/measure.py:60-63 (add voice_instrumental and engagement heads)"
+  },
+  {
+   "title": "An hour planned like a radio show",
+   "today": "Songs take turns only between 'by artists you know' and 'new to you'. Nothing makes sure an hour includes the station's essentials, its peers, where the sound came from and where it went.",
+   "change": "Plan each run of 12 songs with named places: about 4 from the station's own artist or core artists (2 on a kind-of-music station), 4 from peers, 1 or 2 deep cuts, 1 root (an artist who influenced them), 1 heir (a newer artist they influenced), and 1 wild card. The Adventurous dial shifts the shares rather than replacing the plan. Roots and heirs come from the influence facts the app already looks up for the 'Roots of' side trip.",
+   "uses": "Wikidata influence links (already used), the brief when present",
+   "like": "Radio programmers' 'hot clock'; BBC 6 Music and KEXP shows",
+   "impact": "H",
+   "size": "M",
+   "pick": true,
+   "risk": "Influence facts are missing for many newer artists, so root and heir turns must fall back to a peer without leaving a gap.",
+   "evidence": "CLOCK 1732 and scoreC clock line ~1763, panelCtx 1818 (slot = ai % 4), rootsOf 3410 (only feeds rootsGo side trip), pickOne 1827"
+  },
+  {
+   "title": "Say the real connection under each song",
+   "today": "Most songs say 'For fans of' plus an artist, or 'A fan favorite'. That tells you a number matched, not why a person who knows music would play it here.",
+   "change": "Write the line from the strongest true link known: 'Label mate on Top Dawg', 'Sideman on Kind of Blue', 'An influence on Kendrick', 'Same producer as the last song', 'Seattle, 1991, like the song before', 'Track 3 of OK Computer (1997)'. The brief supplies the reason for each peer; the album, year and credits the app already holds supply the rest. Fall back to today's wording only when nothing better is known.",
+   "uses": "Nothing new once the brief exists; MusicBrainz credits and labels already fetched for the About tab",
+   "like": "Pandora's 'Why this song', a record store clerk, liner notes",
+   "impact": "H",
+   "size": "M",
+   "pick": true,
+   "risk": "A wrong fact reads worse than a vague one, so a line is used only when its fact came from a source, never from a guess.",
+   "evidence": "whyText 2439, heardWhy 1447, creditsOf 3396, labelsOf 3405, rootsOf 3410 (all loaded only when About opens)"
+  },
+  {
+   "title": "Kinds of music with a decade and a proper starting lineup",
+   "today": "Typing 'shoegaze' works, but '90s alternative' is not understood at all. A kind-of-music station takes 60 tagged songs of any popularity and any year, counts which artists appear most, and starts from the top 5, so the lineup can be arbitrary and has no era.",
+   "change": "Understand a decade typed with a kind ('90s alternative', '70s soul', '80s new wave') and set the era with it. Choose the lineup the way an editor would: 3 artists everyone agrees define the kind, 2 respected lesser-known ones, each of whom did most of their work in those years. Add a one-line description ('Guitar bands after Nirvana, 1991 to 1999').",
+   "uses": "ListenBrainz tag lists with the popularity bands it already offers, release years already fetched",
+   "like": "Apple Music's '90s Alternative Essentials'; SiriusXM's decade and genre channels",
+   "impact": "H",
+   "size": "M",
+   "pick": true,
+   "risk": "ListenBrainz tags are thin for a few small kinds of music, where the station should say so rather than guess.",
+   "evidence": "tagHit 4874 (exact or starts-with match only), tagStation 4875 (pop_begin=0&pop_end=100, top 5 by count, no st.era), doSearch 4209"
+  },
+  {
+   "title": "One-hit wonders and uneven catalogs",
+   "today": "A station started from one famous song treats the artist's other songs as favorites too, so 'Come On Eileen' radio keeps returning to Dexys songs nobody came for.",
+   "change": "Compare how much the starting song is played with the artist's next best songs. When the starting song towers over the rest, the artist's other songs become rare extras and the station leans on that song's era, sound and fellow hits. When the catalog is deep and even, keep today's behavior.",
+   "uses": "Deezer's or ListenBrainz's play counts (both already reachable)",
+   "like": "Pandora's song stations stay about the song, not the artist",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "risk": "",
+   "evidence": "loadSeed song branch 1552-1558 (artist's songs added as 'own' at full weight), scoreC wOf 'own' 1755, loadPop 1717"
+  },
+  {
+   "title": "Jazz played the way jazz fans think",
+   "today": "A Miles Davis station only counts songs credited exactly to 'Miles Davis', so 'Miles Davis Quintet' and 'Miles Davis & John Coltrane' records are left out. Sidemen, labels and sessions are shown on the About tab but play no part in choosing songs.",
+   "change": "For jazz stations: treat a leader's groups as the same artist; count the musicians on the starting records as peers (a Miles station should reach Coltrane, Bill Evans, Cannonball, Herbie Hancock and Wayne Shorter as leaders); lean toward the same label and years (Blue Note, Prestige, Impulse); let the same standard return by a different player sooner than other songs may repeat; avoid alternate takes unless asked.",
+   "uses": "MusicBrainz musician credits and labels (already fetched for About), kept per artist",
+   "like": "Jazz radio hosts at WBGO and KCSM, who program by personnel and label",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "risk": "MusicBrainz answers slowly and sometimes not at all, so the personnel should be gathered once in the background and kept for months.",
+   "evidence": "itArtistSongs 1327 (artistKey must equal exactly), creditsOf 3396 (players list 'pl' unused by scoreC), scoreC R1 title rule 1742, BADVER 1332 (no 'alternate take'), TIGHTY 1734"
+  },
+  {
+   "title": "Classical: real recordings of whole works",
+   "today": "Movements now stay together and the composer is named, but a composer station is filled from Apple's most popular results, which are mostly excerpts on '50 Best' style collections by unnamed orchestras. Energy and tempo flow rules still apply as if it were pop.",
+   "change": "Prefer recordings from albums devoted to the work over collections; favor named performers and conductors; keep whole works together up to about 40 minutes; move between works by period and forces (a piano sonata after a piano sonata, an early symphony after an early symphony) instead of by tempo. Neighbors come from the composer's period: Haydn and Mozart beside Beethoven, not film scores.",
+   "uses": "Apple's album details (already used), Wikidata for a composer's period",
+   "like": "Classical radio hosts; Apple Music Classical",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "risk": "Classical naming on Apple is inconsistent, so some works will still not be recognized as a set.",
+   "evidence": "simExpand classical branch 1602-1603 (itSearch(composer,40) by relevance), compOf 1676, workKeep 1681 (2-10 parts only), HITSALB 1334 (only a 0.25 nudge in pickIT), scoreC flow factor fl 1789"
+  },
+  {
+   "title": "Finer kinds within Latin, hip-hop, metal, electronic and country",
+   "today": "Every song belongs to one of 13 broad families. All Latin music is one family (and Brazilian songs are assumed to be in Spanish), all hip-hop is one, all dance music is one. On 'Stay close' a reggaeton station still treats salsa, regional Mexican and bachata as the same kind.",
+   "change": "Keep the finer name Apple already gives each song (Urbano latino, Regional Mexicano, Salsa y Tropical, Hardcore Rap, Deep House, Outlaw Country, Death Metal) plus the 400 styles the nightly listen hears, and use them when the Range dial is on 'Stay close' or 'Mostly close'. Add per-family rules: hip-hop by region and years, electronic by tempo band and style, country by era and style, metal by its family tree. Treat Portuguese as its own language.",
+   "uses": "Nothing new (Apple's own genre names and the nightly listen's styles are already stored)",
+   "like": "Pandora's genre specialists; Beatport's style and tempo shelves for dance music",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "risk": "Apple labels many songs only as 'Pop' or 'Rock', so the finer rule must not punish songs with a vague label.",
+   "evidence": "GFAM/fam 1336-1337 (13 families), offKind 1707, langOf0 1699 (Brazil mapped to 'es'), scoreC OFFK block ~1783, syCos/tasteOf 1458-1474"
+  },
+  {
+   "title": "The original record, not the hits package",
+   "today": "When the same song appears on several albums, the app keeps whichever Apple listed first. That is often a greatest-hits collection or a later remaster, so the cover, the year and 'Play the album' can all point at the wrong record.",
+   "change": "Among copies of the same song by the same artist, keep the one from the original studio album: earliest release, not a collection, not live, not re-recorded. Show that album and year, and let 'Play the album' open it.",
+   "uses": "Nothing new",
+   "like": "Record collectors and Apple Music's editors both insist on the original pressing",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "risk": "",
+   "evidence": "itArtistSongs 1327 (first seen per title wins), pickIT 1365 (HITSALB only -0.25), REDO/HITSALB 1334, playAlbum 4817 (uses it.cid)"
+  },
+  {
+   "title": "Record-store controls on every station",
+   "today": "Shaping a station means dials (Adventurous, Energy, Range, Era) or typing a sentence to Cyren. Nothing lets you say the things people actually say in a record shop.",
+   "change": "Add a short row of tappable requests on the station's Tune page, chosen to fit the station: 'More of the early stuff', 'More from this album', 'More deep cuts', 'Stay in this scene', 'More like this label', 'Fewer hits', 'Only the originals'. Each is one tap, can be undone, and shows as a small tag on the station so you can see what you asked for.",
+   "uses": "Nothing new (uses the periods, album, label and scene facts above)",
+   "like": "Pandora's station modes (Crowd Faves, Deep Cuts, Artist Only); a good record store clerk",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "risk": "",
+   "evidence": "stationSheet 3690, modesHtml 3360 / PMODES 3359, aiDo actions list 2874 (add phase, album, scene, label), tunePicks 5230"
+  },
+  {
+   "title": "Decade and year stations with chart memory",
+   "today": "A decade exists only as a filter on a station, or as a country's decade built from when artists started out. There is no 'Summer of 1994' or 'Hits of 1983', and nothing knows what was actually on the radio in a given year.",
+   "change": "Add year and decade stations built from the published year-end charts: the big hits of that year in order, mixed with album tracks and lesser hits by the same artists from the same year. Offer them from Around the world for the US and UK, and from the Era setting. Each song can say '#7 of 1994'.",
+   "uses": "Wikipedia's year-end chart pages (read once per year by the server and kept)",
+   "like": "SiriusXM's decade channels; 'American Top 40' rewind shows",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "risk": "Wikipedia tables differ slightly from year to year, so the reader needs a check that rejects a page it cannot parse.",
+   "evidence": "worldSheet 4892 / worldDecade 4893 (artists by start date, no charts), ERAS 1338, eraY 1344, playMix 4792"
+  },
+  {
+   "title": "Critics' picks woven in",
+   "today": "Popularity is the only measure of what matters. Nothing knows that an album is a landmark, won a major award or sits on the famous best-of lists.",
+   "change": "Build one small list offline: albums on the well-known lists and award rolls (Grammy Hall of Fame, National Recording Registry, Mercury Prize winners, Rolling Stone's 500 as recorded on Wikipedia and Wikidata). Songs from those albums count as essentials even when they are not the most played, Hidden gems leans on acclaimed albums by small artists, and the line under the song can say 'From a Mercury Prize winner, 1994'.",
+   "uses": "Wikidata and Wikipedia facts, gathered by a script and stored as one small file on the server",
+   "like": "Record store staff picks; Apple Music's '100 Best Albums'",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "risk": "Lists lean toward English-language rock and soul, so they should lift songs up and never hold others down.",
+   "evidence": "scoreC wOf 1753, gemsStation 5042, whyText 2439; new offline script under scripts/ feeding KV in worker/cyren-worker.js"
+  },
+  {
+   "title": "Sets with a title, and a host's note",
+   "today": "Up next is one endless list. The energy already rises and falls in runs of eight, but nothing tells you a run has a shape or a reason.",
+   "change": "Give each run of 4 to 6 songs a small heading in Up next drawn from what the songs share: 'The Blue Note years', 'Seattle, 1991', 'Slow burn', 'Produced by Quincy Jones'. Once a set, show one sentence in a host's voice on the player ('Three from the Muscle Shoals rhythm section, then where Aretha took it next'). Text only, assembled from facts by template; no AI call per song.",
+   "uses": "Nothing new",
+   "like": "KCRW and KEXP hosts; Apple Music's hosted shows",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "risk": "Headings need a real shared fact, so sets without one should simply have no heading.",
+   "evidence": "ARC 1629 / arcTarget 1630 (8-song arc), renderUpNext 2487, fillQueue 1838, panelCtx 1818"
+  },
+  {
+   "title": "When an artist is too new for the data",
+   "today": "A brand-new artist has no fan history. The app borrows from Deezer's related artists and radio when you are signed in; when that is empty too, the station is mostly the one artist on repeat.",
+   "change": "Add two more fallbacks in order: the styles the nightly listen heard in the artist's own songs (find other songs that sound like them among everything already measured), then the top songs in the same kind of music released in the same two years. Say so plainly on the station: 'New artist: built from how they sound'.",
+   "uses": "Nothing new (the nightly listen's sound fingerprints kept on the server, Apple's free genre charts)",
+   "like": "Spotify and Pandora both fall back to sound when listening history is missing",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "risk": "The server has measured only a few hundred songs so far, so sound matches will be thin until the nightly listen has covered more.",
+   "evidence": "loadSeed 1543-1578 (fallbacks end at Deezer), dzRadio 1587, syCos 1458, worker /api/snd store, genreTop 5057"
+  },
+  {
+   "title": "Songs that belong together stay together",
+   "today": "Outside classical music, every song is chosen alone. Pairs that run into each other on the record ('We Will Rock You' into 'We Are the Champions', the Abbey Road medley, 'Brain Damage' into 'Eclipse') get split, and one can end with a hard cut.",
+   "change": "Have the nightly listen note when a recording ends with no fade and no silence. When such a song is picked and the next track on its album is by the same artist, line that track up straight after it with no blend, the way classical movements are already kept together.",
+   "uses": "Nothing new (album track order from Apple, one more check in the nightly listen)",
+   "like": "Album-rock radio DJs never split those pairs",
+   "impact": "L",
+   "size": "M",
+   "pick": false,
+   "risk": "A live album also has no silence between tracks, so live records should be left out of the rule.",
+   "evidence": "workKeep 1681 (classical only), albumOf 1678, itTrim track number 'n' 1322, scripts/sound/measure.py hear() 65"
+  }
+ ]
+}

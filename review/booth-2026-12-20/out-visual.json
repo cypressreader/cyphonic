@@ -1,0 +1,363 @@
+{
+ "verdict": "Cyren already has its own identity and several screens that stand beside the top apps: the serif headings, the line-art pictures, the living color behind the player and the Fold player layout. What holds it back is not the big ideas but the finish: crowded song rows on the phone, a heavy song bar, a washed-out light player, almost no movement or touch response, and small inconsistencies in corners, headings, icons and stand-in tiles.",
+ "experts": "A former lead designer of a major music streaming app, a typography and visual-systems specialist, a motion designer, and a tablet and foldable layout specialist.",
+ "good": [
+  "The moving color glow behind the player (two slow drifting lights and a gentle bloom in time with the music) is the same idea Apple Music uses, and it is done well.",
+  "The 'My Cyren / Your Frequency' card on Home: big serif name, blurred color, one round green play button. It would not look out of place in a top app.",
+  "The fine-line pictures for moods and mixes give Cyren a look of its own; Explore's mood grid on the Fold (four across) is the best-looking screen in the app.",
+  "The pairing of a serif for headings and a clean plain typeface for everything else is distinctive and consistent on the main pages.",
+  "The Fold player's proportions: large centered cover on the left, a clean list on the right with no buttons, lines or dots.",
+  "The Fold Library with sections on the left and their contents on the right is clear and calm.",
+  "The wavy progress line in the player and the song bar is a signature detail no other app has.",
+  "The near-black green-tinted background with a single green accent is used with restraint; light mode's cool 'Mist' pages (Home, Library) are clean.",
+  "Settings is grouped, readable and has sensible short descriptions, much like the phone's own settings.",
+  "The bottom tabs stay in one place on every screen size, and text is never cut off with dots."
+ ],
+ "items": [
+  {
+   "title": "Keep the player dark and colored, even in light mode",
+   "screen": "Player",
+   "today": "In light mode the player turns into a pale, grayish-pink wash with a near-black album cover floating in it. The cover's color is diluted with white, so the screen looks faded and the gray text sits on a mid-gray background.",
+   "change": "Make the player screen always use the dark version (deep cover color fading to near-black, white text, bright green play button), whichever look the rest of the app uses. Light mode stays for Home, Explore, Library and the sheets.",
+   "like": "Apple Music and Spotify: the now-playing screen is always a dark, saturated field taken from the album cover, even when the phone is in light mode.",
+   "impact": "H",
+   "size": "S",
+   "pick": true,
+   "shot": "light-390-playing.png",
+   "crop": [
+    0,
+    0,
+    390,
+    844
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:863-866 (light veil rules ':root[data-look=light] ... .playing .backdrop::after' mix the cover color with rgb(var(--vl)) = 244 246 245); :849,:855,:859 light overrides of .blur/.b1/.b2/.bloom. Fix: scope dark tokens (--ink,--soft,--acc,--on,--vl) onto #v-playing regardless of data-look and drop the light veil rules. Sampled pixels in the shot: #b9908a top-left, #e4c7b2 bottom-right."
+  },
+  {
+   "title": "Give song rows their width back on the phone",
+   "screen": "Up next",
+   "today": "On the phone, every row in Up next carries three buttons (dislike, like, more) that take about 40% of the width. Song names are squeezed into the remaining strip and wrap onto two or three lines, so rows are all different heights and the dividing line stops halfway across. Search results do the same and add a 'Song' label, breaking 'Fleetwood Mac' over two lines.",
+   "change": "On the phone, use the same rule already chosen for the Fold: no buttons in the row, press and hold a song for like, dislike or remove. Keep at most one quiet 'more' button at the far right. The name then gets the full width and almost always fits on one line (still wrapping when it truly needs to, never cut off). Make the divider run the full width or remove it. In Search, drop the two thumbs and the 'Song' label from each result.",
+   "like": "Spotify and Apple Music queues: cover, name, artist, and one handle or 'more' button. Rating lives on the now-playing screen or behind press-and-hold, never three buttons per row.",
+   "impact": "H",
+   "size": "M",
+   "pick": true,
+   "shot": "dark-390-upnext.png",
+   "crop": [
+    0,
+    60,
+    390,
+    440
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:967 hides the hold-to-act layout below 680px; :976-991 is the Fold version (':where(:root:not(.seg)) #upnext ...') to reuse; :166 '.row' border-bottom 1px only under the text column; :548 '#upnext .thumb' 40px. Search row seen in dark-390-search.png at y=280-360."
+  },
+  {
+   "title": "Lighten the mini player bar",
+   "screen": "Everywhere",
+   "today": "The bar showing the current song is a solid brown block that runs edge to edge. On the Fold it is a 884-point-wide slab with the song at the far left and the buttons at the far right, and in light mode it turns pale pink. It is the heaviest thing on every page.",
+   "change": "Float it: 8 points in from each side, 14-point corners, a soft shadow, and a color that is mostly the page's dark panel with only a hint (about 12%) of the cover color. On the Fold cap it at about 560 points wide and center it above the tabs, like the tab row already is. In light mode use white with the same hint of color, not pink.",
+   "like": "Spotify: a floating rounded bar inset from the edges, tinted by the cover. Apple Music: a floating pill, capped in width on iPad.",
+   "impact": "H",
+   "size": "S",
+   "pick": true,
+   "shot": "dark-884-home.png",
+   "crop": [
+    0,
+    760,
+    884,
+    144
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:605 '.mini{left:0;right:0;max-width:none;border-radius:0;background:color-mix(in srgb,var(--cv) 30%,var(--panel))}' and :606 light 'color-mix(in srgb,var(--cv) 16%,#fff)'; the earlier floating version is still at :337 (left/right 8px, max-width 544px, radius 16px, shadow). Sampled: #432f27 dark, #f7e9e7 light. Tab row cap: :238 'nav .in{max-width:560px}'."
+  },
+  {
+   "title": "Stop the Fold player saying things twice",
+   "screen": "Fold",
+   "today": "On the open Fold the right side starts with a 'PLAYING: Let It Happen' row, repeating the big title on the left. There is also a Lyrics button at the bottom left and a Lyrics tab at the top right that do the same job.",
+   "change": "Remove the 'Playing' row so the list starts at 'Coming up'. Remove the Lyrics button from the bottom row on the Fold (the tab stays), leaving Station and Tune, placed side by side under the play buttons rather than spread to the far corners.",
+   "like": "Apple Music on iPad and Spotify on tablets: the queue panel starts with what is next, and each tool appears once.",
+   "impact": "H",
+   "size": "S",
+   "pick": true,
+   "shot": "dark-884-playing.png",
+   "crop": [
+    0,
+    100,
+    884,
+    804
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:986-991 '#upnext>.tn' (the Playing row, 64px thumb, uppercase label) - hide at min-width 680px; :1109 '#lyBtn' in .npbar and :1115 '#tabLy' both visible at 680px+ (:815 only hides the tab below 680px); :780 '.npbar{max-width:560px}' with justify-content:space-between (:401) spreads three items corner to corner."
+  },
+  {
+   "title": "Make the player rise out of the bar",
+   "screen": "Everywhere",
+   "today": "Every change of screen is the same very quick fade (about a sixth of a second): switching tabs, opening the player, closing it. Opening the player does not feel connected to the bar you tapped.",
+   "change": "When the bar is tapped, slide the player up from the bottom over about a third of a second with a soft landing, and let the small cover grow into the big cover. Closing reverses it. Tabs keep the quick fade. Respect the phone's 'reduce motion' setting, as the app already does.",
+   "like": "Apple Music and Spotify: the player sheet slides up from the mini player and the cover grows into place; a swipe down sends it back.",
+   "impact": "H",
+   "size": "M",
+   "pick": true,
+   "shot": "",
+   "crop": null,
+   "evidence": "/home/user/cyphonic/www/index.html:645-646 '.view.on{animation:vin .16s ease-out}' '@keyframes vin{from{opacity:0}}' is the only screen transition; :446 '#v-playing.on' is position:fixed (ready to translateY). Buildable with document.startViewTransition (not used anywhere in the file) plus view-transition-name on #miniArt and #art, or a plain transform:translateY(100%)->0 .32s cubic-bezier(.2,.8,.2,1). Reduced motion already handled at :304."
+  },
+  {
+   "title": "Let things respond when pressed",
+   "screen": "Everywhere",
+   "today": "Tiles, cards, mood buttons and the play button do not move or dim when a finger lands on them. Only a handful of rows change at all.",
+   "change": "Every tappable tile and card shrinks very slightly (to about 97%) and dims a touch while pressed, springing back on release. Round buttons shrink to about 94%. One shared rule, no new markup.",
+   "like": "Spotify: every card and row scales down under the finger. Apple Music: buttons and covers dim and compress on press.",
+   "impact": "M",
+   "size": "S",
+   "pick": true,
+   "shot": "",
+   "crop": null,
+   "evidence": "/home/user/cyphonic/www/index.html: only 6 ':active' rules in the whole file (:71 .out, :82 .ctl, :121 .more, :167 button.row, :356 .cb, :521 .ib). Add e.g. '.stile:active,.find:active,.gk:active,.jt:active,.chip:active,.mycard:active{transform:scale(.97);opacity:.9}' '.pp:active,.ctl:active{transform:scale(.94)}' with 'transition:transform .12s'."
+  },
+  {
+   "title": "Fix the muddy second color behind the player",
+   "screen": "Player",
+   "today": "With a red cover the player background runs from red at the top left to a mustard-olive at the bottom right. The second color is not in the cover; it is invented by shifting the first one, and once darkened it turns to a murky brown-yellow.",
+   "change": "When a cover has only one real color, make the second glow a deeper, darker shade of the same color (or a very small shift) instead of jumping toward yellow. Keep two colors only when the cover really has two.",
+   "like": "Spotify uses one color from the cover fading to black. Apple Music only uses colors that are actually in the artwork.",
+   "impact": "M",
+   "size": "S",
+   "pick": true,
+   "shot": "dark-390-playing.png",
+   "crop": [
+    0,
+    560,
+    390,
+    284
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:2307 when b===a the second tint is hsl(a.h+28 ...) with lightness +.12 (clamped .55-.8); change to same hue (+/-8) and lower lightness. Blobs at :853-854 (.b1 uses --c1, .b2 uses --c2 at 70% 75%). Sampled bottom-right #46350f vs top-left #6f372d."
+  },
+  {
+   "title": "Calm the stand-in covers for songs without art",
+   "screen": "Up next",
+   "today": "A song with no picture gets a bright square with its initials (vivid purple, teal, orange, blue). Next to the dark, moody covers they look like contact icons from a mail app and pull the eye away from everything else.",
+   "change": "Keep the initials but make the squares quiet: a dark, low-color tint of each hue (close to the page's dark panels), with the initials in a soft light gray at regular weight. Or use one of the app's own line-art mood pictures as the stand-in.",
+   "like": "Apple Music and Spotify: a missing cover is a dark gray square with a small music note, never a bright color.",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "shot": "dark-390-upnext.png",
+   "crop": [
+    0,
+    130,
+    240,
+    420
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:2416 'const MONO=[[#3d7bf0,#4b2bb8],[#16a37a,#0b5a62],[#e0583b,#8e1f3c],[#c77dff,#5a189a],...]' and :2418 'function tile(name)'. Replace pairs with color-mix(in srgb,<hue> 22%,var(--panel)) or equivalent dark values; in light mode a pale tint."
+  },
+  {
+   "title": "Show a proper 'getting ready' state in Tune",
+   "screen": "Player",
+   "today": "Opening Tune before the station is ready shows one gray card saying 'This station is still finding its songs. Try again in a moment.' on an otherwise empty full screen, and nothing happens until you close it and come back.",
+   "change": "Show the real Tune layout right away with soft gray placeholder bars where the controls will be, a small spinner, and fill it in by itself when the songs arrive. No 'try again' needed.",
+   "like": "Spotify and YouTube Music: gray placeholder shapes in the final layout that fill in on their own, never a dead-end message.",
+   "impact": "M",
+   "size": "S",
+   "pick": true,
+   "shot": "dark-884-tune.png",
+   "crop": [
+    0,
+    0,
+    884,
+    420
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:5245 'if(!T||!T.picks.length)return \"<section><p class=sub>This station is still finding its songs...\"' ; no skeleton/shimmer class exists in the file (the only loader is '.load i' spinner at :286-287). Re-render the open sheet when TUNE.picks fills."
+  },
+  {
+   "title": "One header per page, not two",
+   "screen": "Everywhere",
+   "today": "Explore and Library show the Cyren logo row and then a second row with the page name, so about 150 points pass before anything useful appears on the cover screen. On the Fold the logo row sits alone above a lot of empty space.",
+   "change": "Keep the logo row on Home only. On Explore and Library let the page name be the top row and move the car and settings buttons onto that same row. This returns about 56 points of height to each page.",
+   "like": "Spotify and Apple Music: one top row per tab (page name on the left, a couple of round buttons on the right).",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "shot": "dark-390-library.png",
+   "crop": [
+    0,
+    0,
+    390,
+    200
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:32 '.top{padding:calc(14px + var(--st)) 20px 8px}' with :33 '.brand'; page titles :682 'h1{font-size:clamp(28px,8vw,34px)}'; Library head :520 'h1{flex:1;font-size:28px}' with .lplay (:545) and .ib (:521)."
+  },
+  {
+   "title": "Give the genre tiles and the arrow box real pictures",
+   "screen": "Home",
+   "today": "Live radio's genre tiles (Indie, Pop, Jazz...) are plain color blocks with one word, and the second 'Unexpected Finds' card has an empty gray box with an arrow where the first card has a cover. Beside the picture tiles for moods and mixes these look unfinished.",
+   "change": "Use the same fine-line pictures already drawn for moods and mixes: one per genre, sitting in the tile's own color, word at the bottom left as now. For the 'next door' find, show that genre's picture instead of the arrow box.",
+   "like": "Spotify's Browse tiles each carry a piece of artwork on a color; Apple Music's radio tiles are all artwork.",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "shot": "dark-390-home-full.png",
+   "crop": [
+    0,
+    1150,
+    390,
+    560
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:755 '.gk{min-height:76px;border-radius:16px;background:linear-gradient(150deg,color-mix(in srgb,var(--m1) 75%,#000),...)}' (no image); :751 '.find .fic{display:grid;place-items:center;background:var(--el);color:var(--acc)}' is the arrow box; :750 '.find img' 88px is the pictured version."
+  },
+  {
+   "title": "Bring Explore's top card into the family",
+   "screen": "Explore",
+   "today": "The 'Rabbit hole' card is a flat dusty-purple block that appears nowhere else in the app, with a square-cornered green 'Start' button, and the three rows under it use teal, green and purple circles. It reads as a different app from the picture tiles just below.",
+   "change": "Give the card the same treatment as the 'My Cyren' card on Home: dark, with the starting artist's cover softly blurred across it, the title in the app's heading typeface, and the same round green play button at the right. Make the three row icons one style: the app's dark circle with a green symbol.",
+   "like": "Apple Music and Spotify feature cards: artwork-led with one consistent play button; list icons in a single color.",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "shot": "dark-390-explore.png",
+   "crop": [
+    0,
+    140,
+    390,
+    400
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:626 '#xplTiles>.stile.mood:first-child{...border-radius:14px;background:linear-gradient(120deg,color-mix(in srgb,var(--m1) 55%,var(--panel)),...)}' (sampled #6e445f); rows :622-625 with '.mood .cov' colored by --m1/--m2 (:152); compare '.mycard' on Home."
+  },
+  {
+   "title": "Three corner sizes, used the same way everywhere",
+   "screen": "Everywhere",
+   "today": "Corners are rounded by many different amounts: small covers 6 or 8, the Rabbit hole card 14, tiles 16, find cards 20, settings groups and sheets 28, the player cover 16 on the phone. Side by side the mix looks slightly accidental.",
+   "change": "Settle on three: 8 points for small covers, mood buttons and filters (as now); 16 for tiles, cards and the big cover; 28 for sheets and the 'My Cyren' card. Change the few that fall between (14 and 20 become 16; 12 becomes 16; 6 becomes 8).",
+   "like": "Apple Music and Spotify both hold to a tiny set of corner sizes, which is a big part of why they look calm.",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "shot": "dark-390-home-full.png",
+   "crop": [
+    0,
+    1100,
+    390,
+    420
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html: .art radius set four times (:55 16px, :364 8px, :418/:448 12px, :697 16px); :748 .find 20px; :626 14px; :755 .gk 16px; :498 .near 12px; :533 .thumb 6px; :168 .thumb 8px; :830 .sheet 28px; :204 .sheet 16px."
+  },
+  {
+   "title": "Make headings and the small lines under them match",
+   "screen": "Everywhere",
+   "today": "Some section titles capitalize every word ('Your Rotation', 'Unexpected Finds') and others do not ('Live radio', 'From your likes', 'Start somewhere new'). The gray line under 'Moods' is noticeably larger and brighter than the one under 'Top songs around the world'.",
+   "change": "Use one style for section titles: capital on the first word only ('Your rotation', 'Unexpected finds'); keep 'My Cyren' and 'Your Frequency' as they are, since they are names. Make every small line under a heading the same: 14 points, soft gray, 4 points below the title.",
+   "like": "Spotify uses first-word capitals for every shelf title with identical gray sub-lines.",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "shot": "dark-390-explore-full.png",
+   "crop": [
+    0,
+    600,
+    390,
+    120
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:4502 Moods sub-line is '<p class=\"sub\" style=\"margin:0 0 4px\">' (.sub 15px, :469) while :1083 uses 'sub wsub' (:950 14px, margin -4px 0 10px); headings at :1069 'Unexpected Finds', 'Your Rotation' :1067 vs :1081/:1083 sentence case; .sec at :681 22px."
+  },
+  {
+   "title": "One symbol, one meaning",
+   "screen": "Everywhere",
+   "today": "The same 'sliders' symbol means Settings at the top of every page, Tune in the player, and Station settings in the station switcher. The Library tab and the Up next button are both small stacks of lines.",
+   "change": "Sliders = tuning a station only (Tune and Station settings). Give app Settings a gear. Give Library a 'stack of records' or 'books' symbol so it no longer looks like a menu or a list.",
+   "like": "Spotify: gear for settings, books for Your Library. Apple Music: stacked albums for Library.",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "shot": "dark-390-switcher.png",
+   "crop": [
+    0,
+    220,
+    390,
+    70
+   ],
+   "evidence": "Seen in dark-390-home.png (top right, x=348 y=36), dark-390-playing.png (Tune, x=243 y=745) and dark-390-switcher.png (Station settings, x=34 y=249). Markup: top bar buttons near /home/user/cyphonic/www/index.html:1028-1032 (header.top, '#gear' aria-label Settings draws sliders), .npbar :1109, nav links :1162-1166 (Library svg), switcher sheet 'Station settings'."
+  },
+  {
+   "title": "Fill the row on the Fold's Home when there are few stations",
+   "screen": "Fold",
+   "today": "On the open Fold with two stations, 'Your Rotation' shows two tiles at the left and leaves more than half the width empty, directly under a full-width card. The page looks unfinished at exactly the point the eye lands.",
+   "change": "When there are fewer than five stations, continue the same row with the 'made for you' mixes (weekly discovery, daily mix...) so it always reaches the right edge, and show those mixes only once. With one or two stations the tiles can also be made wider (four across).",
+   "like": "Spotify and YouTube Music tablet home pages always fill a shelf to the edge, borrowing from the next group when one is short.",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "shot": "dark-884-home.png",
+   "crop": [
+    0,
+    490,
+    884,
+    260
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:735 '#v-start.on{max-width:1040px}' ; rotation tiles '#jbiTiles .jt' (:566, :730) at ~150px each; mixes row '#mfyTiles' (:943 grid-auto-columns:200px at 680px+)."
+  },
+  {
+   "title": "Give the bottom of the phone player room to breathe",
+   "screen": "Player",
+   "today": "Under the play buttons the phone player has a row of four labeled buttons and then a line of gray text ('Mostly familiar - Medium - Any year') pressed against the bottom edge, about 23 points from the end of the screen.",
+   "change": "Move that settings line up to sit small under 'Playing from ...' at the top (or show it only inside Tune, as the Fold already does), and let the four buttons sit 28 to 32 points above the bottom edge with a little more space above them.",
+   "like": "Spotify and Apple Music end the player with one quiet row of small buttons and clear space under it.",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "shot": "dark-390-playing.png",
+   "crop": [
+    0,
+    700,
+    390,
+    144
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:1109 '.npbar' then '<p class=\"why stsum\" id=\"stSum\">'; :702 '#v-playing .stsum{margin-top:8px;text-align:center}'; :837 already hides it at 680px+; :700 '.npbar button{min-height:54px;font-size:13px}'."
+  },
+  {
+   "title": "Let the cover react to play and pause",
+   "screen": "Player",
+   "today": "The big cover looks the same whether music is playing or paused, and when the song changes the new cover simply replaces the old one.",
+   "change": "When paused, shrink the cover to about 88% and soften its shadow; on play, spring it back to full size over a third of a second. On a song change, fade the new cover in over the old one in about a quarter of a second (the background already blends this way).",
+   "like": "Apple Music's signature touch: the artwork shrinks on pause and grows on play. Spotify cross-fades and slides covers between songs.",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "shot": "",
+   "crop": null,
+   "evidence": "/home/user/cyphonic/www/index.html:418/:448 '#v-playing #art' has no transition and no paused state (no '.paused' rule in the CSS); backdrop already cross-fades at :850-851 ('.blur.xf{animation:cyXf 1.4s}'). Add a class on <html> from the audio play/pause events and '#art{transition:transform .35s cubic-bezier(.3,1.4,.5,1),box-shadow .35s}'."
+  },
+  {
+   "title": "Fade the page out behind the bottom bars",
+   "screen": "Everywhere",
+   "today": "Pages are cut off in a hard straight line where they meet the song bar and tabs; tiles and text are sliced mid-letter ('Create your first playlist' in Library).",
+   "change": "Add a short fade (about 28 points, from clear to the page's background color) just above the song bar so content melts away instead of being sliced. No blur is needed, so it costs nothing on slower phones.",
+   "like": "Spotify fades the page into black behind its floating bar and tabs; Apple Music uses frosted glass for the same purpose.",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "shot": "dark-390-library.png",
+   "crop": [
+    0,
+    660,
+    390,
+    184
+   ],
+   "evidence": "/home/user/cyphonic/www/index.html:237 'nav{position:fixed;bottom:0;background:var(--bg);border-top:1px solid var(--line)}' (:608 makes the border transparent); no backdrop-filter or fade exists (grep finds none). Add 'nav::before{content:\"\";position:absolute;left:0;right:0;bottom:100%;height:28px;background:linear-gradient(transparent,var(--bg));pointer-events:none}' and place it above the mini bar's top."
+  },
+  {
+   "title": "Fold the empty boxes in 'Your taste' into one line",
+   "screen": "Settings",
+   "today": "'Your taste' stacks three large empty cards: 'Playing less - Nothing yet.', 'Blocked artists - No artists blocked.', 'Disliked songs - No disliked songs.' More than half the screen is boxes with nothing in them.",
+   "change": "Show a card only when it has something in it. While all three are empty, show one quiet line instead: 'Nothing turned down yet. Dislike a song or block an artist and it shows up here.'",
+   "like": "Spotify and Apple Music hide empty groups and use one short, friendly sentence that says what will appear and how.",
+   "impact": "L",
+   "size": "S",
+   "pick": false,
+   "shot": "dark-390-taste.png",
+   "crop": [
+    0,
+    430,
+    390,
+    380
+   ],
+   "evidence": "Sheet 'Your taste' in /home/user/cyphonic/www/index.html (grep 'Playing less', 'No artists blocked', 'No disliked songs'); cards are '.sheet section' (:465 --card). Labels and empty texts: :4614 'const TP={...},TEMPTY={...}'."
+  }
+ ]
+}
