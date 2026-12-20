@@ -1,3 +1,7 @@
+9.3.1
+- Library on the open Fold: the right side is now about the station you picked, not a copy of the small player. It has a bigger cover with Play and Tune on one line, its settings in a few words, the songs you liked on it, and what it played lately.
+- The Play button at the top of Library no longer runs into the word "Library" on the Fold.
+
 9.3
 - The player comes alive: the cover's colors drift slowly across the whole screen, and every so often a soft light swells and fades, in time with the music when Cyren knows the tempo. A new song fades in its colors. In the light look the cover's color now fills the screen instead of a white wash. Phones set to reduce motion keep it still.
 - The Up next card under the phone player is gone; the Up next button opens the list, and the cover has the room.

@@ -2069,6 +2069,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1]; return Math.abs(c.pos - 2) < 1; }, null, { timeout: 3000 }).catch(() => {});
     ok(await S(page, () => Math.abs(window.__cy.au.currentTime - 2) < 1 && Math.abs(window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1].pos - 2) < 1), 'dragging the bar on the notification moves the song, and Android is told the new place');
     ok(await S(page, () => { const b = document.getElementById('down'), o = b.onclick; let n = 0; b.onclick = () => n++; window.cyMedia('down'); b.onclick = o; return n === 1; }), 'Thumbs down on the notification gives the song a thumbs down, the same as in the app');
+    /* the drag above sends Android one planned update 0.3 s later; let it land before counting (it fell inside the window once, 9.3.1) */
+    await sleep(500);
     const nCalls = await S(page, () => window.__native.calls.filter(c => c[0] === 'playing').length); await S(page, () => { for (let i = 0; i < 5; i++) window.__cy.renderApp(); }); await sleep(200);
     ok(await S(page, n => window.__native.calls.filter(c => c[0] === 'playing').length === n, nCalls), 'Android is only told when something changed');
     await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=openam]'); await page.click('#sheetBody [data-o=openam]');

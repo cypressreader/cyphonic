@@ -978,6 +978,14 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 .seg .playing .backdrop{position:fixed;inset:0;height:auto;background:var(--bg)}
 .seg .playing .backdrop::after{display:block;content:'';position:absolute;inset:0;background:rgb(0 0 0/.22)}
 :root.seg[data-look=light] .playing .backdrop::after{background:rgb(var(--vl)/.42)}
+/* 9.3.1 (David's Fold recording): the right side had a small cover squeezed beside wrapped words; now a bigger cover beside the
+   name, the buttons on one line under them; and the left column's title row keeps Play short so it never runs into 'Library' */
+#libDet .dhead{grid-template-columns:minmax(0,200px) minmax(0,1fr);align-items:center}
+#libDet .dbtn{margin:16px 0 0;flex-wrap:nowrap}#libDet .dbtn .btn{white-space:nowrap}
+#libDet .dset{margin:12px 0 0;font-size:14px}
+#libDet .drow .tm{margin-left:auto;flex:none;color:var(--soft);font-size:13px}
+#libDet .drow .meta{min-width:0}
+@media(min-width:680px){#v-stations.det .lpw{display:none}#v-stations.det .lhead{flex-wrap:wrap;row-gap:8px}#v-stations.on.det{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -1150,7 +1158,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='9.3';
+const APP_LABEL='9.3.1';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -4457,11 +4465,18 @@ const libWide=()=>innerWidth>=680&&!ROOT.classList.contains('seg');
 let libSel='';
 const libSelId=()=>{const L=DB.stations.filter(s=>s.kind!=='playlist');return (L.find(s=>s.id===libSel)||L.find(s=>s.id===DB.cur)||L[0]||{}).id||''};
 function renderLibDet(){const d=$('libDet'),w=libWide(),st=w&&DB.stations.find(s=>s.id===libSelId());$('v-stations').classList.toggle('det',!!st);d.hidden=!st;if(!st){d.innerHTML='';return}
- const on=st.id===DB.cur,seen=new Set(),songs=[...(on&&st.now?[st.now]:[]),...(st.past||[]).slice().reverse(),...(st.queue||[])].filter(t=>t&&t.t&&!seen.has(t.k)&&seen.add(t.k)).slice(0,30);
- const A=st.seeds.map(x=>x.a).filter((v,i,a)=>a.indexOf(v)===i);
- d.innerHTML=`<div class="dhead">${(symCov(st)||stCov(st)||covOf(st)).replace('class="cov','class="cov dcov')}<div><small>${esc(subOf(st))}</small><h2>${esc(st.name)}</h2><p>${esc(A.slice(0,3).join(', ')+(A.length>3?' and '+(A.length-3)+' more':''))}</p>
- <div class="btns"><button class="btn solid" data-dgo="${esc(st.id)}">${on&&st.now?'Open the player':'Play'}</button>${on?`<button class="btn" data-dtune="1">Tune</button>`:''}</div></div></div>
- ${songs.length?`<h3 class="sec">${on&&st.now?'Playing and up next':'Songs it plays'}</h3><ul class="list">${songs.map(t=>`<li class="drow${on&&st.now&&t.k===st.now.k?' on':''}"><span class="thumb">${thumbOf(t)}${on&&st.now&&t.k===st.now.k?NOWB:''}</span><span class="meta"><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span></li>`).join('')}</ul>`:`<p class="empty">Play it once and its songs show up here.</p>`}`}
+ /* 9.3.1 (David: 'what's the point of the right side showing what's on the play bar as well?'): the station itself, not its
+    queue - its settings in a line, the songs you liked on it, and what it played lately (never the song playing now) */
+ const on=st.id===DB.cur&&st.now,nk=on?st.now.k:'',A=st.seeds.map(x=>x.a).filter((v,i,a)=>a.indexOf(v)===i);
+ const set=st.kind==='playlist'?'':[modeOf(st)==='deep'?'Deep cuts':'',advName(st),ENERGY[(st.energy||3)-1]+' energy',(ERAS.find(x=>x[0]===(st.era||''))||ERAS[0])[1]].filter(Boolean).join(' · ');
+ const lk=Object.entries(DB.liked).filter(([k,l])=>l.sid===st.id&&k!==nk).sort((a,b)=>b[1].ts-a[1].ts).slice(0,8).map(([k,l])=>({k,...l}));
+ const seen=new Set([nk,...lk.map(x=>x.k)]),hs=DB.hist.filter(h=>h.sid===st.id&&!seen.has(h.k)&&seen.add(h.k)).slice(0,12);
+ const row=t=>`<li class="drow"><span class="thumb">${thumbOf(t)}</span><span class="meta"><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span>${t.ts?`<small class="tm">${esc(whenText(t.ts))}</small>`:''}</li>`;
+ d.innerHTML=`<div class="dhead">${(symCov(st)||stCov(st)||covOf(st)).replace('class="cov','class="cov dcov')}<div><small>${esc(subOf(st))}</small><h2>${esc(st.name)}</h2><p>${esc(A.slice(0,3).join(', ')+(A.length>3?' and '+(A.length-3)+' more':''))}</p></div></div>
+ <div class="btns dbtn"><button class="btn solid" data-dgo="${esc(st.id)}">${on?'Open the player':'Play'}</button>${on?`<button class="btn" data-dtune="1">Tune</button>`:''}</div>${set?`<p class="dset">${esc(set)}</p>`:''}
+ ${lk.length?`<h3 class="sec">You liked here</h3><ul class="list">${lk.map(row).join('')}</ul>`:''}
+ ${hs.length?`<h3 class="sec">Played lately</h3><ul class="list">${hs.map(row).join('')}</ul>`:''}
+ ${!lk.length&&!hs.length?`<p class="empty">Play it and the songs you hear and like show up here.</p>`:''}`}
 $('libDet').onclick=e=>{const t=e.target.closest('[data-dtune]'),g=e.target.closest('[data-dgo]');if(t){const st=curSt();if(st){stPg='';openSheet(st.name,stationSheet(),t,'station')}return}
  const st=g&&DB.stations.find(s=>s.id===g.dataset.dgo);if(!st)return;if(st.id===DB.cur&&st.now){location.hash='playing';return}openStation(st)};
 addEventListener('resize',()=>{if($('v-stations').classList.contains('on')&&libWide()!==$('v-stations').classList.contains('det'))renderStations()});
