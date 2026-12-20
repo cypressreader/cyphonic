@@ -232,7 +232,7 @@ const BSYS = `You build stations for a personal music radio app called Cyren. Th
    Deezer's 30-second previews are signed for about 15 minutes, so a song keeps this address and is sent to a fresh one
    each time it plays. Previews are public, so no sign-in is asked (an <audio> element may not send it everywhere). */
 async function dz(req, env, path, search) {
-  if (!/^(search|search\/artist|artist\/\d{1,15}\/(top|related|radio)|album\/\d{1,15})$/.test(path)) return new Response('Not found', { status: 404 });
+  if (!/^(search|search\/artist|artist\/\d{1,15}\/(top|related|radio)|album\/\d{1,15}|track\/\d{1,15})$/.test(path)) return new Response('Not found', { status: 404 });
   if (!await who(req, env)) return json({ error: 'signin' }, 401);
   let r;
   try { r = await fetch('https://api.deezer.com/' + path + search, { cf: { cacheTtl: 86400, cacheEverything: true }, signal: AbortSignal.timeout(10000) }); }
@@ -411,6 +411,59 @@ async function feel(req, env, u) {
 }
 function json(o, status) { return new Response(JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }); }
 
+/* 20 Dec review (P5, C1): a written brief for a station, made once per starting artist or song and kept for every listener. The app treats it as a lean,
+   never as an order: songs are used only when Apple confirms them, and a listener's own thumbs always win. */
+const STR = { type: 'string' }, LIST = { type: 'array', items: STR };
+const BRIEF = { type: 'object', additionalProperties: false, required: ['say', 'periods', 'peers', 'roots', 'heirs', 'essentials', 'feel', 'dont'], properties: {
+  say: { type: 'string', description: 'Two short plain sentences, under 200 characters in all: what this station is and what a listener will hear. No hype.' },
+  periods: { type: 'array', description: 'For an artist: 1 to 3 periods of their work in order (early, classic, late). For a song: the one period it belongs to.', items: { type: 'object', additionalProperties: false, required: ['name', 'y0', 'y1', 'albums'],
+    properties: { name: { type: 'string', enum: ['early', 'classic', 'late'] }, y0: { type: 'integer' }, y1: { type: 'integer' }, albums: LIST } } },
+  peers: { type: 'array', description: '8 to 12 true peers a fan would expect beside this artist.', items: { type: 'object', additionalProperties: false, required: ['a', 'why'],
+    properties: { a: STR, why: { type: 'string', description: 'Under 40 characters, a fact: "Label mate on Sub Pop", "Same Bristol scene", "Shared producer Nigel Godrich", "Toured together in 1994".' } } } },
+  roots: { type: 'array', items: STR, description: 'Up to 4 earlier artists who shaped this one.' },
+  heirs: { type: 'array', items: STR, description: 'Up to 4 later artists this one shaped.' },
+  essentials: { type: 'array', description: '12 songs that belong at the heart of this station: the artist\'s own best-known songs and the songs by peers a fan would name first.', items: { type: 'object', additionalProperties: false, required: ['t', 'a'], properties: { t: STR, a: STR } } },
+  feel: { type: 'array', items: { type: 'string', enum: FEEL }, description: '3 to 5 words for how the station feels.' },
+  dont: { type: 'array', items: STR, description: '3 to 5 artists or styles that a service might suggest here but a fan would say do not belong.' } } };
+const BRSYS = `You are the music editor of a personal radio app called Cyren. You write a short brief for a station that starts from one artist or one song. Work from the facts given and from what is well established; when unsure, leave a list shorter instead of guessing. Name only real artists and real songs, spelled as music stores spell them.`;
+async function brief(req, env) {
+  const me = await who(req, env);
+  if (!me) return json({ error: 'signin' }, 401);
+  let b;
+  try { b = JSON.parse((await req.text()).slice(0, 6000)); } catch (e) { return json({ error: 'bad' }, 400); }
+  const a = String(b.a || '').slice(0, 100).trim(), t = b.kind === 'song' ? String(b.t || '').slice(0, 120).trim() : '';
+  if (!a) return json({ error: 'bad' }, 400);
+  const key = 'br:' + (a + '|' + t).toLowerCase().replace(/\s+/g, ' ').slice(0, 200);
+  if (env.CY) { const hit = await env.CY.get(key); if (hit) return new Response(hit, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }); }
+  if (!env.ANTHROPIC_API_KEY) return json({ error: 'off' }, 503);
+  const d = today(), mk = 'm:' + d.slice(0, 7), use = me.use && me.use.m === d.slice(0, 7) ? me.use : { m: d.slice(0, 7), mn: 0 };
+  if (use.day !== d) { use.day = d; use.d = 0; }
+  if (use.d >= DAY) return json({ error: 'day', day: DAY }, 429);
+  if (+(await env.CY.get(mk) || 0) >= MONTH) return json({ error: 'month' }, 429);
+  let r;
+  try {
+    r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: AbortSignal.timeout(40000),
+      headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2026-10-21', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 1800, system: BRSYS,
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: BRIEF } },
+        messages: [{ role: 'user', content: `The station starts from ${t ? 'the song "' + t + '" by ' + a : 'the artist ' + a}.\n\nFacts on file:\n${String(b.facts || 'none').slice(0, 3000)}` }] })
+    });
+  } catch (e) { return json({ error: 'busy' }, 502); }
+  if (!r.ok) return json({ error: 'busy', status: r.status }, 502);
+  const m = await r.json();
+  { const u = m.usage || {}, cost = ((u.input_tokens || 0) * 0.10 + (u.output_tokens || 0) * 0.50) / 1e6;
+    use.d++; use.mn++; me.use = use; await save(env, me);
+    await env.CY.put(mk, String(+(await env.CY.get(mk) || 0) + cost)); }
+  if (m.stop_reason === 'refusal') return json({ error: 'none' }, 404);
+  const x = (m.content || []).find(c => c.type === 'text');
+  let o; try { o = JSON.parse(x.text); } catch (e) { return json({ error: 'busy' }, 502); }
+  if (!o || !o.say) return json({ error: 'none' }, 404);
+  const out = JSON.stringify(o);
+  await env.CY.put(key, out, { expirationTtl: 180 * 86400 });
+  return new Response(out, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+}
+
 async function ask(req, env) {
   if (!env.ANTHROPIC_API_KEY) return json({ error: 'off' }, 503);
   const me = await who(req, env);
@@ -510,6 +563,7 @@ export default {
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=50', { headers: { 'x-goog-api-key': env.GEMINI_API_KEY.trim() }, signal: AbortSignal.timeout(10000) }).catch(() => null);
       const j = r && r.ok ? await r.json().catch(() => ({})) : {};
       return json({ key: true, google: r ? r.status : 0, models: (j.models || []).map(x => x.name).filter(n => /flash/.test(n)).slice(0, 12) }); }
+    if (m[2] === 'api/brief') return req.method === 'POST' ? brief(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/ai') return req.method === 'POST' ? ask(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/yt') return req.method !== 'POST' ? new Response('Not found', { status: 404 }) : await who(req, env || {}) ? search(req) : json({ error: 'signin' }, 401);
     return file(req, m[2], env || {});
