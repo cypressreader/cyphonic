@@ -416,7 +416,6 @@ html{overflow-x:clip}
  .playing #stBtn>span:first-child{color:var(--soft)}.playing #stBtn b{color:var(--ink)}
  /* 5.0: the Fold's framed cover on the phone too (David, 16 Dec): a square card with a deep shadow on the glow, sized by fitArt0 */
  #v-playing #art{margin:calc(var(--st) + 60px) auto 0;aspect-ratio:1/1;border-radius:12px;overflow:hidden;box-shadow:0 24px 50px rgb(0 0 0/.6),0 0 0 1px rgb(255 255 255/.12);position:relative}
- :root[data-look=light] #v-playing #art{box-shadow:0 24px 50px rgb(0 0 0/.3),0 0 0 1px rgb(0 0 0/.08)}
  #v-playing #art img{width:100%;height:100%;object-fit:cover}
  #v-playing .lyv{padding:calc(var(--st) + 64px) 24px 40px}
  #v-playing .info{margin-top:calc(14px + var(--xg,0px))}#v-playing .controls{margin-top:calc(14px + var(--xg,0px))}#v-playing .npbar{margin-top:calc(16px + var(--xg,0px))}#v-playing .side{margin-top:30px}
@@ -431,9 +430,7 @@ html{overflow-x:clip}
  :where(:root:not(.seg)) .playing .backdrop{position:fixed;inset:0;height:auto;background:var(--bg)}
  :where(:root:not(.seg)) .playing .backdrop .blur{display:block;inset:-30%;filter:blur(120px) saturate(1.2);opacity:1}
  :where(:root:not(.seg)) .playing .backdrop::after{display:block;background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(0 0 0/.12),rgb(0 0 0/.5) 70%),linear-gradient(transparent 45%,rgb(0 0 0/.75))}
- :root[data-look=light]:where(:not(.seg)) .app.playing{--soft:#4d4d4d}
  /* 5.6: light fades from the album's color at the top to the page's off-white at the bottom, not one flat pale wash */
- :root[data-look=light]:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(180deg,rgb(247 248 246/.1) 0%,rgb(247 248 246/.5) 42%,rgb(247 248 246/.92) 78%,#f7f8f6 100%)}
 }
 /* the Fold's inner screen: David picked style 10 (16 Dec), the cover floats like a framed print, on a deep shadow with a
    thin light rim; its column is wider and the words under it smaller ("album art could be bigger") */
@@ -446,7 +443,6 @@ html{overflow-x:clip}
  :where(:root:not(.seg)) #v-playing.on{position:fixed;top:0;left:0;right:0;height:100dvh;margin:0 auto;overflow:hidden;box-sizing:border-box;z-index:1}
  :where(:root:not(.seg)) #v-playing .side{display:flex;flex-direction:column}:where(:root:not(.seg)) #v-playing .side>[role=tabpanel]{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
  :where(:root:not(.seg)) #v-playing #art{border-radius:12px;box-shadow:0 30px 70px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.14)}
- :root[data-look=light]:where(:not(.seg)) #v-playing #art{box-shadow:0 30px 70px rgb(0 0 0/.35),0 0 0 1px rgb(0 0 0/.08)}
  :where(:root:not(.seg)) #v-playing .info h2{font-size:22px;line-height:1.2}:where(:root:not(.seg)) #v-playing .info p{font-size:17px;margin-top:2px}:where(:root:not(.seg)) #v-playing .why{font-size:14px;margin-top:6px}
  :where(:root:not(.seg)) #v-playing .controls{margin-top:10px}:where(:root:not(.seg)) #v-playing .npbar{margin-top:6px}
  #v-playing .side>.npbar{flex:none;width:100%;margin:0 auto;padding-top:0}#v-playing .side>.stsum{flex:none;margin:2px 0 10px}
@@ -644,6 +640,14 @@ body:has(#app.playing)::before{display:none}
 /* a quick fade between Home, Explore and Library (off for anyone who asked for less motion) */
 .view.on{animation:vin .16s ease-out}
 @keyframes vin{from{opacity:0}}
+/* L5 (20 Dec review): the player rises out of the bar that was tapped, about a third of a second with a soft landing, and the small cover grows into
+   the big one; closing sends it back down. Tabs keep their quick fade. Nothing moves when the phone asks for less motion (route() skips it). */
+html.pvt #v-playing.on{view-transition-name:player;animation:none}
+::view-transition-group(cyart),::view-transition-new(player),::view-transition-old(player){animation-duration:.33s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
+html.pvt.up::view-transition-new(player){animation-name:pvup}html.pvt.dn::view-transition-old(player){animation-name:pvdn;animation-timing-function:cubic-bezier(.5,0,.9,.5);animation-duration:.26s}
+html.pvt::view-transition-group(cyart){z-index:3}
+@keyframes pvup{from{transform:translateY(100%);opacity:.3}}@keyframes pvdn{to{transform:translateY(45%);opacity:0}}
 /* 5.9 (David's 5.8 photos) */
 /* the station's settings in a few words, under the icon row, as small as the "Since you liked" line */
 #v-playing .stsum{display:block;justify-content:center;text-align:center;margin-top:6px}#v-playing .stsum[hidden]{display:none}
@@ -656,8 +660,7 @@ body:has(#app.playing)::before{display:none}
 /* a station without a picture glows in its tile's color, not near-black behind dark words */
 .backdrop .blur{background-color:var(--cv)}
 /* a dark cover in the light look (or a pale one in the dark look) gets a stronger veil so the words stay easy to read */
-:root[data-look=light].artdk:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(180deg,rgb(247 248 246/.66) 0%,rgb(247 248 246/.78) 42%,rgb(247 248 246/.94) 78%,#f7f8f6 100%)}
-:root:not([data-look=light]).artlt:where(:not(.seg)) .playing .backdrop::after{background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(0 0 0/.42),rgb(0 0 0/.66) 70%),linear-gradient(transparent 45%,rgb(0 0 0/.8))}
+:root.artlt:where(:not(.seg)) .playing .backdrop::after{background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(0 0 0/.42),rgb(0 0 0/.66) 70%),linear-gradient(transparent 45%,rgb(0 0 0/.8))}
 @media(min-width:680px){
  /* Recently played: two rows of three instead of one row to swipe */
  #jbiTiles{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-columns:auto;overflow:visible;margin:0;padding:0}
@@ -690,9 +693,7 @@ body:has(#app.playing)::before{display:none}
 @media(prefers-reduced-motion:reduce){.playing .backdrop .blur{animation:none!important}}
 :where(:root:not(.seg)) .playing .backdrop .blur,.seg .playing .backdrop .blur{animation:cyBreath var(--br,7.5s) ease-in-out infinite alternate}
 :where(:root:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(var(--vl)/.1),rgb(var(--vl)/.45) 50%,rgb(var(--vl)/.9) 88%)}
-:root[data-look=light]:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(var(--vl)/.25),rgb(var(--vl)/.6) 46%,rgb(var(--vl)/.94) 82%)}
-:root.artlt:not([data-look=light]):where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(var(--vl)/.35),rgb(var(--vl)/.62) 50%,rgb(var(--vl)/.92) 88%)}
-:root[data-look=light].artdk:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(var(--vl)/.55),rgb(var(--vl)/.75) 46%,rgb(var(--vl)/.95) 82%)}
+:root.artlt:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(var(--vl)/.35),rgb(var(--vl)/.62) 50%,rgb(var(--vl)/.92) 88%)}
 #v-playing #title{font-size:clamp(26px,7.6vw,32px);line-height:1.08}
 #v-playing #art{border-radius:16px}
 .pp{box-shadow:0 10px 28px -10px color-mix(in srgb,var(--acc) 70%,transparent)}
@@ -759,6 +760,16 @@ body:has(#app.playing)::before{display:none}
 /* the small player: carries the playing song's color */
 .mini{border-radius:16px;background:color-mix(in srgb,var(--cv) 26%,var(--panel))}
 :root[data-look=light] .mini{background:color-mix(in srgb,var(--cv) 14%,#fff)}
+/* L3 (20 Dec review): the small player floats: in from the edges, rounded, a soft shadow, mostly the page's own panel with a hint of the cover (it was a
+   solid slab of the cover's color, the heaviest thing on every page); no wider than 560 on the Fold, centered over the tabs */
+.mini{left:8px;right:8px;bottom:calc(100% + 8px);max-width:560px;margin:0 auto;border-radius:14px;background:color-mix(in srgb,var(--cv) 12%,var(--panel));box-shadow:0 6px 20px rgb(0 0 0/.38)}
+:root[data-look=light] .mini{background:color-mix(in srgb,var(--cv) 7%,#fff);border-top:0;box-shadow:0 6px 18px rgb(0 0 0/.14)}
+#miniBar{left:14px;width:calc(100% - 28px)}
+.skl{display:block;border-radius:10px;background:var(--el);margin:4px 8px 4px 0;animation:sklp 1.4s ease-in-out infinite alternate}@keyframes sklp{to{opacity:.45}}.sub.load{display:flex;align-items:center;gap:10px}
+/* L6 (20 Dec review): things respond when pressed: tiles, cards and buttons shrink a touch and dim while a finger is on them, round buttons a little more */
+.stile,.find,.gk,.jt,.chip,.mycard,.near,.btn,.pp,.ib,.cb{transition:transform .12s ease-out,opacity .12s ease-out}
+.stile:active,.find:active,.gk:active,.jt:active,.chip:active,.mycard:active,.near:active,.btn:active{transform:scale(.97);opacity:.88}
+.pp:active,.ib:active,.cb:active{transform:scale(.94)}
 nav a[aria-current=page]{color:var(--acc);font-weight:600}
 
 /* 9.0: the Fold half-open like a laptop (David picked it, 19 Dec). Android says where the hinge is (window.cyFold):
@@ -846,24 +857,19 @@ body:has(.app.playing) nav{display:none}
 .backdrop>i{display:none;position:absolute;pointer-events:none}
 .playing .backdrop>i{display:block}
 .playing .backdrop .blur,.seg .playing .backdrop .blur{display:block;inset:auto;left:37.5%;top:30%;width:25%;height:25%;filter:blur(28px) saturate(1.5);transform:scale(4.6);opacity:.85;animation:none;transition:none}
-:root[data-look=light] .playing .backdrop .blur{opacity:.8}
 .backdrop .blur.xf{animation:cyXf 1.4s ease-out}
 @keyframes cyXf{from{opacity:0}}
 .backdrop .b1,.backdrop .b2{inset:-25%;will-change:transform;animation:cyD1 37s ease-in-out infinite alternate}
 .backdrop .b1{background:radial-gradient(40% 35% at 30% 30%,var(--c1),transparent 70%);opacity:.9}
 .backdrop .b2{background:radial-gradient(45% 40% at 70% 75%,var(--c2),transparent 70%);opacity:.8;animation-name:cyD2;animation-duration:53s}
-:root[data-look=light] .backdrop .b1{opacity:.85}:root[data-look=light] .backdrop .b2{opacity:.75}
 @keyframes cyD1{from{transform:translate(-6%,-4%) rotate(-10deg) scale(1)}to{transform:translate(7%,6%) rotate(12deg) scale(1.15)}}
 @keyframes cyD2{from{transform:translate(6%,5%) rotate(8deg) scale(1.1)}to{transform:translate(-8%,-6%) rotate(-12deg) scale(.95)}}
 .backdrop .bloom{inset:0;background:radial-gradient(60% 45% at 50% 35%,color-mix(in oklab,var(--c1) 60%,#fff),transparent 70%);opacity:0;mix-blend-mode:screen;animation:cyBloom var(--bl,26s) ease-in-out infinite 3s}
-:root[data-look=light] .backdrop .bloom{mix-blend-mode:soft-light}
 @keyframes cyBloom{0%,100%{opacity:0}10%,14%{opacity:.45}33%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.backdrop .b1,.backdrop .b2,.backdrop .bloom,.backdrop .blur.xf{animation:none!important}}
 /* the veil keeps the words readable: dark darkens toward the buttons; light lifts toward a pale tint of the cover, not white */
-:where(:root:not(.seg)) .playing .backdrop::after,:root.artlt:not([data-look=light]):where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(0 0 0/.06),rgb(0 0 0/.14) 45%,rgb(var(--vl)/.42) 82%,rgb(var(--vl)/.6))}
-:root.artlt:not([data-look=light]):where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(0 0 0/.15),rgb(0 0 0/.3) 45%,rgb(var(--vl)/.55) 82%,rgb(var(--vl)/.72))}
-:root[data-look=light]:where(:not(.seg)) .playing .backdrop::after,:root[data-look=light].artdk:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(var(--vl)/.08),rgb(var(--vl)/.22) 42%,color-mix(in srgb,var(--cv) 24%,rgb(var(--vl)/.58)) 80%,color-mix(in srgb,var(--cv) 20%,rgb(var(--vl)/.72)))}
-:root[data-look=light].artdk:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(var(--vl)/.55),rgb(var(--vl)/.4) 20%,rgb(var(--vl)/.3) 42%,color-mix(in srgb,var(--cv) 24%,rgb(var(--vl)/.62)) 80%,color-mix(in srgb,var(--cv) 20%,rgb(var(--vl)/.76)))}
+:where(:root:not(.seg)) .playing .backdrop::after,:root.artlt:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(0 0 0/.06),rgb(0 0 0/.14) 45%,rgb(var(--vl)/.42) 82%,rgb(var(--vl)/.6))}
+:root.artlt:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(0 0 0/.15),rgb(0 0 0/.3) 45%,rgb(var(--vl)/.55) 82%,rgb(var(--vl)/.72))}
 /* 2. One button system (David: 'Send vs Forget this, uneven'): every button a pill of one height, in three kinds -
    filled (.solid, the one main action), soft (the plain .btn) and quiet text (.quiet). Side by side they share a height. */
 .btn,.primary{min-height:48px;padding:0 22px;border:0;border-radius:99px;background:var(--el);color:var(--ink);font-size:15px;font-weight:600;letter-spacing:.01em;justify-content:center}
@@ -885,6 +891,9 @@ body:has(.app.playing) nav{display:none}
 /* the Mist light look (David picked it, 19 Dec): cool and clean, the album art brings the warmth; hairlines instead of shadows */
 :root{--tint:rgb(133 243 107/.14)}
 :root[data-look=light]{--bg:#f4f6f5;--deep:#f4f6f5;--panel:#fff;--el:#eaefec;--line:#dbe2de;--line2:#aab5ae;--ink:#0e1a13;--soft:#556259;--mint:#187a42;--emerald:#187a42;--acc:#187a42;--on:#fff;--sheet:#fff;--veil:rgb(14 26 19/.06);--vl:244 246 245;--tint:#dff3e6}
+/* L1 (20 Dec review): the player keeps its dark, colored look whichever look the rest of the app uses: a cover's color diluted with white turned the
+   screen pale and gray. Home, Explore, Library and the sheets stay light. The rules that once adapted the player to the light look are gone */
+:root[data-look=light] .app.playing #v-playing,:root[data-look=light] .playing .backdrop{color-scheme:dark;--bg:#0b100d;--deep:#0b100d;--panel:#151c18;--el:#1f2823;--line:#243029;--line2:#4b5a51;--ink:#eef3ee;--soft:#a9b6ad;--mint:#85f36b;--emerald:#85f36b;--acc:#85f36b;--on:#08180b;--sheet:#141b17;--veil:rgb(255 255 255/.08);--vl:11 16 13;--tint:rgb(133 243 107/.14);color:var(--ink)}
 :root[data-look=light] .card,:root[data-look=light] .find,:root[data-look=light] .near,:root[data-look=light] #jbiTiles>.jt:first-child:not(:only-child){box-shadow:none;border:1px solid var(--line)}
 :root[data-look=light] .sheet section{border:1px solid var(--line)}
 /* 3. Artists in a station: round pictures in a row, songs as covers, ideas with a + */
@@ -958,13 +967,16 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 :root .stile.world .cov>span:not(.g){font-family:var(--display);font-weight:500;font-size:18px;line-height:1.1;color:#fff}
 .seg .playing .backdrop{position:fixed;inset:0;height:auto;background:var(--bg)}
 .seg .playing .backdrop::after{display:block;content:'';position:absolute;inset:0;background:rgb(0 0 0/.22)}
-:root.seg[data-look=light] .playing .backdrop::after{background:rgb(var(--vl)/.42)}
 /* 9.3.1 (David's Fold recording): the right side had a small cover squeezed beside wrapped words; now a bigger cover beside the
    name, the buttons on one line under them; and the left column's title row keeps Play short so it never runs into 'Library' */
 
 /* ===== 9.4 (David, 20 Dec: picked 'a line through time' with press and hold for the player's right side, and 'sections on the
    left' for Library on the open Fold; 'the glass bowl around the whole right side doesn't flow') */
-#upnext>.tp,#upnext>.tn,#upHint{display:none}
+#upnext>.tp,#upnext>.tn{display:none}
+/* L2 (20 Dec review): the phone's rows follow the Fold's rule: no like and dislike buttons in the row (they are in the menu, by press and hold
+   or the one quiet button), so a name has the row's width, wraps when it truly must and is never cut; no half-width dividing line */
+#upHint:not([hidden]){display:block;margin:2px 0 8px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--ink);font-size:13.5px}
+#upnext .row{border-bottom:0}#upnext .meta b,#results .meta b{white-space:normal;overflow-wrap:anywhere}#upnext .unq,#results .unq{opacity:.7}
 /* the Up next menu: an icon for each choice */
  .sheet .srow.mi>svg{color:var(--soft)}.sheet .srow.mi.on>svg{color:var(--acc)}.sheet .srow.mi>span{flex:1}.sheet .srow.mi small{display:block;color:var(--soft);font-size:13px}
 @media(min-width:680px){
@@ -973,23 +985,18 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
  :where(:root:not(.seg)) #v-playing .side .tabs{margin:4px 0 6px;padding:0}
  :where(:root:not(.seg)) #v-playing .side>[role=tabpanel]{padding-inline:0 4px}
  :where(:root:not(.seg)) #v-playing #pUp{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent);padding-bottom:48px}
- :where(:root:not(.seg)) #upHint:not([hidden]){display:block;margin:2px 0 8px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--ink);font-size:13.5px}
- :where(:root:not(.seg)) #upnext .row{border-bottom:0}
  :where(:root:not(.seg)) #upnext>li{position:relative}
- :where(:root:not(.seg)) #upnext>.tp,:where(:root:not(.seg)) #upnext>.tn{display:flex;align-items:center}
+ /* L4 (20 Dec review): the list starts at Coming up; a 'Playing' row repeated the big title beside it */
+ :where(:root:not(.seg)) #upnext>.tp{display:flex;align-items:center}
  :where(:root:not(.seg)) #upnext>.tp>.row{flex:1;min-width:0;opacity:.55}
  :where(:root:not(.seg)) #upnext>.tp:first-child{margin-top:26px}
  :where(:root:not(.seg)) #upnext>.tn+li{margin-top:30px}
  :where(:root:not(.seg)) #upnext>.tp:first-child::before,:where(:root:not(.seg)) #upnext>.tn+li::before{position:absolute;left:0;top:-22px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 62%,transparent)}
  :where(:root:not(.seg)) #upnext>.tp:first-child::before{content:'Just played'}
  :where(:root:not(.seg)) #upnext>.tn+li::before{content:'Coming up'}
- :where(:root:not(.seg)) #upnext>.tn{margin-top:10px}
- :where(:root:not(.seg)) #upnext>.tn>.row{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:8px 0}
- :where(:root:not(.seg)) #upnext>.tn .thumb{position:relative;width:64px;height:64px;border-radius:10px}
- :where(:root:not(.seg)) #upnext>.tn .nowb{left:50%;bottom:50%;transform:translate(-50%,50%)}
- :where(:root:not(.seg)) #upnext>.tn .meta small{display:block;color:var(--acc);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
- :where(:root:not(.seg)) #upnext>.tn .meta b{display:block;color:var(--ink);white-space:normal;font-size:18px;line-height:1.25}
- :where(:root:not(.seg)) #upnext .uqt,:where(:root:not(.seg)) #upnext .unq{display:none}
+ /* L4: the Lyrics tab is right there, so its button leaves the row; Station and Tune sit together under the play buttons */
+ :where(:root:not(.seg)) #v-playing #lyBtn{display:none}:where(:root:not(.seg)) #v-playing .npbar{justify-content:center;gap:72px}
+ :where(:root:not(.seg)) #upnext .unq{display:none}
  /* Library: sections on the left */
  #v-stations.on.secs{max-width:1100px;display:grid;grid-template-columns:240px minmax(0,1fr);column-gap:32px;align-items:start}
  #v-stations.secs>*{grid-column:2;min-width:0}
@@ -2463,8 +2470,10 @@ const TINT={k:'',c:['#4DE6A6','#00E5D0']};
 /* the look: dark or light, or whatever the phone is set to; the player, small player and My Cyren card take the cover's color */
 let SYSN=null;const ROOT=document.documentElement,lookPref=()=>{try{const k=localStorage.getItem('cyphonic.look');return k==='light'||k==='dark'?k:'auto'}catch(e){return 'auto'}};
 const setCv=c=>{if(c)ROOT.style.setProperty('--cv',c);else ROOT.style.removeProperty('--cv')};
+/* L1: the bar at the very top follows the screen under it; the player is dark in both looks */
+function barTint(){const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=ROOT.dataset.look==='light'&&!$('app').classList.contains('playing')?'#ffffff':'#121212'}
 function applyLook(){const m=lookPref(),dark=SYSN!=null?SYSN:!matchMedia('(prefers-color-scheme: light)').matches,light=m==='light'||(m==='auto'&&!dark);
- if(light)ROOT.dataset.look='light';else delete ROOT.dataset.look;const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=light?'#ffffff':'#121212';
+ if(light)ROOT.dataset.look='light';else delete ROOT.dataset.look;barTint();
  try{eqDraw()}catch(e){}
  let n=null;try{n=N()}catch(e){}if(n&&n.look)n.look({light}).then(r=>{if(r&&typeof r.night==='boolean'&&r.night!==SYSN){SYSN=r.night;applyLook()}}).catch(()=>{})}
 function setLook(m){try{if(m==='auto')localStorage.removeItem('cyphonic.look');else localStorage.setItem('cyphonic.look',m)}catch(e){}applyLook()}
@@ -2484,9 +2493,10 @@ function artTint(src){
   /* 5.9 (David): how light the cover is, so the player's veil can keep the words readable over it */
   {const L=px.reduce((v,p)=>v+p.l,0)/px.length;ROOT.classList.toggle('artdk',L<.38);ROOT.classList.toggle('artlt',L>.72)}
   px.sort((a,b)=>b.w-a.w);const a=px[0];if(!a||a.s<.15){setCv('#8a8a8a');tintSet(['hsl(0 0% 62%)','hsl(0 0% 82%)']);eqDraw();return}/* a black-and-white cover: gray, not Cyren's green (David, 15 Dec) */
-  const b=px.find(p=>p.s>=.15&&Math.abs(((p.h-a.h+540)%360)-180)>25)||a;
+  /* L7: a second color counts only when the cover really has one: not near-black, and shared by at least a sixth of its colored dots (one stray dark dot used to pass) */
+  const hd=(p,q)=>Math.abs(((p.h-q.h+540)%360)-180),col=px.filter(p=>p.s>=.15&&p.l>.12&&p.l<.92),b=col.find(p=>hd(p,a)>25&&col.filter(q=>hd(q,p)<=25).length>=col.length/6)||a;
   const css=(p,dl)=>`hsl(${p.h.toFixed(0)} ${Math.round(Math.max(.5,p.s)*100)}% ${Math.round(clamp(p.l+dl,.55,.74)*100)}%)`;
-  setCv(css(a,0));tintSet([css(a,0),b===a?`hsl(${(a.h+28).toFixed(0)} ${Math.round(Math.max(.5,a.s)*100)}% ${Math.round(clamp(a.l+.12,.55,.8)*100)}%)`:css(b,.06)]);{const st=curSt();if(st&&st.now&&st.now.it&&(st.now.it.art===src||bigArt(st.now.it.art)===src)){st.tint=TINT.c.slice();save()}}eqDraw()}catch(e){}};
+  setCv(css(a,0));tintSet([css(a,0),/* L7 (20 Dec review): a cover with one real color gets a deeper shade of that color as its second glow; a hue pushed 28 degrees on turned red covers mustard */b===a?`hsl(${((a.h+352)%360).toFixed(0)} ${Math.round(Math.max(.5,a.s)*100)}% ${Math.round(clamp(a.l-.14,.26,.46)*100)}%)`:css(b,.06)]);{const st=curSt();if(st&&st.now&&st.now.it&&(st.now.it.art===src||bigArt(st.now.it.art)===src)){st.tint=TINT.c.slice();save()}}eqDraw()}catch(e){}};
  im.src=src;
 }
 /* draws the bar; true while the song moves on screen */
@@ -2505,7 +2515,7 @@ function eqPaint(cv,k,d,p,still){
  const dpr=Math.min(3,window.devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(hc*dpr);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,hc);
  const big=k===1,lw=big?6:3,r=big?9.5:5,xw=w*p,y=big?hc/2+3:hc-r-1,bar=(x0,ww,f)=>{c.fillStyle=f;c.beginPath();if(c.roundRect)c.roundRect(x0,y-lw/2,ww,lw,lw/2);else c.rect(x0,y-lw/2,ww,lw);c.fill()};
- const lt=ROOT.dataset.look==='light',ink=lt?'#121212':'#fff';
+ const lt=ROOT.dataset.look==='light'&&!big,ink=lt?'#121212':'#fff';/* L1: the player's own bar is always the dark one */
  bar(0,w,lt?'rgba(0,0,0,.16)':'rgba(255,255,255,.2)');
  /* 5.4: a stream has no length, so a live station shows one solid line */
  if(!d&&((curSt()||{}).now||{}).live){bar(0,w,lt?'#0a8f5c':'#4DE6A6');return 1}
@@ -2683,7 +2693,7 @@ function renderUpNext(){
   const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
   const sd=sideOf(st,s),deep=modeOf(st)==='deep'&&((s.src==='own'&&dcOf(s))||(s.src==='sim'&&s.rank>=8));
   const pill=!DB.liked[s.k]&&(ar&&ar.w<0||(st.aw||{})[artistKey(s.a)]<0)?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':s.tag==='variety'?(vSaid?'':(vSaid=true,lab('','✦','Added variety'))):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
-  return `<li style="display:flex;align-items:center;gap:6px">${st.kind==='playlist'?'':'<span class="grip" aria-hidden="true"></span>'}<button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)}${s.tag==='thumb'?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="uqt" data-uqd="${esc(s.k)}" aria-label="Not for me: ${esc(s.t)}">${svgDn}</button><button class="uqt" data-uqu="${esc(s.k)}" aria-pressed="${!!DB.liked[s.k]}" aria-label="Like ${esc(s.t)}">${svgUp}</button><button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}</li>`}).join('');
+  return `<li style="display:flex;align-items:center;gap:6px">${st.kind==='playlist'?'':'<span class="grip" aria-hidden="true"></span>'}<button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)}${s.tag==='thumb'||DB.liked[s.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}</li>`}).join('');
  /* 9.4 (David picked 'a line through time' for the Fold): the two songs just played and the one playing sit above Up next on one
     list (the open Fold only); no buttons on the open Fold, hold a song for its menu, so names keep one line */
  const tl=st.id==='live'||!st.now||!sideWide()?'':pastOf(st).slice(-2).map(t=>`<li class="tp"><button class="row" data-pk="${esc(t.k)}"><span class="thumb">${thumbOf(t)}</span><span class="meta"><span class="vh">Played: </span><b>${esc(t.t)}</b><small>${esc(t.a)}${DB.liked[t.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small></span></button></li>`).join('')
@@ -3886,7 +3896,9 @@ function dialSet(st,id,v){
 $('sheetBody').addEventListener('click',e=>{const b=e.target.closest('[data-sv]'),st=curSt();if(!b||!st||sheetKind!=='station')return;const id=b.dataset.sv;
  if(b.getAttribute('aria-checked')!=='true')dialSet(st,id,+b.dataset.v);resheet(stationSheet());const f=$(id)&&$(id).querySelector(`[data-v="${b.dataset.v}"]`);if(f)f.focus({preventScroll:true})});
 $('sheetBody').addEventListener('keydown',e=>{const b=e.target.closest('[data-sv]');if(!b||!/^Arrow(Left|Right|Up|Down)$/.test(e.key))return;e.preventDefault();const L=[...b.parentNode.children],i=L.indexOf(b),n=L[(i+(/Right|Down/.test(e.key)?1:L.length-1))%L.length];n.click()});
-function stationSheet(){
+/* C1 (20 Dec review): the station's one-sentence description sits right under its name, on top of its sheet */
+function stationSheet(){const st=curSt(),h=stationSheet0(),say=st&&!stPg&&(st.br&&st.br.say||st.desc);return say&&h?`<section><p class="sub" id="stSay" style="margin:0">${esc(say)}</p></section>`+h:h}
+function stationSheet0(){
  const st=curSt();if(!st)return '';
  const nl=likedOn(st).length;
  const save=st.kind==='playlist'?`<section><h3>Save as a playlist</h3><p class="sub">Keep this mix as a list you can add to ${appName()}.</p><button class="btn solid" data-o="save">Save this mix</button></section>`
@@ -4055,6 +4067,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='setp'){setPg=o.dataset.pg||'';if(setPg==='people')peopleLoad();$('sheetTitle').textContent=SETP[setPg]||'Settings';$('sheetBody').innerHTML=aboutSheet();abkFill();$('sheet').scrollTop=0;const f=$('sheetBody').querySelector(setPg?'.sback':'.srow.nav');if(f)f.focus({preventScroll:true});return}
  if(act==='playon'){closeSheet();$('outBtn').click();return}
  if(act==='srban'){closeSheet();srBan(srA);return}
+ if(act==='srlike'||act==='srno'){closeSheet();if(srC)srThumb(srC,act==='srlike');return}
  if(act==='upban'||act==='upbanall'){const tr=st&&(st.queue||[]).find(q=>q.k===upK);if(tr)banArtist(tr.a,act==='upbanall');return}
  if(act==='uplike'||act==='updis'){closeSheet();if(st)upThumb(st,upK,act==='uplike');return}
  if(act==='upfirst'||act==='upout'){closeSheet();(act==='upfirst'?upFirst:upOut)(st,upK);return}
@@ -4426,7 +4439,7 @@ function doSearch(){
   for(const s of songs){const ak=artistKey(s.a);if(seen.has(ak))continue;seen.add(ak);if(ak&&(ak.includes(nv)||nv.includes(ak)))arts.push({type:'artist',a:s.a,art:s.art||'',aid:s.aid})}
   const te=tagEra(v),tg=te?te.tag:tagHit(v);
   sRes=(tg?[{type:'tag',a:tg,era:te?te.era:''}]:[]).concat(arts.slice(0,2)).concat(songs.slice(0,8).map(s=>({type:'song',t:s.t,a:s.a,r:s.r||'',it:s.lb?null:s,art:s.art||''})));
-  $('results').innerHTML=sRes.length?sRes.map((c,i)=>`<li class="lrow"><button class="row" style="min-width:0" data-pick="${i}"><span class="thumb">${thumbOf({a:c.a,art:c.art})}</span><span class="meta"><b>${esc(c.type==='song'?c.t:c.type==='tag'?eraLab(c.era)+c.a+' radio':c.a)}</b><small>${esc(c.type==='song'?c.a:c.type==='tag'?'A kind of music':'Artist station')}</small></span><span class="kind">${c.type==='song'?'Song':c.type==='tag'?'Radio':'Artist'}</span></button>${srBtns(c,i)}</li>`).join(''):`<li class="empty">No match for “${esc(v)}”. Try the song title and the artist together.</li>`;
+  $('results').innerHTML=sRes.length?sRes.map((c,i)=>`<li class="lrow"><button class="row" style="min-width:0" data-pick="${i}" data-ty="${c.type}"><span class="thumb">${thumbOf({a:c.a,art:c.art})}</span><span class="meta"><b>${esc(c.type==='song'?c.t:c.type==='tag'?eraLab(c.era)+c.a+' radio':c.a)}</b><small>${esc(c.type==='song'?c.a:c.type==='tag'?'A kind of music':'Artist station')}</small></span></button>${srBtns(c,i)}</li>`).join(''):`<li class="empty">No match for “${esc(v)}”. Try the song title and the artist together.</li>`;
  },TEST.fast?30:450);
 }
 $('q').oninput=doSearch;
@@ -4435,7 +4448,8 @@ $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('
    results has thumbs down, thumbs up and a menu with Never play the artist; an artist has the menu. A like from search
    belongs to no one station: it joins Liked songs and counts everywhere. A thumbs down here means never, on any station. */
 let srA='';
-const srBtns=(c,i)=>c.type==='tag'?'':(c.type==='song'?`<button class="uqt" data-srd="${i}" aria-pressed="${!!DB.disliked[keyOf(c.t,c.a)]}" aria-label="Never play ${esc(c.t)}">${svgDn}</button><button class="uqt" data-sru="${i}" aria-pressed="${!!DB.liked[keyOf(c.t,c.a)]}" aria-label="Like ${esc(c.t)}">${svgUp}</button>`:'')+`<button class="unq" data-srm="${i}" aria-haspopup="dialog" aria-label="More for ${esc(c.type==='song'?c.t:c.a)}">${svgMore}</button>`;
+/* L2 (20 Dec review): one quiet button on a result; like and never-play moved into its menu, and the 'Song' label is gone (the line under the name says it) */
+const srBtns=(c,i)=>c.type==='tag'?'':`<button class="unq" data-srm="${i}" aria-haspopup="dialog" aria-label="More for ${esc(c.type==='song'?c.t:c.a)}">${svgMore}</button>`;let srC=null;
 function srMark(){for(const b of $('results').querySelectorAll('[data-sru],[data-srd]')){const c=sRes[+(b.dataset.sru||b.dataset.srd)];if(c)b.setAttribute('aria-pressed',String(!!(b.dataset.sru?DB.liked:DB.disliked)[keyOf(c.t,c.a)]))}}
 function srThumb(c,up){const k=keyOf(c.t,c.a),a=c.a,ar=touchArtist(a,c.it),w0=ar.w,was={l:DB.liked[k],d:DB.disliked[k],dl:DB.dl[k]};
  const put=(o,v)=>{if(v===undefined)delete DB[o][k];else DB[o][k]=v};
@@ -4453,8 +4467,8 @@ function srBan(n){if(!n)return;const ak=artistKey(n),was=DB.banned[ak];if(was){t
  toast(`${n} won’t play on any station.`,()=>{delete DB.banned[ak];save();const s=curSt();if(s){fillQueue(s);renderUpNext()}toast(`${n} is allowed again.`)})}
 $('results').onclick=e=>{
  {const t=e.target.closest('[data-sru],[data-srd]');if(t){const c=sRes[+(t.dataset.sru||t.dataset.srd)];if(c)srThumb(c,!!t.dataset.sru);return}}
- {const m=e.target.closest('[data-srm]');if(m){const c=sRes[+m.dataset.srm];if(!c)return;srA=c.a;
-  openSheet(c.type==='song'?c.t:c.a,`<section class="rows"><button class="srow nav" data-o="srban"><span><b>Never play ${esc(c.a)}</b><small>On any station</small></span></button></section>`,m,'srmore');return}}
+ {const m=e.target.closest('[data-srm]');if(m){const c=sRes[+m.dataset.srm];if(!c)return;srA=c.a;srC=c;const sk=c.type==='song'&&keyOf(c.t,c.a),lk=sk&&!!DB.liked[sk],no=sk&&!!DB.disliked[sk];
+  openSheet(c.type==='song'?c.t:c.a,`<section class="rows">${sk?`<button class="srow nav mi${lk?' on':''}" data-o="srlike" aria-pressed="${lk}">${ic(`<path${lk?' fill="currentColor"':''} d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/>`)}<span><b>${lk?'Liked':'Like'}</b>${lk?'<small>Tap to remove the like</small>':''}</span></button><button class="srow nav mi" data-o="srno" aria-pressed="${no}">${ic('<path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/>')}<span><b>${no?'Let this song play again':'Never play this song'}</b><small>On any station</small></span></button>`:''}<button class="srow nav" data-o="srban"><span><b>Never play ${esc(c.a)}</b><small>On any station</small></span></button></section>`,m,'srmore');return}}
  if(e.target.closest('[data-stlink]')&&stIn){$('q').value='';stImport(stIn);return}const b=e.target.closest('[data-pick]');if(!b)return;const c=sRes[+b.dataset.pick];if(!c)return;
  if(c.type==='tag'){$('q').value='';$('results').innerHTML='';sRes=[];tagStation(c.a,c.era);return}
  const label=c.type==='song'?c.t:c.a;DB.recent=[label].concat(DB.recent.filter(r=>r!==label)).slice(0,5);
@@ -5464,7 +5478,13 @@ function tunePicks(st){
  return out.slice(0,4);
 }
 function tuneSheet(){
- const T=TUNE;if(!T||!T.picks.length)return '<section><p class="sub">This station is still finding its songs. Try again in a moment.</p></section>';
+ /* L9 (20 Dec review): while the station is still finding its songs, Tune shows its real layout with soft gray bars where the songs will be, and fills
+    itself in when they arrive (it said 'Try again in a moment' on an empty screen) */
+ const T=TUNE;if(!T)return '';
+ if(!T.picks.length){clearTimeout(T.wait);T.wait=setTimeout(()=>{if(TUNE!==T||sheetKind!=='tune')return;T.picks=tunePicks(T.st);resheet(tuneSheet())},700);
+  const bar=(w,h)=>`<i class="skl" style="width:${w};height:${h}px"></i>`;
+  return `<section><p class="sub load" role="status"><i></i><span>Finding four songs ${esc(T.st.name)} might play…</span></p></section>
+ <section aria-hidden="true"><ul class="likes">${[0,1,2,3].map(i=>`<li style="flex-wrap:wrap;padding:8px 0"><span style="flex:1 1 100%;min-width:0">${bar(['58%','44%','66%','50%'][i],17)}${bar(['34%','40%','28%','36%'][i],13)}</span>${bar('92px',44)}${bar('76px',44)}${bar('76px',44)}</li>`).join('')}</ul></section>`}
  const tg=tagTop(T.st),B=T.st.br||(T.st.desc?{say:T.st.desc}:null);
  return `${B||tg.length?`<section>${B?`<p class="sub">${esc(B.say)}</p>`:''}${tg.length?`<p class="sub">This station: ${esc(tg.join(', '))}</p>`:''}</section>`:''}<section><p class="sub">Four songs ${esc(T.st.name)} might play. Hear a little of each and say whether it fits. Skip any you’re not sure about.</p></section>
  <section><ul class="likes" id="tuneList">${T.picks.map((c,i)=>`<li style="flex-wrap:wrap;padding:8px 0"><span style="flex:1 1 100%;min-width:0"><b style="font-weight:600;display:block">${esc(c.t)}</b><small>${esc(c.a)}</small></span>
@@ -5583,6 +5603,15 @@ function route(){
  if(/^#st=/.test(location.hash)){const x=stParse(location.hash);history.replaceState(null,'',location.pathname+location.search+'#'+(curSt()&&curSt().now?'playing':'start'));if(x)setTimeout(()=>stOffer(x),50);else setTimeout(()=>toast('That station link didn’t come through whole. Ask for it again.'),50)}
  const st=curSt();
  let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):(st&&(st.now||loadingNow)?'playing':'start');
+ /* L5: opening or closing the player is one movement (the browser photographs before and after and animates between them) */
+ const was=curView,H=document.documentElement,pv=was&&was!==v&&(was==='playing'||v==='playing')&&document.startViewTransition&&!calm()&&(!TEST.fast||TEST.vt)&&!H.classList.contains('pvt');
+ if(pv){const up=v==='playing',a=$('art'),m=$('miniArt'),done=()=>{H.classList.remove('pvt','up','dn');a.style.viewTransitionName=m.style.viewTransitionName=''};
+  H.classList.add('pvt',up?'up':'dn');(up?m:a).style.viewTransitionName='cyart';
+  try{const t=document.startViewTransition(()=>{(up?m:a).style.viewTransitionName='';routeTo(v,st);const n=up?a:m;if(n.getBoundingClientRect().height)n.style.viewTransitionName='cyart'});pvN++;t.finished.then(done,done);t.ready.catch(()=>{})}catch(e){done();routeTo(v,st)}
+  return}
+ routeTo(v,st)}
+let pvN=0;
+function routeTo(v,st){
  curView=v;if(v!=='playing')lastV=v;
  VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
@@ -5590,7 +5619,7 @@ function route(){
  if(v==='stations'){renderStations();loadNews();loadFresh()}
  if(v==='start'||v==='explore')renderStart();
  if(v==='playing'){if(st&&!st.now&&loadingNow)showFinding(st);else renderPlaying()}
- renderMini();window.scrollTo(0,0);backState();requestAnimationFrame(fitHome);
+ renderMini();barTint();window.scrollTo(0,0);backState();requestAnimationFrame(fitHome);
 }
 addEventListener('hashchange',route);
 /* start-up: the last station comes back paused, ready to play */
