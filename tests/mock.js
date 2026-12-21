@@ -206,6 +206,10 @@ async function install(context, o) {
   /* 4.9: artist facts and live radio answer empty unless a test says otherwise */
   await context.route(/^https:\/\/query\.wikidata\.org\//, r => send(r, { json: { results: { bindings: [] } } }));
   await context.route(/radio-browser\.info\//, r => send(r, { json: [] }));
+  /* 9.9: the nightly 'On the air' file: two stations from the stand-in catalog */
+  await context.route(/^https:\/\/raw\.githubusercontent\.com\/cypressreader\/cyphonic\/onair\//, r => send(r, { json: { at: '2026-12-21T11:07:00Z', st: {
+    S01: { s: CAT.slice(30, 70).map((x, i) => [x.t, x.a, 'rcp'[i % 3]]), a: [...new Set(CAT.slice(30, 70).map(x => x.a))].slice(0, 8), n: 10 },
+    X3: { s: CAT.slice(70, 100).map(x => [x.t, x.a, 'p']), a: [...new Set(CAT.slice(70, 100).map(x => x.a))].slice(0, 8), n: 5 } } } }));
   await context.route(/^https:\/\/lrclib\.net\//, r => r.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: '{"code":404}' }));
   if (!opts.live) {
     await context.route(/^https:\/\/(labs\.)?api\.listenbrainz\.org\//, r => send(r, listenbrainz(new URL(r.request().url()))));

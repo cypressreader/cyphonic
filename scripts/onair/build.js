@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+/* 9.9 'On the air': the nightly job that fills Cyren's 21 curated stations. For each station it reads three kinds of free,
+   public lists: what radio channels of that style played over the last day (xmplaylist's open log), Apple's US most-played
+   chart filtered by Apple's own genre, and listeners' Deezer playlists of that style. A song counts for more the more lists name
+   it; a song only one listener playlist names is left out. Each station keeps about three quarters of last night's songs and
+   takes about a quarter new ones, so it moves with the music without turning over all at once.
+   Output: onair.json (stations by id: songs [[title, artist, source type]], the artists most named), written to OUT.
+   Channel names are never written out: the app only says what KIND of list a song came from. Run: node scripts/onair/build.js */
+const fs = require('fs');
+const OUT = process.env.OUT || 'out/onair.json', PREV = process.env.PREV || 'https://raw.githubusercontent.com/cypressreader/cyphonic/onair/onair.json';
+const KEEP = 60, NEW = 15, PER_ARTIST = 3;
+/* q: Deezer playlist searches, xm: radio channels, ap: Apple genre names (the US chart only carries mainstream ones) */
+const ST = {
+  S01: { q: ['synthwave', '80s synth pop', 'new wave classics'], xm: ['80son8', '1stwave'] },
+  S02: { q: ['americana', 'indie folk', 'folk rock'], xm: ['thecoffeehouse', 'northamericana'] },
+  S03: { q: ['90s alternative rock', 'grunge'], xm: ['lithium'] },
+  S04: { q: ['neo soul', 'r&b slow jams', 'late night r&b'], xm: ['heartsoul', 'siriusxmsilk330'], ap: ['R&B/Soul'] },
+  S05: { q: ['dance pop', 'house hits', 'nu disco'], xm: ['bpm', 'studio54radio'], ap: ['Dance'] },
+  S06: { q: ['dream pop', 'shoegaze'], xm: [] },
+  S07: { q: ['yacht rock', '70s soft rock', 'singer songwriter 70s'], xm: ['yachtrockradio', '70son7'] },
+  S08: { q: ['afrobeats', 'amapiano'], xm: [], ap: ['Afrobeats', 'Afro-Pop', 'Amapiano'] },
+  S09: { q: ['rap hits', 'new hip hop'], xm: ['hiphopnation', 'siriusxmfly'], ap: ['Hip-Hop/Rap'] },
+  S10: { q: ['90s hip hop', 'boom bap', '2000s hip hop'], xm: ['rockthebellsradio', 'hiphopchronicles'] },
+  S11: { q: ['reggaeton', 'latin hits', 'perreo'], xm: ['caliente'], ap: ['Latin', 'Urbano latino', 'Pop Latino'] },
+  S13: { q: ['country hits', 'new country'], xm: ['thehighway'], ap: ['Country'] },
+  S14: { q: ['indie pop', 'bedroom pop'], xm: ['altnation'] },
+  S15: { q: ['metal hits', 'hard rock', 'metalcore'], xm: ['liquidmetal', 'octane'], ap: ['Metal', 'Hard Rock'] },
+  S16: { q: ['jazz classics', 'modern jazz'], xm: ['realjazz'], ap: ['Jazz'] },
+  S17: { q: ['film scores', 'classical essentials', 'neoclassical'], xm: ['symphonyhall'], ap: ['Classical', 'Soundtrack'] },
+  S18: { q: ['lofi beats', 'chillhop'], xm: [] },
+  S19: { q: ['pop punk', 'emo classics'], xm: [] },
+  S20: { q: ['k-pop hits', 'j-pop'], xm: ['siriusxmkpop'], ap: ['K-Pop', 'J-Pop'] },
+  X1: { q: ['reggae classics', 'dancehall', 'roots reggae'], xm: [], ap: ['Reggae'] },
+  X3: { q: ['motown', '60s soul', 'classic soul'], xm: ['smokeyssoultown'] },
+};
+const HOL = /\b(christmas|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad|feliz natal|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide)\b/i;
+const BAD = /\b(karaoke|tribute|instrumental version|made famous|originally performed|in the style of|cover version|8[- ]?bit|lullaby|nightcore|sped[- ]up|slowed|remix)\b/i;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const norm = s => String(s || '').toLowerCase().replace(/\s*[\(\[].*?[\)\]]/g, '').replace(/\s*-\s.*$/, '').replace(/&/g, 'and').replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ').trim();
+const lead = a => String(a || '').split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b|\bwith\b)\s*/i)[0].trim();
+const key = (t, a) => norm(t) + '|' + norm(lead(a));
+async function get(u, tries = 3) {
+  for (let i = 0; i < tries; i++) {
+    try { const r = await fetch(u, { headers: { 'user-agent': 'Cyren nightly (github.com/cypressreader/cyphonic)' }, redirect: 'follow' }); if (r.ok) return await r.json(); if (r.status === 404) return null }
+    catch (e) {}
+    await sleep(800 * (i + 1));
+  }
+  return null;
+}
+/* the last day or so of one radio channel: up to 10 pages of 24 plays */
+async function xm(ch) {
+  const out = []; let u = 'https://xmplaylist.com/api/station/' + ch;
+  for (let p = 0; p < 10 && u; p++) { const j = await get(u); if (!j) break; for (const x of j.results || []) if (x.track && x.track.title && (x.track.artists || [])[0]) out.push([x.track.title, x.track.artists.join(', ')]); u = j.next; await sleep(300) }
+  return out;
+}
+/* listener playlists of a style: the first six with a sensible size, up to 100 songs each */
+async function dz(q) {
+  const s = await get('https://api.deezer.com/search/playlist?q=' + encodeURIComponent(q) + '&limit=25'); const L = [];
+  for (const p of ((s && s.data) || []).filter(p => p.nb_tracks >= 25 && p.nb_tracks <= 400).slice(0, 6)) {
+    const j = await get('https://api.deezer.com/playlist/' + p.id + '/tracks?limit=100'); await sleep(200);
+    L.push(((j && j.data) || []).filter(x => x && x.title && x.artist).map(x => [x.title_short || x.title, x.artist.name]));
+  }
+  return L;
+}
+async function main() {
+  const prev = (await get(PREV, 2)) || { st: {} };
+  const chart = ((await get('https://rss.marketingtools.apple.com/api/v2/us/music/most-played/100/songs.json')) || { feed: { results: [] } }).feed.results
+    .map((x, i) => ({ t: x.name, a: x.artistName, r: i, g: (x.genres || []).map(g => g.name) }));
+  const out = { at: new Date().toISOString(), st: {} }, xmCache = {};
+  for (const [id, d] of Object.entries(ST)) {
+    const S = new Map(), add = (t, a, w, ty) => {
+      if (!t || !a || HOL.test(t) || BAD.test(t)) return; const k = key(t, a); if (!k || k.startsWith('|')) return;
+      const c = S.get(k) || { t, a, w: 0, by: {} }; c.w += w; c.by[ty] = (c.by[ty] || 0) + w; S.set(k, c);
+    };
+    let nx = 0, nd = 0;
+    for (const ch of d.xm || []) {
+      const L = xmCache[ch] || (xmCache[ch] = await xm(ch)); nx += L.length; const n = {};
+      for (const [t, a] of L) { const k = key(t, a); n[k] = (n[k] || 0) + 1; if (n[k] <= 4) add(t, a, 2, 'r') }
+    }
+    for (const x of chart) if ((d.ap || []).some(g => x.g.includes(g))) add(x.t, x.a, 3 + (100 - x.r) / 25, 'c');
+    for (const q of d.q) for (const L of await dz(q)) { nd++; const seen = new Set(); for (const [t, a] of L) { const k = key(t, a); if (!seen.has(k)) { seen.add(k); add(t, a, 1, 'p') } } }
+    /* one listener playlist alone is not enough to make the list */
+    const all = [...S.entries()].sort((a, b) => b[1].w - a[1].w), ok = all.filter(([, c]) => c.w >= 2);
+    /* a style few lists agree on (lo-fi playlists rarely share songs) takes single-playlist songs to fill up */
+    if (ok.length < KEEP) ok.push(...all.filter(([, c]) => c.w < 2).slice(0, KEEP - ok.length));
+    const per = {}, room = c => { const a = norm(lead(c.a)); per[a] = (per[a] || 0) + 1; return per[a] <= PER_ARTIST };
+    const was = new Set(((prev.st[id] || {}).s || []).map(x => key(x[0], x[1])));
+    /* about three quarters stay (the strongest of last night's that are still named somewhere), then new ones, then the rest */
+    const keep = ok.filter(([k]) => was.has(k)).filter(([, c]) => room(c)).slice(0, was.size ? KEEP - NEW : 0);
+    const fresh = ok.filter(([k]) => !was.has(k)).filter(([, c]) => room(c));
+    const pick = keep.concat(fresh.slice(0, KEEP - keep.length));
+    const ty = c => Object.entries(c.by).sort((a, b) => b[1] - a[1])[0][0];
+    const songs = pick.map(([, c]) => [c.t, c.a, ty(c)]);
+    const arts = {}; for (const [, c] of ok.slice(0, 120)) { const a = lead(c.a); arts[a] = (arts[a] || 0) + c.w }
+    out.st[id] = { s: songs, a: Object.entries(arts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]), n: pick.filter(([k]) => !was.has(k)).length };
+    console.log(`${id}: ${songs.length} songs (${out.st[id].n} new), from ${nx} radio plays, ${nd} playlists; top: ${out.st[id].a.slice(0, 4).join(', ')}`);
+    if (songs.length < 20 && prev.st[id]) { out.st[id] = prev.st[id]; console.log(`  ${id}: too few tonight, kept last night's`) }
+  }
+  fs.mkdirSync(require('path').dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out));
+}
+main().catch(e => { console.error(e); process.exit(1) });

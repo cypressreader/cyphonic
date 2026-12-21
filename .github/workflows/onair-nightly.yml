@@ -1,0 +1,32 @@
+# 9.9: 'On the air'. Every night, gathers what radio, Apple's chart and listeners' playlists are playing in each of Cyren's
+# 21 curated styles and publishes one file, onair.json, on the 'onair' branch (the app reads it from there). See scripts/onair/build.js.
+name: On the air
+on:
+  schedule:
+    - cron: '7 11 * * *'   # 3:07 AM Pacific
+  workflow_dispatch:
+  push:
+    branches: ['claude/**', 'main']
+    paths: ['scripts/onair/**']
+permissions:
+  contents: write
+concurrency: { group: onair, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Gather tonight's songs
+        run: OUT=out/onair.json node scripts/onair/build.js
+      - name: Publish onair.json on the onair branch
+        run: |
+          cd out
+          git init -q -b onair
+          git config user.name 'Cyren nightly'
+          git config user.email 'actions@users.noreply.github.com'
+          git add onair.json
+          git commit -q -m "On the air, $(TZ=America/Los_Angeles date '+%b %-d %Y, %-I:%M %p') PT"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" onair

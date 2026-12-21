@@ -3833,6 +3833,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(HOL.every(t => on.includes(t)), 'with it on, the chart plays them too: ' + on.slice(0, 5).join(', '));
     await ctx.close();
   };
+  tests['9.9: On the air stations: a shelf on Explore, three on Home, one song in two from the night\'s list'] = async () => {
+    const { ctx, page } = await open({ hash: '#explore' });
+    await page.waitForSelector('#airTiles [data-air]', { timeout: 8000 });
+    const ids = await S(page, () => [...document.querySelectorAll('#airTiles [data-air]')].map(b => b.dataset.air));
+    eq(ids.slice().sort().join(','), 'S01,X3', 'only stations the night\'s file has songs for show on Explore');
+    ok(await S(page, () => { const b = document.querySelector('#airTiles [data-air=X3]'); return b.textContent.includes('Soul Glo') && b.querySelector('img').getAttribute('src') === 'covers/air-X3.webp'; }), 'a tile has its name, its line and its picture');
+    ok(await S(page, () => !document.getElementById('airHome').hidden && document.querySelectorAll('#airHomeT [data-air]').length === 2), 'Home shows the top picks (up to 3)');
+    await page.click('#airTiles [data-air=S01]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'air:S01' && s.now && s.queue.length >= 8; }, null, { timeout: 10000 });
+    const r = await S(page, () => { const s = window.__cy.curSt(), L = [s.now].concat(s.queue); return { name: s.name, air: L.filter(x => x.src === 'air').length, n: L.length, first: s.now.src, why: L.filter(x => x.src === 'air').map(x => whyText ? whyText(s, x) : '').slice(0, 3) }; });
+    eq(r.name, 'Afterglow Freeway', 'the station takes its name');
+    eq(r.first, 'air', 'it starts with a song from the night\'s list');
+    ok(r.air >= Math.floor(r.n / 2) - 1, `about one song in two is from the list (${r.air} of ${r.n})`);
+    ok(r.why.some(w => /On the radio this week|On the charts now|In listeners/.test(w)), 'the reason line says what kind of list a song came from: ' + r.why.join(' / '));
+    await ctx.close();
+  };
   tests['9.7: calmer colors, Up next picked again around what you change, varied reason lines'] = async () => {
     const { ctx, page } = await open({ hash: '#start' });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8);
