@@ -1,3 +1,6 @@
+9.5.1
+- Top songs around the world: each country has its own picture now, drawn in its flag's colors. A maple leaf for Canada, the Eiffel Tower for France, Mount Fuji for Japan, a shamrock for Ireland, and so on.
+- Ireland joins the list of countries.
 9.5
 - Stations feel hand-made. Each artist station now gets a short description, a set of true peers with a reason for each, the artists who came before and after, and things to keep out. The description is on top of the station's sheet and in Tune.
 - An artist station moves through the artist's periods a few songs at a time, and an hour is planned like a radio show: well-known songs, deep cuts, an influence, someone they influenced.
