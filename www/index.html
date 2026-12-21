@@ -5400,14 +5400,14 @@ const GT=(attr,name,sub,c1,c2,ic)=>`<button class="stile mood" ${attr} style="--
 const XI=n=>`<img src="covers/x-${n}.webp" alt="" loading="lazy" decoding="async">`;
 function renderExplore(){
  const h=[],rs=rabbitSeed(),warm2=warmArtists().length>=2;
- if(rs)h.push(GT('data-x="rabbit"','Rabbit hole',`Starts at ${rs.a}, then wanders`,'#c06aa0','#4f1d45',XI('rabbit')));
+ if(rs)h.push(GT('data-x="rabbit"','Rabbit hole','Starts somewhere you know, then wanders','#c06aa0','#4f1d45',XI('rabbit')));
  for(const d of nextDoor())h.push(GT(`data-x="next:${d.g}"`,FAMN[d.g],`Next door to ${FAMN[d.f]}`,'#3a9fb0','#123f4a',XI('next')));
  if(rs)h.push(GT('data-x="trip"','Artist to artist','A path from one to another','#5a9a6a','#1c4a2a',XI('trip')));
  if(warm2)h.push(GT('data-x="blend"','Blend with a friend','Your taste plus theirs','#7a6cd0','#2a2466',XI('blend')));
  $('xpl').hidden=!h.length;$('xplTiles').innerHTML=h.join('');
  /* 9.0: Home's Unexpected Finds: one thread to pull, said like a magazine caption (the rabbit hole, or the kind of music next door) */
- {const nd=nextDoor()[0],t=CACHE.get('top',artistKey((rs||{}).a||'')),ra=rs&&(rs.art||(t&&t[0]&&t[0].art))||'',f=[];
-  if(rs)f.push(`<button class="find" data-find="rabbit">${ra?`<img src="${esc(bigArt(ra).replace('600x600','300x300'))}" alt="" loading="lazy">`:`<span class="fic" aria-hidden="true">${DI.rabbit}</span>`}<span><q>Start at ${esc(rs.a)}, then follow the music wherever it leads.</q><b>Go down the rabbit hole</b></span></button>`);
+ {const nd=nextDoor()[0],f=[];
+  if(rs)f.push(`<button class="find" data-find="rabbit">${XI('rabbit')}<span><q>Start somewhere you know, then follow the music wherever it leads.</q><b>Go down the rabbit hole</b></span></button>`);
   if(nd)f.push(`<button class="find" data-find="next:${esc(nd.g)}"><span class="fic" aria-hidden="true">${DI.next}</span><span><q>${esc(FAMN[nd.g])} sits right next door to your ${esc(FAMN[nd.f].toLowerCase())}.</q><b>Play it</b></span></button>`);
   const fh=f.join('');$('finds').hidden=!fh;if($('findsBody').dataset.h!==fh){$('findsBody').dataset.h=fh;$('findsBody').innerHTML=fh}}
  const R=DB.rise&&DB.rise.list||[];
