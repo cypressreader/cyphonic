@@ -756,6 +756,11 @@ html.pvt::view-transition-group(cyart){z-index:3}
 .near{border-radius:16px}
 .gk{min-height:76px;border-left:0;border-radius:16px;align-items:flex-end;background:linear-gradient(150deg,color-mix(in srgb,var(--m1) 75%,#000),color-mix(in srgb,var(--m2,var(--m1)) 45%,#000));color:#f4f2ea;font-family:var(--display);font-weight:500;font-size:19px}
 .gk.gall{background:var(--panel);color:var(--acc);font-family:inherit;font-size:15px;font-weight:600}
+/* 9.5.2: David's pictures on the Live radio tiles, the My Cyren card and two empty spots */
+.gk:not(.gall){background:linear-gradient(90deg,#0b0d0c 8%,rgb(11 13 12/.4) 40%,transparent 66%),var(--gp) right -6px center/auto 128% no-repeat,#0b0d0c;text-shadow:0 1px 6px #000}.gk::after{display:none}
+.mycard .mybg::before{content:'';position:absolute;inset:0;z-index:1;background:url(covers/x-ribbon.webp) right top/cover no-repeat;mix-blend-mode:screen;opacity:.5;pointer-events:none}
+#pandoraCard{position:relative}#pandoraCard:not(.has)::after{content:'';position:absolute;right:14px;top:50%;width:84px;height:84px;margin-top:-42px;border-radius:12px;background:url(covers/x-heart.webp) center/cover}#pandoraCard:not(.has)>p{padding-right:96px}
+#lib0::before{content:'';display:block;width:132px;height:132px;margin:8px 0 6px;border-radius:16px;background:url(covers/x-deck.webp) center/cover}
 :root[data-look=light] .card,:root[data-look=light] .find,:root[data-look=light] .near,:root[data-look=light] #jbiTiles>.jt:first-child:not(:only-child){box-shadow:0 8px 22px -16px rgb(19 34 26/.45)}
 
 /* the small player: carries the playing song's color */
@@ -4413,7 +4418,7 @@ $('pandoraBtn').onclick=()=>{psug=[];openSheet('Add songs you like',pandoraSheet
 /* ---------- New station screen ---------- */
 let sT=0,sN=0,sRes=[];
 function renderStart(){
- $('pandoraText').textContent=DB.pandora?`${DB.pandora} song${DB.pandora>1?'s':''} added.`:'Add a few so new stations start out right.';
+ $('pandoraCard').classList.toggle('has',!!DB.pandora);$('pandoraText').textContent=DB.pandora?`${DB.pandora} song${DB.pandora>1?'s':''} added.`:'Add a few so new stations start out right.';
  $('pandoraBtn').classList.toggle('solid',DB.stations.length>0);$('pandoraCard').hidden=Object.keys(DB.liked).length>=5||DB.pandora>=5;
  renderMoods();
  $('recentBlock').hidden=!DB.recent.length;renderHome();renderMfy();discWarm();
@@ -5448,7 +5453,8 @@ function gTop(n){const c={};const add=(g,w)=>{const k=gKey(g);if(k&&LIVEC[k])c[k
  for(const k in DB.gp||{})add(k,3*DB.gp[k]);
  for(const s of DB.stations)for(const t of (s.past||[]).slice(-40))add(t.it&&t.it.g,.5);
  const got=LIVEG.filter(g=>c[g[0]]).sort((a,b)=>c[b[0]]-c[a[0]]);return got.concat(LIVEG.filter(g=>!c[g[0]])).slice(0,n)}
-const radioKinds=n=>(n?gTop(n):LIVEG).map(g=>`<button class="gk" data-live="tag=${g[0]}&tagExact=true" data-n="Live ${g[1].toLowerCase()} radio" style="--m1:${LIVEC[g[0]][0]};--m2:${LIVEC[g[0]][1]}">${g[1]}</button>`).join('');
+const LIVEP={jazz:'jazz',classical:'classical',rock:'rock',pop:'pop',electronic:'dance','hip-hop':'hiphop',soul:'soul',country:'country',latin:'latin',reggae:'reggae'};
+const radioKinds=n=>(n?gTop(n):LIVEG).map(g=>`<button class="gk" data-live="tag=${g[0]}&tagExact=true" data-n="Live ${g[1].toLowerCase()} radio" style="--m1:${LIVEC[g[0]][0]};--m2:${LIVEC[g[0]][1]};--gp:url(covers/${LIVEP[g[0]]||'r-'+g[0]}.webp)">${g[1]}</button>`).join('');
 function radioSheet(){const R=(radioPl()||{tracks:[]}).tracks;
  return `<section class="rsheet">${radioNear()}${R.length?`<h3 class="sub3">Your stations</h3><div class="shelf lsh">${R.map((t,i)=>liveTile(t.t,`data-mine="${i}"`,t)).join('')}</div>`:''}<h3 class="sub3">Browse by kind</h3><div class="gkgrid">${radioKinds()}</div><p class="fine" style="margin-top:14px">Station list from radio-browser.info.</p></section>`}
 $('liveB').addEventListener('click',e=>{const b=e.target.closest('[data-radioall]');if(b)openSheet('Live radio',radioSheet(),b,'radio')});
