@@ -5393,7 +5393,7 @@ async function loadRising(){
 }
 
 /* 7. Around the world: what each country is playing most, from Apple's free charts, refreshed daily */
-const WORLD=[['br','Brazil','#2f9e5b','#0f4d2a'],['jp','Japan','#e0566b','#7a1d2e'],['ng','Nigeria','#3aa86a','#11502f'],['kr','South Korea','#4a7fe0','#1c3a84'],['fr','France','#6a78e0','#2a2f7a'],['mx','Mexico','#e0873a','#7a3a12'],['gb','United Kingdom','#8a6cc0','#33245a'],['ie','Ireland','#3aa86a','#11502f'],['in','India','#e8a23c','#8a4a12'],['za','South Africa','#d8b43c','#6a4a12'],['es','Spain','#e05a3a','#7a1f12'],['ar','Argentina','#5aa8e0','#1d4f7a'],['ca','Canada','#e04a4a','#7a1616'],['tw','Taiwan','#3ab0a8','#0f4f4a'],['jm','Jamaica','#c8b830','#3a5a14']];
+const WORLD=[['br','Brazil','#2f9e5b','#0f4d2a'],['jp','Japan','#e0566b','#7a1d2e'],['us','United States','#e0566b','#1c3a84'],['kr','South Korea','#4a7fe0','#1c3a84'],['fr','France','#6a78e0','#2a2f7a'],['mx','Mexico','#e0873a','#7a3a12'],['gb','United Kingdom','#8a6cc0','#33245a'],['ie','Ireland','#3aa86a','#11502f'],['in','India','#e8a23c','#8a4a12'],['za','South Africa','#d8b43c','#6a4a12'],['es','Spain','#e05a3a','#7a1f12'],['ar','Argentina','#5aa8e0','#1d4f7a'],['ca','Canada','#e04a4a','#7a1616'],['tw','Taiwan','#3ab0a8','#0f4f4a'],['jm','Jamaica','#c8b830','#3a5a14']];
 function chartOf(c){return cached('chart3',c,DAY,async()=>{
  let L=[];
  try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/100/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||'',id:x.id||'',h:(x.genres||[]).map(g=>g.name).join(',')}))}catch(e){}
@@ -5493,7 +5493,7 @@ function renderExplore(){
  {const h=radioKinds(5)+'<button class="gk gall" data-radioall="1" aria-haspopup="dialog">All genres</button>',e=$('liveChips').querySelector('.gsh');if(e&&e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}}
  /* 9.3 (David picked 'covers + small flag'): each country shows four of its own top covers, fading into its color, with a small
     flag and its name; 'top 50, updated daily' is said once above the row. The charts load one at a time, after Explore is drawn. */
- if(!$('worldTiles').innerHTML)$('worldTiles').innerHTML=WORLD.map(w=>`<button class="stile mood world" data-world="${w[0]}" style="--m1:${w[2]};--m2:${w[3]}"><span class="cov" aria-hidden="true"><img class="wp" src="covers/w-${w[0]}.webp" alt="" loading="lazy" decoding="async"><i class="flag">${[...w[0].toUpperCase()].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('')}</i><span>${esc(w[1])}</span></span><span class="vh"><b>${esc(w[1])}</b>, top 50 today</span></button>`).join('');
+ if(!$('worldTiles').innerHTML)$('worldTiles').innerHTML=WORLD.map(w=>`<button class="stile mood world" data-world="${w[0]}" style="--m1:${w[2]};--m2:${w[3]}"><span class="cov" aria-hidden="true"><img class="wp" src="covers/w-${w[0]}.webp" alt="" loading="lazy" decoding="async"><i class="flag">${[...w[0].toUpperCase()].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('')}</i><span>${esc(w[1])}</span></span><span class="vh"><b>${esc(w[1])}</b>, top 100 today</span></button>`).join('');
  worldLoad();
 }
 $('xplTiles').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const v=b.dataset.x;
