@@ -678,7 +678,7 @@ html.pvt::view-transition-group(cyart){z-index:3}
    Inter for everything read quickly; the cover's own light fills the player. Kept to one layer here so earlier rules stay readable. */
 @font-face{font-family:'Fraunces';font-style:normal;font-weight:300 700;font-display:swap;src:url(fonts/fraunces-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:'Fraunces';font-style:normal;font-weight:300 700;font-display:swap;src:url(fonts/fraunces-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-:root{--bg:#0b100d;--deep:#0b100d;--panel:#151c18;--el:#1f2823;--line:#243029;--line2:#4b5a51;--ink:#eef3ee;--soft:#a9b6ad;--mint:#85f36b;--emerald:#85f36b;--acc:#85f36b;--on:#08180b;--sheet:#141b17;--veil:rgb(255 255 255/.08);--vl:11 16 13;
+:root{--bg:#0b100d;--deep:#0b100d;--panel:#151c18;--el:#1f2823;--line:#243029;--line2:#4b5a51;--ink:#eef3ee;--soft:#a9b6ad;--mint:#4DE6A6;--emerald:#4DE6A6;--acc:#4DE6A6;--on:#08180b;--sheet:#141b17;--veil:rgb(255 255 255/.08);--vl:11 16 13;
  --display:'Fraunces',Georgia,'Noto Serif',serif}
 :root[data-look=light]{--bg:#f2f0e8;--deep:#f2f0e8;--panel:#fbfaf5;--el:#e7e4d9;--line:#dcd8cb;--line2:#a9a493;--ink:#13221a;--soft:#4a5850;--mint:#1f6b37;--emerald:#1f6b37;--acc:#1f6b37;--on:#fff;--sheet:#fbfaf5;--veil:rgb(19 34 26/.07);--vl:242 240 232}
 .hero h1,.lhead h1,.sec,.greet h2,.mycard b,#v-playing #title,#sheetTitle,.find q{font-family:var(--display);font-weight:500;font-variation-settings:"SOFT" 50;letter-spacing:-.01em}
@@ -726,7 +726,7 @@ html.pvt::view-transition-group(cyart){z-index:3}
 .mycard .mybg img,.mycard .mybg svg{filter:blur(16px) saturate(1.4);transform:scale(1.25)}
 .mycard .eyeb{color:#c9f7b8;text-transform:none;letter-spacing:0;font-size:14px;font-weight:600}
 .mycard b{font-size:clamp(30px,8.6vw,36px);line-height:1.05}
-.mycard button{background:#85f36b;color:#08180b}
+.mycard button{background:#4DE6A6;color:#08180b}
 #mycMoods{margin-top:12px} /* the moods keep the covers' small corners and the green fill (David's earlier pick) */
 #jbiTiles{grid-auto-columns:132px}
 @media(max-width:679px){#jbiTiles .jt .pa,#jbiTiles .jt .pa .cov{width:132px}#jbiTiles .jt .pa .cov{height:132px}}#jbiTiles .jt .pa .cov{border-radius:14px}
@@ -900,11 +900,11 @@ body:has(.app.playing) nav{display:none}
 .chips.era .chip{flex:none}
 .chips.era .chip.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
 /* the Mist light look (David picked it, 19 Dec): cool and clean, the album art brings the warmth; hairlines instead of shadows */
-:root{--tint:rgb(133 243 107/.14)}
+:root{--tint:rgb(77 230 166/.14)}
 :root[data-look=light]{--bg:#f4f6f5;--deep:#f4f6f5;--panel:#fff;--el:#eaefec;--line:#dbe2de;--line2:#aab5ae;--ink:#0e1a13;--soft:#556259;--mint:#187a42;--emerald:#187a42;--acc:#187a42;--on:#fff;--sheet:#fff;--veil:rgb(14 26 19/.06);--vl:244 246 245;--tint:#dff3e6}
 /* L1 (20 Dec review): the player keeps its dark, colored look whichever look the rest of the app uses: a cover's color diluted with white turned the
    screen pale and gray. Home, Explore, Library and the sheets stay light. The rules that once adapted the player to the light look are gone */
-:root[data-look=light] .app.playing #v-playing,:root[data-look=light] .playing .backdrop{color-scheme:dark;--bg:#0b100d;--deep:#0b100d;--panel:#151c18;--el:#1f2823;--line:#243029;--line2:#4b5a51;--ink:#eef3ee;--soft:#a9b6ad;--mint:#85f36b;--emerald:#85f36b;--acc:#85f36b;--on:#08180b;--sheet:#141b17;--veil:rgb(255 255 255/.08);--vl:11 16 13;--tint:rgb(133 243 107/.14);color:var(--ink)}
+:root[data-look=light] .app.playing #v-playing,:root[data-look=light] .playing .backdrop{color-scheme:dark;--bg:#0b100d;--deep:#0b100d;--panel:#151c18;--el:#1f2823;--line:#243029;--line2:#4b5a51;--ink:#eef3ee;--soft:#a9b6ad;--mint:#4DE6A6;--emerald:#4DE6A6;--acc:#4DE6A6;--on:#08180b;--sheet:#141b17;--veil:rgb(255 255 255/.08);--vl:11 16 13;--tint:rgb(133 243 107/.14);color:var(--ink)}
 :root[data-look=light] .card,:root[data-look=light] .find,:root[data-look=light] .near,:root[data-look=light] #jbiTiles>.jt:first-child:not(:only-child){box-shadow:none;border:1px solid var(--line)}
 :root[data-look=light] .sheet section{border:1px solid var(--line)}
 /* 3. Artists in a station: round pictures in a row, songs as covers, ideas with a + */
@@ -1037,6 +1037,10 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 .mixc{display:block;position:relative;overflow:hidden;background:#0b0d0c;container-type:inline-size}.mixc>img{display:block;width:100%;height:100%;object-fit:cover}
 .mixc>b{position:absolute;left:9%;right:9%;bottom:8%;font-family:var(--display);font-weight:500;font-size:12.5cqw;line-height:1.08;letter-spacing:-.01em;color:#fff;text-shadow:0 1px 10px rgb(0 0 0/.5);-webkit-line-clamp:unset;display:block}
 #moods .stile.mood .cov.mimg{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-height:144px;padding:12px;border-left:0;border-radius:12px;background:#0b0d0c;color:#fff}#moods .cov.mimg>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#moods .cov.mimg::before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 30%,rgb(0 0 0/.8))}#moods .stile.mood .cov.mimg>b,#moods .stile.mood .cov.mimg>small{position:relative;z-index:2;color:#fff;opacity:1}#moods .stile.mood .cov.mimg>small{opacity:.85}
+/* 9.7 (David, 21 Dec: 'this green is too neon'): the player's play button, its glow and the reason's star and dot take the cover's color,
+   softened toward warm gray (--pk, set by artTint); a gray or missing cover keeps Cyren mint */
+#v-playing .pp{background:var(--pk,var(--mint));box-shadow:0 10px 28px -12px var(--pk,var(--mint))}
+#v-playing .why svg{color:var(--pk,var(--acc))}#v-playing .why .nd{background:var(--pk,var(--acc))}
 </style>
 </head>
 <body>
@@ -1473,9 +1477,26 @@ const VERT=/\b(live|demos?|remix(ed)?|acoustic|sessions?|edit|instrumental|karao
 const stVer=st=>st.seeds.map(x=>x.type==='song'?x.t:'').join(' ')+' '+st.name+' '+Object.keys(st.kw||{}).join(' ');
 /* 7.7: a reason under the song, from what Gemini heard and how the energy moves from the song before */
 function heardWhy(st,tr){const X=esx(tr.k);if(!X||!X.d)return '';
- const p=DB.hist.find(h=>h.sid===st.id&&h.k!==tr.k),a=sndOf(p),b=sndOf(tr),mv=a&&b&&!a.est&&!b.est?b.en-a.en:0;
- const fe=st.fe&&X.f.find(x=>st.fe[x]>0);
- return X.d.charAt(0).toUpperCase()+X.d.slice(1)+(fe?`, for the ${fe} feel`:mv<=-2?', to bring the energy down':mv>=2?', to lift the energy':'')}
+ /* 9.7 (David, 21 Dec: 'a station that has a bunch of chill vibes will just say the same thing over and over with no real explanation how it relates
+    to the station or how it relates to other songs'): after what the song sounds like comes the most telling TRUE link Cyren knows, never the same
+    kind twice in a row: a song you liked here that it is close to, a style it shares with the song before, an energy change from that song, the
+    station's own style; the station's feel only when nothing else is known, at most once in four songs and never against the words. Decided once
+    per song, so the line does not change under you */
+ if(tr.hwx===undefined){
+  const p=DB.hist.find(h=>h.sid===st.id&&h.k!==tr.k),a=sndOf(p),b=sndOf(tr),mv=a&&b&&!a.est&&!b.est?b.en-a.en:0,ak=artistKey(tr.a),n=DB.hist.length;
+  const tg=x=>((x&&CACHE.get('atag',artistKey(x.a)))||[]).slice(0,4).map(t=>t[0]).filter(t=>!/^(rock|pop|seen live|favorites?|american|british|english|usa|uk)$/.test(t));
+  const mine=tg(tr),said=t=>RegExp(t.replace(/[^a-z ]/g,'.'),'i').test(X.d),C=[];
+  {const me=vbPrep({k:tr.k,a:tr.a,d:1}),l=Object.values(DB.liked).find(x=>x.sid===st.id&&artistKey(x.a)!==ak&&alikeP(me,Object.assign({k:''},x))>=CLOSE);
+   if(l&&!/liked/i.test(whyText(st,tr)))C.push(['lk',`close to ${l.t}, which you liked here`])}
+  if(p&&artistKey(p.a)!==ak){const t=tg(p).find(t=>mine.includes(t)&&!said(t));if(t)C.push(['pv',`carrying on the ${t} of ${p.t}`])}
+  if(p&&mv<=-2)C.push(['en',`easing down after ${p.t}`]);else if(p&&mv>=2)C.push(['en',`lifting things after ${p.t}`]);
+  {const t=tagTop(st).find(t=>mine.includes(t)&&!said(t));if(t)C.push(['st',`right in this station's ${t}`])}
+  const f=st.fe&&X.f.find(x=>st.fe[x]>0)||'';
+  if(!C.length&&f&&!(FESAID[f]||RegExp(f,'i')).test(X.d)&&!(FECALM.includes(f)?/upbeat|energetic|lively|driving|punchy|fast|aggressive|anthem|danceable|bouncy/i:FEHIGH.includes(f)?/slow|mellow|downtempo|calm|gentle|ballad|sleepy|hushed/i:/$^/).test(X.d)&&n-(st.feH??-9)>=4){C.push(['fe',`for the ${f} feel`]);st.feH=n}
+  const pick=C.find(c=>c[0]!==st.hwK);tr.hwx=pick?pick[1]:'';st.hwK=pick?pick[0]:''}
+ return X.d.charAt(0).toUpperCase()+X.d.slice(1)+(tr.hwx?', '+tr.hwx:'')}
+const FECALM=['dreamy','chill','sleepy','peaceful','cozy','melancholy','sad','rainy-day'],FEHIGH=['upbeat','party','workout','euphoric','empowering','angry'];
+const FESAID={dreamy:/dream|ethereal|hazy|floaty|atmospheric|shoegaze|swirl/i,chill:/chill|laid.?back|mellow|relax/i,dark:/dark|brood|moody|ominous/i,sad:/sad|melanchol|mournful|bittersweet/i,melancholy:/sad|melanchol|mournful|bittersweet/i,upbeat:/upbeat|energetic|lively|bouncy/i,peaceful:/peace|calm|serene|gentle/i,romantic:/love|romant/i,nostalgic:/nostalg|retro|vintage/i,party:/party|dance/i,'late-night':/late.?night|nocturnal|midnight/i};
 /* 7.6 (David: "build the nightly Essentia job"): songs nobody has measured (AcousticBrainz stopped in 2022, so most
    new releases) are heard once a night by Essentia on GitHub (scripts/sound/measure.py), the toolkit AcousticBrainz
    used, and kept on Cyren's server for everyone signed in. The app names the ones it is missing (once in two days) and
@@ -1489,6 +1510,32 @@ const esx=k=>{const v=k&&CACHE.get('es',k);return v&&v[5]||null};
    liked on it; a candidate close to it is leaned toward, one far from it (or close to what was skipped early or thumbed down) leaned away from.
    The feel words work the same way: a feel that turns up among this station's likes more than among its skips is favored, without being asked for */
 const syVec=sy=>{if(!sy||!sy.length)return null;const v={};let n=0;for(let i=0;i<sy.length;i+=2){v[sy[i]]=sy[i+1];n+=sy[i+1]*sy[i+1]}return {v,n}};
+/* 9.7 (David, 21 Dec: 'what if the next few songs have the same vibe as the one I changed?'): how alike a song is to one you just liked or turned
+   down, 0 to 1, from what Cyren knows: the same lead artist, the nightly listen's 400 styles and feel words, the artists' style tags.
+   vbPrep readies the song you changed once; alikeP compares any other song to it */
+const CLOSE=.55,lead1=a=>artistKey(String(a||'').split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b|\bwith\b)\s*/i)[0]);
+function vbPrep(r,st){const X=esx(r.k)||{},T=CACHE.get('atag',artistKey(r.a)),P={};if(T&&T.length){const s=T.reduce((a,x)=>a+x[1],0);for(const [g,c] of T)P[g]=c/s}
+ const ak=artistKey(r.a);return {k:r.k,d:r.d,ak,la:lead1(r.a),v:syVec(X.sy),f:X.f||[],P:T&&T.length?P:null,
+  /* a station's own starting artist is not pushed off it by one song you turned down */ns:r.d<0&&!!st&&!isAuto(st)&&(st.seeds||[]).some(x=>artistKey(x.a)===ak)}}
+function alikeP(p,c){if(!p||!c||c.k===p.k)return 0;const ak=artistKey(c.a);if(ak===p.ak||lead1(c.a)===p.la)return p.ns?0:1;
+ let m=0;const Y=esx(c.k);
+ if(Y){if(p.v&&Y.sy)m=Math.max(m,syCos(Y.sy,p.v));if(p.f.length>1&&Y.f&&Y.f.length>1)m=Math.max(m,.9*Y.f.filter(f=>p.f.includes(f)).length/Math.max(p.f.length,Y.f.length))}
+ const U=p.P&&CACHE.get('atag',ak);if(U&&U.length){const s=U.reduce((a,x)=>a+x[1],0);let f=0;for(const [g,n] of U)f+=Math.min(p.P[g]||0,n/s);m=Math.max(m,f)}
+ return m}
+/* the songs you changed lately on this station (6 at most, for 6 hours): Up next is picked again around them, and later picks lean the same way */
+const vbLive=st=>(st.vb||[]).filter(r=>nowMs()-r.ts<6*36e5);
+function rethink(st,L){
+ if(!st||st.kind==='playlist'||!L.length)return;
+ const ks=new Set(L.map(([t])=>t.k));st.vb=vbLive(st).filter(r=>!ks.has(r.k)).concat(L.map(([t,d])=>({k:t.k,t:t.t,a:t.a,d,ts:nowMs()}))).slice(-6);
+ const P=L.map(([t,d])=>vbPrep({k:t.k,a:t.a,d},st)),near=(x,d)=>P.some(p=>p.d===d&&alikeP(p,x)>=CLOSE);
+ const q=st.queue||[],fixed=x=>x.tag==='thumb'||x.tag==='variety';
+ const bad=q.filter(x=>!fixed(x)&&near(x,-1)),ok=q.filter(x=>!bad.includes(x)),up=ok.filter(x=>!fixed(x)&&near(x,1));
+ /* the next song or two stay when nothing ties them to the change, so the list does not jump for no reason */
+ const rest=ok.filter(x=>!up.includes(x)),head=rest.filter(x=>!fixed(x)).slice(0,2);
+ st.drop=(st.drop||[]).concat(bad.map(x=>x.k)).slice(-80);
+ st.queue=up.concat(rest.filter(x=>fixed(x)||head.includes(x)));
+ fillQueue(st);if(curSt()===st)renderUpNext();save()}
+const unthink=(st,k)=>{if(st&&st.vb)st.vb=st.vb.filter(r=>r.k!==k)};
 const syCos=(sy,v)=>{let d=0,a=0;for(let i=0;i<sy.length;i+=2){a+=sy[i+1]*sy[i+1];d+=sy[i+1]*(v.v[sy[i]]||0)}return a&&v.n?d/Math.sqrt(a*v.n):0};
 function tasteOf(st){const rt=rtOf(st),t=nowMs(),sig=DB.hist.length+'/'+rt.cands.size;if(rt.ta&&t-rt.ta.t<120e3&&rt.ta.sig===sig)return rt.ta;
  const up=new Set(),dn=new Set(),own=[];
@@ -1947,6 +1994,7 @@ function scoreC(st,c,ctx){
  /* F3 (20 Dec review): the next song sounds like the last one (its style notes from the nightly listen, compared song to song): up to 40% up for a near
     twin, 30% down for a stranger. Three songs keep the thread, the fourth turns to another corner of the station; a skip starts a new thread */
  if(!c.tag&&ctx.psy&&X&&X.sy){const cs=syCos(X.sy,ctx.psy);w*=ctx.turn?clamp(1.25-(cs-.2)/.6*.5,.75,1.25):clamp(.7+(cs-.2)/.6*.7,.7,1.4)}
+ if(!c.tag&&ctx.vb)for(const p of ctx.vb)if(alikeP(p,c)>=CLOSE)w*=p.d>0?1.3:.1;
  /* M1: the mood changes gradually: a sad song right after a cheerful one is held back */
  if(!c.tag&&ctx.mood!=null){const m=moodOf(c);if(m!=null)w*=Math.exp(-Math.abs(m-ctx.mood)/.8)}
  /* D3: a change of kind goes through a bridge: an artist with songs on both sides */
@@ -1974,7 +2022,7 @@ function panelCtx(st,prev){const rt=rtOf(st),q=st.queue||[];
  if(!rt.af||rt.afN!==rt.cands.size){rt.afN=rt.cands.size;rt.af=new Map();for(const c of rt.cands.values())if(c.it&&c.it.g){const a=artistKey(c.a);(rt.af.get(a)||rt.af.set(a,new Set()).get(a)).add(fam(c.it.g))}}
  const div={dec:{},fam:{},n:0};for(const x of q.slice(-6)){div.n++;const y=yearOf(x);if(y)div.dec[Math.floor(y/10)]=(div.dec[Math.floor(y/10)]||0)+1;const f=x.it&&x.it.g&&fam(x.it.g);if(f)div.fam[f]=(div.fam[f]||0)+1}
  const pit=prev&&prev.it;
- return {ra,rt:T,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel()}}
+ return {ra,rt:T,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel()}}
 const x0=x=>x||{};
 function pickOne(st,ex,last,cnt){
  const rt=rtOf(st);
@@ -2488,6 +2536,8 @@ const TINT={k:'',c:['#4DE6A6','#00E5D0']};
 /* the look: dark or light, or whatever the phone is set to; the player, small player and My Cyren card take the cover's color */
 let SYSN=null;const ROOT=document.documentElement,lookPref=()=>{try{const k=localStorage.getItem('cyphonic.look');return k==='light'||k==='dark'?k:'auto'}catch(e){return 'auto'}};
 const setCv=c=>{if(c)ROOT.style.setProperty('--cv',c);else ROOT.style.removeProperty('--cv')};
+/* 9.7: the play button's color, the cover's softened toward warm gray; none = Cyren mint */
+const setPk=c=>{if(c)ROOT.style.setProperty('--pk',`color-mix(in oklch,${c} 72%,#d9d6cf)`);else ROOT.style.removeProperty('--pk')};
 /* L1: the bar at the very top follows the screen under it; the player is dark in both looks */
 function barTint(){const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=ROOT.dataset.look==='light'&&!$('app').classList.contains('playing')?'#ffffff':'#121212'}
 function applyLook(){const m=lookPref(),dark=SYSN!=null?SYSN:!matchMedia('(prefers-color-scheme: light)').matches,light=m==='light'||(m==='auto'&&!dark);
@@ -2501,7 +2551,7 @@ setTimeout(applyLook,0);
 /* 9.3: the cover's two colors also drift behind the player (--c1, --c2) */
 const tintSet=c=>{TINT.c=c;ROOT.style.setProperty('--c1',c[0]);ROOT.style.setProperty('--c2',c[1])};
 function artTint(src){
- if(TINT.k===src)return;TINT.k=src;tintSet(['#4DE6A6','#00E5D0']);if(!src){setCv('');ROOT.classList.add('artdk');ROOT.classList.remove('artlt');return}
+ if(TINT.k===src)return;TINT.k=src;tintSet(['#4DE6A6','#00E5D0']);setPk('');if(!src){setCv('');ROOT.classList.add('artdk');ROOT.classList.remove('artlt');return}
  const im=new Image();im.crossOrigin='anonymous';
  im.onload=()=>{try{
   const c=document.createElement('canvas');c.width=c.height=12;const x=c.getContext('2d');x.drawImage(im,0,0,12,12);const d=x.getImageData(0,0,12,12).data,px=[];
@@ -2510,11 +2560,12 @@ function artTint(src){
   if(TINT.k!==src)return;
   /* 5.9 (David): how light the cover is, so the player's veil can keep the words readable over it */
   {const L=px.reduce((v,p)=>v+p.l,0)/px.length;ROOT.classList.toggle('artdk',L<.38);ROOT.classList.toggle('artlt',L>.72)}
-  px.sort((a,b)=>b.w-a.w);const a=px[0];if(!a||a.s<.15){setCv('#8a8a8a');tintSet(['hsl(0 0% 62%)','hsl(0 0% 82%)']);eqDraw();return}/* a black-and-white cover: gray, not Cyren's green (David, 15 Dec) */
+  px.sort((a,b)=>b.w-a.w);/* 9.7: near-black and near-white dots carry no real color (a dark dot's hue is noise: gold rays on black read as lime) */
+  const a=px.find(p=>p.l>.12&&p.l<.92&&p.s>=.15)||px[0];if(!a||a.s<.15){setCv('#8a8a8a');tintSet(['hsl(0 0% 62%)','hsl(0 0% 82%)']);eqDraw();return}/* a black-and-white cover: gray, not Cyren's green (David, 15 Dec) */
   /* L7: a second color counts only when the cover really has one: not near-black, and shared by at least a sixth of its colored dots (one stray dark dot used to pass) */
   const hd=(p,q)=>Math.abs(((p.h-q.h+540)%360)-180),col=px.filter(p=>p.s>=.15&&p.l>.12&&p.l<.92),b=col.find(p=>hd(p,a)>25&&col.filter(q=>hd(q,p)<=25).length>=col.length/6)||a;
-  const css=(p,dl)=>`hsl(${p.h.toFixed(0)} ${Math.round(Math.max(.5,p.s)*100)}% ${Math.round(clamp(p.l+dl,.55,.74)*100)}%)`;
-  setCv(css(a,0));tintSet([css(a,0),/* L7 (20 Dec review): a cover with one real color gets a deeper shade of that color as its second glow; a hue pushed 28 degrees on turned red covers mustard */b===a?`hsl(${((a.h+352)%360).toFixed(0)} ${Math.round(Math.max(.5,a.s)*100)}% ${Math.round(clamp(a.l-.14,.26,.46)*100)}%)`:css(b,.06)]);{const st=curSt();if(st&&st.now&&st.now.it&&(st.now.it.art===src||bigArt(st.now.it.art)===src)){st.tint=TINT.c.slice();save()}}eqDraw()}catch(e){}};
+  const css=(p,dl)=>`hsl(${p.h.toFixed(0)} ${Math.round(clamp(p.s,.35,.62)*100)}% ${Math.round(clamp(p.l+dl,.55,.74)*100)}%)`;
+  setCv(css(a,0));setPk(css(a,0));tintSet([css(a,0),/* L7 (20 Dec review): a cover with one real color gets a deeper shade of that color as its second glow; a hue pushed 28 degrees on turned red covers mustard */b===a?`hsl(${((a.h+352)%360).toFixed(0)} ${Math.round(clamp(a.s,.35,.62)*100)}% ${Math.round(clamp(a.l-.14,.26,.46)*100)}%)`:css(b,.06)]);{const st=curSt();if(st&&st.now&&st.now.it&&(st.now.it.art===src||bigArt(st.now.it.art)===src)){st.tint=TINT.c.slice();save()}}eqDraw()}catch(e){}};
  im.src=src;
 }
 /* draws the bar; true while the song moves on screen */
@@ -2910,9 +2961,9 @@ $('up').onclick=async()=>{
   else{DB.liked[s2.k]={t:s2.t,a:s2.a,r:'',art:'',url:'',alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;ar.w=Math.max(ar.w,0)+1;toast(`Liked ${s2.t}. It’s with your liked songs.`)}
   save();renderPlaying();return}
  const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
- if(DB.liked[k]){const w0=ar.w;delete DB.liked[k];ar.w=Math.max(ar.w-1,0);stTaste(st,artistKey(a),ar.w-w0);save();renderPlaying();toast('Like removed.');return}
+ if(DB.liked[k]){const w0=ar.w;delete DB.liked[k];ar.w=Math.max(ar.w-1,0);stTaste(st,artistKey(a),ar.w-w0);unthink(st,k);save();renderPlaying();toast('Like removed.');return}
  DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];unskip(k);if(DB.hist[0]&&DB.hist[0].k===k&&DB.hist[0].sid===st.id)DB.hist[0].l=1;
- {const w0=ar.w;ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);fpWiden(st,tr);srcLearn(st,tr,1,0);if(tr.nu)newAgain(st,tr)}save();renderPlaying();
+ {const w0=ar.w;ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);fpWiden(st,tr);srcLearn(st,tr,1,0);if(tr.nu)newAgain(st,tr)}rethink(st,[[tr,1]]);save();renderPlaying();
  /* a thumbs up you can feel: a little burst and a buzz */
  {const b=$('up');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');const n=N();if(n&&n.tick)n.tick().catch(()=>{})}
  toast('More like this coming.',null,null,()=>aiWhy(st,tr,'liked'));
@@ -2937,9 +2988,9 @@ $('down').onclick=()=>{
  const sw0=st.aw&&st.aw[artistKey(a)],dd=wide?ar.w-was.w:-.5;stTaste(st,artistKey(a),dd);tr.dwd=wide?dd||0:0;tr.sdw=dd;tr.dis=1;
  delete DB.liked[k];histEnd(st,'d');
  $('down').setAttribute('aria-pressed','true');save();
- st.queue=st.queue.filter(q=>artistKey(q.a)!==artistKey(a)||q.tag);
+ st.queue=st.queue.filter(q=>artistKey(q.a)!==artistKey(a)||q.tag);rethink(st,[[tr,-1]]);
  const undo=()=>{
-  delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];ar.w=was.w;if(st.aw){if(sw0===undefined)delete st.aw[artistKey(a)];else st.aw[artistKey(a)]=sw0}if(was.liked)DB.liked[k]=was.liked;save();
+  unthink(st,k);delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];ar.w=was.w;if(st.aw){if(sw0===undefined)delete st.aw[artistKey(a)];else st.aw[artistKey(a)]=sw0}if(was.liked)DB.liked[k]=was.liked;save();
   if(curSt()===st){if(st.now&&st.now!==tr)st.queue.unshift(st.now);delete DB.lastPlay[k];playTrack(st,tr)}
  };
  setTimeout(()=>{
@@ -3076,7 +3127,7 @@ async function aiSend(st,tr,ev,say,btn){
  if(r.status!==200||typeof d.reply!=='string'){toast(d.error==='day'?`That’s today’s ${d.day||40} requests to Cyren. More tomorrow.`:d.error==='month'?'Tell Cyren is paused until next month.':d.error==='credit'?'Tell Cyren is out of credit for now.':d.error==='off'?'Tell Cyren isn’t set up yet.':'Cyren didn’t answer. Try again in a minute.');return}
  if(sheetKind==='ai'||sheetKind==='station')closeSheet();
  const wr=tr&&ev!=='liked'&&((d.actions||[]).some(x=>x&&x.do==='wrong_recording')||WRONGREC.test(say))&&wrongRec(st,tr);
- const undo=aiDo(st,d);
+ const undo=aiDo(st,d);if(tr&&!wr&&ev==='skipped')rethink(st,[[tr,-1]]);
  st.cl=(st.cl||[]).concat({say,reply:d.reply,on:tr?`${tr.t} by ${tr.a}`:'',ts:nowMs()}).slice(-6);
  if(!d.keep){if(d.note)st.cn=String(d.note).slice(0,500);if(d.about_me)DB.aim=String(d.about_me).slice(0,400)}
  save();toast((wr&&!/record|version|upload|live|talk|interview/i.test(d.reply)?`${d.reply.trim()} That recording of ${tr.t} won’t play again, and the skip doesn’t count against the song.`:d.reply).slice(0,300),undo);
@@ -5533,7 +5584,7 @@ function tuneAct(act,o){
   const w0=ar.w;
   if(v===1){yes++;ar.w=Math.max(ar.w,0)+.5;stTaste(st,artistKey(c.a),ar.w-w0);fpWiden(st,c);c.tag='thumb';c.src='thumb';c.by=c.t;st.queue=st.queue.filter(q=>q.k!==c.k);st.queue.unshift(c)}
   if(v===-1){no++;st.no=st.no||{};st.no[c.k]={t:c.t,a:c.a,ts:nowMs()};stTaste(st,artistKey(c.a),-.3);st.queue=st.queue.filter(q=>artistKey(q.a)!==artistKey(c.a)||q.tag)}});
- TUNE=null;st.tuned=1;save();closeSheet();if(curSt()===st){fillQueue(st);renderUpNext()}
+ TUNE=null;st.tuned=1;{const L=[];T.picks.forEach((c,i)=>{if(T.say[i])L.push([c,T.say[i]])});rethink(st,L)}save();closeSheet();if(curSt()===st){fillQueue(st);renderUpNext()}
  toast(yes+no?`Tuned: ${yes?yes+(yes===1?' song fits':' songs fit'):''}${yes&&no?', ':''}${no?no+(no===1?' doesn’t':' don’t'):''}.`:'Nothing changed.');
  return true;
 }

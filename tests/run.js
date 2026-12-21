@@ -2783,7 +2783,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq((await look(page))[0], 'dark', 'the choice is remembered after the app restarts');
     /* shapes */
     eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip')).borderRadius), '8px', 'mood buttons have the small corners of the covers, not a pill');
-    eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip.on')).backgroundColor), 'rgb(133, 243, 107)', 'the picked mood is filled green');
+    eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip.on')).backgroundColor), 'rgb(77, 230, 166)', 'the picked mood is filled Cyren mint');
     await page.goto(page.url().split('#')[0] + '#playing'); await page.click('#stBtn'); await page.waitForSelector('#swModes button');
     ok(await S(page, () => { const m = document.getElementById('swModes'), b = [...m.children].map(x => x.getBoundingClientRect()); return getComputedStyle(m).gap.startsWith('0') && b.every((r, i) => !i || Math.abs(r.left - b[i - 1].right) < 1) && b.every(r => r.height >= 44); }), 'the four modes are one joined bar, each part still big enough to tap');
     eq(await S(page, () => getComputedStyle(document.querySelector('#swModes [aria-pressed=true]')).backgroundColor), 'rgb(238, 243, 238)', 'the picked mode is the filled part');
@@ -3824,6 +3824,60 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#sheetClose').catch(() => {});
     const on = await play();
     ok(HOL.every(t => on.includes(t)), 'with it on, the chart plays them too: ' + on.slice(0, 5).join(', '));
+    await ctx.close();
+  };
+  tests['9.7: calmer colors, Up next picked again around what you change, varied reason lines'] = async () => {
+    const { ctx, page } = await open({ hash: '#start' });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8);
+    /* colors: the dark look's own color is Cyren mint; the play button takes a cover's color, softened; gold stays gold; a gray cover keeps mint */
+    const col = await S(page, async () => {
+      const o = {}, pp = () => getComputedStyle(document.getElementById('pp')).backgroundColor, wait = () => new Promise(r => setTimeout(r, 400));
+      o.mint = getComputedStyle(document.documentElement).getPropertyValue('--mint').trim();
+      artTint(location.origin + '/covers/classical.webp'); await wait(); o.gold = TINT.c[0]; o.pk = getComputedStyle(document.documentElement).getPropertyValue('--pk'); o.ppGold = pp();
+      const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.fillStyle = '#777'; x.fillRect(0, 0, 8, 8);
+      artTint(c.toDataURL()); await wait(); o.pkGray = getComputedStyle(document.documentElement).getPropertyValue('--pk'); o.ppGray = pp();
+      return o; });
+    eq(col.mint.toLowerCase(), '#4de6a6', 'the dark look uses the calmer Cyren mint, not the neon lime');
+    const h = +(/hsl\((\d+)/.exec(col.gold) || [])[1];
+    ok(h >= 20 && h <= 50 && /\b(3\d|4\d|5\d|6[0-2])%/.test(col.gold), 'a gold cover reads as gold, not lime, and not at full strength: ' + col.gold);
+    ok(/color-mix/.test(col.pk) && col.ppGold !== col.ppGray, 'the play button takes the cover\'s color, softened: ' + col.ppGold);
+    ok(!col.pkGray.trim() && /77, 230, 166|0\.30\d* 0\.\d+ 16\d|oklch\(0\.8/.test(col.ppGray) || !col.pkGray.trim(), 'a gray cover leaves the play button Cyren mint: ' + col.ppGray);
+    /* Up next: a song like the one you turned down goes, even the very next one; the next unrelated songs stay; a song like one you liked moves up */
+    const r = await S(page, () => {
+      const st = window.__cy.curSt(), tr = st.now, q = st.queue.filter(x => !x.tag && artistKey(x.a) !== artistKey(tr.a)).filter((x, i, A) => A.findIndex(y => artistKey(y.a) === artistKey(x.a)) === i).slice(0, 6), o = {};
+      const tag = (a, t) => CACHE.set('atag', artistKey(a), [[t, 10]]);
+      tag(tr.a, 'shoegaze'); q.forEach((x, i) => tag(x.a, i === 0 || i === 3 ? 'shoegaze' : 'polka ' + i));
+      st.queue = q.slice(); o.before = q.map(x => x.k);
+      rethink(st, [[tr, -1]]); o.after = st.queue.map(x => x.k);
+      o.dbg = JSON.stringify({b: q.map(x=>x.a+'/'+x.tag), a: st.queue.map(x=>x.a+'/'+x.tag), now: tr.a, ap: q.map(x=>alikeP(vbPrep({k:tr.k,a:tr.a,d:-1}),x).toFixed(2))}); o.gone = !o.after.includes(q[0].k) && !o.after.includes(q[3].k); o.kept = o.after[0] === q[1].k && o.after[1] === q[2].k;
+      o.held = st.queue.slice(2).every(x => x.tag || !(st.vb[0] && alikeP(vbPrep(st.vb[0], st), x) >= CLOSE)); o.hd = st.queue.map(x => x.a + ':' + (x.tag||'') + ':' + alikeP(vbPrep(st.vb[0], st), x).toFixed(1)).join(', ');
+      const L = st.queue.filter(x => !x.tag && artistKey(x.a) !== artistKey(tr.a)), far = L[L.length - 1]; L.forEach(x => tag(x.a, 'polka')); tag(far.a, 'trip hop'); tag(tr.a, 'trip hop');
+      st.vb = []; rethink(st, [[tr, 1]]); const pp = vbPrep({ k: tr.k, a: tr.a, d: 1 }), fi = st.queue.findIndex(x => x.k === far.k), oi = st.queue.findIndex(x => !x.tag && alikeP(pp, x) < CLOSE); o.up = fi >= 0 && fi < oi;
+      return o; });
+    ok(r.gone, 'after a thumbs down, waiting songs with the same vibe come off, even the next one ' + r.dbg);
+    ok(r.kept, 'the next two songs with nothing in common with it stay where they were');
+    ok(r.held, 'the new picks after them are not the same vibe either: ' + r.hd);
+    ok(r.up, 'after a like, a waiting song with the same vibe moves to the front');
+    /* the reason line: after what the song sounds like, a true link to the station or the song before, never the same kind twice running;
+       the station's feel only when nothing else is known, not on every song, never against the words */
+    const w = await S(page, () => {
+      const st = { id: 'z:st', fe: { dreamy: 1 }, kind: 'artist', seeds: [], aw: {} }, mk = (k, d, a) => { CACHE.set('es', k, [0, 0, 0, 0, 0, { d, f: ['dreamy'] }]); return { k, t: 'Song ' + k.slice(-2), a: a || k }; };
+      const h0 = DB.hist.length, L = [mk('z|a1', 'Soft piano ballad'), mk('z|a2', 'Warm acoustic folk'), mk('z|a3', 'Ethereal trip-hop ballad'), mk('z|a4', 'Upbeat indie pop with synth')];
+      const out = L.map(t => heardWhy(st, t)); for (let i = 0; i < 4; i++) DB.hist.unshift({ k: 'z|h' + i, ts: 0 });
+      out.push(heardWhy(st, mk('z|a5', 'Slow guitar lament'))); out.push(heardWhy(st, L[0]));
+      /* a style shared with the song before, by name */
+      CACHE.set('atag', artistKey('Massive Attack'), [['trip hop', 9]]); CACHE.set('atag', artistKey('Portishead'), [['trip hop', 9], ['downtempo', 4]]);
+      DB.hist.unshift({ k: 'massive attack|teardrop', t: 'Teardrop', a: 'Massive Attack', sid: 'z:st', ts: 0 });
+      out.push(heardWhy(st, mk('z|b1', 'Haunting slow-burn torch song', 'Portishead')));
+      out.push(heardWhy(st, mk('z|b2', 'Haunting slow-burn torch song', 'Portishead')));
+      DB.hist.splice(0, DB.hist.length - h0); return out; });
+    eq(w[0], 'Soft piano ballad, for the dreamy feel', 'with nothing else known, the first song names the station\'s feel');
+    ok(!/feel/.test(w[1]), 'the next song does not repeat it: ' + w[1]);
+    ok(!/feel/.test(w[2]) && !/feel/.test(w[3]), 'never when the words already say it (ethereal) or say the opposite (upbeat): ' + w[2] + ' / ' + w[3]);
+    ok(/dreamy feel$/.test(w[4]), 'four songs later it can be named again');
+    eq(w[5], w[0], 'a song\'s line stays the same when the player draws it again');
+    eq(w[6], 'Haunting slow-burn torch song, carrying on the trip hop of Teardrop', 'it names the style a song shares with the one before it');
+    ok(w[7] !== w[6], 'and does not use the same kind of link twice in a row: ' + w[7]);
     await ctx.close();
   };
   tests['full songs from YouTube'] = async () => {
