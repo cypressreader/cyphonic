@@ -372,9 +372,9 @@ html{overflow-x:clip}
 #v-playing .sleepchip{background:var(--veil)}
 .out,.ctl span.c{border-color:transparent}.ctl[aria-pressed=true] span.c{background:none;border-color:transparent;color:var(--acc)}.ctl[aria-pressed=true] svg,.mb[aria-pressed=true] svg{fill:currentColor}
 .pp{background:var(--mint);color:var(--on)}
-#modes,#swModes{gap:0;padding:3px;border-radius:8px;background:var(--veil)}
-#modes button,#swModes button{flex:1 1 22%;min-width:max-content;padding:0 4px;font-size:13px;border:0;border-radius:8px;background:none;font-weight:600;color:var(--ink)}#modes button[aria-pressed=false],#swModes button[aria-pressed=false]{opacity:.75}
-#modes button[aria-pressed=true],#swModes button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+#modes,#swModes,#swPop{gap:0;padding:3px;border-radius:8px;background:var(--veil)}
+#modes button,#swModes button,#swPop button{flex:1 1 22%;min-width:max-content;padding:0 4px;font-size:13px;border:0;border-radius:8px;background:none;font-weight:600;color:var(--ink)}#modes button[aria-pressed=false],#swModes button[aria-pressed=false],#swPop button[aria-pressed=false]{opacity:.75}
+#modes button[aria-pressed=true],#swModes button[aria-pressed=true],#swPop button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
 .tabs button[aria-selected=true]{border-bottom-color:var(--ink)}
 .mycard{border-radius:8px;color:var(--ink);background:var(--panel);background:linear-gradient(135deg,color-mix(in srgb,var(--cv) 60%,var(--bg)),color-mix(in srgb,var(--cv) 22%,var(--bg)))}
 .mycard button{background:var(--mint);color:var(--on)}
@@ -1783,6 +1783,11 @@ async function simExpand(st){
 /* how adventurous a station is, 0 (songs you know) to 1 (surprise me). Older stations keep what their mode meant */
 const advOf=st=>(typeof st.adv==='number'?st.adv:st.mode==='discovery'?100:0)/100;
 const modeOf=st=>st.deep||st.mode==='deep'&&typeof st.adv!=='number'?'deep':advOf(st)>=.5?'discovery':'familiar';
+/* 9.8 (David: 'Hits / Mixed / Deep cuts'): how famous the songs are, a choice of its own beside how many new artists. Mixed keeps
+   the songs near how mainstream your own listening is; Hits leans on each artist's best-known songs and the songs many lists agree on */
+const POPS=[['Hits','The best-known songs from each artist'],['Mixed','Big songs and lesser-known ones, matched to your taste'],['Deep cuts','Lesser-played songs from artists on this station']];
+const popV=st=>modeOf(st)==='deep'?3:st.hits?1:2,popTag=st=>({1:'Hits',3:'Deep cuts'})[popV(st)]||'';
+const hitOf=c=>{if(c.src==='own'||c.src==='seed')return c.rank<5?1:c.rank<10?.7:.2;const v=c.r&&CACHE.get('pop',c.r);if(v>0)return clamp((v-3)/3,0,1);return c.nv>=3?.8:c.nv===2?.5:c.src==='sim'&&c.rank<3?.6:.3};
 const newPerHour=st=>Math.round(15*(.05+.45*advOf(st)));
 const advName=st=>{const a=advOf(st);return a<.3?'Familiar':a<.45?'Mostly familiar':a<.6?'Some new':a<.85?'Adventurous':'Surprise me'};
 const advSub=st=>{const n=newPerHour(st);return `About ${n} new artist${n===1?'':'s'} an hour.`};
@@ -2009,7 +2014,8 @@ function scoreC(st,c,ctx){
   if(real&&fp.e1&&st.energy===3)w*=Math.exp(-Math.max(0,fp.e0-s.en,s.en-fp.e1)/3);if(st.energy===3&&ctx.core&&(ctx.core.has(ak)||fp.core.includes(ak)))w*=1.2}
  w*=Math.pow(.5,ctx.cnt[ak]||0);
  if(ctx.div&&ctx.div.n&&!c.tag){const y=yearOf(c),D=ctx.div,p=((y?D.dec[Math.floor(y/10)]||0:0)+(cf?D.fam[cf]||0:0))/(2*D.n);w*=1-DIVL[rng(st)]*p}
- if(!deep&&!c.tag&&ctx.pop!=null&&c.r){const v=CACHE.get('pop',c.r);if(v>0)w*=Math.exp(-Math.abs(v-ctx.pop)/2.5)}
+ if(st.hits&&!deep&&!c.tag)w*=.3+1.4*hitOf(c);
+ if(!deep&&!st.hits&&!c.tag&&ctx.pop!=null&&c.r){const v=CACHE.get('pop',c.r);if(v>0)w*=Math.exp(-Math.abs(v-ctx.pop)/2.5)}
  /* a blend: your side and your friend's take turns, whoever's taste weighs more */
  if(st.blend&&ctx.bal){const sd=bSide(st,c);if((sd==='t'&&ctx.bal>0)||(sd==='m'&&ctx.bal<0))w*=.15;else if(sd==='t'||sd==='m')w*=2}
  return Math.max(w,.0001)*(TEST.noRandom?1:.75+Math.random()*.5);
@@ -2827,7 +2833,7 @@ function renderPlaying(){
  if(!on)return;
  const tr=st.now;
  $('stName').textContent=st.name;
- stSumFill(st);$('stMode').textContent=st.kind==='playlist'?(st.sub||(st.id==='fresh'?'Updated every Friday':st.shuf?'Playlist · shuffled':'Playlist')):`${modeOf(st)==='deep'?'Deep cuts · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=st.kind==='playlist'?'':`${ENERGY[st.energy-1]} energy`;fitSt();
+ stSumFill(st);$('stMode').textContent=st.kind==='playlist'?(st.sub||(st.id==='fresh'?'Updated every Friday':st.shuf?'Playlist · shuffled':'Playlist')):`${popTag(st)?popTag(st)+' · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=st.kind==='playlist'?'':`${ENERGY[st.energy-1]} energy`;fitSt();
  const art=tr.live?(tr.song&&tr.song.art?bigArt(tr.song.art):''):tr.it&&tr.it.art?bigArt(tr.it.art):'';
  if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.live?tr.t:tr.a)}">`:tile(tr.live?tr.t:tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';{const u=$('blur');u.classList.remove('xf');void u.offsetWidth;u.classList.add('xf')}artTint(art);if(!art&&tr.live)setCv(monoOf(tr.t)[1])}
  {const sh=shown(tr);$('title').textContent=sh.t;$('artist').textContent=artLine(sh)}renderTrail();
@@ -2876,7 +2882,7 @@ async function openStation(st,fromStart){
 }
 function showFinding(st){
  $('npOn').hidden=false;$('npOff').hidden=true;$('app').classList.toggle('playing',curView==='playing');
- stSumFill(st);$('stName').textContent=st.name;$('stMode').textContent=`${modeOf(st)==='deep'?'Deep cuts · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=`${ENERGY[st.energy-1]} energy`;fitSt();
+ stSumFill(st);$('stName').textContent=st.name;$('stMode').textContent=`${popTag(st)?popTag(st)+' · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=`${ENERGY[st.energy-1]} energy`;fitSt();
  $('art').dataset.k='';$('art').innerHTML=tile(st.seeds[0].a);$('blur').style.backgroundImage='none';
  $('title').textContent='Tuning in…';$('artist').textContent=st.seeds[0].a;renderTrail();$('why').innerHTML='';$('sound').innerHTML='';
  $('upnext').innerHTML=loadRow('Finding songs for this station…');renderPreview();
@@ -3629,7 +3635,7 @@ $('npSeed').onclick=()=>{const st=curSt(),tr=st&&st.now;if(!tr)return;if(st.id==
 $('npSet').onclick=()=>{const st=curSt();if(!st)return;stPg='';openSheet(st.name,stationSheet(),$('npSet'),'station')};
 /* 5.9 (David): under the player's icon row, the station's settings in a few words */
 function stSumFill(st){const e=$('stSum'),b=$('npSet');if(!e)return;const on=!!st&&st.kind!=='playlist'&&st.id!=='live'&&!(st.now&&st.now.live);
- b.hidden=!on;e.hidden=!on;if(!on)return;const t=[modeOf(st)==='deep'?'Deep cuts':'',advName(st),ENERGY[(st.energy||3)-1],(ERAS.find(x=>x[0]===(st.era||''))||ERAS[0])[1]].filter(Boolean).join(' • ');if(e.textContent!==t)e.textContent=t}
+ b.hidden=!on;e.hidden=!on;if(!on)return;const t=[popTag(st),advName(st),ENERGY[(st.energy||3)-1],(ERAS.find(x=>x[0]===(st.era||''))||ERAS[0])[1]].filter(Boolean).join(' • ');if(e.textContent!==t)e.textContent=t}
 let lastV='';$('npClose').onclick=()=>{location.hash=lastV||'start'};
 
 $('lyr').onclick=()=>{const st=curSt();if(!st||!st.now||!LY.d)return;if(sideWide())return tabGo('Ly');lyOn(true)};
@@ -3638,18 +3644,19 @@ $('lyr').onclick=()=>{const st=curSt();if(!st||!st.now||!LY.d)return;if(sideWide
 /* ---------- 3.9: mode buttons on the player; Up next, Lyrics and About as tabs; the small player; car mode ---------- */
 const PMODES=[['fam','Familiar',20],['bal','Some new',50],['dis','Adventurous',80]];
 function modesHtml(st){const a=advOf(st),on=a<.4?'fam':a<.6?'bal':'dis';
- return PMODES.map(([k,l])=>`<button data-pm="${k}" aria-pressed="${on===k}">${l}</button>`).join('')+`<button data-pm="deep" aria-pressed="${!!st.deep}">Deep cuts</button>`}
+ return PMODES.map(([k,l])=>`<button data-pm="${k}" aria-pressed="${on===k}">${l}</button>`).join('')}
+const popBtns=st=>POPS.map(([l],i)=>`<button data-pm="${['hits','mix','deep'][i]}" aria-pressed="${popV(st)===i+1}">${l}</button>`).join('');
 function renderModes(){
  const st=curSt(),m=$('modes');if(!st||st.kind==='playlist'){m.innerHTML='';return}
  m.innerHTML=modesHtml(st);
 }
-$('sheetBody').addEventListener('click',e=>{if(e.target.closest('#swModes [data-pm]'))pmClick(e)});
+$('sheetBody').addEventListener('click',e=>{if(e.target.closest('#swModes [data-pm],#swPop [data-pm]'))pmClick(e)});
 const pmClick=$('modes').onclick=e=>{
  const b=e.target.closest('[data-pm]'),st=curSt();if(!b||!st||st.kind==='playlist')return;const k=b.dataset.pm;
  if(typeof st.adv!=='number')st.adv=Math.round(advOf(st)*100);
- if(k==='deep'){st.deep=!st.deep;st.mode=modeOf(st);requeue(st);renderPlaying()}
+ const pv={hits:1,mix:2,deep:3}[k];if(pv){if(popV(st)===pv)return;dialSet(st,'pop',pv)}
  else{const p=PMODES.find(x=>x[0]===k);if(b.getAttribute('aria-pressed')==='true')return;st.adv=p[2];st.mode=modeOf(st);requeue(st);renderPlaying();simExpand(st);toast(`${advName(st)}: ${advSub(st)} Up next has changed.`)}
- save();if(sheetKind==='switch')resheet(switchSheet());const f=(sheetKind==='switch'?$('swModes'):$('modes')).querySelector(`[data-pm="${k}"]`);if(f)f.focus({preventScroll:true});
+ save();if(sheetKind==='switch')resheet(switchSheet());const f=(sheetKind==='switch'?$(b.closest('#swPop')?'swPop':'swModes'):$('modes')).querySelector(`[data-pm="${k}"]`);if(f)f.focus({preventScroll:true});
 };
 let tabOn='Up',TABK='';
 function tabGo(k,show){
@@ -3819,7 +3826,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('car')
 /* Home: My Cyren (every station of yours in one mix, steered by a mood) and Jump back in (the last four you played) */
 const MYM=[['','Anything',3]];
 /* a mood turns My Cyren: energy, and how adventurous (or deep) it is */
-const mymSet=(st,m)=>{const o=m[3]||{},adv=o.adv??20,deep=o.deep?1:0;if(st.energy===m[2]&&(st.adv??20)===adv&&!!st.deep===!!deep)return false;st.energy=m[2];st.adv=adv;st.deep=deep;return true};
+const mymSet=(st,m)=>{const o=m[3]||{},adv=o.adv??20,deep=o.deep?1:0;if(st.energy===m[2]&&(st.adv??20)===adv&&!!st.deep===!!deep)return false;st.energy=m[2];st.adv=adv;st.deep=deep;st.hits=0;return true};
 /* My Cyren knows the time: what you play at this part of a weekday or a weekend becomes the first choice */
 const PARTS=h=>h<5?'Late night':h<11?'Morning':h<17?'Afternoon':h<22?'Evening':'Late night';
 let NM={k:'',v:null};
@@ -3957,10 +3964,11 @@ let stPg='',stMore=false,avAll=false;
 /* 9.2 (David: 'not a professional tuning set up'): each setting is a row of one-tap choices instead of a slider */
 const ADVS=[[20,'Familiar'],[35,'Mostly familiar'],[50,'Some new'],[75,'Adventurous'],[100,'Surprise me']];
 /* 9.3 (David: 'uneven pills'): one track of equal steps, the two ends named under it and the current choice in the middle */
-const tseg=(id,lab,opts,cur)=>`<div class="tseg" role="radiogroup" id="${id}" aria-labelledby="${lab}">${opts.map(([v,l],i)=>`<button role="radio" data-sv="${id}" data-v="${v}" aria-checked="${v==cur}" aria-label="${esc(l)}" tabindex="${v==cur?0:-1}">${i+1}</button>`).join('')}</div><div class="tends" aria-hidden="true"><span>${esc(opts[0][1])}</span><b>${esc((opts.find(o=>o[0]==cur)||opts[0])[1])}</b><span>${esc(opts[opts.length-1][1])}</span></div>`;
+const tseg=(id,lab,opts,cur,wd)=>`<div class="tseg" role="radiogroup" id="${id}" aria-labelledby="${lab}">${opts.map(([v,l],i)=>`<button role="radio" data-sv="${id}" data-v="${v}" aria-checked="${v==cur}"${wd?'':` aria-label="${esc(l)}"`} tabindex="${v==cur?0:-1}">${wd?esc(l):i+1}</button>`).join('')}</div>${wd?'':`<div class="tends" aria-hidden="true"><span>${esc(opts[0][1])}</span><b>${esc((opts.find(o=>o[0]==cur)||opts[0])[1])}</b><span>${esc(opts[opts.length-1][1])}</span></div>`}`;
 function dialSet(st,id,v){
  if(id==='energy'){st.energy=v;requeue(st);renderPlaying();toast(`${ENERGY[st.energy-1]} energy. Up next has changed to match.`)}
  else if(id==='near'){st.r5=v;misfit=0;requeue(st);renderPlaying();toast(`${NEAR[st.r5-1][0]}: ${NEAR[st.r5-1][1].toLowerCase()}.`)}
+ else if(id==='pop'){st.hits=v===1?1:0;st.deep=v===3?1:0;if(typeof st.adv!=='number')st.adv=Math.round(advOf(st)*100);st.mode=modeOf(st);if(st.hits)loadPop([...rtOf(st).cands.values()].map(c=>c.r)).catch(()=>{});requeue(st);renderPlaying();toast(`${POPS[v-1][0]}: ${POPS[v-1][1].toLowerCase()}. Up next has changed.`)}
  else if(id==='adv'){st.adv=v;st.mode=modeOf(st);requeue(st);renderPlaying();simExpand(st);toast(`${advName(st)}: ${advSub(st)} Up next has changed.`)}
  save();
 }
@@ -3994,13 +4002,14 @@ function stationSheet0(){
  return `<section><h3>Tune it</h3><p class="sub">Hear four songs it might play and say which fit.</p><button class="btn" data-o="tune">Start</button></section>
  ${aiOn()?`<section><h3>Tell Cyren</h3><label for="aiSt" class="sub" style="display:block">Say how this station should change.</label><textarea id="aiSt" class="aiT" maxlength="500" enterkeyhint="send" placeholder="More 80s synth, fewer ballads"></textarea><div class="btns" style="margin-top:12px"><button class="btn solid" data-o="aist" data-needs="aiSt" disabled>Send</button>${st.cn?`<button class="btn quiet" data-o="aiforget">Forget this</button>`:''}</div>${st.cn?`<p class="so"><b>Your station so far</b>${esc(st.cn)}</p>`:''}</section>`:''}
  <section><h3 id="advH">How much new music</h3><p class="sub">${advSub(st)}</p>${tseg('adv','advH',ADVS.map(([v,l])=>[v,l]),ADVS.find(x=>x[1]===advName(st))[0])}</section>
+ <section><h3 id="popH">Hits or deep cuts</h3><p class="sub">${POPS[popV(st)-1][1]}.</p>${tseg('pop','popH',POPS.map(([l],i)=>[i+1,l]),popV(st),1)}</section>
  <section><h3 id="enH">Energy</h3><p class="sub">Calmer or livelier songs.</p>${tseg('energy','enH',ENERGY.map((l,i)=>[i+1,l]),st.energy)}</section>
  <section><h3>Era</h3><p class="sub">Songs from one period.</p><div class="chips era" role="group" aria-label="Era">${ERAS.map(([v,l])=>`<button class="chip${(st.era||'')===v?' on':''}" data-era="${v}" aria-pressed="${(st.era||'')===v}">${l}</button>`).join('')}</div></section>
  <section><h3>Artists in this station</h3>${seeds}${add?`<h4 class="avh">Add more like this</h4>`:''}<div class="avrow" id="variety">${add}</div>
  <label for="vIn" class="sub" style="display:block;margin:14px 0 0">Or type any artist</label><div class="field"><input id="vIn" autocomplete="off" placeholder="Artist name" enterkeyhint="done"><button class="btn" data-o="addvar" data-needs="vIn">Add</button></div></section>
  <section class="rows"><details id="stMore" ${stMore?'open':''} ontoggle="stMore=this.open"><summary class="srow nav"><b>More</b>${svgChev}</summary>
  <div style="padding:8px 0 12px"><p class="sub" id="nearH" style="margin:0 0 10px"><b>Range:</b> ${NEAR[rng(st)-1][1]}.</p>${tseg('near','nearH',NEAR.map(([l],i)=>[i+1,l]),rng(st))}</div>
- <label class="kv srow" style="cursor:pointer;border-top:1px solid var(--line)"><span><b>Deep cuts</b><small>Lesser-played songs</small></span><input type="checkbox" role="switch" id="deep" ${modeOf(st)==='deep'?'checked':''} style="width:26px;height:26px;accent-color:var(--mint);flex:none"></label></details>
+ </details>
  <button class="srow nav" data-o="stp" data-pg="save"><b>Save as a playlist</b>${svgChev}</button>
  <button class="srow nav" data-o="taste"><b>Your taste</b>${svgChev}</button></section>
  <section><button class="btn danger" data-o="delst">Remove this station</button></section>`;
@@ -4378,13 +4387,13 @@ async function sharePlaylist(id,how){
 const STLINK='https://cypressreader.com/Cyren/#st=';
 const b64u=x=>btoa(unescape(encodeURIComponent(x))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const unb64u=x=>decodeURIComponent(escape(atob(x.replace(/-/g,'+').replace(/_/g,'/'))));
-function stLink(st){const o={n:st.name,s:st.seeds.map(x=>x.type==='song'?{t:x.t,a:x.a}:{a:x.a}),m:modeOf(st),e:st.energy,v:Math.round(advOf(st)*100)};if(st.deep)o.d=1;if(st.near)o.r=st.near;if(st.r5)o.g=st.r5;if(st.era)o.y=st.era;return STLINK+b64u(JSON.stringify(o))}
+function stLink(st){const o={n:st.name,s:st.seeds.map(x=>x.type==='song'?{t:x.t,a:x.a}:{a:x.a}),m:modeOf(st),e:st.energy,v:Math.round(advOf(st)*100)};if(st.deep)o.d=1;if(st.hits)o.h=1;if(st.near)o.r=st.near;if(st.r5)o.g=st.r5;if(st.era)o.y=st.era;return STLINK+b64u(JSON.stringify(o))}
 function stParse(txt){
  const m=/#st=([A-Za-z0-9_-]{8,4000})/.exec(String(txt||''));if(!m)return null;
  try{const j=JSON.parse(unb64u(m[1])),cut=v=>String(v||'').trim().slice(0,200);
   const seeds=(Array.isArray(j.s)?j.s:[]).slice(0,6).filter(x=>x&&cut(x.a)).map(x=>cut(x.t)?{type:'song',t:cut(x.t),a:cut(x.a)}:{type:'artist',a:cut(x.a)});
   if(!seeds.length)return null;
-  return {name:cut(j.n).slice(0,60)||(seeds[0].t||seeds[0].a)+' radio',seeds,mode:MODES[j.m]?j.m:'familiar',adv:typeof j.v==='number'?clamp(Math.round(j.v),0,100):j.m==='discovery'?100:0,deep:!!(j.d||j.m==='deep'),energy:clamp(Math.round(+j.e||3),1,5),near:[1,2,3].includes(j.r)?j.r:0,r5:[1,2,3,4,5].includes(j.g)?j.g:0,era:ERAS.some(e=>e[0]&&e[0]===j.y)?j.y:''};
+  return {name:cut(j.n).slice(0,60)||(seeds[0].t||seeds[0].a)+' radio',seeds,mode:MODES[j.m]?j.m:'familiar',adv:typeof j.v==='number'?clamp(Math.round(j.v),0,100):j.m==='discovery'?100:0,deep:!!(j.d||j.m==='deep'),hits:j.h&&!j.d?1:0,energy:clamp(Math.round(+j.e||3),1,5),near:[1,2,3].includes(j.r)?j.r:0,r5:[1,2,3,4,5].includes(j.g)?j.g:0,era:ERAS.some(e=>e[0]&&e[0]===j.y)?j.y:''};
  }catch(e){return null}
 }
 async function sendSong(tr){
@@ -4406,7 +4415,7 @@ async function sendStation(st){
 function stImport(x){
  const sk='l|'+x.seeds.map(s=>s.type==='song'?keyOf(s.t,s.a):artistKey(s.a)).join('+');
  let st=DB.stations.find(s=>s.sk===sk);
- if(!st){st={id:'s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),sk,name:x.name,seeds:x.seeds,mode:x.mode,adv:x.adv,deep:x.deep,aw:{},energy:x.energy,when:nowMs(),now:null,queue:[],saved:false,fresh:1};if(x.near)st.near=x.near;if(x.r5)st.r5=x.r5;if(x.era)st.era=x.era;DB.stations.push(st)}
+ if(!st){st={id:'s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),sk,name:x.name,seeds:x.seeds,mode:x.mode,adv:x.adv,deep:x.deep,hits:x.hits,aw:{},energy:x.energy,when:nowMs(),now:null,queue:[],saved:false,fresh:1};if(x.near)st.near=x.near;if(x.r5)st.r5=x.r5;if(x.era)st.era=x.era;DB.stations.push(st)}
  if(sheetOpen())closeSheet();wantPlay=true;openStation(st,true);toast(`${st.name} is in your Library now.`);
 }
 /* ---------- 7.9: send a playlist: a link that carries its name and songs, squeezed small, so it needs no account and
@@ -4782,7 +4791,7 @@ function switchSheet(){
  const body=swList();
  const st=curSt();libTidy();
  return `${st?`<button class="opt" data-o="station">${icTune}<span><b>${st.kind==='playlist'?'Playlist details':'Station settings'}</b></span></button>`:''}
- ${st&&st.kind!=='playlist'?`<div class="modes" id="swModes" role="group" aria-label="How adventurous this station is" style="display:flex;flex-wrap:wrap;margin:12px 0 0">${modesHtml(st)}</div><p class="fine" style="margin-top:6px">${esc(ENERGY[st.energy-1])} energy</p>`:''}
+ ${st&&st.kind!=='playlist'?`<div class="modes" id="swModes" role="group" aria-label="How adventurous this station is" style="display:flex;flex-wrap:wrap;margin:12px 0 0">${modesHtml(st)}</div><div class="modes" id="swPop" role="group" aria-label="Hits or deep cuts" style="display:flex;flex-wrap:wrap;margin:8px 0 0">${popBtns(st)}</div><p class="fine" style="margin-top:6px">${esc(ENERGY[st.energy-1])} energy</p>`:''}
  <div class="field" style="margin-top:14px"><input id="swQ" type="search" autocomplete="off" value="${esc(($('swQ')||{}).value||'')}" placeholder="Search your stations" aria-label="Search your stations and playlists" style="flex:1 1 auto"></div><div id="swList">${body}</div>
  <div class="btns" style="margin-top:18px"><button class="btn" data-o="golib">Open your whole library</button></div>`;
 }
@@ -5078,7 +5087,7 @@ function moodStation(id){
  let st=DB.stations.find(s=>s.sk==='mood:'+id);
  if(!st){st={id:'s'+nowMs().toString(36)+id,sk:'mood:'+id,name:m[1],seeds,mode:'familiar',energy:m[2],near:3,when:nowMs(),now:null,queue:[],saved:false};DB.stations.push(st)}
  else{st.seeds=seeds;st.now=null;st.queue=[];st.past=[];delete RT[st.id]}
- {const o=m[4]||{};st.energy=m[2];if(o.adv!=null)st.adv=o.adv;else delete st.adv;st.deep=o.deep?1:0;if(R){st.fe=Object.assign({},R.fe);st.mr={bpm:R.bpm||null,md:R.md==null?null:R.md,vo:R.vo||0}}else{delete st.fe;delete st.mr}}
+ {const o=m[4]||{};st.energy=m[2];if(o.adv!=null)st.adv=o.adv;else delete st.adv;st.deep=o.deep?1:0;st.hits=0;if(R){st.fe=Object.assign({},R.fe);st.mr={bpm:R.bpm||null,md:R.md==null?null:R.md,vo:R.vo||0}}else{delete st.fe;delete st.mr}}
  au.pause();openStation(st,true);
 }
 /* ---------- discovery: new music, found for you ----------

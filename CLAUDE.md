@@ -41,8 +41,8 @@ serves `www/` straight from `main` and relays the YouTube search.
 into a scratch folder, `npx cap add android`, `APP_LABEL=x.y python3 scripts/prepare_android.py`, `npx cap sync android`,
 then in `android/`: `ANDROID_HOME=/opt/android-sdk ./gradlew assembleRelease lintRelease --no-daemon -q --max-workers=1`.
 
-## Review pages: "the Listening Booth" style (David's favorite, named 20 Dec 2026)
-When David asks for suggestions "in the style I like" or "Listening Booth": a dark plum page (`#0e0c10`, panels `#18151b`), Archivo
+## Review pages: "my style" = the Listening Booth (David's favorite, named 20 Dec 2026; 21 Dec: "can we just call it my style")
+When David asks for "my style", "in the style I like" or "Listening Booth": a dark plum page (`#0e0c10`, panels `#18151b`), Archivo
 headings, Inter text, coral accent `#ff5d73`, a spinning record in the header, tabs across the top (Start here = the panel's picks,
 then one tab per expert panel with its verdict), one card per idea (Today / Change / Who does this / Uses), buttons
 Build / With changes / Skip plus a note, marks saved in the page's `decisions` collection (doc id = card id; `choice` y|c|n, `note`),
