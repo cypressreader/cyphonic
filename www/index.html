@@ -759,6 +759,11 @@ html.pvt::view-transition-group(cyart){z-index:3}
 /* 9.5.2: David's pictures on the Live radio tiles, the My Cyren card and two empty spots */
 .gk:not(.gall){background:linear-gradient(90deg,#0b0d0c 8%,rgb(11 13 12/.4) 40%,transparent 66%),var(--gp) right -6px center/auto 128% no-repeat,#0b0d0c;text-shadow:0 1px 6px #000}.gk::after{display:none}
 .mycard .mybg::before{content:'';position:absolute;inset:0;z-index:1;background:url(covers/x-ribbon.webp) right top/cover no-repeat;mix-blend-mode:screen;opacity:.5;pointer-events:none}
+.mycard .mybg::before{inset:-6% -16%;animation:ribbon 22s ease-in-out infinite alternate paused;will-change:transform}.auon .mycard .mybg::before{animation-play-state:running}
+@keyframes ribbon{from{transform:translate3d(-9%,2%,0) scale(1.02)}to{transform:translate3d(9%,-3%,0) scale(1.1)}}
+@media(prefers-reduced-motion:reduce){.mycard .mybg::before{animation:none!important}}
+.stile,.find,.gk{transition:transform .12s ease-out,opacity .12s ease-out,filter .5s ease-out}
+.stile:active,.find:active,.gk:not(.gall):active{opacity:1;filter:brightness(1.35) saturate(1.15);transition:transform .12s ease-out,filter .04s}
 #pandoraCard{position:relative}#pandoraCard:not(.has)::after{content:'';position:absolute;right:14px;top:50%;width:84px;height:84px;margin-top:-42px;border-radius:12px;background:url(covers/x-heart.webp) center/cover}#pandoraCard:not(.has)>p{padding-right:96px}
 #lib0::before{content:'';display:block;width:132px;height:132px;margin:8px 0 6px;border-radius:16px;background:url(covers/x-deck.webp) center/cover}
 :root[data-look=light] .card,:root[data-look=light] .find,:root[data-look=light] .near,:root[data-look=light] #jbiTiles>.jt:first-child:not(:only-child){box-shadow:0 8px 22px -16px rgb(19 34 26/.45)}
@@ -3845,7 +3850,7 @@ async function lbConnect(){
  DB.lbt=tk;DB.lbu=r.j.user_name||'';save();reAbout();toast(`Connected to ListenBrainz as ${DB.lbu}.`);lbSend()}
 au.addEventListener('pause',lsTick);au.addEventListener('play',lsTick);
 /* the pinned tile's sound bars hold still while the music is paused */
-au.addEventListener('pause',()=>{if(!wantPlay)document.documentElement.classList.add('aupaused')});au.addEventListener('play',()=>document.documentElement.classList.remove('aupaused'));
+au.addEventListener('pause',()=>{if(!wantPlay)document.documentElement.classList.add('aupaused')});au.addEventListener('play',()=>document.documentElement.classList.remove('aupaused'));au.addEventListener('play',()=>document.documentElement.classList.add('auon'));au.addEventListener('pause',()=>{if(!wantPlay)document.documentElement.classList.remove('auon')});
 setInterval(()=>{if(LS.tr&&LS.ms>=60000)lsCommit()},30000);
 addEventListener('pagehide',lsCommit);addEventListener('online',()=>{if(DB.lbq&&DB.lbq.length)lbSend()});
 let statM='';
