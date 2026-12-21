@@ -990,7 +990,9 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 /* the Up next menu: an icon for each choice */
  .sheet .srow.mi>svg{color:var(--soft)}.sheet .srow.mi.on>svg{color:var(--acc)}.sheet .srow.mi>span{flex:1}.sheet .srow.mi small{display:block;color:var(--soft);font-size:13px}
 @media(min-width:680px){
- :where(:root:not(.seg)) #v-playing .side{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--bg) 38%,transparent) 72px);border:0;border-radius:0;margin:0;padding-right:20px}
+ /* 9.7 (David, 21 Dec: without a division 'it looks odd'; he picked frosted glass): Up next, Lyrics and This song sit in a frosted panel that takes
+    the color of the moving background behind it */
+ :where(:root:not(.seg)) #v-playing .side{background:rgb(255 255 255/.07);-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);border:1px solid rgb(255 255 255/.12);border-radius:26px;margin:0 18px 18px 6px;padding:6px 16px 8px}
  :where(:root:not(.seg)) #upnext .meta small{color:color-mix(in srgb,var(--ink) 74%,transparent)}
  :where(:root:not(.seg)) #v-playing .side .tabs{margin:4px 0 6px;padding:0}
  :where(:root:not(.seg)) #v-playing .side>[role=tabpanel]{padding-inline:0 4px}
@@ -1214,7 +1216,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='9.6';
+const APP_LABEL='9.7';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';

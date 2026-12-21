@@ -149,7 +149,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         oneLine: [...U.querySelectorAll(':scope>li:not(.tn) .meta b')].filter(b => b.textContent.length < 30).every(b => b.getBoundingClientRect().height < 30), dots: getComputedStyle(U.querySelector(':scope>li:not(.tn)'), '::after').content, radius: side.borderTopLeftRadius, border: side.borderTopWidth, hint: vis(document.getElementById('upHint')) }; });
     ok(v.past === 2 && !v.now && v.first, 'the two songs just played, then Up next in order (20 Dec review: no row repeating the song that is playing): ' + JSON.stringify(v));
     ok(v.thumbs === 0 && v.oneLine && v.dots === 'none', 'no buttons and no dots on the rows, and a usual name keeps one line: ' + JSON.stringify(v));
-    ok(v.radius === '0px' && v.border === '0px' && v.hint, 'no box around the right side, and a hint says to hold a song: ' + JSON.stringify(v));
+    ok(v.radius === '26px' && v.border === '1px' && v.hint, '9.7 (David changed his mind): the right side sits in a frosted panel, and a hint says to hold a song: ' + JSON.stringify(v));
     /* hold a song and let go: its menu; Like from it */
     const row = page.locator('#upnext>li:not(.tp):not(.tn) [data-k]').nth(2), k = await row.getAttribute('data-k'), bx = await row.boundingBox();
     await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down(); await sleep(600); await page.mouse.up();
