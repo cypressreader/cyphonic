@@ -3810,6 +3810,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(true, 'S6: a silence three waits long moves on to the next song');
     await ctx.close();
   };
+  tests['9.6: holiday songs stay off the country charts unless Settings turns them on'] = async () => {
+    const { ctx, page } = await open({ hash: '#explore' });
+    const play = async () => { await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=ca]'); await page.click('#sheetBody [data-o=wnow]');
+      await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:ca' && s.now; }, null, { timeout: 8000 }); await sleep(300);
+      return S(page, () => { const s = window.__cy.curSt(); return [s.now].concat(s.queue, s.past || []).map(x => x.t); }); };
+    const HOL = ['Underneath the Tree', 'Run Rudolph Run', 'クリスマスソング'];
+    const off = await play();
+    ok(off.length >= 10 && !off.some(t => HOL.includes(t)), 'with the switch off, no holiday song plays (Apple\'s tag, the title, Japanese): ' + off.slice(0, 5).join(', '));
+    await gear(page, 'play'); const sw = page.locator('#holSw');
+    ok(await sw.count() === 1 && !(await sw.isChecked()), 'Settings, Playback has a Holiday songs switch, off to start');
+    await sw.click(); ok(await S(page, () => window.__cy.DB.hol === true), 'the switch is kept');
+    await page.click('#sheetClose').catch(() => {});
+    const on = await play();
+    ok(HOL.every(t => on.includes(t)), 'with it on, the chart plays them too: ' + on.slice(0, 5).join(', '));
+    await ctx.close();
+  };
   tests['full songs from YouTube'] = async () => {
     /* 1: choosing the right video from a search answer */
     let { ctx, page } = await open({});

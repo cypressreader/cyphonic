@@ -1344,6 +1344,12 @@ function itArtistSongs(name,lo){return cached('top',artistKey(name),14*DAY,()=>i
   for(const s of itSongs(j)){if(artistKey(s.a)!==ak||!s.prev)continue;const k=norm(s.t);if(seen.has(k)||BADVER.test(s.t))continue;seen.add(k);out.push(s)}
   return out}))}
 function itRecent(aid){return itq.add(IT+'/lookup?id='+aid+'&entity=song&sort=recent&limit=12&country='+cc(),false).then(itSongs)}
+/* 9.6 (David, 20 Dec: the Canada chart was 38 Christmas songs out of 50): a holiday song is one Apple files under Holiday or
+   Christmas, or one whose title says so (Rock and Pop copies of Christmas songs carry no Holiday tag). Off unless Settings,
+   Playback, 'Holiday songs' is on (DB.hol) */
+const HOLT=/\b(christmas|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad|feliz natal|natale|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide|first noel)\b|クリスマス|크리스마스|圣诞|聖誕/i;
+const holG=g=>/holiday|christmas/i.test(String(g||''));
+const isHol=c=>!!c&&(HOLT.test(String(c.t||''))||holG(c.h)||holG(c.it&&c.it.g));
 const BADVER=/\b(karaoke|tribute|instrumental version|made famous|originally performed|in the style of|cover version|8[- ]?bit|lullaby|nightcore|sped[- ]up|slowed)\b/i;
 const LIVEVER=/\b(live|demo|acoustic version|remix)\b/i;
 const REDO=/\b(re-?recorded|re-?recording|remaster(ed)?|\d{4} version)\b/i, HITSALB=/\b(greatest hits|best of|the hits|collection|essentials?|anthology|now that.s what)\b/i;
@@ -1361,9 +1367,11 @@ const yearOf=c=>{const y=c&&c.r?CACHE.get('yr',c.r):0;return y||(c&&c.it&&c.it.d
 function eraY(st,y){if(st.era==='new')return y>=new Date(nowMs()).getFullYear()-2;const e=+st.era;return e===1960?y<1970:y>=e&&y<e+10}
 function fits(st,c){
  if(!c||!st||st.kind==='playlist')return true;
+ if(!DB.hol&&HOLT.test(String(c.t||'')))return false;
  if(st.era){const y=yearOf(c);if(y&&!eraY(st,y))return false}
  const it=c.it;if(!it)return true;
  if(DB.clean&&it.x)return false;
+ if(!DB.hol&&holG(it.g))return false;
  if(rng(st)===1&&st.g&&it.g&&fam(it.g)!==st.g)return false;
  return true}
 /* a song in line that can't be judged yet: its year or Apple's details are still unknown */
@@ -4141,6 +4149,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.name==='yt'){DB.yt=e.target.checked;save();reAbout();return}
  if(e.target.name==='ytI'){DB.ytI=e.target.checked;save();reAbout();if(DB.ytI)toast('The next song plays in full. Tap its video on the cover to start it.');return}
  if(e.target.name==='clean'){DB.clean=e.target.checked;save();if(st&&st.kind!=='playlist'){misfit=0;requeue(st);renderUpNext()}return}
+ if(e.target.name==='hol'){DB.hol=e.target.checked;save();if(st&&st.kind!=='playlist'){misfit=0;requeue(st);renderUpNext()}return}
  if(!st)return;
  if(e.target.id==='deep'){st.deep=e.target.checked;if(typeof st.adv!=='number')st.adv=Math.round(advOf(st)*100);st.mode=modeOf(st);requeue(st);renderPlaying();return}
 });
@@ -4813,7 +4822,8 @@ function aboutSheet(){
  if(setPg==='play')return back+`<section class="rows">${ytHttp()?IYT()?sw('ytI','Full songs','From YouTube, while Cyren is on screen: tap the video once to start. With the screen locked, 30-second previews play.',DB.ytI===true,'id="ytSw"'):sw('yt','Full songs',natHttp()?'From YouTube. Off plays 30-second previews.':'From YouTube. They stop when an iPhone locks.',DB.yt!==false,'id="ytSw"'):''}
  ${IOS?'':`<div class="kv srow"><span><label for="chg"><b>Song changes</b></label></span><select id="chg" name="chg" ${SEL}>${[['off','Off'],['fade','Fade'],['auto','Blend, Cyren chooses'],['3','Blend 3 seconds'],['6','Blend 6 seconds'],['12','Blend 12 seconds']].map(([k,t])=>`<option value="${k}" ${chgOf()===k?'selected':''}>${t}</option>`).join('')}</select></div>
  ${sw('level','Even volume','',DB.level!==false)}`}
- ${sw('clean','Skip explicit songs','',DB.clean,'id="cleanSw"')}</section>`;
+ ${sw('clean','Skip explicit songs','',DB.clean,'id="cleanSw"')}
+ ${sw('hol','Holiday songs','Off keeps Christmas and other holiday songs out of every station and chart.',DB.hol,'id="holSw"')}</section>`;
  if(setPg==='ai')return back+`<section class="rows">${sw('ai','Tell Cyren','“Say why” after you like, dislike or skip a song, and a Tell Cyren box in each station.',DB.ai!==false)}</section>${DB.aim?`<section><h3>Cyren remembers</h3><p class="sub">${esc(DB.aim)}</p><button class="btn" data-o="aimforget">Forget this</button></section>`:''}`;
  if(setPg==='acct')return back+`<section class="rows"><div class="kv srow"><span><b>Signed in as ${esc(DB.me||'')}</b><small>${DB.own?'Owner':''}</small></span><button class="btn" data-o="signout">Sign out</button></div></section>`;
  if(setPg==='people'||setPg==='person')return peopleHtml(back);
@@ -5331,22 +5341,22 @@ async function loadRising(){
 
 /* 7. Around the world: what each country is playing most, from Apple's free charts, refreshed daily */
 const WORLD=[['br','Brazil','#2f9e5b','#0f4d2a'],['jp','Japan','#e0566b','#7a1d2e'],['ng','Nigeria','#3aa86a','#11502f'],['kr','South Korea','#4a7fe0','#1c3a84'],['fr','France','#6a78e0','#2a2f7a'],['mx','Mexico','#e0873a','#7a3a12'],['gb','United Kingdom','#8a6cc0','#33245a'],['ie','Ireland','#3aa86a','#11502f'],['in','India','#e8a23c','#8a4a12'],['za','South Africa','#d8b43c','#6a4a12'],['es','Spain','#e05a3a','#7a1f12'],['ar','Argentina','#5aa8e0','#1d4f7a'],['ca','Canada','#e04a4a','#7a1616'],['tw','Taiwan','#3ab0a8','#0f4f4a'],['jm','Jamaica','#c8b830','#3a5a14']];
-function chartOf(c){return cached('chart2',c,DAY,async()=>{
+function chartOf(c){return cached('chart3',c,DAY,async()=>{
  let L=[];
- try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/50/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||'',id:x.id||''}))}catch(e){}
- if(!L.length){const j=await getJSON(IT+'/'+c+'/rss/topsongs/limit=50/json');L=((j&&j.feed&&j.feed.entry)||[]).map(e=>({t:(e['im:name']||{}).label,a:(e['im:artist']||{}).label,art:((e['im:image']||[]).slice(-1)[0]||{}).label||'',id:((e.id||{}).attributes||{})['im:id']||''}))}
- return L.filter(x=>x.t&&x.a).slice(0,50)})}
+ try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/100/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||'',id:x.id||'',h:(x.genres||[]).map(g=>g.name).join(',')}))}catch(e){}
+ if(!L.length){const j=await getJSON(IT+'/'+c+'/rss/topsongs/limit=100/json');L=((j&&j.feed&&j.feed.entry)||[]).map(e=>({t:(e['im:name']||{}).label,a:(e['im:artist']||{}).label,art:((e['im:image']||[]).slice(-1)[0]||{}).label||'',id:((e.id||{}).attributes||{})['im:id']||'',h:((e.category||{}).attributes||{}).label||''}))}
+ return L.filter(x=>x.t&&x.a).slice(0,100)})}
 /* 5.8, the panel: a chart can be one artist's new album (Argentina: Anuel AA from #1 to #8). Keep the chart's order but
    let at least 3 other songs play before the same lead artist comes back, while there are others to play */
 const leadArt=a=>artistKey(String(a).split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b|\bwith\b)\s*/i)[0]);
 function spreadArt(T,gap){gap=gap||3;const left=T.slice(),out=[];
  while(left.length){const near=out.slice(-gap).map(t=>leadArt(t.a));let i=left.findIndex(t=>!near.includes(leadArt(t.a)));if(i<0)i=0;out.push(left.splice(i,1)[0])}
  return out}
-async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(1500);for(const w of WORLD){if(CACHE.get('chart2',w[0],DAY))continue;await sleep(400);try{await chartOf(w[0])}catch(e){}}}
+async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(1500);for(const w of WORLD){if(CACHE.get('chart3',w[0],DAY))continue;await sleep(400);try{await chartOf(w[0])}catch(e){}}}
 async function playWorld(c){
  const w=WORLD.find(x=>x[0]===c);if(!w)return;let L=[];
  try{L=await chartOf(c)}catch(e){}
- const T=L.map((x,i)=>mkTrack(x.t,x.a,{art:x.art,iid:x.id||'',cc:c.toUpperCase(),src:'world',why:`#${i+1} in ${w[1]}`})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]&&!BADVER.test(t.t));
+ const T=L.map((x,i)=>({...x,r:i+1})).filter(x=>DB.hol||!isHol(x)).map(x=>mkTrack(x.t,x.a,{art:x.art,iid:x.id||'',cc:c.toUpperCase(),src:'world',why:`#${x.r} in ${w[1]}`})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]&&!BADVER.test(t.t));
  if(!T.length){toast(`Apple didn’t send the ${w[1]} chart just now. Try again in a moment.`);return}
  playMix('world:'+c,'Top songs in '+w[1],spreadArt(T),'','Updated every day');
 }
