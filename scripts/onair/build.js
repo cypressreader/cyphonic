@@ -27,8 +27,8 @@ const ST = {
   S15: { q: ['metal hits', 'hard rock', 'metalcore'], xm: ['liquidmetal', 'octane'], ap: ['Metal', 'Hard Rock'] },
   S16: { q: ['jazz classics', 'modern jazz'], xm: ['realjazz'], ap: ['Jazz'] },
   S17: { q: ['film scores', 'classical essentials', 'neoclassical'], xm: ['symphonyhall'], ap: ['Classical', 'Soundtrack'] },
-  S18: { q: ['lofi beats', 'chillhop'], xm: [] },
-  S19: { q: ['pop punk', 'emo classics'], xm: [] },
+  S18: { q: ['lofi hip hop', 'lofi beats', 'chillhop'], xm: [] },
+  S19: { q: ['pop punk', '2000s pop punk', 'emo classics'], xm: [] },
   S20: { q: ['k-pop hits', 'j-pop'], xm: ['siriusxmkpop'], ap: ['K-Pop', 'J-Pop'] },
   X1: { q: ['reggae classics', 'dancehall', 'roots reggae'], xm: [], ap: ['Reggae'] },
   X3: { q: ['motown', '60s soul', 'classic soul'], xm: ['smokeyssoultown'] },
@@ -56,7 +56,9 @@ async function xm(ch) {
 /* listener playlists of a style: the first six with a sensible size, up to 100 songs each */
 async function dz(q) {
   const s = await get('https://api.deezer.com/search/playlist?q=' + encodeURIComponent(q) + '&limit=25'); const L = [];
-  for (const p of ((s && s.data) || []).filter(p => p.nb_tracks >= 25 && p.nb_tracks <= 400).slice(0, 6)) {
+  /* a playlist counts only when its title names the style (a 'lofi' search also finds anything a listener tagged that way) */
+  const w = q.toLowerCase().split(/\s+/).filter(x => x.length > 2 && !/^(hits|new|classics?|essentials|\d+s)$/.test(x)), named = t => { t = String(t || '').toLowerCase().replace(/[-_]/g, ''); return !w.length || w.some(x => t.includes(x.replace(/-/g, ''))) };
+  for (const p of ((s && s.data) || []).filter(p => p.nb_tracks >= 25 && p.nb_tracks <= 400 && named(p.title)).slice(0, 6)) {
     const j = await get('https://api.deezer.com/playlist/' + p.id + '/tracks?limit=100'); await sleep(200);
     L.push(((j && j.data) || []).filter(x => x && x.title && x.artist).map(x => [x.title_short || x.title, x.artist.name]));
   }
@@ -68,6 +70,7 @@ async function main() {
     .map((x, i) => ({ t: x.name, a: x.artistName, r: i, g: (x.genres || []).map(g => g.name) }));
   const out = { at: new Date().toISOString(), st: {} }, xmCache = {};
   for (const [id, d] of Object.entries(ST)) {
+    if (process.env.ONLY && !process.env.ONLY.split(',').includes(id)) { if (prev.st[id]) out.st[id] = prev.st[id]; continue }  /* a trial of a few stations */
     const S = new Map(), add = (t, a, w, ty) => {
       if (!t || !a || HOL.test(t) || BAD.test(t)) return; const k = key(t, a); if (!k || k.startsWith('|')) return;
       const c = S.get(k) || { t, a, w: 0, by: {} }; c.w += w; c.by[ty] = (c.by[ty] || 0) + w; S.set(k, c);
