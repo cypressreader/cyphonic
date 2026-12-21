@@ -234,6 +234,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await at('pUp'); await page.mouse.wheel(0, 900); await sleep(400);
       const a1 = await S(page, () => [document.getElementById('art').getBoundingClientRect().top, document.getElementById('pUp').scrollTop, document.getElementById('tabUp').getBoundingClientRect().top > 0]);
       ok(a1[0] === a0 && a1[1] > 0 && a1[2], 'scrolling the list leaves the cover where it was and keeps the tabs in view: ' + JSON.stringify([a0].concat(a1)));
+      /* 21 Dec report from the Fold: 'This song' took two lines. Every tab stays on one line inside its own space, with larger phone text too */
+      const tb = await S(page, () => [17, 22].map(px => [...document.querySelectorAll('#tabs button')].filter(b => b.offsetParent).map(b => { b.style.fontSize = px + 'px'; const g = document.createRange(); g.selectNodeContents(b); const t = g.getBoundingClientRect(), r = b.getBoundingClientRect(), o = [b.textContent, g.getClientRects().length, Math.round(r.width - t.width)]; b.style.fontSize = ''; return o; })));
+      ok(tb.every(z => z.length === 3 && z.every(x => x[1] === 1 && x[2] >= 0)), vp.width + 'x' + vp.height + ': Up next, Lyrics and Info each fit on one line, with larger text too: ' + JSON.stringify(tb));
       /* 5.2 report: on This song (a long story about the artist) the whole page still scrolled, player and all */
       await page.click('#tabAb'); await sleep(300);
       await S(page, () => { document.getElementById('abMore').insertAdjacentHTML('beforeend', '<p>' + 'A long story about the band. '.repeat(400) + '</p>'); });
@@ -1109,7 +1112,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await c.ctx.close();
   };
   tests['playlists: thumbs-up songs, and the next 25'] = async () => {
-    const { ctx, page } = await open();
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });  /* the short stand-in song could end between reading its title and the thumb */
     await page.waitForSelector('#v-start.on');
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     await openSt(page, 'save'); await page.waitForSelector('[data-o="savelikes"]');
@@ -2836,7 +2839,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/About the song/.test(ab) && /Fleetwood Mac/.test(ab) && /Wikipedia/.test(ab), 'and tells its story, with where it came from');
     ok(await page.locator('#pUp').isHidden() && await page.getAttribute('#tabAb', 'aria-selected') === 'true', 'one tab shows at a time');
     await shot(page, 'v39-about');
-    ok(await page.locator('#tabLy').isHidden() && /This song/.test(await text(page, '#tabAb')), 'two tabs: Up next and This song');
+    ok(await page.locator('#tabLy').isHidden() && /^\s*Info\s*$/.test(await text(page, '#tabAb')), 'two tabs: Up next and Info');
     await page.click('#lyBtn'); await page.waitForFunction(() => /No lyrics/.test(document.getElementById('lyv').innerText), null, { timeout: 6000 }); await page.click('#lyv');
     ok(true, 'Lyrics says so when there are none');
     await page.focus('#tabAb'); await page.keyboard.press('ArrowLeft');

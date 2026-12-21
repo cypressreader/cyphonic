@@ -318,7 +318,7 @@ html{overflow-x:clip}
 .modes:empty{display:none}
 #v-playing.tight .modes{margin-top:8px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
-.tabs button{flex:1;min-height:48px;background:none;border:0;border-bottom:2px solid transparent;color:var(--soft);font-size:17px;font-weight:600}
+.tabs button{flex:1 0 auto;min-height:48px;padding-inline:4px;white-space:nowrap;background:none;border:0;border-bottom:2px solid transparent;color:var(--soft);font-size:17px;font-weight:600}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--mint)}
 #pLy .lyrics{max-height:60vh;overflow:auto;overscroll-behavior:contain}
 #pAb h4{font-size:17px;margin:18px 0 4px}#pAb p{margin:0;font-size:17px;color:var(--soft)}#pAb .abAlb{color:var(--ink);font-size:17px;font-weight:600}#pAb .facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:6px 0 0;font-size:15px}#pAb .facts dt{color:var(--soft)}#pAb .facts dd{margin:0}
@@ -1138,7 +1138,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
     <button class="sleepchip" id="sleepChip" hidden aria-haspopup="dialog"></button>
    </div>
    <aside class="side" id="side" aria-label="Up next and about this song">
-    <div class="tabs" role="tablist" aria-label="More about this song" id="tabs"><button role="tab" id="tabUp" data-tab="Up" aria-selected="true" aria-controls="pUp">Up next</button><button role="tab" id="tabLy" data-tab="Ly" aria-selected="false" aria-controls="pLy" tabindex="-1">Lyrics</button><button role="tab" id="tabAb" data-tab="Ab" aria-selected="false" aria-controls="pAb" tabindex="-1">This song</button></div>
+    <div class="tabs" role="tablist" aria-label="More about this song" id="tabs"><button role="tab" id="tabUp" data-tab="Up" aria-selected="true" aria-controls="pUp">Up next</button><button role="tab" id="tabLy" data-tab="Ly" aria-selected="false" aria-controls="pLy" tabindex="-1">Lyrics</button><button role="tab" id="tabAb" data-tab="Ab" aria-selected="false" aria-controls="pAb" tabindex="-1">Info</button></div>
     <div id="pUp" role="tabpanel" aria-labelledby="tabUp"><p class="uph" id="upHint" hidden>Hold a song for like, dislike or remove</p><ol class="list" id="upnext"></ol></div>
     <div id="pLy" role="tabpanel" aria-labelledby="tabLy" tabindex="0" hidden></div>
     <div id="pAb" role="tabpanel" aria-labelledby="tabAb" hidden><div id="abTop"></div><div class="sound" id="sound"></div><div id="abMore"></div></div>
