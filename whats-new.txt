@@ -1,3 +1,10 @@
+9.5.2
+- Opening the player is smooth now. It used to slide up, go blank for a moment and fade back in. Closing it is cleaner too.
+- Rabbit hole keeps its start a surprise: it no longer shows or names the artist it begins with, and it has its own picture.
+- Pictures on every Live radio tile, and on Artist to artist, Blend with a friend and the next-door kind of music on Explore.
+- The My Cyren card has a ribbon of sound that drifts slowly while music plays.
+- Picture tiles glow briefly when you press them.
+- A picture on the empty Library and on "Songs you already like" before you add any.
 9.5.1
 - Top songs around the world: each country has its own picture now, drawn in its flag's colors. A maple leaf for Canada, the Eiffel Tower for France, Mount Fuji for Japan, a shamrock for Ireland, and so on.
 - Ireland joins the list of countries.
