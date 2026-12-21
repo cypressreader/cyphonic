@@ -955,16 +955,15 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 :root #moods .stile.mood .cov svg{position:absolute;right:-10px;bottom:-14px;width:76px;height:76px;opacity:.22;transform:rotate(-12deg);color:#fff;filter:none}
 :root #moods .stile.mood .cov b{font-family:var(--display);font-weight:500;font-size:19px;line-height:1.1}
 :root #moods .stile.mood .cov small{color:#fff;opacity:.88;font-size:13px;line-height:1.25}
-/* countries: their own top covers fading into the country's color, a small flag and the name */
+/* countries (9.5.1, David's pictures): a sign of each country's music in its flag's colors, a small flag and the name; the station itself still shows its own top covers */
 #world .wsub{margin:-4px 0 10px;color:var(--soft);font-size:14px}
 #world .shelf{grid-auto-columns:150px}
-:root .stile.world .cov{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:6px;aspect-ratio:4/5;min-height:0;padding:12px;border:0;border-radius:16px;overflow:hidden;box-shadow:none;background:linear-gradient(160deg,var(--m1),var(--m2))}
-:root .stile.world .cov .g{position:absolute;inset:0;display:grid;grid-template:1fr 1fr/1fr 1fr}
-:root .stile.world .cov .g img{width:100%;height:100%;object-fit:cover}
-:root .stile.world .cov::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,color-mix(in srgb,var(--m2) 92%,transparent) 12%,transparent 85%)}
-:root .stile.world .cov>:not(.g){position:relative;z-index:1}
-:root .stile.world .cov .flag{position:relative;font-size:20px;line-height:1;grid-row:auto}
-:root .stile.world .cov>span:not(.g){font-family:var(--display);font-weight:500;font-size:18px;line-height:1.1;color:#fff}
+:root .stile.world .cov{position:relative;display:flex;flex-direction:row;justify-content:flex-start;align-items:flex-end;gap:7px;aspect-ratio:1;min-height:0;padding:12px;border:0;border-radius:16px;overflow:hidden;box-shadow:none;background:#0b0d0c}
+:root .stile.world .cov .wp{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+:root .stile.world .cov::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgb(0 0 0/.78) 6%,transparent 52%)}
+:root .stile.world .cov>:not(.wp){position:relative;z-index:1}
+:root .stile.world .cov .flag{position:relative;left:0;top:0;align-self:flex-end;flex:none;font-size:18px;line-height:1.15;grid-row:auto}
+:root .stile.world .cov>span{align-self:flex-end;min-width:0;font-family:var(--display);font-weight:500;font-size:18px;line-height:1.1;color:#fff}
 .seg .playing .backdrop{position:fixed;inset:0;height:auto;background:var(--bg)}
 .seg .playing .backdrop::after{display:block;content:'';position:absolute;inset:0;background:rgb(0 0 0/.22)}
 /* 9.3.1 (David's Fold recording): the right side had a small cover squeezed beside wrapped words; now a bigger cover beside the
@@ -5332,9 +5331,7 @@ const leadArt=a=>artistKey(String(a).split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b|\b
 function spreadArt(T,gap){gap=gap||3;const left=T.slice(),out=[];
  while(left.length){const near=out.slice(-gap).map(t=>leadArt(t.a));let i=left.findIndex(t=>!near.includes(leadArt(t.a)));if(i<0)i=0;out.push(left.splice(i,1)[0])}
  return out}
-function worldArt(c){const L=CACHE.get('chart2',c,DAY)||[],a=[...new Set(L.map(x=>x.art).filter(Boolean))].slice(0,4);return a.length>=4?`<span class="g">${a.map(x=>`<img src="${esc(x)}" alt="" loading="lazy">`).join('')}</span>`:''}
-async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(1500);for(const w of WORLD){if(CACHE.get('chart2',w[0],DAY))continue;await sleep(400);try{await chartOf(w[0])}catch(e){}
- const b=$('worldTiles').querySelector(`[data-world="${w[0]}"] .cov`);if(b&&!b.querySelector('.g')){const h=worldArt(w[0]);if(h)b.insertAdjacentHTML('afterbegin',h)}}}
+async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(1500);for(const w of WORLD){if(CACHE.get('chart2',w[0],DAY))continue;await sleep(400);try{await chartOf(w[0])}catch(e){}}}
 async function playWorld(c){
  const w=WORLD.find(x=>x[0]===c);if(!w)return;let L=[];
  try{L=await chartOf(c)}catch(e){}
@@ -5421,7 +5418,7 @@ function renderExplore(){
  {const h=radioKinds(5)+'<button class="gk gall" data-radioall="1" aria-haspopup="dialog">All genres</button>',e=$('liveChips').querySelector('.gsh');if(e&&e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}}
  /* 9.3 (David picked 'covers + small flag'): each country shows four of its own top covers, fading into its color, with a small
     flag and its name; 'top 50, updated daily' is said once above the row. The charts load one at a time, after Explore is drawn. */
- if(!$('worldTiles').innerHTML)$('worldTiles').innerHTML=WORLD.map(w=>`<button class="stile mood world" data-world="${w[0]}" style="--m1:${w[2]};--m2:${w[3]}"><span class="cov" aria-hidden="true">${worldArt(w[0])}<i class="flag">${[...w[0].toUpperCase()].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('')}</i><span>${esc(w[1])}</span></span><span class="vh"><b>${esc(w[1])}</b>, top 50 today</span></button>`).join('');
+ if(!$('worldTiles').innerHTML)$('worldTiles').innerHTML=WORLD.map(w=>`<button class="stile mood world" data-world="${w[0]}" style="--m1:${w[2]};--m2:${w[3]}"><span class="cov" aria-hidden="true"><img class="wp" src="covers/w-${w[0]}.webp" alt="" loading="lazy" decoding="async"><i class="flag">${[...w[0].toUpperCase()].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('')}</i><span>${esc(w[1])}</span></span><span class="vh"><b>${esc(w[1])}</b>, top 50 today</span></button>`).join('');
  worldLoad();
 }
 $('xplTiles').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const v=b.dataset.x;
