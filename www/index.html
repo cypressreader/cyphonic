@@ -5400,7 +5400,7 @@ const GT=(attr,name,sub,c1,c2,ic)=>`<button class="stile mood" ${attr} style="--
 const XI=n=>`<img src="covers/x-${n}.webp" alt="" loading="lazy" decoding="async">`;
 function renderExplore(){
  const h=[],rs=rabbitSeed(),warm2=warmArtists().length>=2;
- if(rs){const t=CACHE.get('top',artistKey(rs.a)),ra=rs.art||(t&&t[0]&&t[0].art)||'';h.push(GT('data-x="rabbit"','Rabbit hole',`Starts at ${rs.a}, then wanders`,'#c06aa0','#4f1d45',ra?`<img src="${esc(bigArt(ra))}" alt="" loading="lazy">`:XI('rabbit')))}
+ if(rs)h.push(GT('data-x="rabbit"','Rabbit hole',`Starts at ${rs.a}, then wanders`,'#c06aa0','#4f1d45',XI('rabbit')));
  for(const d of nextDoor())h.push(GT(`data-x="next:${d.g}"`,FAMN[d.g],`Next door to ${FAMN[d.f]}`,'#3a9fb0','#123f4a',XI('next')));
  if(rs)h.push(GT('data-x="trip"','Artist to artist','A path from one to another','#5a9a6a','#1c4a2a',XI('trip')));
  if(warm2)h.push(GT('data-x="blend"','Blend with a friend','Your taste plus theirs','#7a6cd0','#2a2466',XI('blend')));
