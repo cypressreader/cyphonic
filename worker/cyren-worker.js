@@ -537,7 +537,8 @@ async function file(req, rest, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Not found', { status: 404 });
   const p = rest || 'index.html';
   if (p.endsWith('.html') && !(await who(req, env))) return new Response(GATE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
-  if (!/^[\w-]+(\/[\w-]+)*\.(html|js|css|png|webmanifest|json|woff2?|ttf|svg)$/.test(p)) return new Response('Not found', { status: 404 });
+  /* 9.7: webp added (David: a friend on the web saw no pictures; every cover, tile and Explore picture since 9.4.2 is .webp and was refused) */
+  if (!/^[\w-]+(\/[\w-]+)*\.(html|js|css|png|webp|webmanifest|json|woff2?|ttf|svg)$/.test(p)) return new Response('Not found', { status: 404 });
   let r = await fetch(RAW + p, { cf: { cacheTtl: 120, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
   if (r.status === 404) r = await fetch(RAW_MAIN + p, { cf: { cacheTtl: 120, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) return new Response('Not found', { status: 404 });

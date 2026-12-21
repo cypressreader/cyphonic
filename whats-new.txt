@@ -4,6 +4,7 @@
 - Up next changes as soon as you tell Cyren something. After a like, a dislike, a skip reason or Tune's test songs, waiting songs with the same vibe as one you turned down come off, and songs like one you liked move up. The next two songs stay put when they have nothing to do with it.
 - Song descriptions name a real link: a song you liked on this station, a style it shares with the song before, a change in energy, or the station's own style. "For the chill feel" no longer repeats on every song.
 - On the open Fold, Up next, Lyrics and This song sit in a frosted glass panel.
+- On the web version, every picture shows again (mix covers, country tiles, Explore and Live radio pictures were missing). Top songs around the world now says top 100.
 9.6
 - Top songs around the world now plays each country's top 100, and leaves out Christmas and other holiday songs. In December Canada's chart was nearly all Christmas music.
 - New switch in Settings, Playback: "Holiday songs". It starts off, which keeps holiday songs out of every station. Turn it on to hear them again.
