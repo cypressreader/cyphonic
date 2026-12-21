@@ -1,3 +1,6 @@
+9.6
+- Top songs around the world now plays each country's top 100, and leaves out Christmas and other holiday songs. In December Canada's chart was nearly all Christmas music.
+- New switch in Settings, Playback: "Holiday songs". It starts off, which keeps holiday songs out of every station. Turn it on to hear them again.
 9.5.2
 - Opening the player is smooth now. It used to slide up, go blank for a moment and fade back in. Closing it is cleaner too.
 - Rabbit hole keeps its start a surprise: it no longer shows or names the artist it begins with, and it has its own picture.
