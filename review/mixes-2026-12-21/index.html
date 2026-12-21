@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cyren: On the air stations (preview)</title>
+<meta name="claude:search" content="A design preview of a music radio app screen of curated stations built from radio airplay, charts and listener tags. Dark screen with glowing contour-line station covers; tap a station to see its mood, style tags, where its songs came from as a blend of bars, and its tracklist. Also shows the nightly steps that build the stations.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b100d;--pan:#151c18;--el:#1f2823;--line:#243029;--ink:#eef3ee;--soft:#a9b6ad;--mint:#4DE6A6;--on:#04150e;--disp:"Fraunces",Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.wrap{max-width:1240px;margin:auto;padding:22px max(4vw,16px) 70px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{font:600 clamp(32px,5vw,48px)/1.05 var(--disp);margin:0}
+.top p{margin:8px 0 0;color:var(--soft);max-width:60ch}
+.stamp{font-size:13px;color:var(--soft);border:1px solid var(--line);border-radius:99px;padding:6px 12px;display:flex;gap:8px;align-items:center}
+.stamp i{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px var(--mint)}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:22px 0 18px;padding-bottom:4px}
+.chips button{flex:none;min-height:40px;padding:0 16px;border-radius:99px;border:0;background:var(--el);font-weight:600;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--mint);color:var(--on)}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;margin-bottom:18px}
+@media(max-width:760px){.hero{grid-template-columns:1fr}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,190px),1fr));gap:14px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;display:block;border-radius:18px;position:relative}
+.tile:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.cov{position:relative;aspect-ratio:1;border-radius:18px;overflow:hidden;background:radial-gradient(circle at 50% 42%,var(--c2) 0,#070a08 70%)}
+.cov svg{position:absolute;inset:0;width:100%;height:100%}
+.cov::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgb(0 0 0/.82) 4%,transparent 50%)}
+.cap{position:absolute;left:14px;right:14px;bottom:12px;z-index:1}
+.cap b{display:block;font:600 19px/1.15 var(--disp)}
+.cap small{display:block;color:#d4ddd7;font-size:13px;margin-top:2px}
+.new{position:absolute;top:10px;left:10px;z-index:1;font-size:12px;font-weight:700;background:rgb(0 0 0/.55);border:1px solid rgb(255 255 255/.16);border-radius:99px;padding:2px 9px;backdrop-filter:blur(6px)}
+.hero .tile .cov{aspect-ratio:16/11}
+.hero .cap b{font-size:clamp(24px,3.4vw,34px)}
+.hero .cap small{font-size:15px;max-width:44ch}
+.side{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.side h2{font:600 22px/1.15 var(--disp);margin:0}
+.side p{margin:0;color:var(--soft);font-size:15px}
+.flow{display:grid;gap:10px}
+.flow>div{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.flow>div>span{width:28px;height:28px;border-radius:50%;border:1px solid var(--mint);color:var(--mint);display:grid;place-items:center;font-size:13px;font-weight:700}
+.flow b{font-weight:600;font-size:15px}.flow small{display:block;color:var(--soft);font-size:13.5px}
+h3.sec{font:600 22px var(--disp);margin:30px 0 12px}
+.fine{color:var(--soft);font-size:13px;margin-top:22px}
+/* the sheet */
+.veil{position:fixed;inset:0;background:rgb(0 0 0/.6);z-index:5;display:none}
+.veil.on{display:block}
+.sheet{position:fixed;z-index:6;left:50%;bottom:0;transform:translate(-50%,105%);width:min(720px,100%);max-height:92vh;overflow:auto;background:#121915;border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;transition:transform .28s ease}
+.sheet.on{transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){.sheet{transition:none}}
+.shead{position:relative;height:220px;overflow:hidden;border-radius:24px 24px 0 0}
+.shead .cov{position:absolute;inset:0;border-radius:0;aspect-ratio:auto}
+.shead .cap{bottom:16px;left:20px}
+.shead .cap b{font-size:clamp(28px,5vw,38px)}
+.x{position:absolute;top:12px;right:12px;z-index:2;width:44px;height:44px;border-radius:50%;border:0;background:rgb(0 0 0/.5);display:grid;place-items:center}
+.sbody{padding:16px 20px 30px;display:grid;gap:18px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.play{min-height:48px;padding:0 24px;border-radius:99px;border:0;background:var(--mint);color:var(--on);font-weight:700;display:flex;gap:8px;align-items:center}
+.ghost{min-height:48px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:none;font-weight:600}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tags span{font-size:13px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--soft)}
+.mood{margin:0;font-size:16px;color:#d8e1db;max-width:62ch}
+.blend h4,.tl h4{margin:0 0 10px;font-size:15px;font-weight:700}
+.bar{display:flex;height:14px;border-radius:99px;overflow:hidden;gap:2px}
+.bar i{display:block;height:100%}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:6px 16px;margin-top:10px;font-size:14px}
+.legend div{display:flex;gap:8px;align-items:baseline}
+.legend em{width:10px;height:10px;border-radius:3px;flex:none;transform:translateY(1px)}
+.legend b{font-weight:600}.legend small{color:var(--soft);margin-left:auto}
+.mix{color:var(--soft);font-size:14px;margin:8px 0 0}
+.tl ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.tl li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.art{width:44px;height:44px;border-radius:8px}
+.tl b{display:block;font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.tl small{color:var(--soft);font-size:13.5px}
+.src{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:150px}
+.src span{font-size:11.5px;font-weight:600;border-radius:99px;padding:2px 7px;color:#0b100d}
+.src .nw{background:none;color:var(--mint);border:1px solid var(--mint)}
+.toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:9;background:#2a322d;padding:10px 16px;border-radius:12px;font-size:14px;display:none}
+.toast.on{display:block}
+</style></head><body>
+<div class="wrap">
+ <div class="top"><div><h1>On the air</h1><p>Stations blended from what radio, charts and listeners are playing right now. Rebuilt every night.</p></div><div class="stamp"><i></i>Updated today, 3:40 AM</div></div>
+ <div class="chips" id="chips" role="group" aria-label="Filter stations"></div>
+ <div class="hero" id="hero"></div>
+ <h3 class="sec">All stations</h3>
+ <div class="grid" id="grid"></div>
+ <p class="fine">Design preview: the station names, blends and counts are made-up samples; the songs are real songs picked to show the kind of mix each station would have.</p>
+</div>
+<div class="veil" id="veil"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sName" tabindex="-1"></section>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const SRC={air:['Radio airplay','#4DE6A6'],pub:['Public & college radio','#7fb8ff'],chart:['Charts','#ffc46b'],tag:['Listener picks','#d99bff']};
+const M={sun:'<circle cx="50" cy="50" r="40"/>',wave:'<path d="M5 55 C20 30 35 30 50 55 S80 80 95 55"/>',peak:'<path d="M8 78 L40 26 L54 48 L64 36 L92 78 Z"/>',moon:'<path d="M62 14 A38 38 0 1 0 86 62 A30 30 0 1 1 62 14 Z"/>',road:'<path d="M8 72 A42 42 0 0 1 92 72"/><path d="M50 72 L50 70"/>',gem:'<path d="M50 10 L86 42 L50 90 L14 42 Z"/>',heart:'<path d="M50 84 C10 58 12 22 34 20 C44 19 50 28 50 34 C50 28 56 19 66 20 C88 22 90 58 50 84 Z"/>',ring:'<rect x="14" y="14" width="72" height="72" rx="22"/>'};
+const ST=[
+ {id:'afterglow',n:'Afterglow Freeway',d:'Neon synths and night-drive anthems, from the 80s to the ones that sound like them now.',m:'drive',sh:'road',c:['#ff5fa2','#4a1b6b'],t:['Synth-pop','New wave','Retro','Night drive'],b:{air:46,pub:14,chart:12,tag:28},from:'80s airplay, synth-heavy internet radio and the "night drive" listener tag',songs:62,nu:14,
+  tr:[['Nightcall','Kavinsky',['tag','pub']],['Running Up That Hill','Kate Bush',['air','chart']],['Midnight City','M83',['air','tag']],['The Killing Moon','Echo & the Bunnymen',['air']],['Blinding Lights','The Weeknd',['chart','air'],1],['Don’t You Want Me','The Human League',['air']],['Instant Crush','Daft Punk',['tag'],1],['Dancing in the Dark','Bruce Springsteen',['air']]]},
+ {id:'porch',n:'Porch Light Static',d:'Front-porch folk and dusty country rock. Warm guitars, real voices, a little ache.',m:'chill',sh:'sun',c:['#ffb35c','#5a2a0c'],t:['Americana','Folk rock','Indie folk'],b:{air:38,pub:30,chart:10,tag:22},from:'country and Americana airplay, college radio, and folk charts',songs:58,nu:9,
+  tr:[['Fast Car','Tracy Chapman',['air','chart']],['Stick Season','Noah Kahan',['chart','air'],1],['Cover Me Up','Jason Isbell',['pub']],['Landslide','Fleetwood Mac',['air']],['White Winter Hymnal','Fleet Foxes',['pub','tag']],['Tennessee Whiskey','Chris Stapleton',['air','chart']],['Holocene','Bon Iver',['tag'],1],['Ho Hey','The Lumineers',['air']]]},
+ {id:'basement',n:'Basement Sunday',d:'Loud guitars, worn-in flannel. 90s alt-rock and the 2000s bands who grew up on it.',m:'throw',sh:'peak',c:['#ff6b5a','#4a1410'],t:['Alt-rock','Grunge','Indie rock','90s'],b:{air:55,pub:18,chart:5,tag:22},from:'90s and alt-rock airplay plus the "grunge" and "indie rock" listener tags',songs:70,nu:11,
+  tr:[['Everlong','Foo Fighters',['air','tag']],['Black Hole Sun','Soundgarden',['air']],['1979','The Smashing Pumpkins',['air']],['Last Nite','The Strokes',['pub','tag'],1],['Lithium','Nirvana',['air']],['Say It Ain’t So','Weezer',['air','tag']],['Mr. Brightside','The Killers',['chart','air']],['Plush','Stone Temple Pilots',['air'],1]]},
+ {id:'velvet',n:'Velvet Hours',d:'Slow-burn R&B and neo-soul for after dark. Lights low, volume medium.',m:'chill',sh:'moon',c:['#c58bff','#2c1450'],t:['R&B','Neo-soul','Slow jams'],b:{air:34,pub:16,chart:28,tag:22},from:'R&B airplay, soul charts and late-night public radio',songs:55,nu:12,
+  tr:[['Snooze','SZA',['chart','air']],['Untitled (How Does It Feel)',"D’Angelo",['pub']],['Best Part','Daniel Caesar & H.E.R.',['air','tag']],['Pink + White','Frank Ocean',['tag']],['Cranes in the Sky','Solange',['pub'],1],['Adorn','Miguel',['air']],['Location','Khalid',['chart']],['Golden','Jill Scott',['air'],1]]},
+ {id:'chrome',n:'Chrome Heart Club',d:'Dance-pop meets the club. House pianos, big hooks, no slow ones.',m:'party',sh:'heart',c:['#4ff0ff','#0c3a52'],t:['Dance-pop','House','Disco'],b:{air:30,pub:8,chart:40,tag:22},from:'dance charts, club-radio airplay and the "house" listener tag',songs:66,nu:19,
+  tr:[['One More Time','Daft Punk',['air','tag']],['Padam Padam','Kylie Minogue',['chart'],1],['Latch','Disclosure ft. Sam Smith',['air','chart']],['Cola','CamelPhat & Elderbrook',['tag']],['Houdini','Dua Lipa',['chart','air'],1],['Show Me Love','Robin S',['air']],['Turn On The Lights again..','Fred again.. & Swedish House Mafia',['chart','tag'],1],['Rhythm Is a Dancer','Snap!',['air']]]},
+ {id:'lowtide',n:'Low Tide Radio',d:'Hazy guitars and floating voices. Dream pop and shoegaze, soft at the edges.',m:'chill',sh:'wave',c:['#6fd6ff','#0d2f4a'],t:['Dream pop','Shoegaze','Psychedelic'],b:{air:12,pub:44,chart:4,tag:40},from:'college and public radio, ambient internet stations and the "dream pop" tag',songs:51,nu:8,
+  tr:[['Space Song','Beach House',['pub','tag']],['When the Sun Hits','Slowdive',['pub']],['Let It Happen','Tame Impala',['air','tag']],['Only Shallow','My Bloody Valentine',['tag']],['Sofia','Clairo',['chart','tag'],1],['Cherry-coloured Funk','Cocteau Twins',['pub']],['Kyoto','Phoebe Bridgers',['pub','tag'],1],['Pristine','Snail Mail',['pub']]]},
+ {id:'gold',n:'Gold Thread',d:'Seventies soft rock and singer-songwriters. Sunlight through a car window.',m:'throw',sh:'gem',c:['#ffd65c','#4a3508'],t:['Soft rock','Yacht rock','70s'],b:{air:62,pub:12,chart:0,tag:26},from:'70s and soft-rock airplay plus the "yacht rock" tag',songs:64,nu:7,
+  tr:[['Dreams','Fleetwood Mac',['air','tag']],['Ventura Highway','America',['air']],['Baker Street','Gerry Rafferty',['air']],['Fire and Rain','James Taylor',['air','pub']],['Rich Girl','Hall & Oates',['air']],['Lido Shuffle','Boz Scaggs',['tag'],1],['Peaceful Easy Feeling','Eagles',['air']],['Carey','Joni Mitchell',['pub'],1]]},
+ {id:'secondsun',n:'Second Sun',d:'Afrobeats and amapiano, sun-warm and rolling. The log drum does the talking.',m:'party',sh:'ring',c:['#5cff9d','#0c4024'],t:['Afrobeats','Amapiano','Afro-pop'],b:{air:24,pub:10,chart:48,tag:18},from:'world charts, Afrobeats airplay and the "amapiano" tag',songs:57,nu:16,
+  tr:[['Calm Down','Rema',['chart','air']],['Essence','Wizkid ft. Tems',['chart','tag']],['Water','Tyla',['chart'],1],['Last Last','Burna Boy',['air','chart']],['Love Nwantiti','CKay',['tag']],['Rush','Ayra Starr',['chart'],1],['Unavailable','Davido ft. Musa Keys',['chart']],['Ke Star','Focalistic',['tag']]]}
+];
+const MOODS=[['all','All'],['chill','Chill'],['drive','Drive'],['party','Party'],['throw','Throwback']];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+/* the cover: one symbol drawn in fine glowing contour lines, like Cyren's country pictures */
+const art=(s,big)=>{const n=big?14:11,g='g'+s.id+(big?'b':'');let L='';for(let i=0;i<n;i++){const k=1-i*(.68/n),o=50-50*k;L+=`<g transform="translate(${o} ${o+(big?0:-3)}) scale(${k})" stroke="${i%3===1?s.c[0]+'99':s.c[0]}" opacity="${(1-i/n*.55).toFixed(2)}">${M[s.sh]}</g>`}
+ return `<svg viewBox="${big?'-40 0 180 100':'0 0 100 100'}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><filter id="${g}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g fill="none" stroke-width=".7" vector-effect="non-scaling-stroke" filter="url(#${g})" style="vector-effect:non-scaling-stroke">${L}</g></svg>`};
+const tile=(s,hero)=>`<button class="tile" data-id="${s.id}" aria-label="${esc(s.n)}: ${esc(s.t.slice(0,2).join(', '))}"><div class="cov" style="--c2:${s.c[1]}">${art(s,hero)}<span class="new">${s.nu} new today</span><div class="cap"><b>${esc(s.n)}</b><small>${hero?esc(s.d):esc(s.t.slice(0,2).join(' · '))}</small></div></div></button>`;
+let mood='all';
+const draw=()=>{const L=ST.filter(s=>mood==='all'||s.m===mood);
+ document.getElementById('chips').innerHTML=MOODS.map(([k,l])=>`<button data-m="${k}" aria-pressed="${k===mood}">${l}</button>`).join('');
+ document.getElementById('hero').innerHTML=(L[0]?tile(L[0],1):'')+`<div class="side"><h2>How these are made</h2><p>Every night Cyren reads what's playing across radio, charts and listener tags, then blends stations that overlap into one.</p><div class="flow">${[['Gather','Airplay, charts, college radio, listener tags'],['Match','Same song, different spellings, counted once'],['Blend','Lists that share songs and styles merge'],['Name','An original name and a one-line mood'],['Refresh','About a quarter of each station is new each day']].map(([a,b],i)=>`<div><span>${i+1}</span><div><b>${a}</b><small>${b}</small></div></div>`).join('')}</div></div>`;
+ document.getElementById('grid').innerHTML=L.slice(1).map(s=>tile(s)).join('')||'<p class="fine">Only one station in this mood today.</p>'};
+draw();
+const sheet=document.getElementById('sheet'),veil=document.getElementById('veil');let back=null;
+const open=id=>{const s=ST.find(x=>x.id===id);back=document.activeElement;const tot=Object.values(s.b).reduce((a,b)=>a+b,0);
+ sheet.innerHTML=`<div class="shead"><div class="cov" style="--c2:${s.c[1]}">${art(s,1)}<div class="cap"><b id="sName">${esc(s.n)}</b><small>${s.songs} songs · ${s.nu} new today</small></div></div><button class="x" id="x" aria-label="Close ${esc(s.n)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+ <div class="sbody"><p class="mood">${esc(s.d)}</p><div class="tags">${s.t.map(t=>`<span>${esc(t)}</span>`).join('')}</div>
+ <div class="row"><button class="play" data-act="play"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>Play station</button><button class="ghost" data-act="save">Add to my stations</button></div>
+ <div class="blend"><h4>Where the songs come from</h4><div class="bar" role="img" aria-label="${Object.entries(s.b).filter(x=>x[1]).map(([k,v])=>SRC[k][0]+' '+v+' percent').join(', ')}">${Object.entries(s.b).filter(x=>x[1]).map(([k,v])=>`<i style="width:${v/tot*100}%;background:${SRC[k][1]}"></i>`).join('')}</div>
+ <div class="legend">${Object.entries(s.b).filter(x=>x[1]).map(([k,v])=>`<div><em style="background:${SRC[k][1]}"></em><b>${SRC[k][0]}</b><small>${v}%</small></div>`).join('')}</div><p class="mix">Blended from ${esc(s.from)}.</p></div>
+ <div class="tl"><h4>Up first</h4><ol>${s.tr.map(([t,a,src,nw])=>`<li><svg class="art" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="8" fill="${s.c[1]}"/><circle cx="22" cy="22" r="13" fill="none" stroke="${s.c[0]}" stroke-width="1.2"/><circle cx="22" cy="22" r="7" fill="none" stroke="${s.c[0]}88" stroke-width="1"/></svg><div><b>${esc(t)}</b><small>${esc(a)}</small></div><div class="src">${nw?'<span class="nw">New</span>':''}${src.map(k=>`<span style="background:${SRC[k][1]}" title="${SRC[k][0]}">${SRC[k][0].split(' ')[0].replace('Public','College')}</span>`).join('')}</div></li>`).join('')}</ol></div></div>`;
+ veil.classList.add('on');sheet.classList.add('on');document.getElementById('x').focus()};
+const close=()=>{veil.classList.remove('on');sheet.classList.remove('on');if(back)back.focus()};
+document.addEventListener('click',e=>{const t=e.target.closest('.tile'),m=e.target.closest('[data-m]'),a=e.target.closest('[data-act]');
+ if(m){mood=m.dataset.m;draw();document.querySelector(`[data-m="${mood}"]`).focus()}
+ else if(t)open(t.dataset.id);else if(e.target.closest('#x')||e.target===veil)close();
+ else if(a){const T=document.getElementById('toast');T.textContent=a.dataset.act==='play'?'Preview only: nothing plays yet.':'Preview only: saving comes with the real build.';T.classList.add('on');clearTimeout(T.t);T.t=setTimeout(()=>T.classList.remove('on'),2200)}});
+document.addEventListener('keydown',e=>{if(!sheet.classList.contains('on'))return;if(e.key==='Escape')close();if(e.key==='Tab'){const f=[...sheet.querySelectorAll('button')],a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}});
+}
+</script></body></html>
