@@ -617,6 +617,7 @@ body:has(#mini:not([hidden])) nav{border-top-color:transparent}
 @media(min-width:680px){#xplTiles{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}}
 #xplTiles>.stile.mood{width:auto;min-height:0;background:none;border-radius:0;padding:10px 2px;gap:12px;border-bottom:1px solid var(--line);color:var(--ink)}
 #xplTiles>.stile.mood .cov{width:36px}#xplTiles>.stile.mood .cov svg{width:20px;height:20px}
+#xplTiles>.stile.mood:not(:first-child) .cov:has(>img){width:52px;height:52px;border-radius:8px;overflow:hidden;background:#0b0d0c}#xplTiles>.stile.mood:not(:first-child) .cov>img{width:100%;height:100%;object-fit:cover}
 #xplTiles>.stile.mood b{font-size:15px}#xplTiles>.stile.mood small{font-size:13px}
 #xplTiles>.stile.mood::after{content:'\203A';margin-left:auto;padding-left:8px;color:var(--soft);font-size:24px;line-height:1}
 #xplTiles>.stile.mood:first-child{grid-column:1/-1;flex-direction:column;align-items:flex-start;gap:4px;padding:18px;margin-bottom:6px;border:0;border-radius:14px;background:linear-gradient(120deg,color-mix(in srgb,var(--m1) 55%,var(--panel)),color-mix(in srgb,var(--m1) 28%,var(--panel)))}
@@ -5396,12 +5397,13 @@ const DI={wk:MOODI('<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3
  rabbit:MOODI('<path d="M12 12a1 1 0 1 1 1-1 3 3 0 0 1-3 3 5 5 0 0 1-5-5 7 7 0 0 1 7-7 9 9 0 0 1 9 9"/>'),gems:MOODI('<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6z"/>'),
  next:MOODI('<path d="M4 12h14M13 6l6 6-6 6"/>'),blend:MOODI('<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>'),lb:MOODI('<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="3"/>')};
 const GT=(attr,name,sub,c1,c2,ic)=>`<button class="stile mood" ${attr} style="--m1:${c1};--m2:${c2}"><span class="cov" aria-hidden="true">${ic}</span><span><b>${esc(name)}</b>${sub?`<small>${esc(sub)}</small>`:''}</span></button>`;
+const XI=n=>`<img src="covers/x-${n}.webp" alt="" loading="lazy" decoding="async">`;
 function renderExplore(){
  const h=[],rs=rabbitSeed(),warm2=warmArtists().length>=2;
- if(rs){const t=CACHE.get('top',artistKey(rs.a)),ra=rs.art||(t&&t[0]&&t[0].art)||'';h.push(GT('data-x="rabbit"','Rabbit hole',`Starts at ${rs.a}, then wanders`,'#c06aa0','#4f1d45',ra?`<img src="${esc(bigArt(ra))}" alt="" loading="lazy">`:DI.rabbit))}
- for(const d of nextDoor())h.push(GT(`data-x="next:${d.g}"`,FAMN[d.g],`Next door to ${FAMN[d.f]}`,'#3a9fb0','#123f4a',DI.next));
- if(rs)h.push(GT('data-x="trip"','Artist to artist','A path from one to another','#5a9a6a','#1c4a2a',DI.next));
- if(warm2)h.push(GT('data-x="blend"','Blend with a friend','Your taste plus theirs','#7a6cd0','#2a2466',DI.blend));
+ if(rs){const t=CACHE.get('top',artistKey(rs.a)),ra=rs.art||(t&&t[0]&&t[0].art)||'';h.push(GT('data-x="rabbit"','Rabbit hole',`Starts at ${rs.a}, then wanders`,'#c06aa0','#4f1d45',ra?`<img src="${esc(bigArt(ra))}" alt="" loading="lazy">`:XI('rabbit')))}
+ for(const d of nextDoor())h.push(GT(`data-x="next:${d.g}"`,FAMN[d.g],`Next door to ${FAMN[d.f]}`,'#3a9fb0','#123f4a',XI('next')));
+ if(rs)h.push(GT('data-x="trip"','Artist to artist','A path from one to another','#5a9a6a','#1c4a2a',XI('trip')));
+ if(warm2)h.push(GT('data-x="blend"','Blend with a friend','Your taste plus theirs','#7a6cd0','#2a2466',XI('blend')));
  $('xpl').hidden=!h.length;$('xplTiles').innerHTML=h.join('');
  /* 9.0: Home's Unexpected Finds: one thread to pull, said like a magazine caption (the rabbit hole, or the kind of music next door) */
  {const nd=nextDoor()[0],t=CACHE.get('top',artistKey((rs||{}).a||'')),ra=rs&&(rs.art||(t&&t[0]&&t[0].art))||'',f=[];
