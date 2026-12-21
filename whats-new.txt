@@ -1,3 +1,19 @@
+9.5
+- Stations feel hand-made. Each artist station now gets a short description, a set of true peers with a reason for each, the artists who came before and after, and things to keep out. The description is on top of the station's sheet and in Tune.
+- An artist station moves through the artist's periods a few songs at a time, and an hour is planned like a radio show: well-known songs, deep cuts, an influence, someone they influenced.
+- The line under a song gives the real connection: "An influence on...", "Influenced by...", "Deep cut from..." with the album and year.
+- Better picks: a song that several sources agree on comes up more, one only a single distant source suggests comes up less, songs that don't share the station's styles are held back, and a song you heard lately rests longer.
+- Moods are real recipes now (tempo, feel, how much singing), not only energy. A kind of music can be a station with a decade, like "90s shoegaze".
+- The right recording: karaoke, live, sped-up, slowed, cover and re-recorded uploads are refused unless that is what you asked for. The song's menu has a one-tap "Wrong version".
+- Songs start where the music starts and end where it ends, skipping a video's talking or silence when that is known.
+- "Blend, Cyren chooses" is the new blend setting: no overlap for classical, jazz and live songs, a short one where two songs would clash, a long one for dance music.
+- Volume is more even from song to song, and a song that stops loading halfway is nudged, then skipped.
+- The player keeps its dark, colored look in the light look too.
+- Up next and Search on the phone: one quiet button on each row instead of three. Like and Not for me are in that button's menu, or hold a song. Long names wrap instead of being cut. A liked song shows a heart.
+- The small player bar floats above the tabs, and the player rises out of it with the cover growing into place.
+- Tune opens right away and fills in its four songs when they are found.
+- On the open Fold, the list starts at Coming up, and the Lyrics button is gone because the Lyrics tab is beside it.
+
 9.4.2
 - A skip or "Not for me" now counts only on the station where you did it. Skipping a rock song on a romance station no longer makes that song or band come up less on your other stations. To keep something off everywhere, use "Never play it", block the artist everywhere, or tell Cyren.
 - "Playing less" in Up next now means the artist was turned down on this station, and it never shows on a song you've liked.
