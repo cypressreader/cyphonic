@@ -643,12 +643,12 @@ body:has(#app.playing)::before{display:none}
 @keyframes vin{from{opacity:0}}
 /* L5 (20 Dec review): the player rises out of the bar that was tapped, about a third of a second with a soft landing, and the small cover grows into
    the big one; closing sends it back down. Tabs keep their quick fade. Nothing moves when the phone asks for less motion (route() skips it). */
-html.pvt #v-playing.on{view-transition-name:player;animation:none}
+#v-playing.on{animation:none}html.pvt #v-playing.on{view-transition-name:player} /* never the fade-in: it replayed when the slide ended and blanked the player for a moment (David's recording, 20 Dec) */
 ::view-transition-group(cyart),::view-transition-new(player),::view-transition-old(player){animation-duration:.33s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
 html.pvt.up::view-transition-new(player){animation-name:pvup}html.pvt.dn::view-transition-old(player){animation-name:pvdn;animation-timing-function:cubic-bezier(.5,0,.9,.5);animation-duration:.26s}
 html.pvt::view-transition-group(cyart){z-index:3}
-@keyframes pvup{from{transform:translateY(100%);opacity:.3}}@keyframes pvdn{to{transform:translateY(45%);opacity:0}}
+@keyframes pvup{from{transform:translateY(100%);opacity:.3}}@keyframes pvdn{60%{opacity:0}to{transform:translateY(40%);opacity:0}}
 /* 5.9 (David's 5.8 photos) */
 /* the station's settings in a few words, under the icon row, as small as the "Since you liked" line */
 #v-playing .stsum{display:block;justify-content:center;text-align:center;margin-top:6px}#v-playing .stsum[hidden]{display:none}

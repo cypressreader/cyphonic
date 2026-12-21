@@ -3307,6 +3307,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/\bpvt\b/.test(mid.cls) && /\bup\b/.test(mid.cls) && mid.an.includes('pvup') && mid.cover, 'opening the player slides it up and grows the cover from the bar: ' + JSON.stringify(mid));
     await page.waitForFunction(() => !document.documentElement.classList.contains('pvt') && document.getElementById('v-playing').classList.contains('on'));
     ok(await S(page, () => !document.getElementById('art').style.viewTransitionName && !document.getElementById('miniArt').style.viewTransitionName), 'and leaves nothing behind when it lands');
+    /* David's recording, 20 Dec: the player's own fade-in replayed the moment the slide ended, so it blanked and came back */
+    eq(await S(page, () => document.getElementById('v-playing').getAnimations().map(x => x.animationName).join()), '', 'and the player does not fade in a second time once it has landed');
     await S(page, () => { location.hash = '#start'; }); await page.waitForFunction(() => curView === 'start' && !document.documentElement.classList.contains('pvt'));
     eq(await S(page, () => pvN) - n0, 2, 'closing is one movement too');
     await S(page, () => { location.hash = '#stations'; }); await page.waitForFunction(() => curView === 'stations');
