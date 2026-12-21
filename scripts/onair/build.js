@@ -8,7 +8,7 @@
    Channel names are never written out: the app only says what KIND of list a song came from. Run: node scripts/onair/build.js */
 const fs = require('fs');
 const OUT = process.env.OUT || 'out/onair.json', PREV = process.env.PREV || 'https://raw.githubusercontent.com/cypressreader/cyphonic/onair/onair.json';
-const KEEP = 60, NEW = 15, PER_ARTIST = 3;
+const KEEP = 60, NEW = 15, PER_ARTIST = 3, REST = 45, RADIO = 30, PAGES = 5;
 /* q: Deezer playlist searches, xm: radio channels, ap: Apple genre names (the US chart only carries mainstream ones) */
 const ST = {
   S01: { q: ['synthwave', '80s synth pop', 'new wave classics'], xm: ['80son8', '1stwave'] },
@@ -19,7 +19,7 @@ const ST = {
   S06: { q: ['dream pop', 'shoegaze'], xm: [] },
   S07: { q: ['yacht rock', '70s soft rock', 'singer songwriter 70s'], xm: ['yachtrockradio', '70son7'] },
   S08: { q: ['afrobeats', 'amapiano'], xm: [], ap: ['Afrobeats', 'Afro-Pop', 'Amapiano'] },
-  S09: { q: ['rap hits', 'new hip hop'], xm: ['hiphopnation', 'siriusxmfly'], ap: ['Hip-Hop/Rap'] },
+  S09: { q: ['rap hits', 'new hip hop'], xm: ['hiphopnation'], ap: ['Hip-Hop/Rap'] },
   S10: { q: ['90s hip hop', 'boom bap', '2000s hip hop'], xm: ['rockthebellsradio', 'hiphopchronicles'] },
   S11: { q: ['reggaeton', 'latin hits', 'perreo'], xm: ['caliente'], ap: ['Latin', 'Urbano latino', 'Pop Latino'] },
   S13: { q: ['country hits', 'new country'], xm: ['thehighway'], ap: ['Country'] },
@@ -33,24 +33,26 @@ const ST = {
   X1: { q: ['reggae classics', 'dancehall', 'roots reggae'], xm: [], ap: ['Reggae'] },
   X3: { q: ['motown', '60s soul', 'classic soul'], xm: ['smokeyssoultown'] },
 };
-const HOL = /\b(christmas|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad|feliz natal|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide)\b/i;
+const HOL = /\b(christmas|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad(es)?|candy cane|god rest ye|feliz natal|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide)\b/i;
 const BAD = /\b(karaoke|tribute|instrumental version|made famous|originally performed|in the style of|cover version|8[- ]?bit|lullaby|nightcore|sped[- ]up|slowed|remix)\b/i;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const norm = s => String(s || '').toLowerCase().replace(/\s*[\(\[].*?[\)\]]/g, '').replace(/\s*-\s.*$/, '').replace(/&/g, 'and').replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ').trim();
-const lead = a => String(a || '').split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b|\bwith\b)\s*/i)[0].trim();
+const lead = a => String(a || '').split(/\s*(?:,|&|\b[Ff]eat\.?|\b[Ff]t\.?|\bx\b|\b[Ww]ith\b)\s*/)[0].trim();  /* a small x joins two artists; a capital X is part of a name (TOMORROW X TOGETHER) */
 const key = (t, a) => norm(t) + '|' + norm(lead(a));
 async function get(u, tries = 3) {
   for (let i = 0; i < tries; i++) {
-    try { const r = await fetch(u, { headers: { 'user-agent': 'Cyren nightly (github.com/cypressreader/cyphonic)' }, redirect: 'follow' }); if (r.ok) return await r.json(); if (r.status === 404) return null }
+    try { const r = await fetch(u, { headers: { 'user-agent': 'Cyren nightly (github.com/cypressreader/cyphonic)' }, redirect: 'follow' }); if (r.ok) return await r.json(); if (r.status === 404) return null;
+      /* the radio log allows 60 pages per 15 minutes: wait for the next window instead of going without */
+      if (r.status === 429) { const s = Math.min(930, (+r.headers.get('retry-after') || +(/reset=(\d+)/.exec(r.headers.get('ratelimit') || '') || [])[1] || 60) + 2); console.log(`  asked to wait ${s} s`); await sleep(s * 1000); continue } }
     catch (e) {}
     await sleep(800 * (i + 1));
   }
   return null;
 }
-/* the last day or so of one radio channel: up to 10 pages of 24 plays */
+/* the last several hours of one radio channel: up to PAGES pages of 24 plays, the same for every channel */
 async function xm(ch) {
   const out = []; let u = 'https://xmplaylist.com/api/station/' + ch;
-  for (let p = 0; p < 10 && u; p++) { const j = await get(u); if (!j) break; for (const x of j.results || []) if (x.track && x.track.title && (x.track.artists || [])[0]) out.push([x.track.title, x.track.artists.join(', ')]); u = j.next; await sleep(300) }
+  for (let p = 0; p < PAGES && u; p++) { const j = await get(u); if (!j) break; for (const x of j.results || []) if (x.track && x.track.title && (x.track.artists || [])[0]) out.push([x.track.title, x.track.artists.join(', ')]); u = j.next; await sleep(300) }
   return out;
 }
 /* listener playlists of a style: the first six with a sensible size, up to 100 songs each */
@@ -72,7 +74,8 @@ async function main() {
   for (const [id, d] of Object.entries(ST)) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(id)) { if (prev.st[id]) out.st[id] = prev.st[id]; continue }  /* a trial of a few stations */
     const S = new Map(), add = (t, a, w, ty) => {
-      if (!t || !a || HOL.test(t) || BAD.test(t)) return; const k = key(t, a); if (!k || k.startsWith('|')) return;
+      t = String(t || '').replace(/\s*\(\d\d\)$/, '');  /* radio logs write the year after a title: 'Cars (80)' */
+      if (!t || !a || HOL.test(t) || BAD.test(t) || /live@/i.test(a)) return; const k = key(t, a); if (!k || k.startsWith('|')) return;
       const c = S.get(k) || { t, a, w: 0, by: {} }; c.w += w; c.by[ty] = (c.by[ty] || 0) + w; S.set(k, c);
     };
     let nx = 0, nd = 0;
@@ -86,16 +89,26 @@ async function main() {
     const all = [...S.entries()].sort((a, b) => b[1].w - a[1].w), ok = all.filter(([, c]) => c.w >= 2);
     /* a style few lists agree on (lo-fi playlists rarely share songs) takes single-playlist songs to fill up */
     if (ok.length < KEEP) ok.push(...all.filter(([, c]) => c.w < 2).slice(0, KEEP - ok.length));
-    const per = {}, room = c => { const a = norm(lead(c.a)); per[a] = (per[a] || 0) + 1; return per[a] <= PER_ARTIST };
-    const was = new Set(((prev.st[id] || {}).s || []).map(x => key(x[0], x[1])));
-    /* about three quarters stay (the strongest of last night's that are still named somewhere), then new ones, then the rest */
-    const keep = ok.filter(([k]) => was.has(k)).filter(([, c]) => room(c)).slice(0, was.size ? KEEP - NEW : 0);
-    const fresh = ok.filter(([k]) => !was.has(k)).filter(([, c]) => room(c));
-    const pick = keep.concat(fresh.slice(0, KEEP - keep.length));
+    const P = prev.st[id] || {}, was = new Set((P.s || []).map(x => key(x[0], x[1]))), rest = new Set(P.r || []);
     const ty = c => Object.entries(c.by).sort((a, b) => b[1] - a[1])[0][0];
+    const pick = [], got = new Set(), per = {}; let nr = 0;
+    const take = (L, max, cap = RADIO) => { for (const [k, c] of L) {
+      if (pick.length >= max) return; const a = norm(lead(c.a)), r = ty(c) === 'r';
+      if (got.has(k) || (per[a] || 0) >= PER_ARTIST || (r && nr >= cap)) continue;
+      got.add(k); per[a] = (per[a] || 0) + 1; nr += r; pick.push([k, c]);
+    } };
+    /* about three quarters stay (the strongest of last night's that are still named somewhere), then new ones; a song that just left
+       rests a few nights, or the same 15 would trade places every other night. Radio fills at most half while other lists can fill
+       the rest. A style with few songs brings back rested ones rather than shrinking. */
+    const old = ok.filter(([k]) => was.has(k)), fresh = ok.filter(([k]) => !was.has(k));
+    if (was.size) take(old, KEEP - NEW);
+    take(fresh.filter(([k]) => !rest.has(k)), KEEP);
+    take(all.filter(([k]) => !was.has(k) && !rest.has(k)), KEEP);
+    take(fresh, KEEP); take(ok, KEEP); take(all, KEEP, KEEP);
     const songs = pick.map(([, c]) => [c.t, c.a, ty(c)]);
     const arts = {}; for (const [, c] of ok.slice(0, 120)) { const a = lead(c.a); arts[a] = (arts[a] || 0) + c.w }
-    out.st[id] = { s: songs, a: Object.entries(arts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]), n: pick.filter(([k]) => !was.has(k)).length };
+    out.st[id] = { s: songs, a: Object.entries(arts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]), n: pick.filter(([k]) => !was.has(k)).length,
+      r: [...was].filter(k => !got.has(k)).concat(P.r || []).filter((k, i, L) => !got.has(k) && L.indexOf(k) === i).slice(0, REST) };
     console.log(`${id}: ${songs.length} songs (${out.st[id].n} new), from ${nx} radio plays, ${nd} playlists; top: ${out.st[id].a.slice(0, 4).join(', ')}`);
     if (songs.length < 20 && prev.st[id]) { out.st[id] = prev.st[id]; console.log(`  ${id}: too few tonight, kept last night's`) }
   }
