@@ -1,3 +1,6 @@
+9.8
+- New on every station: Hits, Mixed or Deep cuts. Hits plays each artist's best-known songs, Deep cuts their lesser-played ones, and Mixed (the usual) blends both to suit your taste. Change it in the station's settings or in Switch station, and Up next changes right away.
+- Top songs around the world: the USA joins (a guitar on a star), and the United Kingdom tile now just says UK. Nigeria is off the list.
 9.7
 - A calmer green. The bright lime is gone; Cyren uses a softer mint.
 - On the player, the play button takes the color of the album cover, softened, so it matches the screen around it. Gold covers stay gold instead of turning lime.
