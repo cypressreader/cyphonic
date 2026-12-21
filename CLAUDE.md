@@ -3,6 +3,14 @@
 **Before anything else, read `HANDOFF.md`** (what's live, what's next, what needs a phone).
 If David types `Continue`, pick up from its "Next" list without asking him to repeat anything.
 
+## Handing off to a new chat
+New chats usually open on CyPress (a different app, repo `cypress-android`), so the line David pastes must name this project and
+repo; a bare "Checkout branch claude/next" was picked up as CyPress work (21 Dec 2026). When he says "hand off" / "wrap up": commit and
+push `HANDOFF.md` to `claude/next`, then give him ONE code block to paste, starting with exactly this line, followed by the current
+"Active state" and "Next 3 tasks" in the same block:
+
+`Cyren, the music app (repo cypressreader/cyphonic, NOT CyPress): add that repo if it isn't attached, checkout its branch claude/next, read its CLAUDE.md and HANDOFF.md, and Continue.`
+
 ## What this is
 Cyren (formerly CyPhonic): a free Pandora-style radio app for David's Samsung Z Fold. One HTML file,
 `www/index.html`, wrapped as a Capacitor 8 Android app (`com.cyphonic.app`). Every push to `main` that changes
