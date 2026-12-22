@@ -3461,7 +3461,8 @@ function syApply(out){
 /* every 5 minutes while Cyren is on screen; out of sight (H5): once as it goes, then at most every 30 minutes; and a look when it comes back */
 const SYEV=TEST.fast?4000:5*60e3;
 setInterval(()=>{if(syncDirty&&(!hid()||Date.now()-syncAt>=6*SYEV-500))syncNow()},SYEV);
-const sySee=()=>{if(hid()?syncDirty:Date.now()-syncAt>60e3)syncNow()};
+/* a save already on its way carries what was true when it left; what changed since goes right after it */
+const sySee=()=>{if(!hid()){if(Date.now()-syncAt>60e3)syncNow();return}if(syncing)syncing.then(()=>{if(hid()&&syncDirty)syncNow()});else if(syncDirty)syncNow()};
 document.addEventListener('visibilitychange',sySee);
 /* Settings > People (the owner only) */
 let PEO=null,PSel='',PShow=false;
@@ -3522,7 +3523,8 @@ function toast(msg,undo,alt,why){
 function toastAt(){const el=$('toast'),s=el.style;if(!el.classList.contains('show'))return;s.left=s.width=s.top=s.bottom='';if(!$('app').classList.contains('playing'))return;
  if(sheetOpen()){if(!$('sheet').classList.contains('page')){s.top='calc(var(--st) + 6px)';s.bottom='auto'}return}
  const a=$('art').getBoundingClientRect(),b=$('stBtn').getBoundingClientRect();if(!a.width)return;
- s.width=Math.min(460,(innerWidth<680?$('art').parentNode.clientWidth:a.width)-16)+'px';const y=a.bottom-8-el.offsetHeight;if(y<Math.max(8,b.height?b.bottom:0)){s.width='';return}
+ s.width=Math.min(460,(innerWidth<680?$('art').parentNode.clientWidth:a.width)-16)+'px';const lo=Math.max(8,b.height?b.bottom:0),h=el.offsetHeight,y=Math.max(a.bottom-8-h,lo);/* a long title shrinks the cover: a tall message may then reach over the title, never over a button */
+ if(y+h>Math.max(a.bottom-8,$('artist').getBoundingClientRect().top)){s.width='';return}
  s.left=a.left+a.width/2+'px';s.top=y+'px';s.bottom='auto'}
 addEventListener('scroll',toastAt,{passive:true});
 /* the countdown: stopped while a finger or the keyboard is on the message; a message that stays (a removed station) goes at the next tap elsewhere */

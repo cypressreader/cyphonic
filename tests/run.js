@@ -781,7 +781,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* out of sight with a song playing and the station changing all the time; live radio saved, and Home left open */
     await S(page, () => { radioToggle(mkTrack('Jazz One', 'France', { k: 'live|1', file: 'https://audio.test/l.mp3', live: 1 })); location.hash = 'start'; }); await sleep(1500);
     ok(await S(page, () => window.__icy) > 0, 'on Home the saved radio station is asked what it is playing');
-    await S(page, () => { window.__iv = setInterval(() => { window.__cy.curSt().when = Date.now(); save(); }, 700); save(); }); await sleep(100); log.length = 0;
+    await S(page, () => { window.__iv = setInterval(() => { window.__cy.curSt().when = Date.now(); save(); }, 700); save(); }); await page.waitForFunction(() => !syncing); log.length = 0;
     await S(page, () => window.cyAway(true)); await sleep(700); const i0 = await S(page, () => window.__icy); await sleep(9500);
     const posts = log.filter(x => x.p === 'sync' && x.m === 'POST').length; eq(posts, 1, 'out of sight for two of its 5-minute turns (4 s each here): saved once');
     ok(await S(page, () => window.__icy) - i0 <= 1, 'and the radio station is left alone');
@@ -791,6 +791,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const cur = await wCall(W, env, 'sync', null, tok); cur.d.db.liked = Object.assign({}, cur.d.db.liked, { 'x|y': { t: 'Y', a: 'X', ts: 1 } }); await wCall(W, env, 'sync', { base: cur.d.at, db: cur.d.db }, tok);
     await S(page, () => { syncAt = 0; window.cyAway(false); }); await page.waitForFunction(() => !!window.__cy.DB.liked['x|y'], null, { timeout: 5000 }).catch(() => {});
     ok(await S(page, () => !!window.__cy.DB.liked['x|y']), 'back on screen, a like from another device is there');
+    /* leaving while a save is on its way: what changed since it left still goes */
+    const lg = log.length; let hold; const held = new Promise(r => { hold = r; }); await A.ctx.route(/\/apitest\/sync(\?.*)?$/, async r => { if (r.request().method() === 'POST' && hold) { const h = hold; hold = null; h(); await sleep(400); } return r.fallback(); });
+    await S(page, async () => { if (syncing) await syncing; window.__cy.DB.liked['w|w'] = { t: 'W', a: 'W', ts: Date.now() }; save(); syncNow(); }); await held;
+    await S(page, () => { window.__cy.DB.liked['z|z'] = { t: 'Z', a: 'Z', ts: Date.now() }; save(); window.cyAway(true); }); await sleep(2000);
+    ok(/z\|z/.test(JSON.stringify((await wCall(W, env, 'sync', null, tok)).d.db.liked)), 'a change made while a save is on its way goes right after it: ' + log.slice(lg).map(x => x.m).join());
     await A.ctx.close();
   };
   tests['21 Dec: the whole history follows the account, and two devices only ever add to it'] = async () => {
@@ -2178,7 +2183,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const words = '<p class="on">Help me if you can</p>' + '<p>It is just that this is not the way</p>'.repeat(9);
     const measure = async (root = '#v-playing') => {
       const els = await S(page, root => { const o = [], cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), cc = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; }, w = document.createTreeWalker(document.querySelector(root), 4);
-        for (let n; n = w.nextNode();) { const p = n.parentElement; if (!n.textContent.trim() || !p.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || p.closest('.vh,[disabled]')) continue; const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); if (b.width < 4 || b.height < 4 || b.top < 0 || b.bottom > innerHeight || b.right > innerWidth) continue;
+        for (let n; n = w.nextNode();) { const p = n.parentElement; if (!n.textContent.trim() || !p.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || p.closest('.vh,[disabled],.tb,.tile,[aria-hidden=true]')) continue; const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); if (b.width < 4 || b.height < 4 || b.top < 0 || b.bottom > innerHeight || b.right > innerWidth) continue;
           let op = 1; for (let e = p; e; e = e.parentElement) op *= +getComputedStyle(e).opacity; const s = getComputedStyle(p), f = cc(s.color); f[3] *= op; o.push({ t: n.textContent.trim().slice(0, 24), x: b.x, y: b.y, w: b.width, h: b.height, f, big: parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && +s.fontWeight >= 700) }); }
         document.documentElement.classList.add('hidew'); return o; }, root);
       const u = 'data:image/png;base64,' + (await page.screenshot()).toString('base64');
@@ -2237,6 +2242,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(a.ms === '5000', L + ': it stays five seconds: ' + a.ms);
       const t1 = await title(page); await page.click('#down'); await waitTitleChange(page, t1); await sleep(350);
       const d = await hit(); ok(d.show && d.undo && d.why && d.ms === '10000' && !d.bad.length && d.top >= 0 && d.bottom <= h, L + ': the dislike message covers no button and has Undo for ten seconds: ' + JSON.stringify(d));
+      if (!fold && w < 680 && z > 1) { await S(page, () => { const st = window.__cy.curSt(); st.now.t = 'A Rather Long Song Title That Needs Two Lines (Live in Santiago)'; renderPlaying(); fitArt(); toast('A Rather Long Song Title won’t play on this station again.', () => {}, { label: 'Never play it', fn() {} }, () => {}); }); await sleep(300);
+        const g = await hit(); ok(!g.bad.length, L + ': nor with a long title and a small cover: ' + JSON.stringify(g)); }
       if (process.env.CSHOTS) await page.screenshot({ path: `${process.env.CSHOTS}/t-${w}-${fold}-${z}.png` });
       if (w === 390 && z === 1) { await S(page, () => scrollTo(0, 2000)); await sleep(200); const e = await S(page, () => { const r = document.getElementById('toast').getBoundingClientRect(); return innerHeight - r.bottom; }); ok(e >= 0 && e < 30, L + ': scrolled down to Up next, it sits at the bottom of the screen: ' + e); await S(page, () => scrollTo(0, 0));
         await S(page, () => toast('One more')); await page.click('#stBtn'); await page.waitForSelector('#sheet.show'); await sleep(300); ok(await S(page, () => document.getElementById('toast').getBoundingClientRect().bottom < document.getElementById('sheet').getBoundingClientRect().top), L + ': with a panel open it stays above the panel'); }
