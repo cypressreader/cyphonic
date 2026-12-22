@@ -1,6 +1,7 @@
 10.1.1
 - Up next: moving a song no longer opens its menu, however slowly you slide it or if you bring it back to where it was. The handle only moves the song.
 - To open the menu, press and hold the song itself without sliding.
+- The floating bubble stays on the same side and at the same height when you fold or unfold the phone.
 10.1
 - New: a floating player. While music plays and you use another app, the album cover stays on top as a small bubble, with a ring that fills as the song plays.
 - Tap the bubble for a small player with the big cover, Dislike, Back, Pause, Next and Like. Tap outside to shrink it, or tap the cover to open Cyren.

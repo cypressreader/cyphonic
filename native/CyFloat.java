@@ -376,17 +376,14 @@ final class CyFloat {
         return p;
     }
 
-    /* the bubble's place is kept for the closed and for the open Fold on their own: side (1 right) and height (part of the screen) */
-    private String place() {
-        return wc.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? "floatOpen" : "floatShut";
-    }
-
+    /* one place for the closed and the open Fold (David, 22 Dec: upper left has to stay upper left): the side, and how far
+       down the bubble's way from top to bottom it sits, 0 to 1 */
     private boolean right() {
-        return prefs().getBoolean(place() + "R", true);
+        return prefs().getBoolean("floatRight", true);
     }
 
-    private float height() {
-        return prefs().getFloat(place() + "Y", .3f);
+    private int top(Point r) {
+        return Math.round(Math.max(0, Math.min(1, prefs().getFloat("floatDown", .32f))) * Math.max(0, r.y - dp(BOX)));
     }
 
     private SharedPreferences prefs() {
@@ -404,7 +401,7 @@ final class CyFloat {
         bubble = new Bubble(wc);
         bubbleAt = params(s, s, 0);
         bubbleAt.x = right() ? r.x - s : 0;
-        bubbleAt.y = Math.max(0, Math.min(r.y - s, Math.round(height() * r.y)));
+        bubbleAt.y = top(r);
         wm.addView(bubble, bubbleAt);
         pop(bubble, .6f, s / 2f, s / 2f);
     }
@@ -620,7 +617,7 @@ final class CyFloat {
     /** Slides to the nearest edge and remembers the place. */
     private void settle(boolean toRight, final int y) {
         Point r = room();
-        prefs().edit().putBoolean(place() + "R", toRight).putFloat(place() + "Y", y / (float) Math.max(1, r.y)).apply();
+        prefs().edit().putBoolean("floatRight", toRight).putFloat("floatDown", y / (float) Math.max(1, r.y - dp(BOX))).apply();
         final int to = toRight ? r.x - dp(BOX) : 0;
         slide = ValueAnimator.ofInt(bubbleAt.x, to);
         slide.setDuration(220);
@@ -710,7 +707,7 @@ final class CyFloat {
         box.addView(row, rp);
 
         box.measure(View.MeasureSpec.makeMeasureSpec(side, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
-        int h = box.getMeasuredHeight(), gap = dp(8), at = Math.round(height() * r.y);
+        int h = box.getMeasuredHeight(), gap = dp(8), at = top(r);
         boolean right = right();
         WindowManager.LayoutParams p = params(side, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
         p.x = right ? r.x - side - gap : gap;
