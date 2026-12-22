@@ -19,10 +19,10 @@ const KEEP = 60, NEW = 15, PER_ARTIST = 3, REST = 45, RADIO = 30, PAGES = 5, MIN
    chart only carries mainstream ones), r: most songs radio may fill (30 unless its channel is broader than the station), f: the style limit, set
    by hand where the usual one turns away artists the station is about, l: the languages the station sings in */
 const ST = {
-  S01: { q: ['synthwave', '80s synth pop', 'new wave classics'], xm: ['80son8', '1stwave'] },
+  S01: { q: ['synthwave', '80s synth pop', 'new wave classics'], xm: ['80son8', '1stwave'], f: .2 },
   S02: { q: ['alt country', 'indie folk', 'folk rock'], xm: ['thecoffeehouse', 'northamericana'], f: .17 },
   S03: { q: ['90s alternative rock', 'grunge'], xm: ['lithium'], f: .17 },
-  S04: { q: ['neo soul', 'r&b slow jams', 'late night r&b'], xm: ['heartsoul', 'siriusxmsilk330'], ap: ['R&B/Soul'] },
+  S04: { q: ['neo soul', 'r&b slow jams', 'late night r&b'], xm: ['heartsoul', 'siriusxmsilk330'], ap: ['R&B/Soul'], f: .24 },
   S05: { q: ['dance pop', 'house hits', 'nu disco'], xm: ['bpm', 'studio54radio'], ap: ['Dance'] },
   S06: { q: ['dream pop', 'shoegaze', 'shoegaze dream pop'], xm: [] },
   S07: { q: ['yacht rock', '70s soft rock', 'singer songwriter 70s'], xm: ['yachtrockradio', '70son7'], f: .16 },
@@ -30,14 +30,14 @@ const ST = {
   S09: { q: ['rap hits', 'new hip hop'], xm: ['hiphopnation'], ap: ['Hip-Hop/Rap'] },
   S10: { q: ['90s hip hop', 'boom bap', '2000s hip hop'], xm: ['rockthebellsradio', 'hiphopchronicles'] },
   S11: { q: ['reggaeton', 'latin hits', 'perreo'], xm: ['caliente'], ap: ['Latin', 'Urbano latino', 'Pop Latino'], l: 'es' },
-  S13: { q: ['country hits', 'new country'], xm: ['thehighway'], ap: ['Country'] },
+  S13: { q: ['country hits', 'new country'], xm: ['thehighway'], ap: ['Country'], f: .28 },
   S14: { q: ['indie pop', 'bedroom pop'], xm: ['altnation'], r: 12 },
-  S15: { q: ['metal hits', 'hard rock', 'metalcore'], xm: ['liquidmetal', 'octane'], ap: ['Metal', 'Hard Rock'] },
-  S16: { q: ['jazz classics', 'modern jazz'], xm: ['realjazz'], ap: ['Jazz'] },
+  S15: { q: ['metal hits', 'hard rock', 'metalcore'], xm: ['liquidmetal', 'octane'], ap: ['Metal', 'Hard Rock'], f: .26 },
+  S16: { q: ['jazz classics', 'modern jazz'], xm: ['realjazz'], ap: ['Jazz'], f: .28 },
   S17: { q: ['film scores', 'classical essentials', 'neoclassical'], xm: [], ap: ['Classical', 'Soundtrack'] },
   S18: { q: ['lofi hip hop', 'lofi beats', 'chillhop'], xm: [] },
   S19: { q: ['pop punk', '2000s pop punk', 'emo classics'], xm: [] },
-  S20: { q: ['k-pop hits', 'j-pop'], xm: ['siriusxmkpop'], ap: ['K-Pop', 'J-Pop'], l: 'ko ja' },
+  S20: { q: ['k-pop hits', 'j-pop'], xm: ['siriusxmkpop'], ap: ['K-Pop', 'J-Pop'], l: 'ko ja', f: .22 },
   X1: { q: ['reggae classics', 'dancehall', 'roots reggae'], xm: [], ap: ['Reggae'] },
   X3: { q: ['motown', '60s soul', 'classic soul'], xm: ['smokeyssoultown'] },
 };

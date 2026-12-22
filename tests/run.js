@@ -3983,26 +3983,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* stand-ins for every service the job asks; no waiting */
     fs.writeFileSync(W + '/stub.js', `
       const st = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => st(f, 0, ...a);
-      const J = o => new Response(JSON.stringify(o), { status: 200 }), dead = process.env.DEAD, BIG = Array.from({ length: 30 }, (_, i) => 'Punk Band ' + i);
+      const J = o => new Response(JSON.stringify(o), { status: 200 }), dead = process.env.DEAD, BIG = Array.from({ length: 20 }, (_, i) => 'Punk Band ' + i);
       const tr = (t, a) => ({ title: t, title_short: t, artist: { name: a } });
       globalThis.fetch = async (u, o) => { u = String(u);
         if (/prev\\.json/.test(u)) return J(dead ? { at: 'x', st: Object.fromEntries('S01 S02 S03 S04 S05 S06 S07 S08 S09 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 X1 X3'.split(' ').map(k => [k, { s: [['Old', 'Old Act', 'p']], a: ['Old Act'], n: 9 }])) } : { st: {} });
         if (dead) return new Response('', { status: 500 });
         if (/marketingtools/.test(u)) return J({ feed: { results: [] } });
-        if (/xmplaylist/.test(u)) return J({ results: Array.from({ length: 40 }, (_, i) => ({ track: { title: 'Radio ' + i, artists: ['Radio Act ' + i] } })), next: null });
+        if (/xmplaylist/.test(u)) return J({ results: Array.from({ length: 160 }, (_, i) => ({ track: { title: 'Radio ' + i % 40, artists: ['Nobody Radio ' + i % 40] } }))/* each song four times: radio alone would fill half a list */, next: null });
         if (/search\\/playlist/.test(u)) { const q = decodeURIComponent(/q=([^&]*)/.exec(u)[1]); return J({ data: [1, 2, 3].map(n => ({ id: q.replace(/ /g, '_') + n, title: q, nb_tracks: 60 })) }); }
         if (/\\/playlist\\/(.*)\\/tracks/.test(u)) { const q = /playlist\\/(.*?)\\d\\/tracks/.exec(u)[1];
           return J({ data: /classical/.test(q) ? [tr('Symphony No. 5 in C Minor, Op. 67 : Beethoven: Symphony No. 5 in C Minor, Op. 67: I. Allegro', 'Nobody Orchestra'), tr('Sonata No. 11 : III. Rondo', 'Nobody Pianist')].concat(BIG.map((a, i) => tr('Piece ' + i, a)))
             : /punk/.test(q) ? BIG.map((a, i) => tr('Song ' + i, a)).concat([tr('New Thing', 'Nobody Tagged'), tr('Old Friend', 'Metal Act Everyone Names')], /1\\/tracks/.test(u) ? [tr('Heavy', 'Metal Act')] : []) : Array.from({ length: 30 }, (_, i) => tr(q + ' ' + i, q + ' act ' + i)) }); }
         if (/acr-lookup/.test(u)) return J(JSON.parse(o.body).map((x, i) => ({ index: i, artist_mbids: ['id~' + x.artist_credit_name.replace(/,/g, '')] })).filter(x => !/Nobody/.test(x.artist_mbids[0])));
-        if (/metadata\\/artist/.test(u)) return J(/artist_mbids=([^&]*)/.exec(u)[1].split(',').map(id => ({ artist_mbid: id, tag: { artist: /Punk Band/.test(id) ? [{ tag: 'pop-punk', count: 5 }, { tag: 'rock', count: 1 }] : /Metal Act/.test(id) ? [{ tag: 'metal', count: 5 }, { tag: 'rock', count: 1 }] : /Radio/.test(id) ? [{ tag: 'rock', count: 1 }] : [{ tag: id.replace(/^id~/, '').replace(/ act.*/, '').replace(/_/g, ' '), count: 3 }] } })));
+        if (/metadata\\/artist/.test(u)) return J(/artist_mbids=([^&]*)/.exec(u)[1].split(',').map(id => ({ artist_mbid: id, tag: { artist: /Punk Band/.test(id) ? [{ tag: 'pop-punk', count: 5 }, { tag: 'rock', count: 1 }] : /Metal Act/.test(id) ? [{ tag: 'metal', count: 5 }, { tag: 'rock', count: 1 }] : [{ tag: id.replace(/^id~/, '').replace(/ act.*/, '').replace(/_/g, ' '), count: 3 }] } })));
         return new Response('', { status: 404 }); };`);
     const run = env => spawnSync(process.execPath, ['-r', W + '/stub.js', path.join(R, 'scripts/onair/build.js')], { env: { ...process.env, PREV: 'http://x/prev.json', OUT: W + '/out/onair.json', ...env }, encoding: 'utf8', timeout: 60000 });
     const r = run(), j = r.status === 0 ? JSON.parse(fs.readFileSync(W + '/out/onair.json', 'utf8')) : { st: {} }, S19 = j.st.S19 || { s: [], g: [] }, T17 = ((j.st.S17 || {}).s || []).map(x => x[0]);
     ok(r.status === 0 && Object.keys(j.st).length === 21, 'the job runs to the end for 21 stations: ' + (r.stderr || '').slice(0, 200));
     ok(S19.s.length > 20 && !S19.s.some(x => x[1] === 'Metal Act') && S19.s.some(x => x[1] === 'Nobody Tagged') && S19.s.some(x => x[1] === 'Metal Act Everyone Names'), 'M9: an artist who shares almost none of the station\'s style is left off; one nobody tagged stays, and so does one a third of the playlists name');
-    ok((S19.g || [])[0] && S19.g[0][0] === 'pop punk' && S19.f >= 0.1 && S19.f <= 0.3 && !S19.a.includes('Metal Act'), 'M1: the list carries the station\'s style words and its own limit: ' + JSON.stringify([S19.g, S19.f]));
-    ok(((j.st.S14 || {}).s || []).filter(x => x[2] === 'r').length <= 12, 'M9: radio fills a smaller share where its channel is broader than the station');
+    ok((S19.g || []).some(x => x[0] === 'pop punk' && x[1] > .9) && S19.f >= 0.1 && S19.f <= 0.3 && !S19.a.includes('Metal Act'), 'M1: the list carries the station\'s style words and its own limit: ' + JSON.stringify([S19.g, S19.f]));
+    eq(((j.st.S14 || {}).s || []).filter(x => x[2] === 'r').length, 12, 'M9: radio fills a smaller share where its channel is broader than the station');
     ok(T17.includes('Beethoven: Symphony No. 5 in C Minor, Op. 67: I. Allegro') && T17.includes('Sonata No. 11 : III. Rondo'), 'M10: a doubled title is cut to its second half, a real " : " title is left alone: ' + T17.filter(t => /Symph|Sonata/.test(t)).join(' / '));
     ok(j.st.S20 && j.st.S20.l === 'ko ja' && j.st.S11.l === 'es' && !j.st.S01.l, 'M7: the stations with a language carry it');
     fs.rmSync(W + '/out', { recursive: true, force: true }); const d = run({ DEAD: '1' });
