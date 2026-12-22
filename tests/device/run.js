@@ -49,12 +49,15 @@ setTimeout(() => { console.log('  FAIL ran out of time'); try { fs.writeFileSync
   /* not Android's Settings: it hides whatever floats over it */ sh('am start -a android.intent.action.DIAL'); await sleep(5000); ok(bubble(), 'it stays over another app'); const other = front(); await shot('over-phone');
   b = bubble(); drag(mid(b), [mid(b)[0] - Math.round(W * .7), mid(b)[1] + 400]); await sleep(900); b = bubble();
   ok(b && b[0] < 6, 'dragged across, it snaps to the left edge: ' + b); ok(!player(), 'a drag does not open it'); ok(front() === other, 'and Android did not take it for Back');
+  /* a flick: down, one far point, up. The bubble goes where the finger left it */
+  sh(`input swipe ${mid(b).join(' ')} ${W - 60} ${mid(b)[1]} 60`); await sleep(900); b = bubble(); ok(b && W - b[2] < 6, 'a quick flick takes it to the other edge: ' + b);
+  sh(`input swipe ${mid(b).join(' ')} 60 ${mid(b)[1]} 60`); await sleep(900); b = bubble(); ok(b && b[0] < 6, 'and back: ' + b);
   const kept = b; await shot('left');
 
   console.log('the player');
   const D = dens(); tap(...mid(b)); let p = await until(player); ok(p, 'a tap opens the player: ' + p); ok(!bubble(), 'in place of the bubble'); ok(p && p[0] >= 0 && p[3] <= H, 'all of it on the screen'); await sleep(2500); await shot('player'); await calls();
   const by = p[3] - 38 * D, bx = i => p[0] + (14 + [22.5, 67.5, 118, 168.5, 213.5][i]) * D;
-  for (const [i, c] of [[0, 'down'], [1, 'prev'], [2, 'toggle'], [3, 'next'], [4, 'like']]) { tap(bx(i), by); await sleep(500); const got = await calls(); ok(got.join() === c, `button ${i + 1} says ${c}: ${got}`) }
+  for (const [i, c] of [[0, 'down'], [1, 'prev'], [2, 'toggle'], [3, 'next'], [4, 'like']]) { tap(bx(i), by); const got = []; await until(async () => { got.push(...await calls()); return got.length }); await sleep(300); got.push(...await calls()); ok(got.join() === c, `button ${i + 1} says ${c}: ${got}`) }
   await play({ liked: true, title: 'A Much Longer Song Name Than Will Ever Fit On One Line', artist: 'Low Tide Radio', playing: false, art: ART.replace('S01', 'S06') }); await sleep(3500); await shot('player-paused-liked'); ok(player(), 'paused, it stays');
   tap(W / 2, 60 * D + (p[1] > 200 * D ? 0 : H - 200 * D)); ok(await until(bubble) && !player(), 'a tap outside shrinks it'); ok((bubble() || [])[1] === kept[1], 'to where the bubble was');
   await play(); tap(...mid(bubble())); await until(player); await home(); ok(await until(bubble) && !player(), 'Home shrinks it too');

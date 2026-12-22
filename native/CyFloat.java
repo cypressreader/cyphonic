@@ -38,6 +38,7 @@ import android.view.Display;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewOutlineProvider;
@@ -470,6 +471,7 @@ final class CyFloat {
         private float downX, downY;
         private int fromX, fromY;
         private boolean moved, down;
+        private VelocityTracker speed;
 
         Bubble(Context c) {
             super(c);
@@ -530,6 +532,34 @@ final class CyFloat {
             if (f > 0) c.drawArc(m - 28 * u, m - 28 * u, m + 28 * u, m + 28 * u, -90, 360 * f, false, p);
         }
 
+        /* measured on the screen: the bubble's own corner moves along with the finger */
+        private void track(MotionEvent e) {
+            MotionEvent c = MotionEvent.obtain(e);
+            c.setLocation(e.getRawX(), e.getRawY());
+            speed.addMovement(c);
+            c.recycle();
+        }
+
+        private void follow(MotionEvent e) {
+            track(e);
+            float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
+            if (!moved && Math.hypot(dx, dy) < slop) return;
+            if (!moved) {
+                moved = true;
+                animate().scaleX(1).scaleY(1).setDuration(90).start();
+                showDrop();
+            }
+            Point r = room();
+            int s = getWidth(), x = Math.max(0, Math.min(r.x - s, Math.round(fromX + dx))), y = Math.max(0, Math.min(r.y - s, Math.round(fromY + dy)));
+            boolean h = Math.hypot(x + s / 2f - r.x / 2f, y + s / 2f - (r.y - dp(72))) < dp(60);
+            if (h != isHot) {
+                hot(h);
+                drop.animate().scaleX(h ? 1.2f : 1).scaleY(h ? 1.2f : 1).setDuration(120).start();
+                if (h) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            }
+            moveTo(x, y);
+        }
+
         @Override
         public boolean performClick() {
             super.performClick();
@@ -540,48 +570,44 @@ final class CyFloat {
 
         @Override
         public boolean onTouchEvent(MotionEvent e) {
+            // taken off the screen in the middle of a drag (the phone locked)
+            if (bubble != this) return true;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     if (slide != null) slide.cancel();
                     down = true;
                     moved = false;
+                    if (speed != null) speed.recycle();
+                    speed = VelocityTracker.obtain();
+                    track(e);
                     downX = e.getRawX();
                     downY = e.getRawY();
                     fromX = bubbleAt.x;
                     fromY = bubbleAt.y;
                     animate().scaleX(.94f).scaleY(.94f).setDuration(90).start();
                     return true;
-                case MotionEvent.ACTION_MOVE: {
-                    if (!down) return true;
-                    float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
-                    if (!moved && Math.hypot(dx, dy) < slop) return true;
-                    if (!moved) {
-                        moved = true;
-                        animate().scaleX(1).scaleY(1).setDuration(90).start();
-                        showDrop();
-                    }
-                    Point r = room();
-                    int s = getWidth(), x = Math.max(0, Math.min(r.x - s, Math.round(fromX + dx))), y = Math.max(0, Math.min(r.y - s, Math.round(fromY + dy)));
-                    boolean h = Math.hypot(x + s / 2f - r.x / 2f, y + s / 2f - (r.y - dp(72))) < dp(60);
-                    if (h != isHot) {
-                        hot(h);
-                        drop.animate().scaleX(h ? 1.2f : 1).scaleY(h ? 1.2f : 1).setDuration(120).start();
-                        if (h) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    }
-                    moveTo(x, y);
+                case MotionEvent.ACTION_MOVE:
+                    if (down) follow(e);
                     return true;
-                }
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL: {
                     if (!down) return true;
+                    boolean up = e.getActionMasked() == MotionEvent.ACTION_UP;
+                    // a quick drag can end far from the last point reported on the way
+                    if (up) follow(e);
                     down = false;
                     animate().scaleX(1).scaleY(1).setDuration(90).start();
-                    boolean up = e.getActionMasked() == MotionEvent.ACTION_UP, x = isHot && moved && up;
+                    boolean x = isHot && moved && up;
                     CyFloat.this.drop(drop);
                     drop = null;
                     isHot = false;
+                    speed.computeCurrentVelocity(1000);
+                    // a flick carries on in its direction
+                    float on = up ? speed.getXVelocity() * .15f : 0;
+                    speed.recycle();
+                    speed = null;
                     if (x) putAway();
-                    else if (moved) settle(bubbleAt.x + getWidth() / 2 > room().x / 2, bubbleAt.y);
+                    else if (moved) settle(bubbleAt.x + getWidth() / 2f + on > room().x / 2f, bubbleAt.y);
                     else if (up) performClick();
                     return true;
                 }
