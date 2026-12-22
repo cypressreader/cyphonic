@@ -38,6 +38,9 @@ const checks = [
   ['ListenBrainz: a kind of music', async () => { const l = await get('https://api.listenbrainz.org/1/lb-radio/tags?tag=shoegaze&operator=or&pop_begin=0&pop_end=100&count=30'); need(Array.isArray(l) && l.filter(x => x.recording_mbid).length >= 5, 'fewer than 5 shoegaze songs'); }],
   ['ListenBrainz: how much a song is played', async () => { need(songId, 'needs the song found above'); const l = await get('https://api.listenbrainz.org/1/popularity/recording', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, UA), body: JSON.stringify({ recording_mbids: [songId] }) });
     need(Array.isArray(l) && l[0] && l[0].recording_mbid && 'total_listen_count' in l[0], 'no play count came back'); }],
+  ['On the air: last night’s station lists', async () => { const j = await get(val('AIRURL')), h = (Date.now() - Date.parse(j.at)) / 36e5, S = Object.entries(j.st || {});
+    need(h <= 36, `the lists are ${Math.round(h)} hours old: the nightly job (On the air) has stopped`); const bad = (j.weak || []).concat(S.filter(([, x]) => (x.s || []).length < 20).map(([id, x]) => `${id}: ${(x.s || []).length} songs`));
+    need(S.length >= 21 && !bad.length, S.length < 21 ? `only ${S.length} of 21 stations have a list` : 'weak stations: ' + bad.join('; ')); }],
   ['Lyrics (LRCLIB)', async () => { const j = await get('https://lrclib.net/api/search?' + new URLSearchParams({ track_name: 'Dreams', artist_name: 'Fleetwood Mac' })); need(Array.isArray(j) && j.some(x => x.syncedLyrics || x.plainLyrics), 'no lyrics for Dreams'); }],
 ];
 /* YouTube: asked the way the app asks, and read by the app's own picker (the function ytPick inside www/index.html) */
