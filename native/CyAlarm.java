@@ -11,8 +11,9 @@ import android.util.Log;
 import java.util.Calendar;
 
 /**
- * "Wake up to a station": one alarm a day at the time you chose. Android's alarm clock opens Cyren at that minute
- * (the clock icon shows in the status bar meanwhile) and the page starts the station, quietly at first.
+ * "Wake up to a station": one alarm a day at the time you chose. Android's alarm clock starts CyRing at that minute
+ * (the clock icon shows in the status bar meanwhile) and the page starts the station, quietly at first. The alarm used to
+ * open Cyren's screen directly; Android 14 and later refuse that for a closed app, so nothing at all happened.
  * The time lives in the phone's settings for Cyren too, so a restart of the phone sets the alarm again.
  */
 public class CyAlarm extends BroadcastReceiver {
@@ -33,7 +34,9 @@ public class CyAlarm extends BroadcastReceiver {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return 0;
         PendingIntent ring = ring(c);
+        PendingIntent screen = open(c, "wake");
         am.cancel(ring);
+        am.cancel(screen);
         if (!sp.getBoolean("wakeOn", false)) return 0;
         Calendar at = Calendar.getInstance();
         at.set(Calendar.HOUR_OF_DAY, Math.max(0, Math.min(23, sp.getInt("wakeH", 7))));
@@ -50,20 +53,32 @@ public class CyAlarm extends BroadcastReceiver {
             if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, ring);
             else am.set(AlarmManager.RTC_WAKEUP, t, ring);
         }
+        // Android 13 and earlier still let an alarm open a screen: Cyren opens by itself there, as before
+        if (Build.VERSION.SDK_INT < 34) {
+            try {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, screen);
+            } catch (SecurityException e) {
+                Log.w(TAG, "screen alarm refused: " + e);
+            }
+        }
         return t;
     }
 
     /** Opens Cyren, with a command for the page ("wake", "play") or none. */
     static PendingIntent open(Context c, String cmd) {
+        int code = cmd == null ? 40 : ("wake".equals(cmd) ? 41 : 42);
+        return PendingIntent.getActivity(c, code, screen(c, cmd), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static Intent screen(Context c, String cmd) {
         Intent i = new Intent(c, MainActivity.class);
         i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         if (cmd != null) i.putExtra("cy_cmd", cmd);
-        int code = cmd == null ? 40 : ("wake".equals(cmd) ? 41 : 42);
-        return PendingIntent.getActivity(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return i;
     }
 
     private static PendingIntent ring(Context c) {
-        return open(c, "wake");
+        return PendingIntent.getBroadcast(c, 44, new Intent(c, CyReceiver.class).setAction(CyReceiver.RING), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     /** After the phone restarts or Cyren is updated, Android has forgotten the alarm: set it again. */

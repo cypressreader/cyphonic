@@ -74,7 +74,7 @@ if not re.fullmatch(r'\d+', BUILD):
 # --- 1. CyPhonic's Android code -----------------------------------------------------------
 if not os.path.isfile(os.path.join(PKG_DIR, 'MainActivity.java')):
     die('MainActivity.java was not where Capacitor normally puts it (%s). Is the app id still com.cyphonic.app?' % PKG_DIR)
-for name in ('MainActivity.java', 'CyPhonicPlugin.java', 'PlayService.java', 'CyWebView.java', 'CyAlarm.java', 'CyWidget.java'):
+for name in ('MainActivity.java', 'CyPhonicPlugin.java', 'PlayService.java', 'CyWebView.java', 'CyAlarm.java', 'CyWidget.java', 'CyRing.java', 'CyReceiver.java'):
     copy(os.path.join(NATIVE, name), os.path.join(PKG_DIR, name))
 # the screen layout, so the app's web view is CyWebView (keeps YouTube playing with the screen off)
 copy(os.path.join(NATIVE, 'capacitor_bridge_layout_main.xml'), os.path.join(RES, 'layout', 'capacitor_bridge_layout_main.xml'))
@@ -116,7 +116,7 @@ if 'enableOnBackInvokedCallback' not in man:
     if n != 1:
         die('Could not find <application> in AndroidManifest.xml.')
 open(MANIFEST, 'w', encoding='utf-8').write(man)
-for need in ('android.intent.action.SEND', 'REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'com.cyphonic.app.PlayService', 'com.cyphonic.app.CyWidget', 'com.cyphonic.app.CyAlarm', 'USE_EXACT_ALARM', '.fileprovider'):
+for need in ('android.intent.action.SEND', 'REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'com.cyphonic.app.PlayService', 'com.cyphonic.app.CyWidget', 'com.cyphonic.app.CyAlarm', 'com.cyphonic.app.CyRing', 'com.cyphonic.app.CyReceiver', 'ACCESS_NETWORK_STATE', 'USE_EXACT_ALARM', '.fileprovider'):
     if need not in man:
         die('AndroidManifest.xml is missing %s after preparing it.' % need)
 say('manifest prepared')

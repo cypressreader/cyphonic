@@ -3420,13 +3420,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.au.paused) && (await title(page)) === t0, 'end of this song: it stops instead of going on to the next');
     await ctx.close();
   };
+  tests['21 Dec: the Android side: no new permission but the one for the connection, and every part is in the build'] = async () => {
+    const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), man = R('native/AndroidManifest.extra.xml'), prep = R('scripts/prepare_android.py');
+    eq([...man.matchAll(/<uses-permission android:name="android\.permission\.(\w+)"/g)].map(x => x[1]).sort().join(), 'ACCESS_NETWORK_STATE,FOREGROUND_SERVICE,FOREGROUND_SERVICE_MEDIA_PLAYBACK,POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,REQUEST_INSTALL_PACKAGES,SCHEDULE_EXACT_ALARM,USE_EXACT_ALARM,WAKE_LOCK', 'the permissions Cyren asks Android for');
+    const parts = [...man.matchAll(/android:name="com\.cyphonic\.app\.(\w+)"/g)].map(x => x[1]); ok(parts.includes('CyRing') && parts.includes('CyReceiver'), 'the alarm and the button receiver are declared: ' + parts);
+    const miss = fs.readdirSync(path.join(__dirname, '..', 'native')).filter(f => f.endsWith('.java') && !prep.includes(`'${f}'`)); eq(miss.join(), '', 'every Android file is copied into the build');
+  };
   tests['wake up to a station (Android)'] = async () => {
     const nativeInit = () => {
       const log = window.__native = { calls: [], cmd: '' };
       const P = (name, fn) => (a) => { log.calls.push([name, a]); return Promise.resolve(fn ? fn(a) : undefined); };
       window.Capacitor = { isNativePlatform: () => true, Plugins: { CyPhonic: {
         info: P('info', () => ({ versionCode: 3, versionName: '1.0' })), playing: P('playing'), backState: P('backState'), outputs: P('outputs'),
-        alarm: P('alarm', a => ({ at: a.on ? Date.now() + 3600e3 : 0 })), launchCmd: P('launchCmd', () => { const c = log.cmd; log.cmd = ''; return { cmd: c }; }) } } };
+        alarm: P('alarm', a => ({ at: a.on ? Date.now() + 3600e3 : 0 })), wakeOff: P('wakeOff'), launchCmd: P('launchCmd', () => { const c = log.cmd; log.cmd = ''; return { cmd: c }; }) } } };
     };
     const { ctx, page } = await open({ native: nativeInit, mock: { audioSeconds: 30 } });
     await startSong(page, 'dreams', 'Dreams');
@@ -3438,6 +3444,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const al = await S(page, () => window.__native.calls.filter(c => c[0] === 'alarm').pop()[1]);
     ok(al.on && al.h === 6 && al.m === 45, 'setting the alarm hands the time to Android: ' + JSON.stringify(al));
     ok(await S(page, () => window.__cy.DB.wake.sid === window.__cy.DB.cur), 'for the station that was playing');
+    ok(await S(page, () => { const h = wakeSheet(); return /chime plays instead/.test(h) && /second alarm/.test(h); }), '21 Dec: the alarm’s page says what happens when the station can’t be heard');
     /* the alarm opens the app */
     await page.click('#pp'); await page.waitForFunction(() => window.__cy.au.paused, null, { timeout: 3000 });
     await S(page, () => window.cyLaunch('wake'));
@@ -3445,6 +3452,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const v = await S(page, () => window.__cy.au.volume);
     ok(v < .4, 'the station plays, starting quietly: ' + v);
     ok(/Good morning/.test(await toastText(page)), 'with a good-morning message');
+    /* 21 Dec: Android's chime waits for the page to say the music can be heard, and never comes in after a pause */
+    ok(await S(page, () => { const c = window.__native.calls.filter(c => c[0] === 'playing').pop()[1]; return c.snd === true && c.playing === true; }), 'Android is told the music can really be heard');
+    await S(page, () => window.cyMedia('pause')); await sleep(500);
+    ok(await S(page, () => window.__native.calls.some(c => c[0] === 'wakeOff') && window.__native.calls.filter(c => c[0] === 'playing').pop()[1].snd === false), 'pausing the alarm’s station stops the alarm too');
+    await S(page, () => window.cyLaunch('wake')); await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
     await S(page, () => { window.__cy.WAKE.at = Date.now() - 61000; window.__cy.volTick(); });
     await page.waitForFunction(() => window.__cy.au.volume > window.__cy.levelOf() - .02, null, { timeout: 4000 }).catch(() => {});
     const v2 = await S(page, () => [window.__cy.au.volume, window.__cy.WAKE.at, window.__cy.levelOf(), window.__cy.au.currentTime]);

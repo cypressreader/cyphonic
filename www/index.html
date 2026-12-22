@@ -2713,7 +2713,8 @@ function beatTick(){BEAT.raf=0;if(eqDraw())BEAT.raf=requestAnimationFrame(beatTi
 function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick);else if(!BEAT.raf)eqDraw()}
 au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);document.addEventListener('visibilitychange',beatGo);
 /* pause always means stop, whatever Cyren is doing: playing, finding the next song, waiting for the connection, or between two songs */
-function pauseNow(){wantPlay=false;NET.wait=false;clearTimeout(NET.t);if(skipT){clearTimeout(skipT);skipT=0}
+function pauseNow(){wantPlay=false;if(WAKE.ring){WAKE.ring=false;/* the alarm's chime waits for music that will not come now */const n=N();if(n&&n.wakeOff)n.wakeOff().catch(()=>{})}
+ NET.wait=false;clearTimeout(NET.t);if(skipT){clearTimeout(skipT);skipT=0}
  /* a quarter-second fade on pause and on play, so nothing clicks */
  if(!loadingNow&&!au.paused&&!IOS&&DB.smooth!==false){SOFT.out=nowMs();SOFT.in=0;volTick();setTimeout(()=>{if(!wantPlay)au.pause();SOFT.out=0},260)}else au.pause();
  renderPreview();keepAlive()}
@@ -3553,7 +3554,7 @@ function backState(){const n=N();if(n&&n.backState)try{n.backState({open:!$('car
    One number, worked out a few times a second while a song plays. An iPhone doesn't let a web page change the volume,
    so there these settings are shown as Android only and the sleep timer simply stops the music. ---------- */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const SLEEP={at:0,end:false},WAKE={at:0},SOFT={in:0,out:0};
+const SLEEP={at:0,end:false},WAKE={at:0,ring:false},SOFT={in:0,out:0};
 /* how loud to play this song so it matches the others: AcousticBrainz measured many songs (replay gain, in dB).
    Only turning down is possible, so loud songs come down toward quiet ones. YouTube already turns its loudest videos
    down to about -4 dB, so a full song is never counted louder than that. A song nobody measured gets a middle setting. */
@@ -3618,7 +3619,7 @@ const hhmm=(h,m)=>new Date(2000,0,1,h,m).toLocaleTimeString([],{hour:'numeric',m
 function wakeSheet(){
  const w=DB.wake||{},sts=DB.stations.filter(s=>s.kind!=='playlist'),t=String(w.h??7).padStart(2,'0')+':'+String(w.m??0).padStart(2,'0');
  if(!sts.length)return '<section><p class="sub">Start a station first. Then Cyren can wake you up to it.</p></section>';
- return `<section><p class="sub">${w.on?`Cyren wakes you at <b>${hhmm(w.h,w.m)}</b> every day.`:'Cyren opens and plays a station at this time every day.'} It starts quietly and gets louder over a minute. Keep the phone’s media volume up.</p>
+ return `<section><p class="sub">${w.on?`Cyren wakes you at <b>${hhmm(w.h,w.m)}</b> every day.`:'Cyren opens and plays a station at this time every day.'} It starts quietly and gets louder over a minute. Keep the phone’s media volume up.</p><p class="sub">If the station can’t be heard, a chime plays instead, at the phone’s alarm volume. If Cyren was closed, tap its notification to start the station. Until you have seen it work on your phone, keep a second alarm set.</p>
  <label class="sub" for="wkTime" style="display:block;margin:12px 0 4px">Time</label><input type="time" id="wkTime" value="${t}" style="height:48px;border-radius:8px;border:0;background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">
  <label class="sub" for="wkSt" style="display:block;margin:12px 0 4px">Station</label><select id="wkSt" style="height:48px;border-radius:8px;border:0;background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${sts.map(s=>`<option value="${esc(s.id)}" ${s.id===(w.sid||DB.cur)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
  <div class="btns" style="margin-top:16px"><button class="btn solid" data-o="wkon" data-needs="wkTime">${w.on?'Save the alarm':'Set the alarm'}</button>${w.on?'<button class="btn" data-o="wkoff">Turn off the alarm</button>':''}</div></section>`;
@@ -3661,7 +3662,7 @@ window.cyShare=async text=>{
 };
 window.cyLaunch=cmd=>{
  if(cmd==='wake'){const w=DB.wake||{},st=DB.stations.find(s=>s.id===w.sid&&s.kind!=='playlist')||curSt()||DB.stations[0];if(!st)return;
-  WAKE.at=nowMs();NET.resume=null;au.volume=.15;if(sheetOpen())closeSheet();
+  WAKE.at=nowMs();WAKE.ring=true;NET.resume=null;au.volume=.15;if(sheetOpen())closeSheet();
   if(st.id===DB.cur&&st.now){location.hash='playing';cyMedia('play')}else openStation(st);
   toast('Good morning. Tap pause to stop the alarm.');return}
  if(cmd==='play'){const st=curSt();if(!st)return;if(st.now){location.hash='playing';cyMedia('play')}else openStation(st)}
