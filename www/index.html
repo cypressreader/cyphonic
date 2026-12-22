@@ -143,6 +143,7 @@ img{display:block}
 .gcard .cov{width:112px;height:112px;border-radius:16px;margin-bottom:6px}
 .gcard span:last-child{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:16px 12px}
+#swList .tiles{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 12px}#swList .stile{flex-direction:row;align-items:center;gap:12px;min-height:60px}#swList .pa{flex:none;width:48px}#swList .cov{border-radius:8px}#swList .nowb{left:4px;bottom:4px;height:18px;padding:3px 4px}
 .stile{display:flex;flex-direction:column;gap:8px;min-width:0;padding:0;border:0;background:none;text-align:left;color:var(--ink);scroll-snap-align:start}
 .stile .pa{position:relative;display:block}
 .stile .cov{width:100%;height:auto;aspect-ratio:1;border-radius:16px;box-shadow:0 10px 22px -14px var(--c,#000)}
@@ -724,7 +725,7 @@ html.pvt::view-transition-group(cyart){z-index:3}
 .greet h1{font-size:clamp(26px,7.4vw,34px);line-height:1.08;margin:2px 0 0;text-wrap:balance}
 #v-start .search input{min-width:0;text-overflow:ellipsis}
 .mycard{min-height:236px;border-radius:24px;padding:20px 96px 20px 20px}
-.mycard .mybg::after{z-index:2;background:linear-gradient(90deg,rgb(0 0 0/.5),transparent 60%),linear-gradient(180deg,rgb(0 0 0/.08) 20%,rgb(6 12 8/.82))} /* 21 Dec: a shade behind the words on the left, whatever covers land there */
+.mycard .mybg::after{z-index:2;background:linear-gradient(90deg,rgb(0 0 0/.55),rgb(0 0 0/.5) 34%,transparent 70%),linear-gradient(180deg,rgb(0 0 0/.08) 20%,rgb(6 12 8/.82))} /* 21 Dec: a shade behind the words on the left, whatever covers land there */
 .mycard .mybg img,.mycard .mybg svg{filter:blur(16px) saturate(1.4);transform:scale(1.25)}
 .mycard .eyeb{color:#fff;text-transform:none;letter-spacing:0;font-size:14px;font-weight:600}
 .mycard b{font-size:clamp(30px,8.6vw,36px);line-height:1.05}
@@ -1003,6 +1004,8 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
  :where(:root:not(.seg)) #v-playing .side>[role=tabpanel]{padding-inline:0 4px}
  :where(:root:not(.seg)) #v-playing #pUp{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent);padding-bottom:48px}
  :where(:root:not(.seg)) #upnext>li{position:relative}
+ /* the drag handle uses the panel's own margin, so a usual name still keeps one line beside it */
+ :where(:root:not(.seg)) #upnext .grip{margin:0 -10px 0 -4px}:where(:root:not(.seg)) #upnext>li>.row{padding-right:0}
  /* L4 (20 Dec review): the list starts at Coming up; a 'Playing' row repeated the big title beside it */
  :where(:root:not(.seg)) #upnext>.tp{display:flex;align-items:center}
  :where(:root:not(.seg)) #upnext>.tp>.row{flex:1;min-width:0;opacity:.55}
@@ -2129,7 +2132,9 @@ let AWAY=false;/* the app is out of sight (Android says so: the web view itself 
 const hid=()=>document.hidden||AWAY;
 /* 9.0: Android tells the page about the hinge: {top,bottom} in page pixels while the Fold is half-open and level, null otherwise */
 window.cyFold=h=>{const on=!!(h&&h.top>0&&h.bottom>=h.top);ROOT.classList.toggle('seg',on);if(on){ROOT.style.setProperty('--hy',h.top+'px');ROOT.style.setProperty('--hb',h.bottom+'px')}barTint();requestAnimationFrame(()=>{fitArt1();fitHome();sideFit()})};
-window.cyAway=a=>{AWAY=!!a;if(AWAY)saveNow();beatGo();bgGo()};
+window.cyAway=a=>{AWAY=!!a;if(AWAY)saveNow();else homeBack();beatGo();bgGo()};
+/* Cyren left open overnight: Home comes back with the right mood */
+function homeBack(){if(!hid()&&curView==='start'&&mymOld())renderHome()}document.addEventListener('visibilitychange',homeBack);
 const natHttp=()=>{const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.CapacitorHttp||null};
 /* On the web (cypressreader.com/Cyren), a page may not search YouTube itself, so a small relay on the same site does it */
 const YTR=TEST.ytRelay||(location.hostname==='cypressreader.com'&&/^\/cyren\//i.test(location.pathname)?'/Cyren/api/yt':'');
@@ -3714,13 +3719,13 @@ function renderModes(){
  const st=curSt(),m=$('modes');if(!st||st.kind==='playlist'){m.innerHTML='';return}
  m.innerHTML=modesHtml(st);
 }
-$('sheetBody').addEventListener('click',e=>{if(e.target.closest('#swModes [data-pm],#swPop [data-pm]'))pmClick(e)});
+$('sheetBody').addEventListener('click',e=>{if(e.target.closest('#swPop [data-pm]'))pmClick(e)});
 const pmClick=$('modes').onclick=e=>{
  const b=e.target.closest('[data-pm]'),st=curSt();if(!b||!st||st.kind==='playlist')return;const k=b.dataset.pm;
  if(typeof st.adv!=='number')st.adv=Math.round(advOf(st)*100);
  const pv={hits:1,mix:2,deep:3}[k];if(pv){if(popV(st)===pv)return;dialSet(st,'pop',pv)}
  else{const p=PMODES.find(x=>x[0]===k);if(b.getAttribute('aria-pressed')==='true')return;st.adv=p[2];st.mode=modeOf(st);requeue(st);renderPlaying();simExpand(st);toast(`${advName(st)}: ${advSub(st)} Up next has changed.`)}
- save();if(sheetKind==='switch')resheet(switchSheet());const f=(sheetKind==='switch'?$(b.closest('#swPop')?'swPop':'swModes'):$('modes')).querySelector(`[data-pm="${k}"]`);if(f)f.focus({preventScroll:true});
+ save();if(sheetKind==='switch')resheet(switchSheet());const f=(sheetKind==='switch'?$('swPop'):$('modes')).querySelector(`[data-pm="${k}"]`);if(f)f.focus({preventScroll:true});
 };
 let tabOn='Up',TABK='';
 function tabGo(k,show){
@@ -3905,7 +3910,9 @@ function nowMood(){
  let e=0,w=0;for(const s of DB.stations)if(by[s.id]&&s.sk!=='shuffle'){e+=(s.energy||3)*by[s.id];w+=by[s.id]}
  NM={k:key,v:n>=8?{l:p,e:w?Math.round(e/w):3,by}:null};return NM.v}
 const mymList=()=>{const m=nowMood();return (m?[['now',m.l,m.e]]:[]).concat(MYM,MOODS.map(x=>[x[0],x[1],x[2],x[4]]))};
-const mymOf=()=>{const k=DB.mym===undefined?'now':DB.mym;return mymList().find(x=>x[0]===k)||MYM[0]};
+/* 21 Dec: a mood picked at night does not greet you in the morning: after six hours with no music the choice goes back to the time of day (or Anything) */
+const mymOld=()=>{if(DB.mym===undefined||nowMs()-Math.max(DB.mymT||0,DB.hist[0]?DB.hist[0].ts:0)<6*3600e3)return false;delete DB.mym;delete DB.mymT;save();return true};
+const mymOf=()=>{mymOld();const k=DB.mym===undefined?'now':DB.mym;return mymList().find(x=>x[0]===k)||MYM[0]};
 /* 5.9 (David, on the Fold): each side of Home scrolls by itself, from its top down to the small player or the tab bar */
 /* 9.0: the top of the bottom tab bar; on wide screens the tabs are a rail down the left side, which takes no height */
 function navTop(){const n=document.querySelector('nav .in'),r=n&&n.offsetHeight?n.getBoundingClientRect():null;return r&&r.width>innerWidth/2?r.top:innerHeight}
@@ -3918,7 +3925,7 @@ addEventListener('resize',()=>fitHome());
 function renderHome(){requestAnimationFrame(fitHome);{const s0=curSt();if(!TINT.k&&s0&&s0.tint&&s0.tint[0])setCv(s0.tint[0])}
  const src=shufSrc(),warm=DB.stations.length>0||Object.keys(DB.liked).length>0;$('v-start').classList.toggle('warm',warm);
  $('myc').hidden=!src.length;
- if(src.length){$('mycSub').textContent=src.length===1?'An endless mix from '+src[0].name:'One endless mix of your '+src.length+' stations';
+ if(src.length){const md=mymOf(),w=DB.mym&&DB.mym!=='now'?md[1]+': ':'';$('mycSub').textContent=w?w+(src.length===1?'an endless mix from '+src[0].name:'a mix of your '+src.length+' stations'):src.length===1?'An endless mix from '+src[0].name:'One endless mix of your '+src.length+' stations';
   {const A=[];for(const s0 of src)for(const t of [s0.now,...(s0.past||[]).slice(-3),s0.seeds&&s0.seeds[0]]){const a=t&&t.it&&t.it.art;if(a&&!A.includes(a))A.push(a);if(A.length>=3)break}
    const k=A.slice(0,3).join('|');if($('mycBg').dataset.k!==k){$('mycBg').dataset.k=k;$('mycBg').innerHTML=A.slice(0,3).map(a=>`<img src="${esc(artAt(a,300))}" alt="" onerror="this.remove()">`).join('')}}
   $('mycMoods').innerHTML=mymList().map(([k,l])=>`<button class="chip${mymOf()[0]===k?' on':''}" data-mym="${k}" aria-pressed="${mymOf()[0]===k}">${l}</button>`).join('')}
@@ -3930,7 +3937,7 @@ function renderHome(){requestAnimationFrame(fitHome);{const s0=curSt();if(!TINT.
  $('jbiTiles').innerHTML=L.map(x=>{const cur=x.id===DB.cur&&x.now;return `<button class="jt${cur?' on':''}" data-jbi="${esc(x.id)}"${tintOf(x)}><span class="pa">${one(x)}${cur?NOWB:''}</span><span><b>${esc(x.name)}</b>${cur?`<small>${au.paused?'Resume · '+esc(x.now.t):'Now playing'}</small>`:''}</span></button>`}).join('');
 }
 $('mycPlay').onclick=()=>shuffleStations();
-$('mycMoods').onclick=e=>{const b=e.target.closest('[data-mym]');if(!b)return;DB.mym=b.dataset.mym;save();renderHome();const m=mymOf(),st=DB.stations.find(s=>s.sk==='shuffle');
+$('mycMoods').onclick=e=>{const b=e.target.closest('[data-mym]');if(!b)return;DB.mym=b.dataset.mym;DB.mymT=nowMs();save();renderHome();const m=mymOf(),st=DB.stations.find(s=>s.sk==='shuffle');
  const f=$('mycMoods').querySelector(`[data-mym="${m[0]}"]`);if(f)f.focus({preventScroll:true});
  /* 5.4 (David, 15 Dec: "clicking Wind down doesn't play anything"): a mood plays My Cyren at once; while My Cyren plays it turns it */
  if(st&&st===curSt()&&st.now){if(mymSet(st,m)){requeue(st);renderPlaying();toast(`${m[1]}: My Cyren turns ${ENERGY[m[2]-1].toLowerCase()}. Up next has changed.`)}if(au.paused)togglePlay();return}
@@ -4069,7 +4076,7 @@ function stationSheet0(){
  const seeds=(sa.length?`<div class="avh"><h4>Artists · ${sa.length}</h4>${sa.length>4?`<button class="seeall" data-o="avall" aria-expanded="${avAll}">${avAll?'Show fewer':'See all'}</button>`:''}</div><div class="avrow${avAll?' all':''}">${sa.map(x=>sd(...x)).join('')}</div>`:'')+(ss.length?`<h4 class="avh">Started from</h4><div class="avrow songs">${ss.map(x=>sd(...x)).join('')}</div>`:'');
  const add=varietyIdeas(st).map(n=>`<button class="chip av" data-var="${esc(n)}"><span class="pic">${pic(n)}<i aria-hidden="true"></i></span><span class="nm"><span class="vh">Add </span>${esc(n)}</span></button>`).join('');
  return `<section><h3>Tune it</h3><p class="sub">Hear four songs it might play and say which fit.</p><button class="btn" data-o="tune">Start</button></section>
- ${aiOn()?`<section><h3>Tell Cyren</h3><label for="aiSt" class="sub" style="display:block">Say how this station should change.</label><textarea id="aiSt" class="aiT" maxlength="500" enterkeyhint="send" placeholder="More 80s synth, fewer ballads"></textarea><div class="btns" style="margin-top:12px"><button class="btn solid" data-o="aist" data-needs="aiSt" disabled>Send</button>${st.cn?`<button class="btn quiet" data-o="aiforget">Forget this</button>`:''}</div>${st.cn?`<p class="so"><b>Your station so far</b>${esc(st.cn)}</p>`:''}</section>`:''}
+ ${aiOn()?`<section><h3>Tell Cyren</h3><label for="aiSt" class="sub" style="display:block">Say how this station should change.</label><textarea id="aiSt" class="aiT" maxlength="500" enterkeyhint="send" placeholder="More 80s synth, fewer ballads"></textarea><div class="btns" style="margin-top:12px"><button class="btn solid" data-o="aist" data-needs="aiSt" disabled>Send</button></div>${st.cn?`<p class="so"><b>Your station so far</b>${esc(st.cn)}</p><button class="btn quiet" data-o="aiforget" style="margin-top:4px">Clear these notes</button>`:''}</section>`:''}
  <section><h3 id="advH">How much new music</h3><p class="sub">${advSub(st)}</p>${tseg('adv','advH',ADVS.map(([v,l])=>[v,l]),ADVS.find(x=>x[1]===advName(st))[0])}</section>
  <section><h3 id="popH">Hits or deep cuts</h3><p class="sub">${POPS[popV(st)-1][1]}.</p>${tseg('pop','popH',POPS.map(([l],i)=>[i+1,l]),popV(st),1)}</section>
  <section><h3 id="enH">Energy</h3><p class="sub">Calmer or livelier songs.</p>${tseg('energy','enH',ENERGY.map((l,i)=>[i+1,l]),st.energy)}</section>
@@ -4121,7 +4128,7 @@ const seedSheet=()=>`<div><button class="opt" data-o="seedgo"><svg width="22" he
 /* the artist's name opens a way to that artist's own station */
 {const go=()=>{const st=curSt(),tr=st&&st.now;if(!tr)return;openSheet(tr.a,`<section><button class="btn solid" data-o="artgo" data-a="${esc(tr.a)}">Start ${esc(tr.a)} radio</button></section>`,$('artist'),'artist')};$('artist').onclick=go;$('artist').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}}
 $('opts').onclick=()=>{if(curSt()&&curSt().now)openSheet('Options',optionsSheet(),$('opts'),'options')};
-$('stBtn').onclick=()=>{if(curSt()){swGrp='';openSheet('Switch station',($('sheetBody').innerHTML='',switchSheet()),$('stBtn'),'switch')}};
+$('stBtn').onclick=()=>{if(curSt()){swGrp='';swTip=!DB.pinTip;if(swTip&&!DB.pins.length){DB.pinTip=1;save()}/* the tip is shown once */openSheet('Switch station',($('sheetBody').innerHTML='',switchSheet()),$('stBtn'),'switch')}};
 async function addVariety(name,quiet){
  const st=curSt();name=String(name||'').trim();if(!st||!name)return;const toast=quiet?()=>{}:window.toast;
  if(st.seeds.some(s=>artistKey(s.a)===artistKey(name))){toast(`${name} is already part of this station.`);return}
@@ -4194,7 +4201,8 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='wrongver'){const st=curSt(),tr=st&&st.now,y=au.yid;closeSheet();if(tr&&y&&y.k===tr.k){tr.yid=y.id;wrongRec(st,tr);save();toast('Trying another recording of '+tr.t+'.');playTrack(st,tr,{})}return}
  if(act==='aisend'&&AIQ){aiSend(AIQ.st,AIQ.tr,AIQ.ev,$('aiIn').value,o);return}
  if(act==='aist'&&st){aiSend(st,null,'',$('aiSt').value,o);return}
- if(act==='aiforget'&&st){delete st.cn;delete st.cl;delete st.kw;delete st.fe;delete st.tp;save();resheet(stationSheet());toast('Cyren’s notes for this station are cleared.');return}
+ if(act==='aiforget'&&st){/* a mood station's feel is its own recipe, not a note */const K=['cn','cl','kw','tp'].concat(/^mood:/.test(st.sk||'')?[]:'fe'),was={};for(const k of K)if(st[k]!==undefined){was[k]=st[k];delete st[k]}
+  const say=()=>{save();if(sheetKind==='station'&&curSt()===st)resheet(stationSheet())};say();toast('Cyren’s notes for this station are cleared.',()=>{Object.assign(st,was);say()});return}
  if(wakeAct(act))return;
  if(act==='sleepsheet'){openSheet('Sleep timer',sleepSheet(),$('opts'),'sleep');return}
  if(act==='sleep'){const m=o.dataset.m;sleepSet(m==='end'?'end':+m);closeSheet();return}
@@ -4698,7 +4706,7 @@ function shuffleStations(){
 document.addEventListener('click',e=>{if(e.target.closest('[data-shuffle]'))shuffleStations()});
 function playFresh(k){const f=DB.fresh;if(f&&f.tracks.length)playMix('fresh','Fresh finds',f.tracks,k,'Updated every Friday')}
 /* ---------- the library: pins, your own groups, sort, filter and search over stations and playlists ---------- */
-let libF='all',libQ='',swGrp='',stAll=false;
+let libF='all',libQ='',swGrp='',swTip=false,stAll=false;
 const libGet=id=>DB.stations.find(s=>s.id===id&&s.kind!=='playlist')||DB.playlists.find(p=>p.id===id)||null;
 const isPl=x=>!!x&&!x.seeds;
 const libName=x=>x.name;
@@ -4853,15 +4861,16 @@ function swList(){
  const late=DB.stations.filter(s=>s.kind!=='playlist'&&!pinSet.has(s.id)&&s.id!==(pins.length?'':cur)).sort((a,b)=>b.when-a.when).slice(0,4);
  const g=DB.groups.find(x=>x.id===swGrp);
  if(q){const L=libAll().filter(x=>norm(x.name).includes(q));return L.length?`<div class="tiles" style="margin-top:12px">${L.map(T).join('')}</div>`:'<p class="empty">Nothing matches.</p>'}
- return ` ${pins.length?`<div class="slbl"><span>Pinned</span><button data-pinedit="1">Edit</button></div><div class="tiles">${pins.map(T).join('')}</div>`:`<p class="fine" style="margin-top:14px">Pin favorites to see them here: tap the More button beside any station.</p>`}
+ return ` ${pins.length?`<div class="slbl"><span>Pinned</span><button data-pinedit="1">Edit</button></div><div class="tiles">${pins.map(T).join('')}</div>`:swTip?`<p class="fine" style="margin-top:14px">Pin favorites to see them here: tap the More button beside any station in Library.</p>`:''}
  ${late.length?`<div class="slbl"><span>Recent</span></div><div class="tiles">${late.map(T).join('')}</div>`:''}
  ${DB.groups.length?`<div class="slbl"><span>Your groups</span></div><div class="chips" style="margin-top:0">${DB.groups.map(x=>`<button class="chip${x.id===swGrp?' on':''}" data-swg="${esc(x.id)}" aria-pressed="${x.id===swGrp}">${esc(x.name)} · ${x.ids.filter(libGet).length}</button>`).join('')}</div>${g?`<div class="tiles" style="margin-top:10px">${g.ids.map(libGet).filter(Boolean).map(T).join('')||'<p class="empty">Nothing in this group yet.</p>'}</div>`:''}`:''}`}
 function switchSheet(){
  const body=swList();
  const st=curSt();libTidy();
- return `${st?`<button class="opt" data-o="station">${icTune}<span><b>${st.kind==='playlist'?'Playlist details':'Station settings'}</b></span></button>`:''}
- ${st&&st.kind!=='playlist'?`<div class="modes" id="swModes" role="group" aria-label="How adventurous this station is" style="display:flex;flex-wrap:wrap;margin:12px 0 0">${modesHtml(st)}</div><div class="modes" id="swPop" role="group" aria-label="Hits or deep cuts" style="display:flex;flex-wrap:wrap;margin:8px 0 0">${popBtns(st)}</div><p class="fine" style="margin-top:6px">${esc(ENERGY[st.energy-1])} energy</p>`:''}
- <div class="field" style="margin-top:14px"><input id="swQ" type="search" autocomplete="off" value="${esc(($('swQ')||{}).value||'')}" placeholder="Search your stations" aria-label="Search your stations and playlists" style="flex:1 1 auto"></div><div id="swList">${body}</div>
+ /* 21 Dec (David picked it): this panel is for changing station, so the stations come first; the one quick row he uses and the way to Tune sit under them */
+ return `<div class="field" style="margin-top:6px"><input id="swQ" type="search" autocomplete="off" value="${esc(($('swQ')||{}).value||'')}" placeholder="Search your stations" aria-label="Search your stations and playlists" style="flex:1 1 auto"></div><div id="swList">${body}</div>
+ ${st&&st.kind!=='playlist'?`<div class="slbl"><span>This station</span></div><div class="modes" id="swPop" role="group" aria-label="Hits or deep cuts" style="display:flex;flex-wrap:wrap;margin:0">${popBtns(st)}</div>`:''}
+ ${st?`<button class="opt" data-o="station">${icTune}<span><b>${st.kind==='playlist'?'Playlist details':'Tune this station'}</b></span></button>`:''}
  <div class="btns" style="margin-top:18px"><button class="btn" data-o="golib">Open your whole library</button></div>`;
 }
 function renderMoods(){const warmM=moodSeeds().length>=2;$('moods').hidden=!DB.stations.length;
