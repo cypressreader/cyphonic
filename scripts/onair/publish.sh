@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Puts out/onair.json on the branch the app reads, with the last 14 lists beside it (nights/, newest last) so a bad night can be undone.
+# Puts out/onair.json on the branch the app reads, with the last 14 lists beside it (nights/, newest last) so a bad night can be undone,
+# and the artists' style words the job has learned (style.json).
 #   publish.sh <repository URL> <branch: onair (every listener) or onair-test (nobody)> [list to put back, e.g. 2026-12-22-0307]
 set -euo pipefail
 URL=$1 TO=$2 BACK=${3:-} SRC=$PWD/out/onair.json W=$(mktemp -d)
@@ -14,7 +15,7 @@ if [ -s onair.json ]; then N="nights/$(stamp onair.json).json"; [ -e "$N" ] || c
 if [ -n "$BACK" ]; then
   [[ "$BACK" =~ ^[0-9-]+$ ]] && [ -s "nights/$BACK.json" ] || { echo "There is no list called $BACK. Kept: $(ls nights | tr '\n' ' ')"; exit 1; }
   cp "nights/$BACK.json" onair.json
-else cp "$SRC" onair.json; cp onair.json "nights/$(stamp onair.json).json"; fi
+else cp "$SRC" onair.json; if [ -s "$(dirname "$SRC")/style.json" ]; then cp "$(dirname "$SRC")/style.json" .; fi; cp onair.json "nights/$(stamp onair.json).json"; fi
 ls nights/*.json | sort | head -n -14 | xargs -r rm --
 git config user.name 'Cyren nightly'; git config user.email 'actions@users.noreply.github.com'
 git add -A; git commit -q -m "On the air, $(TZ=America/Los_Angeles date '+%b %-d %Y, %-I:%M %p') PT${BACK:+ (put back $BACK)}"

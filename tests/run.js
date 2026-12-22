@@ -3918,7 +3918,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['21 Dec: an On the air station keeps to the style of its nightly list, learns for itself, and says why in plain words'] = async () => {
-    const { ctx, page } = await open({ hash: '#explore', test: { fast: true, noBrief: true, noDzTop: true } });
+    const { ctx, page } = await open({ hash: '#explore', mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
     await page.waitForSelector('#airTiles [data-air]', { timeout: 8000 });
     await page.click('#airTiles [data-air=S01]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'air:S01' && s.now && s.queue.length >= 8; }, null, { timeout: 10000 }); await settled(page);
@@ -3993,14 +3993,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         if (/search\\/playlist/.test(u)) { const q = decodeURIComponent(/q=([^&]*)/.exec(u)[1]); return J({ data: [1, 2, 3].map(n => ({ id: q.replace(/ /g, '_') + n, title: q, nb_tracks: 60 })) }); }
         if (/\\/playlist\\/(.*)\\/tracks/.test(u)) { const q = /playlist\\/(.*?)\\d\\/tracks/.exec(u)[1];
           return J({ data: /classical/.test(q) ? [tr('Symphony No. 5 in C Minor, Op. 67 : Beethoven: Symphony No. 5 in C Minor, Op. 67: I. Allegro', 'Nobody Orchestra'), tr('Sonata No. 11 : III. Rondo', 'Nobody Pianist')].concat(BIG.map((a, i) => tr('Piece ' + i, a)))
-            : /punk/.test(q) ? BIG.map((a, i) => tr('Song ' + i, a)).concat([tr('Heavy', 'Metal Act'), tr('New Thing', 'Nobody Tagged')]) : Array.from({ length: 30 }, (_, i) => tr(q + ' ' + i, q + ' act ' + i)) }); }
+            : /punk/.test(q) ? BIG.map((a, i) => tr('Song ' + i, a)).concat([tr('New Thing', 'Nobody Tagged'), tr('Old Friend', 'Metal Act Everyone Names')], /1\\/tracks/.test(u) ? [tr('Heavy', 'Metal Act')] : []) : Array.from({ length: 30 }, (_, i) => tr(q + ' ' + i, q + ' act ' + i)) }); }
         if (/acr-lookup/.test(u)) return J(JSON.parse(o.body).map((x, i) => ({ index: i, artist_mbids: ['id~' + x.artist_credit_name.replace(/,/g, '')] })).filter(x => !/Nobody/.test(x.artist_mbids[0])));
         if (/metadata\\/artist/.test(u)) return J(/artist_mbids=([^&]*)/.exec(u)[1].split(',').map(id => ({ artist_mbid: id, tag: { artist: /Punk Band/.test(id) ? [{ tag: 'pop-punk', count: 5 }, { tag: 'rock', count: 1 }] : /Metal Act/.test(id) ? [{ tag: 'metal', count: 5 }, { tag: 'rock', count: 1 }] : /Radio/.test(id) ? [{ tag: 'rock', count: 1 }] : [{ tag: id.replace(/^id~/, '').replace(/ act.*/, '').replace(/_/g, ' '), count: 3 }] } })));
         return new Response('', { status: 404 }); };`);
     const run = env => spawnSync(process.execPath, ['-r', W + '/stub.js', path.join(R, 'scripts/onair/build.js')], { env: { ...process.env, PREV: 'http://x/prev.json', OUT: W + '/out/onair.json', ...env }, encoding: 'utf8', timeout: 60000 });
     const r = run(), j = r.status === 0 ? JSON.parse(fs.readFileSync(W + '/out/onair.json', 'utf8')) : { st: {} }, S19 = j.st.S19 || { s: [], g: [] }, T17 = ((j.st.S17 || {}).s || []).map(x => x[0]);
     ok(r.status === 0 && Object.keys(j.st).length === 21, 'the job runs to the end for 21 stations: ' + (r.stderr || '').slice(0, 200));
-    ok(S19.s.length > 20 && !S19.s.some(x => x[1] === 'Metal Act') && S19.s.some(x => x[1] === 'Nobody Tagged'), 'M9: an artist who shares almost none of the station\'s style is left off; one nobody tagged stays');
+    ok(S19.s.length > 20 && !S19.s.some(x => x[1] === 'Metal Act') && S19.s.some(x => x[1] === 'Nobody Tagged') && S19.s.some(x => x[1] === 'Metal Act Everyone Names'), 'M9: an artist who shares almost none of the station\'s style is left off; one nobody tagged stays, and so does one a third of the playlists name');
     ok((S19.g || [])[0] && S19.g[0][0] === 'pop punk' && S19.f >= 0.1 && S19.f <= 0.3 && !S19.a.includes('Metal Act'), 'M1: the list carries the station\'s style words and its own limit: ' + JSON.stringify([S19.g, S19.f]));
     ok(((j.st.S14 || {}).s || []).filter(x => x[2] === 'r').length <= 12, 'M9: radio fills a smaller share where its channel is broader than the station');
     ok(T17.includes('Beethoven: Symphony No. 5 in C Minor, Op. 67: I. Allegro') && T17.includes('Sonata No. 11 : III. Rondo'), 'M10: a doubled title is cut to its second half, a real " : " title is left alone: ' + T17.filter(t => /Symph|Sonata/.test(t)).join(' / '));

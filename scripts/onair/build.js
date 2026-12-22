@@ -79,22 +79,28 @@ async function dz(q) {
   return L;
 }
 /* ---------- the station's style ----------
-   Style words per artist, 50 songs or 40 artists a question. TAGSTOP and the tidying are the app's own (loadTags in www/index.html): the
+   Style words per artist, 50 songs or 40 artists a question, one question every second and a half. TAGSTOP and the tidying are the app's own (loadTags in www/index.html): the
    words must read the same on both sides */
 const TAGSTOP = /^(seen live|favou?rites?|.*\d{2,4}s?$|british|american|english|uk|usa|canadian|german|french|male vocalists?|female vocalists?|singer songwriter|.*award.*|billboard.*|.*fire victim)$/;
+/* What was learned is kept beside the lists (style.json: artist -> [day, words]) for a month, so after the first night only new artists are asked about,
+   and a night when ListenBrainz turns the job away still has the words. Two questions in a row without an answer and it stops asking until tomorrow */
 async function styleWords(stations) {
+  const today = Math.floor(Date.now() / 864e5), had = (await get(PREV.replace(/[^/]*$/, 'style.json'), 1)) || {}, know = {};
   const want = new Map(); for (const L of stations) for (const c of L) { const a = norm(lead(c.a)); if (!want.has(a)) want.set(a, []); if (want.get(a).length < 3) want.get(a).push([lead(c.a), c.t]) }
-  const ask = [...want].flatMap(([k, L]) => L.map(x => [k, x])), id = {}, T = {};
-  for (let i = 0; i < ask.length; i += 50) { const p = ask.slice(i, i + 50), j = await get('https://labs.api.listenbrainz.org/acr-lookup/json', 3, p.map(([, x]) => ({ artist_credit_name: x[0], recording_name: x[1] })));
-    for (const x of j || []) { const k = p[x.index] && p[x.index][0], m = (x.artist_mbids || [])[0]; if (k && m && !id[k]) id[k] = m } await sleep(700) }
-  const ids = [...new Set(Object.values(id))];
-  /* one artist the service does not know fails the whole question: it is asked again in halves until only that one is left out */
-  const askTags = async L => { const j = await get('https://api.listenbrainz.org/1/metadata/artist/?artist_mbids=' + L.join(',') + '&inc=tag', L.length > 20 ? 2 : 1); await sleep(400); if (j || L.length < 2) return j || []; const h = L.length >> 1; return (await askTags(L.slice(0, h))).concat(await askTags(L.slice(h))) };
-  for (let i = 0; i < ids.length; i += 40) { const j = await askTags(ids.slice(i, i + 40));
-    for (const x of j || []) { const n = {}; for (const g of ((x && x.tag) || {}).artist || []) { const w = String(g.tag || '').toLowerCase().replace(/[-_]/g, ' ').trim(); if (w && w.length < 28 && !TAGSTOP.test(w)) n[w] = (n[w] || 0) + (+g.count || 1) }
-      const L = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 8), s = L.reduce((a, y) => a + y[1], 0); T[x.artist_mbid] = L.map(y => [y[0], y[1] / s]) } await sleep(700) }
-  const out = {}; for (const k in id) if (T[id[k]] && T[id[k]].length) out[k] = T[id[k]];
-  console.log(`style words for ${Object.keys(out).length} of ${want.size} artists`); return out;
+  for (const k of want.keys()) if (had[k]) know[k] = had[k];
+  /* an artist nobody has tagged yet is asked about again after a week */
+  const ask = [...want].filter(([k]) => !know[k] || today - know[k][0] > (know[k][1].length ? 30 : 7)).flatMap(([k, L]) => L.map(x => [k, x])), id = {}, of = {}; let miss = 0;
+  for (let i = 0; i < ask.length && miss < 2; i += 50) { const p = ask.slice(i, i + 50), j = await get('https://labs.api.listenbrainz.org/acr-lookup/json', 2, p.map(([, x]) => ({ artist_credit_name: x[0], recording_name: x[1] })));
+    miss = j ? 0 : miss + 1; for (const [k] of j ? p : []) if (!(k in id)) id[k] = ''; for (const x of j || []) { const k = p[x.index] && p[x.index][0], m = (x.artist_mbids || [])[0]; if (k && m && !id[k]) id[k] = m } await sleep(1500) }
+  for (const k in id) if (id[k]) (of[id[k]] = of[id[k]] || []).push(k); else know[k] = [today, []];
+  const ids = Object.keys(of); miss = 0;
+  for (let i = 0; i < ids.length && miss < 2; i += 40) { const L = ids.slice(i, i + 40), j = await get('https://api.listenbrainz.org/1/metadata/artist/?artist_mbids=' + L.join(',') + '&inc=tag', 2); miss = j ? 0 : miss + 1; if (!j) continue;
+    const T = {}; for (const x of j) { const n = {}; for (const g of ((x && x.tag) || {}).artist || []) { const w = String(g.tag || '').toLowerCase().replace(/[-_]/g, ' ').trim(); if (w && w.length < 28 && !TAGSTOP.test(w)) n[w] = (n[w] || 0) + (+g.count || 1) }
+      const W = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 8), s = W.reduce((a, y) => a + y[1], 0); T[x.artist_mbid] = W.map(y => [y[0], Math.round(y[1] / s * 1000) / 1000]) }
+    for (const m of L) for (const k of of[m]) know[k] = [today, T[m] || []]; await sleep(1500) }
+  if (miss) console.log('  ListenBrainz is not answering: the style words already known are used');
+  const out = {}; for (const k in know) if (know[k][1].length) out[k] = know[k][1];
+  console.log(`style words for ${Object.keys(out).length} of ${want.size} artists, ${ask.length ? new Set(ask.map(x => x[0])).size : 0} asked about tonight`); return { tags: out, know };
 }
 /* A word belongs to a station by how many of its artists carry it, less when the other stations' artists carry it as much ('rock' says little,
    'shoegaze' a lot). An artist carrying one of the style names the station searches for counts fully, others a quarter, so a few metal bands in
@@ -140,7 +146,7 @@ async function main() {
     got1[id] = { all, ok, nx, nd, on };
   }
   /* the style of every station first (a word is judged against the other stations), then the picks. The 220 strongest candidates are enough */
-  const top = Object.fromEntries(Object.entries(got1).map(([id, x]) => [id, x.all.slice(0, 220).map(y => y[1])])), sty = styles(top, await styleWords(Object.values(top)));
+  const top = Object.fromEntries(Object.entries(got1).map(([id, x]) => [id, x.all.slice(0, 220).map(y => y[1])])), sw = await styleWords(Object.values(top)), sty = styles(top, sw.tags);
   for (const [id, { all: all0, ok: ok0, nx, nd, on }] of Object.entries(got1)) {
     const d = ST[id], y = sty[id], off = new Set(), by = c => on[norm(lead(c.a))] || 0;
     /* an artist with no style words stays, and so does one that a third of the style's playlists name, whatever the words say (Michael McDonald on yacht rock) */
@@ -176,7 +182,7 @@ async function main() {
   /* a few weak stations: publish the rest and say so. Most of them weak: the sources have dried up, and an old list under a new date would hide it */
   if (weak.length > Object.keys(got1).length / 2) throw new Error('the sources have dried up, nothing published:\n' + weak.join('\n'));
   if (weak.length) out.weak = weak;
-  fs.mkdirSync(require('path').dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out));
+  fs.mkdirSync(require('path').dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'style.json'), JSON.stringify(sw.know));
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1) });
 module.exports = { undup, styles, key, norm, lead };
