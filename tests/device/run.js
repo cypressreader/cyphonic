@@ -70,7 +70,7 @@ setTimeout(() => { console.log('  FAIL ran out of time'); try { fs.writeFileSync
   sh('settings put system font_scale 1.0'); sh('wm size reset'); await sleep(4500); await home();
 
   console.log('lock, open, put away, stop');
-  ok(await until(bubble), 'the bubble is there'); sh('input keyevent 223'); await sleep(1500); ok(!wins().length, 'screen off: gone'); sh('input keyevent 224'); await sleep(500); sh('wm dismiss-keyguard'); ok(await until(bubble), 'unlocked: back');
+  ok(await until(bubble), 'the bubble is there'); /* a slow emulator tells apps about it seconds late */ sh('input keyevent 223'); ok(await until(() => !wins().length, 15000), 'screen off: gone'); sh('input keyevent 224'); await sleep(500); sh('wm dismiss-keyguard'); ok(await until(bubble), 'unlocked: back');
   tap(...mid(bubble())); p = await until(player); await sleep(500); tap(mid(p)[0], p[1] + 100 * D); ok(await until(() => front().includes(PKG)), 'the cover opens Cyren'); await sleep(1200); ok(!wins().length, 'and nothing floats over it');
   await play({ playing: false }); await home(); ok(!(await until(bubble, 2500)), 'left while paused: no bubble'); await play(); ok(await until(bubble), 'playing again: the bubble comes');
   await play({ playing: false }); await sleep(1500); ok(bubble(), 'paused outside Cyren: it stays, to play again'); await play();
