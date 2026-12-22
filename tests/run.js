@@ -2174,12 +2174,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await search(page, 'dreams fleetwood');
     ok(/Dreams/.test(await text(page, '#results')), 'with Apple down, search falls back to ListenBrainz');
     await page.locator('#results .row', { hasText: 'Dreams' }).first().click();
-    await page.waitForFunction(() => /Couldn’t reach Apple’s previews|Apple isn’t answering/.test(document.getElementById('toastMsg').textContent), null, { timeout: 15000 });
+    await page.waitForFunction(() => /Can’t reach the music just now. Cyren keeps trying/.test(document.getElementById('toastMsg').textContent), null, { timeout: 15000 });
     ok(true, 'a clear message when previews cannot be reached: ' + await toastText(page));
-    ok(await S(page, () => window.__cy.au.paused), 'and it stops rather than spinning forever');
-    m.itunesDown = false; await sleep(200);
-    await page.click('#pp'); await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
-    ok(true, 'tapping play recovers once Apple answers again');
+    /* 21 Dec (David picked it): it used to stop here until a tap on play; now it tries again by itself, and a tap on the button stops that */
+    ok(await S(page, () => window.__cy.au.paused && window.__cy.NET.wait && document.getElementById('pp').getAttribute('aria-label') === 'Waiting for the connection'), 'and the button shows it is waiting');
+    await page.click('#pp'); ok(await S(page, () => !window.__cy.NET.wait && document.getElementById('pp').getAttribute('aria-label') === 'Play preview'), 'a tap stops the waiting');
+    await page.click('#pp'); await page.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 8000 });
+    m.itunesDown = false;
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 15000 }).catch(() => {});
+    ok(await S(page, () => !window.__cy.au.paused), 'the song starts by itself once Apple answers again');
     await ctx.close();
     /* everything down */
     ({ ctx, page, m } = await open({ mock: { itunesDown: true, lbDown: true } }));
