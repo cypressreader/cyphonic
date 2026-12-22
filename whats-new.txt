@@ -1,3 +1,21 @@
+10.0
+Seventy-two changes, from a full review of the app.
+- Up next: move a song by holding it and sliding, or by the handle beside it.
+- Pause always pauses, even while a song is loading. Play carries on where you left off, for up to four hours.
+- In a weak spot Cyren keeps trying and starts again by itself when the connection is back. Live radio reconnects too.
+- After a phone call the music comes back only if you had not paused it. A paused song can be started again from your headphones much later.
+- Wake up to a station: if the station cannot be heard within 20 seconds, a soft chime plays at your alarm volume. The alarm can open Cyren on a locked phone.
+- The end of a song is no longer cut off in the middle of a line when songs blend.
+- On the air stations keep to their style, learn from what you skip and like on them, and no longer drift into music that does not belong.
+- Searching and liking songs with Japanese, Korean, Russian and other titles works properly.
+- One search box on Home and Explore, a calmer Home, and mixes on one line under your own stations.
+- Back goes one step at a time: a panel, the lyrics, the player, Home. Every page remembers where you were.
+- Liked songs on the open Fold shows the songs, with Play, Shuffle, search and sort. History has days and station names.
+- On the player: This song is now Info, words are easier to read over any cover, messages no longer cover the buttons, and the song's length shows at the end of the bar.
+- Lyrics open at the line being sung and fill the side of the open Fold. They show in one place when you fold and unfold.
+- The background rests when the music does, and Cyren does less out of sight, to save battery.
+- Your whole listening history, up to 3,000 songs, is kept with your account.
+- The web version has everything above except the alarm and phone controls.
 9.9
 - New on Explore: On the air. 21 stations mixed from what radio, the charts and listeners' playlists are playing right now, each with its own picture: Afterglow Freeway, Midnight Silk, ¡Tranquila Mami!, Welcome to Jamrock, Soul Glo and more. Every night about a quarter of each station's songs are new.
 - Your three best matches show on Home under "On the air for you", picked by the artists you play and like.
