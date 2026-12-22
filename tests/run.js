@@ -1570,6 +1570,37 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await page.locator('#plName').count(), 0, 'it has no manual editing, since it edits itself');
     await ctx.close();
   };
+  tests['21 Dec: a song in Up next moves with a real finger, by holding it or by its handle'] = async () => {
+    for (const [w, h] of [[390, 844], [884, 904]]) {
+      const { ctx, page } = await open({ viewport: { width: w, height: h }, mock: { audioSeconds: 90 } });
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await settled(page);
+      await page.evaluate(() => { location.hash = 'playing'; }); await sleep(400);
+      if (w < 600) { await page.click('#npUp').catch(() => {}); await sleep(600); }
+      const cdp = await ctx.newCDPSession(page), T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      const drag = async (sel, i, by, hold) => {
+        const b = await S(page, ([sel, i]) => { const l = [...document.querySelectorAll('#upnext li')].filter(x => x.querySelector('[data-k]'))[i], r = l.querySelector(sel).getBoundingClientRect(); return { x: r.x + Math.min(60, r.width / 2), y: r.y + r.height / 2, h: l.offsetHeight }; }, [sel, i]);
+        const dy = by * b.h; await T('touchStart', b.x, b.y); await sleep(hold);
+        for (let s = 1; s <= 12; s++) { await T('touchMove', b.x, b.y + dy * s / 12); await sleep(20); }
+        const mid = await S(page, () => !!document.querySelector('#upnext li.drag')); await T('touchEnd'); await sleep(500); return mid;
+      };
+      let q = (await queue(page)).map(x => x.k);
+      ok(await drag('.row', 0, 2.1, 500), w + ': the held song follows the finger');
+      let n = (await queue(page)).map(x => x.k);
+      eq(n.slice(0, 3).join(), [q[1], q[2], q[0]].join(), w + ': holding a song and sliding down two places puts it third'); q = n;
+      await drag('.grip', 2, -2.1, 30); n = (await queue(page)).map(x => x.k);
+      eq(n.slice(0, 3).join(), [q[2], q[0], q[1]].join(), w + ': dragging it back up by its handle needs no hold');
+      ok(!(await page.locator('#sheet.show').count()), w + ': moving a song opens no menu');
+      /* a quick slide still scrolls the page */
+      const y0 = await S(page, () => { const p = document.querySelector('#pUp'); return scrollY + (p ? p.scrollTop : 0); }); await drag('.row', 2, -2, 10);
+      ok((await S(page, () => { const p = document.querySelector('#pUp'); return scrollY + (p ? p.scrollTop : 0); })) !== y0 || w > 600, w + ': a quick slide still scrolls');
+      eq((await queue(page)).map(x => x.k).slice(0, 3).join(), n.slice(0, 3).join(), w + ': and moves nothing');
+      /* the list scrolls when the finger waits at the bottom edge, so a song can go past what fits on the screen */
+      if (w < 600) { const f = (await queue(page))[0].k; const b = await S(page, () => { const r = document.querySelector('#upnext [data-k]').closest('li').querySelector('.grip').getBoundingClientRect(); return { x: r.x + 18, y: r.y + 24 }; });
+        await T('touchStart', b.x, b.y); await T('touchMove', b.x, b.y + 40); await T('touchMove', b.x, 830); await sleep(2500); await T('touchEnd'); await sleep(400);
+        ok((await queue(page)).findIndex(x => x.k === f) >= 10, w + ': holding at the bottom edge scrolls the list along'); }
+      await ctx.close();
+    }
+  };
   tests['Up next editing, swiping the album art, back up and restore'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 90 } });
     await page.waitForSelector('#v-start.on');

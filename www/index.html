@@ -188,7 +188,7 @@ button.row:active{background:rgb(77 230 166/.08)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chip{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:17px;display:inline-flex;align-items:center;gap:6px}
 .chip.seed{background:none}
-.grip{flex:none;width:10px;height:16px;opacity:.45;background:radial-gradient(circle,var(--soft) 1.3px,transparent 1.6px) 0 0/5px 5.4px}
+.grip{flex:none;width:36px;height:48px;touch-action:none;cursor:grab;background:linear-gradient(var(--soft) 0 0) 50% calc(50% - 4px)/16px 2px no-repeat,linear-gradient(var(--soft) 0 0) 50% calc(50% + 4px)/16px 2px no-repeat}
 .unq{flex:none;width:44px;height:44px;border:0;background:none;color:var(--soft);display:grid;place-items:center;border-radius:50%}
 .chip.on{background:var(--emerald);border-color:var(--emerald);color:var(--on);font-weight:600}
 .toast{flex-wrap:wrap}.toast p{min-width:60%}
@@ -541,7 +541,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 .lplay{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 10px;margin-right:6px;border:0;border-radius:20px;background:var(--mint);color:var(--on);font:inherit;font-size:15px;font-weight:600}.lplay[hidden],.lib0 .lplay{display:none}@media(max-width:439px){.lpw{display:none}}
 /* 5.8: thumbs on each Up next song */
 .uqt{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--soft);border-radius:8px;padding:0}.uqt[aria-pressed=true]{color:var(--mint)}.uqt[aria-pressed=true] path{fill:currentColor}
-#upnext .grip{display:none}#upnext li{gap:0!important}#upnext .row{gap:10px}#upnext .thumb{width:40px;height:40px}
+#upnext li{gap:0!important}#upnext .row{gap:10px}#upnext .thumb{width:40px;height:40px}
 .cov.sym,.thumb.sym{display:grid;place-items:center;background:linear-gradient(135deg,var(--m1),var(--m2));color:#fff}.cov.sym>svg,.thumb.sym>svg{width:52%;height:52%}
 /* 5.8, the panel: country tiles were tall squares with an empty middle; now a short card, the flag beside the name */
 .stile.world .cov{aspect-ratio:auto;min-height:64px;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;column-gap:10px;row-gap:1px;padding:10px 12px}
@@ -2773,14 +2773,14 @@ function renderPreview(){
  if(s+au.yt!==ppState){ppState=s+au.yt;const b=$('pp');b.classList.toggle('busy',s==='busy');b.innerHTML=s==='busy'?icoBusy:s==='play'?icoPlay:icoPause;b.setAttribute('aria-label',s==='busy'?'Finding the song':(s==='play'?'Play':'Pause')+(au.yt?'':' preview'));for(const id of ['miniPP','carPP']){const m=$(id);m.classList.toggle('busy',s==='busy');m.innerHTML=b.innerHTML;m.setAttribute('aria-label',s==='busy'?'Finding the song':s==='play'?'Play':'Pause')}}
 }
 function renderUpNext(){
- const st=curSt();if(!st)return;{const n=st.id==='live'?'More stations':'Up next';if($('tabUp').textContent!==n)$('tabUp').textContent=n}const rt=rtOf(st);
+ const st=curSt();if(!st||upHeld)return;{const n=st.id==='live'?'More stations':'Up next';if($('tabUp').textContent!==n)$('tabUp').textContent=n}const rt=rtOf(st);
  let vSaid=false;/* 5.6: "Added variety" is said once, on the first such song, not on every one */
  const rows=(st.queue||[]).slice(0,st.id==='live'?120:12).map(s=>{
   const ar=DB.artists[artistKey(s.a)];
   const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
   const sd=sideOf(st,s),deep=modeOf(st)==='deep'&&((s.src==='own'&&dcOf(s))||(s.src==='sim'&&s.rank>=8));
   const pill=!DB.liked[s.k]&&(ar&&ar.w<0||(st.aw||{})[artistKey(s.a)]<0)?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':s.tag==='variety'?(vSaid?'':(vSaid=true,lab('','✦','Added variety'))):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
-  return `<li style="display:flex;align-items:center;gap:6px">${st.kind==='playlist'?'':'<span class="grip" aria-hidden="true"></span>'}<button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)}${s.tag==='thumb'||DB.liked[s.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}</li>`}).join('');
+  return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)}${s.tag==='thumb'||DB.liked[s.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}${st.id==='live'?'':'<span class="grip" aria-hidden="true"></span>'}</li>`}).join('');
  /* 9.4 (David picked 'a line through time' for the Fold): the two songs just played and the one playing sit above Up next on one
     list (the open Fold only); no buttons on the open Fold, hold a song for its menu, so names keep one line */
  const tl=st.id==='live'||!st.now||!sideWide()?'':pastOf(st).slice(-2).map(t=>`<li class="tp"><button class="row" data-pk="${esc(t.k)}"><span class="thumb">${thumbOf(t)}</span><span class="meta"><span class="vh">Played: </span><b>${esc(t.t)}</b><small>${esc(t.a)}${DB.liked[t.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small></span></button></li>`).join('')
@@ -3062,22 +3062,37 @@ const appKey=()=>APPS[DB.app]?DB.app:'apple',appName=()=>APPS[appKey()][0];
 /* Apple gives an exact link to the song; the other apps open on a search for it, with the song at the top */
 function songLink(t){const k=appKey();if(k==='apple'&&t.url)return t.url;return APPS[k][1](encodeURIComponent(t.a+' '+t.t))}
 function renderApp(){$('buildB').hidden=!aiOn();$('openAMt').textContent='Open in '+appName();$('openHint').textContent=appKey()==='apple'?'Plays the full song in the Apple Music app':'Finds the full song in '+appName()}
-/* Up next by hand: press and hold a song to drag it to a new place, swipe it sideways to take it out (with Undo).
+/* Up next by hand: drag a song by its handle, or press and hold it and slide; swipe it sideways to take it out (with Undo).
    From the keyboard, Alt with the up or down arrow moves the focused song. */
 let upJust=0;
 function upMove(st,from,to){if(from===to||from<0||to<0||to>=Math.min(12,st.queue.length))return;const [x]=st.queue.splice(from,1);x.rx=0;x.pin=1;st.queue.splice(to,0,x);save();renderUpNext()}
+/* 9.9.1 (David: 'push and holding doesn't allow me to scroll the song up or down'): the phone took the slide for a page scroll
+   and cancelled the drag. The touchmove listener keeps the finger once a song is held; the other songs make room as it passes,
+   and the list scrolls when the finger nears its top or bottom edge. */
+let upHeld=false;
 {const U=$('upnext');let g=null;
+ const upSc=()=>{for(let e=U.parentElement;e&&e!==document.body;e=e.parentElement)if(/auto|scroll/.test(getComputedStyle(e).overflowY)&&e.scrollHeight>e.clientHeight+1)return e;return document.scrollingElement};
+ const lift=()=>{g.mode='drag';upHeld=true;g.rows=[...U.children].filter(x=>x.querySelector('[data-k]'));g.i=g.to=g.rows.indexOf(g.li);g.h=g.li.offsetHeight;g.sc=upSc();g.s0=g.sc.scrollTop;g.y=g.y0+g.dy;
+  g.mid=g.rows.map(x=>x.offsetTop+x.offsetHeight/2);g.li.classList.add('drag');try{g.li.setPointerCapture(g.id)}catch(x){}const n=N();if(n&&n.tick)n.tick().catch(()=>{});g.raf=requestAnimationFrame(edge)};
+ const place=()=>{const d=g.y-g.y0+g.sc.scrollTop-g.s0,m=g.mid[g.i]+d;g.d=d;g.li.style.transition='none';g.li.style.transform=`translateY(${d}px)`;
+  let to=g.i;while(to<g.rows.length-1&&m>g.mid[to+1]-g.h/2)to++;while(to>0&&m<g.mid[to-1]+g.h/2)to--;
+  if(to!==g.to){g.to=to;g.rows.forEach((x,j)=>{if(x!==g.li)x.style.transform=j>g.i&&j<=to?`translateY(${-g.h}px)`:j<g.i&&j>=to?`translateY(${g.h}px)`:''})}};
+ const edge=()=>{if(!g||g.mode!=='drag')return;const pg=g.sc===document.scrollingElement,b=pg?{top:0,bottom:innerHeight}:g.sc.getBoundingClientRect(),a=g.y-b.top-90,z=g.y-b.bottom+90,v=a<0?a/9:z>0?z/9:0;
+  if(v&&Math.abs(g.y-g.y0)>8){const last=g.rows[g.rows.length-1].getBoundingClientRect(),first=U.getBoundingClientRect();if(v<0?first.top<b.top+90:last.bottom>b.bottom-20){g.sc.scrollTop+=clamp(v,-12,12);place()}}g.raf=requestAnimationFrame(edge)};
+ U.addEventListener('touchmove',e=>{if(g&&g.mode&&e.cancelable)e.preventDefault()},{passive:false});
  U.addEventListener('dragstart',e=>e.preventDefault());
- U.addEventListener('pointerdown',e=>{const li=e.target.closest('li');if(!li||e.target.closest('.unq,.uqt')||e.button||!li.querySelector('[data-k]'))return;const st=curSt();if(!st||st.kind==='playlist')return;
-  g={li,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',id:e.pointerId,t:setTimeout(()=>{if(g&&!g.mode){g.mode='drag';li.classList.add('drag');try{li.setPointerCapture(g.id)}catch(x){}const n=N();if(n&&n.tick)n.tick().catch(()=>{})}},350)}});
- U.addEventListener('pointermove',e=>{if(!g)return;g.dx=e.clientX-g.x0;g.dy=e.clientY-g.y0;
+ U.addEventListener('pointerdown',e=>{const li=e.target.closest('li');if(!li||e.target.closest('.unq,.uqt')||e.button||!li.querySelector('[data-k]'))return;const st=curSt();if(!st||st.id==='live'||g)return;
+  g={li,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',id:e.pointerId,t:setTimeout(()=>{if(g&&!g.mode)lift()},350)};if(e.target.closest('.grip')){clearTimeout(g.t);lift()}});
+ U.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;g.dx=e.clientX-g.x0;g.dy=e.clientY-g.y0;
   if(!g.mode){if(Math.abs(g.dy)>10){clearTimeout(g.t);g=null;return}if(Math.abs(g.dx)>12){clearTimeout(g.t);g.mode='swipe';try{g.li.setPointerCapture(g.id)}catch(x){}}else return}
-  e.preventDefault();g.li.style.transition='none';g.li.style.transform=g.mode==='drag'?`translateY(${g.dy}px)`:`translateX(${g.dx}px)`;if(g.mode==='swipe')g.li.style.opacity=String(1-Math.min(.7,Math.abs(g.dx)/250))});
- const end=ok=>{if(!g)return;clearTimeout(g.t);const {li,mode,dx,dy}=g;g=null;li.classList.remove('drag');li.style.transition='';li.style.transform='';li.style.opacity='';if(!mode)return;
-  upJust=Date.now();const st=curSt();if(!st||!ok)return;const rows=[...U.children].filter(x=>x.querySelector('[data-k]')),i=rows.indexOf(li);
-  if(mode==='drag'&&Math.abs(dy)<8){const b=li.querySelector('[data-k]');/* after the click that letting go makes, or it lands on the menu's backdrop and closes it */setTimeout(()=>{if(sheetKind!=='upmore'){DB.uph=1;save();upMenu(st,b.dataset.k,b)}},60);return}
+  e.preventDefault();if(g.mode==='drag'){g.y=e.clientY;place();return}
+  g.li.style.transition='none';g.li.style.transform=`translateX(${g.dx}px)`;g.li.style.opacity=String(1-Math.min(.7,Math.abs(g.dx)/250))});
+ const end=ok=>{if(!g)return;clearTimeout(g.t);const {li,mode,dx,dy,rows,to,d,raf}=g,late=upHeld;g=null;upHeld=false;cancelAnimationFrame(raf);if(rows)rows.forEach(x=>{x.style.transform=''});li.classList.remove('drag');li.style.transition='';li.style.transform='';li.style.opacity='';if(!mode)return;
+  upJust=Date.now();const st=curSt();if(!st||!ok){if(late)renderUpNext();return}
+  if(mode==='drag'&&Math.abs(dy)<8&&Math.abs(d||0)<8){const b=li.querySelector('[data-k]');/* after the click that letting go makes, or it lands on the menu's backdrop and closes it */setTimeout(()=>{if(sheetKind!=='upmore'){DB.uph=1;save();upMenu(st,b.dataset.k,b)}},60);return}
   if(mode==='swipe'){if(Math.abs(dx)>90){const x=li.querySelector('.unq');if(x)upOut(curSt(),x.dataset.uqm);upJust=Date.now()}return}
-  const h=li.offsetHeight||56;upMove(st,i,clamp(i+Math.round(dy/h),0,rows.length-1))};
+  /* by song, not by row number: the list may have moved on while the song was held */
+  const at=x=>st.queue.findIndex(q=>q.k===x.querySelector('[data-k]').dataset.k),a=at(li),b=at(rows[to]);if(a>=0&&b>=0&&a!==b)upMove(st,a,b);else renderUpNext()};
  U.addEventListener('pointerup',()=>end(true));
  /* a right click, the menu key, or a long press the browser reports itself opens the same menu */
  U.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-k]');if(!b)return;e.preventDefault();const st=curSt();if(g&&g.mode||!st||sheetKind==='upmore')return;upMenu(st,b.dataset.k,b)});U.addEventListener('pointercancel',()=>end(false));
