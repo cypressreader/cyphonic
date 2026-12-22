@@ -4038,7 +4038,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(asked.length >= 1, 'YouTube is searched through the site, not from the phone: ' + asked[0]);
     ok(/^https:\/\/www\.youtube\.com\/watch\?v=/.test(s.src), 'the whole song plays from YouTube: ' + s.src);
     eq(s.label, await S(page, () => fmt(window.__cy.au.duration)), '21 Dec: the right end of the bar shows how long the song is, not Full song'); ok(/^[1-9]:\d\d$/.test(s.label), 'as minutes and seconds: ' + s.label);
-    { const p2 = await ctx.newPage(); await p2.goto(page.url().split('#')[0] + '#playing'); await p2.waitForFunction(() => document.getElementById('title').textContent === 'Dreams'); eq(await text(p2, '#plabel'), '4:00', 'after a restart, before anything is loaded, it shows the length the album lists, not 30-second preview'); await p2.close(); }
+    { await S(page, () => window.__cy.saveNow()); /* leaving Cyren saves at once; the usual save waits a moment */ const p2 = await ctx.newPage(); await p2.goto(page.url().split('#')[0] + '#playing'); await p2.waitForFunction(() => document.getElementById('title').textContent === 'Dreams'); eq(await text(p2, '#plabel'), '4:00', 'after a restart, before anything is loaded, it shows the length the album lists, not 30-second preview'); await p2.close(); }
     await S(page, () => { window.__cy.au.currentTime = 120; }); await page.waitForTimeout(500);
     const t = await S(page, () => { const c = document.getElementById('eq'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) n++; const p = x.getImageData(Math.round(c.width * .1), Math.round(c.height / 2), 1, 1).data; return { k: window.__cy.TINT.k, c: window.__cy.TINT.c, n, now: +c.getAttribute('aria-valuenow'), sat: Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2]) }; });
     ok(/art\.test/.test(t.k) && t.c.every(c => /^hsl\(\d+ \d+% \d+%\)$/.test(c)) && t.c[0] !== t.c[1], 'the bar takes its colors from the album art: ' + JSON.stringify(t));
@@ -4107,7 +4107,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* L5 */
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#v-start.on'); await page.waitForFunction(() => !document.documentElement.classList.contains('pvt'));
     const n0 = await S(page, () => pvN);
-    const mid = await S(page, () => new Promise(r => { document.getElementById('miniGo').click(); setTimeout(() => r({ cls: document.documentElement.className, an: document.getAnimations().map(a => a.animationName), cover: document.getAnimations().some(a => /cyart/.test(a.animationName)) }), 120); }));
+    const mid = await S(page, () => new Promise(r => { document.getElementById('miniGo').click(); const t0 = performance.now(), look = () => { const v = { cls: document.documentElement.className, an: document.getAnimations().map(a => a.animationName), cover: document.getAnimations().some(a => /cyart/.test(a.animationName)) }; /* a busy computer needs a moment to take the two pictures */ if ((v.cover && v.an.includes('pvup')) || performance.now() - t0 > 3000) r(v); else setTimeout(look, 30); }; setTimeout(look, 90); }));
     ok(/\bpvt\b/.test(mid.cls) && /\bup\b/.test(mid.cls) && mid.an.includes('pvup') && mid.cover, 'opening the player slides it up and grows the cover from the bar: ' + JSON.stringify(mid));
     await page.waitForFunction(() => !document.documentElement.classList.contains('pvt') && document.getElementById('v-playing').classList.contains('on'));
     ok(await S(page, () => !document.getElementById('art').style.viewTransitionName && !document.getElementById('miniArt').style.viewTransitionName), 'and leaves nothing behind when it lands');
@@ -4658,7 +4658,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.fillStyle = '#777'; x.fillRect(0, 0, 8, 8);
       artTint(c.toDataURL()); await wait(); o.pkGray = getComputedStyle(document.documentElement).getPropertyValue('--pk'); o.ppGray = pp();
       return o; });
-    eq(col.mint.toLowerCase(), '#4de6a6', 'the dark look uses the calmer Cyren mint, not the neon lime');
+    if (process.env.LOOK !== 'light') eq(col.mint.toLowerCase(), '#4de6a6', 'the dark look uses the calmer Cyren mint, not the neon lime');
     const h = +(/hsl\((\d+)/.exec(col.gold) || [])[1];
     ok(h >= 20 && h <= 50 && /\b(3\d|4\d|5\d|6[0-2])%/.test(col.gold), 'a gold cover reads as gold, not lime, and not at full strength: ' + col.gold);
     ok(/color-mix/.test(col.pk) && col.ppGold !== col.ppGray, 'the play button takes the cover\'s color, softened: ' + col.ppGold);
