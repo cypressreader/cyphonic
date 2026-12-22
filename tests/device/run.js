@@ -17,6 +17,8 @@ const isBubble = w => Math.abs((w[2] - w[0]) - 72 * dens()) < 4, bubble = () => 
 const mid = w => [Math.round((w[0] + w[2]) / 2), Math.round((w[1] + w[3]) / 2)];
 const tap = (x, y) => sh(`input tap ${Math.round(x)} ${Math.round(y)}`), home = async () => { sh('input keyevent 3'); await sleep(1500) };
 const drag = (a, b) => sh(`input swipe ${a[0]} ${a[1]} ${b[0]} ${b[1]} 900`);
+/* while Android animates a change of screen size, a picture of the old screen lies over everything and touches are thrown away */
+const calm = async () => { await until(() => !/transition snapshot/.test(sh('dumpsys input')), 15000); await sleep(1000) };
 const front = () => sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity|ResumedActivity)[=:].*/)?.[0] || '';
 const cyren = async () => { sh(`am start -n ${PKG}/.MainActivity`); await until(() => front().includes(PKG)); await sleep(1500) };
 const ART = 'https://raw.githubusercontent.com/cypressreader/cyphonic/main/www/covers/air-S01.webp';
@@ -67,13 +69,13 @@ setTimeout(() => { console.log('  FAIL ran out of time'); try { fs.writeFileSync
   await play(); tap(...mid(bubble())); await until(player); await home(); ok(await until(bubble) && !player(), 'Home shrinks it too');
 
   console.log('fold, turn, larger text');
-  sh('wm size 1840x2160'); sh('wm density 336'); await sleep(4500); b = await until(bubble); const S2 = size(), down = (x, h, d) => (x[1] - 24 * d) / (h - 48 * d - 72 * d), was = down(kept, H, D), now = b && down(b, S2[1], dens());
+  sh('wm size 1840x2160'); sh('wm density 336'); await sleep(4500); await calm(); b = await until(bubble); const S2 = size(), down = (x, h, d) => (x[1] - 24 * d) / (h - 48 * d - 72 * d), was = down(kept, H, D), now = b && down(b, S2[1], dens());
   ok(b && b[0] < 6 && Math.abs(now - was) < .06, `unfolded, it is on the same side and as far down: ${b} of ${S2} (${was.toFixed(2)}, ${now && now.toFixed(2)})`); await shot('fold'); if (b) { tap(...mid(b)); await until(player); p = player(); ok(p && p[2] <= S2[0] && p[3] <= S2[1], 'its player is on the screen: ' + p); await sleep(1500); await shot('fold-player') }
-  sh('wm size reset'); sh('wm density reset'); await sleep(4500); if (player()) { await home() } b = await until(bubble); ok(b && b[0] < 6 && Math.abs(b[1] - kept[1]) < 8, 'closed again, it is where it was: ' + b);
+  sh('wm size reset'); sh('wm density reset'); await sleep(4500); await calm(); if (player()) { await home() } b = await until(bubble); ok(b && b[0] < 6 && Math.abs(b[1] - kept[1]) < 8, 'closed again, it is where it was: ' + b);
   /* David, 22 Dec: moved to the upper left on the open Fold, it was on the upper right of the closed one */
-  sh('wm size 1840x2160'); sh('wm density 336'); await sleep(4500); b = await until(bubble); drag(mid(b), [mid(b)[0] + 900, 420]); await sleep(900); b = bubble(); ok(b && S2[0] - b[2] < 6, 'moved to the upper right while open: ' + b); const up = b && down(b, S2[1], dens());
-  sh('wm size reset'); sh('wm density reset'); await sleep(4500); b = await until(bubble); ok(b && W - b[2] < 6 && Math.abs(down(b, H, D) - up) < .06, 'closed, it is on the upper right there too: ' + b); drag(mid(b), [60, mid(b)[1]]); await sleep(900); ok((bubble() || [9])[0] < 6, 'and back to the left');
-  sh('wm size 2400x1080'); await sleep(4500); b = await until(bubble); const S3 = size(); ok(b && b[3] <= S3[1], `on its side: ${b} of ${S3}`); if (b) { tap(...mid(b)); p = await until(player); ok(p && p[1] >= 0 && p[3] <= S3[1], 'the player fits a short screen: ' + p); await sleep(1500); await shot('side') }
+  sh('wm size 1840x2160'); sh('wm density 336'); await sleep(4500); await calm(); b = await until(bubble); drag(mid(b), [mid(b)[0] + 900, 420]); await sleep(900); b = bubble(); ok(b && S2[0] - b[2] < 6, 'moved to the upper right while open: ' + b); const up = b && down(b, S2[1], dens());
+  sh('wm size reset'); sh('wm density reset'); await sleep(4500); await calm(); b = await until(bubble); ok(b && W - b[2] < 6 && Math.abs(down(b, H, D) - up) < .06, 'closed, it is on the upper right there too: ' + b); drag(mid(b), [60, mid(b)[1]]); await sleep(900); ok((bubble() || [9])[0] < 6, 'and back to the left');
+  sh('wm size 2400x1080'); await sleep(4500); await calm(); b = await until(bubble); const S3 = size(); ok(b && b[3] <= S3[1], `on its side: ${b} of ${S3}`); if (b) { tap(...mid(b)); p = await until(player); ok(p && p[1] >= 0 && p[3] <= S3[1], 'the player fits a short screen: ' + p); await sleep(1500); await shot('side') }
   sh('settings put system font_scale 1.3'); await sleep(4500); p = await until(player, 3000); if (!p) { b = await until(bubble); tap(...mid(b)); p = await until(player) } ok(p && p[1] >= 0 && p[3] <= S3[1], 'also with larger text: ' + p); await shot('side-large-text');
   sh('settings put system font_scale 1.0'); sh('wm size reset'); await sleep(4500); await home();
 
