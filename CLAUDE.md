@@ -39,9 +39,10 @@ serves `www/` straight from `main` and relays the YouTube search.
 | What | Where |
 |---|---|
 | The app | `www/index.html` (big: `grep -n` a name, then read only those lines) |
-| Android pieces | `native/` — `MainActivity`, `CyPhonicPlugin` (JS bridge), `PlayService` (notification/lock screen), `CyWebView`, `CyAlarm` (wake-up alarm), `CyWidget` (Home Screen widget), `layout/ xml/ drawable/`, `AndroidManifest.extra.xml` |
+| Android pieces | `native/` — `MainActivity`, `CyPhonicPlugin` (JS bridge), `PlayService` (notification/lock screen), `CyWebView`, `CyAlarm` (wake-up alarm), `CyWidget` (Home Screen widget), `CyFloat` (floating bubble and player), `layout/ xml/ drawable/`, `AndroidManifest.extra.xml` |
 | Applies them to the Capacitor project | `scripts/prepare_android.py` |
 | Tests (Playwright with stand-in services) | `tests/run.js`, `tests/mock.js` |
+| Test on a real Android emulator (GitHub) | `tests/device/run.js`; change `tests/device/RUN` on `claude/next` to start it |
 | Release notes | `whats-new.txt` |
 | Web worker | `worker/cyren-worker.js` |
 

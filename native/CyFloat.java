@@ -443,11 +443,12 @@ final class CyFloat {
         v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         drop = v;
         hot(false);
-        WindowManager.LayoutParams p = params(dp(64), dp(64), WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+        // the window is wider than the circle, which grows when the bubble is over it
+        WindowManager.LayoutParams p = params(dp(80), dp(80), WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
         p.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        p.y = dp(40);
+        p.y = dp(32);
         wm.addView(v, p);
-        pop(v, .6f, dp(32), dp(32));
+        pop(v, .6f, dp(40), dp(40));
     }
 
     private boolean isHot;
@@ -457,7 +458,7 @@ final class CyFloat {
         g.setShape(GradientDrawable.OVAL);
         g.setColor(h ? 0xFFD93A52 : 0xCC101411);
         g.setStroke(dp(1), 0x55FFFFFF);
-        drop.setBackground(g);
+        drop.setBackground(new android.graphics.drawable.InsetDrawable(g, dp(8)));
         isHot = h;
     }
 

@@ -4,10 +4,10 @@
 const { _android } = require('playwright'), { execSync } = require('child_process'), fs = require('fs');
 const PKG = 'com.cyphonic.app', OUT = 'device-out', sleep = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(OUT, { recursive: true });
-const sh = c => { try { return execSync(`adb shell "${c}"`, { maxBuffer: 6e7 }).toString() } catch (e) { return String(e.stdout || '') } };
+const sh = c => { try { return execSync(`adb shell "${c}"`, { maxBuffer: 6e7, timeout: 45000 }).toString() } catch (e) { return String(e.stdout || '') } };
 let pass = 0, fail = 0, page, n = 0;
 const ok = (c, t) => { c ? pass++ : fail++; console.log((c ? '  ok   ' : '  FAIL ') + t) };
-const shot = async t => { await sleep(500); execSync(`adb exec-out screencap -p > ${OUT}/${String(++n).padStart(2, '0')}-${t}.png`, { shell: '/bin/bash' }) };
+const shot = async t => { await sleep(500); execSync(`adb exec-out screencap -p > ${OUT}/${String(++n).padStart(2, '0')}-${t}.png`, { shell: '/bin/bash', timeout: 45000 }) };
 /* every window of the floating player: [left, top, right, bottom] */
 const wins = () => sh('dumpsys window windows').split(/\n\s*Window #\d+ /).filter(b => /^Window\{[^}]*Cyren floating player/.test(b)).map(b => { const m = b.match(/\bframe=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/); return m ? m.slice(1).map(Number) : null }).filter(Boolean);
 const dens = () => +(sh('wm density').match(/(\d+)\s*$/) || [0, 420])[1] / 160;
@@ -22,6 +22,9 @@ const cyren = async () => { sh(`am start -n ${PKG}/.MainActivity`); await until(
 const ART = 'https://raw.githubusercontent.com/cypressreader/cyphonic/main/www/covers/air-S01.webp';
 const play = (o = {}) => page.evaluate(m => window.Capacitor.Plugins.CyPhonic.playing(m), Object.assign({ on: true, playing: true, snd: true, pos: 62, dur: 200, title: 'Neon Off-Ramp', artist: 'Afterglow Freeway', album: '', art: ART, liked: false }, o));
 const calls = () => page.evaluate(() => window.__c.splice(0));
+
+/* never hangs: says where it was after nine minutes */
+setTimeout(() => { console.log('  FAIL ran out of time'); try { fs.writeFileSync(OUT + '/log.txt', execSync('adb logcat -d', { maxBuffer: 2e8, timeout: 30000 })) } catch (e) {} console.log(`${pass} passed, ${fail + 1} failed`); process.exit(1) }, 9 * 60e3);
 
 (async () => {
   const [dev] = await _android.devices(); dev.setDefaultTimeout(60000);

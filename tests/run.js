@@ -1266,6 +1266,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(!await page.isChecked('#fltSw') && !await page.locator('#fltHow').count(), 'the floating player is off to begin with');
       await page.click('#fltSw'); await page.waitForSelector('#fltHow');
       eq(await S(page, () => JSON.stringify(window.__fl.splice(0))), '[{"on":true,"ask":"page"}]', 'turning it on opens the Android page');
+      await shot(page, 'float-' + viewport.width);
       ok(!await page.isChecked('#fltSw'), 'the switch stays off until Android allows it');
       ok(await S(page, () => { const s = document.getElementById('sheet'); return s.scrollWidth <= s.clientWidth + 1 && [...document.querySelectorAll('#fltHow button')].every(b => b.offsetHeight >= 44); }), 'the steps fit the page and are easy to tap (' + viewport.width + ')');
       await page.click('#fltHow [data-m="info"]'); await page.click('#fltHow [data-m="page"]');
@@ -4000,9 +4001,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.au.paused) && (await title(page)) === t0, 'end of this song: it stops instead of going on to the next');
     await ctx.close();
   };
-  tests['21 Dec: the Android side: no new permission but for the connection and the alarm screen, and every part is in the build'] = async () => {
+  tests['21 Dec: the Android side: no new permission but for the connection, the alarm screen and the floating player, and every part is in the build'] = async () => {
     const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), man = R('native/AndroidManifest.extra.xml'), prep = R('scripts/prepare_android.py');
-    eq([...man.matchAll(/<uses-permission android:name="android\.permission\.(\w+)"/g)].map(x => x[1]).sort().join(), 'ACCESS_NETWORK_STATE,FOREGROUND_SERVICE,FOREGROUND_SERVICE_MEDIA_PLAYBACK,POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,REQUEST_INSTALL_PACKAGES,SCHEDULE_EXACT_ALARM,USE_EXACT_ALARM,USE_FULL_SCREEN_INTENT,WAKE_LOCK', 'the permissions Cyren asks Android for');
+    eq([...man.matchAll(/<uses-permission android:name="android\.permission\.(\w+)"/g)].map(x => x[1]).sort().join(), 'ACCESS_NETWORK_STATE,FOREGROUND_SERVICE,FOREGROUND_SERVICE_MEDIA_PLAYBACK,POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,REQUEST_INSTALL_PACKAGES,SCHEDULE_EXACT_ALARM,SYSTEM_ALERT_WINDOW,USE_EXACT_ALARM,USE_FULL_SCREEN_INTENT,WAKE_LOCK', 'the permissions Cyren asks Android for');
     const parts = [...man.matchAll(/android:name="com\.cyphonic\.app\.(\w+)"/g)].map(x => x[1]); ok(parts.includes('CyRing') && parts.includes('CyReceiver'), 'the alarm and the button receiver are declared: ' + parts);
     const miss = fs.readdirSync(path.join(__dirname, '..', 'native')).filter(f => f.endsWith('.java') && !prep.includes(`'${f}'`)); eq(miss.join(), '', 'every Android file is copied into the build');
   };
