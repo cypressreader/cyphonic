@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cyren bubble looks</title>
+<meta name="claude:search" content="Ten animated designs for the round floating music bubble, each showing how much of the song has played in its own way: a ribbon, sound bars, a comet, rising color, a moon, record grooves, a clock sweep, beads, a square cover and a cassette. One slider moves the song on all of them. Mark each Build, With changes or Skip. Dark plum page with coral accents and a spinning record. Also called chat head or progress ring ideas.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0c10;--pan:#18151b;--line:#2c2731;--ink:#f1ecf4;--soft:#b3a9ba;--acc:#ff5d73;--ok:#7fdca4;--amb:#f2c66d;--hd:"Archivo",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding-inline:max(5vw,16px)}
+header{padding-top:28px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
+h1{font:800 clamp(32px,5vw,50px)/1.05 var(--hd);margin:0 0 10px;text-wrap:balance}header p{margin:0;color:var(--soft);max-width:60ch}
+svg.rec{width:clamp(80px,12vw,130px)}main{padding-block:20px 120px}
+h2{font:800 26px/1.1 var(--hd);margin:40px 0 8px}h3{font:700 19px/1.25 var(--hd);margin:0}
+button{font:600 15px "Inter",sans-serif;color:inherit;cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#221e26}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.deck{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin-inline:calc(-1*max(5vw,16px));padding:10px max(5vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.deck label{flex:1 1 200px;display:flex;gap:12px;align-items:center;font-size:14px;color:var(--soft)}
+.deck input{flex:1;accent-color:var(--acc);height:44px;margin:0}.deck output{font-variant-numeric:tabular-nums;color:var(--ink);flex:none}
+.cov{display:flex;gap:6px}.cov button{width:44px;padding:0;overflow:hidden;border-width:2px}.cov img{display:block;width:100%;height:40px;object-fit:cover}.cov [aria-pressed=true]{border-color:var(--acc)}
+#pp{min-width:88px}
+.try{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:28px;align-items:center;margin-top:24px}
+.ph{height:380px;border-radius:32px;border:8px solid #29242e;overflow:hidden;position:relative;background:#faf8f4;color:#2a251f;touch-action:pan-y}
+.ph div{padding:20px 22px;font:15px/1.6 Georgia,serif}.ph b{display:block;font:700 24px/1.15 Georgia,serif;margin-bottom:10px}
+.ph i{display:block;height:110px;border-radius:12px;margin-bottom:12px;background:linear-gradient(#f3b189,#c9705f 55%,#3f4a6b 56%,#26304d)}
+.ph canvas{position:absolute;left:0;top:0;width:72px;height:72px;touch-action:none;cursor:grab}
+.try p{color:var(--soft);margin:6px 0 14px;max-width:56ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+article{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+article.y{border-color:var(--ok)}article.c{border-color:var(--amb)}article.n{opacity:.6}
+article p{margin:0;font-size:15px;color:var(--soft)}article p b{color:var(--ink);font-weight:600}
+.show{display:grid;grid-template-columns:1fr 84px;border-radius:10px;overflow:hidden;height:180px}
+.show>div{display:grid;place-items:center}.show .big{background:radial-gradient(circle at 50% 40%,#3a3242,#1b171f)}.show .sm{display:grid;grid-template-rows:1fr 1fr;place-items:stretch}.show .sm>div{display:grid;place-items:center}
+.lt{background:#f4f2ee}.dk{background:#101014}
+canvas.L{width:168px;height:168px}canvas.M{width:72px;height:72px}
+.tag{font:400 13px "Inter";border:1px solid var(--acc);color:var(--acc);border-radius:99px;padding:1px 9px;margin-left:8px;white-space:nowrap}
+.act{display:flex;gap:6px;margin-top:auto}.act button{flex:1 1 auto;padding:0 8px}
+.act .y[aria-pressed=true]{background:var(--ok);color:#0e1a12}.act .c[aria-pressed=true]{background:var(--amb);color:#1c1503}.act .n[aria-pressed=true]{background:#5a4f62}
+textarea{width:100%;min-height:60px;border-radius:10px;border:1px solid var(--line);background:#120f14;color:var(--ink);font:16px/1.4 "Inter",sans-serif;padding:10px}
+.bar{position:fixed;inset:auto 0 0;background:#141117;border-top:1px solid var(--line);padding:10px max(5vw,16px);display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:9}
+.bar button{padding:0 18px;border:0;background:var(--acc);color:#1a0509;font:700 15px var(--hd);flex:none}#cnt{color:var(--soft);font-size:14px}
+@media(prefers-reduced-motion:no-preference){svg.rec{animation:sp 14s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}}
+@media(max-width:700px){.try{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){svg.rec{display:none}header{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><div><h1>Ten looks for the bubble</h1><p>Each one shows how much of the song has played in its own way. The small ones are the size on your phone.</p></div>
+<svg class="rec" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#1c181f"/><g fill="none" stroke="#2f2934"><circle cx="100" cy="100" r="84"/><circle cx="100" cy="100" r="72"/><circle cx="100" cy="100" r="60"/><circle cx="100" cy="100" r="48"/></g><path d="M100 4a96 96 0 0 1 83 48" stroke="#ff5d7355" stroke-width="10" fill="none"/><circle cx="100" cy="100" r="30" fill="#ff5d73"/><circle cx="100" cy="100" r="5" fill="#0e0c10"/></svg></header>
+<main>
+<div class="deck"><button id="pp" type="button">Pause</button><label for="pos">Song <input id="pos" type="range" min="0" max="1000" value="350" aria-label="How much of the song has played"><output id="tm" for="pos"></output></label><div class="cov" id="cov" role="group" aria-label="Cover"></div></div>
+<div class="try"><div class="ph" id="ph"><div><i></i><b>The last lighthouse keepers of the north coast</b>For forty years the lamp was lit by hand. Then, one spring, a letter arrived. The road out to the point is gravel for the final mile.</div><canvas id="live" aria-hidden="true"></canvas></div>
+<div><h3 id="ln"></h3><p id="ld"></p><button type="button" id="now">Compare with today’s ring</button></div></div>
+<h2>The ten</h2><p style="color:var(--soft);max-width:66ch;margin:0 0 16px">The song runs about seven times faster here, so the change is easy to see. Looks marked “Always moving” use a little more battery on the phone than ones that move once a second. All of them rest when the music is paused. The covers are samples.</p><div class="grid" id="g"></div>
+</main>
+<div class="bar"><span id="cnt" role="status"></span><button id="cp" type="button">Copy my picks</button></div>
+<script>
+{
+const $=i=>document.getElementById(i),ART=/*ART*/[];
+const COL=['#ef9a7c','#74b9d9','#f06ab0','#e0b04c'];
+const O=[['today','Today’s ring','What you have now, to compare.',''],
+['ribbon','Ribbon','Cyren’s own ribbon circles the cover and sways with the music. The played part is lit.','Always moving',1],
+['sound','Sound ring','Little sound bars all the way round, like a waveform bent into a circle. They light up as the song goes and bounce where it is now.','Always moving'],
+['comet','Comet','A bright point travels round the cover with a tail that fades behind it.','A soft pulse'],
+['tide','Color tide','The cover starts gray. Color rises through it like water, with a gentle wave on top.','Always moving'],
+['moon','Moon','The cover starts in shadow and brightens like a moon. Half a moon is half the song.','Moves once a second'],
+['groove','Record groove','A small record. The played grooves light up from the edge toward the label, where a needle would be.','Always moving'],
+['clock','Clock sweep','A bright hand sweeps round and uncovers the cover behind it.','Moves once a second'],
+['beads','Beads','Twelve beads round the cover. One fills at a time, and the current one glows.','A soft pulse'],
+['square','Square cover','The whole square cover, nothing cut off, with the line running round its edge.','Moves once a second'],
+['tape','Cassette','A tiny tape. The left reel empties while the right one fills.','Always moving']];
+const IM=ART.map(s=>{const i=new Image();i.src=s;return i}),GR=[];
+const still=matchMedia('(prefers-reduced-motion:reduce)'),TAU=Math.PI*2;
+let p=.35,play=true,cov=0,T=0,cur='ribbon';
+/* every design is drawn in the bubble's own 72 x 72 units, so the same numbers carry over to the phone */
+const mid=36,ang=x=>-TAU/4+TAU*x;
+const back=(c,r)=>{c.save();c.shadowColor='#0008';c.shadowBlur=4*c.K;c.shadowOffsetY=1.5*c.K;c.fillStyle='#0b100d';c.beginPath();c.arc(mid,mid,r,0,TAU);c.fill();c.restore()};
+const pic=(c,r,gray,rot)=>{c.save();c.beginPath();c.arc(mid,mid,r,0,TAU);c.clip();c.translate(mid,mid);if(rot)c.rotate(rot);c.drawImage(gray?GR[cov]:IM[cov],-r,-r,2*r,2*r);c.restore()};
+const arc=(c,r,a,b,w,s)=>{c.strokeStyle=s;c.lineWidth=w;c.lineCap='round';c.beginPath();c.arc(mid,mid,r,ang(a),ang(b));c.stroke()};
+const dot=(c,x,y,r,s,glow)=>{c.save();if(glow){c.shadowColor=s;c.shadowBlur=glow*c.K}c.fillStyle=s;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.restore()};
+const al=(h,a)=>h+Math.round(a*255).toString(16).padStart(2,'0'),W='#ffffff';
+const D={
+today(c,k){back(c,30);pic(c,25);arc(c,28,0,1,3,al(W,.2));arc(c,28,0,p,3,k)},
+ribbon(c,k,t){back(c,30);pic(c,21.5);const A=play?1:.45,strand=(from,to,ph,w,s)=>{c.strokeStyle=s;c.lineWidth=w;c.lineCap='round';c.lineJoin='round';c.beginPath();const N=Math.max(2,Math.ceil((to-from)*150));for(let i=0;i<=N;i++){const x=from+(to-from)*i/N,a=ang(x),r=26+A*(1.7*Math.sin(a*7+t*1.7+ph)+.9*Math.sin(a*4-t*1.1+ph*2));c.lineTo(mid+r*Math.cos(a),mid+r*Math.sin(a))}c.stroke()};
+ strand(0,1,0,1.1,al(W,.26));strand(0,1,2.4,.8,al(W,.16));if(p>.004){strand(0,p,2.4,1.5,al(k,.55));strand(0,p,0,2.6,k)}},
+sound(c,k,t){back(c,30);pic(c,18.5);const N=44;for(let i=0;i<N;i++){const x=(i+.5)/N,a=ang(x),near=Math.exp(-Math.pow((x-p)*N/2.4,2)),h=2+3.2*Math.abs(Math.sin(i*1.9)*Math.cos(i*.73))+(play?near*(1.6+1.6*Math.sin(t*9+i*1.3)):0),r0=20.8;c.strokeStyle=x<=p?k:al(W,.27);c.lineWidth=1.7;c.lineCap='round';c.beginPath();c.moveTo(mid+r0*Math.cos(a),mid+r0*Math.sin(a));c.lineTo(mid+(r0+h)*Math.cos(a),mid+(r0+h)*Math.sin(a));c.stroke()}},
+comet(c,k,t){back(c,30);pic(c,24);arc(c,27.2,0,1,1,al(W,.2));const N=Math.max(1,Math.ceil(p*90));c.lineCap='butt';for(let i=0;i<N;i++){const a=p*i/N,b=p*(i+1)/N+.002,f=Math.pow((i+1)/N,1.6);c.strokeStyle=al(k,.22+.78*f);c.lineWidth=1.2+2.6*f;c.beginPath();c.arc(mid,mid,27.2,ang(a),ang(b));c.stroke()}
+ const a=ang(p),x=mid+27.2*Math.cos(a),y=mid+27.2*Math.sin(a);dot(c,x,y,2.9,k,6+(play?3*Math.sin(t*3):0));dot(c,x,y,1.6,W)},
+tide(c,k,t){back(c,30);pic(c,28.5,1);c.fillStyle='#0b100d99';c.beginPath();c.arc(mid,mid,28.6,0,TAU);c.fill();const y0=mid+28.5-57*p,A=play?1.7:.7,wave=x=>y0+A*Math.sin(x*.19+t*2.2)+A*.5*Math.sin(x*.33-t*1.5);
+ c.save();c.beginPath();c.arc(mid,mid,28.5,0,TAU);c.clip();c.beginPath();c.moveTo(6,68);for(let x=6;x<=66;x+=1.5)c.lineTo(x,wave(x));c.lineTo(66,68);c.closePath();c.save();c.clip();pic(c,28.5);c.fillStyle=al(k,.16);c.fillRect(0,0,72,72);c.restore();
+ c.strokeStyle=k;c.lineWidth=1.8;c.beginPath();for(let x=6;x<=66;x+=1.5)c.lineTo(x,wave(x));c.stroke();c.restore();arc(c,29.2,0,1,1.2,al(k,.5))},
+moon(c,k){back(c,30);const R=28;c.save();c.shadowColor=k;c.shadowBlur=(1+4*p)*c.K;c.fillStyle='#0b100d';c.beginPath();c.arc(mid,mid,R,0,TAU);c.fill();c.restore();pic(c,R);
+ /* the shadow: the right half of the disc, plus or minus half an ellipse */
+ const a=R*(2*p-1);c.fillStyle='#07090af0';c.beginPath();c.arc(mid,mid,R+.3,-TAU/4,TAU/4);c.ellipse(mid,mid,Math.abs(a),R+.3,0,TAU/4,-TAU/4,a>0);c.fill();
+ c.strokeStyle=al(k,.95);c.lineWidth=1.3;c.beginPath();c.ellipse(mid,mid,Math.abs(a),R,0,TAU/4,-TAU/4,a>0);c.stroke();arc(c,R+.4,0,1,1.2,al(k,.45))},
+groove(c,k,t){back(c,30);c.fillStyle='#141217';c.beginPath();c.arc(mid,mid,29.5,0,TAU);c.fill();const r1=28.6,r0=14.2,r=r1-(r1-r0)*p;for(let q=r1;q>r0;q-=1.6){const on=q>=r-.01;c.strokeStyle=on?al(k,.95):al(W,.15);c.lineWidth=on?1.15:.7;c.beginPath();c.arc(mid,mid,q,0,TAU);c.stroke()}
+ c.save();c.translate(mid,mid);c.rotate(t*1.3);for(const s of [0,Math.PI]){const g=c.createRadialGradient(0,0,13,0,0,30);g.addColorStop(0,'#ffffff00');g.addColorStop(1,'#ffffff30');c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.arc(0,0,29.5,s-.32,s+.32);c.fill()}c.restore();
+ pic(c,12.6,0,t*1.3);dot(c,mid,mid,1.7,'#0b100d');const a=-.75;c.strokeStyle='#f4f1f6';c.lineWidth=1.5;c.lineCap='round';c.beginPath();c.moveTo(mid+31*Math.cos(a),mid+31*Math.sin(a));c.lineTo(mid+r*Math.cos(a),mid+r*Math.sin(a));c.stroke();dot(c,mid+r*Math.cos(a),mid+r*Math.sin(a),2.1,W)},
+clock(c,k){back(c,30);pic(c,28);c.fillStyle='#07090acc';c.beginPath();c.moveTo(mid,mid);c.arc(mid,mid,28.3,ang(p),ang(1));c.closePath();if(p<.999)c.fill();const a=ang(p);c.strokeStyle=k;c.lineWidth=1.8;c.lineCap='round';c.beginPath();c.moveTo(mid,mid);c.lineTo(mid+28*Math.cos(a),mid+28*Math.sin(a));c.stroke();dot(c,mid,mid,2,k);arc(c,29,0,1,1.4,al(W,.18));arc(c,29,0,p,1.8,k)},
+beads(c,k,t){back(c,30);pic(c,21);const n=p*12;for(let i=0;i<12;i++){const a=ang((i+.5)/12),x=mid+26*Math.cos(a),y=mid+26*Math.sin(a),f=Math.max(0,Math.min(1,n-i));dot(c,x,y,2.5,al(W,.24));if(f>0)dot(c,x,y,f<1?1+1.9*f:2.5,k,f<1?5+(play?3*Math.sin(t*3.4):0):0)}},
+square(c,k){const s=28,rr=11,path=q=>{const h=s-q;c.beginPath();c.roundRect(mid-h,mid-h,2*h,2*h,rr-q*.6)};c.save();c.shadowColor='#0008';c.shadowBlur=4*c.K;c.shadowOffsetY=1.5*c.K;c.fillStyle='#0b100d';path(0);c.fill();c.restore();c.save();path(4);c.clip();c.drawImage(IM[cov],mid-s+4,mid-s+4,2*s-8,2*s-8);c.restore();
+ const h=s-1.7,q=rr-1,L=2*h-2*q,C=TAU*q/4,all=4*(L+C);const line=()=>{c.beginPath();c.moveTo(mid,mid-h);c.arcTo(mid+h,mid-h,mid+h,mid+h,q);c.arcTo(mid+h,mid+h,mid-h,mid+h,q);c.arcTo(mid-h,mid+h,mid-h,mid-h,q);c.arcTo(mid-h,mid-h,mid,mid-h,q);c.closePath()};
+ c.lineWidth=2.6;c.lineCap='round';c.strokeStyle=al(W,.2);line();c.stroke();if(p>.002){c.save();c.setLineDash([all*p,all*2]);c.strokeStyle=k;line();c.stroke();c.restore()}},
+tape(c,k,t){const w=31,h=20.5;c.save();c.shadowColor='#0008';c.shadowBlur=4*c.K;c.shadowOffsetY=1.5*c.K;c.fillStyle='#141a17';c.beginPath();c.roundRect(mid-w,mid-h,2*w,2*h,6);c.fill();c.restore();
+ c.save();c.beginPath();c.roundRect(mid-w+2.4,mid-h+2.4,2*w-4.8,2*h-4.8,4);c.clip();c.drawImage(IM[cov],mid-w,mid-w,2*w,2*w);c.fillStyle='#0b100d80';c.fillRect(0,0,72,72);c.restore();c.strokeStyle=al(k,.8);c.lineWidth=1.2;c.beginPath();c.roundRect(mid-w+1,mid-h+1,2*w-2,2*h-2,5);c.stroke();
+ const reel=(x,f)=>{const r=5.6+7.4*Math.sqrt(f);dot(c,x,mid,13.4,'#0b100dcc');dot(c,x,mid,r,k);dot(c,x,mid,4.6,'#f4f1f6');c.save();c.translate(x,mid);c.rotate(-t*(2.6-1.3*f));c.strokeStyle='#141a17';c.lineWidth=1.5;c.lineCap='butt';for(let i=0;i<3;i++){c.rotate(TAU/3);c.beginPath();c.moveTo(1.4,0);c.lineTo(4.6,0);c.stroke()}c.restore();dot(c,x,mid,1.5,'#141a17')};reel(mid-14.2,1-p);reel(mid+14.2,p)}};
+const CV=[],seen=new Set(),io=new IntersectionObserver(es=>es.forEach(e=>{e.isIntersecting?seen.add(e.target):seen.delete(e.target)}),{rootMargin:'60px'});
+const add=(el,id,px)=>{const d=Math.min(3,devicePixelRatio||1);el.width=el.height=px*d;const c=el.getContext('2d');c.K=px*d/72;CV.push({el,id,c});io.observe(el)};
+const paint=()=>{for(const v of CV){if(!seen.has(v.el))continue;const c=v.c;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,v.el.width,v.el.height);c.scale(c.K,c.K);D[v.id||cur](c,COL[cov],T)}};
+const LEN=210,mm=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');const time=()=>{$('tm').textContent=mm(p*LEN)+' of '+mm(LEN);$('pos').setAttribute('aria-valuetext',$('tm').textContent)};
+/* ---- marks ---- */
+const K='cyren-looks-v1',LAB={y:'Build',c:'With changes',n:'Skip'};let M={},db=null;try{M=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+const Q={};const keep=(id,sync)=>{try{localStorage.setItem(K,JSON.stringify(M))}catch(e){}if(sync&&db){const m=M[id],o=O.find(x=>x[0]===id);Q[id]=(Q[id]||Promise.resolve()).then(()=>db.doc('decisions/'+id).set({title:o[1],choice:m.c||'',note:m.n||''})).catch(()=>{})}};
+const marks=()=>{let n=0,b=0;for(const o of O.slice(1)){const a=$('a-'+o[0]),m=M[o[0]]||{};a.className=m.c||'';for(const x of a.querySelectorAll('[data-v]'))x.setAttribute('aria-pressed',x.dataset.v===m.c);if(m.c)n++;if(m.c==='y')b++}$('cnt').textContent=n?`${n} of 10 marked, ${b} to build`:'Nothing marked yet'};
+$('g').innerHTML=O.slice(1).map(o=>`<article id="a-${o[0]}"><div class="show"><div class="big"><canvas class="L" role="img" aria-label="${o[1]}"></canvas></div><div class="sm"><div class="lt"><canvas class="M" aria-hidden="true"></canvas></div><div class="dk"><canvas class="M" aria-hidden="true"></canvas></div></div></div><h3>${o[1]}${o[4]?'<span class="tag">My pick</span>':''}</h3><p>${o[2]}</p><p><b>${o[3]}.</b></p><button type="button" data-try="${o[0]}">Try it on the phone above</button><textarea data-n="${o[0]}" aria-label="Note about ${o[1]}" placeholder="Note (optional)"></textarea><div class="act" role="group" aria-label="${o[1]}">${Object.keys(LAB).map(v=>`<button type="button" class="${v}" data-id="${o[0]}" data-v="${v}">${LAB[v]}</button>`).join('')}</div></article>`).join('');
+for(const o of O.slice(1)){const [a,b,c]=$('a-'+o[0]).querySelectorAll('canvas');add(a,o[0],168);add(b,o[0],72);add(c,o[0],72);$('a-'+o[0]).querySelector('textarea').value=(M[o[0]]||{}).n||''}
+add($('live'),'',72);
+const tryIt=id=>{cur=id;const o=O.find(x=>x[0]===id);$('ln').textContent=o[1];$('ld').textContent=o[2]+(id==='today'?'':' Drag it around.');$('now').hidden=id==='today'&&!last;$('now').textContent=id==='today'?'Back to '+O.find(x=>x[0]===last)[1]:'Compare with today’s ring';paint()};let last='ribbon';
+$('now').onclick=()=>{if(cur==='today')tryIt(last);else{last=cur;tryIt('today')}};
+$('g').addEventListener('click',e=>{const t=e.target.closest('[data-try]');if(t){last=t.dataset.try;tryIt(last);$('ph').scrollIntoView({block:'center',behavior:still.matches?'auto':'smooth'});return}
+ const b=e.target.closest('[data-v]');if(!b)return;const m=M[b.dataset.id]=M[b.dataset.id]||{};m.c=m.c===b.dataset.v?'':b.dataset.v;keep(b.dataset.id,1);marks()});
+$('g').addEventListener('input',e=>{const i=e.target.dataset.n;if(i){(M[i]=M[i]||{}).n=e.target.value;keep(i)}});$('g').addEventListener('change',e=>{if(e.target.dataset.n)keep(e.target.dataset.n,1)});
+$('pp').onclick=()=>{play=!play;$('pp').textContent=play?'Pause':'Play';paint()};$('pos').oninput=e=>{p=e.target.value/1000;time();paint()};
+$('cov').innerHTML=ART.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="${!i}" aria-label="Cover ${i+1}"><img src="${s}" alt=""></button>`).join('');
+$('cov').onclick=e=>{const b=e.target.closest('button');if(!b)return;cov=+b.dataset.i;for(const x of $('cov').children)x.setAttribute('aria-pressed',x===b);paint()};
+$('cp').onclick=async e=>{const t='Cyren bubble looks\n'+O.slice(1).filter(o=>(M[o[0]]||{}).c||(M[o[0]]||{}).n).map(o=>`${o[1]}: ${LAB[M[o[0]].c]||'no mark'}${M[o[0]].n?'. '+M[o[0]].n:''}`).join('\n');try{await navigator.clipboard.writeText(t);e.target.textContent='Copied'}catch(_){e.target.textContent='Tell me “picks are in”'}setTimeout(()=>e.target.textContent='Copy my picks',2500)};
+/* drag the live one */
+{const c=$('live'),f=$('ph');let d=null,x=238,y=60;const put=a=>{c.style.transition=a&&!still.matches?'transform .25s cubic-bezier(.2,.9,.3,1)':'none';c.style.transform=`translate(${x}px,${y}px)`},lim=()=>{x=Math.max(0,Math.min(f.clientWidth-72,x));y=Math.max(0,Math.min(f.clientHeight-72,y))};
+ c.onpointerdown=e=>{d=[e.clientX-x,e.clientY-y];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!d)return;x=e.clientX-d[0];y=e.clientY-d[1];lim();put()};c.onpointerup=c.onpointercancel=()=>{if(!d)return;d=null;x=x+36>f.clientWidth/2?f.clientWidth-72:0;put(1)};new ResizeObserver(()=>{if(!d){x=x+36>f.clientWidth/2?f.clientWidth-72:0;lim();put()}}).observe(f)}
+/* the song runs about seven times faster than a real one, so the change is easy to see */
+let was=0,said=0;const loop=now=>{const dt=Math.min(.1,(now-was)/1000||0);was=now;if(play&&!still.matches){T+=dt;p+=dt/30;if(p>=1)p=0}if(play&&now-said>250){said=now;if(still.matches){p=(p+.25/30)%1}if(document.activeElement!==$('pos')||!$('pos').matches(':active'))$('pos').value=Math.round(p*1000);time();if(still.matches)paint()}if(play&&!still.matches)paint();requestAnimationFrame(loop)};
+Promise.all(IM.map(i=>i.decode().catch(()=>{}))).then(()=>{for(const i of IM){const g=document.createElement('canvas');g.width=g.height=300;const x=g.getContext('2d');x.drawImage(i,0,0,300,300);const d=x.getImageData(0,0,300,300),a=d.data;for(let j=0;j<a.length;j+=4){const v=a[j]*.3+a[j+1]*.59+a[j+2]*.11;a[j]=a[j+1]=a[j+2]=v}x.putImageData(d,0,0);GR.push(g)}time();tryIt(cur);marks();setTimeout(paint,80);requestAnimationFrame(loop)});
+(async()=>{try{db=await(window.claude&&claude.use?claude.use('db'):null)}catch(e){}if(!db)return;try{const s=await db.collection('decisions').get();for(const d of s.docs){const v=d.data();if(!O.some(o=>o[0]===d.id))continue;M[d.id]={c:LAB[v.choice]?v.choice:'',n:String(v.note||'')};const t=$('a-'+d.id).querySelector('textarea');if(document.activeElement!==t)t.value=M[d.id].n}marks()}catch(e){}})();
+window.__set=(q,pl)=>{p=q;play=pl;paint()};
+}
+</script></body></html>

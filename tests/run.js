@@ -1987,6 +1987,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await ctx.close();
     }
   };
+  tests['22 Dec: a rabbit hole that moves on plays the new stop, whatever the old one still had coming'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 90 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await settled(page);
+    await page.click('#opts'); await page.click('[data-o=seedthis]'); await page.click('[data-o=rabbit]');
+    await page.waitForFunction(() => { const c = window.__cy, s = c.curSt(); return s && s.trail && s.now && c.RT[s.id].sim.length && !c.RT[s.id].loading; }, null, { timeout: 10000 });
+    /* the old stop: its pool is saved on the phone, and one more of its answers is still on the way when the music moves on */
+    const o = await S(page, async () => {
+      const c = window.__cy, s = c.curSt(), was = artistKey(s.trail[0]); poolSave(s); const saved = !!localStorage.getItem('cyphonic.pool.' + s.id);
+      const real = itArtistSongs, late = []; itArtistSongs = async a => { const l = await real(a); if (artistKey(a) === was) await new Promise(r => late.push(r)); return l; };
+      const rt = c.RT[s.id]; rt.done.clear(); loadSeed(s, { type: 'artist', a: s.trail[0] }); await new Promise(r => setTimeout(r, 300));
+      c.rabbitStep(s); const waiting = late.length; await new Promise(r => setTimeout(r, 200)); late.forEach(r => r()); itArtistSongs = real;
+      const t = Date.now(); while (Date.now() - t < 9000 && (c.RT[s.id].loading || s.queue.length < 6)) await new Promise(r => setTimeout(r, 100));
+      return { saved, waiting, trail: s.trail, was, sa: s.queue.slice(1).map(q => q.sa || artistKey(q.a)), pool: [...c.RT[s.id].cands.values()].filter(x => x.sa === was && x.src !== 'fans').length };
+    });
+    ok(o.saved && o.waiting === 1 && o.trail.length === 2, 'the old stop had a saved pool and an answer on the way: ' + JSON.stringify([o.saved, o.waiting, o.trail]));
+    ok(o.sa.length >= 5 && !o.sa.includes(o.was), 'nothing in line comes from the old stop: ' + o.sa.join());
+    eq(o.pool, 0, 'and none of its songs are in the new pool');
+    /* no connection when it moves on: the songs it had keep playing */
+    const n = await S(page, async () => { const c = window.__cy, s = c.curSt(), real = [itArtistSongs, lbSearch, simRec, resolveSong]; itArtistSongs = async () => { throw 0; }; lbSearch = async () => []; simRec = async () => []; resolveSong = async () => null;
+      c.RT[s.id].sim = [['Nobody Known', '', 1]]; c.rabbitStep(s); await new Promise(r => setTimeout(r, 1500)); [itArtistSongs, lbSearch, simRec, resolveSong] = real; return [s.trail[s.trail.length - 1], s.queue.length]; });
+    ok(n[0] === 'Nobody Known' && n[1] >= 6, 'a stop with no answers leaves the music going: ' + n);
+    await ctx.close();
+  };
   tests['Up next editing, swiping the album art, back up and restore'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 90 } });
     await page.waitForSelector('#v-start.on');

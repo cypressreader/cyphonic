@@ -1817,18 +1817,20 @@ function addArtistSongs(st,list,src,by,tag){return list.map((s,i)=>addCand(st,mk
 async function loadSeed(st,seed,tag){
  const rt=rtOf(st),id=(seed.type==='song'?keyOf(seed.t,seed.a):'a|'+artistKey(seed.a)),sa=artistKey(seed.a);
  if(rt.done.has(id))return;
- if(st.air&&seed===st.seeds[0]){if(AIRD)airCands(st);else airData().then(()=>{airCands(st);fillQueue(st)})}rt.done.add(id);rt.loading++;if(!tag&&seed===st.seeds[0])briefOf(st);
+ /* 10.1.1: the station moved on (a rabbit hole's next stop, new seeds) while this was still asking: what it hears now belongs to the old pool and is dropped */
+ const gone=()=>RT[st.id]!==rt;
+ if(st.air&&seed===st.seeds[0]){if(AIRD)airCands(st);else airData().then(()=>{if(gone())return;airCands(st);fillQueue(st)})}rt.done.add(id);rt.loading++;if(!tag&&seed===st.seeds[0])briefOf(st);
  const jobs=[];
  const fans=async(t,a,r)=>{r=r||await resolveSong(t,a);if(!r)return 0;loadTags([{a,r}]).catch(()=>{});
-  const got=addFans(st,await simRec(r),t,tag);got.forEach(c=>{if(!c.sa)c.sa=sa});
+  const near=await simRec(r);if(gone())return 0;const got=addFans(st,near,t,tag);got.forEach(c=>{if(!c.sa)c.sa=sa});
   if(!(rt.lbSim||[]).length&&!tag){try{const m=await artistMbid(r);if(m){rt.lbSim=await simArt(m);rt.simBy=rt.simBy||a;simMix(rt)}}catch(e){}}return got.length};
  /* 7.5: Deezer's related artists for the station's own seed, asked at the same time */
  if(!tag&&DB.tok)jobs.push(dzSim(seed.a).then(l=>{if(l&&l.length){rt.dzSim=l;rt.dzK=new Set(l.map(artistKey));if(!rt.simBy)rt.simBy=seed.a;simMix(rt)}}).catch(()=>{}));
- if(!tag&&DB.tok&&st.kind!=='playlist')jobs.push(dzRadio(seed.a).then(L=>{if(L&&L.length)addRadio(st,L,seed.a)}).catch(()=>{}));
+ if(!tag&&DB.tok&&st.kind!=='playlist')jobs.push(dzRadio(seed.a).then(L=>{if(L&&L.length&&!gone())addRadio(st,L,seed.a)}).catch(()=>{}));
  try{
   if(seed.type==='song'){
    const self=addCand(st,mkTrack(seed.t,seed.a,{src:tag||'seed',tag:tag||'',by:seed.t,rank:0,it:seed.it||null,r:seed.r||''}));
-   const fj=fans(seed.t,seed.a,seed.r).catch(()=>0),oj=itArtistSongs(seed.a).then(l=>{addArtistSongs(st,l,'own',seed.a,tag).forEach(c=>{if(!c.sa)c.sa=sa});if(!tag)rankOwn(st,seed.a).catch(()=>{});return l}).catch(()=>[]);
+   const fj=fans(seed.t,seed.a,seed.r).catch(()=>0),oj=itArtistSongs(seed.a).then(l=>{if(gone())return [];addArtistSongs(st,l,'own',seed.a,tag).forEach(c=>{if(!c.sa)c.sa=sa});if(!tag)rankOwn(st,seed.a).catch(()=>{});return l}).catch(()=>[]);
    jobs.push(fj.then(()=>resolveSong(seed.t,seed.a)).then(r=>{if(r){self.r=r;seed.r=r;loadSound([r]).then(renderSound)}}).catch(()=>{}),oj);
    /* 7.4 (David's "Darkerside radio" was all David Kushner): a song too new for anyone's listening history to cover borrows
       what fans of its artist's best-known songs play */
@@ -1836,16 +1838,16 @@ async function loadSeed(st,seed,tag){
    await Promise.race([Promise.all(jobs),sleep(TEST.fast?400:2500)]);
   }else{
    let top=[];try{top=await itArtistSongs(seed.a)}catch(e){}
-   addArtistSongs(st,top,'own',seed.a,tag).forEach(c=>{if(!c.sa)c.sa=sa});if(!tag)jobs.push(rankOwn(st,seed.a).catch(()=>{}));
+   if(gone())return;addArtistSongs(st,top,'own',seed.a,tag).forEach(c=>{if(!c.sa)c.sa=sa});if(!tag)jobs.push(rankOwn(st,seed.a).catch(()=>{}));
    /* what fans of this artist's three best-known songs also play */
    const picks=top.slice(0,3);
    jobs.push(...picks.map(s=>fans(s.t,s.a).catch(()=>{})));
-   if(!top.length){const l=await lbSearch(seed.a).catch(()=>[]);const mine=l.filter(x=>artistKey(x.a)===artistKey(seed.a)).slice(0,3);
+   if(!top.length){const l=await lbSearch(seed.a).catch(()=>[]);if(gone())return;const mine=l.filter(x=>artistKey(x.a)===artistKey(seed.a)).slice(0,3);
     mine.forEach((x,i)=>addCand(st,mkTrack(x.t,x.a,{r:x.r,src:tag||'own',tag:tag||'',by:seed.a,rank:i})));
     jobs.push(...mine.map(x=>fans(x.t,x.a,x.r).catch(()=>{})))}
   }
  }finally{
-  Promise.all(jobs).finally(()=>{rt.loading--;if(rt.refill&&!rt.loading){rt.refill=false;requeue(st,true)}else fillQueue(st);if(curSt()===st)renderPlaying();simExpand(st)});
+  Promise.all(jobs).finally(()=>{rt.loading--;if(gone())return;/* nothing found for the new stop (no connection): the last stop's songs play on */if(rt.was&&!rt.loading){if(!rt.cands.size)rt.cands=rt.was;delete rt.was}if(rt.refill&&!rt.loading){rt.refill=false;requeue(st,true)}else fillQueue(st);if(curSt()===st)renderPlaying();simExpand(st)});
  }
 }
 /* 7.5 (David: "Is there a way to check them all and get a better idea of the next recommendation?"): two sources of
@@ -1875,7 +1877,7 @@ function simMix(rt){const L=rt.lbSim||[],D=rt.dzSim||[];if(!L.length&&!D.length)
 async function simExpand(st){
  const rt=rtOf(st);if(st.kind==='playlist')return;
  if(st.g==='classical'&&!rt.compDone){const sc=[...rt.cands.values()].find(c=>c.src==='seed'||c.src==='own'&&compOf(c)),cp=sc&&compOf(sc);
-  if(cp){rt.compDone=1;try{const l=(await itSearch(cp,40,false)).filter(x=>/classical|opera/i.test(x.g)&&x.prev);l.forEach((x,i)=>{const c=addCand(st,mkTrack(x.t,x.a,{it:x,src:'own',by:cp,rank:i+12}));if(!c.sa)c.sa=artistKey(cp)})}catch(e){}}}
+  if(cp){rt.compDone=1;try{const l=(await itSearch(cp,40,false)).filter(x=>/classical|opera/i.test(x.g)&&x.prev);if(RT[st.id]!==rt)return;l.forEach((x,i)=>{const c=addCand(st,mkTrack(x.t,x.a,{it:x,src:'own',by:cp,rank:i+12}));if(!c.sa)c.sa=artistKey(cp)})}catch(e){}}}
  if(!rt.sim.length)return;
  const seeds=new Set(st.seeds.map(s=>artistKey(s.a)));
  const inPool=new Set([...rt.cands.values()].map(c=>artistKey(c.a)));
@@ -1889,7 +1891,7 @@ async function simExpand(st){
   rt.simDone.add(modeOf(st)+artistKey(n));
   try{const l=await itq.add(IT+'/search?term='+encodeURIComponent(n)+'&media=music&entity=song&attribute=artistTerm&limit=25&country='+cc(),false).then(itSongs);
    const mine=l.filter(s=>artistKey(s.a)===artistKey(n)&&s.prev&&!BADVER.test(s.t));
-   if(mine.length>=5)addArtistSongs(st,mine,'sim',rt.simBy);
+   if(RT[st.id]!==rt)return;if(mine.length>=5)addArtistSongs(st,mine,'sim',rt.simBy);
   }catch(e){break}
  }
  fillQueue(st);if(curSt()===st)renderUpNext();
@@ -2216,7 +2218,7 @@ async function expand(st){
  const rt=rtOf(st);if(rt.expanding||rt.loading)return;
  const src=[st.now].concat(DB.hist.filter(h=>h.sid===st.id&&!DB.disliked[h.k]&&!(st.no&&st.no[h.k])).slice(0,12)).filter(Boolean).find(h=>!rt.expanded.has(h.k));
  if(!src)return;rt.expanded.add(src.k);rt.expanding=true;
- try{const r=src.r||await resolveSong(src.t,src.a);if(r){const before=rt.cands.size;addFans(st,await simRec(r),src.t).forEach(c=>{if(!c.sa){c.sa=artistKey(src.a);touchArtist(src.a)}});if(rt.cands.size>before){fillQueue(st);if(curSt()===st)renderUpNext()}}}
+ try{const r=src.r||await resolveSong(src.t,src.a);if(r){const before=rt.cands.size,near=await simRec(r);if(RT[st.id]!==rt)return;addFans(st,near,src.t).forEach(c=>{if(!c.sa){c.sa=artistKey(src.a);touchArtist(src.a)}});if(rt.cands.size>before){fillQueue(st);if(curSt()===st)renderUpNext()}}}
  catch(e){}finally{rt.expanding=false}
 }
 /* what drops out of Up next is remembered for the day, so Make a new one never brings back a song you saw lined up */
@@ -5701,7 +5703,8 @@ function rabbitStep(st){
 }
 function rabbitGo(st,a,keep){
  st.seeds=[{type:'artist',a}];st.hop=st.plays||0;delete st.fp;st.g='';
- const q=(st.queue||[]).slice(0,keep||0);delete RT[st.id];st.queue=q;
+ const q=(st.queue||[]).slice(0,keep||0);const was=(RT[st.id]||{}).cands;delete RT[st.id];st.queue=q;
+ /* the saved pool is the last stop's too */try{localStorage.removeItem(POOL+st.id)}catch(e){}rtOf(st).was=was;
  loadSeed(st,st.seeds[0]);
  if(curSt()===st)renderTrail();save();
 }

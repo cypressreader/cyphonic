@@ -404,7 +404,21 @@ final class CyFloat {
         bubbleAt.y = top(r);
         wm.addView(bubble, bubbleAt);
         pop(bubble, .6f, s / 2f, s / 2f);
+        main.removeCallbacks(seat);
+        main.postDelayed(seat, 700);
+        main.postDelayed(seat, 2500);
     }
+
+    /* after a fold, Android gives the height of the new screen's bars a moment late: look again and put the bubble where it belongs */
+    private final Runnable seat = new Runnable() {
+        @Override
+        public void run() {
+            if (bubble == null || drop != null || slide != null && slide.isRunning()) return;
+            Point r = room();
+            int x = right() ? r.x - dp(BOX) : 0, y = top(r);
+            if (x != bubbleAt.x || y != bubbleAt.y) moveTo(x, y);
+        }
+    };
 
     private void pop(View v, float from, float px, float py) {
         v.setPivotX(px);
