@@ -4043,7 +4043,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page } = await open({ viewport: { width: w, height: h }, ctx: ua ? { userAgent: ua } : { hasTouch: false }, mock: { audioSeconds: 30 }, test: { fast: true, acct: true, ytStall: 1500 } });
     try {
       page.on('console', c => { if (/Content Security Policy|Refused to/i.test(c.text())) blocked.push(c.text().slice(0, 160)); });
-      await ctx.route(/^https:\/\/cypressreader\.com\//, async r => { const q = r.request(), ck = (await ctx.cookies('https://cypressreader.com/Cyren/')).map(c => c.name + '=' + c.value).join('; '), hd = Object.assign({}, q.headers(), ck ? { cookie: ck } : {});
+      let ck0 = []; await ctx.route(/^https:\/\/cypressreader\.com\//, async r => { const q = r.request(), ck = (ck0 = await ctx.cookies('https://cypressreader.com/Cyren/').catch(() => ck0) /* a request still going as the page closes */).map(c => c.name + '=' + c.value).join('; '), hd = Object.assign({}, q.headers(), ck ? { cookie: ck } : {});
         const x = await W.fetch(new Request(q.url(), { method: q.method(), headers: hd, body: q.method() === 'POST' ? q.postData() : undefined, redirect: 'manual' }), env);
         if (x.status >= 400 && !/api\/brief$/.test(q.url()) /* asks Claude: no key here, and the page does without */) refused.push(x.status + ' ' + q.method() + ' ' + q.url().slice(24, 110));
         if (/\/dzp\//.test(q.url())) return r.fulfill({ status: 200, contentType: 'audio/wav', body: mock.wav(30) });
@@ -4082,7 +4082,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await S(page, () => { window.__cy.saveNow(); return syncNow(); }); const sv = (K.store.get('s:dee') || '').length; ok(sv > 200, 'the station is saved with the account (' + sv + ' letters)');
       await page.reload(); await page.waitForFunction(() => window.__cy && window.__cy.DB.stations.length > 0, null, { timeout: 8000 }).catch(() => {}); ok(await S(page, () => window.__cy.DB.stations.length > 0 && !document.getElementById('f')), 'opened again, it is still signed in, with its station');
       eq(blocked.join(' | '), '', 'nothing Cyren needs is blocked by its own safety rules'); eq([...new Set(refused)].join(' | '), '', 'and the server refuses nothing the page asks for');
-    } finally { globalThis.fetch = real; await ctx.close(); }
+    } finally { await ctx.unrouteAll({ behavior: 'ignoreErrors' }); await ctx.close(); globalThis.fetch = real; }
   };
   tests['the web version: full songs through the site'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500, ytRelay: '/relay' } });
