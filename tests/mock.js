@@ -26,7 +26,7 @@ add('Holocene', 'Bon Iver', 'f0000000-0000-4000-8000-000000000004');
 add('Skinny Love', 'Bon Iver', 'f0000000-0000-4000-8000-000000000005');
 for (const id of [DREAMS, LIH]) for (const x of simrec[id]) add(x.recording_name, x.artist_credit_name, x.recording_mbid);
 
-const opts = { mbCalls: [], noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), searchMiss: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] };
+const opts = { mbCalls: [], noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), searchMiss: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [], bad: {}, badCalls: [], covers: false };
 
 function wav(seconds) {
   const rate = 8000, n = Math.round(rate * seconds), b = Buffer.alloc(44 + n);
@@ -162,11 +162,21 @@ function acousticbrainz(u) {
 
 async function install(context, o) {
   opts.mbCalls.length = 0;
-  Object.assign(opts, { noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), searchMiss: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [] }, o || {});
+  /* a bad day (21 Dec): opts.bad = { 'musicbrainz.org': 'busy' | 'silent' | 2500 } makes a service answer 503, never answer, or answer
+     late by so many ms. It can be changed while a test runs. opts.covers: the slow cover library has a picture for everything. */
+  const route = async (re, h) => context.route(re, async r => {
+    const host = new URL(r.request().url()).hostname, m = (Object.entries(opts.bad).find(([k]) => k === '*' ? !/^(127|art\.test|audio\.test)/.test(host) : host.endsWith(k)) || [])[1];
+    if (m) opts.badCalls.push(host);
+    if (m === 'silent') return;
+    if (m === 'busy') return r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{}' });
+    if (m > 0) { await new Promise(ok => setTimeout(ok, m)); try { return await h(r); } catch (e) { return; /* the page has gone */ } }
+    return h(r);
+  });
+  Object.assign(opts, { noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), searchMiss: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [], bad: {}, badCalls: [], covers: false }, o || {});
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   const send = (route, r) => route.fulfill({ status: r.status || 200, headers: cors, contentType: 'application/json', body: r.body != null ? r.body : JSON.stringify(r.json) });
-  await context.route(/^https:\/\/itunes\.apple\.com\//, r => send(r, itunes(new URL(r.request().url()))));
-  await context.route(/^https:\/\/rss\.marketingtools\.apple\.com\//, r => {
+  await route(/^https:\/\/itunes\.apple\.com\//, r => send(r, itunes(new URL(r.request().url()))));
+  await route(/^https:\/\/rss\.marketingtools\.apple\.com\//, r => {
     const c = (/\/v2\/([a-z]{2})\//.exec(r.request().url()) || [])[1];
     if (c !== 'jp' && c !== 'ca') return r.fulfill({ status: 404, body: '' });
     opts.charts.push('mt:' + c);
@@ -175,23 +185,25 @@ async function install(context, o) {
       .concat(CAT.slice(5, 25).map(x => ({ id: String(itItem(x.t, x.a).trackId), name: ascii(x.t), artistName: ascii(x.a), artworkUrl100: '', genres: [{ name: 'Pop' }, { name: 'Music' }] }))) } } });
     send(r, { json: { feed: { results: CAT.slice(5, 25).map(x => ({ id: String(itItem(x.t, x.a).trackId), name: ascii(x.t), artistName: ascii(x.a), artworkUrl100: 'https://art.test/' + hash(x.t) + '/100x100bb.jpg' })) } } });
   });
-  await context.route(/^https:\/\/audio\.test\//, r => {
+  await route(/^https:\/\/audio\.test\//, r => {
     const body = wav(opts.audioSeconds), rg = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || '');
     if (!rg) return r.fulfill({ status: 200, headers: { ...cors, 'accept-ranges': 'bytes' }, contentType: 'audio/wav', body });
     const a = +rg[1], b = rg[2] ? +rg[2] : body.length - 1;
     r.fulfill({ status: 206, headers: { ...cors, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${b}/${body.length}` }, contentType: 'audio/wav', body: body.subarray(a, b + 1) });
   });
-  await context.route(/^https:\/\/art\.test\//, r => r.fulfill({ status: 200, headers: cors, contentType: 'image/png', body: png(r.request().url().split('/')[3]) }));
+  await route(/^https:\/\/art\.test\//, r => r.fulfill({ status: 200, headers: cors, contentType: 'image/png', body: png(r.request().url().split('/')[3]) }));
+  /* nor is GitHub: a test that wants a newer version puts its own answer in (the start-up check once got the real release first, and the update test failed) */
+  await route(/^https:\/\/api\.github\.com\//, r => send(r, { status: 404, json: {} }));
   /* YouTube is never asked for real in these tests: a test that wants it puts its own stand-in first */
-  await context.route(/^https:\/\/www\.youtube\.com\/(iframe_api|youtubei\/)/, r => r.abort());
-  await context.route(/^https:\/\/coverartarchive\.org\//, r => r.fulfill({ status: 404, body: '' }));
+  await route(/^https:\/\/www\.youtube\.com\/(iframe_api|youtubei\/)/, r => r.abort());
+  await route(/^https:\/\/coverartarchive\.org\//, r => opts.covers ? r.fulfill({ status: 200, headers: cors, contentType: 'image/png', body: png('caa' + r.request().url()) }) : r.fulfill({ status: 404, body: '' }));
   /* lyrics: none, unless a test puts its own answer first */
   /* About tab: Wikipedia knows "Dreams" as a song and Fleetwood Mac as a band; MusicBrainz knows who wrote and produced it */
-  await context.route(/^https:\/\/en\.wikipedia\.org\//, r => { const q = new URL(r.request().url()).searchParams.get('gsrsearch') || '';
+  await route(/^https:\/\/en\.wikipedia\.org\//, r => { const q = new URL(r.request().url()).searchParams.get('gsrsearch') || '';
     const pages = /dreams/i.test(q) && /song/.test(q) ? { 1: { index: 1, title: 'Dreams (Fleetwood Mac song)', description: '1977 single by Fleetwood Mac', extract: 'Dreams is a song by the British-American rock band Fleetwood Mac.', fullurl: 'https://en.wikipedia.org/wiki/Dreams_(Fleetwood_Mac_song)' } }
       : /music$/.test(q) ? { 2: { index: 1, title: q.replace(/ music$/, ''), description: 'American rock band', extract: q.replace(/ music$/, '') + ' is a band.', fullurl: 'https://en.wikipedia.org/wiki/X' } } : {};
     r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ query: { pages } }) }); });
-  await context.route(/^https:\/\/musicbrainz\.org\//, r => { const u = new URL(r.request().url()), p = u.pathname.replace('/ws/2/', ''); opts.mbCalls.push(p + u.search);
+  await route(/^https:\/\/musicbrainz\.org\//, r => { const u = new URL(r.request().url()), p = u.pathname.replace('/ws/2/', ''); opts.mbCalls.push(p + u.search);
     const others = CAT.filter(c => norm(c.a) !== 'fleetwood mac'), uniq = [...new Map(others.map(c => [norm(c.a), c])).values()];
     const j = /^recording\//.test(p) ? { relations: [{ type: 'producer', artist: { name: 'Ken Caillat', id: 'a-ken' } }, { type: 'instrument', attributes: ['drums'], artist: { name: 'Session Drummer', id: 'a-drum' } }, { type: 'performance', work: { id: 'w-dreams', relations: [{ type: 'writer', artist: { name: 'Stevie Nicks', id: 'a-stevie' } }] } }] }
       : p === 'recording' ? { recordings: opts.noVersions ? [] : [{ id: DREAMS, title: 'Dreams', 'artist-credit': [{ name: 'Fleetwood Mac' }] }].concat(uniq.slice(0, 6).map(c => ({ id: c.r, title: 'Dreams', 'artist-credit': [{ name: c.a }] }))) }
@@ -204,16 +216,16 @@ async function install(context, o) {
       : p === 'artist' ? { artists: uniq.slice(0, 9).map((c, i) => ({ id: 'a-' + i, name: c.a })) } : {};
     r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(j) }); });
   /* 4.9: artist facts and live radio answer empty unless a test says otherwise */
-  await context.route(/^https:\/\/query\.wikidata\.org\//, r => send(r, { json: { results: { bindings: [] } } }));
-  await context.route(/radio-browser\.info\//, r => send(r, { json: [] }));
+  await route(/^https:\/\/query\.wikidata\.org\//, r => send(r, { json: { results: { bindings: [] } } }));
+  await route(/radio-browser\.info\//, r => send(r, { json: [] }));
   /* 9.9: the nightly 'On the air' file: two stations from the stand-in catalog */
-  await context.route(/^https:\/\/raw\.githubusercontent\.com\/cypressreader\/cyphonic\/onair\//, r => send(r, { json: { at: '2026-12-21T11:07:00Z', st: {
+  await route(/^https:\/\/raw\.githubusercontent\.com\/cypressreader\/cyphonic\/onair\//, r => send(r, { json: { at: '2026-12-21T11:07:00Z', st: {
     S01: { s: CAT.slice(30, 70).map((x, i) => [x.t, x.a, 'rcp'[i % 3]]), a: [...new Set(CAT.slice(30, 70).map(x => x.a))].slice(0, 8), n: 10 },
     X3: { s: CAT.slice(70, 100).map(x => [x.t, x.a, 'p']), a: [...new Set(CAT.slice(70, 100).map(x => x.a))].slice(0, 8), n: 5 } } } }));
-  await context.route(/^https:\/\/lrclib\.net\//, r => r.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: '{"code":404}' }));
+  await route(/^https:\/\/lrclib\.net\//, r => r.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: '{"code":404}' }));
   if (!opts.live) {
-    await context.route(/^https:\/\/(labs\.)?api\.listenbrainz\.org\//, r => send(r, listenbrainz(new URL(r.request().url()))));
-    await context.route(/^https:\/\/acousticbrainz\.org\//, r => send(r, acousticbrainz(new URL(r.request().url()))));
+    await route(/^https:\/\/(labs\.)?api\.listenbrainz\.org\//, r => send(r, listenbrainz(new URL(r.request().url()))));
+    await route(/^https:\/\/acousticbrainz\.org\//, r => send(r, acousticbrainz(new URL(r.request().url()))));
   }
   return opts;
 }
