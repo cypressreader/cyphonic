@@ -1256,6 +1256,35 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await page.locator('#mycMoods [aria-pressed=true]').innerText(), 'Anything', 'Anything is one tap away');
     await ctx.close();
   };
+  tests['10.1: the floating player switch in Settings, its one more step, and none of it on the web'] = async () => {
+    const nat = () => { const calls = window.__fl = []; const P = f => a => Promise.resolve(f ? f(a) : {}); window.__st = { on: false, ok: false };
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P(() => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app' })), playing: P(), backState: P(), openUrl: P(), shareFile: P(),
+        floating: P(a => { if (a && Object.keys(a).length) calls.push(a); if (a && 'on' in a) window.__st.on = a.on; return Object.assign({}, window.__st); }) } } }; };
+    for (const viewport of [{ width: 360, height: 780 }, { width: 884, height: 1000 }]) {
+      const { ctx, page } = await open({ native: nat, viewport });
+      await page.click('#gear'); await page.click('#sheetBody [data-pg="play"]'); await page.waitForSelector('#fltSw');
+      ok(!await page.isChecked('#fltSw') && !await page.locator('#fltHow').count(), 'the floating player is off to begin with');
+      await page.click('#fltSw'); await page.waitForSelector('#fltHow');
+      eq(await S(page, () => JSON.stringify(window.__fl.splice(0))), '[{"on":true,"ask":"page"}]', 'turning it on opens the Android page');
+      ok(!await page.isChecked('#fltSw'), 'the switch stays off until Android allows it');
+      ok(await S(page, () => { const s = document.getElementById('sheet'); return s.scrollWidth <= s.clientWidth + 1 && [...document.querySelectorAll('#fltHow button')].every(b => b.offsetHeight >= 44); }), 'the steps fit the page and are easy to tap (' + viewport.width + ')');
+      await page.click('#fltHow [data-m="info"]'); await page.click('#fltHow [data-m="page"]');
+      eq(await S(page, () => window.__fl.splice(0).map(a => a.ask).join()), 'info,page', 'both pages can be opened from the steps');
+      await S(page, () => { window.__st.ok = true; window.cyAway(true); window.cyAway(false); });
+      await page.waitForFunction(() => document.getElementById('fltSw').checked);
+      ok(!await page.locator('#fltHow').count(), 'back with permission: it is on and the steps are gone');
+      await page.click('#fltSw'); await page.waitForFunction(() => !document.getElementById('fltSw').checked);
+      eq(await S(page, () => JSON.stringify(window.__fl.splice(0))), '[{"on":false}]', 'and it turns off without asking Android anything');
+      await S(page, () => { window.__st.ok = false; window.cyAway(true); window.cyAway(false); });
+      await page.click('#fltSw'); await page.click('#fltHow [data-m="no"]'); await page.waitForFunction(() => !document.getElementById('fltHow'));
+      ok(!await S(page, () => window.__st.on), 'Not now takes the steps away and leaves it off');
+      await ctx.close();
+    }
+    const { ctx, page } = await open({});
+    await page.click('#gear'); await page.click('#sheetBody [data-pg="play"]'); await page.waitForSelector('#cleanSw');
+    eq(await page.locator('#fltSw').count(), 0, 'the web version does not offer it');
+    await ctx.close();
+  };
   tests['a backup by itself every week, unreadable data set aside, and a note when full songs stop'] = async () => {
     const nat = () => { const calls = []; let file = null; const P = (n, f) => (a) => { calls.push([n, a]); return Promise.resolve(f ? f(a) : {}); };
       window.__native = { calls };

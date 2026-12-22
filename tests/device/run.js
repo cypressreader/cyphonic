@@ -35,7 +35,7 @@ const calls = () => page.evaluate(() => window.__c.splice(0));
   ok(!await page.isChecked('#fltSw'), 'the switch is off to begin with'); await page.evaluate(() => document.getElementById('fltSw').scrollIntoView({ block: 'center' })); await shot('switch');
   await play(); await home(); ok(!(await until(bubble, 3000)), 'nothing floats while it is off'); await cyren();
   await page.evaluate(() => document.getElementById('fltSw').click());
-  ok(await until(() => /settings/i.test(front())), 'turning it on opens Android’s own page: ' + front().slice(0, 120)); await shot('android-page');
+  ok(await until(() => /settings/i.test(front())), 'turning it on opens Android’s own page: ' + front().slice(0, 120)); await sleep(3000); await shot('android-page');
   await cyren(); ok(await page.isVisible('#fltHow'), 'back without allowing it: Cyren shows the steps'); await page.evaluate(() => document.getElementById('fltHow').scrollIntoView({ block: 'end' })); await shot('steps');
   await home(); ok(!(await until(bubble, 2500)), 'and nothing floats');
   sh(`appops set ${PKG} SYSTEM_ALERT_WINDOW allow`); await cyren();
@@ -43,9 +43,9 @@ const calls = () => page.evaluate(() => window.__c.splice(0));
 
   console.log('the bubble');
   await home(); let b = await until(bubble), [W, H] = size(); ok(b, 'leaving Cyren with music on brings the bubble'); ok(b && W - b[2] < 6, `at the right edge (${b} of ${W}x${H})`); await sleep(2500); await shot('home');
-  sh('am start -a android.settings.SETTINGS'); await sleep(2500); ok(bubble(), 'it stays over another app'); await shot('over-settings');
+  /* not Android's Settings: it hides whatever floats over it */ sh('am start -a android.intent.action.DIAL'); await sleep(5000); ok(bubble(), 'it stays over another app'); const other = front(); await shot('over-phone');
   b = bubble(); drag(mid(b), [mid(b)[0] - Math.round(W * .7), mid(b)[1] + 400]); await sleep(900); b = bubble();
-  ok(b && b[0] < 6, 'dragged across, it snaps to the left edge: ' + b); ok(!player(), 'a drag does not open it'); ok(!/Cyphonic/i.test(front()) && /settings/i.test(front()), 'and Android did not take it for Back');
+  ok(b && b[0] < 6, 'dragged across, it snaps to the left edge: ' + b); ok(!player(), 'a drag does not open it'); ok(front() === other, 'and Android did not take it for Back');
   const kept = b; await shot('left');
 
   console.log('the player');
