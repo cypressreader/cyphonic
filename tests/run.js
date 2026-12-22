@@ -3604,7 +3604,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#npUp'); await sleep(500);
     ok(await S(page, () => { const r = document.getElementById('tabs').getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight / 2; }), 'the Up next icon scrolls to them');
     await S(page, () => scrollTo(0, 0));
-    await page.click('#tabAb'); await page.waitForFunction(() => /Written by/.test(document.getElementById('pAb').innerText), null, { timeout: 6000 });
+    await page.click('#tabAb'); await page.waitForFunction(() => /Written by/.test(document.getElementById('pAb').innerText) && /About the song/.test(document.getElementById('pAb').innerText), null, { timeout: 9000 });
     const ab = await text(page, '#pAb');
     ok(/Stevie Nicks/.test(ab) && /Ken Caillat/.test(ab), 'About names who wrote and produced the song');
     ok(/About the song/.test(ab) && /Fleetwood Mac/.test(ab) && /Wikipedia/.test(ab), 'and tells its story, with where it came from');
