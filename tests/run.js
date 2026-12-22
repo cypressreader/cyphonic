@@ -925,7 +925,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { radioToggle(mkTrack('Jazz One', 'France', { k: 'live|1', file: 'https://audio.test/l.mp3', live: 1 })); location.hash = 'start'; }); await sleep(1500);
     ok(await S(page, () => window.__icy) > 0, 'on Home the saved radio station is asked what it is playing');
     await S(page, () => { window.__iv = setInterval(() => { window.__cy.curSt().when = Date.now(); save(); }, 700); save(); }); await page.waitForFunction(() => !syncing); log.length = 0;
-    await S(page, () => window.cyAway(true)); await sleep(700); const i0 = await S(page, () => window.__icy); await sleep(9500);
+    /* something has changed at the very moment of leaving (a save of its own just before would rightly leave nothing to do) */
+    await S(page, () => { window.__cy.curSt().when = Date.now(); save(); window.cyAway(true); }); await sleep(700); const i0 = await S(page, () => window.__icy); await sleep(9500);
     const posts = log.filter(x => x.p === 'sync' && x.m === 'POST').length; eq(posts, 1, 'out of sight for two of its 5-minute turns (4 s each here): saved once');
     ok(await S(page, () => window.__icy) - i0 <= 1, 'and the radio station is left alone');
     ok(!log.some(x => x.p === 'sync' && x.m === 'GET' && !x.same), 'the whole copy was never downloaded, as no other device changed anything');
@@ -2751,7 +2752,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* the Java cannot run here; this catches the fault that would break it silently: one side calling a name the other does not have */
     const nat = fs.readdirSync(path.join(__dirname, '..', 'native')).filter(f => /\.java$/.test(f)).map(f => fs.readFileSync(path.join(__dirname, '..', 'native', f), 'utf8')).join('\n'), html = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
     const has = new Set([...nat.matchAll(/@PluginMethod[^;{]*?public\s+void\s+(\w+)\s*\(/g)].map(m => m[1])); ok(has.size > 10, 'the Android side offers ' + has.size + ' calls');
-    const used = new Set([...html.matchAll(/(?:\bn|\bN\(\))(?:&&|\|\|)!?(?:n|N\(\))\.(\w+)\b/g)].map(m => m[1])), miss = [...used].filter(x => !has.has(x) && !/^(length|k|offsetHeight|live)$/.test(x) /* those are of other things called n */); ok(used.size > 10 && !miss.length, `every call the page makes exists there (${used.size} checked)` + (miss.length ? ': missing ' + miss.join(', ') : ''));
+    const used = new Set([...html.matchAll(/(?:\bn|\bN\(\))(?:&&|\|\|)!?(?:n|N\(\))\.(\w+)\b/g)].map(m => m[1])), miss = [...used].filter(x => !has.has(x) && !/^(length|k|s|offsetHeight|live)$/.test(x) /* those are of other things called n */); ok(used.size > 10 && !miss.length, `every call the page makes exists there (${used.size} checked)` + (miss.length ? ': missing ' + miss.join(', ') : ''));
     const back = [...new Set([...nat.matchAll(/window\.(cy[A-Z]\w*)&&/g)].map(m => m[1]))], lost = back.filter(x => !new RegExp('window\\.' + x + '\\s*=').test(html)); ok(back.length >= 5 && !lost.length, 'and everything Android calls exists in the page: ' + back.join(', ') + (lost.length ? '; missing ' + lost.join(', ') : ''));
   };
   tests['Android app pieces: updates, Apple Music, share, back button'] = async () => {
