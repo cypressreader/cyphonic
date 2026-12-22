@@ -30,7 +30,11 @@ setTimeout(() => { console.log('  FAIL ran out of time'); try { fs.writeFileSync
   const [dev] = await _android.devices(); dev.setDefaultTimeout(60000);
   sh('settings put secure immersive_mode_confirmations confirmed'); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`); execSync('adb logcat -c');
   const attach = async () => { page = await (await dev.webView({ pkg: PKG })).page(); await page.waitForFunction(() => window.Capacitor && window.cyAway && document.getElementById('gear')); await page.evaluate(() => { window.keepAlive = () => {}; window.__c = []; window.cyMedia = c => { window.__c.push(c) } }) };
-  await cyren(); await attach(); await sleep(3000);
+  /* a phone that has just started can rebuild Cyren's screen a few seconds in; the page this holds is then the closed one, and its calls are never answered */
+  const answers = () => Promise.race([page.evaluate(() => window.Capacitor.Plugins.CyPhonic.floating({}).then(() => true, () => true)), sleep(5000).then(() => false)]).catch(() => false);
+  await until(() => /StatusBar/.test(sh('dumpsys window windows')), 40000); await cyren(); await attach(); await sleep(3000);
+  for (let i = 0; i < 4 && !await answers(); i++) { console.log('  Android rebuilt the screen: starting Cyren again'); sh(`am force-stop ${PKG}`); await sleep(4000); await cyren(); await attach(); await sleep(3000) }
+  ok(await answers(), 'Cyren is up and answers');
 
   console.log('turning it on');
   const toPlayback = () => page.evaluate(() => { if (!document.getElementById('fltSw')) { document.getElementById('gear').click(); document.querySelector('[data-pg=play]').click() } });
