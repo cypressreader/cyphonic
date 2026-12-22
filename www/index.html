@@ -1010,6 +1010,8 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
  /* L4: the Lyrics tab is right there, so its button leaves the row; Station and Tune sit together under the play buttons */
  :where(:root:not(.seg)) #v-playing #lyBtn{display:none}:where(:root:not(.seg)) #v-playing .npbar{justify-content:center;gap:72px}
  :where(:root:not(.seg)) #upnext .unq{display:none}
+ /* the handle sits in the row's own end margin, so names keep their one line */
+ :where(:root:not(.seg)) #upnext .grip{width:32px;margin-inline:-20px -6px;background-position:calc(100% - 4px) calc(50% - 4px),calc(100% - 4px) calc(50% + 4px);background-size:14px 2px}
  /* Library: sections on the left */
  #v-stations.on.secs{max-width:1100px;display:grid;grid-template-columns:240px minmax(0,1fr);column-gap:32px;align-items:start}
  #v-stations.secs>*{grid-column:2;min-width:0}
