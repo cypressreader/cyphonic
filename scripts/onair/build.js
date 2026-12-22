@@ -64,7 +64,7 @@ async function dz(q) {
   const sized = ((s && s.data) || []).filter(p => p.nb_tracks >= 25 && p.nb_tracks <= 400), full = sized.filter(p => hits(p.title) === w.length), use = full.length > 1 ? full : sized.filter(p => !w.length || hits(p.title));
   for (const p of use.slice(0, 6)) {
     const j = await get('https://api.deezer.com/playlist/' + p.id + '/tracks?limit=100'); await sleep(200);
-    L.push(((j && j.data) || []).filter(x => x && x.title && x.artist).map(x => [x.title_short || x.title, x.artist.name]));
+    L.push(((j && j.data) || []).filter(x => x && x.title && x.artist).map(x => [x.title_short || x.title, x.artist.name, x.md5_image || (x.album || {}).md5_image || '']));
   }
   return L;
 }
@@ -75,10 +75,10 @@ async function main() {
   const out = { at: new Date().toISOString(), st: {} }, xmCache = {};
   for (const [id, d] of Object.entries(ST)) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(id)) { if (prev.st[id]) out.st[id] = prev.st[id]; continue }  /* a trial of a few stations */
-    const S = new Map(), add = (t, a, w, ty) => {
+    const S = new Map(), add = (t, a, w, ty, cv) => {
       t = String(t || '').replace(/\s*\(\d\d\)$/, '');  /* radio logs write the year after a title: 'Cars (80)' */
       if (!t || !a || HOL.test(t) || BAD.test(t) || /live@/i.test(t + a) || /^(various( artists)?|anon(ymous)?|traditional)$/i.test(a)) return; const k = key(t, a); if (!k || k.startsWith('|')) return;
-      const c = S.get(k) || { t, a, w: 0, by: {} }; c.w += w; c.by[ty] = (c.by[ty] || 0) + w; S.set(k, c);
+      const c = S.get(k) || { t, a, w: 0, by: {} }; c.w += w; c.by[ty] = (c.by[ty] || 0) + w; c.cv = c.cv || cv; S.set(k, c);
     };
     let nx = 0, nd = 0; const on = {};  /* on: how many listener playlists each artist is in */
     for (const ch of d.xm || []) {
@@ -86,7 +86,7 @@ async function main() {
       for (const [t, a] of L) { const k = key(t, a); n[k] = (n[k] || 0) + 1; if (n[k] <= 4) add(t, a, 2, 'r') }
     }
     for (const x of chart) if ((d.ap || []).some(g => x.g.includes(g))) add(x.t, x.a, 3 + (100 - x.r) / 25, 'c');
-    for (const q of d.q) for (const L of await dz(q)) { nd++; const seen = new Set(); for (const [t, a] of L) { const k = key(t, a); if (!seen.has(k)) { seen.add(k); add(t, a, 1, 'p') } }
+    for (const q of d.q) for (const L of await dz(q)) { nd++; const seen = new Set(); for (const [t, a, cv] of L) { const k = key(t, a); if (!seen.has(k)) { seen.add(k); add(t, a, 1, 'p', cv) } }
       for (const a of new Set(L.map(x => norm(lead(x[1]))))) on[a] = (on[a] || 0) + 1 }
     /* one listener playlist alone is not enough to make the list; between equals, the artist more playlists agree on goes first */
     const by = c => on[norm(lead(c.a))] || 0, all = [...S.entries()].sort((a, b) => b[1].w - a[1].w || by(b[1]) - by(a[1])), ok = all.filter(([, c]) => c.w >= 2);
@@ -108,7 +108,8 @@ async function main() {
     take(fresh.filter(([k]) => !rest.has(k)), KEEP);
     take(all.filter(([k]) => !was.has(k) && !rest.has(k)), KEEP);
     take(fresh, KEEP); take(ok, KEEP); take(all, KEEP, KEEP);
-    const songs = pick.map(([, c]) => [c.t, c.a, ty(c)]);
+    /* the fourth is the cover's number at Deezer, when a playlist named the song (older versions of the app read the first three) */
+    const songs = pick.map(([, c]) => /^[0-9a-f]{32}$/.test(c.cv || '') ? [c.t, c.a, ty(c), c.cv] : [c.t, c.a, ty(c)]);
     /* 'Sam & Dave' stays whole; 'Morgan Wallen & someone' is Morgan Wallen, who is on the list by that name too */
     const arts = {}, solo = new Set(ok.map(([, c]) => c.a)); for (const [, c] of ok.slice(0, 120)) { const a = /,|\b[Ff](ea)?t\b|\bx\b/.test(c.a) || solo.has(lead(c.a)) ? lead(c.a) : c.a; arts[a] = (arts[a] || 0) + c.w }
     out.st[id] = { s: songs, a: Object.entries(arts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]), n: pick.filter(([k]) => !was.has(k)).length,
