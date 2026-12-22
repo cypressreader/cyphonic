@@ -1772,7 +1772,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await page.locator('#upnext .row').count(), 12, 'Up next shows twelve rows');
     await page.waitForFunction(() => /beats a minute/.test(document.getElementById('sound').textContent), null, { timeout: 6000 }).catch(() => {});
     const snd = await text(page, '#sound');
-    ok(/\d+ beats a minute/.test(snd) && /Energy \d+ of 10/.test(snd) && /Fits this station: \d+%/.test(snd), 'tempo, energy and sound match show: ' + snd.replace(/\n/g, ' | '));
+    ok(/\d+ beats a minute/.test(snd) && /Energy \d+ of 10/.test(snd) && /Close match for this station/.test(snd), 'tempo, energy and how well it fits show: ' + snd.replace(/\n/g, ' | '));
     ok(m.lbCalls.some(c => /similar-recordings/.test(c)) && m.lbCalls.some(c => /recording-search/.test(c)), 'ListenBrainz was asked for similar songs');
     ok(m.itunesCalls.every(c => !/key=|token=/i.test(c)), 'no key is sent to Apple');
     await noOverflow(page, 'playing'); await shot(page, 'phone-playing');
@@ -3914,6 +3914,106 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(r.air >= Math.floor(r.n / 2) - 1, `about one song in two is from the list (${r.air} of ${r.n})`);
     ok(r.why.some(w => /On the radio this week|On the charts now|In listeners/.test(w)), 'the reason line says what kind of list a song came from: ' + r.why.join(' / '));
     await ctx.close();
+  };
+  tests['21 Dec: an On the air station keeps to the style of its nightly list, learns for itself, and says why in plain words'] = async () => {
+    const { ctx, page } = await open({ hash: '#explore', test: { fast: true, noBrief: true, noDzTop: true } });
+    await page.waitForSelector('#airTiles [data-air]', { timeout: 8000 });
+    await page.click('#airTiles [data-air=S01]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'air:S01' && s.now && s.queue.length >= 8; }, null, { timeout: 10000 }); await settled(page);
+    const o = await S(page, async () => { const st = curSt(), o = {}; TEST.noRandom = true;
+      const d = AIRD.st.S01, cx = x => Object.assign({ ex: new Set(), last: '', cnt: {}, relax: false, ...panelCtx(st, null), pn: null, slot: null, pop: null }, x || {});
+      const mk = (t, a, x) => addCand(st, mkTrack(t, a, Object.assign({ src: 'fans', rank: 20 }, x || {}))), sc = c => scoreC(st, c, cx()), T = (a, L) => CACHE.set('atag', artistKey(a), L);
+      ['Mist Pop', 'Heavy Seven', 'Half In', 'Blank Act', 'Liked Heavy'].forEach(a => { mk('Pad A', a); mk('Pad B', a); });
+      const no = ['Mist Pop', 'Heavy Seven', 'Half In', 'Blank Act', 'Liked Heavy'].map(a => sc(mk('Tune', a)));
+      T('Mist Pop', [['dream pop', 6], ['chillwave', 4]]); T('Heavy Seven', [['alternative metal', 6], ['nu metal', 3], ['alternative rock', 1]]); T('Half In', [['alternative rock', 7], ['shoegaze', 2]]); T('Liked Heavy', [['metal', 5]]);
+      /* the night's file has no style words: nothing is held back */
+      o.noG = [0, 1].map(i => sc(mk('Tune', ['Mist Pop', 'Heavy Seven'][i])) / no[i]);
+      d.g = [['shoegaze', 1], ['dream pop', 1], ['alternative rock', .05]]; d.f = .3; st.aw = Object.assign(st.aw || {}, { [artistKey('Liked Heavy')]: 1 });
+      const like0 = 1 + .3 * 1; o.w = ['Mist Pop', 'Heavy Seven', 'Half In', 'Blank Act', 'Liked Heavy'].map((a, i) => sc(mk('Tune', a)) / no[i]);
+      o.rng = rng(st); o.old = rng({ air: 'S01', near: 3 }); o.set = rng({ air: 'S01', near: 3, r5: 5 }); o.strayW = STRAY[2];
+      st.r5 = 5; o.wander = sc(mk('Tune', 'Heavy Seven')) / no[1]; delete st.r5;
+      /* the words for the fit */
+      o.match = ['Mist Pop', 'Heavy Seven', 'Half In', 'Blank Act'].map(a => matchOf(st, mk('Tune', a)));
+      /* language: a song in another language than the station's, unless its artist is on the list */
+      d.l = 'es'; const en = mk('Hola', 'Blank Act', {}), en0 = sc(en); en.it = { t: 'Hola', a: 'Blank Act', g: 'Pop' }; o.lang = sc(en) / en0; const onL = mk('English One', d.s[0][1], { src: 'fans' }), l0 = sc(onL); onL.it = { t: 'English One', a: d.s[0][1], g: 'Pop' }; o.langList = sc(onL) / l0; delete d.l;
+      /* energy: metal measured as calm, a truly quiet song, a song nobody measured */
+      CACHE.set('snd', 'r-heavy', [86, 3]); CACHE.set('snd', 'r-quiet', [70, 2]); CACHE.set('snd', 'r-mist', [90, 3]);
+      const en1 = (a, r) => sndOf({ k: 'x|' + a, t: 'x', a, r }); o.en = [en1('Heavy Seven', 'r-heavy').en, en1('Heavy Seven', 'r-quiet').en, en1('Mist Pop', 'r-mist').en]; const un = en1('Mist Pop', ''); o.un = [un && un.en, un && un.est]; o.unk = en1('Blank Act', '');
+      /* less metal: read from the artist's style words, close names together, a small share leans a little */
+      const k0 = sc(mk('Tune', 'Heavy Seven')), m0 = sc(mk('Tune', 'Mist Pop')); st.kw = { metal: -1 }; o.kw = [sc(mk('Tune', 'Heavy Seven')) / k0, sc(mk('Tune', 'Mist Pop')) / m0]; delete st.kw;
+      o.hit = [kwHit('hard rock ', [], 'metal'), kwHit(' ', [['hard rock', 1], ['pop', 9]], 'metal'), kwHit(' ', [['trap', 5]], 'rap'), kwHit(' ', [['folk', 5]], 'metal')];
+      /* less of this artist: kept on this station, not everywhere, and Undo takes it back */
+      const ak = artistKey('Half In'), g0 = A(ak).w, un1 = aiDo(st, { actions: [{ do: 'less_artist', name: 'Half In' }] }); o.less = [st.aw[ak] < 0, A(ak).w === g0]; un1(); o.lessUndo = (st.aw || {})[ak] || 0;
+      return o; });
+    ok(o.noG.every(x => Math.abs(x - 1) < 0.01), 'M1: with no style words in the night\'s file nothing is held back: ' + o.noG.map(x => x.toFixed(2)));
+    ok(o.w[0] > 1.3 && Math.abs(o.w[1] - o.strayW) < 0.01 && Math.abs(o.w[2] - 2 * o.strayW) < 0.01, 'M1: an artist in the list\'s style is lifted, one far from it held back, one near it half as much: ' + o.w.map(x => x.toFixed(2)));
+    ok(Math.abs(o.w[3] - 1) < 0.01 && o.w[4] > 1, 'M1: an artist nobody tagged, and one liked on this station, are not held back');
+    ok(o.rng === 2 && o.old === 2 && o.set === 5 && Math.abs(o.wander - 1) < 0.01, 'M1: the station stays mostly close (a saved one too) until its Range is set; Wander lifts the check: ' + [o.rng, o.old, o.set, o.wander]);
+    eq(o.match.join(' | '), 'Close match for this station | A step away from this station | A step away from this station | ', 'M5: the fit is said in words, by style, and not at all when unknown');
+    ok(Math.abs(o.lang - 0.12) < 0.01 && Math.abs(o.langList - 1) < 0.01, 'M7: an English song is held back on a Spanish-language station, but not one by an artist on its list: ' + o.lang + ', ' + o.langList);
+    eq(o.en.join() + ' ' + o.un.join() + ' ' + o.unk, '7,2,3 4,true null', 'M6: heavy styles count as loud unless truly quiet; an unmeasured song takes its artist\'s style');
+    ok(o.kw[0] < 0.25 && Math.abs(o.kw[1] - 1) < 0.01 && o.hit[0] === 1 && o.hit[1] === 0.25 && o.hit[2] === 1 && o.hit[3] === 0, 'M2: "less metal" reads style words and close names, by how much they weigh: ' + JSON.stringify([o.kw, o.hit]));
+    ok(o.less[0] && o.less[1] && !o.lessUndo, 'M2: "less of this artist" is kept on this station only, and undone: ' + JSON.stringify([o.less, o.lessUndo]));
+    /* a real skip: the station learns it, the rest of the app does not; a new night's list keeps it */
+    const b = await S(page, () => { QS.hold = 0; const st = curSt(), t = st.now; return { k: t.k, a: artistKey(t.a), w: (DB.artists[artistKey(t.a)] || {}).w || 0, aw: (st.aw || {})[artistKey(t.a)] || 0 }; });
+    const was = await title(page); await page.click('#next'); await waitTitleChange(page, was);
+    const sk = await S(page, b => { const st = curSt(); return { here: st.skp && st.skp[b.k], all: DB.skipped[b.k] || 0, w: (DB.artists[b.a] || {}).w || 0, aw: (st.aw || {})[b.a] || 0 }; }, b);
+    ok(sk.here > 0 && !sk.all && sk.w === b.w && sk.aw < b.aw, 'M4: a skip counts on this station, not everywhere: ' + JSON.stringify([b, sk]));
+    const next = await S(page, async b => { const st = curSt(); st.day = 0; await playAir('S01'); return { same: curSt() === st, here: st.skp && st.skp[b.k], aw: (st.aw || {})[b.a] || 0 }; }, b);
+    ok(next.same && next.here > 0 && next.aw === sk.aw, 'M4: the next night\'s list keeps what the station learned');
+    /* skips from before 21 Dec move to the station they happened on, once */
+    const mv = await S(page, () => { const st = curSt(), k = keyOf('Old Skip', 'Ride'), ak = artistKey('Ride'); delete DB.skv3; DB.skipped[k] = 1; DB.artists[ak] = { n: 'Ride', w: -.2, p: 1 }; DB.hist.push({ k, t: 'Old Skip', a: 'Ride', sid: st.id, ts: 1 }); skAir(); const r = [DB.skipped[k] || 0, st.skp[k], DB.artists[ak].w]; skAir(); return r.concat(st.skp[k]).join(); });
+    eq(mv, '0,1,0,1', 'M4: old whole-app skips from these stations go back to their station, once');
+    /* the reason line names the artist, and the style they share */
+    const why = await S(page, () => { const st = curSt(), sd = st.seeds[0], c = { k: 'w|w', t: 'W', a: 'Mist Pop', src: 'fans', by: 'Some Song Title (Far Away)', sa: artistKey(sd.a) }, o = []; CACHE.set('atag', artistKey(sd.a), [['rock', 3]]); o.push(whyText(st, c) === 'For fans of ' + sd.a); CACHE.set('atag', artistKey('Mist Pop'), [['dream pop', 6], ['rock', 4]]); CACHE.set('atag', artistKey(sd.a), [['rock', 3], ['dream pop', 3]]); o.push(whyText(st, c) === 'Dream pop, like ' + sd.a || (sd.a.length > 21 && 'long')); return o.concat(whyText(st, c)); });
+    ok(why[0] && why[1], 'M8: the reason line names the artist, and the shared style when known: ' + why[2]);
+    /* what the phone remembers: enough for several stations, the open one last to go; a failed group does not end the rest */
+    const mem = await S(page, async () => { const o = {}; for (const n of ['atag', 'pop', 'md', 'key']) o[n] = CACHE.caps[n]; for (let i = 0; i < 600; i++) { CACHE.set('atag', 'zz' + i, [['x', 1]]); CACHE.set('pop', 'zz' + i, 1); } CACHE.flush(); o.kept = [CACHE.get('atag', 'zz0'), CACHE.get('pop', 'zz0')].filter(Boolean).length;
+      const e = CACHE.ns('atag').zz1; e[0] = 1; await loadTags([{ a: 'zz1', r: 'q' }]); o.touched = e[0] > 1;
+      const gj = getJSON; let n = 0; const L = Array.from({ length: 60 }, (_, i) => ({ a: 'Grp ' + i, r: 'g' + i })); getJSON = async u => { if (++n === 1) throw Error('busy'); const r = {}; for (const id of /mbids=([^&]*)/.exec(u)[1].split(',')) r[id] = { tag: { artist: [{ tag: 'dub', count: 2 }] } }; return r; };
+      await loadTags(L); o.first = L.filter(c => CACHE.get('atag', artistKey(c.a))).length; await new Promise(r => setTimeout(r, 700)); o.later = L.filter(c => CACHE.get('atag', artistKey(c.a))).length; getJSON = gj; return o; });
+    ok(mem.atag >= 1500 && mem.pop >= 2500 && mem.md >= 2500 && mem.key >= 2500 && mem.kept === 2 && mem.touched, 'M3: styles, popularity, mood and key are kept for several stations, those in use the longest: ' + JSON.stringify(mem));
+    ok(mem.first === 35 && mem.later === 60, `M12: one failed group of artists does not stop the others (${mem.first} of 60), and is asked again (${mem.later})`);
+    await ctx.close();
+  };
+  tests['21 Dec: the nightly job keeps each list to its style, tidies doubled titles, and never publishes a trial to listeners'] = async () => {
+    const os = require('os'), { execFileSync, spawnSync } = require('child_process'), R = path.join(__dirname, '..'), W = fs.mkdtempSync(path.join(os.tmpdir(), 'onair-'));
+    /* stand-ins for every service the job asks; no waiting */
+    fs.writeFileSync(W + '/stub.js', `
+      const st = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => st(f, 0, ...a);
+      const J = o => new Response(JSON.stringify(o), { status: 200 }), dead = process.env.DEAD, BIG = Array.from({ length: 30 }, (_, i) => 'Punk Band ' + i);
+      const tr = (t, a) => ({ title: t, title_short: t, artist: { name: a } });
+      globalThis.fetch = async (u, o) => { u = String(u);
+        if (/prev\\.json/.test(u)) return J(dead ? { at: 'x', st: Object.fromEntries('S01 S02 S03 S04 S05 S06 S07 S08 S09 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 X1 X3'.split(' ').map(k => [k, { s: [['Old', 'Old Act', 'p']], a: ['Old Act'], n: 9 }])) } : { st: {} });
+        if (dead) return new Response('', { status: 500 });
+        if (/marketingtools/.test(u)) return J({ feed: { results: [] } });
+        if (/xmplaylist/.test(u)) return J({ results: Array.from({ length: 40 }, (_, i) => ({ track: { title: 'Radio ' + i, artists: ['Radio Act ' + i] } })), next: null });
+        if (/search\\/playlist/.test(u)) { const q = decodeURIComponent(/q=([^&]*)/.exec(u)[1]); return J({ data: [1, 2, 3].map(n => ({ id: q.replace(/ /g, '_') + n, title: q, nb_tracks: 60 })) }); }
+        if (/\\/playlist\\/(.*)\\/tracks/.test(u)) { const q = /playlist\\/(.*?)\\d\\/tracks/.exec(u)[1];
+          return J({ data: /classical/.test(q) ? [tr('Symphony No. 5 in C Minor, Op. 67 : Beethoven: Symphony No. 5 in C Minor, Op. 67: I. Allegro', 'Nobody Orchestra'), tr('Sonata No. 11 : III. Rondo', 'Nobody Pianist')].concat(BIG.map((a, i) => tr('Piece ' + i, a)))
+            : /punk/.test(q) ? BIG.map((a, i) => tr('Song ' + i, a)).concat([tr('Heavy', 'Metal Act'), tr('New Thing', 'Nobody Tagged')]) : Array.from({ length: 30 }, (_, i) => tr(q + ' ' + i, q + ' act ' + i)) }); }
+        if (/acr-lookup/.test(u)) return J(JSON.parse(o.body).map((x, i) => ({ index: i, artist_mbids: ['id~' + x.artist_credit_name.replace(/,/g, '')] })).filter(x => !/Nobody/.test(x.artist_mbids[0])));
+        if (/metadata\\/artist/.test(u)) return J(/artist_mbids=([^&]*)/.exec(u)[1].split(',').map(id => ({ artist_mbid: id, tag: { artist: /Punk Band/.test(id) ? [{ tag: 'pop-punk', count: 5 }, { tag: 'rock', count: 1 }] : /Metal Act/.test(id) ? [{ tag: 'metal', count: 5 }, { tag: 'rock', count: 1 }] : /Radio/.test(id) ? [{ tag: 'rock', count: 1 }] : [{ tag: id.replace(/^id~/, '').replace(/ act.*/, '').replace(/_/g, ' '), count: 3 }] } })));
+        return new Response('', { status: 404 }); };`);
+    const run = env => spawnSync(process.execPath, ['-r', W + '/stub.js', path.join(R, 'scripts/onair/build.js')], { env: { ...process.env, PREV: 'http://x/prev.json', OUT: W + '/out/onair.json', ...env }, encoding: 'utf8', timeout: 60000 });
+    const r = run(), j = r.status === 0 ? JSON.parse(fs.readFileSync(W + '/out/onair.json', 'utf8')) : { st: {} }, S19 = j.st.S19 || { s: [], g: [] }, T17 = ((j.st.S17 || {}).s || []).map(x => x[0]);
+    ok(r.status === 0 && Object.keys(j.st).length === 21, 'the job runs to the end for 21 stations: ' + (r.stderr || '').slice(0, 200));
+    ok(S19.s.length > 20 && !S19.s.some(x => x[1] === 'Metal Act') && S19.s.some(x => x[1] === 'Nobody Tagged'), 'M9: an artist who shares almost none of the station\'s style is left off; one nobody tagged stays');
+    ok((S19.g || [])[0] && S19.g[0][0] === 'pop punk' && S19.f >= 0.1 && S19.f <= 0.3 && !S19.a.includes('Metal Act'), 'M1: the list carries the station\'s style words and its own limit: ' + JSON.stringify([S19.g, S19.f]));
+    ok(((j.st.S14 || {}).s || []).filter(x => x[2] === 'r').length <= 12, 'M9: radio fills a smaller share where its channel is broader than the station');
+    ok(T17.includes('Beethoven: Symphony No. 5 in C Minor, Op. 67: I. Allegro') && T17.includes('Sonata No. 11 : III. Rondo'), 'M10: a doubled title is cut to its second half, a real " : " title is left alone: ' + T17.filter(t => /Symph|Sonata/.test(t)).join(' / '));
+    ok(j.st.S20 && j.st.S20.l === 'ko ja' && j.st.S11.l === 'es' && !j.st.S01.l, 'M7: the stations with a language carry it');
+    fs.rmSync(W + '/out', { recursive: true, force: true }); const d = run({ DEAD: '1' });
+    ok(d.status !== 0 && !fs.existsSync(W + '/out/onair.json'), 'H9: when the sources have dried up the job fails and writes nothing');
+    /* publishing, to a stand-in repository: earlier lists are kept, 14 at most, and can be put back */
+    const git = (...a) => execFileSync('git', a, { cwd: W, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), put = (day, to, back) => { fs.mkdirSync(W + '/out', { recursive: true }); fs.writeFileSync(W + '/out/onair.json', JSON.stringify({ at: `2026-12-${String(day).padStart(2, '0')}T11:07:00Z`, st: {} })); return spawnSync('bash', [path.join(R, 'scripts/onair/publish.sh'), W + '/r.git', to, ...(back ? [back] : [])], { cwd: W, encoding: 'utf8' }).status; };
+    git('init', '-q', '--bare', 'r.git'); for (let i = 1; i <= 16; i++) put(i, 'onair'); put(20, 'onair-test');
+    const L = git('-C', 'r.git', 'ls-tree', '--name-only', 'onair', 'nights/').trim().split('\n'), at = b => JSON.parse(git('-C', 'r.git', 'show', b + ':onair.json')).at.slice(8, 10);
+    ok(L.length === 14 && at('onair') === '16' && at('onair-test') === '20', 'H9: the last 14 lists stay beside the live one, and a trial leaves the live one alone: ' + L.length + ' ' + at('onair'));
+    ok(put(17, 'onair', '2026-12-10-0307') === 0 && at('onair') === '10' && put(17, 'onair', '2020-01-01-0000') !== 0 && at('onair') === '10', 'H9: an earlier night can be put back, by its name only');
+    const wf = fs.readFileSync(path.join(R, '.github/workflows/onair-nightly.yml'), 'utf8'); ok(/TO=onair-test; \[ "\$GITHUB_REF" != refs\/heads\/main \] \|\| TO=onair\n/.test(wf) && !/onair\.git|push -q -f/.test(wf), 'H9: only the main version publishes to listeners');
+    ok(/On the air: last night/.test(fs.readFileSync(path.join(R, 'scripts/services-check.js'), 'utf8')), 'H9: the morning check looks at the age of the lists');
+    fs.rmSync(W, { recursive: true, force: true });
   };
   tests['9.7: calmer colors, Up next picked again around what you change, varied reason lines'] = async () => {
     const { ctx, page } = await open({ hash: '#start' });
