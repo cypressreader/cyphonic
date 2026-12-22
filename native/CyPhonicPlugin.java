@@ -70,6 +70,15 @@ public class CyPhonicPlugin extends Plugin {
 
     /** Passes a lock-screen or notification button press (play, pause, toggle, next, prev, like, down) to the page. False when no page is running. */
     static boolean media(final String cmd) {
+        return tell("cyMedia", cmd);
+    }
+
+    /** The alarm: tells a running page to start the station ("wake"). False when no page is running. */
+    static boolean launch(final String cmd) {
+        return tell("cyLaunch", cmd);
+    }
+
+    private static boolean tell(final String fn, final String cmd) {
         final CyPhonicPlugin p = self;
         if (p == null || cmd == null || !cmd.matches("[a-z]{2,10}")) return false;
         try {
@@ -78,7 +87,7 @@ public class CyPhonicPlugin extends Plugin {
                 @Override
                 public void run() {
                     try {
-                        wv.evaluateJavascript("window.cyMedia&&window.cyMedia('" + cmd + "')", null);
+                        wv.evaluateJavascript("window." + fn + "&&window." + fn + "('" + cmd + "')", null);
                     } catch (Throwable t) {
                         // the page has gone
                     }
@@ -92,7 +101,10 @@ public class CyPhonicPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        if (self == this) self = null;
+        if (self == this) {
+            self = null;
+            PlayService.sounding = false;
+        }
         super.handleOnDestroy();
     }
 
@@ -263,6 +275,8 @@ public class CyPhonicPlugin extends Plugin {
         askForNotificationsOnce(on);
         // "playing" tells a paused song from no song at all; older pages only sent "on", meaning the music is sounding
         boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", on));
+        // the music can really be heard (the wake-up alarm waits for this before it stays silent)
+        PlayService.sounding = Boolean.TRUE.equals(call.getBoolean("snd", false));
         Double pos = call.getDouble("pos"), dur = call.getDouble("dur");
         PlayService.update(getContext(), on, playing, call.getString("title", ""), call.getString("artist", ""), call.getString("album", ""), call.getString("art", ""), Boolean.TRUE.equals(call.getBoolean("liked", false)),
             pos == null ? 0 : pos, dur == null ? 0 : dur);
@@ -281,6 +295,17 @@ public class CyPhonicPlugin extends Plugin {
         } catch (Throwable t) {
             call.reject("The alarm could not be set: " + t.getMessage());
         }
+    }
+
+    /** The person paused or stopped the station the alarm started: its chime must not come in for it. */
+    @PluginMethod
+    public void wakeOff(PluginCall call) {
+        try {
+            CyRing.stop(getContext());
+        } catch (Throwable t) {
+            // it was not ringing
+        }
+        call.resolve();
     }
 
     /** What opened the app, once: "wake" (the alarm), "play" (the widget's Play button), or nothing. */

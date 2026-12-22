@@ -11,10 +11,15 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Wake up to a station: Android's alarm clock opens Cyren at the time you chose, and sets it again after a restart. -->
+    <!-- Tells Cyren's page when the phone is offline and back online, so the music starts again by itself. Android asks nothing for it. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Wake up to a station: Android's alarm clock starts Cyren at the time you chose, and sets it again after a restart. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The alarm may light the screen and open Cyren while the phone is locked, as any alarm clock does. Used for nothing else. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
 
     <application>
@@ -22,6 +27,19 @@
             android:name="com.cyphonic.app.PlayService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- the wake-up alarm while it goes off: the station, or a chime when the station cannot be heard -->
+        <service
+            android:name="com.cyphonic.app.CyRing"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <!-- the alarm itself, and Play on headphones after Android has stopped the play service -->
+        <receiver
+            android:name="com.cyphonic.app.CyReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name="com.cyphonic.app.CyAlarm"
             android:exported="true">

@@ -57,12 +57,39 @@ public class PlayService extends Service {
     private final BroadcastReceiver unplug = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
-            if (!playing || !AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(i.getAction())) return;
+            // always passed on: this service can think it is paused between two songs, while the next one is about to sound
+            if (!AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(i.getAction())) return;
             CyPhonicPlugin.media("pause");
         }
     };
     /** True while the service runs, so the Home Screen widget knows its buttons can reach the music. */
     static volatile boolean alive = false;
+    /** True while Android protects the app because of this service ("in the foreground"). */
+    static volatile boolean front = false;
+    /** What the page last said: the music can really be heard. */
+    static volatile boolean sounding = false;
+    /** The running service, and whether it is being stopped on purpose (nothing to go back to: no "Paused" notification then). */
+    private static volatile PlayService self;
+    private static volatile boolean ending = false;
+    private static final int PAUSED_ID = 8;
+    /* a pause keeps Android's protection for ten minutes; it used to end at once, and a minute later Android stopped this service, so Play on headphones did nothing */
+    private static final long HOLD = 10 * 60 * 1000L;
+    private long pausedAt = 0;
+    private final Runnable letGo = new Runnable() {
+        @Override
+        public void run() {
+            if (playing) return;
+            stopForeground(Service.STOP_FOREGROUND_DETACH);
+            front = false;
+        }
+    };
+
+    /** A button pressed while this service may be gone (headphones, the car): starts it with that button. */
+    static void send(Context c, String cmd) {
+        Intent i = new Intent(c, PlayService.class).setAction(ACT + cmd);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
+        else c.startService(i);
+    }
 
     /** A button press for the service (the notification's and the widget's buttons). */
     static PendingIntent press(Context c, String cmd) {
@@ -72,10 +99,12 @@ public class PlayService extends Service {
     }
 
     static void update(Context c, boolean on, boolean playing, String title, String artist, String album, String art, boolean liked, double pos, double dur) {
+        final Intent i = new Intent(c, PlayService.class);
         try {
-            Intent i = new Intent(c, PlayService.class);
             if (!on) {
+                ending = true;
                 c.stopService(i);
+                cancelPaused(c);
                 return;
             }
             i.putExtra("state", true);
@@ -92,12 +121,22 @@ public class PlayService extends Service {
         } catch (Throwable t) {
             // Android refuses to start it from the background: the music then simply follows Android's own rules
             Log.w(TAG, "play service not started: " + t);
+            // when it is running and protected already, it only needs to hear the news
+            final PlayService s = self;
+            if (s != null && front) s.main.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (self == s) s.onStartCommand(i, 0, 0);
+                }
+            });
         }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         PlayService.alive = true;
+        self = this;
+        ending = false;
         String action = intent == null ? null : intent.getAction();
         boolean alive = true;
         if (action != null && action.startsWith(ACT)) {
@@ -132,15 +171,26 @@ public class PlayService extends Service {
             Notification n = build();
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             else startForeground(NOTE_ID, n);
-            // paused: the notification stays, so the song can be started again from it, but it can be swiped away
-            if (!playing) stopForeground(Service.STOP_FOREGROUND_DETACH);
+            front = true;
+            cancelPaused(this);
+            // paused: protected for ten minutes from the pause, then only the notification stays, so the song can be started again from it
+            main.removeCallbacks(letGo);
+            if (playing) pausedAt = 0;
+            else {
+                if (pausedAt == 0) pausedAt = SystemClock.elapsedRealtime();
+                long left = HOLD - (SystemClock.elapsedRealtime() - pausedAt);
+                if (left > 0) main.postDelayed(letGo, left);
+                else letGo.run();
+            }
         } catch (Throwable t) {
             Log.w(TAG, "could not go to the foreground: " + t);
             stopSelf();
             return START_NOT_STICKY;
         }
         if (!alive) {
-            // the app itself is gone: nothing can play, so the notification goes too
+            // the app itself is gone: nothing can play from here. onDestroy leaves the notification that opens Cyren and plays
+            playing = false;
+            sounding = false;
             cancelNote();
             stopSelf();
             return START_NOT_STICKY;
@@ -228,7 +278,47 @@ public class PlayService extends Service {
                 else if (DOWN.equals(action)) CyPhonicPlugin.media("down");
             }
         });
+        // Play on headphones or in the car once this service is gone: Android hands the button to CyReceiver
+        try {
+            android.content.ComponentName r = new android.content.ComponentName(this, CyReceiver.class);
+            if (Build.VERSION.SDK_INT >= 31) session.setMediaButtonBroadcastReceiver(r);
+            else session.setMediaButtonReceiver(PendingIntent.getBroadcast(this, 45, new Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(r), PendingIntent.FLAG_UPDATE_CURRENT));
+        } catch (Throwable t) {
+            Log.w(TAG, "no button receiver: " + t);
+        }
         session.setActive(true);
+    }
+
+    private static void cancelPaused(Context c) {
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(PAUSED_ID);
+        } catch (Throwable t) {
+            // ignore
+        }
+    }
+
+    /** Android has stopped this service (it does that to paused apps): the way back to the song stays, as a plain notification. */
+    private void leavePaused() {
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("cyphonic", Context.MODE_PRIVATE);
+            String t = title.isEmpty() ? sp.getString("wTitle", "") : title, a = title.isEmpty() ? sp.getString("wArtist", "") : artist;
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null || t.isEmpty()) return;
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+            b.setSmallIcon(R.drawable.ic_stat_cyphonic)
+                .setContentTitle("Paused: " + t)
+                .setContentText((a.isEmpty() ? "" : a + ". ") + "Tap to play")
+                .setContentIntent(CyAlarm.open(this, "play"))
+                .setAutoCancel(true)
+                .setShowWhen(false)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setColor(0xFF00B86B);
+            if (art != null) b.setLargeIcon(art);
+            nm.notify(PAUSED_ID, b.build());
+        } catch (Throwable x) {
+            Log.w(TAG, "no paused notification: " + x);
+        }
     }
 
     /** Tells Android what is playing: this is what the lock screen, the cover screen and car displays show. With the
@@ -346,6 +436,7 @@ public class PlayService extends Service {
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         // swiped away from the recent apps list: stop with the app
+        ending = true;
         cancelNote();
         stopSelf();
         super.onTaskRemoved(rootIntent);
@@ -374,6 +465,10 @@ public class PlayService extends Service {
             // ignore
         }
         cancelNote();
+        main.removeCallbacks(letGo);
+        if (!ending) leavePaused();
+        front = false;
+        self = null;
         PlayService.alive = false;
         CyWidget.push(this, title, artist, false, liked, art, false);
         super.onDestroy();

@@ -168,6 +168,8 @@ public class MainActivity extends BridgeActivity {
             Log.w(TAG, "back hook failed: " + t);
         }
         readCmd(getIntent(), false);
+        // opened by its icon while the alarm's chime plays: the station starts, as from the alarm itself
+        if (CyRing.ringing && launchCmd == null) launchCmd = "wake";
         readShare(getIntent(), false);
     }
 
