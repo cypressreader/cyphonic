@@ -1638,7 +1638,7 @@ function addCand(st,tr){
 /* P2 (20 Dec review): the exact style, not just 'rock': the tags music fans wrote on MusicBrainz (trip hop, post-britpop, outlaw country), free in the
    ListenBrainz answer that already gives a song's year. One song per artist is asked about, 25 at a time; an artist nobody tagged is judged as before,
    and nothing in common only counts against an artist when both sides carry at least three tags */
-let TAGV=0;const TAGSTOP=/^(seen live|favou?rites?|.*\d{2,4}s?$|british|american|english|uk|usa|canadian|german|french|male vocalists?|female vocalists?|singer songwriter|.*award.*|billboard.*)$/;
+let TAGV=0;const TAGSTOP=/^(seen live|favou?rites?|.*\d{2,4}s?$|british|american|english|uk|usa|canadian|german|french|male vocalists?|female vocalists?|singer songwriter|.*award.*|billboard.*|.*fire victim)$/;
 const keepNote=(n,k)=>{const e=CACHE.ns(n)[k];if(e)e[0]=nowMs();return !!e};/* a note the open station uses counts as new, so older stations' notes make room first */
 async function loadTags(L,again){
  const seen=new Set(),ids=[],miss=[];for(const c of L){const ak=c&&c.r&&artistKey(c.a);if(!ak||seen.has(ak)||keepNote('atag',ak))continue;seen.add(ak);ids.push(c);if(ids.length>=75)break}
@@ -1652,7 +1652,7 @@ async function loadTags(L,again){
  if(miss.length&&(again||0)<3)setTimeout(()=>loadTags(miss,(again||0)+1).catch(()=>{}),TEST.fast?300:6e4)}
 /* 21 Dec review (Deftones among Low Tide Radio's starting artists brought in Korn and Slipknot): an On the air station's style is that of its whole
    nightly list, worked out each night by scripts/onair/build.js: g, style words with how much each says 'this station' (0-1), and f, the least an artist
-   who fits scores on them, set per station so a broad one keeps its neighbors. No style words on file: nothing is held back, as before */
+   who fits scores on them, set per station so a broad one keeps its neighbors. The list's own artists always fit. No style words on file: nothing is held back, as before */
 const airG=st=>{const d=st.air&&AIRD&&AIRD.st[st.air];return d&&d.g&&d.g.length?d:null};
 const airOn=st=>{const d=AIRD.st[st.air];if(!d.on)Object.defineProperty(d,'on',{value:new Set((d.s||[]).flatMap(x=>[artistKey(x[1]),lead1(x[1])]))});return d.on};
 function airFits(st,ak){const d=airG(st),T=d&&CACHE.get('atag',ak);if(!T||!T.length)return null;if(!d.G)Object.defineProperty(d,'G',{value:Object.fromEntries(d.g)});
@@ -2017,7 +2017,7 @@ function scoreC(st,c,ctx){
    const B=st.br;if(B&&!LK){if(B.dont.length){const g=((c.it&&c.it.g)||'').toLowerCase()+' '+(CACHE.get('atag',ak)||[]).map(x=>x[0]).join(' ');if(B.dont.some(d=>artistKey(d)===ak||(d.length>3&&g.includes(d))))w*=Math.min(STRAY[r],.35)}
     if(X&&B.feel.length&&!st.fe){let h=0;for(const x of B.feel)if(X.f.includes(x))h++;if(h)w*=1+.1*Math.min(h,3)}}}
   /* On the air: an artist under the station's limit is held back by the range dial, twice as much when well under it. One liked here is not */
-  if(st.air&&!c.tag&&c.src!=='air'&&c.src!=='seed'&&!((st.aw||{})[ak]>0)){const f=airFits(st,ak),d=airG(st);if(f!=null)w*=f>=d.f?1+.4*Math.min(1,f/.5):Math.min(1,STRAY[r]*(f>=d.f/2?2:1));
+  if(st.air&&!c.tag&&c.src!=='air'&&c.src!=='seed'&&!((st.aw||{})[ak]>0)){const f=airFits(st,ak),d=airG(st);if(d)w*=f==null?1.2/* nobody tagged them yet: as good as a middling fit, so new acts keep their place */:f>=d.f||airOn(st).has(ak)?1+.4*Math.min(1,f/.5):Math.min(1,STRAY[r]*(f>=d.f/2?2:1));
    /* a station that sings in one language (Latin, K-pop and J-pop) stays in it; the list's own artists may sing in any */
    const l=(AIRD&&AIRD.st[st.air]||{}).l;if(l&&c.it&&r<5&&!l.split(' ').includes(langOf(c))&&!airOn(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
   if(st.lang&&c.it&&r<5&&!c.tag&&langOf(c)!==st.lang&&!relOf(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
@@ -2786,7 +2786,7 @@ function fansOf(st,tr){const sa=tr.sa||'',sd=st.seeds.find(x=>artistKey(x.a)===s
    and its nightly list are its style), then a clear miss on energy or tempo takes it one step down. Nothing is said when the artist's style is unknown */
 const MATCHW=['A step away from this station','Good match for this station','Close match for this station'];
 function matchOf(st,tr){if(!st||!tr||st.kind==='playlist'||isAuto(st)&&!st.air)return '';const ak=artistKey(tr.a);let v=null;
- if(st.air){const f=airFits(st,ak);if(f!=null){const l=airG(st).f;v=f<l?0:f<l*1.7?1:2}}
+ if(st.air){const f=airFits(st,ak);if(f!=null){const l=airG(st).f;v=f<l?airOn(st).has(ak)?1:0:f<l*1.7?1:2}}
  else if(tr.src==='seed'||st.seeds.some(x=>artistKey(x.a)===ak))v=2;
  else{const f=tagFit(tagProf(st),ak);if(f!=null)v=f<.1?0:f<.3?1:2}
  if(v==null)return '';const s=sndOf(tr),te=energyTarget(st),sd=seedSound(st);

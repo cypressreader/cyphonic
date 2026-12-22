@@ -20,12 +20,12 @@ const KEEP = 60, NEW = 15, PER_ARTIST = 3, REST = 45, RADIO = 30, PAGES = 5, MIN
    by hand where the usual one turns away artists the station is about, l: the languages the station sings in */
 const ST = {
   S01: { q: ['synthwave', '80s synth pop', 'new wave classics'], xm: ['80son8', '1stwave'] },
-  S02: { q: ['alt country', 'indie folk', 'folk rock'], xm: ['thecoffeehouse', 'northamericana'] },
-  S03: { q: ['90s alternative rock', 'grunge'], xm: ['lithium'], f: .2 },
+  S02: { q: ['alt country', 'indie folk', 'folk rock'], xm: ['thecoffeehouse', 'northamericana'], f: .17 },
+  S03: { q: ['90s alternative rock', 'grunge'], xm: ['lithium'], f: .17 },
   S04: { q: ['neo soul', 'r&b slow jams', 'late night r&b'], xm: ['heartsoul', 'siriusxmsilk330'], ap: ['R&B/Soul'] },
   S05: { q: ['dance pop', 'house hits', 'nu disco'], xm: ['bpm', 'studio54radio'], ap: ['Dance'] },
   S06: { q: ['dream pop', 'shoegaze', 'shoegaze dream pop'], xm: [] },
-  S07: { q: ['yacht rock', '70s soft rock', 'singer songwriter 70s'], xm: ['yachtrockradio', '70son7'] },
+  S07: { q: ['yacht rock', '70s soft rock', 'singer songwriter 70s'], xm: ['yachtrockradio', '70son7'], f: .16 },
   S08: { q: ['afrobeats', 'amapiano'], xm: [], ap: ['Afrobeats', 'Afro-Pop', 'Amapiano'] },
   S09: { q: ['rap hits', 'new hip hop'], xm: ['hiphopnation'], ap: ['Hip-Hop/Rap'] },
   S10: { q: ['90s hip hop', 'boom bap', '2000s hip hop'], xm: ['rockthebellsradio', 'hiphopchronicles'] },
@@ -81,14 +81,16 @@ async function dz(q) {
 /* ---------- the station's style ----------
    Style words per artist, 50 songs or 40 artists a question. TAGSTOP and the tidying are the app's own (loadTags in www/index.html): the
    words must read the same on both sides */
-const TAGSTOP = /^(seen live|favou?rites?|.*\d{2,4}s?$|british|american|english|uk|usa|canadian|german|french|male vocalists?|female vocalists?|singer songwriter|.*award.*|billboard.*)$/;
+const TAGSTOP = /^(seen live|favou?rites?|.*\d{2,4}s?$|british|american|english|uk|usa|canadian|german|french|male vocalists?|female vocalists?|singer songwriter|.*award.*|billboard.*|.*fire victim)$/;
 async function styleWords(stations) {
   const want = new Map(); for (const L of stations) for (const c of L) { const a = norm(lead(c.a)); if (!want.has(a)) want.set(a, []); if (want.get(a).length < 3) want.get(a).push([lead(c.a), c.t]) }
   const ask = [...want].flatMap(([k, L]) => L.map(x => [k, x])), id = {}, T = {};
   for (let i = 0; i < ask.length; i += 50) { const p = ask.slice(i, i + 50), j = await get('https://labs.api.listenbrainz.org/acr-lookup/json', 3, p.map(([, x]) => ({ artist_credit_name: x[0], recording_name: x[1] })));
     for (const x of j || []) { const k = p[x.index] && p[x.index][0], m = (x.artist_mbids || [])[0]; if (k && m && !id[k]) id[k] = m } await sleep(700) }
   const ids = [...new Set(Object.values(id))];
-  for (let i = 0; i < ids.length; i += 40) { const j = await get('https://api.listenbrainz.org/1/metadata/artist/?artist_mbids=' + ids.slice(i, i + 40).join(',') + '&inc=tag');
+  /* one artist the service does not know fails the whole question: it is asked again in halves until only that one is left out */
+  const askTags = async L => { const j = await get('https://api.listenbrainz.org/1/metadata/artist/?artist_mbids=' + L.join(',') + '&inc=tag', L.length > 20 ? 2 : 1); await sleep(400); if (j || L.length < 2) return j || []; const h = L.length >> 1; return (await askTags(L.slice(0, h))).concat(await askTags(L.slice(h))) };
+  for (let i = 0; i < ids.length; i += 40) { const j = await askTags(ids.slice(i, i + 40));
     for (const x of j || []) { const n = {}; for (const g of ((x && x.tag) || {}).artist || []) { const w = String(g.tag || '').toLowerCase().replace(/[-_]/g, ' ').trim(); if (w && w.length < 28 && !TAGSTOP.test(w)) n[w] = (n[w] || 0) + (+g.count || 1) }
       const L = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 8), s = L.reduce((a, y) => a + y[1], 0); T[x.artist_mbid] = L.map(y => [y[0], y[1] / s]) } await sleep(700) }
   const out = {}; for (const k in id) if (T[id[k]] && T[id[k]].length) out[k] = T[id[k]];
@@ -135,12 +137,14 @@ async function main() {
       for (const a of new Set(L.map(x => norm(lead(x[1]))))) on[a] = (on[a] || 0) + 1 }
     /* one listener playlist alone is not enough to make the list; between equals, the artist more playlists agree on goes first */
     const by = c => on[norm(lead(c.a))] || 0, all = [...S.entries()].sort((a, b) => b[1].w - a[1].w || by(b[1]) - by(a[1])), ok = all.filter(([, c]) => c.w >= 2);
-    got1[id] = { all, ok, nx, nd };
+    got1[id] = { all, ok, nx, nd, on };
   }
   /* the style of every station first (a word is judged against the other stations), then the picks. The 220 strongest candidates are enough */
   const top = Object.fromEntries(Object.entries(got1).map(([id, x]) => [id, x.all.slice(0, 220).map(y => y[1])])), sty = styles(top, await styleWords(Object.values(top)));
-  for (const [id, { all: all0, ok: ok0, nx, nd }] of Object.entries(got1)) {
-    const d = ST[id], y = sty[id], off = new Set(), fits = c => { const f = y && y.fit(norm(lead(c.a))); if (f == null || f >= y.f) return true; off.add(lead(c.a)); return false };  /* no style words: the artist stays */
+  for (const [id, { all: all0, ok: ok0, nx, nd, on }] of Object.entries(got1)) {
+    const d = ST[id], y = sty[id], off = new Set(), by = c => on[norm(lead(c.a))] || 0;
+    /* an artist with no style words stays, and so does one that a third of the style's playlists name, whatever the words say (Michael McDonald on yacht rock) */
+    const fits = c => { const f = y && y.fit(norm(lead(c.a))); if (f == null || f >= y.f || by(c) >= Math.max(3, nd / 3)) return true; off.add(lead(c.a)); return false };
     const all = all0.filter(x => fits(x[1])), ok = ok0.filter(x => fits(x[1]));
     /* a style few lists agree on (lo-fi playlists rarely share songs) takes single-playlist songs to fill up */
     if (ok.length < KEEP) ok.push(...all.filter(([, c]) => c.w < 2).slice(0, KEEP - ok.length));
