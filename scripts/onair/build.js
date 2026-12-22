@@ -31,7 +31,7 @@ const ST = {
   S10: { q: ['90s hip hop', 'boom bap', '2000s hip hop'], xm: ['rockthebellsradio', 'hiphopchronicles'] },
   S11: { q: ['reggaeton', 'latin hits', 'perreo'], xm: ['caliente'], ap: ['Latin', 'Urbano latino', 'Pop Latino'], l: 'es' },
   S13: { q: ['country hits', 'new country'], xm: ['thehighway'], ap: ['Country'], f: .28 },
-  S14: { q: ['indie pop', 'bedroom pop'], xm: ['altnation'], r: 12 },
+  S14: { q: ['indie pop', 'bedroom pop'], xm: ['altnation'], r: 12, f: .13 },
   S15: { q: ['metal hits', 'hard rock', 'metalcore'], xm: ['liquidmetal', 'octane'], ap: ['Metal', 'Hard Rock'], f: .26 },
   S16: { q: ['jazz classics', 'modern jazz'], xm: ['realjazz'], ap: ['Jazz'], f: .28 },
   S17: { q: ['film scores', 'classical essentials', 'neoclassical'], xm: [], ap: ['Classical', 'Soundtrack'] },
