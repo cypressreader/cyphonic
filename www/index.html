@@ -2536,6 +2536,13 @@ function blendFor(a,b){if(!xfAuto()||!a||!b)return blendLen();
  if(fa==='hiphop'||fb==='hiphop'||clash||far||drop)return 3;
  if(/dance|electronic|house|techno|trance|ambient/i.test(ga)&&/dance|electronic|house|techno|trance|ambient/i.test(gb)&&rx&&ry&&x.bpm&&y.bpm&&keyIn(a)&&keyIn(b))return 11;
  const ya=yearOf(a);return ya&&ya<1990&&/^(pop|soul|rock)$/.test(fa)?9:6}
+/* 21 Dec: Auto never blends over the last sung line. With timed words for this song, the line is let finish (about 4 seconds, or up to the mark where the words end) and the blend
+   takes what is left; under 1.5 seconds there is none and the next song simply follows. A next song that sings within 2 seconds gets a short blend */
+function blendSung(xf,end,nx){if(!xf||!xfAuto()||LY.k!==((curSt()||{}).now||{}).k)return xf;
+ if(lyrTimed()){const L=lrcParse(LY.d.s),o=lyrShift();let i=L.length-1;while(i>=0&&!L[i][1].trim())i--;if(i>=0)xf=Math.min(xf,Math.max(0,end-o-(L[i+1]?Math.min(L[i+1][0],L[i][0]+8):L[i][0]+4)))}
+ const n=nx&&CACHE.get('lrc2',nx.k,30*DAY),f=n&&n.s&&!(n.du&&nx.it&&nx.it.ms&&Math.abs(n.du-nx.it.ms/1000)>3)&&lrcParse(n.s).find(x=>x[1].trim());if(f&&f[0]<=2)xf=Math.min(xf,3);
+ return xf<1.5?0:xf}
+const lyAsked=new Set();
 const albumNext=(a,b)=>!!(a&&b&&a.it&&b.it&&a.it.alb&&a.it.alb===b.it.alb&&artistKey(a.a)===artistKey(b.a)&&a.it.n&&b.it.n===a.it.n+1);
 function songEnd(tr,d){if(!au.yt||!tr||!(d>0))return d;const id=au.src.slice(-11),e=sbGet(id)[1];if(e>30&&e<d-.5)d=e;if(!tr.it||!tr.it.ms)return d;const ms=tr.it.ms/1000;return d-ms>6&&CACHE.get('yta',id)?ms+1.5:d}
 function blendTick(){
@@ -2544,8 +2551,8 @@ function blendTick(){
  const end=songEnd(st.now,d),nx=st.queue[0],ids=nx&&nx.it&&!IOS&&ytLive(nx.k,CACHE.get('yt',nx.k,30*DAY));
  /* Up next can change after a song starts: the song now first in line is looked up once */
  if(nx&&!IOS&&!ids&&!nxAsked.has(nx.k)&&ytWanted()){nxAsked.add(nx.k);(nx.it?Promise.resolve(nx.it):ensureIT(nx,false)).then(x=>x&&ytFind(nx,x)).catch(()=>{})}
- if(ids&&ids.length&&(t>15||end-t<35)){au.prep(ids[0]);sbOf(ids[0])}
- const xf=albumNext(st.now,nx)?0:blendFor(st.now,nx),ready=!!(ids&&ids.length&&au.prepped===ids[0]);
+ if(ids&&ids.length&&(t>15||end-t<35)){au.prep(ids[0]);sbOf(ids[0]);if(DB.lyr!==false&&xfAuto()&&!lyAsked.has(nx.k)){lyAsked.add(nx.k);lyricsOf(nx).catch(()=>{})}}
+ const x0=albumNext(st.now,nx)?0:blendFor(st.now,nx),xf=x0&&end-t<=x0?blendSung(x0,end,nx):x0,ready=!!(ids&&ids.length&&au.prepped===ids[0]);
  if(xf&&ready&&end-t<=xf&&!SLEEP.end){leftTok=tok;songDone(st,xf);return}/* 8.0: the last song before the sleep timer plays to its end and fades */
  if(end<d-.5&&t>=end){leftTok=tok;songDone(st,0)}
 }
@@ -3566,11 +3573,13 @@ function dzGain(tr){const L=dzGain.live=dzGain.live||new Set();if(!DB.tok||TEST.
   const r=await apiPost('dz/track/'+(+String(hit.id).replace(/\D/g,'')),null,'GET');if(r.status===200)CACHE.set('dzg',tr.k,Math.round((+(r.data||{}).gain||0)*10)/10)})().catch(()=>{}).finally(()=>L.delete(tr.k))}
 let volT=0,LV={k:'',v:1};
 function volTick(){
- const t=au.currentTime||0,d=au.duration,now=nowMs();let f=1;
+ const t=au.currentTime||0,d=au.duration,now=nowMs(),bt=(Date.now()-au.blendT)/1000;let f=1;
  if(DB.smooth!==false){const st=curSt(),tr=st&&st.now,pv=st&&st.past&&st.past[st.past.length-1];
   /* 8.0: a blend keeps its loudness through the middle (a sine curve in, a cosine out; a straight line dipped by 3 dB), and a full song starts
      almost at once so its first hit is heard; a preview, which begins part way into a song, still eases in */
-  if(au.blendIn)f=Math.sin(Math.min(1,t/au.blendIn)*1.5708);else if(!albumNext(pv,tr))f=Math.min(1,t/(au.yt?.25:1.5));
+  /* 21 Dec: measured from the moment the blend began, not from the place in the song (a skipped opening starts it at 0:20, at full volume), and over once it is done */
+  if(au.blendIn&&bt>=au.blendIn)au.blendIn=0;
+  if(au.blendIn)f=Math.sin(bt/au.blendIn*1.5708);else if(!albumNext(pv,tr))f=Math.min(1,t/(au.yt?.25:1.5));
   if(d>0&&isFinite(d)&&!albumNext(tr,st&&st.queue[0])&&!(blendLen()&&au.prepped&&!SLEEP.end))f=Math.min(f,Math.max(0,(songEnd(tr,d)-t)/2.5))}
  if(SOFT.out)f*=Math.max(0,1-(now-SOFT.out)/250);else if(SOFT.in){const r=(now-SOFT.in)/250;if(r>=1)SOFT.in=0;else f*=Math.max(0,r)}
  if(SLEEP.at){if(now>=SLEEP.at){sleepStop();return}f*=Math.min(1,(SLEEP.at-now)/12000)}
@@ -3578,7 +3587,7 @@ function volTick(){
  if(WAKE.at){const r=(now-WAKE.at)/60000;if(r>=1)WAKE.at=0;else f*=.15+.85*Math.max(0,r)}
  /* 8.0: a loudness measurement that arrives after a song has started moves the volume there over a few seconds, not in one step */
  /* F5: during a blend the level glides from the old song's to the new one's across the overlap */
- {const k=((curSt()||{}).now||{}).k||'',L=levelOf(),bi=au.blendIn&&t<au.blendIn,same=LV.on===DB.level;if(bi&&same&&LV.k&&LV.k!==k)LV={k,v:LV.v,on:DB.level,from:LV.v};else if(LV.k!==k||!same||(t<1&&!bi))LV={k,v:L,on:DB.level};else if(bi&&LV.from!=null)LV.v=LV.from+(L-LV.from)*t/au.blendIn;else{LV.from=null;LV.v+=clamp(L-LV.v,-.015,.015)}}
+ {const k=((curSt()||{}).now||{}).k||'',L=levelOf(),bi=au.blendIn&&bt<au.blendIn,same=LV.on===DB.level;if(bi&&same&&LV.k&&LV.k!==k)LV={k,v:LV.v,on:DB.level,from:LV.v};else if(LV.k!==k||!same||(t<1&&!bi))LV={k,v:L,on:DB.level};else if(bi&&LV.from!=null)LV.v=LV.from+(L-LV.from)*bt/au.blendIn;else{LV.from=null;LV.v+=clamp(L-LV.v,-.015,.015)}}
  const v=Math.round(LV.v*f*100)/100;if(Math.abs((au.volume??1)-v)>.005)au.volume=v;/* 20 Dec: .34 against .35 is one whole step, though it computes as a hair under .01 */
 }
 function volSync(){clearInterval(volT);volT=0;if(!au.paused){volTick();volT=setInterval(volTick,120)}}
@@ -3681,9 +3690,12 @@ function lrcParse(t){const out=[];for(const ln of String(t||'').split('\n')){con
    a YouTube video, whose intro can be longer) differs in length by more than 3 seconds, a timing made for that length is
    looked for once; if there is none, the words show without timing rather than out of step */
 const lyrDur=()=>au.duration>0&&isFinite(au.duration)?au.duration:0;
-const lyrFits=()=>{const d=lyrDur();return !LY.d.du||!d||Math.abs(d-LY.d.du)<=3};
+/* 21 Dec: a video with a spoken opening (sbOf knows how long) is longer than the record by just that much: the words move along by it. Only when what is left matches the record within 2 seconds */
+const lyrShift=()=>{const d=lyrDur(),y=au.yid,du=LY.d&&LY.d.du;if(!du||!d||!y)return 0;const [s,e]=sbGet(y.id),r=Math.abs((e||d)-s-du);return s>0&&r<=2&&r<Math.abs(d-du)?s:0};
+const lyrFits=()=>{const d=lyrDur();return !LY.d.du||!d||Math.abs(d-LY.d.du)<=3||lyrShift()>0};
 const lyrTimed=()=>!!(LY.d&&LY.d.s&&au.yt&&!LY.d.off&&lyrFits());
 async function lyrRefit(tr){
+ if(au.yid)await sbOf(au.yid.id);if(LY.k!==tr.k||!LY.d)return;if(lyrFits()){LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender();lyrTick();return}
  const d=lyrDur(),k=tr.k,c=CACHE.get('lrc3',k+'|'+Math.round(d),30*DAY);
  let s=c;if(s===undefined){s='';
   try{const L=await getJSON(LRC+'/search?artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t)),{tries:1,timeout:10000});
@@ -3704,7 +3716,7 @@ function lyrTick(){
  if(!LY.d){$('lyr').hidden=true;$('ly1').hidden=true;return}
  if(LY.d.s&&au.yt&&!LY.d.off&&!lyrFits()&&LY.rf!==tr.k+'|'+Math.round(lyrDur())){LY.rf=tr.k+'|'+Math.round(lyrDur());lyrRefit(tr)}
  let i=-1,L;
- if(lyrTimed()){L=lrcParse(LY.d.s);const t=(au.currentTime||0)+.3;for(let j=0;j<L.length;j++){if(L[j][0]<=t)i=j;else break}}
+ if(lyrTimed()){L=lrcParse(LY.d.s);const t=(au.currentTime||0)-lyrShift()+.3;for(let j=0;j<L.length;j++){if(L[j][0]<=t)i=j;else break}}
  if(i===LY.i&&!$('lyr').hidden)return;LY.i=i;$('lyr').hidden=false;
  if(L){const now=i>=0?L[i][1]:'',nx=L.slice(i+1).find(x=>x[1]);$('lyrNow').textContent=now||(i<0?'♪':'♪');$('lyrNext').textContent=nx?nx[1]:''}
  else{const P=lyrLines().filter(x=>x.trim());$('lyrNow').textContent=P[0]||'';$('lyrNext').textContent='Tap for all the words'}
