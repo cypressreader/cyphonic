@@ -1968,7 +1968,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       eq(n.slice(0, 3).join(), [q[1], q[2], q[0]].join(), w + ': holding a song and sliding down two places puts it third'); q = n;
       await drag('.grip', 2, -2.1, 30); n = (await queue(page)).map(x => x.k);
       eq(n.slice(0, 3).join(), [q[2], q[0], q[1]].join(), w + ': dragging it back up by its handle needs no hold');
-      ok(!(await page.locator('#sheet.show').count()), w + ': moving a song opens no menu');
+      const menu = () => S(page, () => sheetKind === 'upmore'); ok(!await menu(), w + ': moving a song opens no menu');
+      /* David's recording, 22 Dec: a song slid up and brought back to where it began opened the menu, and so did a still finger on the handle */
+      const wander = async (sel, hold) => { const b = await S(page, sel => { const l = [...document.querySelectorAll('#upnext li')].filter(x => x.querySelector('[data-k]'))[2], r = l.querySelector(sel).getBoundingClientRect(); return { x: r.x + Math.min(60, r.width / 2), y: r.y + r.height / 2, h: l.offsetHeight }; }, sel);
+        await T('touchStart', b.x, b.y); await sleep(hold); for (const f of [-.4, -.9, -1.6, -1.1, -.5, 0]) { await T('touchMove', b.x, b.y + f * b.h); await sleep(60); } await sleep(400); await T('touchEnd'); await sleep(500); };
+      for (const [sel, hold] of [['.grip', 30], ['.row', 500]]) { await wander(sel, hold); ok(!await menu(), w + ': slid away and back again, no menu (' + sel + ')'); await page.keyboard.press('Escape'); await sleep(300); }
+      eq((await queue(page)).map(x => x.k).slice(0, 3).join(), n.slice(0, 3).join(), w + ': and the song is where it was');
+      await drag('.grip', 1, 0, 900); ok(!await menu(), w + ': a still finger on the handle opens no menu'); await page.keyboard.press('Escape'); await sleep(300);
+      await drag('.row', 1, 0, 700); ok(await menu(), w + ': holding the song itself, without sliding, opens it'); await page.keyboard.press('Escape'); await sleep(400); ok(!await menu(), w + ': Back closes it');
       /* a quick slide still scrolls the page */
       const y0 = await S(page, () => { const p = document.querySelector('#pUp'); return scrollY + (p ? p.scrollTop : 0); }); await drag('.row', 2, -2, 10);
       ok((await S(page, () => { const p = document.querySelector('#pUp'); return scrollY + (p ? p.scrollTop : 0); })) !== y0 || w > 600, w + ': a quick slide still scrolls');
