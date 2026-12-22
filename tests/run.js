@@ -4024,6 +4024,64 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__native.calls.filter(c => c[0] === 'alarm').pop()[1].on === false && !window.__cy.DB.wake.on), 'Turn off clears it with Android');
     await ctx.close();
   };
+  /* 21 Dec (David: "make sure the web version works just as well"): the web version whole, at its own address, every file and answer
+     through its own server's code: sign in, search, play, move a song, lyrics, Back, and back again after closing. Only what lies beyond
+     the server (GitHub's files, YouTube, Deezer, Apple) is a stand-in. */
+  for (const [name, w, h, ua] of [['an iPhone', 390, 844, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'], ['a tablet', 820, 1180, 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'], ['a computer', 1440, 900, '']])
+  tests['21 Dec: the whole web version on its own address, on ' + name] = async () => {
+    const W = await worker(), K = kv(), env = { CY: K.CY }, real = globalThis.fetch, refused = [], blocked = [];
+    const songs = q => { const am = /^artist:"(.*)"$/.exec(q.get('q') || ''), m = mock.itunes(new URL('https://itunes.apple.com/search?media=music&entity=song&limit=' + (q.get('limit') || 8) + '&term=' + encodeURIComponent(am ? am[1] : q.get('q') || '') + (am ? '&attribute=artistTerm' : '')));
+      return { data: ((m.json || JSON.parse(m.body || '{}')).results || []).filter(x => x.kind === 'song').map(x => ({ id: x.trackId, readable: true, title: x.trackName, duration: Math.round((x.trackTimeMillis || 241000) / 1000), preview: 'https://audio.test/p.mp3', artist: { id: x.artistId, name: x.artistName }, album: { id: x.collectionId, title: x.collectionName, cover_big: x.artworkUrl100 } })) }; };
+    const J = d => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } });
+    globalThis.fetch = async (u, o) => { u = new URL(String(u)); const f = /\/cyphonic\/(web|main)\/www\/(.+)$/.exec(u.pathname);
+      if (f) { const x = path.join(WWW, f[2]); return fs.existsSync(x) ? new Response(fs.readFileSync(x)) : new Response('', { status: 404 }); }
+      if (/youtube/.test(u.host)) { const q = JSON.parse(o.body).query; return J(ytAnswer(q, q)); }
+      if (/deezer/.test(u.host)) return u.pathname === '/search' ? J(songs(u.searchParams)) : J(/^\/track\//.test(u.pathname) ? { preview: 'https://cdnt-preview.dzcdn.net/p.mp3' } : { data: [] });
+      return new Response('{}', { status: 404 }); };
+    const { ctx, page } = await open({ viewport: { width: w, height: h }, ctx: ua ? { userAgent: ua } : { hasTouch: false }, mock: { audioSeconds: 30 }, test: { fast: true, acct: true, ytStall: 1500 } });
+    try {
+      page.on('console', c => { if (/Content Security Policy|Refused to/i.test(c.text())) blocked.push(c.text().slice(0, 160)); });
+      await ctx.route(/^https:\/\/cypressreader\.com\//, async r => { const q = r.request(), ck = (await ctx.cookies('https://cypressreader.com/Cyren/')).map(c => c.name + '=' + c.value).join('; '), hd = Object.assign({}, q.headers(), ck ? { cookie: ck } : {});
+        const x = await W.fetch(new Request(q.url(), { method: q.method(), headers: hd, body: q.method() === 'POST' ? q.postData() : undefined, redirect: 'manual' }), env);
+        if (x.status >= 400 && !/api\/brief$/.test(q.url()) /* asks Claude: no key here, and the page does without */) refused.push(x.status + ' ' + q.method() + ' ' + q.url().slice(24, 110));
+        if (/\/dzp\//.test(q.url())) return r.fulfill({ status: 200, contentType: 'audio/wav', body: mock.wav(30) });
+        await r.fulfill({ status: x.status, headers: Object.fromEntries(x.headers), body: Buffer.from(await x.arrayBuffer()) }).catch(() => {}); });
+      await ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }));
+      const lrc = Array.from({ length: 40 }, (_, i) => `[${String(i / 10 | 0).padStart(2, '0')}:${String(i % 10 * 6).padStart(2, '0')}.00] Line number ${i + 1}`).join('\n');
+      await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => x.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ instrumental: false, plainLyrics: 'Line number 1', syncedLyrics: lrc, duration: 241 }) }));
+      await ctx.addInitScript(() => { window.__yt = { search: [], loads: [], blocked: new Set() }; });
+      await wCall(W, env, 'acct', { op: 'setup', u: 'Dee', p: 'longenough', dev: 'other' });
+      /* sign in on the site's own page */
+      await page.goto('https://cypressreader.com/Cyren/'); await page.waitForSelector('#f'); await sleep(200);
+      await page.fill('#u', 'Dee'); await page.fill('#p', 'not-this-one'); await page.click('#b'); await page.waitForFunction(() => /isn.t right/.test(document.getElementById('e').textContent)); refused.length = 0;
+      await page.fill('#p', 'longenough'); await page.click('#b'); await page.waitForSelector('#v-start.on', { timeout: 15000 }); await sleep(600);
+      const pics = () => S(page, async () => { const u = [...new Set([...document.querySelectorAll('*')].filter(e => e.getClientRects().length).flatMap(e => [e.tagName === 'IMG' ? e.src : '', ...(getComputedStyle(e).backgroundImage.match(/url\("([^"]+)"/g) || []).map(x => x.slice(5, -1))]))].filter(x => /cypressreader\.com/.test(x));
+        const bad = []; await Promise.all(u.map(x => new Promise(r => { const i = new Image(); i.onload = r; i.onerror = () => { bad.push(x); r(); }; i.src = x; }))); return { n: u.length, bad }; });
+      const fits = async l => { const o = await S(page, () => document.documentElement.scrollWidth - innerWidth); ok(o <= 0, l + ' fits the screen without sliding sideways (' + o + ')'); if (process.env.WEBSHOTS) await page.screenshot({ path: `${process.env.WEBSHOTS}/web-${w}-${l.replace(/\W+/g, '')}.png` }); };
+      await fits('Home');
+      for (const v of ['explore', 'stations']) { await S(page, v => { location.hash = v; }, v); await page.waitForSelector('#v-' + v + '.on'); await sleep(500); await fits(v === 'explore' ? 'Explore' : 'Library'); if (v === 'explore') { const p = await pics(); ok(p.n > 5 && !p.bad.length, 'every picture on Explore comes through the server: ' + JSON.stringify(p)); } }
+      /* find a song, and it plays: whole through YouTube, or on an iPhone its preview */
+      await startSong(page, 'dreams', 'Dreams'); await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > .05, null, { timeout: 10000 }).catch(() => {});
+      const pl = await S(page, () => ({ yt: !!window.__cy.au.yt, on: !window.__cy.au.paused, src: window.__cy.au.src.slice(0, 60) })); ok(pl.on && (/iPhone|iPad/.test(ua) || pl.yt), 'the song plays: ' + JSON.stringify(pl));
+      await waitQueue(page, 6); await settled(page); await S(page, () => { location.hash = 'playing'; }); await sleep(700); await fits('Player');
+      /* pause and play */
+      await page.click('#pp'); await sleep(600); ok(await S(page, () => window.__cy.au.paused), 'Pause stops it'); await page.click('#pp'); await sleep(900); ok(await S(page, () => !window.__cy.au.paused), 'Play starts it again');
+      /* Up next: put the third song first, by its handle */
+      if (w < 600) { await page.click('#npUp'); await sleep(600); } else await page.click('#tabUp').catch(() => {});
+      const q0 = (await queue(page)).map(x => x.k), box = i => S(page, i => { const r = [...document.querySelectorAll('#upnext li')].filter(x => x.querySelector('[data-k]'))[i].querySelector('.grip').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, i), a = await box(2), b = await box(0);
+      if (ua) { const cdp = await ctx.newCDPSession(page), T = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: a.x, y }] }); await T('touchStart', a.y); for (let i = 1; i <= 12; i++) { await T('touchMove', a.y + (b.y - 10 - a.y) * i / 12); await sleep(20); } await T('touchEnd'); }
+      else { await page.mouse.move(a.x, a.y); await page.mouse.down(); for (let i = 1; i <= 12; i++) { await page.mouse.move(a.x, a.y + (b.y - 10 - a.y) * i / 12); await sleep(20); } await page.mouse.up(); }
+      await sleep(600); eq((await queue(page)).map(x => x.k).slice(0, 3).join(), [q0[2], q0[0], q0[1]].join(), 'a song in Up next moves with ' + (ua ? 'a finger' : 'the mouse')); await fits('Up next');
+      /* lyrics, then the next song, then Back */
+      await S(page, () => { scrollTo(0, 0); const b = [...document.querySelectorAll('#tabLy,#lyBtn')].find(x => x.getClientRects().length); if (b) b.click(); }); await sleep(900); ok(await S(page, () => [...document.querySelectorAll('.lyrics p,#lyv p')].some(p => p.getClientRects().length && /Line number/.test(p.textContent))), 'the words of the song show'); await fits('Lyrics');
+      const was = await title(page); await S(page, () => { location.hash = 'playing'; }); await sleep(300); await S(page, () => document.getElementById('next').click()); await page.waitForFunction(t => document.getElementById('title').textContent !== t, was, { timeout: 8000 }).catch(() => {}); ok(await title(page) !== was, 'Next plays another song');
+      await sleep(800); await page.goBack().catch(() => {}); await sleep(700); ok(/cypressreader\.com\/Cyren\//.test(page.url()) && await S(page, () => !window.__cy.au.paused), 'Back stays in Cyren and the music goes on: ' + page.url().slice(24));
+      /* the account remembers; so does the page after closing */
+      await S(page, () => { window.__cy.saveNow(); return syncNow(); }); const sv = (K.store.get('s:dee') || '').length; ok(sv > 200, 'the station is saved with the account (' + sv + ' letters)');
+      await page.reload(); await page.waitForFunction(() => window.__cy && window.__cy.DB.stations.length > 0, null, { timeout: 8000 }).catch(() => {}); ok(await S(page, () => window.__cy.DB.stations.length > 0 && !document.getElementById('f')), 'opened again, it is still signed in, with its station');
+      eq(blocked.join(' | '), '', 'nothing Cyren needs is blocked by its own safety rules'); eq([...new Set(refused)].join(' | '), '', 'and the server refuses nothing the page asks for');
+    } finally { globalThis.fetch = real; await ctx.close(); }
+  };
   tests['the web version: full songs through the site'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500, ytRelay: '/relay' } });
     const asked = [];
