@@ -1232,13 +1232,47 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,' and ')
+/* 21 Dec: a title or artist with no a-z letters left (アイドル, Кукушка, 좋은 날) keeps its real letters; before, all of one artist's such songs counted as the same
+   song. What still has a-z letters keeps the key it always had, byte for byte, so nothing saved is lost. A few version words ('Japanese ver.') do not count as a name */
+const normC=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,' and ')
  .replace(/[\(\[](feat|ft|with|featuring)[^\)\]]*[\)\]]/g,' ')
  .replace(/[\(\[][^\)\]]*(remaster|version|edit|mono|stereo|single|mix|deluxe|bonus|anniversary|explicit|from )[^\)\]]*[\)\]]/g,' ')
  .replace(/\s[-–—]\s[^-–—]*(remaster|version|edit|mono|stereo|single|mix|deluxe|bonus)[^-–—]*$/,' ')
- .replace(/[’'`‘]/g,'').replace(/[^a-z0-9]+/g,' ').trim().replace(/^the /,'');
+ .replace(/[’'`‘]/g,'');
+const normAZ=p=>p.replace(/[^a-z0-9]+/g,' ').trim().replace(/^the /,''),normL=p=>p.normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
+const NOTAZ=/[^\P{L}\p{Script=Latin}\p{Script=Common}]/u,VERNAME=/\b(ver|version|japanese|korean|chinese|english|jp|kr|tv|size|movie|live|inst|remix|acoustic|edit|mix|ost|mv)\b/g;
+const norm=s=>{const p=normC(s),r=normAZ(p);return !r||(NONA.test(p)&&NOTAZ.test(p)&&!/[a-z]/.test(r.replace(VERNAME,'')))?normL(p)||r:r};
+/* does a text hold these words? The text may mix alphabets: its real letters are read when the words need them */
+const NONA=/[^\x00-\x7f]/,normFor=q=>NONA.test(q)?s=>normL(normC(s)):norm,normHas=(s,q)=>normFor(q)(s).includes(q);
 const artistKey=a=>norm(String(a||'').split(/\s+(?:feat\.?|ft\.?|featuring)\s+/i)[0]);
 const keyOf=(t,a)=>artistKey(a)+'|'+norm(t);
+/* the key a song had before 21 Dec, and moving what is saved under it (likes, dislikes, history, blocks) to its new one. Runs at start-up, after a restore, and
+   after the account's copy comes in (another device may still write old keys). Two songs that shared one old key are told apart by the title saved with each */
+const keyWas=(t,a)=>normAZ(normC(String(a||'').split(/\s+(?:feat\.?|ft\.?|featuring)\s+/i)[0]))+'|'+normAZ(normC(t));
+function keyFix(db){
+ const seen=new Map();let n=0;
+ const nk=x=>{if(!x||!x.t||!NOTAZ.test(x.t+(x.a||''))&&!/^\||\|$/.test(x.k||'|'))return '';const o=keyWas(x.t,x.a),k=keyOf(x.t,x.a);if(o===k)return '';if(!seen.has(o))seen.set(o,new Set());seen.get(o).add(k);return x.k===undefined||x.k===o?k:''};
+ /* a queued song can also carry the other song's sound: it is looked up afresh */
+ const fix=x=>{const k=nk(x);if(!k||x.file)return;x.k=k;n++;if(x.it&&x.it.t&&norm(x.it.t)!==norm(x.t))delete x.it};
+ const move=m=>{for(const k of Object.keys(m||{})){const v=m[k],to=v&&v.t?nk({k,t:v.t,a:v.a}):'';if(to){if(m[to]===undefined)m[to]=v;delete m[k];n++}}};
+ const liked0=Object.keys(db.liked||{}).filter(k=>db.liked[k]&&nk({k,t:db.liked[k].t,a:db.liked[k].a})).map(k=>db.liked[k]);
+ for(const h of db.hist||[])fix(h);
+ for(const p of db.playlists||[])(p.tracks||[]).forEach(fix);
+ for(const s of db.stations||[]){fix(s.now);(s.queue||[]).forEach(fix);(s.past||[]).forEach(fix);move(s.no)}
+ /* a disliked song's name is kept beside it */
+ for(const k of Object.keys(db.disliked||{})){const d=(db.dl||{})[k],to=d&&nk({k,t:d.t,a:d.a});if(to){if(db.disliked[to]===undefined)db.disliked[to]=db.disliked[k];delete db.disliked[k];n++}}
+ move(db.dl);move(db.liked);
+ /* a bare count or time (skips, rests, last played) moves when only one song used the key; when several did, nobody can say whose it was, and it goes */
+ const bare=m=>{for(const k of Object.keys(m||{})){const s=seen.get(k);if(!s)continue;if(s.size===1){const to=[...s][0];if(m[to]===undefined)m[to]=m[k]}delete m[k];n++}};
+ for(const m of [db.tired,db.skipped,db.lastPlay,db.ytNo,...(db.stations||[]).map(s=>s.skp)])bare(m);
+ /* artists: a block keeps its name, so it moves. '' was every such artist at once: its liking is counted again from the likes themselves */
+ const ak=(name,k)=>{const x=artistKey(name);return name&&x!==k&&normAZ(normC(name))===k?x:''};
+ for(const m of [db.banned,db.artists,...(db.stations||[]).map(s=>s.ban)])for(const k of Object.keys(m||{})){const v=m[k],to=ak(typeof v==='string'?v:v&&v.n,k);if(!to)continue;
+  if(m[to]===undefined)m[to]=m===db.artists&&!k?Object.assign({},v,{w:0}):v;delete m[k];n++}
+ for(const s of db.stations||[])if(s.aw&&s.aw['']!==undefined){delete s.aw[''];n++}
+ if(liked0.length&&db.artists)for(const l of liked0){const k=artistKey(l.a);if(normAZ(normC(l.a)))continue;const x=db.artists[k]||(db.artists[k]={n:l.a,w:0,p:0});x.w=Math.max(x.w,0)+1;
+  const s=(db.stations||[]).find(s=>s.id===l.sid);if(s&&s.aw)s.aw[k]=Math.min(3,(s.aw[k]||0)+.6)}
+ return n}
 const N=()=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.CyPhonic||null;
 const TEST=window.__CYTEST||{};
 const nowMs=()=>Date.now()+(TEST.clockSkew||0);
@@ -1252,6 +1286,7 @@ let BADSTART=false;
 try{const raw=localStorage.getItem(DBK);if(raw){let j=null;try{j=JSON.parse(raw)}catch(e){}if(j&&j.v===1)DB=Object.assign(fresh0(),j);else{BADSTART=true;try{localStorage.setItem(DBK+'.bad',raw)}catch(e){}}}}catch(e){}
 /* likes became per station (14 Dec 2026): a station's own thumbs up, from before, count for it */
 for(const st of DB.stations)if(!st.aw&&st.kind!=='playlist'&&!/^(liked$|mood:|mix:|shuffle$)/.test(st.sk||'')){st.aw={};for(const k in DB.liked){const l=DB.liked[k];if(l.sid===st.id){const ak=artistKey(l.a);st.aw[ak]=Math.min(3,(st.aw[ak]||0)+.6)}}}
+try{keyFix(DB)}catch(e){}
 let saveT=0;
 function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,400);syncDirty=true}
 const HISTMAX=3000;
@@ -1599,7 +1634,7 @@ const POOL='cyphonic.pool.';
 function poolLoad(st,rt){
  /* 7.8: a described station built before 7.8 kept its picks as 'added variety': they go, and come back as the station's own */
  if(st.built&&(st.queue||[]).some(q=>q.tag==='variety'))st.queue=st.queue.filter(q=>q.tag!=='variety');
- try{const j=JSON.parse(localStorage.getItem(POOL+st.id)||'null');if(j&&nowMs()-j.ts<7*DAY){for(const c of j.c)if(!(st.built&&c.tag==='variety'))rt.cands.set(c.k,c);rt.sim=j.sim||[];rt.simBy=j.sb||'';rt.restored=true}}catch(e){}return rt}
+ try{const j=JSON.parse(localStorage.getItem(POOL+st.id)||'null');if(j&&nowMs()-j.ts<7*DAY){for(const c of j.c)if(!(st.built&&c.tag==='variety')){if(!c.file&&c.t&&NOTAZ.test(c.t+c.a)){const k=keyOf(c.t,c.a);if(k!==c.k){c.k=k;delete c.it}}rt.cands.set(c.k,c)}rt.sim=j.sim||[];rt.simBy=j.sb||'';rt.restored=true}}catch(e){}return rt}
 function poolSave(st){const rt=RT[st.id];if(!rt||!rt.cands.size||rt.savedN===rt.cands.size||st.kind==='playlist')return;
  const c=[...rt.cands.values()].filter(x=>!x.dead).sort((a,b)=>(a.rank||0)-(b.rank||0)).slice(0,180).map(lite);
  try{localStorage.setItem(POOL+st.id,JSON.stringify({ts:nowMs(),c,sim:rt.sim.slice(0,30),sb:rt.simBy}));rt.savedN=rt.cands.size}catch(e){}}
@@ -2323,6 +2358,8 @@ const YT_BAD=/\b(cover|covers|karaoke|instrumental|live|remix|remixed|acapella|c
 /* S1 (20 Dec review): the title is checked for these words BEFORE its brackets are cleaned away. norm() drops "(Karaoke Version)", "(Live from ...)", "(Sped Up Version)",
    "(Skrillex Remix)" whole, so 14 of 16 wrong uploads used to pass. ytPlain keeps every word. */
 const ytPlain=s=>' '+String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' and ').replace(/[’'`‘]/g,'').replace(/[^a-z0-9]+/g,' ').trim()+' ';
+/* the same for titles in other alphabets: sung by someone else, karaoke, played on an instrument, live */
+const YT_BAD3=/歌ってみた|踊ってみた|弾いてみた|叩いてみた|カラオケ|カバー|ピアノ|ライブ|커버|노래방|반주|라이브|кавер|караоке|минус|翻唱|伴奏|現場|现场/i;
 const YT_BAD2=/ (vocals only|radio edit|re recorded|originally performed|made famous|in the style of|male version|female version|en vivo|ao vivo|sped up|speed up|slowed down|tik tok|fan made|bass boosted|full album|1 hour|10 hours) /;
 /* S4: labels that mean a different recording: the upload and Apple's title must agree on them */
 const YT_REC=/ (taylors version|re recorded|rerecorded|live|acoustic|demo|mono|instrumental|remix) /g;
@@ -2339,18 +2376,19 @@ function ytPick(j,tr,it){
  const ok=[];
  for(const v of out){
   if(!v.videoId||!/^[\w-]{11}$/.test(v.videoId))continue;
-  const title=((v.title&&(v.title.runs||[]).map(r=>r.text).join(''))||(v.title&&v.title.simpleText)||''),nt=' '+norm(title)+' ';
-  const ch=norm(((v.ownerText||v.longBylineText||{}).runs||[{}])[0].text||''),secs=ytSecs(v.lengthText&&v.lengthText.simpleText);
-  if(!secs||!nt.includes(' '+want+' '))continue;
+  const title=((v.title&&(v.title.runs||[]).map(r=>r.text).join(''))||(v.title&&v.title.simpleText)||''),nt=' '+norm(title)+' ',names=w=>NONA.test(w)?(' '+normL(normC(title))+' ').includes(' '+w+' '):nt.includes(' '+w+' ');
+  const ch=normFor(ak)(((v.ownerText||v.longBylineText||{}).runs||[{}])[0].text||''),secs=ytSecs(v.lengthText&&v.lengthText.simpleText);
+  if(!secs||!names(want))continue;if(YT_BAD3.test(title)&&!YT_BAD3.test(tr.t+' '+(it&&it.alb||'')))continue;
   const chArt=aks.some(a=>ch===a||ch===a+' topic'||bare(ch)===a.replace(/ /g,'')||bare(ch)===a);
-  if(!chArt&&!aks.some(a=>nt.includes(' '+a+' ')))continue;
-  const pt=ytPlain(title);
+  if(!chArt&&!aks.some(names))continue;
+  /* a band named Live (or Acoustic Alchemy): its own name at the start of a title is not the kind of recording */
+  const pt=ytPlain(title),an=ytPlain(tr.a);
   {let b=0;for(const m of pt.matchAll(new RegExp(YT_BAD.source,'g')))if(!ownP.includes(' '+m[1]+' ')){b=1;break}
    if(b)continue;const b2=YT_BAD2.exec(pt);if(b2&&!ownP.includes(b2[0]))continue}
   /* S4: the explicit song is never answered with a cleaned-up copy; a different recording (Taylor's Version, live, mono...) must be the one asked for */
   const cln=/ (clean|censored|radio edit) /.test(pt)&&!/ (clean|censored) /.test(ownP);
   if(cln&&it&&it.x)continue;
-  if(ytRec(pt)!==wantRec)continue;
+  if(ytRec(pt.startsWith(an)?pt.slice(an.length-1):pt)!==wantRec)continue;
   /* S2: length is the strict judge, by kind of upload. The artist's own audio may run long (the tail is trimmed at the album length) but not short; anyone
      else's copy may be 3 s short or 2 s long at most, which removes nearly every sped-up or re-cut copy (4% faster on a 3-minute song is 7 s short); a music video that is
      further off, or a stranger's copy a few seconds LONG (silence at the ends), is a last resort (lo) that any exact upload beats */
@@ -3354,6 +3392,7 @@ async function syncRun(){
  syncDirty=true}
 function syApply(out){
  const tmp=DB.stations.filter(s=>s.tmp),ids=new Set(out.stations.map(s=>s.id));
+ if(keyFix(out))save();
  for(const k of Object.keys(out))DB[k]=out[k];
  DB.stations=out.stations.concat(tmp.filter(s=>!ids.has(s.id)));
  for(const id in RT)if(!DB.stations.some(s=>s.id===id))delete RT[id];
@@ -4354,7 +4393,7 @@ function histSheet(){histN=150;
 let histN=150;
 function histRows(){
  const q=norm(($('hQ')||{}).value||''),sid=($('hSt')||{}).value||'';let day='',out='',n=0,more=0;
- DB.hist.forEach((h,i)=>{if(sid&&h.sid!==sid)return;if(q&&!norm(h.t+' '+h.a+' '+(h.alb||'')).includes(q))return;if(++n>histN){more++;return}
+ DB.hist.forEach((h,i)=>{if(sid&&h.sid!==sid)return;if(q&&!normHas(h.t+' '+h.a+' '+(h.alb||''),q))return;if(++n>histN){more++;return}
   const d=new Date(h.ts),t=new Date(),y=new Date(t-DAY),lab=d.toDateString()===t.toDateString()?'Today':d.toDateString()===y.toDateString()?'Yesterday':d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
   if(lab!==day){day=lab;out+=`<li class="fine" style="padding:12px 0 2px;border:0">${esc(lab)}</li>`}
   const on=!!DB.liked[h.k];
@@ -4503,7 +4542,7 @@ function pandoraSuggest(v){
 async function addPandora(){
  const i=$('pIn');const v=i.value.trim();if(!v)return;
  const hit=psug.find(s=>norm(s.t)===norm(v))||psug[0];
- if(hit&&(norm(hit.t)===norm(v)||norm(hit.t+' '+hit.a).includes(norm(v))||norm(hit.a+' '+hit.t).includes(norm(v))))pandora.push({t:hit.t,a:hit.a,it:hit});
+ if(hit&&(norm(hit.t)===norm(v)||normHas(hit.t+' '+hit.a,norm(v))||normHas(hit.a+' '+hit.t,norm(v))))pandora.push({t:hit.t,a:hit.a,it:hit});
  else{/* typed faster than the suggestions: look it up once */
   let s=null;try{s=(await itSearch(v,3,true))[0]}catch(e){}
   if(s)pandora.push({t:s.t,a:s.a,it:s});else{toast(`Cyren couldn’t find “${v}”. Try the song title and the artist.`);return}
@@ -4665,7 +4704,7 @@ const libName=x=>x.name;
 const libAll=()=>[...DB.stations.filter(s=>s.kind!=='playlist'),...DB.playlists];
 const libWhen=x=>isPl(x)?x.ts||0:x.when||0;
 function libSort(L){const k=DB.lsort||'recent';return L.slice().sort(k==='az'?(a,b)=>libName(a).localeCompare(libName(b)):k==='most'?(a,b)=>(b.plays||0)-(a.plays||0)||libWhen(b)-libWhen(a):(a,b)=>libWhen(b)-libWhen(a))}
-const libMatch=x=>!libQ||norm(x.name+' '+(x.seeds?x.seeds.map(s=>s.t+' '+s.a).join(' '):'')).includes(norm(libQ));
+const libMatch=x=>!libQ||normHas(x.name+' '+(x.seeds?x.seeds.map(s=>s.t+' '+s.a).join(' '):''),norm(libQ));
 function libTidy(){const ok=new Set(libAll().map(x=>x.id));DB.pins=DB.pins.filter(id=>ok.has(id));for(const g of DB.groups)g.ids=g.ids.filter(id=>ok.has(id))}
 /* a cover: the last four album covers a station played, or one, or its letter; tinted with its own colors */
 const NOWB='<span class="nowb" aria-hidden="true"><i></i><i></i><i></i></span>';
@@ -4812,7 +4851,7 @@ function swList(){
  const pins=DB.pins.map(libGet).filter(Boolean),pinSet=new Set(DB.pins);
  const late=DB.stations.filter(s=>s.kind!=='playlist'&&!pinSet.has(s.id)&&s.id!==(pins.length?'':cur)).sort((a,b)=>b.when-a.when).slice(0,4);
  const g=DB.groups.find(x=>x.id===swGrp);
- if(q){const L=libAll().filter(x=>norm(x.name).includes(q));return L.length?`<div class="tiles" style="margin-top:12px">${L.map(T).join('')}</div>`:'<p class="empty">Nothing matches.</p>'}
+ if(q){const L=libAll().filter(x=>normHas(x.name,q));return L.length?`<div class="tiles" style="margin-top:12px">${L.map(T).join('')}</div>`:'<p class="empty">Nothing matches.</p>'}
  return ` ${pins.length?`<div class="slbl"><span>Pinned</span><button data-pinedit="1">Edit</button></div><div class="tiles">${pins.map(T).join('')}</div>`:`<p class="fine" style="margin-top:14px">Pin favorites to see them here: tap the More button beside any station.</p>`}
  ${late.length?`<div class="slbl"><span>Recent</span></div><div class="tiles">${late.map(T).join('')}</div>`:''}
  ${DB.groups.length?`<div class="slbl"><span>Your groups</span></div><div class="chips" style="margin-top:0">${DB.groups.map(x=>`<button class="chip${x.id===swGrp?' on':''}" data-swg="${esc(x.id)}" aria-pressed="${x.id===swGrp}">${esc(x.name)} · ${x.ids.filter(libGet).length}</button>`).join('')}</div>${g?`<div class="tiles" style="margin-top:10px">${g.ids.map(libGet).filter(Boolean).map(T).join('')||'<p class="empty">Nothing in this group yet.</p>'}</div>`:''}`:''}`}
@@ -4962,7 +5001,7 @@ function tRow(x,pg,mx){
 /* the rows of one full list: what the search box and the sort pill leave, 50 at a time */
 function tItems(){
  const q=norm(($('tQ')||{}).value||'');let L=tPg==='liked'?likedAll().map(l=>Object.assign({n:l.t,sub:l.a,sn:(DB.stations.find(x=>x.id===l.sid)||{}).name||''},l)):tasteData()[tPg]||[];
- if(q)L=L.filter(x=>norm(x.n+' '+(x.sub||'')).includes(q));
+ if(q)L=L.filter(x=>normHas(x.n+' '+(x.sub||''),q));
  if(tSort==='az')L=L.slice().sort((a,b)=>a.n.localeCompare(b.n));
  if(tSort==='st')L=L.slice().sort((a,b)=>(a.sn||'').localeCompare(b.sn||''));
  return L}
@@ -5696,7 +5735,7 @@ function restoreRead(file){
 }
 function restoreDo(){
  if(!restorePend)return;au.pause();wantPlay=false;for(const k in RT)delete RT[k];
- {const tok=DB.lbt,usr=DB.lbu,keep={tok:DB.tok,dev:DB.dev,tokAt:DB.tokAt,me:DB.me,own:DB.own,sb:DB.sb,sat:DB.sat,sme:DB.sme};DB=Object.assign(fresh0(),restorePend,keep);if(!DB.lbt){if(tok&&(!DB.lbu||DB.lbu===usr)){DB.lbt=tok;DB.lbu=usr}else DB.lbu=''}}restorePend=null;DB.cur=null;BADSTART=false;
+ {const tok=DB.lbt,usr=DB.lbu,keep={tok:DB.tok,dev:DB.dev,tokAt:DB.tokAt,me:DB.me,own:DB.own,sb:DB.sb,sat:DB.sat,sme:DB.sme};DB=Object.assign(fresh0(),restorePend,keep);if(!DB.lbt){if(tok&&(!DB.lbu||DB.lbu===usr)){DB.lbt=tok;DB.lbu=usr}else DB.lbu=''}}restorePend=null;try{keyFix(DB)}catch(e){}DB.cur=null;BADSTART=false;
  renderApp();saveNow();closeSheet();location.hash='stations';route();renderStations();toast('Your backup is restored.');
 }
 function forgetAll(){
@@ -5783,7 +5822,7 @@ addEventListener('hashchange',route);
  setTimeout(()=>updateCheck(false),4000);
  const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
 })();
-window.__cy={NET,spreadArt,AIR,rng,fitLyr,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
+window.__cy={keyFix,keyWas,NET,spreadArt,AIR,rng,fitLyr,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
 </script>
 </body>
 </html>

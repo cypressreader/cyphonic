@@ -562,6 +562,44 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(!('sb' in bk) && !('tok' in bk), 'a backup file holds no sign-in or sync notes');
     } finally { for (const d of [A, B, C]) if (d) await d.ctx.close(); }
   };
+  tests['21 Dec: songs with Japanese, Korean or Russian titles are told apart, and find their full version'] = async () => {
+    /* saved by an earlier version: every song of an artist with no a-z letters had one key */
+    const old = { v: 1, stations: [{ id: 's1', name: 'World', kind: 'station', seeds: [{ type: 'song', t: 'Dreams', a: 'Fleetwood Mac' }], when: Date.now(), queue: [{ k: 'yoasobi|', t: '夜に駆ける', a: 'YOASOBI', it: { t: 'アイドル', a: 'YOASOBI', prev: 'https://audio.test/1.wav' } }], past: [], now: null,
+      no: { 'yoasobi|': { t: 'アイドル', a: 'YOASOBI', ts: 1 } }, ban: { '': '宇多田ヒカル' }, aw: { '': 2, 'fleetwood mac': 1 } }], cur: null,
+      liked: { '|': { t: 'Кукушка', a: 'Кино', ts: 5, sid: 's1' }, 'fleetwood mac|dreams': { t: 'Dreams', a: 'Fleetwood Mac', ts: 6, sid: 's1' } },
+      disliked: { 'iu|': 9 }, dl: { 'iu|': { t: '좋은 날', a: 'IU' } }, tired: {}, skipped: { 'iu|': 2, 'yoasobi|': 1 }, artists: { '': { n: 'Кино', w: 3, p: 2 }, 'fleetwood mac': { n: 'Fleetwood Mac', w: 2, p: 1 } }, lastPlay: {}, banned: {}, recent: [], playlists: [], pins: [], groups: [], stats: {},
+      hist: [{ k: 'yoasobi|', t: 'アイドル', a: 'YOASOBI', ts: 3, sid: 's1' }, { k: 'yoasobi|', t: '夜に駆ける', a: 'YOASOBI', ts: 2, sid: 's1' }, { k: 'fleetwood mac|dreams', t: 'Dreams', a: 'Fleetwood Mac', ts: 1, sid: 's1' }] };
+    const { ctx, page } = await open({ store: old });
+    const r = await S(page, () => { const c = window.__cy, D = c.DB, s = D.stations[0]; return { k: [['アイドル', 'YOASOBI'], ['夜に駆ける', 'YOASOBI'], ['Кукушка', 'Кино'], ['좋은 날', '아이유'], ['アイドル (Japanese ver.)', 'YOASOBI']].map(x => c.keyOf(...x)),
+      liked: Object.keys(D.liked).sort(), dis: Object.keys(D.disliked), dl: Object.keys(D.dl), hist: D.hist.map(h => h.k), q: s.queue[0], no: Object.keys(s.no), ban: s.ban, aw: s.aw, sk: D.skipped, ar: D.artists }; });
+    ok(new Set(r.k).size === 5 && r.k.every(k => !/^\||\|$/.test(k)), 'five different songs have five different keys: ' + r.k.join(' / '));
+    /* the rule every key was made with before today: a title with a-z letters must give exactly the same key, or likes and history are orphaned */
+    const same = await S(page, () => { const was = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[\(\[](feat|ft|with|featuring)[^\)\]]*[\)\]]/g, ' ')
+        .replace(/[\(\[][^\)\]]*(remaster|version|edit|mono|stereo|single|mix|deluxe|bonus|anniversary|explicit|from )[^\)\]]*[\)\]]/g, ' ').replace(/\s[-–—]\s[^-–—]*(remaster|version|edit|mono|stereo|single|mix|deluxe|bonus)[^-–—]*$/, ' ').replace(/[’'`‘]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
+      return ['Dreams', 'Déjà Vu', 'Hoppípolla', 'Smørrebrød', 'Straße nach Ænima', '1979', '99 Problems', 'Don’t Stop Me Now', 'Heroes (2017 Remaster)', 'The Chain - Live', 'Stay (feat. Mikky Ekko)', 'Crazy in Love & More', 'Señorita', 'Ça plane pour moi', 'Łódź', '2 + 2 = 5', 'LOONA (이달의 소녀)', 'Lemon レモン', 'IU (아이유)', '…Baby One More Time', '¿Qué Hago Yo?', 'P!nk', '!!!', ''].filter(x => window.__cy.norm(x) !== was(x)); });
+    eq(same.join(' / '), '', 'titles with a-z letters keep the exact key they always had');
+    eq(r.liked.join(), 'fleetwood mac|dreams,кино|кукушка', 'a saved like moves to its song’s own key, and the others stay');
+    ok(r.dis.join() === 'iu|좋은 날' && r.dl.join() === 'iu|좋은 날', 'so does a dislike: ' + r.dis);
+    eq(r.hist.join(), 'yoasobi|アイドル,yoasobi|夜に駆ける,fleetwood mac|dreams', 'the history tells the two songs apart');
+    ok(r.q.k === 'yoasobi|夜に駆ける' && !r.q.it, 'a queued song that carried the other song’s sound looks it up afresh: ' + JSON.stringify(r.q));
+    ok(r.no.join() === 'yoasobi|アイドル' && r.ban['宇多田ヒカル'] && !('' in r.ban), 'never play and a block keep to the song and the artist they were for: ' + JSON.stringify([r.no, r.ban]));
+    ok(r.sk['iu|좋은 날'] === 2 && !('yoasobi|' in r.sk), 'a skip count moves when it can only be one song’s, and goes when two songs shared it: ' + JSON.stringify(r.sk));
+    ok(r.ar['кино'] && r.ar['кино'].w === 1 && !r.ar[''] && r.aw['fleetwood mac'] === 1 && !('' in r.aw), 'an artist’s liking is counted again from the likes: ' + JSON.stringify([r.ar, r.aw]));
+    eq(await S(page, () => { const c = window.__cy, a = JSON.stringify(c.DB); c.keyFix(c.DB); return JSON.stringify(c.DB) === a; }), true, 'running it again changes nothing');
+    /* Apple's record for one is not handed to the other; full versions are found; a singer covering it is not */
+    const p = await S(page, () => { const c = window.__cy, V = (id, title, ch, len) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len || '4:00' }, ownerText: { runs: [{ text: ch }] }, ownerBadges: [] } });
+      const pick = (t, a, L) => c.ytPick({ x: L }, { t, a, k: 'x' }, { ms: 240000, alb: '' }).slice();
+      return [pick('アイドル', 'YOASOBI', [V('aaaaaaaaaaa', 'YOASOBI「アイドル」 Official Music Video', 'Ayase / YOASOBI'), V('bbbbbbbbbbb', 'YOASOBI「夜に駆ける」 Official Music Video', 'Ayase / YOASOBI'), V('ccccccccccc', 'YOASOBI「アイドル」 歌ってみた', 'Someone')]),
+        pick('Кукушка', 'Кино', [V('ddddddddddd', 'Кино - Кукушка', 'Кино')]), pick('좋은 날', '아이유', [V('eeeeeeeeeee', '아이유 - 좋은 날', '1theK')]),
+        pick('Lightning Crashes', 'Live', [V('fffffffffff', 'Live - Lightning Crashes (Official Music Video)', 'LiveVEVO'), V('ggggggggggg', 'Live - Lightning Crashes (Live at Woodstock)', 'LiveVEVO')]),
+        pick('Dreams', 'Fleetwood Mac', [V('hhhhhhhhhhh', 'Fleetwood Mac - Dreams (Live)', 'Fleetwood Mac'), V('iiiiiiiiiii', 'Fleetwood Mac - Dreams (Official Audio)', 'Fleetwood Mac')])].map(x => x.join()); });
+    eq(p.join(' '), 'aaaaaaaaaaa ddddddddddd eeeeeeeeeee fffffffffff iiiiiiiiiii', 'each song finds its own full version, not a cover or a concert, and a band named Live is found too');
+    /* another device on an earlier version puts an old key into the account's copy: it moves when that copy comes in */
+    ok(await S(page, () => { const c = window.__cy, o = JSON.parse(JSON.stringify(c.DB)); o.liked['|'] = { t: '夜空ノムコウ', a: 'スマップ', ts: 8, sid: 's1' }; syApply(o); return !!c.DB.liked['スマップ|夜空ノムコウ'] && !c.DB.liked['|'] && !!c.DB.liked['fleetwood mac|dreams']; }), 'an old key arriving from another device moves too');
+    await S(page, () => { window.__cy.DB.hist.unshift({ k: 'x', t: '夜に駆ける', a: 'YOASOBI', ts: 9, sid: 's1' }); });
+    ok(await S(page, () => normHas('夜に駆ける YOASOBI', norm('夜に')) && !normHas('Dreams Fleetwood Mac', norm('夜に')) && normHas('Dreams Fleetwood Mac', norm('Dréams'))), 'searching your own lists works in those letters');
+    await ctx.close();
+  };
   tests['6.5: sign in: the owner, People, three devices'] = async () => {
     const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map();
     const CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); },
