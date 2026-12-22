@@ -19,7 +19,7 @@
 :root{color-scheme:dark;--bg:#111315;--deep:#111315;--panel:#1b1e20;--el:#282d2c;--line:#25292b;--line2:#555b58;--ink:#FFFFFF;--soft:#a7a7a7;--emerald:#4DE6A6;--mint:#4DE6A6;--acc:#4DE6A6;--on:#04150e;--sheet:#1b1e20;--sw:#4a4f4d;--veil:rgb(255 255 255/.1);--tb:#006b3e;--cool:#8fb8ff;--cv:#2f8aa6;--cyan:#00E5D0}
 :root[data-look=light]{color-scheme:light;--bg:#f7f8f6;--deep:#f7f8f6;--panel:#fff;--el:#eceeec;--line:#e1e4e1;--line2:#b5b5b5;--ink:#121212;--soft:#5e5e5e;--acc:#0a7a4e;--sheet:#fff;--sw:#cfcfcf;--veil:rgb(0 0 0/.07);--tb:#4DE6A6;--cool:#2a5fc0}
 :root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}::placeholder{color:var(--soft);opacity:1}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
 button,input{font:inherit;color:inherit}
@@ -55,7 +55,7 @@ img{display:block}
 .art{width:min(100%,320px);aspect-ratio:1;margin:0 auto;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.45);background:var(--panel)}
 .art img,.art svg,.thumb img,.thumb svg{display:block;width:100%;height:100%;object-fit:cover}
 .info{text-align:center;margin-top:20px}
-.info h2{font-size:28px;overflow-wrap:anywhere}
+.info h1{font-size:28px;overflow-wrap:anywhere}
 .info p{color:var(--soft);font-size:20px;margin-top:4px}
 .why{display:flex;align-items:flex-start;justify-content:center;gap:7px;margin:10px auto 0;font-size:15px;color:var(--soft);max-width:36ch;text-align:left}
 .why svg{flex:none;color:var(--acc);margin-top:3px}
@@ -306,7 +306,7 @@ html{overflow-x:clip}
 /* 3.9: the player owns its screen; Home plays in one tap; a small player follows you; car mode */
 .playing .brand{display:none}.playing #carBtn{margin-right:auto}
 @media(max-width:679px){.playing #stBtn{margin-top:-58px;width:fit-content;max-width:calc(100% - 116px)}.np{gap:14px}}
-.info{display:flex;align-items:center;gap:8px;max-width:360px;margin:16px auto 0;text-align:left}.info>div{flex:1;min-width:0}.info h2{font-size:28px;line-height:1.2}
+.info{display:flex;align-items:center;gap:8px;max-width:360px;margin:16px auto 0;text-align:left}.info>div{flex:1;min-width:0}.info h1{font-size:28px;line-height:1.2}
 .why{max-width:360px;justify-content:flex-start}
 .preview{margin-top:14px}.out svg{display:block}
 .controls{align-items:center;justify-items:center;margin-top:14px}
@@ -342,7 +342,7 @@ html{overflow-x:clip}
 .mgo b{display:block;font-size:15px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.mgo small{display:block;font-size:13px;color:var(--soft);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mb{width:46px;height:48px;flex:none;border:0;background:none;color:var(--ink);display:grid;place-items:center;border-radius:50%}
 .mb[aria-pressed=true]{color:var(--acc)}.mb.busy svg{animation:spin 1s linear infinite}
-.app.hasmini{padding-bottom:calc(164px + var(--sb))}.app.hasmini~.toast{bottom:calc(156px + var(--sb))}.app.playing~.toast{top:calc(var(--st) + 6px);bottom:auto}
+.app.hasmini{padding-bottom:calc(164px + var(--sb))}.app.hasmini~.toast{bottom:calc(156px + var(--sb))}.app.playing~.toast{bottom:calc(12px + var(--sb))}.app.playing~.toast:has(#toastAlt:not([hidden])) p{min-width:100%}
 .car{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;grid-template-rows:auto auto 1.25fr 1fr 1fr;gap:12px;padding:calc(14px + var(--st)) 16px calc(16px + var(--sb))}
 .car[hidden]{display:none}
 .carTop{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
@@ -404,7 +404,7 @@ html{overflow-x:clip}
 #v-playing.lyon #art{visibility:hidden}
 .lyv{position:absolute;z-index:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;text-align:left;padding:24px 6px 40px;cursor:pointer;
  -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent)}
-.lyv[hidden]{display:none}.lyv p{margin:0;padding:5px 0;font-size:28px;line-height:1.22;font-weight:700;color:color-mix(in srgb,var(--ink) 50%,transparent);transition:color .25s}
+.lyv[hidden]{display:none}.lyv p{margin:0;padding:5px 0;font-size:28px;line-height:1.22;font-weight:700;color:color-mix(in srgb,var(--ink) 72%,transparent);transition:color .25s}
 .lyv p.on{color:var(--ink)}.lyv .fine{font-size:15px;font-weight:400;line-height:1.45;color:var(--soft);margin-top:14px}
 .ly1{height:36px;display:flex;align-items:center;gap:8px;max-width:360px;margin:6px auto 0;font-size:17px;font-weight:600;line-height:1.15;overflow:hidden}
 .ly1[hidden]{display:none}.ly1 svg{flex:none;color:var(--soft)}
@@ -415,10 +415,14 @@ html{overflow-x:clip}
  .playing #stBtn{position:absolute;z-index:2;top:calc(var(--st) + 8px);left:40px;right:40px;width:auto!important;max-width:none!important;margin:0!important;padding:0 4px;min-height:48px;color:var(--ink)}
  .playing #stBtn>span:first-child{color:var(--soft)}.playing #stBtn b{color:var(--ink)}
  /* 5.0: the Fold's framed cover on the phone too (David, 16 Dec): a square card with a deep shadow on the glow, sized by fitArt0 */
- #v-playing #art{margin:calc(var(--st) + 60px) auto 0;aspect-ratio:1/1;border-radius:12px;overflow:hidden;box-shadow:0 24px 50px rgb(0 0 0/.6),0 0 0 1px rgb(255 255 255/.12);position:relative}
+ #v-playing #art{margin:calc(var(--st) + 60px + var(--sth,0px)) auto 0;aspect-ratio:1/1;border-radius:12px;overflow:hidden;box-shadow:0 24px 50px rgb(0 0 0/.6),0 0 0 1px rgb(255 255 255/.12);position:relative}
  #v-playing #art img{width:100%;height:100%;object-fit:cover}
  #v-playing .lyv{padding:calc(var(--st) + 64px) 24px 40px}
- #v-playing .info{margin-top:calc(14px + var(--xg,0px))}#v-playing .controls{margin-top:calc(14px + var(--xg,0px))}#v-playing .npbar{margin-top:calc(16px + var(--xg,0px))}#v-playing .side{margin-top:30px}
+ #v-playing .info{margin-top:calc(14px + var(--xg,0px))}#v-playing .controls{margin-top:calc(14px + var(--xg,0px))}#v-playing .npbar{margin-top:calc(16px + var(--xg,0px))}#v-playing .side{margin-top:30px;scroll-margin-top:var(--st);min-height:calc(100dvh - var(--st));overflow-anchor:none} /* a tab still loading is short: the tabs keep their place at the top */
+ /* 21 Dec: the tabs stop under the clock while the list scrolls, and the songs melt into frosted glass before they reach it */
+ #v-playing #tabs{position:sticky;top:var(--st);z-index:3}
+ #v-playing #tabs.stuck{border-color:transparent}
+ #v-playing #tabs.stuck::before{content:'';position:absolute;z-index:-1;inset:calc(-1*var(--st)) -20px -14px;pointer-events:none;background:rgb(var(--vl)/.55);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);-webkit-mask-image:linear-gradient(#000 calc(100% - 16px),transparent);mask-image:linear-gradient(#000 calc(100% - 16px),transparent)}
 }
 /* 4.4: the Fold's inner screen. The player's top bar is gone, so it keeps clear of the status bar itself */
 /* 4.7 (review): the Fold's song block takes the cover's width; Home's search matches Library's; one Jump back in tile spans the row */
@@ -443,7 +447,7 @@ html{overflow-x:clip}
  :where(:root:not(.seg)) #v-playing.on{position:fixed;top:0;left:0;right:0;height:100dvh;margin:0 auto;overflow:hidden;box-sizing:border-box;z-index:1}
  :where(:root:not(.seg)) #v-playing .side{display:flex;flex-direction:column}:where(:root:not(.seg)) #v-playing .side>[role=tabpanel]{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
  :where(:root:not(.seg)) #v-playing #art{border-radius:12px;box-shadow:0 30px 70px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.14)}
- :where(:root:not(.seg)) #v-playing .info h2{font-size:22px;line-height:1.2}:where(:root:not(.seg)) #v-playing .info p{font-size:17px;margin-top:2px}:where(:root:not(.seg)) #v-playing .why{font-size:14px;margin-top:6px}
+ :where(:root:not(.seg)) #v-playing .info h1{font-size:22px;line-height:1.2}:where(:root:not(.seg)) #v-playing .info p{font-size:17px;margin-top:2px}:where(:root:not(.seg)) #v-playing .why{font-size:14px;margin-top:6px}
  :where(:root:not(.seg)) #v-playing .controls{margin-top:10px}:where(:root:not(.seg)) #v-playing .npbar{margin-top:6px}
  #v-playing .side>.npbar{flex:none;width:100%;margin:0 auto;padding-top:0}#v-playing .side>.stsum{flex:none;margin:2px 0 10px}
 }
@@ -484,7 +488,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 .mycard,.mycard small{color:#fff}.mycard .eyeb{opacity:.85}.mycard b{font-size:32px;text-shadow:0 2px 14px rgb(0 0 0/.35)}.mycard small#mycSub{font-size:15px;opacity:.9}
 .mycard button{width:56px;height:56px;right:18px;bottom:18px;box-shadow:0 8px 22px rgb(0 0 0/.35)}.mycard button svg{width:24px;height:24px}
 #mycMoods .chip{border-radius:8px}#mycMoods .chip::before{font-size:15px;opacity:.8}
-#mycMoods [data-mym=""]::before{content:'✦'}#mycMoods [data-mym=wind]::before{content:'☾'}#mycMoods [data-mym=focus]::before{content:'◎'}#mycMoods [data-mym=drive]::before{content:'➜'}#mycMoods [data-mym=workout]::before{content:'ϟ'}#mycMoods [data-mym=now]::before{content:'◷'}
+#mycMoods [data-mym=""]::before{content:'✦' / ''}#mycMoods [data-mym=wind]::before{content:'☾' / ''}#mycMoods [data-mym=focus]::before{content:'◎' / ''}#mycMoods [data-mym=drive]::before{content:'➜' / ''}#mycMoods [data-mym=workout]::before{content:'ϟ' / ''}#mycMoods [data-mym=now]::before{content:'◷' / ''}
 /* Jump back in: six tiles, one cover each */
 .jt{min-height:64px;gap:12px;background:var(--panel)}.jt .pa{position:relative;flex:none;width:64px;align-self:stretch;display:block}.jt .pa .cov{width:64px;height:100%;min-height:64px}
 .jt .nowb{left:6px;bottom:6px;height:18px;padding:4px 5px}.jt b{font-size:15px}.jt.on b{color:var(--acc)}
@@ -556,7 +560,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 .mycard .mybg{grid-template-columns:repeat(3,1fr)}.mycard .mybg img,.mycard .mybg svg{filter:none;transform:none;opacity:1}
 .mycard .mybg::after{background:linear-gradient(90deg,rgb(12 14 15/.92) 30%,rgb(12 14 15/.35))}
 .mycard .eyeb{color:#4DE6A6;opacity:1;letter-spacing:.06em}.mycard b{font-size:34px;text-shadow:none}
-#mycMoods [data-mym=chill]::before{content:'≈'}#mycMoods [data-mym=happy]::before{content:'☀'}#mycMoods [data-mym=deep]::before{content:'◇'}#mycMoods [data-mym=new]::before{content:'✧'}
+#mycMoods [data-mym=chill]::before{content:'≈' / ''}#mycMoods [data-mym=happy]::before{content:'☀' / ''}#mycMoods [data-mym=deep]::before{content:'◇' / ''}#mycMoods [data-mym=new]::before{content:'✧' / ''}
 /* Recently played: covers you swipe through */
 #jbiTiles{display:grid;grid-auto-flow:column;grid-auto-columns:120px;grid-template-columns:none;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}#jbiTiles::-webkit-scrollbar{display:none}
 #jbiTiles .jt{flex-direction:column;align-items:stretch;gap:7px;background:none;padding:0;min-height:0;border-radius:0;overflow:visible}
@@ -661,7 +665,6 @@ html.pvt::view-transition-group(cyart){z-index:3}
 /* a station without a picture glows in its tile's color, not near-black behind dark words */
 .backdrop .blur{background-color:var(--cv)}
 /* a dark cover in the light look (or a pale one in the dark look) gets a stronger veil so the words stay easy to read */
-:root.artlt:where(:not(.seg)) .playing .backdrop::after{background:radial-gradient(ellipse 70% 60% at 35% 30%,rgb(0 0 0/.42),rgb(0 0 0/.66) 70%),linear-gradient(transparent 45%,rgb(0 0 0/.8))}
 @media(min-width:680px){
  /* Recently played: two rows of three instead of one row to swipe */
  #jbiTiles{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-columns:auto;overflow:visible;margin:0;padding:0}
@@ -681,7 +684,7 @@ html.pvt::view-transition-group(cyart){z-index:3}
 :root{--bg:#0b100d;--deep:#0b100d;--panel:#151c18;--el:#1f2823;--line:#243029;--line2:#4b5a51;--ink:#eef3ee;--soft:#a9b6ad;--mint:#4DE6A6;--emerald:#4DE6A6;--acc:#4DE6A6;--on:#08180b;--sheet:#141b17;--veil:rgb(255 255 255/.08);--vl:11 16 13;
  --display:'Fraunces',Georgia,'Noto Serif',serif}
 :root[data-look=light]{--bg:#f2f0e8;--deep:#f2f0e8;--panel:#fbfaf5;--el:#e7e4d9;--line:#dcd8cb;--line2:#a9a493;--ink:#13221a;--soft:#4a5850;--mint:#1f6b37;--emerald:#1f6b37;--acc:#1f6b37;--on:#fff;--sheet:#fbfaf5;--veil:rgb(19 34 26/.07);--vl:242 240 232}
-.hero h1,.lhead h1,.sec,.greet h2,.mycard b,#v-playing #title,#sheetTitle,.find q{font-family:var(--display);font-weight:500;font-variation-settings:"SOFT" 50;letter-spacing:-.01em}
+.hero h1,.lhead h1,.sec,.greet h1,.mycard b,#v-playing #title,#sheetTitle,.find q{font-family:var(--display);font-weight:500;font-variation-settings:"SOFT" 50;letter-spacing:-.01em}
 .sec{font-size:22px;line-height:1.15}#recentBlock .sec{font-family:inherit;font-variation-settings:normal;letter-spacing:.06em}
 .hero h1,.lhead h1{font-size:clamp(28px,8vw,34px);line-height:1.08}
 .brand>span:last-child{font-family:var(--display);font-weight:600;font-size:24px;font-variation-settings:"SOFT" 100}
@@ -694,7 +697,6 @@ html.pvt::view-transition-group(cyart){z-index:3}
 @media(prefers-reduced-motion:reduce){.playing .backdrop .blur{animation:none!important}}
 :where(:root:not(.seg)) .playing .backdrop .blur,.seg .playing .backdrop .blur{animation:cyBreath var(--br,7.5s) ease-in-out infinite alternate}
 :where(:root:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(var(--vl)/.1),rgb(var(--vl)/.45) 50%,rgb(var(--vl)/.9) 88%)}
-:root.artlt:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(var(--vl)/.35),rgb(var(--vl)/.62) 50%,rgb(var(--vl)/.92) 88%)}
 #v-playing #title{font-size:clamp(26px,7.6vw,32px);line-height:1.08}
 #v-playing #art{border-radius:16px}
 .pp{box-shadow:0 10px 28px -10px color-mix(in srgb,var(--acc) 70%,transparent)}
@@ -719,12 +721,12 @@ html.pvt::view-transition-group(cyart){z-index:3}
 .greet{display:none;margin:6px 0 14px}
 #v-start.warm .greet{display:block}
 .greet small{display:block;font-size:14px;color:var(--soft)}
-.greet h2{font-size:clamp(26px,7.4vw,34px);line-height:1.08;margin:2px 0 0;text-wrap:balance}
+.greet h1{font-size:clamp(26px,7.4vw,34px);line-height:1.08;margin:2px 0 0;text-wrap:balance}
 #v-start .search input{min-width:0;text-overflow:ellipsis}
 .mycard{min-height:236px;border-radius:24px;padding:20px 96px 20px 20px}
-.mycard .mybg::after{background:linear-gradient(180deg,rgb(0 0 0/.08) 20%,rgb(6 12 8/.82))}
+.mycard .mybg::after{z-index:2;background:linear-gradient(90deg,rgb(0 0 0/.5),transparent 60%),linear-gradient(180deg,rgb(0 0 0/.08) 20%,rgb(6 12 8/.82))} /* 21 Dec: a shade behind the words on the left, whatever covers land there */
 .mycard .mybg img,.mycard .mybg svg{filter:blur(16px) saturate(1.4);transform:scale(1.25)}
-.mycard .eyeb{color:#c9f7b8;text-transform:none;letter-spacing:0;font-size:14px;font-weight:600}
+.mycard .eyeb{color:#fff;text-transform:none;letter-spacing:0;font-size:14px;font-weight:600}
 .mycard b{font-size:clamp(30px,8.6vw,36px);line-height:1.05}
 .mycard button{background:#4DE6A6;color:#08180b}
 #mycMoods{margin-top:12px} /* the moods keep the covers' small corners and the green fill (David's earlier pick) */
@@ -808,7 +810,7 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 @media(min-width:680px){
  :where(:root:not(.seg)) #v-playing.on{padding:calc(var(--st) + 4px) 0 calc(var(--sb) + 8px)}
  :where(:root:not(.seg)) #v-playing .np{grid-template-columns:minmax(0,56fr) minmax(0,44fr);gap:0;height:100%;align-items:stretch}
- :where(:root:not(.seg)) #v-playing .np>div:first-child{position:relative;padding:58px 20px 0;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center}
+ :where(:root:not(.seg)) #v-playing .np>div:first-child{position:relative;padding:calc(58px + var(--sth,0px)) 20px 0;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center}
  :where(:root:not(.seg)) #v-playing .np>div:first-child>*{width:100%;box-sizing:border-box}
  :where(:root:not(.seg)) #v-playing #art{flex:none;margin:8px auto 0}
  :where(:root:not(.seg)) #v-playing .info{margin-top:16px}
@@ -818,7 +820,7 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
  :where(:root:not(.seg)) .playing #stBtn{position:absolute;top:8px;left:64px;right:64px;width:auto!important;max-width:none!important;margin:0!important;min-height:48px}
  #npUp,.sdx,#v-playing .peek{display:none!important}
  :where(:root:not(.seg)) #v-playing #pLy .lyrics{max-height:calc(100dvh - var(--st) - var(--sb) - 170px)}
- :where(:root:not(.seg)) #v-playing #pLy .lyrics p{font-size:26px;font-weight:700;line-height:1.25;padding:7px 0;color:color-mix(in srgb,var(--ink) 45%,transparent)}
+ :where(:root:not(.seg)) #v-playing #pLy .lyrics p{font-size:26px;font-weight:700;line-height:1.25;padding:7px 0;color:color-mix(in srgb,var(--ink) 72%,transparent)}
  :where(:root:not(.seg)) #v-playing #pLy .lyrics p.on{color:var(--ink)}
 }
 .sdx{display:none}
@@ -864,7 +866,8 @@ body:has(.app.playing) nav{display:none}
    Light look: tinted by the cover, never washed to white (David, 19 Dec: 'a bit more of the effect, maybe 15% more'). */
 @property --c1{syntax:'<color>';inherits:true;initial-value:#4DE6A6}
 @property --c2{syntax:'<color>';inherits:true;initial-value:#00E5D0}
-:root{transition:--c1 1.4s,--c2 1.4s}
+@property --vd{syntax:'<number>';inherits:true;initial-value:.6}
+:root{transition:--c1 1.4s,--c2 1.4s,--vd .6s}
 .backdrop>i{display:none;position:absolute;pointer-events:none}
 .playing .backdrop>i{display:block}
 .playing .backdrop .blur,.seg .playing .backdrop .blur{display:block;inset:auto;left:37.5%;top:30%;width:25%;height:25%;filter:blur(28px) saturate(1.5);transform:scale(4.6);opacity:.85;animation:none;transition:none}
@@ -877,10 +880,12 @@ body:has(.app.playing) nav{display:none}
 @keyframes cyD2{from{transform:translate(6%,5%) rotate(8deg) scale(1.1)}to{transform:translate(-8%,-6%) rotate(-12deg) scale(.95)}}
 .backdrop .bloom{inset:0;background:radial-gradient(60% 45% at 50% 35%,color-mix(in oklab,var(--c1) 60%,#fff),transparent 70%);opacity:0;mix-blend-mode:screen;animation:cyBloom var(--bl,26s) ease-in-out infinite 3s}
 @keyframes cyBloom{0%,100%{opacity:0}10%,14%{opacity:.45}33%{opacity:0}}
+.bgrest .backdrop>i{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){.backdrop .b1,.backdrop .b2,.backdrop .bloom,.backdrop .blur.xf{animation:none!important}}
 /* the veil keeps the words readable: dark darkens toward the buttons; light lifts toward a pale tint of the cover, not white */
-:where(:root:not(.seg)) .playing .backdrop::after,:root.artlt:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(0 0 0/.06),rgb(0 0 0/.14) 45%,rgb(var(--vl)/.42) 82%,rgb(var(--vl)/.6))}
-:root.artlt:where(:not(.seg)) .playing .backdrop::after{background:linear-gradient(rgb(0 0 0/.15),rgb(0 0 0/.3) 45%,rgb(var(--vl)/.55) 82%,rgb(var(--vl)/.72))}
+/* 21 Dec: as dark as each cover needs (--vd, set by artTint from how bright the cover is: .32 for a dark one, .67 for a white one), so words read over any cover and its color stays */
+.playing .backdrop::after,.seg .playing .backdrop::after{display:block;content:'';position:absolute;inset:0;background:linear-gradient(rgb(0 0 0/var(--vd)),rgb(0 0 0/var(--vd)) 45%,rgb(var(--vl)/calc(var(--vd)*.4 + .5)) 85%,rgb(var(--vl)/calc(var(--vd)*.4 + .58)))}
+#v-playing{--soft:#d3dbd5}
 /* 2. One button system (David: 'Send vs Forget this, uneven'): every button a pill of one height, in three kinds -
    filled (.solid, the one main action), soft (the plain .btn) and quiet text (.quiet). Side by side they share a height. */
 .btn,.primary{min-height:48px;padding:0 22px;border:0;border-radius:99px;background:var(--el);color:var(--ink);font-size:15px;font-weight:600;letter-spacing:.01em;justify-content:center}
@@ -904,7 +909,7 @@ body:has(.app.playing) nav{display:none}
 :root[data-look=light]{--bg:#f4f6f5;--deep:#f4f6f5;--panel:#fff;--el:#eaefec;--line:#dbe2de;--line2:#aab5ae;--ink:#0e1a13;--soft:#556259;--mint:#187a42;--emerald:#187a42;--acc:#187a42;--on:#fff;--sheet:#fff;--veil:rgb(14 26 19/.06);--vl:244 246 245;--tint:#dff3e6}
 /* L1 (20 Dec review): the player keeps its dark, colored look whichever look the rest of the app uses: a cover's color diluted with white turned the
    screen pale and gray. Home, Explore, Library and the sheets stay light. The rules that once adapted the player to the light look are gone */
-:root[data-look=light] .app.playing #v-playing,:root[data-look=light] .playing .backdrop{color-scheme:dark;--bg:#0b100d;--deep:#0b100d;--panel:#151c18;--el:#1f2823;--line:#243029;--line2:#4b5a51;--ink:#eef3ee;--soft:#a9b6ad;--mint:#4DE6A6;--emerald:#4DE6A6;--acc:#4DE6A6;--on:#08180b;--sheet:#141b17;--veil:rgb(255 255 255/.08);--vl:11 16 13;--tint:rgb(133 243 107/.14);color:var(--ink)}
+:root[data-look=light] .app.playing #v-playing,:root[data-look=light] .playing .backdrop{color-scheme:dark;--bg:#0b100d;--deep:#0b100d;--panel:#151c18;--el:#1f2823;--line:#243029;--line2:#4b5a51;--ink:#eef3ee;--soft:#d3dbd5;--mint:#4DE6A6;--emerald:#4DE6A6;--acc:#4DE6A6;--on:#08180b;--sheet:#141b17;--veil:rgb(255 255 255/.08);--vl:11 16 13;--tint:rgb(133 243 107/.14);color:var(--ink)}
 :root[data-look=light] .card,:root[data-look=light] .find,:root[data-look=light] .near,:root[data-look=light] #jbiTiles>.jt:first-child:not(:only-child){box-shadow:none;border:1px solid var(--line)}
 :root[data-look=light] .sheet section{border:1px solid var(--line)}
 /* 3. Artists in a station: round pictures in a row, songs as covers, ideas with a + */
@@ -977,7 +982,6 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 :root .stile.world .cov .flag{position:relative;left:0;top:0;align-self:flex-end;flex:none;font-size:18px;line-height:1.15;grid-row:auto}
 :root .stile.world .cov>span{align-self:flex-end;min-width:0;font-family:var(--display);font-weight:500;font-size:18px;line-height:1.1;color:#fff}
 .seg .playing .backdrop{position:fixed;inset:0;height:auto;background:var(--bg)}
-.seg .playing .backdrop::after{display:block;content:'';position:absolute;inset:0;background:rgb(0 0 0/.22)}
 /* 9.3.1 (David's Fold recording): the right side had a small cover squeezed beside wrapped words; now a bigger cover beside the
    name, the buttons on one line under them; and the left column's title row keeps Play short so it never runs into 'Library' */
 
@@ -993,8 +997,8 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 @media(min-width:680px){
  /* 9.7 (David, 21 Dec: without a division 'it looks odd'; he picked frosted glass): Up next, Lyrics and This song sit in a frosted panel that takes
     the color of the moving background behind it */
- :where(:root:not(.seg)) #v-playing .side{background:rgb(255 255 255/.07);-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);border:1px solid rgb(255 255 255/.12);border-radius:26px;margin:0 18px 18px 6px;padding:6px 16px 8px}
- :where(:root:not(.seg)) #upnext .meta small{color:color-mix(in srgb,var(--ink) 74%,transparent)}
+ :where(:root:not(.seg)) #v-playing .side{/* 21 Dec: no blur of its own; the background behind it is already soft, and blurring it again on every frame cost a fifth of the drawing */background:rgb(255 255 255/.07);border:1px solid rgb(255 255 255/.12);border-radius:26px;margin:0 18px 18px 6px;padding:6px 16px 8px}
+ :where(:root:not(.seg)) #upnext .meta small{color:color-mix(in srgb,var(--ink) 90%,transparent)}
  :where(:root:not(.seg)) #v-playing .side .tabs{margin:4px 0 6px;padding:0}
  :where(:root:not(.seg)) #v-playing .side>[role=tabpanel]{padding-inline:0 4px}
  :where(:root:not(.seg)) #v-playing #pUp{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent);padding-bottom:48px}
@@ -1015,7 +1019,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
  #v-stations.secs>*{grid-column:2;min-width:0}
  #libNav>.lhead{flex-wrap:wrap;row-gap:8px;padding-bottom:14px}
  #libNav>.lhead h1{flex-basis:100%}
- #libSecH{display:none}#v-stations.secs #libSecH{display:block;grid-row:1;align-self:start;margin:0 0 4px;padding-top:20px;font-family:var(--display);font-weight:500;font-size:28px}
+ #libSecH{display:none}#libSecH:empty{display:none!important}#v-stations.secs #libSecH{display:block;grid-row:1;align-self:start;margin:0 0 4px;padding-top:20px;font-family:var(--display);font-weight:500;font-size:28px}
  #v-stations.secs .lpw,#v-stations.secs .lfil,#v-stations.secs #statsBtn{display:none}
  #libNav{grid-column:1!important;grid-row:1/span 30;position:sticky;top:var(--lt,0);height:0;display:flex;flex-direction:column;gap:2px}#libNav>*{flex:none}
  .lnav{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 10px 6px 6px;border:0;border-radius:16px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .2s}
@@ -1047,7 +1051,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 </style>
 </head>
 <body>
-<div class="app" id="app">
+<div class="app" id="app" role="main">
  <div class="backdrop" aria-hidden="true"><div class="blur" id="blur"></div><i class="b1"></i><i class="b2"></i><i class="bloom"></i></div>
  <header class="top">
   <div class="brand"><span class="markbox" aria-hidden="true"><img id="mark" src="logo.png" width="34" height="34" alt=""></span><span>Cyren<small></small></span></div>
@@ -1063,7 +1067,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
      <h1 id="h-start">Start a station</h1>
      <p>Type a song or artist. Cyren plays music like it.</p>
     </div>
-    <div class="greet" id="greet"><small id="greetT"></small><h2 id="greetH">What should we play?</h2></div>
+    <div class="greet" id="greet"><small id="greetT"></small><h1 id="greetH">What should we play?</h1></div>
     <div class="search">
      <label for="q">Song or artist</label>
      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -1117,7 +1121,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
     <button class="stbtn" id="stBtn" aria-haspopup="dialog"><span>Playing from</span><b><span id="stName"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b><span class="mode" id="stMode"></span></button>
     <div class="art" id="art"></div>
     <div class="lyv" id="lyv" hidden></div>
-    <div class="info"><div><h2 id="title"></h2><p id="artist" role="button" tabindex="0"></p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
+    <div class="info"><div><h1 id="title"></h1><p id="artist" role="button" tabindex="0"></p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
     <p class="why" id="why"></p>
     <p class="ly1" id="ly1" hidden aria-live="off"></p>
     <div class="trail" id="trail" role="group" aria-label="Rabbit hole trail" hidden></div>
@@ -2124,8 +2128,8 @@ if(IOSWEB){const wake=()=>{removeEventListener('touchend',wake,true);removeEvent
 let AWAY=false;/* the app is out of sight (Android says so: the web view itself is kept "visible", so the music is not paused) */
 const hid=()=>document.hidden||AWAY;
 /* 9.0: Android tells the page about the hinge: {top,bottom} in page pixels while the Fold is half-open and level, null otherwise */
-window.cyFold=h=>{const on=!!(h&&h.top>0&&h.bottom>=h.top);ROOT.classList.toggle('seg',on);if(on){ROOT.style.setProperty('--hy',h.top+'px');ROOT.style.setProperty('--hb',h.bottom+'px')}requestAnimationFrame(()=>{fitArt1();fitHome();sideFit()})};
-window.cyAway=a=>{AWAY=!!a;if(AWAY)saveNow();beatGo()};
+window.cyFold=h=>{const on=!!(h&&h.top>0&&h.bottom>=h.top);ROOT.classList.toggle('seg',on);if(on){ROOT.style.setProperty('--hy',h.top+'px');ROOT.style.setProperty('--hb',h.bottom+'px')}barTint();requestAnimationFrame(()=>{fitArt1();fitHome();sideFit()})};
+window.cyAway=a=>{AWAY=!!a;if(AWAY)saveNow();beatGo();bgGo()};
 const natHttp=()=>{const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.CapacitorHttp||null};
 /* On the web (cypressreader.com/Cyren), a page may not search YouTube itself, so a small relay on the same site does it */
 const YTR=TEST.ytRelay||(location.hostname==='cypressreader.com'&&/^\/cyren\//i.test(location.pathname)?'/Cyren/api/yt':'');
@@ -2426,7 +2430,17 @@ function advance(st,o){
  }
  playTrack(st,nx,{blend:o.blend||0});return true;
 }
-let PWR=false;function pwrCheck(){const n=N();if(n&&n.power)n.power().then(r=>{PWR=!!(r&&r.saver)}).catch(()=>{})}
+let PWR=false;function pwrCheck(){const n=N();if(n&&n.power)n.power().then(r=>{PWR=!!(r&&r.saver);bgGo()}).catch(()=>{})}
+/* 21 Dec: the player's moving background rests with the music: three seconds after a pause it glides to a stop, and it glides off again from the same
+   spot on play. Out of sight or in battery saver it stops at once. n = its speed, in tenths */
+const BGA={n:10,t:0,i:0};
+function bgGo(){
+ const off=hid()||PWR,rest=off||(au.paused&&!wantPlay),C=ROOT.classList,set=n=>{BGA.n=n;for(const e of document.querySelectorAll('.backdrop>i'))for(const a of e.getAnimations())a.updatePlaybackRate(n/10)};
+ const glide=to=>{clearInterval(BGA.i);BGA.i=setInterval(()=>{if(BGA.n!==to)set(BGA.n+Math.sign(to-BGA.n));if(BGA.n===to){clearInterval(BGA.i);if(!to)C.add('bgrest')}},150)};
+ clearTimeout(BGA.t);
+ if(off){clearInterval(BGA.i);set(0);C.add('bgrest')}
+ else if(!rest){C.remove('bgrest');if(BGA.n<10)glide(10)}
+ else if(!C.contains('bgrest'))BGA.t=setTimeout(()=>glide(0),3000)}
 async function measureAhead(st,my){
  for(const q of (st.queue||[]).slice(0,3)){if(my!==tok||PWR)return;if(q.file||sndReal(q))continue;
   let it=q.it;if(!it){try{it=await ensureIT(q,false)}catch(e){return}}
@@ -2556,11 +2570,18 @@ const setCv=c=>{if(c)ROOT.style.setProperty('--cv',c);else ROOT.style.removeProp
 /* 9.7: the play button's color, the cover's softened toward warm gray; none = Cyren mint */
 const setPk=c=>{if(c)ROOT.style.setProperty('--pk',`color-mix(in oklch,${c} 72%,#d9d6cf)`);else ROOT.style.removeProperty('--pk')};
 /* L1: the bar at the very top follows the screen under it; the player is dark in both looks */
-function barTint(){const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=ROOT.dataset.look==='light'&&!$('app').classList.contains('playing')?'#ffffff':'#121212'}
+/* 21 Dec: the clock and battery signs too. Android's own toolkit (SystemBars) keeps the last style it was told and puts it back on every fold and turn,
+   so it is told directly; it knew only the phone's own setting and drew black signs on Cyren's dark pages. look() then puts back the color behind the page */
+function barTint(){const top=!$('car').hidden||(sheetOpen()&&$('sheet').classList.contains('page')),light=ROOT.dataset.look==='light'&&(top||!$('app').classList.contains('playing'));
+ const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=light?'#ffffff':'#121212';
+ const n=N(),sb=n&&window.Capacitor.Plugins.SystemBars;if(sb&&sb.setStyle)try{sb.setStyle({style:light?'LIGHT':'DARK'}).catch(()=>{})}catch(e){}
+ return n&&n.look?n.look({light}):null}
+/* a sheet or car mode covers the page: what is behind it cannot be reached by keyboard or screen reader until it closes (messages stay reachable) */
+function behind(){$('app').inert=document.querySelector('nav').inert=!$('gate').hidden||sheetOpen()||!$('car').hidden;barTint();toastAt()}
 function applyLook(){const m=lookPref(),dark=SYSN!=null?SYSN:!matchMedia('(prefers-color-scheme: light)').matches,light=m==='light'||(m==='auto'&&!dark);
- if(light)ROOT.dataset.look='light';else delete ROOT.dataset.look;barTint();
+ if(light)ROOT.dataset.look='light';else delete ROOT.dataset.look;const lk=barTint();
  try{eqDraw()}catch(e){}
- let n=null;try{n=N()}catch(e){}if(n&&n.look)n.look({light}).then(r=>{if(r&&typeof r.night==='boolean'&&r.night!==SYSN){SYSN=r.night;applyLook()}}).catch(()=>{})}
+ if(lk)lk.then(r=>{if(r&&typeof r.night==='boolean'&&r.night!==SYSN){SYSN=r.night;applyLook()}}).catch(()=>{})}
 function setLook(m){try{if(m==='auto')localStorage.removeItem('cyphonic.look');else localStorage.setItem('cyphonic.look',m)}catch(e){}applyLook()}
 try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{SYSN=null;applyLook()})}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){SYSN=null;applyLook()}});
@@ -2568,15 +2589,17 @@ setTimeout(applyLook,0);
 /* 9.3: the cover's two colors also drift behind the player (--c1, --c2) */
 const tintSet=c=>{TINT.c=c;ROOT.style.setProperty('--c1',c[0]);ROOT.style.setProperty('--c2',c[1])};
 function artTint(src){
- if(TINT.k===src)return;TINT.k=src;tintSet(['#4DE6A6','#00E5D0']);setPk('');if(!src){setCv('');ROOT.classList.add('artdk');ROOT.classList.remove('artlt');return}
+ if(TINT.k===src)return;TINT.k=src;tintSet(['#4DE6A6','#00E5D0']);setPk('');ROOT.style.setProperty('--vd','.6');/* safe until the cover has been read */if(!src){setCv('');return}
  const im=new Image();im.crossOrigin='anonymous';
  im.onload=()=>{try{
   const c=document.createElement('canvas');c.width=c.height=12;const x=c.getContext('2d');x.drawImage(im,0,0,12,12);const d=x.getImageData(0,0,12,12).data,px=[];
   for(let i=0;i<d.length;i+=4){const r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,s=mx===mn?0:(mx-mn)/(1-Math.abs(2*l-1));
    let h=0;if(mx!==mn){h=mx===r?((g-b)/(mx-mn))%6:mx===g?(b-r)/(mx-mn)+2:(r-g)/(mx-mn)+4;h=(h*60+360)%360}px.push({h,s,l,w:s*(.3+Math.min(l,1-l))})}
   if(TINT.k!==src)return;
-  /* 5.9 (David): how light the cover is, so the player's veil can keep the words readable over it */
-  {const L=px.reduce((v,p)=>v+p.l,0)/px.length;ROOT.classList.toggle('artdk',L<.38);ROOT.classList.toggle('artlt',L>.72)}
+  /* 5.9 (David): how light the cover is, so the player's veil can keep the words readable over it. 21 Dec: by how bright its lighter part looks to the eye
+     (yellow is far brighter than blue), as an amount and not a switch */
+  {const g=[];for(let i=0;i<d.length;i+=4)g.push(Math.sqrt(.2126*d[i]**2+.7152*d[i+1]**2+.0722*d[i+2]**2)/255);g.sort((a,b)=>a-b);
+   ROOT.style.setProperty('--vd',clamp(1-.32/Math.max(g[108],.47),.1,.68).toFixed(2))}
   px.sort((a,b)=>b.w-a.w);/* 9.7: near-black and near-white dots carry no real color (a dark dot's hue is noise: gold rays on black read as lime) */
   const a=px.find(p=>p.l>.12&&p.l<.92&&p.s>=.15)||px[0];if(!a||a.s<.15){setCv('#8a8a8a');tintSet(['hsl(0 0% 62%)','hsl(0 0% 82%)']);eqDraw();return}/* a black-and-white cover: gray, not Cyren's green (David, 15 Dec) */
   /* L7: a second color counts only when the cover really has one: not near-black, and shared by at least a sixth of its colored dots (one stray dark dot used to pass) */
@@ -2630,6 +2653,7 @@ function eqPaint(cv,k,d,p,still){
 function beatTick(){BEAT.raf=0;if(eqDraw())BEAT.raf=requestAnimationFrame(beatTick)}
 function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick);else if(!BEAT.raf)eqDraw()}
 au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);document.addEventListener('visibilitychange',beatGo);
+for(const e of ['play','pause'])au.addEventListener(e,()=>bgGo());document.addEventListener('visibilitychange',()=>bgGo());
 function togglePlay(){
  const st=curSt();if(!st||!st.now)return;
  if(wantPlay&&(loadingNow||!au.paused)){wantPlay=false;
@@ -2766,7 +2790,8 @@ function renderPreview(){
  lyrTick();lsTick();
  const tn=(curSt()||{}).now||{},d=au.duration&&isFinite(au.duration)?au.duration:au.yt||tn.live?0:30,p=EQ.drag??(au.currentTime||0);
  /* 5.7: with full songs on, the first moment before the full song arrives says so, not "30-second preview" */
- const lb=au.yt?'Full song':tn.live?'Live':tn.file?'Live recording':ytLooking&&ytLooking===tn.k?'Getting the full song…':'30-second preview';if($('plabel').textContent!==lb){$('plabel').textContent=lb;$('npSeed').hidden=!!tn.live;$('plabel').classList.toggle('onair',lb==='Live')}
+ /* 21 Dec: the song's length; words only for what is unusual. Before the full song is loaded (after a restart) the album's length */
+ const ln=d&&au.yt?d:((tn.it||{}).ms||0)/1000,lb=au.yt||(!au.getAttribute('src')&&ytWanted()&&!tn.live&&!tn.file&&ytLooking!==tn.k)?(ln?fmt(ln):''):tn.live?'Live':tn.file?'Live recording':ytLooking&&ytLooking===tn.k?'Getting the full song…':'30-second preview';if($('plabel').textContent!==lb){$('plabel').textContent=lb;$('npSeed').hidden=!!tn.live;$('plabel').classList.toggle('onair',lb==='Live')}
  if(!BEAT.raf)eqDraw();$('ptime').textContent=fmt(p);
  const busy=wantPlay&&(loadingNow||(!au.paused&&au.readyState<3&&!au.ended));
  const s=busy?'busy':(au.paused||!wantPlay)?'play':'pause';
@@ -2802,7 +2827,7 @@ function npPlace(){const v=$('v-playing'),b=v.querySelector('.npbar'),s=$('stSum
 function fitTitle(){const e=$('title');if(!e||!e.offsetWidth)return;const mx=sideWide()?30:26,v=$('v-playing');let f=mx;v.style.setProperty('--tf',f+'px');
  while(f>18&&e.offsetHeight>Math.ceil(f*1.18*2)+2)v.style.setProperty('--tf',--f+'px')}
 function fitArt1(){npPlace();fitTitle();fitArt0();
-const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`}
+const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`;toastAt()}
 /* 5.9 (David's 5.9 photos): the lowest thing in the player is the station's settings line when it shows, not the icon row
    (measuring to the row left the line cut off on the phone and under the tab bar on the Fold) */
 const npLow=v=>{if(v.querySelector('.side>.npbar'))return v.querySelector('.controls');const s=$('stSum');return s&&!s.hidden&&s.offsetHeight?s:v.querySelector('.npbar')};
@@ -2830,7 +2855,9 @@ function fitArt0(){
 /* 4.3: the lyrics card keeps one height (two lines each); a longer line shrinks (to 13px at least) instead of resizing the player */
 const fitLyr=()=>{for(const[i,mx]of[['lyrNow',18],['lyrNext',15]]){const e=$(i);let f=mx;e.style.fontSize='';while(e.scrollHeight>e.clientHeight+1&&f>13)e.style.fontSize=--f+'px'}};
 /* 4.2: the station name shrinks (to 13px at least) to stay on one line, only then wraps; the line under it drops to just the energy (the mode bar shows the rest) */
-const fitSt=()=>{const m=$('stMode');if(m.dataset.f)m.textContent=m.dataset.f;for(const[i,mx]of[['stName',15],['stMode',13]]){const e=$(i);e.classList.remove('fw');let f=mx;if(i==='stMode'&&m.dataset.s&&e.scrollWidth>e.clientWidth+1)e.textContent=m.dataset.s;e.style.fontSize='';while(e.scrollWidth>e.clientWidth+1&&f>13)e.style.fontSize=--f+'px';if(e.scrollWidth>e.clientWidth+1)e.classList.add('fw')}};
+const fitSt=()=>{const m=$('stMode');if(m.dataset.f)m.textContent=m.dataset.f;for(const[i,mx]of[['stName',15],['stMode',13]]){const e=$(i);e.classList.remove('fw');let f=mx;if(i==='stMode'&&m.dataset.s&&e.scrollWidth>e.clientWidth+1)e.textContent=m.dataset.s;e.style.fontSize='';while(e.scrollWidth>e.clientWidth+1&&f>13)e.style.fontSize=--f+'px';if(e.scrollWidth>e.clientWidth+1)e.classList.add('fw')}
+ /* 21 Dec: with large phone text the words 'Playing from' give way to the station's name, and a name still too tall moves the cover down */
+ {const b=$('stBtn'),w=b.firstElementChild;w.classList.remove('vh');if(b.offsetHeight>50)w.classList.add('vh');$('v-playing').style.setProperty('--sth',Math.max(0,b.offsetHeight-48)+'px')}};
 /* 21 Dec (David's recording): the words live in one place, a tab on the open Fold and the cover's place everywhere else. Closing the Fold on the
    Lyrics tab left them under the player with no tab to leave by, and the Lyrics button then showed them twice */
 let upW=null;function sideFit(){const w=sideWide(),ly=$('v-playing').classList.contains('lyon');if(w===upW)return;upW=w;
@@ -3277,7 +3304,7 @@ function acctLock(msg){
   $('gateSub').textContent=gateMode==='setup'?'Choose your own username and password. You’ll be the owner, and you’ll add everyone else from Settings.':'Use the username and password you were given.';
   $('gateGo').textContent=gateMode==='setup'?'Create my account':'Sign in';$('gateP').autocomplete=gateMode==='setup'?'new-password':'current-password'});
 }
-function acctOpen(){$('gate').hidden=true;for(const el of document.body.children)el.inert=false;renderApp()}
+function acctOpen(){$('gate').hidden=true;for(const el of document.body.children)el.inert=false;behind();renderApp()}
 $('gateF').onsubmit=async e=>{
  e.preventDefault();const u=$('gateU').value.trim(),pw=$('gateP').value,b=$('gateGo');
  if(!u||!pw){$('gateErr').textContent='Type your username and password.';return}
@@ -3414,8 +3441,16 @@ function toast(msg,undo,alt,why){
  const c=$('toastAlt');c.hidden=!alt;if(alt){c.textContent=alt.label;c.onclick=()=>{hideToast();alt.fn()}}
  /* 6.5: "Say why" (only once Tell Cyren is set up) */
  why=aiOn()?why:null;const y=$('toastWhy');y.hidden=!why;if(why)y.onclick=()=>{hideToast();why()};
- const el=$('toast');el.classList.add('show');clearTimeout(tt);el.dataset.ms=undo&&/ removed\.$/.test(msg)?0:alt||undo||why?10000:3800;toastGo();
+ const el=$('toast');el.classList.add('show');toastAt();clearTimeout(tt);el.dataset.ms=undo&&/ removed\.$/.test(msg)?0:alt||undo?10000:why?5000:3800;toastGo();
 }
+/* 21 Dec: over the player a message lies across the foot of the cover, where there is no button; at the top it hid the close arrow and the station's name.
+   Scrolled down to Up next it sits at the bottom of the screen; over a panel that rises from the bottom it stays at the top */
+function toastAt(){const el=$('toast'),s=el.style;if(!el.classList.contains('show'))return;s.left=s.width=s.top=s.bottom='';if(!$('app').classList.contains('playing'))return;
+ if(sheetOpen()){if(!$('sheet').classList.contains('page')){s.top='calc(var(--st) + 6px)';s.bottom='auto'}return}
+ const a=$('art').getBoundingClientRect(),b=$('stBtn').getBoundingClientRect();if(!a.width)return;
+ s.width=Math.min(460,(innerWidth<680?$('art').parentNode.clientWidth:a.width)-16)+'px';const y=a.bottom-8-el.offsetHeight;if(y<Math.max(8,b.height?b.bottom:0)){s.width='';return}
+ s.left=a.left+a.width/2+'px';s.top=y+'px';s.bottom='auto'}
+addEventListener('scroll',toastAt,{passive:true});
 /* the countdown: stopped while a finger or the keyboard is on the message; a message that stays (a removed station) goes at the next tap elsewhere */
 function toastGo(){clearTimeout(tt);const ms=+$('toast').dataset.ms;if(ms)tt=setTimeout(hideToast,ms)}
 {const el=$('toast');for(const e of ['pointerdown','focusin'])el.addEventListener(e,()=>clearTimeout(tt));for(const e of ['pointerup','pointercancel','focusout'])el.addEventListener(e,()=>{if(el.classList.contains('show')&&!el.contains(document.activeElement))toastGo()});
@@ -3439,7 +3474,7 @@ function openSheet(title,html,from,kind){
  $('sheet').dataset.k=kind||'';$('sheet').classList.toggle('page',PAGEK.includes(kind));$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;$('sheet').scrollTop=0;
  $('sheet').hidden=false;
  requestAnimationFrame(()=>{if(my!==shTok)return;$('sheet').classList.add('show');$('scrim').classList.add('show')});
- document.body.style.overflow='hidden';
+ document.body.style.overflow='hidden';behind();
  setTimeout(()=>{if(sheetOpen())$('sheetClose').focus({preventScroll:true})},40);backState();
 }
 const sheetOpen=()=>sheetKind!=='';
@@ -3448,7 +3483,7 @@ function closeSheet(){
  sheetKind='';shTok++;shStack=[];
  $('sheet').classList.remove('show');$('scrim').classList.remove('show');document.body.style.overflow='';
  setTimeout(()=>{if(!sheetOpen())$('sheet').hidden=true},260);/* not if another sheet opened meanwhile */
- if(opener&&opener.focus&&document.contains(opener))opener.focus({preventScroll:true});backState();
+ behind();/* before the focus goes back */if(opener&&opener.focus&&document.contains(opener))opener.focus({preventScroll:true});backState();
 }
 const resheet=html=>{const y=$('sheet').scrollTop;$('sheetBody').innerHTML=html;$('sheet').scrollTop=y};
 $('scrim').onclick=closeSheet;$('sheetClose').onclick=closeSheet;
@@ -3691,8 +3726,9 @@ let tabOn='Up',TABK='';
 function tabGo(k,show){
  tabOn=k;if(sideWide())$('lyBtn').setAttribute('aria-pressed',k==='Ly');for(const t of ['Up','Ly','Ab']){const b=$('tab'+t),on=t===k;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$('p'+t).hidden=!on}
  if(k==='Ly')renderLy();if(k==='Ab')renderAb();
- if(show)$('tabs').scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});
+ if(show){const e=$('side');e.scrollIntoView({block:'start',behavior:calm()||e.getBoundingClientRect().top<9?'auto':'smooth'})}/* from further down the new tab simply starts at its top */
 }
+addEventListener('scroll',()=>{if(curView==='playing'){const t=$('tabs');t.classList.toggle('stuck',!sideWide()&&t.getBoundingClientRect().top-$('side').getBoundingClientRect().top>1)}},{passive:true});
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)tabGo(b.dataset.tab,true)};
 $('tabs').addEventListener('keydown',e=>{const L=['Up','Ly','Ab'].filter(t=>$('tab'+t).offsetWidth),n=L.length,i=Math.max(0,L.indexOf(tabOn)),j=e.key==='ArrowRight'?(i+1)%n:e.key==='ArrowLeft'?(i+n-1)%n:e.key==='Home'?0:e.key==='End'?n-1:-1;if(j<0)return;e.preventDefault();tabGo(L[j]);$('tab'+L[j]).focus()});
 function renderLy(){
@@ -3826,7 +3862,11 @@ function renderMini(){
  const art=(tr.live?tr.song&&tr.song.art:tr.it&&tr.it.art)||'';if($('miniArt').dataset.k!==tr.k+art){$('miniArt').dataset.k=tr.k+art;$('miniArt').innerHTML=thumbOf(tr)}
  $('miniT').textContent=shown(tr).t;$('miniA').textContent=shown(tr).a;$('miniGo').setAttribute('aria-label',`Now playing: ${tr.t} by ${tr.a}. Open the player`);
  $('miniUp').setAttribute('aria-pressed',!!DB.liked[tr.k]);
+ miniDraw();
 }
+/* 21 Dec: the small player's line is drawn whenever it comes on screen or changes size; paused, nothing else redraws it, so it kept an earlier song's place and color */
+function miniDraw(){requestAnimationFrame(()=>{if(!BEAT.raf)eqDraw()})}
+addEventListener('resize',miniDraw);
 {const m=$('mini');let x0=null,y0=0,dx=0,side=false,swiped=0;
  const back=()=>{m.style.transition='transform .2s,opacity .2s';m.style.transform='';m.style.opacity=''};
  m.addEventListener('pointerdown',e=>{if(e.button)return;x0=e.clientX;y0=e.clientY;dx=0;side=false});
@@ -3843,8 +3883,8 @@ function renderMini(){
 let carFrom=null,carLock=null;
 function carAwake(on){const n=N();if(n&&n.awake){n.awake({on}).catch(()=>{});return}
  try{if(on&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{if($('car').hidden)l.release();else carLock=l}).catch(()=>{});else if(!on&&carLock){carLock.release().catch(()=>{});carLock=null}}catch(e){}}
-function carOn(){const st=curSt();if(!st||!st.now)return;if(sheetOpen())closeSheet();carFrom=document.activeElement;$('car').hidden=false;document.body.style.overflow='hidden';ppState='';renderPlaying();renderMini();renderPreview();carAwake(true);$('carPP').focus({preventScroll:true});backState()}
-function carOff(){if($('car').hidden)return;$('car').hidden=true;document.body.style.overflow='';carAwake(false);if(carFrom&&carFrom.focus&&document.contains(carFrom))carFrom.focus({preventScroll:true});backState()}
+function carOn(){const st=curSt();if(!st||!st.now)return;if(sheetOpen())closeSheet();carFrom=document.activeElement;$('car').hidden=false;behind();document.body.style.overflow='hidden';ppState='';renderPlaying();renderMini();renderPreview();carAwake(true);$('carPP').focus({preventScroll:true});backState()}
+function carOff(){if($('car').hidden)return;$('car').hidden=true;behind();document.body.style.overflow='';carAwake(false);if(carFrom&&carFrom.focus&&document.contains(carFrom))carFrom.focus({preventScroll:true});backState()}
 $('carBtn').onclick=carOn;$('carExit').onclick=carOff;
 /* car mode: the station name is a big button that steps to the next pinned station (or the next saved one) */
 const carList=()=>{const p=DB.pins.map(id=>DB.stations.find(x=>x.id===id)).filter(Boolean);return p.length>1?p:DB.stations.filter(x=>!isAuto(x)&&x.kind!=='playlist')};
@@ -5777,7 +5817,7 @@ addEventListener('hashchange',route);
  if(st&&st.now){st.queue=st.queue||[];if(st.kind!=='playlist')st.seeds.forEach((s,i)=>loadSeed(st,s,seedTag(st,i)))}
  else if(st&&!st.now)DB.cur=null;
  renderApp();
- route();
+ route();bgGo();
  acctCheck();setTimeout(syncNow,TEST.fast?200:1500);
  if(st&&st.now&&st.now.it&&!ytWanted()){au.src=st.now.it.prev}
  setTimeout(()=>updateCheck(false),4000);
