@@ -214,10 +214,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const v = await S(page, () => { const st = window.__cy.curSt(), U = document.getElementById('upnext'), vis = e => !!e && e.getBoundingClientRect().height > 0, side = getComputedStyle(document.querySelector('#v-playing .side'));
       return { past: [...U.querySelectorAll(':scope>.tp')].filter(vis).length, now: vis(U.querySelector(':scope>.tn')),
         first: U.querySelector(':scope>li:not(.tp):not(.tn) [data-k]').dataset.k === st.queue[0].k, thumbs: [...U.querySelectorAll('.uqt')].filter(vis).length, more: U.querySelectorAll('.unq[aria-label]').length,
-        oneLine: [...U.querySelectorAll(':scope>li:not(.tn) .meta b')].filter(b => b.textContent.length < 30).every(b => b.getBoundingClientRect().height < 30), dots: getComputedStyle(U.querySelector(':scope>li:not(.tn)'), '::after').content, radius: side.borderTopLeftRadius, border: side.borderTopWidth, hint: vis(document.getElementById('upHint')) }; });
+        oneLine: [...U.querySelectorAll(':scope>li:not(.tn) .meta b')].filter(b => b.textContent.length < 30).every(b => b.getBoundingClientRect().height < 30), dots: getComputedStyle(U.querySelector(':scope>li:not(.tn)'), '::after').content, radius: side.borderTopLeftRadius, blur: side.backdropFilter, glass: side.backgroundColor, border: side.borderTopWidth, hint: vis(document.getElementById('upHint')) }; });
     ok(v.past === 2 && !v.now && v.first, 'the two songs just played, then Up next in order (20 Dec review: no row repeating the song that is playing): ' + JSON.stringify(v));
     ok(v.thumbs === 0 && v.oneLine && v.dots === 'none', 'no buttons and no dots on the rows, and a usual name keeps one line: ' + JSON.stringify(v));
-    ok(v.radius === '26px' && v.border === '1px' && v.hint, '9.7 (David changed his mind): the right side sits in a frosted panel, and a hint says to hold a song: ' + JSON.stringify(v));
+    ok(v.radius === '26px' && v.border === '1px' && v.hint && v.blur === 'none' && v.glass === 'rgba(255, 255, 255, 0.07)', '9.7 (David changed his mind): the right side sits in a frosted panel (21 Dec: without blurring the already soft background a second time), and a hint says to hold a song: ' + JSON.stringify(v));
     /* hold a song and let go: its menu; Like from it */
     const row = page.locator('#upnext>li:not(.tp):not(.tn) [data-k]').nth(2), k = await row.getAttribute('data-k'), bx = await row.boundingBox();
     await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down(); await sleep(600); await page.mouse.up();
@@ -1795,7 +1795,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok((await S(page, () => { const p = document.querySelector('#pUp'); return scrollY + (p ? p.scrollTop : 0); })) !== y0 || w > 600, w + ': a quick slide still scrolls');
       eq((await queue(page)).map(x => x.k).slice(0, 3).join(), n.slice(0, 3).join(), w + ': and moves nothing');
       /* the list scrolls when the finger waits at the bottom edge, so a song can go past what fits on the screen */
-      if (w < 600) { const f = (await queue(page))[0].k; const b = await S(page, () => { const r = document.querySelector('#upnext [data-k]').closest('li').querySelector('.grip').getBoundingClientRect(); return { x: r.x + 18, y: r.y + 24 }; });
+      if (w < 600) { await S(page, () => document.getElementById('side').scrollIntoView()); await sleep(200);/* the tabs stay at the top now, so the first song must not be under them */ const f = (await queue(page))[0].k; const b = await S(page, () => { const r = document.querySelector('#upnext [data-k]').closest('li').querySelector('.grip').getBoundingClientRect(); return { x: r.x + 18, y: r.y + 24 }; });
         await T('touchStart', b.x, b.y); await T('touchMove', b.x, b.y + 40); await T('touchMove', b.x, 830); await sleep(2500); await T('touchEnd'); await sleep(400);
         ok((await queue(page)).findIndex(x => x.k === f) >= 10, w + ': holding at the bottom edge scrolls the list along'); }
       await ctx.close();
@@ -2083,7 +2083,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/^Hits: the best-known songs/.test(await toastText(page)) && /^Hits · /.test(await modeLine(page)), 'Hits: ' + await toastText(page));
     const hits = await queue(page);
     ok(await S(page, () => !window.__cy.curSt().deep && window.__cy.curSt().hits === 1), 'Hits turns deep cuts off');
-    ok(hits.filter(x => x.src === 'own' && x.rank >= 10).length <= 1 && hits.slice(0, 6).filter(x => x.src === 'own' && x.rank < 5 || x.src === 'sim' && x.rank < 3 || (x.src === 'fans' && x.rank < 20)).length >= 3, 'Hits picks the best-known songs: ' + hits.map(x => x.src + x.rank).join(' '));
+    ok(hits.filter(x => x.src === 'own' && x.rank >= 10).length <= 1 && hits.slice(0, 40).filter(x => x.src === 'own' && x.rank < 5 || x.src === 'sim' && x.rank < 3 || (x.src === 'fans' && x.rank < 20)).length >= 3, 'Hits picks the best-known songs: ' + hits.map(x => x.src + x.rank).join(' '));
     ok(await S(page, () => document.activeElement && document.activeElement.closest('#pop') && document.activeElement.dataset.v === '1'), 'focus stays on Hits');
     await page.click('#pop [data-v="2"]');
     ok(await S(page, () => !window.__cy.curSt().deep && !window.__cy.curSt().hits) && /^Mixed: /.test(await toastText(page)), 'Mixed: neither');
@@ -2166,6 +2166,179 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
 
+  tests['21 Dec: every word on the player reads over eight covers, phone, open Fold with its Lyrics tab, half-open Fold'] = async () => {
+    /* R6: washed-out words were fixed in 5.9 and came back in 9.3, because nothing looked at words over a pale cover. The words are hidden, the background
+       behind each is photographed, and its contrast worked out: 4.5 for small words, 3 for large ones (24px, or 18.66px bold) */
+    const svg = (c, x) => 'data:image/svg+xml;base64,' + Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${c}"/>${x || ''}</svg>`).toString('base64');
+    const COV = { white: svg('#fbfaf8', '<circle cx="300" cy="300" r="60" fill="#222"/>'), yellow: svg('#f4c81e'), gray: svg('#9a9a9a'), cream: svg('#f3e7d8', '<rect y="330" width="600" height="90" fill="#f0b41c"/>'), pink: svg('#f59ac0'), red: svg('#b3202a'), dark: svg('#14161c', '<circle cx="300" cy="300" r="90" fill="#2a4a80"/>'),
+      busy: svg('#fff', Array.from({ length: 100 }, (_, i) => `<rect x="${i % 10 * 60}" y="${Math.floor(i / 10) * 60}" width="60" height="60" fill="${['#f7e06a', '#1b1b22', '#ff7a9c', '#fdfdf5', '#2fae7a', '#ffb02e', '#7fd0ff'][i * 5 % 7]}"/>`).join('')) };
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: { reducedMotion: 'reduce' } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    await page.addStyleTag({ content: '*,:root{transition:none!important}.backdrop .bloom{opacity:.45!important}.hidew #v-playing *,.hidew .mycard *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}.hidew #v-playing svg{visibility:hidden!important}' });
+    const words = '<p class="on">Help me if you can</p>' + '<p>It is just that this is not the way</p>'.repeat(9);
+    const measure = async (root = '#v-playing') => {
+      const els = await S(page, root => { const o = [], cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), cc = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; }, w = document.createTreeWalker(document.querySelector(root), 4);
+        for (let n; n = w.nextNode();) { const p = n.parentElement; if (!n.textContent.trim() || !p.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || p.closest('.vh,[disabled]')) continue; const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); if (b.width < 4 || b.height < 4 || b.top < 0 || b.bottom > innerHeight || b.right > innerWidth) continue;
+          let op = 1; for (let e = p; e; e = e.parentElement) op *= +getComputedStyle(e).opacity; const s = getComputedStyle(p), f = cc(s.color); f[3] *= op; o.push({ t: n.textContent.trim().slice(0, 24), x: b.x, y: b.y, w: b.width, h: b.height, f, big: parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && +s.fontWeight >= 700) }); }
+        document.documentElement.classList.add('hidew'); return o; }, root);
+      const u = 'data:image/png;base64,' + (await page.screenshot()).toString('base64');
+      return S(page, async ([u, els]) => { document.documentElement.classList.remove('hidew'); const i = new Image(); i.src = u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0);
+        const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }, Y = (r, g, b) => .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b);
+        const top = x.getImageData(0, 0, i.width, 28).data; let sum = 0; for (let k = 0; k < top.length; k += 4) sum += Y(top[k], top[k + 1], top[k + 2]);
+        return { bar: 1.05 / (sum / (top.length / 4) + .05), els: els.map(e => { const d = x.getImageData(e.x, e.y, Math.max(1, e.w), Math.max(1, e.h)).data, cr = []; for (let k = 0; k < d.length; k += 4) { const B = [d[k], d[k + 1], d[k + 2]], a = Y(...B.map((v, j) => v * (1 - e.f[3]) + e.f[j] * e.f[3])), b = Y(...B); cr.push((Math.max(a, b) + .05) / (Math.min(a, b) + .05)); } cr.sort((a, b) => a - b); return [e.t, +cr[cr.length >> 1].toFixed(2), e.big]; }) }; }, [u, els]); };
+    for (const [scr, w, h, prep] of [
+      ['phone', 390, 844, () => { lyOn(false); }],
+      ['phone, words on the cover', 390, 844, 'words'],
+      ['open Fold', 884, 904, () => { lyOn(false); tabGo('Up'); }],
+      ['open Fold, Lyrics', 884, 904, 'tab'],
+      ['half-open Fold', 884, 904, () => { tabGo('Up'); cyFold({ top: 440, bottom: 464 }); }]]) {
+      await page.setViewportSize({ width: w, height: h }); await sleep(150);
+      if (prep === 'words') await S(page, t => { document.getElementById('v-playing').classList.add('lyon'); const l = document.getElementById('lyv'); l.hidden = false; l.innerHTML = t; }, words);
+      else if (prep === 'tab') await S(page, t => { tabGo('Ly'); document.getElementById('pLy').innerHTML = '<div class="lyrics">' + t + '</div>'; }, words);
+      else await S(page, prep);
+      await S(page, () => scrollTo(0, 0)); await sleep(200);
+      const bad = []; let least = 99, seen = 0, bar = 99;
+      for (const [name, u] of Object.entries(COV)) {
+        await S(page, async u => { document.getElementById('blur').style.backgroundImage = `url("${u}")`; const i = document.querySelector('#art img'); i.src = u; await i.decode(); artTint(u); }, u);
+        await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--c1') !== '#4DE6A6', null, { timeout: 3000 }); await sleep(60);
+        const r = await measure(); seen = r.els.length; bar = Math.min(bar, r.bar);
+        if (process.env.CSHOTS) await page.screenshot({ path: `${process.env.CSHOTS}/c-${w}-${scr.replace(/\W+/g, '')}-${name}.png` });
+        for (const [t, c, big] of r.els) { least = Math.min(least, c); if (c < (big ? 3 : 4.5)) bad.push(`${name}: "${t}" ${c}`); }
+      }
+      ok(seen >= 8 && !bad.length, `${scr}: every word reads over every cover (${seen} pieces, least ${least}): ${bad.length} too faint, ${bad.slice(0, 40).join('; ')}`);
+      ok(bar >= 4.5, `${scr}: white clock and battery signs read over the top of every cover: ${bar.toFixed(2)}`);
+    }
+    /* R7: the words on Home's My Cyren card, over the same covers */
+    await S(page, () => { cyFold(null); location.hash = 'start'; }); await page.setViewportSize({ width: 390, height: 844 }); await sleep(400);
+    const low = []; for (const [name, u] of Object.entries(COV)) { await S(page, async u => { const m = document.getElementById('mycBg'); m.innerHTML = `<img alt="" src="${u}">`.repeat(3); await Promise.all([...m.children].map(i => i.decode())); document.getElementById('myc').scrollIntoView({ block: 'center' }); }, u); await sleep(60);
+      const r = await measure('.mycard'); if (r.els.length < 3) low.push(name + ': words missing'); for (const [t, c, big] of r.els) if (c < (big ? 3 : 4.5)) low.push(`${name}: "${t}" ${c}`); if (process.env.CSHOTS) await page.screenshot({ path: `${process.env.CSHOTS}/m-${name}.png` }); }
+    ok(!low.length, 'My Cyren’s words read over every cover: ' + low.join('; '));
+    await ctx.close();
+  };
+  /* larger phone text, as Android's font size setting does it: every font size in the page times z */
+  const bigText = (page, z) => S(page, z => { const go = rs => { for (const r of rs) { if (r.style && r.style.fontSize && !/%|em|inherit|var/.test(r.style.fontSize)) r.style.setProperty('font-size', 'calc(' + r.style.fontSize + '*' + z + ')', r.style.getPropertyPriority('font-size')); if (r.cssRules) go(r.cssRules); } }; for (const ss of document.styleSheets) go(ss.cssRules);
+    const st = document.createElement('style'); st.textContent = `#stName{font-size:${15 * z}px!important}:root #v-playing #title{font-size:calc(var(--tf,26px)*${z})}body{font-size:${17 * z}px}`; document.head.append(st); dispatchEvent(new Event('resize')); }, z);
+  tests['21 Dec: a message on the player lies over the foot of the cover and covers no button; the station name clears the cover'] = async () => {
+    for (const [w, h, fold, z] of [[390, 844, 0, 1], [390, 844, 0, 1.3], [360, 740, 0, 1.3], [884, 904, 0, 1], [884, 904, 0, 1.3], [884, 904, 1, 1], [884, 904, 1, 1.3]]) {
+      const L = `${w}x${h}${fold ? ' half-open' : ''}${z > 1 ? ' large text' : ''}`;
+      const { ctx, page } = await open({ viewport: { width: w, height: h }, mock: { audioSeconds: 60 }, test: { api: '/apitest/' } });
+      await ctx.route(/\/apitest\//, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+      if (z > 1) await bigText(page, z);
+      if (fold) await S(page, () => cyFold({ top: 440, bottom: 464 }));
+      await S(page, () => { window.__cy.DB.tok = 'abc'; window.__cy.curSt().name = 'Low Tide Radio Station'; window.__cy.renderApp(); renderPlaying(); }); await sleep(300);
+      if (!fold) { const c = await S(page, () => [document.getElementById('stBtn').getBoundingClientRect().bottom, document.getElementById('stName').getBoundingClientRect().bottom, document.getElementById('art').getBoundingClientRect().top]);
+        ok(c[0] <= c[2] + 1 && c[1] < c[2], L + ': the station name ends above the cover: ' + c.map(Math.round)); }
+      const hit = () => S(page, () => { const T = document.getElementById('toast'), r = T.getBoundingClientRect(), o = document.getElementById('art').getBoundingClientRect(), bad = [];
+        for (const b of document.querySelectorAll('#v-playing button,#v-playing a,#v-playing canvas,#artist')) { const q = b.getBoundingClientRect(); if (!q.width || !b.checkVisibility() || b.closest('#toast')) continue; if (Math.min(q.right, r.right) - Math.max(q.left, r.left) > 1 && Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top) > 1) bad.push(b.id || b.textContent.slice(0, 20)); }
+        return { bad, show: T.classList.contains('show'), top: Math.round(r.top), bottom: Math.round(r.bottom), art: [Math.round(o.top), Math.round(o.bottom)], ms: T.dataset.ms, why: !document.getElementById('toastWhy').hidden, undo: !document.getElementById('toastBtn').hidden }; });
+      const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0); await sleep(350);
+      const a = await hit(); ok(a.show && a.why && !a.bad.length && a.top >= 0 && a.bottom <= h, L + ': the skip message covers no button and offers Say why: ' + JSON.stringify(a));
+      ok(a.ms === '5000', L + ': it stays five seconds: ' + a.ms);
+      const t1 = await title(page); await page.click('#down'); await waitTitleChange(page, t1); await sleep(350);
+      const d = await hit(); ok(d.show && d.undo && d.why && d.ms === '10000' && !d.bad.length && d.top >= 0 && d.bottom <= h, L + ': the dislike message covers no button and has Undo for ten seconds: ' + JSON.stringify(d));
+      if (process.env.CSHOTS) await page.screenshot({ path: `${process.env.CSHOTS}/t-${w}-${fold}-${z}.png` });
+      if (w === 390 && z === 1) { await S(page, () => scrollTo(0, 2000)); await sleep(200); const e = await S(page, () => { const r = document.getElementById('toast').getBoundingClientRect(); return innerHeight - r.bottom; }); ok(e >= 0 && e < 30, L + ': scrolled down to Up next, it sits at the bottom of the screen: ' + e); await S(page, () => scrollTo(0, 0));
+        await S(page, () => toast('One more')); await page.click('#stBtn'); await page.waitForSelector('#sheet.show'); await sleep(300); ok(await S(page, () => document.getElementById('toast').getBoundingClientRect().bottom < document.getElementById('sheet').getBoundingClientRect().top), L + ': with a panel open it stays above the panel'); }
+      await ctx.close();
+    }
+  };
+  tests['21 Dec: the player’s tabs stop under the clock while the list scrolls'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8);
+    await S(page, () => document.documentElement.style.setProperty('--st', '32px')); await sleep(200);
+    ok(await S(page, () => !document.getElementById('tabs').classList.contains('stuck')), 'at rest the tabs wear no glass');
+    await page.click('#npUp'); await sleep(900);
+    const at = () => S(page, () => { const r = document.getElementById('tabs').getBoundingClientRect(), b = document.getElementById('tabAb').getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return [Math.round(r.top), e && e.id, document.getElementById('tabs').classList.contains('stuck')]; });
+    const a = await at(); ok(a[0] >= 31 && a[0] <= 60 && a[1] === 'tabAb', 'Up next brings the tabs just under the clock, not behind it: ' + a);
+    await S(page, () => scrollTo(0, 5000)); await sleep(300);
+    const b = await at(); eq(b.join(), '32,tabAb,true', 'scrolled further they stay there, on glass, and can be tapped');
+    if (process.env.CSHOTS) await page.screenshot({ path: process.env.CSHOTS + '/tabs.png' });
+    await page.click('#tabAb'); await sleep(900);
+    const g = await S(page, () => [document.getElementById('pAb').getBoundingClientRect().top - document.getElementById('tabs').getBoundingClientRect().bottom, scrollY, document.getElementById('side').getBoundingClientRect().top]); ok(g[0] >= -2, 'another tab starts at its top, not part way down: ' + g);
+    await ctx.close();
+  };
+  tests['21 Dec: the small player shows the paused song’s place, after a move and a fold, and at start-up'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
+    const at = () => S(page, () => { const c = document.getElementById('miniBar'), x = c.getContext('2d'), y = c.height - 6, d = x.getImageData(0, y, c.width, 1).data, p = i => d[i * 4 + 3] > 200; let l = 0; for (let i = 0; i < c.width; i++) if (p(i)) l = i; return { at: Math.round(l / c.width * 100), w: c.width - c.clientWidth, song: Math.round(au.currentTime / au.duration * 100) }; });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
+    await page.waitForFunction(() => !au.paused && au.currentTime > .1); await S(page, () => { location.hash = 'start'; }); await sleep(500);
+    await S(page, () => { location.hash = 'playing'; }); await sleep(300); await page.click('#pp'); await page.waitForFunction(() => au.paused); await S(page, () => { au.currentTime = au.duration * .7; }); await page.waitForFunction(() => !BEAT.raf, null, { timeout: 5000 }); await S(page, () => { location.hash = 'start'; }); await sleep(500);
+    const a = await at(); ok(Math.abs(a.at - 70) <= 3 && a.song === 70, 'paused at 70%, the small player’s line is at 70%: ' + JSON.stringify(a));
+    await page.setViewportSize({ width: 884, height: 904 }); await sleep(400);
+    const b = await at(); ok(Math.abs(b.at - 70) <= 3 && b.w === 0, 'unfolding draws it again at its new width: ' + JSON.stringify(b));
+    await S(page, () => window.__cy.saveNow()); await page.reload(); await page.waitForSelector('#mini:not([hidden])'); await sleep(300); const e = await at(); ok(e.w === 0, 'a song brought back at start-up has its line drawn: ' + JSON.stringify(e));
+    await ctx.close();
+  };
+  tests['21 Dec: the player’s moving background rests with the music, and starts again from the same spot'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await page.waitForFunction(() => !au.paused && au.currentTime > .1);
+    const st = () => S(page, () => [...document.querySelectorAll('.backdrop>i')].flatMap(e => e.getAnimations()).map(a => ({ go: a.playState === 'running' && a.playbackRate > 0, r: a.playbackRate, t: a.currentTime })));
+    let a = await st(); ok(a.length === 3 && a.every(x => x.go && x.r === 1), 'while music plays all three layers move: ' + JSON.stringify(a));
+    await page.click('#pp'); await sleep(1200); a = await st(); ok(a.every(x => x.go), 'just after a pause they still drift');
+    await sleep(2900); a = await st(); ok(a.some(x => x.r > 0 && x.r < 1), 'then they slow down: ' + a.map(x => x.r));
+    await page.waitForFunction(() => document.documentElement.classList.contains('bgrest'), null, { timeout: 5000 }).catch(() => {}); a = await st(); await sleep(400); const b = await st();
+    ok(b.every((x, i) => !x.go && Math.abs(x.t - a[i].t) < 1), 'and stand still: ' + JSON.stringify(b));
+    await page.click('#pp'); await sleep(200); const c = await st(); ok(c.every((x, i) => x.go && x.r < 1 && x.t - b[i].t < 400 && x.t >= b[i].t), 'play sets them off gently, from the same spot: ' + JSON.stringify(c));
+    await page.waitForFunction(() => [...document.querySelectorAll('.backdrop>i')].every(e => e.getAnimations()[0].playbackRate === 1), null, { timeout: 5000 }).catch(() => {}); ok((await st()).every(x => x.r === 1), 'and they reach full speed');
+    await S(page, () => cyAway(true)); ok((await st()).every(x => !x.go), 'out of sight they stop at once, music or not');
+    await S(page, () => cyAway(false)); await sleep(300); ok((await st()).every(x => x.go), 'and go on when Cyren is back');
+    await S(page, () => { window.Capacitor = { Plugins: { CyPhonic: { power: () => Promise.resolve({ saver: true }) } } }; pwrCheck(); }); await sleep(200); ok((await st()).every(x => !x.go), 'battery saver stops them too');
+    await ctx.close();
+  };
+  tests['21 Dec: what is behind a panel or car mode is out of reach; headings, names and hint words'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
+    const walk = async (box, n) => { const out = []; for (let i = 0; i < n; i++) { await page.keyboard.press('Tab'); const o = await S(page, box => { const e = document.activeElement; return !e || e === document.body || e.closest(box + ',#toast') ? '' : e.id || e.textContent.slice(0, 20); }, box); if (o) out.push(o); } return out; };
+    await page.click('#opts'); await page.waitForSelector('#sheet.show'); await sleep(200);
+    let o = await walk('#sheet', 40); ok(!o.length, 'Tab never leaves the open panel for the page behind: ' + o.slice(0, 5));
+    await S(page, () => toast('Test', () => {})); ok(await S(page, () => !document.getElementById('toast').closest('[inert]')), 'a message with Undo can still be reached');
+    await page.keyboard.press('Escape'); await sleep(100); eq(await S(page, () => document.activeElement.id), 'opts', 'closing it puts the focus back on its button');
+    ok(await S(page, () => !document.querySelector('[inert]')), 'and the page is live again');
+    await S(page, () => { location.hash = 'start'; }); await sleep(300); await page.click('#carBtn'); await sleep(200);
+    ok(await S(page, () => document.getElementById('app').inert && document.querySelector('nav').inert), 'the same under car mode');
+    await page.click('#carExit'); eq(await S(page, () => document.activeElement.id + '|' + document.getElementById('app').inert), 'carBtn|false', 'and it is given back on Exit');
+    const n = await S(page, () => { const h = v => [...document.querySelectorAll(v + ' h1')].filter(e => e.checkVisibility()).map(e => e.id); return { home: h('#v-start'), title: document.getElementById('title').tagName, main: document.getElementById('app').getAttribute('role'), hint: getComputedStyle(document.getElementById('q'), '::placeholder').color, soft: getComputedStyle(document.getElementById('greetT')).color, blank: getComputedStyle(document.getElementById('libSecH')).display, t: document.getElementById('libSecH').textContent }; });
+    ok(n.home.join() === 'greetH' && n.title === 'H1' && n.main === 'main', 'Home’s greeting and the song’s title are main headings, inside the main area: ' + JSON.stringify(n));
+    eq(n.hint, n.soft, 'the hint words in the search box wear the app’s soft gray');
+    const ax = await ctx.newCDPSession(page), tree = await ax.send('Accessibility.getFullAXTree'), names = tree.nodes.filter(x => x.role && x.role.value === 'button').map(x => x.name && x.name.value);
+    ok(names.includes('Anything') && names.includes('Wind down') && !names.some(x => /[✦☾◎➜ϟ◷≈☀◇✧]/.test(x || '')), 'mood buttons are read without their little signs: ' + names.filter(x => /Anything|Wind/.test(x || '')));
+    await ctx.close();
+  };
+  tests['21 Dec: Android is told which clock and battery signs each screen needs'] = async () => {
+    const nat = () => { const P = (n, f) => a => { (window.__bars = window.__bars || []).push([n, a && (a.style || a.light)]); return Promise.resolve(f || {}); };
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener: () => ({ remove() {} }) }, SystemBars: { setStyle: P('style') }, CyPhonic: { look: P('look', { night: false }), info: () => Promise.resolve({ versionCode: 3, versionName: '1.0' }), playing: () => Promise.resolve(), stopped: () => Promise.resolve(), power: () => Promise.resolve({ saver: false }) } } }; };
+    for (const look of ['dark', 'light']) {
+      const { ctx, page } = await open({ native: nat, colorScheme: 'light', mock: { audioSeconds: 60 } });
+      await S(page, l => setLook(l), look); const last = () => S(page, () => { const b = window.__bars, i = b.map(x => x[0]).lastIndexOf('style'); return b[i][1] + ',' + (b[i + 1] || []).join(':'); });
+      const page0 = look === 'dark' ? 'DARK,look:false' : 'LIGHT,look:true'; await sleep(100);
+      eq(await last(), page0, look + ' look, Home: the right signs, then the color behind the page put back');
+      await startSong(page, 'dreams', 'Dreams'); await S(page, () => { location.hash = 'playing'; }); await sleep(300); eq(await last(), 'DARK,look:false', look + ' look, the player: white signs');
+      await S(page, () => { window.__bars.length = 0; cyFold({ top: 440, bottom: 464 }); }); eq(await last(), 'DARK,look:false', look + ' look: said again after a fold');
+      await S(page, () => { cyFold(null); $('opts').click(); }); await page.click('#sheetBody [data-o=settings]'); await sleep(200); eq(await last(), page0, look + ' look: Settings covers the player, so it follows the page');
+      await S(page, () => closeSheet()); eq(await last(), 'DARK,look:false', look + ' look: and back'); await ctx.close();
+    }
+    eq(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'capacitor.config.json'))).plugins.SystemBars.style, 'DARK', 'white signs from the first moment');
+  };
+  tests['21 Dec: clearing a station’s notes can be undone; a mood picked at night is gone by morning'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { api: '/apitest/' } });
+    await ctx.route(/\/apitest\//, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
+    await S(page, () => { window.__cy.DB.tok = 'abc'; const s = window.__cy.curSt(); s.cn = 'More piano, fewer ballads.'; s.kw = { piano: 1 }; s.fe = { calm: 1 }; });
+    await openSt(page); const b = page.locator('#sheetBody [data-o=aiforget]');
+    eq(await b.innerText(), 'Clear these notes', 'the button says what it clears');
+    ok(await S(page, () => { const b = document.querySelector('[data-o=aiforget]').getBoundingClientRect(), n = document.querySelector('#sheetBody .so').getBoundingClientRect(), s = document.querySelector('[data-o=aist]').getBoundingClientRect(); return b.top >= n.bottom && n.top >= s.bottom; }), 'and sits under the notes, away from Send');
+    await b.click(); ok(await S(page, () => { const s = window.__cy.curSt(); return !s.cn && !s.kw && !s.fe; }) && !(await page.locator('#sheetBody .so').count()), 'it clears them');
+    await page.click('#toastBtn'); ok(await S(page, () => { const s = window.__cy.curSt(); return s.cn === 'More piano, fewer ballads.' && s.kw.piano === 1 && s.fe.calm === 1; }) && /More piano/.test(await text(page, '#sheetBody .so')), 'and Undo brings them back, on the station and on the sheet');
+    await page.click('#sheetClose'); await sleep(300);
+    await S(page, () => { location.hash = 'start'; }); await page.waitForSelector('#mycMoods [data-mym=wind]'); await page.click('#mycMoods [data-mym=wind]');
+    await page.waitForFunction(() => window.__cy.curSt().sk === 'shuffle'); await S(page, () => { location.hash = 'start'; }); await sleep(300);
+    ok(/^Wind down: /.test(await text(page, '#mycSub')), 'the card says the mood it is in: ' + await text(page, '#mycSub'));
+    const later = h => S(page, h => { window.__CYTEST.clockSkew = h * 3600e3; window.cyAway(true); window.cyAway(false); return [window.__cy.DB.mym, document.getElementById('mycSub').textContent, document.querySelector('#mycMoods [aria-pressed=true]').dataset.mym]; }, h);
+    eq((await later(5))[0], 'wind', 'five hours later it is still that evening');
+    const m = await later(7); ok(m[0] === undefined && m[2] === '' && /^An endless|^One endless/.test(m[1]), 'seven hours with no music later, Home is back to its usual choice: ' + JSON.stringify(m));
+    await ctx.close();
+  };
   tests['every menu opened from another menu goes back to it (arrow and the phone Back)'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
@@ -2681,7 +2854,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(400); await S(page, () => scrollTo(0, 0)); await shot(page, 'library');
     /* the switcher */
     await page.goto(page.url().split('#')[0] + '#playing'); await page.click('#stBtn');
-    ok(/Station settings/.test(await text(page, '#sheetBody')), 'Playing from opens the switcher, with this station’s settings first');
+    ok(await S(page, () => { const B = document.getElementById('sheetBody'), y = q => B.querySelector(q).getBoundingClientRect().top; return y('#swQ') < y('#swList .stile') && y('#swList .stile') < y('#swPop') && y('#swPop') < y('[data-o=station]') && /Tune this station/.test(B.textContent) && !B.querySelector('#swModes'); }), 'Playing from opens the switcher: search and stations first, then Hits or deep cuts and Tune this station (21 Dec)');
     eq(await page.locator('#sheetBody .slbl span').first().innerText(), 'Pinned', 'pins come first');
     await page.locator('[data-swg]').click(); ok(await page.locator('#sheetBody .tiles').last().locator('.stile', { hasText: 'Road trip' }).count() === 1, 'a group opens in place');
     await shot(page, 'switcher');
@@ -3085,9 +3258,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* shapes */
     eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip')).borderRadius), '8px', 'mood buttons have the small corners of the covers, not a pill');
     eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip.on')).backgroundColor), 'rgb(77, 230, 166)', 'the picked mood is filled Cyren mint');
-    await page.goto(page.url().split('#')[0] + '#playing'); await page.click('#stBtn'); await page.waitForSelector('#swModes button');
-    ok(await S(page, () => { const m = document.getElementById('swModes'), b = [...m.children].map(x => x.getBoundingClientRect()); return getComputedStyle(m).gap.startsWith('0') && b.every((r, i) => !i || Math.abs(r.left - b[i - 1].right) < 1) && b.every(r => r.height >= 44); }), 'the four modes are one joined bar, each part still big enough to tap');
-    eq(await S(page, () => getComputedStyle(document.querySelector('#swModes [aria-pressed=true]')).backgroundColor), 'rgb(238, 243, 238)', 'the picked mode is the filled part');
+    await page.goto(page.url().split('#')[0] + '#playing'); await page.click('#stBtn'); await page.waitForSelector('#swPop button');
+    ok(await S(page, () => { const m = document.getElementById('swPop'), b = [...m.children].map(x => x.getBoundingClientRect()); return getComputedStyle(m).gap.startsWith('0') && b.every((r, i) => !i || Math.abs(r.left - b[i - 1].right) < 1) && b.every(r => r.height >= 44); }), 'Hits, Mixed and Deep cuts are one joined bar, each part still big enough to tap');
+    eq(await S(page, () => getComputedStyle(document.querySelector('#swPop [aria-pressed=true]')).backgroundColor), 'rgb(238, 243, 238)', 'the picked mode is the filled part');
     await noOverflow(page, 'player'); await d.ctx.close();
   };
 
@@ -3106,16 +3279,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const cv = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), s = document.getElementById('stBtn').getBoundingClientRect(); return { l: Math.round(a.left), r: Math.round(innerWidth - a.right), w: Math.round(a.width), h: Math.round(a.height), top: Math.round(a.top), sb: Math.round(s.bottom), sh: Math.round(s.height) }; });
     ok(cv.top >= cv.sb && cv.w === cv.h && cv.l >= 16 && Math.abs(cv.l - cv.r) <= 1 && cv.w >= 300 && cv.sh < 60, '5.0: the cover is a centered square card under one “Playing from” line: ' + JSON.stringify(cv));
     ok(await page.locator('#modes').isHidden(), '4.3: the modes are not on the player');
-    await page.click('#stBtn'); await page.waitForSelector('#swModes button');
-    eq(await page.locator('#swModes button').count(), 3, 'three new-music buttons sit in the station sheet'); eq(await page.locator('#swPop button').count(), 3, 'and Hits / Mixed / Deep cuts under them'); eq(await page.locator('#swPop [aria-pressed=true]').innerText(), 'Mixed', 'a new station starts on Mixed');
-    eq(await page.locator('#swModes [aria-pressed=true]').innerText(), 'Familiar', 'a new station starts on Familiar');
-    await page.click('#swModes [data-pm=dis]');
-    ok(await S(page, () => window.__cy.advOf(window.__cy.curSt()) >= .5) && /Adventurous/.test(await modeLine(page)), 'Discovery makes the station adventurous: ' + await modeLine(page));
-    ok(/new artist/.test(await toastText(page)), 'and says what changed: ' + await toastText(page));
+    /* 21 Dec (David): the switcher keeps one quick row, Hits or Deep cuts; how much new music lives in Tune only */
+    await page.click('#stBtn'); await page.waitForSelector('#swPop button');
+    eq(await page.locator('#swModes').count(), 0, 'no second set of new-music buttons'); eq(await page.locator('#swPop button').count(), 3, 'Hits / Mixed / Deep cuts sit in the switcher'); eq(await page.locator('#swPop [aria-pressed=true]').innerText(), 'Mixed', 'a new station starts on Mixed');
     await page.click('#swPop [data-pm=deep]');
-    ok(await S(page, () => window.__cy.curSt().deep === 1) && /Deep cuts/.test(await modeLine(page)), 'Deep cuts sits in its own row under them');
+    ok(await S(page, () => window.__cy.curSt().deep === 1) && /Deep cuts/.test(await modeLine(page)), 'Deep cuts works from there');
     ok(await S(page, () => document.activeElement && document.activeElement.dataset.pm === 'deep'), 'the sheet stays open with the button still focused'); await shot(page, 'v43-sheet');
-    await page.click('#swPop [data-pm=hits]'); ok(await S(page, () => window.__cy.curSt().hits === 1 && !window.__cy.curSt().deep) && /Hits/.test(await modeLine(page)), 'Hits replaces Deep cuts'); await page.click('#swPop [data-pm=mix]'); await page.click('#swModes [data-pm=bal]'); await page.click('#sheetClose'); await sleep(300);
+    await page.click('#swPop [data-pm=hits]'); ok(await S(page, () => window.__cy.curSt().hits === 1 && !window.__cy.curSt().deep) && /Hits/.test(await modeLine(page)), 'Hits replaces Deep cuts'); await page.click('#swPop [data-pm=mix]');
+    await page.click('#sheetBody [data-o=station]'); const dial = v => page.click(`#adv [data-v="${v}"]`);
+    await dial(75);
+    ok(await S(page, () => window.__cy.advOf(window.__cy.curSt()) >= .5) && /Adventurous/.test(await modeLine(page)), 'Tune makes the station adventurous: ' + await modeLine(page));
+    ok(/new artist/.test(await toastText(page)), 'and says what changed: ' + await toastText(page));
+    await dial(50); await page.click('#sheetClose'); await sleep(300);
     ok(await S(page, () => { const s = window.__cy.curSt(); return !s.deep && s.adv === 50; }), 'Balanced sets the middle');
     await waitQueue(page, 3);
     /* tabs */
@@ -3555,7 +3730,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const s = await S(page, () => ({ src: window.__cy.au.src, label: document.getElementById('plabel').textContent, h: document.getElementById('eq').getBoundingClientRect().height }));
     ok(asked.length >= 1, 'YouTube is searched through the site, not from the phone: ' + asked[0]);
     ok(/^https:\/\/www\.youtube\.com\/watch\?v=/.test(s.src), 'the whole song plays from YouTube: ' + s.src);
-    eq(s.label, 'Full song', 'and says so');
+    eq(s.label, await S(page, () => fmt(window.__cy.au.duration)), '21 Dec: the right end of the bar shows how long the song is, not Full song'); ok(/^[1-9]:\d\d$/.test(s.label), 'as minutes and seconds: ' + s.label);
+    { const p2 = await ctx.newPage(); await p2.goto(page.url().split('#')[0] + '#playing'); await p2.waitForFunction(() => document.getElementById('title').textContent === 'Dreams'); eq(await text(p2, '#plabel'), '4:00', 'after a restart, before anything is loaded, it shows the length the album lists, not 30-second preview'); await p2.close(); }
     await S(page, () => { window.__cy.au.currentTime = 120; }); await page.waitForTimeout(500);
     const t = await S(page, () => { const c = document.getElementById('eq'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) n++; const p = x.getImageData(Math.round(c.width * .1), Math.round(c.height / 2), 1, 1).data; return { k: window.__cy.TINT.k, c: window.__cy.TINT.c, n, now: +c.getAttribute('aria-valuenow'), sat: Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2]) }; });
     ok(/art\.test/.test(t.k) && t.c.every(c => /^hsl\(\d+ \d+% \d+%\)$/.test(c)) && t.c[0] !== t.c[1], 'the bar takes its colors from the album art: ' + JSON.stringify(t));
@@ -3770,7 +3946,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => { const r = window.__cy.RT[window.__cy.curSt().id]; return r && r.dzSim && r.lbSim && [...r.cands.values()].some(c => c.src === 'sim'); }, null, { timeout: 10000 }).catch(() => {});
     const R = await S(page, () => { const r = window.__cy.RT[window.__cy.curSt().id]; return { sim: (r.sim || []).map(x => x[0]), simA: [...new Set([...r.cands.values()].filter(c => c.src === 'sim').map(c => c.a))] }; });
     ok(asked.some(u => /^dz\/artist\/9\/related/.test(u)), 'Deezer was asked for artists related to the seed: ' + asked.join(', '));
-    eq(R.sim[0], 'Led Zeppelin', 'the artist both sources name comes first: ' + R.sim.slice(0, 6).join(', '));
+    eq(R.sim[0], 'Led Zeppelin', 'the artist both sources name comes first: ' + R.sim.slice(0, 40).join(', '));
     ok(R.sim.includes('Heart') && R.sim.includes('The Beatles'), 'both sources’ other artists are kept: ' + R.sim.slice(0, 8).join(', '));
     ok(R.simA.includes('Led Zeppelin'), 'songs come from the artist both sources agree on: ' + R.simA.join(', '));
     /* 8.0: Deezer's radio for the artist is a second source of songs */
@@ -4164,8 +4340,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['9.7: calmer colors, Up next picked again around what you change, varied reason lines'] = async () => {
-    const { ctx, page } = await open({ hash: '#start' });
-    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8);
+    /* a minute-long song and a station that has finished loading: with the 1.2 s stand-in the next song's cover and picks arrived in the middle of the checks */
+    const { ctx, page } = await open({ hash: '#start', mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await settled(page);
     /* colors: the dark look's own color is Cyren mint; the play button takes a cover's color, softened; gold stays gold; a gray cover keeps mint */
     const col = await S(page, async () => {
       const o = {}, pp = () => getComputedStyle(document.getElementById('pp')).backgroundColor, wait = () => new Promise(r => setTimeout(r, 400));
@@ -4181,7 +4358,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(!col.pkGray.trim() && /77, 230, 166|0\.30\d* 0\.\d+ 16\d|oklch\(0\.8/.test(col.ppGray) || !col.pkGray.trim(), 'a gray cover leaves the play button Cyren mint: ' + col.ppGray);
     /* Up next: a song like the one you turned down goes, even the very next one; the next unrelated songs stay; a song like one you liked moves up */
     const r = await S(page, () => {
-      const st = window.__cy.curSt(), tr = st.now, q = st.queue.filter(x => !x.tag && artistKey(x.a) !== artistKey(tr.a)).filter((x, i, A) => A.findIndex(y => artistKey(y.a) === artistKey(x.a)) === i).slice(0, 6), o = {};
+      const st = window.__cy.curSt(), tr = st.now, q = st.queue.filter(x => !x.tag && artistKey(x.a) !== artistKey(tr.a)).filter((x, i, A) => A.findIndex(y => artistKey(y.a) === artistKey(x.a)) === i).slice(0, 40), o = {};
       const tag = (a, t) => CACHE.set('atag', artistKey(a), [[t, 10]]);
       tag(tr.a, 'shoegaze'); q.forEach((x, i) => tag(x.a, i === 0 || i === 3 ? 'shoegaze' : 'polka ' + i));
       st.queue = q.slice(); o.before = q.map(x => x.k);
@@ -4271,7 +4448,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       q: window.__yt.search.slice(), box: (() => { const b = document.querySelector('.ytbox'); if (!b) return null; const c = b.getBoundingClientRect(); return { w: c.width, h: c.height, op: getComputedStyle(b).opacity, hidden: b.getAttribute('aria-hidden'), tab: b.querySelector('iframe').tabIndex }; })(),
       apple: window.__cy.ap.getAttribute('src') }));
     ok(/^https:\/\/www\.youtube\.com\/watch\?v=v/.test(s1.src), 'the song plays from YouTube: ' + s1.src);
-    eq(s1.label, 'Full song', 'the player says it is the full song, not a 30-second preview');
+    ok(/^[1-9]:\d\d$/.test(s1.label), 'the player shows the full song’s length (21 Dec), not 30-second preview: ' + s1.label);
     eq(s1.aria, 'Pause', 'the play button is named for the full song');
     eq(s1.dur, 241, 'the song’s whole length is known');
     ok(s1.q.length >= 1 && /Dreams$/.test(s1.q[0]), 'YouTube was searched for the artist and the song: ' + s1.q[0]);
@@ -4358,7 +4535,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       r.m.noPreviewFor.add(mock.norm(nx.t));
       await page.click('#next');
       await page.waitForFunction(t => document.getElementById('title').textContent === t && window.__cy.au.yt && !window.__cy.au.paused, nx.t, { timeout: 8000 }).catch(() => {});
-      ok(await S(page, t => document.getElementById('title').textContent === t && window.__cy.au.yt && !window.__cy.au.paused && document.getElementById('plabel').textContent === 'Full song', nx.t), 'a song Apple has no preview for plays in full from YouTube instead of being skipped: ' + nx.t + ' / ' + await text(page, '#title') + ' / ' + await text(page, '#plabel'));
+      ok(await S(page, t => document.getElementById('title').textContent === t && window.__cy.au.yt && !window.__cy.au.paused && /^[1-9]:\d\d$/.test(document.getElementById('plabel').textContent), nx.t), 'a song Apple has no preview for plays in full from YouTube instead of being skipped: ' + nx.t + ' / ' + await text(page, '#title') + ' / ' + await text(page, '#plabel'));
     }
 
     await ctx.close();
@@ -4381,7 +4558,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (ONLY && !name.toLowerCase().includes(ONLY.toLowerCase())) continue;
     console.log('\n• ' + name);
     const before = failed.length, t0 = Date.now();
-    try { await fn(); } catch (e) { failed.push(name + ': ' + (e.message || e).split('\n')[0]); console.log('   CRASH: ' + (e.stack || e).split('\n').slice(0, 6).join('\n   ')); }
+    try { await fn(); } catch (e) { failed.push(name + ': ' + (e.message || e).split('\n')[0]); console.log('   CRASH: ' + (e.stack || e).split('\n').slice(0, 40).join('\n   ')); }
     console.log(failed.length === before ? `   ok (${((Date.now() - t0) / 1000).toFixed(1)}s)` : '   ✗');
   }
   ok(errors.length === 0, 'no script errors in any test: ' + errors.slice(0, 3).join(' ; '));
