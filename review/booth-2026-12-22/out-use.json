@@ -1,0 +1,350 @@
+{
+ "experts": "A product manager from a top music app, a usability researcher who watches people use phones, and a UX writer.",
+ "verdict": "Cyren is quick where it counts: a station is one tap away and a song search is a few letters and one tap. The trouble is in moving around: messages cover buttons, pages forget your place, and Back and the screen arrow disagree. A handful of small fixes and clearer words would do more now than any new feature.",
+ "how": "Watched all 73 frames of both recordings in order, then ran today's branch at phone and open-Fold size and walked: first open, search, start, like, dislike, skip, tune, switch, liked songs, moods, folding, Back, no connection. Behavior was measured and traced to the code.",
+ "good": [
+  "Starting is fast: one tap for any tile, and search needs a few letters and one tap.",
+  "Messages tell you what your tap did (\"Dreams won't play on this station again\") and dislikes and removals offer Undo.",
+  "Tell Cyren, with the plain \"Your station so far\" summary, is something the big apps do not have.",
+  "The line under each song says why it plays, and the search error is plain and says what to do.",
+  "Live radio and On the air play with one tap, without an account."
+ ],
+ "limits": [
+  "The real Android Back button and swipe gesture, the share screen and folding by hand need a phone; Back was checked by calling the same function the phone calls.",
+  "The recordings are 2 frames a second with the music paused, so very short hesitations and tap mistakes may be missed. They cover browsing only; David did not start or skip a song in them.",
+  "Loading with no connection could only be partly tested; search was confirmed, stations were not.",
+  "The iPhone web version was not walked separately."
+ ],
+ "items": [
+  {
+   "title": "Skipping hides the close arrow and the station switcher for 10 seconds",
+   "kind": "bug",
+   "screen": "Player",
+   "today": "After every skip or dislike, a message drops over the top of the player and stays 10 seconds. On the phone it covers the close arrow and \"Playing from\", so taps there do nothing; on the open Fold it covers half of \"Playing from\" and the Up next tab. If you skip several songs in a row, the top of the player is never free.",
+   "change": "Keep \"Say why\" on every skip (David asked for it), but put the message where it covers no button, for example across the bottom of the cover picture. After a skip show it for about 5 seconds. Messages with Undo can stay 10.",
+   "like": "YouTube Music and Spotify show these messages at the bottom, clear of the main buttons",
+   "uses": "Moving one message box; no new service",
+   "risk": "It must not land on the like and skip buttons, also with large text and on the half-open Fold",
+   "impact": "H",
+   "size": "S",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "CSS line 345: `.app.playing~.toast{top:calc(var(--st) + 6px)}`; toast() line 3397 gives 10000 ms when alt/undo/why; skipNow() line 2964 calls ask() on each skip when aiOn(). Measured at 390 px: toast x16 y6 w359 h68 over #npClose (y8-56) and #stBtn (y8-56); elementFromPoint at the centre of both = #toastMsg. The dislike version is about 125 px tall. A Playwright tap on #stBtn timed out for 6 s because #toastMsg took it.",
+   "shot": "use-skip-message-phone.png",
+   "crop": [
+    0,
+    0,
+    390,
+    130
+   ]
+  },
+  {
+   "title": "Closing the player loses your place on the page",
+   "kind": "bug",
+   "screen": "Home, Explore, Library",
+   "today": "Scroll down Explore, tap the small player to look at the song, close it, and you are back at the very top instead of where you were. The same happens each time you go between Home, Explore and Library, so browsing a long page while music plays means scrolling again and again.",
+   "change": "Remember how far down each page was. Closing the player, or coming back to a tab, returns to that spot. Tapping the tab you are already on goes to the top (today that tap does nothing).",
+   "like": "Spotify, Apple Music and Instagram",
+   "uses": "A remembered number per page",
+   "risk": "Restore only after the page is filled in, or it can jump; starting a new search should still go to the top",
+   "impact": "H",
+   "size": "S",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "routeTo() line 5744 always ends with window.scrollTo(0,0). Measured: Explore scrollY 700, miniGo, npClose, scrollY 0. Tapping Explore while on Explore at 700: stays 700 (hash unchanged, no hashchange).",
+   "shot": "phone-33.jpg",
+   "crop": [
+    0,
+    0,
+    720,
+    1430
+   ]
+  },
+  {
+   "title": "The button marked \"Station\" does not open the station",
+   "kind": "idea",
+   "screen": "Player",
+   "today": "The button marked \"Station\" starts a different, new station from this song. The current station's settings are under \"Tune\". To switch stations you tap the small \"Playing from\" line. And inside Tune, the first box is called \"Tune it\" and means something else again: judging four test songs. The words point to the wrong places.",
+   "change": "Rename the button to \"New station\" (or \"More like this\"). Keep \"Tune\" for the station's settings. Rename the box inside from \"Tune it\" to \"Try four songs\". Use \"Tune\" wherever a menu now says \"Station settings\", so one thing has one name.",
+   "like": "Spotify says \"Go to song radio\" and Pandora says \"Create station\" for this action",
+   "uses": "Words only",
+   "risk": "Two words must fit under the icon with large text on the phone",
+   "impact": "H",
+   "size": "S",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "Line 1135: #npSeed has aria-label 'Start a station from this song' but visible label 'Station'; it opens 'Start a station' (seedSheet, line 3648). #npSet shows 'Tune' and opens stationSheet titled with the station's name (3649). stationSheet0 line 4016 'Tune it'. 'Station settings' in optionsSheet and switchSheet. New-station toast also has a 'Tune it' button.",
+   "shot": "phone-03.jpg",
+   "crop": [
+    0,
+    1450,
+    720,
+    180
+   ]
+  },
+  {
+   "title": "Liked songs on the open Fold does not show your liked songs",
+   "kind": "bug",
+   "screen": "Library, Fold",
+   "today": "Choosing \"Liked songs\" on the left shows a big card, two smaller tiles and an empty page; none of the 49 songs. In the recording David stops here for about a second and a half and leaves. The green Play button beside it plays My Cyren, not the liked songs, and even the full list has no Play button.",
+   "change": "Show the songs right there, as History already does, with \"Play\", \"Shuffle\", search and sort at the top. Play should play only liked songs. Keep \"Liked songs radio\" as a small second choice. In this section, drop the general Play button or make it mean Liked songs.",
+   "like": "Spotify and Apple Music",
+   "uses": "The existing liked list, placed in the page instead of a panel",
+   "risk": "Long lists should load in parts",
+   "impact": "H",
+   "size": "M",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "Fold section only shows #ltiles (CSS lines 1032 hide #libTop,.lsort,.cols). Reproduced at 884 px with 49 likes: visible rows = 'Liked songs / 49 songs' and 'Liked songs radio' only. #libFab data-shuffle, aria-label 'Play My Cyren'; tapping it in this section started station sk 'shuffle'. likedSheet() line 4265 offers only 'Make this a playlist', no Play. Known item (6); this adds the cause and the Play button problem.",
+   "shot": "fold-24.jpg",
+   "crop": [
+    350,
+    180,
+    730,
+    430
+   ]
+  },
+  {
+   "title": "Your own stations are more than a screen down on Home",
+   "kind": "idea",
+   "screen": "Home",
+   "today": "The most common reason to open a radio app is to carry on with a station. On the phone the first screen holds search, Describe a station and My Cyren; \"Your Rotation\", with the Resume card, starts well below the bottom of that screen, below \"On the air for you\". In the recording David scrolls past it twice without a tap.",
+   "change": "Put Your Rotation directly under search, with the Resume card first. Then My Cyren, On the air for you, New Frequencies. Make Describe a station one line that opens when tapped, so it stops taking a third of the first screen.",
+   "like": "Spotify and Pandora put recent stations first",
+   "uses": "A new order for blocks that exist",
+   "risk": "Describe a station is one of the best features: keep its line and one or two example ideas visible",
+   "impact": "H",
+   "size": "S",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "phone-25 to phone-26: page moved about 950 real px, which puts the 'Your Rotation' heading near y 2230 of a 1680 px screen; Describe card is about 435 px tall. In the test app without the Describe card: My Cyren 240, On the air 560, Your Rotation 874 on an 844 px screen (CSS px).",
+   "shot": "phone-25.jpg",
+   "crop": [
+    0,
+    0,
+    720,
+    1680
+   ]
+  },
+  {
+   "title": "A heading from the open Fold stays behind after folding",
+   "kind": "bug",
+   "screen": "Library, phone",
+   "today": "If you close the Fold after using Library, the last section name (\"Liked songs\") stays on the small screen, squeezed between \"Library\" and the filter buttons, while the page really shows everything. It is in today's recording and I could repeat it every time.",
+   "change": "Hide that heading whenever the small-screen layout is showing.",
+   "like": "",
+   "uses": "One line of styling",
+   "risk": "None expected; check half-open too",
+   "impact": "M",
+   "size": "S",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "The rule `#libSecH{display:none}` (line 1018) sits inside the wide-screen media block, so on a narrow screen the h2 is display:block and keeps the text set by libNavR() (4865); the narrow branch returns early without clearing it. Reproduced twice (fold with the player open, and fold on Library): computed display 'block', text 'Liked songs'. Fix: move the hide rule out of the media block, or clear the text in the !w branch.",
+   "shot": "phone-19.jpg",
+   "crop": [
+    0,
+    200,
+    720,
+    300
+   ]
+  },
+  {
+   "title": "Back leaves the app from the player instead of closing it",
+   "kind": "bug",
+   "screen": "Player, phone Back button",
+   "today": "Open the player from Library and press Android's Back: Cyren goes away instead of returning to Library. The arrow on screen does return to Library, so the two disagree. From Home, Back does the opposite of what people expect and opens the player.",
+   "change": "In the player, Back closes it to the page you came from, like the arrow (and first closes lyrics if they are open). On Explore and Library, Back goes to Home. On Home, Back leaves the app, with the music still playing.",
+   "like": "Spotify, YouTube Music and Pandora",
+   "uses": "The existing Back hook and the page already remembered for the arrow",
+   "risk": "David may be used to one press leaving the player; test the swipe-back gesture on the phone",
+   "impact": "H",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "window.cyBack (after line 3440): returns false when curView==='playing' and no sheet, so MainActivity's callback is off (backState sends open:false) and Android takes over. It sets location.hash='playing' from any other page. Run: player=>false, player with lyrics open=>false, Home=>true and view becomes v-playing. #npClose uses lastV (3653). The real button and gesture need a phone.",
+   "shot": "phone-18.jpg",
+   "crop": [
+    0,
+    90,
+    720,
+    150
+   ]
+  },
+  {
+   "title": "Switch station shows settings first and stations last",
+   "kind": "idea",
+   "screen": "Switch station panel",
+   "today": "You tap \"Playing from\" to change station, but the top of the panel is about the station you are already on: a settings link, two rows of buttons and an energy line. Then search and a tip. Your stations begin about two thirds of the way down. The first row also offers 3 steps for new music where Tune offers 5.",
+   "change": "Put the stations first: pinned, then recent, in a compact list with search above. Leave one line at the bottom, \"Tune this station\", and keep the controls there only. Show the pin tip once.",
+   "like": "Pandora's station list",
+   "uses": "Reordering what is there",
+   "risk": "David asked for the quick Hits and Deep cuts buttons in this panel: if he uses them here, keep that one row below the stations",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "switchSheet() from line 4807: opt 'Station settings', #swModes (Familiar/Some new/Adventurous), #swPop, energy line, #swQ, then swList. In dark-390-switcher.png the first station tile starts at y 1100 of 1688. Tune uses ADVS 1-5 for the same setting.",
+   "shot": "dark-390-switcher.png",
+   "crop": [
+    0,
+    200,
+    780,
+    1480
+   ]
+  },
+  {
+   "title": "Made-for-you mixes crowd out your stations in Library",
+   "kind": "idea",
+   "screen": "Library",
+   "today": "Library says 15 stations; Home says My Cyren mixes \"your 6 stations\". Both are true: 9 of the 15 are things Cyren made or offers, such as Wind down, Hidden gems, Your daily mix, Workout and My Cyren itself. Each tap on a mood adds another row that looks just like a station you built.",
+   "change": "Split the list in two: \"Your stations\" (the ones you started) and \"Mixes and On the air\" below, closed to one line. Count only your own. Any mix can move up with \"Keep in your stations\".",
+   "like": "Spotify leaves its made-for-you mixes out of Your Library until you save one",
+   "uses": "A label the app already has for each station",
+   "risk": "Nothing may disappear: old mixes stay reachable and searchable",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "fold-14 to fold-16 list all 15. isAuto() (line 1608) matches liked$, mood:, mix:, shuffle$, gems$, air:, etc.; shufSrc() (4633) skips those, which gives 6. renderStations() filters only kind!=='playlist'. Test: tapping the Wind down mood added 'Wind down:mood:wind' to DB.stations.",
+   "shot": "fold-15.jpg",
+   "crop": [
+    340,
+    60,
+    740,
+    900
+   ]
+  },
+  {
+   "title": "Most On the air stations are hard to find on the phone",
+   "kind": "idea",
+   "screen": "Explore, phone",
+   "today": "On the phone the 21 stations sit in one sideways row that shows two and a bit, with nothing saying there are 21. In the recording David goes past the row and never swipes it. The newest feature looks like three stations.",
+   "change": "Add \"See all 21\" beside the heading, as Live radio has, opening a grid with every picture. Shorten the note to \"New songs every night\". Do the same for the 15 countries.",
+   "like": "Apple Music and Spotify put \"Show all\" on each row",
+   "uses": "The grid the open Fold already uses",
+   "risk": "",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "Line 1106 #airTiles is a .shelf; #liveB heading already uses .ghead with a See all button (1084). phone-32: tiles about 285 px apart on a 720 px screen, so 21 tiles is over 8 screen widths. No swipe of the row in phone-32 to 37.",
+   "shot": "phone-32.jpg",
+   "crop": [
+    0,
+    330,
+    720,
+    760
+   ]
+  },
+  {
+   "title": "You can only search for music on Home",
+   "kind": "idea",
+   "screen": "Explore and Library",
+   "today": "Explore, the page for finding music, has no search box. The search in Library looks only at your own stations and playlists; if you type an artist you do not have yet it stops at \"Nothing in your Library matches\".",
+   "change": "Put the same song-or-artist box at the top of Explore. In Library, when nothing matches, offer a button: \"Start a station from Radiohead\".",
+   "like": "Spotify, Apple Music and YouTube Music keep search in the place for finding music",
+   "uses": "The search that Home already has",
+   "risk": "Keep one shared search, not two copies that drift apart",
+   "impact": "M",
+   "size": "M",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "Visible inputs in #v-explore: 0. Library dead end: line 4703, #libNone text. Home search is #q with doSearch() (4522).",
+   "shot": "phone-36.jpg",
+   "crop": [
+    0,
+    90,
+    720,
+    400
+   ]
+  },
+  {
+   "title": "\"Forget this\" wipes a station's notes at once, with no Undo",
+   "kind": "bug",
+   "screen": "Tune, Tell Cyren",
+   "today": "\"Forget this\" sits right beside Send, and one tap erases everything you have told Cyren about that station. The message only says it is cleared, although a dislike or a removed station can be undone. \"This\" is also unclear: it is above the text it refers to.",
+   "change": "Move it under the green summary, call it \"Clear these notes\", and add Undo to the message.",
+   "like": "",
+   "uses": "The Undo message used everywhere else",
+   "risk": "",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "Line 4142: act 'aiforget' deletes st.cn, cl, kw, fe, tp, saves, toast() without an undo function. Run: notes gone, #toastBtn hidden. On a mood station st.fe is also the mood's own recipe (moodStation, 5098), so clearing notes there drops the feel words until the mood is started again.",
+   "shot": "phone-04.jpg",
+   "crop": [
+    30,
+    510,
+    660,
+    870
+   ]
+  },
+  {
+   "title": "A mood picked at night is still on the next morning",
+   "kind": "idea",
+   "screen": "Home, My Cyren",
+   "today": "Choose \"Wind down\" once and My Cyren stays on Wind down for good, so the big Play button gives sleepy music at 8 AM. Only the small green button below hints at it, and on the phone it can sit under the player bar. Explore has a \"Wind down\" too, but that one makes a separate station.",
+   "change": "Let the choice last for the evening: after about 6 hours without playing, go back to the time-of-day choice, or Anything. Say it on the card too: \"Winding down: a mix of your 6 stations\".",
+   "like": "",
+   "uses": "A saved time next to the saved choice",
+   "risk": "Someone may want one mood always; the card text makes the state visible either way",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "DB.mym is saved on tap (3878) and never expires; mymOf() (3853) reads it. Run: still 'wind' after a reload. Sub line (3866) never names the mood. fold-08 and phone-26 show Wind down lit under My Cyren. Explore's data-mood calls moodStation(), a new station with sk mood:wind.",
+   "shot": "phone-26.jpg",
+   "crop": [
+    0,
+    110,
+    720,
+    490
+   ]
+  },
+  {
+   "title": "Seven names for new music",
+   "kind": "idea",
+   "screen": "Home, Explore, Library",
+   "today": "New Frequencies, Unexpected Finds, Fresh finds, New songs, Something new, Hidden gems and Your weekly discovery all sound alike. \"New Frequencies\" is the least clear, because it holds your daily mixes, not new things. Rabbit hole appears on both Home and Explore under different headings.",
+   "change": "Rename New Frequencies to \"Your mixes\" (or \"Made for you\"). Keep My Cyren with \"Your Frequency\", which David likes. Show Rabbit hole and the next-door style on Explore only, and end Home sooner. Under Fresh finds say \"New releases, every Friday\".",
+   "like": "Spotify uses \"Made For You\"",
+   "uses": "Words and one block removed",
+   "risk": "The names are part of Cyren's character and David has lived with them: his call",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "likely",
+   "evidence": "Lines 1093-1094; renderMfy() 5070 fills New Frequencies with daily and genre mixes, Fresh finds, gems, weekly, forgotten. #finds and #xplTiles both offer the rabbit hole. MOODS has 'Something new' and 'Deep cuts', the latter also a station setting.",
+   "shot": "fold-10.jpg",
+   "crop": [
+    0,
+    480,
+    1080,
+    420
+   ]
+  },
+  {
+   "title": "History drops the station name on some rows",
+   "kind": "bug",
+   "screen": "Library, History",
+   "today": "Most songs in History say which station played them, but songs from the station you are on now do not. The top of the list looks unfinished, and rows change by themselves when you switch station. There are also no day headings.",
+   "change": "Always show the station name, and group the list under Today, Yesterday and dates.",
+   "like": "YouTube Music groups history by day",
+   "uses": "What is already saved with each song",
+   "risk": "",
+   "impact": "L",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "Line 4843: `h.sid!==DB.cur` hides the name for the current station. fold-21 rows 1-9 have none; fold-22 shows '¡Tranquila Mami!' and 'Top songs in USA' further down.",
+   "shot": "fold-21.jpg",
+   "crop": [
+    350,
+    240,
+    730,
+    720
+   ]
+  }
+ ]
+}

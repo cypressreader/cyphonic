@@ -1,0 +1,3 @@
+#v-playing{--soft:#d3dbd5!important}
+:root.x1:not(.seg) .playing .backdrop::after,:root.artlt.x1:not(.seg) .playing .backdrop::after{background:linear-gradient(rgb(0 0 0/var(--vd)),rgb(0 0 0/var(--vd)) 45%,rgb(11 16 13/calc(var(--vd)*.4 + .5)) 85%,rgb(11 16 13/calc(var(--vd)*.4 + .58)))!important}
+:root:not(.seg) #v-playing #pLy .lyrics p:not(.on){color:color-mix(in srgb,var(--ink) 72%,transparent)!important}

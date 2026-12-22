@@ -1,0 +1,328 @@
+{
+ "experts": "A senior product designer from a top music app, a large-screen and foldable layout specialist, and a typographer.",
+ "verdict": "Cyren has a real look of its own: the drawings, the serif headings and the cover-colored player hold together well on both screens. What lets it down is finish: things left over after folding, an out-of-date small player line, and a few large-screen pages that were never filled. Most of the fixes are small, and doing the first six would make it feel much more complete.",
+ "how": "Viewed all 73 recording frames in order and all of today's dark and light screenshots. Ran the branch in a browser at cover-screen and open-Fold sizes with 21 On the air stations, folding between the two, and measured each fault or traced it in the code. Car mode was photographed at both sizes.",
+ "good": [
+  "The glowing line drawings on Explore and Home: one family, instantly Cyren's own.",
+  "The player's order: big cover, title, reason, bar, buttons; and on the Fold, the cover beside a frosted panel.",
+  "The Library's sections-on-the-left layout on the Fold; History and Stations fill it well.",
+  "Serif for names and headings with a plain face for everything else, used steadily in dark and light.",
+  "Car mode: a handful of very large buttons, clear at both sizes, nothing to change."
+ ],
+ "limits": [
+  "Real clock and status bar behavior, the Samsung taskbar and Android's text-size setting were imitated or read from the recordings, not tested on the phone.",
+  "The recordings show version 9.9 in dark only; light mode was judged from screenshots with stand-in covers.",
+  "Half-open (laptop) position, landscape on the cover screen and live radio playing were not reviewed.",
+  "Readability over pale covers and the black status icons belong to another panel and are left out."
+ ],
+ "items": [
+  {
+   "title": "The small player shows the wrong place in the song",
+   "kind": "bug",
+   "screen": "Small player (every page)",
+   "today": "In both recordings the small player's line sits near the start, about 17% in, and is red. The full player shows the same paused song at 2:50, about 69% in, with a gold line. The small line is an old drawing, left there from earlier, and unfolding the phone even stretches its dot into an oval.",
+   "change": "Redraw the small line whenever the small player appears, when the phone folds or unfolds, and when a saved song comes back at start-up. It should always match the full player's place and color.",
+   "like": "Spotify, Apple Music",
+   "uses": "Nothing new",
+   "risk": "Very low: one extra drawing per page change",
+   "impact": "H",
+   "size": "S",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "Reproduced: play, note bar at 0.12; open player, seek to 0.71, pause, wait 4 s, go Home, wait 2.5 s: miniBar still paints 0.12 while au.currentTime/duration = 0.71. A pause under about 1 s hides it because beatTick is still running. eqPaint (index.html ~2599) returns 0 when the canvas has clientWidth 0 (small player hidden in the player), and nothing calls eqDraw() when it returns: routeTo (~5744) calls renderMini (~3805), which never draws. After resize canvas width stayed 551 px for a 532 px css width (stretched dot). applyLook->eqDraw did correct it, so eqDraw() at the end of renderMini when shown (after layout, requestAnimationFrame) plus on resize fixes it. Compare fold-01 with fold-28, phone-20 with phone-13.",
+   "shot": "fold-01.jpg",
+   "crop": [
+    180,
+    920,
+    720,
+    112
+   ]
+  },
+  {
+   "title": "Folding the phone leaves a stray heading in Library",
+   "kind": "bug",
+   "screen": "Library, cover screen",
+   "today": "Open Library on the big screen, close the Fold, and the words 'Liked songs' stay behind, jammed between 'Library' and the filter buttons and touching both. It is in David's recording and stays until the app restarts. Whichever section was open leaves its name.",
+   "change": "Hide that heading on the cover screen. It belongs only to the big-screen layout.",
+   "like": "",
+   "uses": "Nothing new",
+   "risk": "None",
+   "impact": "H",
+   "size": "S",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "Reproduced at 830 -> 411 px: #libSecH is display:block, 29 px high at y=144, text 'Liked songs'. The rule #libSecH{display:none} (line 1018) is inside @media(min-width:680px), so on the phone the h2 (line 1155) shows by default once libNavR (4858) has filled it; the !w branch returns without clearing it. Move display:none outside the media query (or clear the text in the !w branch). Same family as today's lyrics-after-folding fix; add to that Fold test.",
+   "shot": "phone-19.jpg",
+   "crop": [
+    0,
+    230,
+    720,
+    250
+   ]
+  },
+  {
+   "title": "Liked songs on the big screen has no songs in it",
+   "kind": "bug",
+   "screen": "Library > Liked songs and Radio, open Fold",
+   "today": "Choosing Liked songs shows one picture card, two small cards and a blank page; the 49 songs are hidden behind another tap. Radio is the same: one row that says '2 live stations', then nothing. The big screen has the most room and shows the least.",
+   "change": "Put the songs right on the page, as History already does: a slim header (49 songs, Play, Shuffle, Liked songs radio), then the list, newest first. For Radio, list the saved stations with a play button on each. Drop 'Your radio' from Liked songs, since Radio has its own place in the list.",
+   "like": "Apple Music on iPad, Spotify on tablets",
+   "uses": "The song list already built for the Liked songs panel",
+   "risk": "Low; draw about 50 rows at first and more on scroll for long lists",
+   "impact": "H",
+   "size": "M",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "Known item 6. Root cause: for libSec 'liked' the right column is only #ltiles/#likedAll (render at 4837); the songs exist only in likedSheet(), opened by a tap (4874). For 'radio', #playlists filters to the one p.kind==='radio' entry (4839). History got a wide list in 9.4 (DB.hist.slice(0, libWide() && libSec==='hist' ? 30 : 5), 4841); do the same. Reproduced at 830x880: content ends about 335 px down in an 880 px screen.",
+   "shot": "fold-24.jpg",
+   "crop": [
+    340,
+    150,
+    740,
+    780
+   ]
+  },
+  {
+   "title": "Artist pictures: oval X buttons and names broken mid-word",
+   "kind": "bug",
+   "screen": "Station settings, artists",
+   "today": "The X that removes an artist is egg-shaped and hides a good part of the picture. 'Radiohead' prints as 'Radiohea' with a lone 'd' below. It is the least finished spot in the app.",
+   "change": "Make the X a small true circle on the edge of the picture, while keeping the area you can tap large. Never split a word: give each artist a bit more width and shrink a long name slightly to fit.",
+   "like": "Apple Music artist circles",
+   "uses": "Nothing new",
+   "risk": "Fewer artists fit without swiping (still about 4)",
+   "impact": "M",
+   "size": "S",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "Known item 4. X measured 28 x 40 px: .chip .rm (269) has min-height:40px and .chip.av .rm (925) sets height:28px and min-width:0 but not min-height. Fix min-height:0 and enlarge the hit area with ::after. Name: .chip.av is 76 px wide at 13 px text with .nm{overflow-wrap:anywhere} (921). 'Radiohead' is 66.7 px at normal size and fits; at Android text size 115% it needs about 76.7 px and breaks (measured: 2 lines). Use width 84px, overflow-wrap:break-word plus hyphens:none, and step the font down when a single word is wider than the box. 'Soundgarden' (84.6 px) breaks even at normal text size.",
+   "shot": "phone-06.jpg",
+   "crop": [
+    40,
+    680,
+    680,
+    580
+   ]
+  },
+  {
+   "title": "On the air: one lonely tile, and 21 stations in a single long swipe",
+   "kind": "bug",
+   "screen": "Explore and Home",
+   "today": "On the big screen the 21st station sits alone with four empty spaces beside it. On the cover screen all 21 are in one sideways row with only two and a bit showing, so most of David's pictures are never seen. Home on the big screen fills just over half of its row.",
+   "change": "Show only full rows on Explore (two rows on the big screen, one swipe row of six on the phone) and add the same 'See all' button Live radio has. It opens all 21 as a tidy list: picture, name, what it plays. On the open Fold's Home, show as many as fill the row (five) instead of three.",
+   "like": "Spotify and Apple Music shelves with See all",
+   "uses": "The See all button and panel already used by Live radio",
+   "risk": "David chose three for Home, so check the five with him; three stays on the phone",
+   "impact": "H",
+   "size": "M",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "Known item 7. .shelf at >=680px is repeat(auto-fill,minmax(150px,1fr)) (294): David's Fold gives 5 columns, 21 % 5 = 1; at 830 px it gives 4 columns, 21 % 4 = 1 (measured 6 rows), so any 4 or 5 column width leaves one alone. Phone: #airTiles scrollWidth 3470 in 411 px = 8.4 screens. renderAir (~5418) writes all of L, and L.slice(0,3) for #airHomeT. Count columns from getComputedStyle(...).gridTemplateColumns and slice to full rows; redo on resize. fold-09 shows the Home row ending at 58% of the width.",
+   "shot": "fold-03.jpg",
+   "crop": [
+    0,
+    170,
+    1080,
+    560
+   ]
+  },
+  {
+   "title": "Lyrics tab on the big screen: cut-off credit, and it opens at the first line",
+   "kind": "bug",
+   "screen": "Player > Lyrics, open Fold",
+   "today": "The small print under the lyrics is sliced through the middle at the bottom of the panel. The words also open at the very first line with nothing lit, even with the song paused at 2:50, while the cover screen jumps to the right line.",
+   "change": "Let the words take the space that is left and put the credit at the end of the words, so nothing is cut. When the tab opens, go straight to the line being sung, playing or paused.",
+   "like": "Apple Music",
+   "uses": "Nothing new",
+   "risk": "Low; recheck with larger text and with the Fold half open",
+   "impact": "M",
+   "size": "S",
+   "pick": true,
+   "confidence": "proved",
+   "evidence": "Clipping measured on the branch at 830x880: .fine bottom 861.5 px against panel bottom 854 px; #pLy scrollHeight 792 vs clientHeight 775. Cause: .lyrics max-height is calc(100dvh - st - sb - 170px) (820), which reserves one line for the note; it takes two or three. Make #pLy a flex column with .lyrics flex:1, or put .fine inside .lyrics as lyvRender (3629) does. Opening position: tabGo('Ly') (3676) calls renderLy, which never scrolls; lyrTick (3603) scrolls only when the line index changes and returns early at `if(i===LY.i&&!$('lyr').hidden)return`, so paused it never moves. Set LY.i=-2 and call lyrTick() at the end of tabGo('Ly'). The first line at 2:50 is seen in fold-30/31; phone-17 shows the cover screen doing it right. Opening position is traced in code and seen in the recording; not rerun here with a real timed song.",
+   "shot": "fold-30.jpg",
+   "crop": [
+    610,
+    60,
+    450,
+    1030
+   ]
+  },
+  {
+   "title": "Explore's section notes come in different sizes",
+   "kind": "bug",
+   "screen": "Explore",
+   "today": "The line under 'On the air' and 'Moods' is large and bright, bigger than the station names, and takes three lines on David's phone. The same kind of line under 'Top songs around the world' is small and gray. The page looks assembled from different apps.",
+   "change": "Use the small gray style for all three, with the same gaps above and below. Shorten the first to 'Fresh from radio, charts and playlists every night.'",
+   "like": "",
+   "uses": "Nothing new",
+   "risk": "None",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "Measured: #airB .sub and #moods .sub 17px rgb(238,243,238); #world .wsub 14px rgb(169,182,173). There is no page-level .sub rule (only .sheet .sub, 213/465), and .wsub is scoped to #world (970) although #airB also has class wsub (1106). Change #world .wsub to .wsub and give the Moods line (4813) the same class instead of its inline style.",
+   "shot": "phone-32.jpg",
+   "crop": [
+    20,
+    350,
+    700,
+    690
+   ]
+  },
+  {
+   "title": "Up next slides under the clock",
+   "kind": "bug",
+   "screen": "Player, cover screen, scrolled down",
+   "today": "Scroll the player down to the list and the 'Up next' and 'Info' tabs run straight through the clock and status icons, both unreadable. Every other page hides what passes behind the clock.",
+   "change": "Keep the tabs pinned just below the clock while the list scrolls, with the same frosted color behind them and the clock.",
+   "like": "Apple Music, YouTube Music",
+   "uses": "Nothing new",
+   "risk": "Blur costs some drawing on a phone; a plain tinted strip is a fine fallback",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "body:has(#app.playing)::before{display:none} (633) removes the status strip in the player and nothing replaces it. Reproduced with --st:40px: .tabs box runs from -9 to 40 px, fully inside the status bar area. Make #v-playing .tabs position:sticky; top:var(--st) at max-width 679px, with a backdrop that extends up by var(--st), shown only once stuck.",
+   "shot": "phone-12.jpg",
+   "crop": [
+    0,
+    0,
+    720,
+    140
+   ]
+  },
+  {
+   "title": "The Liked songs picture shows two covers instead of four, with the heart on top of the art",
+   "kind": "bug",
+   "screen": "Library",
+   "today": "The banner is meant to mix four covers, but the bottom two fall outside it, so you see two cut-off covers side by side. The heart badge lands on the lettering of the first one ('Choosin' Texas').",
+   "change": "Show the covers as one clean strip of four squares, darkened a little on the left where the words sit, and put the heart beside the title rather than over the art.",
+   "like": "Apple Music playlist headers",
+   "uses": "Nothing new",
+   "risk": "None",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "Measured with 4 liked covers: banner 371x150, image rows 185.5px + 185.5px, so images 3 and 4 start at 186 px, below the 150 px box; on the Fold 518x150 with rows of 259 px. .lbg.q uses grid-template:1fr 1fr/1fr 1fr (613) and square images stretch the rows (needs minmax(0,1fr)). A 4x1 strip suits this wide shape better; a true 2x2 would crop each cover to 75 px high.",
+   "shot": "phone-19.jpg",
+   "crop": [
+    30,
+    480,
+    660,
+    275
+   ]
+  },
+  {
+   "title": "Genre buttons on the big screen show a hard edge",
+   "kind": "bug",
+   "screen": "Home > Live radio, open Fold",
+   "today": "Each genre picture looks like a square pasted on the right of its button, with a straight vertical edge down the middle. On the phone the picture fades in properly behind the word.",
+   "change": "Fade the picture's left edge into the button so it looks like one drawing, as on the phone.",
+   "like": "",
+   "uses": "Nothing new",
+   "risk": "None",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "gk background (760): gradient is transparent from 66% of the tile's width, and the art is anchored right at auto 128% of the height. On a wide tile the art starts at about 66% or later, where the fade is already fully clear, so its edge is bare (fold-11: edge at x=245 of a tile from 25 to 360, i.e. 66%). Fade relative to the picture instead: put the art in a ::before with its own mask-image:linear-gradient(90deg,transparent,#000 45%).",
+   "shot": "fold-11.jpg",
+   "crop": [
+    20,
+    130,
+    1060,
+    215
+   ]
+  },
+  {
+   "title": "Bits of the page show between the small player and the bottom buttons",
+   "kind": "idea",
+   "screen": "All pages, bottom",
+   "today": "The small player floats, and slices of whatever is behind it appear in the thin gap below it: half letters, strips of pictures, tops of play buttons. On the big screen headings also poke out at both sides of it. It happens in most frames of both recordings.",
+   "change": "Fade the page out gently behind the small player, from about its top edge down to the bottom buttons, so nothing is ever cut in half there.",
+   "like": "Spotify, Apple Music",
+   "uses": "Nothing new",
+   "risk": "A plain color fade is cheap; avoid blur here",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "Proposed on 20 Dec and not picked; raised again because David's own recordings show it constantly: phone-20 to phone-36, fold-01 ('Heartbreak' cut), fold-08 ('On the air for you' cut), fold-10. .mini sits at bottom:calc(100% + 8px) (776) and nav is opaque, leaving an 8 px open slot. Add nav::before{position:absolute;left:0;right:0;bottom:100%;height:~96px;background:linear-gradient(transparent,var(--bg) 70%);pointer-events:none} only with .hasmini, below .mini in stacking order.",
+   "shot": "phone-32.jpg",
+   "crop": [
+    0,
+    1370,
+    720,
+    165
+   ]
+  },
+  {
+   "title": "The energy scale can read 'Mellow, Mellow, Upbeat'",
+   "kind": "bug",
+   "screen": "Station settings",
+   "today": "Your choice is always printed in the middle, under 3, even when 1 or 2 is lit. With 1 chosen it says 'Mellow' twice, and 'Mostly familiar' appears under 3 while 2 is lit.",
+   "change": "Show the chosen word at the right of the section title ('Energy: Mellow') and leave only the two end words under the numbers.",
+   "like": "",
+   "uses": "Nothing new",
+   "risk": "None",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "tseg (3981) prints <span>first</span><b>current</b><span>last</span> in .tends for every scale. Reproduced: energy 1 gives 'Mellow|Mellow|Upbeat'. Also affects 'How much new music' and Range (4018-4025).",
+   "shot": "phone-06.jpg",
+   "crop": [
+    20,
+    180,
+    690,
+    110
+   ]
+  },
+  {
+   "title": "The player never says how long the song is",
+   "kind": "idea",
+   "screen": "Player",
+   "today": "Under the bar you see '2:50' on the left and the words 'Full song' on the right, where every other music app puts the song's length. You cannot tell whether a minute or five is left.",
+   "change": "Put the song's length on the right. Keep the words only when something is unusual: '30-second preview', 'Live', or 'Getting the full song'.",
+   "like": "Spotify, Apple Music, Pandora",
+   "uses": "The length the player already knows",
+   "risk": "David may like seeing that it is a full song; the Info tab can say so",
+   "impact": "M",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "renderPreview (2765) sets #plabel to 'Full song' when au.yt. au.duration is already used on the same line for the bar and in aria-valuetext ('x of y'). Use fmt(d) when au.yt && d>0.",
+   "shot": "phone-01.jpg",
+   "crop": [
+    30,
+    1140,
+    660,
+    90
+   ]
+  },
+  {
+   "title": "Loose words and leftovers at line ends",
+   "kind": "bug",
+   "screen": "Library, Explore, player",
+   "today": "With David's larger text, station rows end in a stray '+2' or '+4' on a line of its own; 'South' floats above 'Korea' with the flag beside the second word; 'hip-hop' splits in two. Inside the Stations page every row also starts with the word 'Station'.",
+   "change": "Keep '+2' on the first line by naming one artist fewer. Shrink long country names to one line, or put the flag beside the first line. Never split 'hip-hop'. Leave out the word 'Station' when the page only holds stations.",
+   "like": "",
+   "uses": "Nothing new",
+   "risk": "None",
+   "impact": "L",
+   "size": "S",
+   "pick": false,
+   "confidence": "proved",
+   "evidence": "phone-23 (My Cyren '+2', Hollow Echo '+4'), fold-04 and fold-05 (South Korea, South Africa), fold-03 ('90s and 2000s hip-' / 'hop'). .meta small is allowed to wrap (392); lrow's sub text starts 'Station · '. World label: .cov is a flex row with align-items:flex-end (973, 978). Use a no-break space before '+N', U+2011 in hip-hop, text-wrap:balance, and drop the prefix when libF==='st'.",
+   "shot": "phone-23.jpg",
+   "crop": [
+    20,
+    560,
+    690,
+    370
+   ]
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+const rep=(s,a,b)=>{if(!s.includes(a))throw Error('missing '+a.slice(0,60));return s.replace(a,()=>b)};
+const PROF=s=>rep(s," for(const s of st.seeds)add(artistKey(s.a),1);"," if(st.air&&AIRD&&AIRD.st[st.air]){for(const k of new Set(AIRD.st[st.air].s.map(x=>artistKey(x[1]))))add(k,1)}else for(const s of st.seeds)add(artistKey(s.a),1);");
+const TIGHT=s=>{s=rep(s,"stray=(st,c)=>c.src==='fans'&&!c.tag&&!isAuto(st)","stray=(st,c)=>c.src==='fans'&&!c.tag&&(!isAuto(st)||st.air)");
+ s=rep(s,"if(!c.tag&&c.src!=='own'&&c.src!=='seed'&&!isAuto(st)){\n   /* P2","if(!c.tag&&c.src!=='own'&&c.src!=='seed'&&c.src!=='air'&&(!isAuto(st)||st.air)){\n   /* P2");
+ return rep(s,"{adv:30,air:id}","{adv:30,air:id,r5:2}")};
+const GRADE=s=>rep(s,"if(f>0)w*=1+.4*Math.min(1,f/.5);else if(","if(f>=(st.air?.2:1e-9))w*=1+.4*Math.min(1,f/.5);else if(st.air)w*=STRAY[r]*(f>.1?2:1);else if(");
+const KW=s=>rep(s,"(X?X.f.join(' ')+' '+X.d:'');","(X?X.f.join(' ')+' '+X.d:'')+' '+(CACHE.get('atag',ak)||[]).map(x=>x[0]).join(' ');");
+const nometal=s=>rep(s,"{adv:30,air:id}","{adv:30,air:id,kw:{metal:-1}}");
+module.exports={base:s=>s,tight:TIGHT,prof:s=>TIGHT(PROF(s)),full:s=>GRADE(TIGHT(PROF(s))),nometal,nometal2:s=>KW(nometal(s))};
+const CAPS=s=>rep(s,"caps:{simrec:40,","caps:{atag:3000,pop:4000,md:3000,key:3000,simrec:40,");
+module.exports.caps=CAPS;module.exports.fullcaps=s=>CAPS(module.exports.full(s));

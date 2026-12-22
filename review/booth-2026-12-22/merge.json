@@ -1,0 +1,5 @@
+{"first": ["M1","U1","P1","R1","R2","L1","L2","U2","U4","P4","M2","M3","M4","P5","H1","H2","H3","H4"],
+ "cards": {
+  "U4": {"today": "Choosing Liked songs on the open Fold shows a big card, two small tiles and an empty page; none of your 49 songs. The green Play button beside it plays My Cyren, not your liked songs. Radio is the same: one row that says '2 live stations', then nothing.",
+         "change": "Put the songs right on the page, as History already does, with Play, Shuffle, search and sort at the top, and make Play mean only liked songs. For Radio, list your saved stations with a play button on each."}
+ }}

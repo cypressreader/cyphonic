@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cyren: head-to-toe expert review</title>
+<meta name="claude:search" content="A head-to-toe review of a music radio app by six expert panels: everyday use, look, readability, song picking, playback, and what runs under the hood. Each card says what happens today and what to change. The reader marks it Build, With changes or Skip, adds a note, then copies the picks. Dark plum page with tabs and a spinning record.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* THE LISTENING BOOTH: near-black plum page, Archivo headings, coral accent, a record in the corner, tabs like a booth menu, one card per idea */
+:root{color-scheme:dark;--bg:#0e0c10;--pan:#18151b;--line:#2c2731;--ink:#f1ecf4;--soft:#b3a9ba;--acc:#ff5d73;--ok:#7fdca4;--amb:#f2c66d;--hd:"Archivo",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter",system-ui,sans-serif;overflow-x:clip}
+header{padding:28px max(5vw,16px) 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;max-width:1240px;margin:auto}
+h1{font:800 clamp(32px,5vw,50px)/1.05 var(--hd);margin:0 0 10px;text-wrap:balance}
+header p{margin:0;color:var(--soft);max-width:64ch}
+header p b{color:var(--ink)}
+svg.rec{width:clamp(90px,16vw,170px);height:auto}
+@media(prefers-reduced-motion:no-preference){svg.rec{animation:spin 14s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);margin-top:22px}
+nav div{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:auto;padding:0 max(5vw,16px)}
+nav button{flex:none;font:600 15px var(--hd);color:var(--soft);background:none;border:0;border-bottom:3px solid transparent;padding:14px 12px;min-height:48px;cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+nav button small{font:600 12px "Inter",sans-serif;color:var(--soft);margin-left:6px}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{max-width:1240px;margin:auto;padding:24px max(5vw,16px) 130px}
+.lens{margin:0 0 6px;max-width:74ch;font-size:17px}
+.who{color:var(--soft);margin:0 0 18px;max-width:74ch;font-size:14px}
+details.how{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:0 18px;margin:0 0 18px;max-width:860px}
+details.how summary{font:700 16px var(--hd);padding:14px 0;cursor:pointer;min-height:48px}
+details.how p,details.how li{color:var(--soft);font-size:15px}
+details.how ul{padding-left:18px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+article{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:8px}
+article.y{border-color:var(--ok)}article.c{border-color:var(--amb)}article.n{opacity:.55}
+article h3{font:700 19px/1.25 var(--hd);margin:0;text-wrap:balance}
+.tag{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--soft)}
+.tag span{border:1px solid var(--line);border-radius:99px;padding:1px 9px}
+.tag .pick{border-color:var(--acc);color:var(--acc)}.tag .bug{border-color:var(--amb);color:var(--amb)}
+.all{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--ok);background:none;color:var(--ok);font:700 15px var(--hd);cursor:pointer;margin:0 0 16px}
+article p{margin:0;font-size:15px;overflow-wrap:anywhere}
+article p i{font-style:normal;color:var(--soft)}
+article img{display:block;width:100%;height:auto;max-height:340px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid var(--line);background:#000}
+.act{display:flex;gap:8px;margin-top:auto;padding-top:8px}
+.act button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#221e26;color:var(--ink);font:600 14px "Inter",sans-serif;cursor:pointer;padding:0 6px}
+.act button[aria-pressed=true].y{background:var(--ok);color:#0e1a12;border-color:var(--ok)}
+.act button[aria-pressed=true].c{background:var(--amb);color:#1c1503;border-color:var(--amb)}
+.act button[aria-pressed=true].n{background:#3a3340}
+textarea{width:100%;min-height:44px;resize:vertical;border-radius:10px;border:1px solid var(--line);background:#120f14;color:var(--ink);font:15px/1.4 "Inter",sans-serif;padding:10px}
+textarea::placeholder{color:#8d8394}
+h2{font:800 26px/1.1 var(--hd);margin:34px 0 12px}
+.have{columns:2 300px;gap:28px;color:var(--soft);font-size:15px;padding-left:18px;margin:0}
+.have li{margin-bottom:6px;break-inside:avoid}
+.walk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.walk div{border-left:3px solid var(--acc);padding:2px 0 2px 14px}
+.walk b{font:700 16px var(--hd);display:block}
+.walk p{margin:4px 0 0;font-size:14.5px;color:var(--soft)}
+.walk p em{font-style:normal;color:var(--ink)}
+.score{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,210px),1fr));gap:12px;margin:0 0 22px}
+.score button{all:unset;box-sizing:border-box;cursor:pointer;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:block}
+.score b{font:800 30px/1 var(--hd);color:var(--acc);display:block}
+.score span{font:700 15px var(--hd);display:block;margin-top:6px}
+.score small{color:var(--soft);font-size:13px;display:block;margin-top:2px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#141117ee;border-top:1px solid var(--line);padding:12px max(5vw,16px);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;z-index:3}
+.bar button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--acc);color:#1a0509;font:700 15px var(--hd);cursor:pointer}
+#cnt{color:var(--soft);font-size:14px}
+@media(max-width:600px){header{grid-template-columns:1fr}svg.rec{display:none}}
+</style></head><body>
+<header><div><h1>Cyren, head to toe</h1>
+<p>Six expert panels went through the whole app, using <b>your two recordings from Dec 21</b>, new pictures of every main screen, and the code. Mark each card <b>Build</b>, <b>With changes</b> (and say what) or <b>Skip</b>. Your marks save by themselves, and I can read them from here. Nothing changes in the app until you choose.</p></div>
+<svg class="rec" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#1c181f"/><g fill="none" stroke="#2f2934"><circle cx="100" cy="100" r="84"/><circle cx="100" cy="100" r="72"/><circle cx="100" cy="100" r="60"/><circle cx="100" cy="100" r="48"/></g><path d="M100 4a96 96 0 0 1 83 48" stroke="#ff5d7355" stroke-width="10" fill="none"/><circle cx="100" cy="100" r="30" fill="#ff5d73"/><circle cx="100" cy="100" r="5" fill="#0e0c10"/></svg>
+</header>
+<nav><div role="tablist" id="tabs" aria-label="Sections of the review"></div></nav>
+<main id="m"></main>
+<div class="bar"><span id="cnt" role="status"></span><button id="cp" type="button">Copy my picks</button></div>
+<script>
+{
+const D=/*DATA*/null;
+const T=D.tabs,I=D.items,K='cyren-booth-v3';
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={};try{S=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+let db=null;
+const keep=id=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}
+ if(db){const v=S[id]||{};db.doc('decisions/'+id).set({choice:v.c||'',note:v.n||'',title:(I.find(x=>x.id===id)||{}).title||''}).catch(()=>{})}};
+const keys=['start',...T.map(t=>t.k)];
+let cur=keys.includes(location.hash.slice(1))?location.hash.slice(1):'start';
+const LAB={y:'Build',c:'With changes',n:'Skip'};
+const card=x=>{const v=S[x.id]||{};return `<article id="c-${x.id}" class="${v.c||''}"><div class="tag"><span>${x.id}</span>${x.screen?`<span>${esc(x.screen)}</span>`:''}<span>${esc(x.imp)}</span><span>${esc(x.size)}</span><span class="${x.bug?'bug':''}">${x.bug?'Something broken':'An idea'}</span>${x.sure?'':'<span>Likely: needs your phone to confirm</span>'}${x.pick?'<span class="pick">Panel pick</span>':''}</div><h3>${esc(x.title)}</h3>${x.img?`<img alt="How this looks in Cyren today" loading="lazy" src="${x.img}">`:''}<p><i>Today:</i> ${esc(x.today)}</p><p><i>Change:</i> ${esc(x.change)}</p>${x.like?`<p><i>Who does this:</i> ${esc(x.like)}</p>`:''}${x.uses?`<p><i>Uses:</i> ${esc(x.uses)}</p>`:''}${x.risk?`<p><i>Watch out:</i> ${esc(x.risk)}</p>`:''}<div class="act" role="group" aria-label="Your decision on ${esc(x.id)}">${['y','c','n'].map(k=>`<button type="button" class="${k}" data-i="${x.id}" data-v="${k}" aria-pressed="${v.c===k}">${LAB[k]}</button>`).join('')}</div><textarea id="n-${x.id}" data-i="${x.id}" aria-label="Your note on ${esc(x.id)}: ${esc(x.title)}" placeholder="A note for me (optional)" ${v.c==='c'||v.n?'':'hidden'}>${esc(v.n||'')}</textarea></article>`};
+function count(){const c={y:0,c:0,n:0};I.forEach(x=>{const k=(S[x.id]||{}).c;if(k)c[k]++});
+ document.getElementById('cnt').textContent=`${c.y} to build, ${c.c} with changes, ${c.n} skipped, ${I.length-c.y-c.c-c.n} undecided of ${I.length}`}
+function draw(){
+ document.getElementById('tabs').innerHTML=keys.map(k=>{const t=T.find(t=>t.k===k);const n=k==='start'?I.filter(x=>x.pick||D.first.includes(x.id)).length:I.filter(x=>x.tab===k).length;
+  return `<button role="tab" id="t-${k}" aria-selected="${k===cur}" tabindex="${k===cur?0:-1}" data-k="${k}">${k==='start'?'Start here':esc(t.label)}<small>${n}</small></button>`}).join('');
+ let h='';
+ if(cur==='start'){
+  const F=D.first.map(id=>I.find(x=>x.id===id)),rest=I.filter(x=>x.pick&&!D.first.includes(x.id));
+  h=`<p class="lens"><b>The short version.</b> Cyren is in good shape: it opens fast, has its own look, and blends songs with care. What lets it down is finish: small faults that show up when you skip, fold, pause or lose signal.</p>
+  <div class="score">${T.map(t=>`<button type="button" data-k="${t.k}"><b>${I.filter(x=>x.tab===t.k).length}</b><span>${esc(t.label)}</span><small>${esc(t.sub)}</small></button>`).join('')}</div>
+  <h2>Fix these first</h2><p class="lens">${F.length} faults, ordered by how much you would notice them. Each was reproduced, measured, or traced to its cause.</p><button type="button" class="all">Mark all ${F.length} Build</button><div class="grid">${F.map(card).join('')}</div>
+  <h2>The panels’ other picks</h2><div class="grid">${rest.map(card).join('')}</div>`;
+ }else{const t=T.find(t=>t.k===cur);
+  h=`<p class="lens"><b>${esc(t.sub)}.</b> ${esc(t.verdict)}</p><p class="who">The panel: ${esc(t.experts)}</p>`
+  +(t.how?`<details class="how"><summary>How the panel checked</summary><p>${esc(t.how)}</p></details>`:'')
+  +`<div class="grid" role="tabpanel" aria-labelledby="t-${cur}">${I.filter(x=>x.tab===cur).map(card).join('')}</div>`
+  +(t.limits&&t.limits.length?`<h2>What the panel could not check</h2><ul class="have">${t.limits.map(g=>`<li>${esc(g)}</li>`).join('')}</ul>`:'')
+  +(t.good&&t.good.length?`<h2>Works well, so leave it alone</h2><ul class="have">${t.good.map(g=>`<li>${esc(g)}</li>`).join('')}</ul>`:'');
+ }
+ document.getElementById('m').innerHTML=h;count();
+}
+function go(k,f){cur=k;history.replaceState(null,'','#'+k);draw();scrollTo(0,0);if(f)document.getElementById('t-'+k).focus()}
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.k)});
+document.getElementById('tabs').addEventListener('keydown',e=>{const i=keys.indexOf(cur),d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){e.preventDefault();go(keys[(i+d+keys.length)%keys.length],1)}});
+const M=document.getElementById('m');
+M.addEventListener('click',e=>{const s=e.target.closest('.score button');if(s)return go(s.dataset.k);
+ if(e.target.closest('.all')){D.first.forEach(id=>{const v=S[id]||(S[id]={});if(!v.c){v.c='y';keep(id)}});const y=scrollY;draw();scrollTo(0,y);return}
+ const b=e.target.closest('.act button');if(!b)return;const id=b.dataset.i,v=S[id]||(S[id]={});v.c=v.c===b.dataset.v?'':b.dataset.v;keep(id);
+ const a=document.getElementById('c-'+id);a.className=v.c||'';a.querySelectorAll('.act button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===v.c));
+ const t=document.getElementById('n-'+id);t.hidden=!(v.c==='c'||v.n);if(v.c==='c')t.focus();count()});
+M.addEventListener('change',e=>{const t=e.target.closest('textarea');if(!t)return;const id=t.dataset.i;(S[id]||(S[id]={})).n=t.value.trim();keep(id)});
+addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(keys.includes(k)&&k!==cur){cur=k;draw()}});
+document.getElementById('cp').addEventListener('click',async e=>{
+ const g=k=>I.filter(x=>(S[x.id]||{}).c===k).map(x=>x.id+((S[x.id].n&&k!=='y')||(S[x.id].n)?` (${S[x.id].n})`:''));
+ const t=`Cyren review picks. Build: ${g('y').join(', ')||'none'}. With changes: ${g('c').join(', ')||'none'}. Skip: ${g('n').join(', ')||'none'}.`;
+ try{await navigator.clipboard.writeText(t);e.target.textContent='Copied'}catch(_){e.target.textContent='Could not copy: tell me "review done"'}setTimeout(()=>e.target.textContent='Copy my picks',2500)});
+addEventListener('claude:export',e=>e.detail.setRows('#m',I.map(x=>({Id:x.id,Section:(T.find(t=>t.k===x.tab)||{}).label,Title:x.title,Today:x.today,Change:x.change,Decision:LAB[(S[x.id]||{}).c]||'',Note:(S[x.id]||{}).n||''}))));
+draw();
+/* marks also live in the page's shared store, so they follow David to another device and Claude can read them */
+(async()=>{try{db=await (window.claude&&claude.use?claude.use('db'):null)}catch(e){db=null}if(!db)return;
+ try{const q=await db.collection('decisions').get();if(q.metadata&&q.metadata.fromCache)return;let ch=0;
+  q.docs.forEach(d=>{const v=d.data()||{};if(!I.some(x=>x.id===d.id))return;const o=S[d.id]||{};if((o.c||'')!==(v.choice||'')||(o.n||'')!==(v.note||'')){S[d.id]={c:v.choice||'',n:v.note||''};ch=1}});
+  /* marks made on this device before the store answered */
+  const have=new Set(q.docs.map(d=>d.id));Object.keys(S).forEach(id=>{if(!have.has(id)&&(S[id].c||S[id].n))keep(id)});
+  if(ch){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}if(!M.contains(document.activeElement)||document.activeElement.tagName!=='TEXTAREA')draw()}}catch(e){}})();
+}
+</script></body></html>
