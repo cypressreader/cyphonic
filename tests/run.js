@@ -3937,7 +3937,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       /* the words for the fit */
       o.match = ['Mist Pop', 'Heavy Seven', 'Half In', 'Blank Act'].map(a => matchOf(st, mk('Tune', a)));
       /* language: a song in another language than the station's, unless its artist is on the list */
-      d.l = 'es'; const en = mk('Hola', 'Blank Act', {}), en0 = sc(en); en.it = { t: 'Hola', a: 'Blank Act', g: 'Pop' }; o.lang = sc(en) / en0; const onL = mk('English One', d.s[0][1], { src: 'fans' }), l0 = sc(onL); onL.it = { t: 'English One', a: d.s[0][1], g: 'Pop' }; o.langList = sc(onL) / l0; delete d.l;
+      const en = mk('Hola', 'Blank Act', {}), onL = mk('English One', d.s[0][1], { src: 'fans' }); en.it = { t: 'Hola', a: 'Blank Act', g: 'Pop' }; onL.it = { t: 'English One', a: d.s[0][1], g: 'Pop' };
+      const en0 = sc(en), l0 = sc(onL); d.l = 'es'; o.lang = sc(en) / en0; o.langList = sc(onL) / l0; delete d.l;
       /* energy: metal measured as calm, a truly quiet song, a song nobody measured */
       CACHE.set('snd', 'r-heavy', [86, 3]); CACHE.set('snd', 'r-quiet', [70, 2]); CACHE.set('snd', 'r-mist', [90, 3]);
       const en1 = (a, r) => sndOf({ k: 'x|' + a, t: 'x', a, r }); o.en = [en1('Heavy Seven', 'r-heavy').en, en1('Heavy Seven', 'r-quiet').en, en1('Mist Pop', 'r-mist').en]; const un = en1('Mist Pop', ''); o.un = [un && un.en, un && un.est]; o.unk = en1('Blank Act', '');
