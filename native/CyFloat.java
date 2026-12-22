@@ -60,7 +60,7 @@ import java.net.URL;
 import java.util.Collections;
 
 /**
- * The floating player: while music plays and another app is open, the cover sits over that app as a round bubble with
+ * The floating player: while music plays and another app is open, the cover sits over that app as a small square bubble with
  * a ring that fills as the song plays. A tap opens a small player with the big cover and the five buttons; a tap
  * outside shrinks it again. Dragging moves the bubble, the X at the bottom puts it away until Cyren is left again.
  * Off until the person turns it on in Settings, Playback, and allows it on Android's "Display over other apps" page.
@@ -476,7 +476,7 @@ final class CyFloat {
         isHot = h;
     }
 
-    /** The bubble itself: the cover in a circle, and the ring. */
+    /** The bubble itself: the whole cover, and the line round its edge. */
     private final class Bubble extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), pic = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final int slop;
