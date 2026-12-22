@@ -186,6 +186,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStart() {
         super.onStart();
+        CyFloat.away(this, false);
         tellAway(false);
         try {
             if (foldTracker == null) foldTracker = new WindowInfoTrackerCallbackAdapter(WindowInfoTracker.getOrCreate(this));
@@ -198,6 +199,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStop() {
         super.onStop();
+        CyFloat.away(this, true);
         tellAway(true);
         try {
             if (foldTracker != null) foldTracker.removeWindowLayoutInfoListener(foldListener);

@@ -91,6 +91,17 @@ public class PlayService extends Service {
         else c.startService(i);
     }
 
+    /** A button on the floating player: straight to the running service, or started with that button when it is gone. */
+    static void tap(Context c, String cmd) {
+        PlayService s = self;
+        try {
+            if (s != null) s.onStartCommand(new Intent(ACT + cmd), 0, 0);
+            else send(c, cmd);
+        } catch (Throwable t) {
+            Log.w(TAG, "button not passed on: " + t);
+        }
+    }
+
     /** A button press for the service (the notification's and the widget's buttons). */
     static PendingIntent press(Context c, String cmd) {
         Intent i = new Intent(c, PlayService.class).setAction(ACT + cmd);
@@ -344,6 +355,7 @@ public class PlayService extends Service {
         if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art).putBitmap(MediaMetadata.METADATA_KEY_ART, art);
         session.setMetadata(mb.build());
         CyWidget.push(this, title, artist, playing, liked, art, true);
+        CyFloat.state(this, title, artist, playing, liked, art, artUrl, posMs, posAt, durMs);
     }
 
     private Notification.Action button(int icon, String label, String cmd) {
@@ -471,6 +483,7 @@ public class PlayService extends Service {
         self = null;
         PlayService.alive = false;
         CyWidget.push(this, title, artist, false, liked, art, false);
+        CyFloat.gone();
         super.onDestroy();
     }
 

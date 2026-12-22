@@ -1,3 +1,8 @@
+10.1
+- New: a floating player. While music plays and you use another app, the album cover stays on top as a small bubble, with a ring that fills as the song plays.
+- Tap the bubble for a small player with the big cover, Dislike, Back, Pause, Next and Like. Tap outside to shrink it, or tap the cover to open Cyren.
+- Drag the bubble to either side of the screen. Drop it on the X to put it away; the music keeps playing.
+- Turn it on in Settings, Playback, Floating player. Android asks you to allow it once. Android only.
 10.0
 Seventy-two changes, from a full review of the app.
 - Up next: move a song by holding it and sliding, or by the handle beside it.

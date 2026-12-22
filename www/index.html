@@ -1247,7 +1247,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
-const APP_LABEL='10.0';
+const APP_LABEL='10.1';
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -2241,7 +2241,7 @@ let AWAY=false;/* the app is out of sight (Android says so: the web view itself 
 const hid=()=>document.hidden||AWAY;
 /* 9.0: Android tells the page about the hinge: {top,bottom} in page pixels while the Fold is half-open and level, null otherwise */
 window.cyFold=h=>{const on=!!(h&&h.top>0&&h.bottom>=h.top);ROOT.classList.toggle('seg',on);if(on){ROOT.style.setProperty('--hy',h.top+'px');ROOT.style.setProperty('--hb',h.bottom+'px')}barTint();requestAnimationFrame(()=>{fitArt1();fitHome();sideFit()})};
-window.cyAway=a=>{AWAY=!!a;if(AWAY)saveNow();else{acctCheck();homeBack()}sySee();beatGo();bgGo()};
+window.cyAway=a=>{AWAY=!!a;if(AWAY)saveNow();else{fltFill();acctCheck();homeBack()}sySee();beatGo();bgGo()};
 /* Cyren left open overnight: Home comes back with the right mood */
 function homeBack(){if(!hid()&&curView==='start'&&mymOld())renderHome()}document.addEventListener('visibilitychange',homeBack);
 const natHttp=()=>{const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.CapacitorHttp||null};
@@ -4461,6 +4461,7 @@ $('sheetBody').addEventListener('click',e=>{
   toast(`${st.name} removed.`,()=>{DB.stations.splice(i,0,st);save();renderStations()});return}
  if(act==='update'){updateTap();return}
  if(act==='lbtok'){lbConnect();return}
+ if(act==='fltask'){fltFill(o.dataset.m==='no'?{on:false}:{ask:o.dataset.m});return}
  if(act==='setp'){setPg=o.dataset.pg||'';if(setPg==='people')peopleLoad();$('sheetTitle').textContent=SETP[setPg]||'Settings';$('sheetBody').innerHTML=aboutSheet();abkFill();$('sheet').scrollTop=0;const f=$('sheetBody').querySelector(setPg?'.sback':'.srow.nav');if(f)f.focus({preventScroll:true});return}
  if(act==='playon'){closeSheet();$('outBtn').click();return}
  if(act==='srban'){closeSheet();srBan(srA);return}
@@ -4524,6 +4525,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.name==='ly1'){DB.ly1=e.target.checked;save();LY.i=-2;lyrTick();fitArt();return}
  if(e.target.name==='chg'){const v=e.target.value;DB.smooth=v!=='off';DB.xfade=v==='auto'?'auto':+v||0;save();volTick();return}
  if(e.target.name==='lb'){DB.lb=e.target.checked;save();return}
+ if(e.target.name==='float'){const on=e.target.checked;fltFill(on&&!FLT.ok?{on,ask:'page'}:{on});return}
  if(e.target.name==='level'){DB.level=e.target.checked;save();volTick();return}
  if(e.target.name==='yt'){DB.yt=e.target.checked;save();reAbout();return}
  if(e.target.name==='ytI'){DB.ytI=e.target.checked;save();reAbout();if(DB.ytI)toast('The next song plays in full. Tap its video on the cover to start it.');return}
@@ -5232,7 +5234,7 @@ function aboutSheet(){
  ${IOS?'':`<div class="kv srow"><span><label for="chg"><b>Song changes</b></label></span><select id="chg" name="chg" ${SEL}>${[['off','Off'],['fade','Fade'],['auto','Blend, Cyren chooses'],['3','Blend 3 seconds'],['6','Blend 6 seconds'],['12','Blend 12 seconds']].map(([k,t])=>`<option value="${k}" ${chgOf()===k?'selected':''}>${t}</option>`).join('')}</select></div>
  ${sw('level','Even volume','',DB.level!==false)}`}
  ${sw('clean','Skip explicit songs','',DB.clean,'id="cleanSw"')}
- ${sw('hol','Holiday songs','Off keeps Christmas and other holiday songs out of every station and chart.',DB.hol,'id="holSw"')}</section>`;
+ ${sw('hol','Holiday songs','Off keeps Christmas and other holiday songs out of every station and chart.',DB.hol,'id="holSw"')}</section>${N()&&N().floating?`<div id="flt">${fltHtml(sw)}</div>`:''}`;
  if(setPg==='ai')return back+`<section class="rows">${sw('ai','Tell Cyren','“Say why” after you like, dislike or skip a song, and a Tell Cyren box in each station.',DB.ai!==false)}</section>${DB.aim?`<section><h3>Cyren remembers</h3><p class="sub">${esc(DB.aim)}</p><button class="btn" data-o="aimforget">Forget this</button></section>`:''}`;
  if(setPg==='acct')return back+`<section class="rows"><div class="kv srow"><span><b>Signed in as ${esc(DB.me||'')}</b><small>${DB.own?'Owner':''}</small></span><button class="btn" data-o="signout">Sign out</button></div></section>`;
  if(setPg==='people'||setPg==='person')return peopleHtml(back);
@@ -6015,7 +6017,13 @@ const dayStr=t=>new Date(t).toLocaleDateString([],{month:'long',day:'numeric'});
 async function autoBackup(){const n=N();if(!n||!n.keepBackup||BADSTART||!DB.stations.length||nowMs()-(DB.abk||0)<7*DAY)return;try{await n.keepBackup({data:backupData()});DB.abk=nowMs();save()}catch(e){}}
 async function autoPeek(){const n=N();if(!n||!n.lastBackup)return null;try{const b=await n.lastBackup({peek:true});return b&&b.when?b:null}catch(e){return null}}
 async function autoRestore(){const n=N();try{const b=await n.lastBackup({}),j=JSON.parse(b.data);if(!j||j.app!=='cyphonic'||!j.db||j.db.v!==1||!Array.isArray(j.db.stations))throw 0;restorePend=j.db;restoreDo()}catch(e){toast('That backup couldn’t be read.')}}
-async function abkFill(){if(!$('abk'))return;const b=await autoPeek(),el=$('abk');if(b&&el)el.innerHTML=`<div class="btns" style="margin-top:8px"><button class="btn" data-o="autorestore">Restore the backup from ${esc(new Date(b.when).toLocaleDateString([],{month:'short',day:'numeric'}))}</button></div>`}
+/* the floating player (Android, CyFloat): a bubble over other apps. Android keeps the switch and its permission; the page only shows them */
+let FLT={on:false,ok:false};
+const fltHtml=sw=>`<section class="rows">${sw('float','Floating player','A bubble over your other apps while music plays. Tap it for the controls.',FLT.on&&FLT.ok,'id="fltSw"')}</section>${FLT.on&&!FLT.ok?`<section id="fltHow"><h3>One more step</h3><p class="sub">Android has to allow Cyren to show over other apps.</p><ol class="steps"><li><span>Open Android’s page and turn on Cyren. Samsung calls it “Appear on top”.</span><button class="btn solid" data-o="fltask" data-m="page">Open Android’s page</button></li><li><span>If the switch there is gray, open App info, tap the three dots, then “Allow restricted settings”. Then do step 1 again.</span><button class="btn" data-o="fltask" data-m="info">Open App info</button></li></ol><button class="btn" data-o="fltask" data-m="no" style="margin-top:16px">Not now</button></section>`:''}`;
+async function fltFill(o){const n=N();if(!n||!n.floating)return;let r;try{r=await n.floating(o||{})}catch(e){return}if(!r||(r.on===FLT.on&&r.ok===FLT.ok&&!o))return;const was=FLT;FLT={on:!!r.on,ok:!!r.ok};
+ if(!was.ok&&was.on&&FLT.ok&&!o)toast('The floating player is on. Start a song and open another app.');
+ if(sheetKind==='about'&&setPg==='play'&&$('flt')){const f=document.activeElement,id=f&&f.id==='fltSw';resheet(aboutSheet());if(id&&$('fltSw'))$('fltSw').focus({preventScroll:true})}}
+async function abkFill(){fltFill();if(!$('abk'))return;const b=await autoPeek(),el=$('abk');if(b&&el)el.innerHTML=`<div class="btns" style="margin-top:8px"><button class="btn" data-o="autorestore">Restore the backup from ${esc(new Date(b.when).toLocaleDateString([],{month:'short',day:'numeric'}))}</button></div>`}
 async function autoAsk(){const b=await autoPeek();if(!b)return;toast(`Replace what’s on this phone with the backup from ${dayStr(b.when)}?`,null,{label:'Restore',fn:autoRestore})}
 async function badStart(){BADSTART=false;const b=await autoPeek();
  if(b)toast(`Your saved data couldn’t be read. Restore the backup from ${dayStr(b.when)}?`,null,{label:'Restore',fn:autoRestore});

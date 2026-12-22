@@ -21,6 +21,8 @@
     <!-- The alarm may light the screen and open Cyren while the phone is locked, as any alarm clock does. Used for nothing else. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
+    <!-- The floating player: a bubble over other apps while music plays. Off until it is turned on in Settings, Playback, and allowed on Android's own page. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application>
         <service

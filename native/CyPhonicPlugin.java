@@ -308,6 +308,33 @@ public class CyPhonicPlugin extends Plugin {
         call.resolve();
     }
 
+    /** The floating player: whether it is turned on, and whether Android allows it. With "on" given, turns it on or off;
+        with "ask", opens Android's "Display over other apps" page for Cyren ("info": Cyren's App info page). */
+    @PluginMethod
+    public void floating(PluginCall call) {
+        Context c = getContext();
+        Boolean on = call.getBoolean("on");
+        if (on != null) CyFloat.turn(c, on);
+        String ask = call.getString("ask", "");
+        if (!"".equals(ask)) {
+            Uri u = Uri.parse("package:" + c.getPackageName());
+            String[] ways = "info".equals(ask) ? new String[]{Settings.ACTION_APPLICATION_DETAILS_SETTINGS}
+                : new String[]{Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Settings.ACTION_APPLICATION_DETAILS_SETTINGS};
+            for (String w : ways) {
+                try {
+                    c.startActivity(new Intent(w, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    break;
+                } catch (Throwable t) {
+                    // this phone has no such page: the next one
+                }
+            }
+        }
+        JSObject r = new JSObject();
+        r.put("on", CyFloat.on(c));
+        r.put("ok", CyFloat.allowed(c));
+        call.resolve(r);
+    }
+
     /** What opened the app, once: "wake" (the alarm), "play" (the widget's Play button), or nothing. */
     @PluginMethod
     public void launchCmd(PluginCall call) {
