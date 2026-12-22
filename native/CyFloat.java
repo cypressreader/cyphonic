@@ -17,6 +17,8 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PathMeasure;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
 import android.graphics.Rect;
@@ -478,6 +480,9 @@ final class CyFloat {
     private final class Bubble extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), pic = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final int slop;
+        /* the square's edge, from the middle of its top and clockwise, and the part of it the song has reached (David's pick, 22 Dec: the whole square cover) */
+        private final Path edge = new Path(), played = new Path();
+        private final PathMeasure around = new PathMeasure();
         private Bitmap shown;
         private float downX, downY;
         private int fromX, fromY;
@@ -500,6 +505,16 @@ final class CyFloat {
 
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
+            float u = w / (float) BOX, a = w / 2f - 26.3f * u, z = w / 2f + 26.3f * u, q = 20 * u;
+            edge.rewind();
+            edge.moveTo(w / 2f, a);
+            edge.arcTo(z - q, a, z, a + q, -90, 90, false);
+            edge.arcTo(z - q, z - q, z, z, 0, 90, false);
+            edge.arcTo(a, z - q, a + q, z, 90, 90, false);
+            edge.arcTo(a, a, a + q, a + q, 180, 90, false);
+            edge.close();
+            around.setPath(edge, false);
+            shown = null;
             // on the edge of the screen Android would take the drag for its Back gesture
             if (Build.VERSION.SDK_INT >= 29) setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, w, h)));
         }
@@ -510,20 +525,20 @@ final class CyFloat {
             p.setStyle(Paint.Style.FILL);
             p.setColor(0xFF0B100D);
             p.setShadowLayer(4 * u, 0, 1.5f * u, 0x77000000);
-            c.drawCircle(m, m, 30 * u, p);
+            c.drawRoundRect(m - 28 * u, m - 28 * u, m + 28 * u, m + 28 * u, 11 * u, 11 * u, p);
             p.clearShadowLayer();
             if (art != null) {
                 if (shown != art) {
                     shown = art;
                     BitmapShader s = new BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-                    float k = 50 * u / Math.min(art.getWidth(), art.getHeight());
+                    float k = 48 * u / Math.min(art.getWidth(), art.getHeight());
                     Matrix x = new Matrix();
                     x.setScale(k, k);
                     x.postTranslate(m - art.getWidth() * k / 2, m - art.getHeight() * k / 2);
                     s.setLocalMatrix(x);
                     pic.setShader(s);
                 }
-                c.drawCircle(m, m, 25 * u, pic);
+                c.drawRoundRect(m - 24 * u, m - 24 * u, m + 24 * u, m + 24 * u, 8.6f * u, 8.6f * u, pic);
             } else {
                 android.graphics.drawable.Drawable d = ContextCompat.getDrawable(getContext(), R.drawable.ic_cy_play);
                 if (d != null) {
@@ -534,13 +549,16 @@ final class CyFloat {
                 }
             }
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(3 * u);
+            p.setStrokeWidth(2.6f * u);
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setColor(0x33FFFFFF);
-            c.drawCircle(m, m, 28 * u, p);
+            c.drawPath(edge, p);
+            float f = Math.min(1, part());
+            if (f <= 0) return;
             p.setColor(tint);
-            float f = part();
-            if (f > 0) c.drawArc(m - 28 * u, m - 28 * u, m + 28 * u, m + 28 * u, -90, 360 * f, false, p);
+            played.rewind();
+            around.getSegment(0, around.getLength() * f, played, true);
+            c.drawPath(played, p);
         }
 
         /* measured on the screen: the bubble's own corner moves along with the finger */
