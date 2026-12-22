@@ -1533,12 +1533,14 @@ function rethink(st,L){
  if(!st||st.kind==='playlist'||!L.length)return;
  const ks=new Set(L.map(([t])=>t.k));st.vb=vbLive(st).filter(r=>!ks.has(r.k)).concat(L.map(([t,d])=>({k:t.k,t:t.t,a:t.a,d,ts:nowMs()}))).slice(-6);
  const P=L.map(([t,d])=>vbPrep({k:t.k,a:t.a,d},st)),near=(x,d)=>P.some(p=>p.d===d&&alikeP(p,x)>=CLOSE);
- const q=st.queue||[],fixed=x=>x.tag==='thumb'||x.tag==='variety';
+ const q=st.queue||[],fixed=x=>x.tag==='thumb'||x.tag==='variety'||x.pin;
  const bad=q.filter(x=>!fixed(x)&&near(x,-1)),ok=q.filter(x=>!bad.includes(x)),up=ok.filter(x=>!fixed(x)&&near(x,1));
  /* the next song or two stay when nothing ties them to the change, so the list does not jump for no reason */
  const rest=ok.filter(x=>!up.includes(x)),head=rest.filter(x=>!fixed(x)).slice(0,2);
  st.drop=(st.drop||[]).concat(bad.map(x=>x.k)).slice(-80);
- st.queue=up.concat(rest.filter(x=>fixed(x)||head.includes(x)));
+ /* a song you put first (Tune's pick, Play next) stays ahead of the ones that move up because they are like it */
+ let n=0;while(rest[n]&&rest[n]===q[n]&&fixed(rest[n]))n++;
+ st.queue=rest.slice(0,n).concat(up,rest.slice(n).filter(x=>fixed(x)||head.includes(x)));
  fillQueue(st);if(curSt()===st)renderUpNext();save()}
 const unthink=(st,k)=>{if(st&&st.vb)st.vb=st.vb.filter(r=>r.k!==k)};
 const syCos=(sy,v)=>{let d=0,a=0;for(let i=0;i<sy.length;i+=2){a+=sy[i+1]*sy[i+1];d+=sy[i+1]*(v.v[sy[i]]||0)}return a&&v.n?d/Math.sqrt(a*v.n):0};
@@ -1735,7 +1737,7 @@ async function loadSeed(st,seed,tag){
     jobs.push(...mine.map(x=>fans(x.t,x.a,x.r).catch(()=>{})))}
   }
  }finally{
-  Promise.all(jobs).finally(()=>{rt.loading--;if(rt.refill&&!rt.loading){rt.refill=false;requeue(st)}else fillQueue(st);if(curSt()===st)renderPlaying();simExpand(st)});
+  Promise.all(jobs).finally(()=>{rt.loading--;if(rt.refill&&!rt.loading){rt.refill=false;requeue(st,true)}else fillQueue(st);if(curSt()===st)renderPlaying();simExpand(st)});
  }
 }
 /* 7.5 (David: "Is there a way to check them all and get a better idea of the next recommendation?"): two sources of
@@ -2102,7 +2104,10 @@ async function expand(st){
  catch(e){}finally{rt.expanding=false}
 }
 /* what drops out of Up next is remembered for the day, so Make a new one never brings back a song you saw lined up */
-function requeue(st){const q=st.queue||[];st.drop=(st.drop||[]).concat(q.filter(x=>x.tag!=='thumb'&&x.tag!=='variety').map(x=>x.k)).slice(-80);st.queue=q.filter(x=>x.tag==='thumb'||x.tag==='variety');fillQueue(st)}
+/* mine: the rebuild when a new station finishes loading keeps the songs you placed yourself (Play next, dragged) where you put them */
+function requeue(st,mine){const q=st.queue||[],pin=x=>mine&&x.pin,stay=x=>x.tag==='thumb'||x.tag==='variety'||pin(x),P=q.map((x,i)=>[i,x]).filter(([,x])=>pin(x));
+ st.drop=(st.drop||[]).concat(q.filter(x=>!stay(x)).map(x=>x.k)).slice(-80);st.queue=q.filter(stay);fillQueue(st);
+ for(const [i,x] of P){const j=st.queue.indexOf(x);if(j>=0&&j!==i){st.queue.splice(j,1);st.queue.splice(i,0,x)}}}
 
 /* ---------- player ----------
    A station plays each song in full from YouTube when Cyren finds it there (inside the Android app, and while "Full songs from YouTube" is on).
@@ -2119,7 +2124,7 @@ if(IOSWEB){const wake=()=>{removeEventListener('touchend',wake,true);removeEvent
 let AWAY=false;/* the app is out of sight (Android says so: the web view itself is kept "visible", so the music is not paused) */
 const hid=()=>document.hidden||AWAY;
 /* 9.0: Android tells the page about the hinge: {top,bottom} in page pixels while the Fold is half-open and level, null otherwise */
-window.cyFold=h=>{const on=!!(h&&h.top>0&&h.bottom>=h.top);ROOT.classList.toggle('seg',on);if(on){ROOT.style.setProperty('--hy',h.top+'px');ROOT.style.setProperty('--hb',h.bottom+'px')}requestAnimationFrame(()=>{fitArt1();fitHome()})};
+window.cyFold=h=>{const on=!!(h&&h.top>0&&h.bottom>=h.top);ROOT.classList.toggle('seg',on);if(on){ROOT.style.setProperty('--hy',h.top+'px');ROOT.style.setProperty('--hb',h.bottom+'px')}requestAnimationFrame(()=>{fitArt1();fitHome();sideFit()})};
 window.cyAway=a=>{AWAY=!!a;if(AWAY)saveNow();beatGo()};
 const natHttp=()=>{const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.CapacitorHttp||null};
 /* On the web (cypressreader.com/Cyren), a page may not search YouTube itself, so a small relay on the same site does it */
@@ -2826,7 +2831,11 @@ function fitArt0(){
 const fitLyr=()=>{for(const[i,mx]of[['lyrNow',18],['lyrNext',15]]){const e=$(i);let f=mx;e.style.fontSize='';while(e.scrollHeight>e.clientHeight+1&&f>13)e.style.fontSize=--f+'px'}};
 /* 4.2: the station name shrinks (to 13px at least) to stay on one line, only then wraps; the line under it drops to just the energy (the mode bar shows the rest) */
 const fitSt=()=>{const m=$('stMode');if(m.dataset.f)m.textContent=m.dataset.f;for(const[i,mx]of[['stName',15],['stMode',13]]){const e=$(i);e.classList.remove('fw');let f=mx;if(i==='stMode'&&m.dataset.s&&e.scrollWidth>e.clientWidth+1)e.textContent=m.dataset.s;e.style.fontSize='';while(e.scrollWidth>e.clientWidth+1&&f>13)e.style.fontSize=--f+'px';if(e.scrollWidth>e.clientWidth+1)e.classList.add('fw')}};
-let upW=null;addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitSt();fitArt();if(sideWide()!==upW){upW=sideWide();renderUpNext()}});if(window.ResizeObserver)new ResizeObserver(()=>fitArt()).observe(document.querySelector('#npOn>div'));
+/* 21 Dec (David's recording): the words live in one place, a tab on the open Fold and the cover's place everywhere else. Closing the Fold on the
+   Lyrics tab left them under the player with no tab to leave by, and the Lyrics button then showed them twice */
+let upW=null;function sideFit(){const w=sideWide(),ly=$('v-playing').classList.contains('lyon');if(w===upW)return;upW=w;
+ if(w&&ly){lyOn(false);tabGo('Ly')}else if(!w){if(tabOn==='Ly')tabGo('Up');$('lyBtn').setAttribute('aria-pressed',ly)}renderUpNext()}
+addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitSt();fitArt();sideFit()});if(window.ResizeObserver)new ResizeObserver(()=>fitArt()).observe(document.querySelector('#npOn>div'));
 function renderPlaying(){
  /* 9.0: the cover's light swells and settles once every eight beats when the song's tempo is known */
  {const b=+(((curSt()||{}).now||{}).bpm)||0,v=b>40&&b<250?clamp(1920/b,20,40).toFixed(1)+'s':'26s';if(ROOT.style.getPropertyValue('--bl')!==v)ROOT.style.setProperty('--bl',v)}
@@ -3056,7 +3065,7 @@ function renderApp(){$('buildB').hidden=!aiOn();$('openAMt').textContent='Open i
 /* Up next by hand: press and hold a song to drag it to a new place, swipe it sideways to take it out (with Undo).
    From the keyboard, Alt with the up or down arrow moves the focused song. */
 let upJust=0;
-function upMove(st,from,to){if(from===to||from<0||to<0||to>=Math.min(12,st.queue.length))return;const [x]=st.queue.splice(from,1);x.rx=0;st.queue.splice(to,0,x);save();renderUpNext()}
+function upMove(st,from,to){if(from===to||from<0||to<0||to>=Math.min(12,st.queue.length))return;const [x]=st.queue.splice(from,1);x.rx=0;x.pin=1;st.queue.splice(to,0,x);save();renderUpNext()}
 {const U=$('upnext');let g=null;
  U.addEventListener('dragstart',e=>e.preventDefault());
  U.addEventListener('pointerdown',e=>{const li=e.target.closest('li');if(!li||e.target.closest('.unq,.uqt')||e.button||!li.querySelector('[data-k]'))return;const st=curSt();if(!st||st.kind==='playlist')return;
@@ -3096,12 +3105,12 @@ function upThumb(st,k,up){const tr=st.queue.find(q=>q.k===k);if(!tr)return;const
  st.queue=st.queue.filter(q=>q.k!==k&&(artistKey(q.a)!==artistKey(a)||q.tag));fillQueue(st);save();renderUpNext();
  toast(`${tr.t} won’t play on this station.`,()=>{if(st.no)delete st.no[k];ar.w=w0;if(st.aw){if(sw0===undefined)delete st.aw[artistKey(a)];else st.aw[artistKey(a)]=sw0}if(liked)DB.liked[k]=liked;st.queue=q0;save();renderUpNext()});
 }
-function upFirst(st,k){const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0];tr.rx=0;st.queue.unshift(tr);save();renderUpNext();toast(`${tr.t} plays next.`)}
+function upFirst(st,k){const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0];tr.rx=0;tr.pin=1;st.queue.unshift(tr);save();renderUpNext();toast(`${tr.t} plays next.`)}
 function upOut(st,k){
  {if(!st)return;const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0],M=skM(st),was=M[k];
   /* taking a song out before it plays is a soft no, the same as half a skip, and it won't be lined up again today */
   M[k]=(was||0)+.5;DB.lastPlay[k]=nowMs();fillQueue(st);renderUpNext();
-  toast(`${tr.t} is out of Up next.`,()=>{if(was)M[k]=was;else delete M[k];delete DB.lastPlay[k];st.queue=st.queue.filter(q=>q.k!==k);st.queue.splice(i,0,tr);save();renderUpNext()});return}
+  toast(`${tr.t} is out of Up next.`,()=>{if(was)M[k]=was;else delete M[k];delete DB.lastPlay[k];st.queue=st.queue.filter(q=>q.k!==k);tr.pin=1;st.queue.splice(i,0,tr);save();renderUpNext()});return}
 }
 
 /* ---------- 6.5: Tell Cyren ----------

@@ -55,6 +55,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   async function search(page, q) { await page.fill('#q', q); await page.waitForSelector('#results [data-pick], #results .empty', { timeout: 8000 }); }
   async function startSong(page, q, name) { await page.goto(page.url().split('#')[0] + '#start'); await search(page, q); await page.locator('#results .row', { hasText: name }).first().click(); await page.waitForFunction(n => document.getElementById('title').textContent === n, name, { timeout: 8000 }); }
   const waitTitleChange = (page, from, ms) => page.waitForFunction(f => { const t = document.getElementById('title').textContent; return t && t !== f && t !== 'Tuning in…'; }, from, { timeout: ms || 8000 });
+  /* a new station rebuilds Up next once its last source answers: wait for that before remembering the order */
+  const settled = page => page.waitForFunction(() => { const s = window.__cy.curSt(), r = s && window.__cy.RT[s.id]; return r && !r.loading && !r.expanding && !r.vet && s.queue.length >= 12; }, null, { timeout: 15000 });
   const waitQueue = (page, n) => page.waitForFunction(n => { const s = window.__cy.curSt(); return s && s.queue.length >= n; }, n || 6, { timeout: 10000 });
   const gear = async (page, pg) => { await sleep(200); if (await page.locator('#gear').isVisible()) await page.click('#gear'); else { await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=settings]'); await page.click('#sheetBody [data-o=settings]'); } if (pg) await page.locator('#sheetBody [data-o=setp][data-pg=' + pg + ']').click(); };
   const modeLine = page => S(page, () => { const m = document.getElementById('stMode'); return m.dataset.f || m.textContent; });
@@ -680,7 +682,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   };
   tests['9.4.1: a skip for the wrong recording (live, someone talking) drops that upload, not the song'] = async () => {
     /* David: skipped Substitution because the YouTube upload had an interview over it, said so, and the app never mentioned it */
-    const { ctx, page } = await open({ test: { fast: true, api: '/apitest/' } });
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, api: '/apitest/' } });  /* a 1.2 s song could end by itself between the steps */
     const asked = []; let answer = null;
     await ctx.route(/\/apitest\/ai$/, r => { asked.push(JSON.parse(r.request().postData())); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) }); });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
@@ -1573,6 +1575,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForSelector('#v-start.on');
     const home = page.url().split('#')[0];
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    await settled(page);
+    /* 21 Dec: 'Play next' and dragged songs were lost when a new station finished loading */
+    const pl = await S(page, () => { const st = window.__cy.curSt(), a = st.queue[4].k, b = st.queue[6].k, was = st.queue.slice(); upFirst(st, a); upMove(st, 6, 3); requeue(st, true); const o = [st.queue[0].k === a, st.queue[3].k === b, new Set(st.queue.map(q => q.k)).size === st.queue.length, st.queue.length]; was.forEach(q => delete q.pin); return o; });
+    eq(pl.join(), 'true,true,true,12', 'songs you place in Up next stay where you put them when a new station finishes loading');
+    /* 21 Dec: after Tune, another song by the same artist could jump ahead of the one you picked */
+    const tn = await S(page, () => { const st = window.__cy.curSt(), was = st.queue.slice(), c = st.queue[3], d = st.queue[5], tag = c.tag, da = d.a, vb = st.vb, dr = st.drop; d.a = c.a; c.tag = 'thumb'; st.queue = [c].concat(st.queue.filter(x => x !== c)); rethink(st, [[c, 1]]);
+      const o = [st.queue[0] === c, st.queue[1] === d]; d.a = da; if (tag === undefined) delete c.tag; else c.tag = tag; st.vb = vb; st.drop = dr; st.queue = was; renderUpNext(); return o; });
+    eq(tn.join(), 'true,true', 'the song you picked stays first, and one like it moves up right behind it');
     /* take a song out of Up next */
     const q0 = await queue(page);
     const xb = await S(page, () => { const r = document.querySelector('#upnext [data-uqm]').getBoundingClientRect(); return { width: r.width, height: r.height }; }); ok(xb.width >= 44 && xb.height >= 44, 'the More button in Up next is big enough to tap');
@@ -2127,8 +2137,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* wait until the station has finished filling (Up next can still reshuffle until then), then pick the two songs and
        take their previews away in one step, so they are the same two songs (it flaked when Up next changed in between) */
     await page.waitForFunction(() => { const c = window.__cy, r = c.RT[c.curSt().id] || {}; return !r.loading && !r.expanding; }, null, { timeout: 8000 }).catch(() => {});
-    const q0 = await S(page, () => { const c = window.__cy; return c.curSt().queue.slice(0, 2).map(q => { delete q.it; c.CACHE.ns('it')[q.k] && delete c.CACHE.ns('it')[q.k]; return { t: q.t, k: q.k }; }); });
+    const q0 = await S(page, () => window.__cy.curSt().queue.slice(0, 2).map(q => ({ t: q.t, k: q.k })));
     m.noPreviewFor.add(mock.norm(q0[0].t)); m.noPreviewFor.add(mock.norm(q0[1].t));
+    /* forget the previews after the service stopped having them, and once more for a lookup that was already under way */
+    for (let i = 0; i < 2; i++) { await S(page, L => { const c = window.__cy, it = c.CACHE.ns('it'); for (const x of L) { delete it[x.k]; const q = c.curSt().queue.find(q => q.k === x.k); if (q) delete q.it; } }, q0); await sleep(400); }
     /* 9.4.2: the next title shows while its preview is still being looked for, with the last song still sounding, so wait for one that is not either of the two */
     await page.click('#next'); await page.waitForFunction(q => { const t = document.getElementById('title').textContent; return !window.__cy.au.paused && window.__cy.au.currentTime > 0.05 && t !== 'Dreams' && !q.some(x => x.t === t); }, q0, { timeout: 8000 }).catch(() => {});
     const got = await title(page);
@@ -3082,6 +3094,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         eq(await text(page, '#lyrNow'), 'Early one', 'starting from the first line'); }
       await ctx.close();
     }
+  };
+  tests['21 Dec: folding with the lyrics open shows them in one place only'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 884, height: 904 } });
+    await page.waitForSelector('#v-start.on'); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
+    const at = () => S(page, () => { const v = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }; return { tab: v('#pLy'), cover: v('#lyv'), up: v('#pUp'), sel: [...document.querySelectorAll('#tabs [aria-selected=true]')].filter(b => b.offsetParent).map(b => b.dataset.tab).join(), btn: document.getElementById('lyBtn').getAttribute('aria-pressed') }; });
+    const size = async (w, h) => { await page.setViewportSize({ width: w, height: h }); await sleep(300); };
+    await page.click('#tabLy'); await size(384, 896);
+    eq(JSON.stringify(await at()), JSON.stringify({ tab: false, cover: false, up: true, sel: 'Up', btn: 'false' }), 'closing the Fold on the Lyrics tab: the cover, with Up next below it');
+    await page.click('#lyBtn');
+    eq(JSON.stringify(await at()), JSON.stringify({ tab: false, cover: true, up: true, sel: 'Up', btn: 'true' }), 'the Lyrics button shows the words once, in the cover’s place');
+    await size(884, 904);
+    eq(JSON.stringify(await at()), JSON.stringify({ tab: true, cover: false, up: false, sel: 'Ly', btn: 'true' }), 'opening the Fold with the words showing: they move to the Lyrics tab');
+    await page.click('#tabAb'); await size(384, 896);
+    eq((await at()).sel, 'Ab', 'Info stays chosen when the Fold closes');
+    await size(884, 904); await page.click('#tabLy');
+    await S(page, () => cyFold({ top: 440, bottom: 464 })); await sleep(300);
+    const half = await at(); ok(!half.tab && !half.cover && half.btn === 'false', 'half-open: the cover, with the Lyrics button off: ' + JSON.stringify(half));
+    await S(page, () => cyFold(null)); await sleep(300);
+    ok((await at()).sel === 'Up', 'fully open again: Up next');
+    await ctx.close();
   };
   tests['lyrics'] = async () => {
     let r = await ytOpen(); let { ctx, page } = r; const asked = [];
