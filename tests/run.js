@@ -2117,7 +2117,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(csv[0] === 'Track name,Artist name,Album,Apple Music link' && csv.length === 26 && csv.slice(1).every(l => /music\.apple\.com/.test(l)), 'the CSV has a heading, 25 rows and Apple Music links');
     await shot(page, 'phone-playlist');
     await page.click('#sheetClose'); await page.goto(page.url().split('#')[0] + '#stations');
-    ok(/Playlist saved/.test(await text(page, '#stations')), 'the station is marked as saved');
+    ok(/Playlist\ssaved/.test(await text(page, '#stList')), 'the station is marked as saved');
     await page.locator('#playlists .row').first().click(); await page.waitForSelector('.pl li');
     eq(await page.locator('.pl li').count(), 25, 'saved playlists reopen from the Stations screen');
     await page.locator('.pl li button').nth(2).click();
