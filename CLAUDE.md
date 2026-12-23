@@ -11,6 +11,9 @@ push `HANDOFF.md` to `claude/next`, then give him ONE code block to paste, start
 
 `Cyren, the music app (repo cypressreader/cyphonic, NOT CyPress): add that repo if it isn't attached, checkout its branch claude/next, read its CLAUDE.md and HANDOFF.md, and Continue.`
 
+His third app is **Sketch Stack!**, a block game: repo `cypressreader/sketch-stack`, branch `main`. If he names that one or CyPress,
+attach its repo and follow its own CLAUDE.md; do not start work here.
+
 ## What this is
 Cyren (formerly CyPhonic): a free Pandora-style radio app for David's Samsung Z Fold. One HTML file,
 `www/index.html`, wrapped as a Capacitor 8 Android app (`com.cyphonic.app`). Every push to `main` that changes
