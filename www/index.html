@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-tMBDJToW/OYpNnA0/HfnkwiQmqsQRRnA993SFKY0WXc=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-UqslXB2acTj6JPcSKyHb7r5PeyeqvDVDSFtfi+c3esc=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1015,7 +1015,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 /* L5: whole rows on the open Fold, five across, however wide it is */
 @media(min-width:680px){#airB .shelf,#v-start #airHome .shelf,#world .shelf{grid-auto-flow:row;grid-template-columns:repeat(5,minmax(0,1fr))}}
 .airl .thumb{width:56px;height:56px;border-radius:12px;overflow:hidden;background:#000}.airl .thumb img{width:100%;height:100%;object-fit:cover}.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
-.stile.air .cov{aspect-ratio:1;border-radius:16px;overflow:hidden;background:#000}.stile.air .cov img{width:100%;height:100%;object-fit:cover}
+.stile.air small.nt{color:var(--acc);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.nt span{display:inline-block}.stile.air .cov{aspect-ratio:1;border-radius:16px;overflow:hidden;background:#000}.stile.air .cov img{width:100%;height:100%;object-fit:cover}
 :root .stile.world .cov{position:relative;display:flex;flex-direction:row;justify-content:flex-start;align-items:flex-end;gap:7px;aspect-ratio:1;min-height:0;padding:12px;border:0;border-radius:16px;overflow:hidden;box-shadow:none;background:#0b0d0c}
 :root .stile.world .cov .wp{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 :root .stile.world .cov::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgb(0 0 0/.78) 6%,transparent 52%)}
@@ -1398,7 +1398,7 @@ const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:5
   this.dirty.clear()},
  names(){const L=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('cyphonic.c.'))L.push(k.slice(11))}return L},
  /* lists and texts any service gives again at once go first; what took listening or many questions to learn (how songs sound, which video is right) goes last */
- cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag3','chart3','live2','lbpl','lrc2','lrc3','wiki','facts','roots','lab','cred3','ver'],
+ cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag3','chart4','live2','lbpl','lrc2','lrc3','wiki','facts','roots','lab','cred3','ver'],
  /* makes room for `want` characters: the oldest half of the biggest cheap note book, and again; false when there is nothing left to let go of */
  free(want){let got=0;const S=new Map(this.names().map(n=>[n,(localStorage.getItem('cyphonic.c.'+n)||'').length])),big=L=>L.sort((a,b)=>S.get(b)-S.get(a))[0];
   while(got<want&&S.size){const A=[...S.keys()],n=big(A.filter(x=>S.get(x)>2e4&&this.cheap.includes(x)))||big(A.filter(x=>S.get(x)>2e4))||big(A),m=this.ns(n),ks=Object.keys(m).sort((a,b)=>m[a][0]-m[b][0]);
@@ -1408,7 +1408,7 @@ const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:5
  drop(){for(const n of this.names())localStorage.removeItem('cyphonic.c.'+n);this.mem={};this.dirty.clear()}
 };
 /* the bulky kinds that had only the common limit of 200 */
-Object.assign(CACHE.caps,{ytl:600,ytq:900,dzx:3000,itx:200,dzg:1500,len:4000,brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart3:20});
+Object.assign(CACHE.caps,{ytl:600,ytq:900,dzx:3000,itx:200,dzg:1500,len:4000,brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart4:20});
 /* note books only older versions wrote or read */
 try{for(const n of ['lrc','cred','cred2','tag','tag2','chart','chart2','live'])localStorage.removeItem('cyphonic.c.'+n)}catch(e){}
 /* 'nothing found' is remembered only when the service really said so: a busy or failed answer is an error, and is asked again next time */
@@ -1518,9 +1518,15 @@ function itRecent(aid){return itq.add(IT+'/lookup?id='+aid+'&entity=song&sort=re
 /* 9.6 (David, 20 Dec: the Canada chart was 38 Christmas songs out of 50): a holiday song is one Apple files under Holiday or
    Christmas, or one whose title says so (Rock and Pop copies of Christmas songs carry no Holiday tag). Off unless Settings,
    Playback, 'Holiday songs' is on (DB.hol) */
-const HOLT=/\b(christmas|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad|feliz natal|natale|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide|first noel)\b|クリスマス|크리스마스|圣诞|聖誕/i;
-const holG=g=>/holiday|christmas/i.test(String(g||''));
-const isHol=c=>!!c&&(HOLT.test(String(c.t||''))||holG(c.h)||holG(c.it&&c.it.g));
+const HOLT=/\b(christmas|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad|feliz natal|natale|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide|first noel|baby,? it.?s cold outside|do you hear what i hear|carol of the bells|god rest ye|all ye faithful|nanita|burrito (de )?bel[eé]n|arbolito|navidades)\b|クリスマス|크리스마스|圣诞|聖誕|サンタ|ジングル|白い恋人達|メリクリ|눈사람/i;
+/* world7: the shelf's name in the countries' own words (names of a shelf only, never of a song: Natal is also a city) */
+const holG=g=>/holiday|christmas|ホリデー|クリスマス|홀리데이|크리스마스|節慶|節日|圣诞|聖誕|f[eê]tes|festividades|época festiva|natale?\b|navidad|weihnacht/i.test(String(g||''));
+/* and the album's name: only words that can mean nothing else, so Noel Gallagher, Billie Holiday and 'Happy Holiday' albums that are not about Christmas still play */
+const HOLA=/\b(christmas(?!,? mr)|xmas|x-mas|santa claus|jingle bells?|navidad|navideñ\w*|weihnacht\w*|feliz natal|buon natale|joyeux no[eë]l|merry little|winter wonderland|silent night|holiday (songs|hits|classics|favou?rites|spirit|collection))\b|クリスマス|크리스마스|圣诞|聖誕/i;
+const holT=c=>HOLT.test(String(c.t||''))||(/\bjoy to the world\b/i.test(c.t||'')&&!/three dog night/i.test(c.a||''));
+const holA=it=>!!it&&HOLA.test(String(it.alb||'').replace(/nightmare before christmas/i,''));
+/* gid 8: Apple's holiday shelf on a chart, the same number in every country */
+const isHol=c=>!!c&&(holT(c)||+c.gid===8||holG(c.h)||holG(c.it&&c.it.g)||holA(c.it));
 const BADVER=/\b(karaoke|tribute|instrumental version|made famous|originally performed|in the style of|cover version|8[- ]?bit|lullaby|nightcore|sped[- ]up|slowed)\b/i;
 const LIVEVER=/\b(live|demo|acoustic version|remix)\b/i;
 /* 25 Dec (recording1): Rick Astley's hit came back as its 5:47 'Cake Mix': the words that tell one recording from another were cleaned away before two titles were
@@ -1554,12 +1560,12 @@ const yearOf=c=>{const y=c&&c.r?CACHE.get('yr',c.r):0;return y||(c&&c.it&&c.it.d
 function eraY(st,y){if(st.era==='new')return y>=new Date(nowMs()).getFullYear()-2;const e=+st.era;return e===1960?y<1970:y>=e&&y<e+10}
 function fits(st,c){
  if(!c||!st||st.kind==='playlist')return true;
- if(!DB.hol&&HOLT.test(String(c.t||'')))return false;
+ if(!DB.hol&&holT(c))return false;
  if(st.era){const y=yearOf(c);if(y&&!eraY(st,y))return false}
  const it=c.it;if(!it)return true;
  if(it.ov&&!it.ovs&&c.src!=='seed'&&!c.pick)return false;
  if(DB.clean&&expl(c,it)&&it.x!==2&&!(ytWanted()&&(ytHit(c,it)||[1]).length))return false;/* it can still play from an upload marked clean: looked for when its turn comes */
- if(!DB.hol&&holG(it.g))return false;
+ if(!DB.hol&&(holG(it.g)||holA(it)))return false;
  if(rng(st)===1&&st.g&&it.g&&fam(it.g)!==st.g)return false;
  return true}
 /* a song in line that can't be judged yet: its year or Apple's details are still unknown */
@@ -1863,6 +1869,11 @@ const airG=st=>{const d=st.air&&AIRD&&AIRD.st[st.air];return d&&d.g&&d.g.length?
 const airOn=st=>{const d=AIRD.st[st.air];if(!d.on)Object.defineProperty(d,'on',{value:new Set((d.s||[]).flatMap(x=>[artistKey(x[1]),lead1(x[1])]))});return d.on};
 function airFits(st,ak){const d=airG(st),T=d&&CACHE.get('atag',ak);if(!T||!T.length)return null;if(!d.G)Object.defineProperty(d,'G',{value:Object.fromEntries(d.g)});
  let n=0,f=0;for(const [g,c] of T){n+=c;f+=c*(d.G[g]||0)}return f/n}
+/* programs4: a station with years of its own ('Today’s hip-hop', '60s soul') holds the songs Cyren adds to them as well: y is [from, to, share that may be older,
+   share that may be newer]. A year nobody knows is a small doubt, never a no; an era you chose yourself decides alone */
+const airY=st=>st.air&&!st.era&&(AIRD&&AIRD.st[st.air]||{}).y||null;
+function airYr(st,c){const y=airY(st),v=y&&yearOf(c);return !y?1:!v?.6:v<y[0]?Math.max(.05,y[2]||0):v>y[1]?Math.max(.05,y[3]||0):1}
+function airTidy(st){const q=st.queue||[],L=airY(st)?q.filter((c,i)=>!i||c.src==='air'||c.tag||c.pin||airYr(st,c)>.2):q;if(L.length<q.length){st.queue=L;fillQueue(st);if(curSt()===st)renderUpNext()}}
 /* the station's own style: its starting artists, and half as much the artists liked on it */
 function tagProf(st){if(st.air){const d=airG(st);return d?Object.fromEntries(d.g):null}const rt=rtOf(st),sig=TAGV+'/'+Object.keys(st.aw||{}).length;if(rt.tpN===sig)return rt.tp;rt.tpN=sig;const P={};let n=0;
  const add=(ak,w)=>{const T=CACHE.get('atag',ak);if(!T||!T.length)return;const s=T.reduce((a,x)=>a+x[1],0);for(const [g,c] of T)P[g]=(P[g]||0)+w*c/s;n+=w};
@@ -1930,7 +1941,7 @@ function addFans(st,list,by,tag){
  const out=[];list.forEach((x,i)=>{const c=addCand(st,mkTrack(x[1],x[2],{r:x[0],src:tag||'fans',tag:tag||'',by,rank:i,caa:x[4]&&x[5]?x[4]+'/'+x[5]:''}));vote(c,'f:'+(tag||'')+norm(by),i,mx?(+x[3]||0)/mx:0);if(c.dzo){delete c.dzo;c.rank=Math.min(c.rank,i)}else if(c.src==='fans'&&!tag)c.rank=Math.min(c.rank,i);/* 8.0: the fans name a song Deezer's radio had already brought */out.push(c)});
  if(!tag||tag==='thumb')loadTags(out).catch(()=>{});
  loadSound(out.map(c=>c.r)).then(()=>{if(curSt()===st){renderSound();dialVet(st)}}).then(()=>loadMood(out.map(c=>c.r))).then(()=>loadPop(out.map(c=>c.r))).catch(()=>{});
- if(st.era)loadYears(out.map(c=>c.r)).then(()=>vet(st));
+ if(st.era||airY(st))loadYears(out.map(c=>c.r)).then(()=>{airTidy(st);vet(st)});
  return out;
 }
 function addArtistSongs(st,list,src,by,tag){return list.map((s,i)=>addCand(st,mkTrack(s.t,s.a,{it:s,src:tag||src,tag:tag||'',by,rank:i})))}
@@ -2226,6 +2237,7 @@ function scoreC(st,c,ctx){
     if(X&&B.feel.length&&!st.fe){let h=0;for(const x of B.feel)if(X.f.includes(x))h++;if(h)w*=1+.1*Math.min(h,3)}}}
   /* On the air: an artist under the station's limit is held back by the range dial, twice as much when well under it. One liked here is not */
   if(st.air&&!c.tag&&c.src!=='air'&&c.src!=='seed'&&!((st.aw||{})[ak]>0)){const f=airFits(st,ak),d=airG(st);if(d)w*=f==null?1.2/* nobody tagged them yet: as good as a middling fit, so new acts keep their place */:f>=d.f||airOn(st).has(ak)?1+.4*Math.min(1,f/.5):Math.min(1,STRAY[r]*(f>=d.f/2?2:1));
+   w*=airYr(st,c);
    /* a station that sings in one language (Latin, K-pop and J-pop) stays in it; the list's own artists may sing in any */
    const l=(AIRD&&AIRD.st[st.air]||{}).l;if(l&&c.it&&r<5&&!l.split(' ').includes(langOf(c))&&!airOn(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
   if(st.lang&&c.it&&r<5&&!c.tag&&langOf(c)!==st.lang&&!relOf(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
@@ -2279,12 +2291,14 @@ function panelCtx(st,prev){const rt=rtOf(st),q=st.queue||[];
  return {ra,rt:T,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel()}}
 const x0=x=>x||{};
 function pickOne(st,ex,last,cnt){
- const rt=rtOf(st),ao=st.air&&!((st.ai||0)%2);
- for(const relax of ao?['air',false,true]:[false,true]){
+ /* programs4: On the air opens on three songs of its list (a first song that will not play is followed by another of them), and of every five
+    list songs one is new tonight, never the first */
+ const rt=rtOf(st),n0=(st.queue||[]).length,ai=st.ai||0,ao=st.air&&(!(ai%2)||(!(st.past||[]).length&&n0<(st.now?2:3)));
+ for(const relax of ao?[ai%10===4&&(st.now||n0)?'new':'old','air',false,true]:[false,true]){
   if(relax===true&&rt.loading){rt.refill=true;return null}
   const prev=(st.queue||[])[st.queue.length-1]||st.now,fp=fpOf(st);
  let best=null,bs=0;const ctx={ex,last,cnt,relax:relax===true,flow:sndOf(prev),key:keyIn(prev),tgt:arcTarget(st),wind:windAt(st),pos:arcPos(st),per:periodNow(st),want:planWant(st),fp,core:rt.core,...panelCtx(st,prev),bal:st.blend?(st.now?[st.now]:[]).concat(st.queue||[]).slice(-2).reduce((n,q)=>{const d=bSide(st,q);return n+(d==='t'?1:d==='m'?-1:0)},0):0};
-  for(const c of rt.cands.values()){if(relax==='air'&&c.src!=='air')continue;const s=scoreC(st,c,ctx);if(s>bs){bs=s;best=c}}
+  for(const c of rt.cands.values()){if(typeof relax==='string'?c.src!=='air'||(relax==='new'&&!c.nw)||(relax==='old'&&c.nw):c.nw&&!relax)continue;const s=scoreC(st,c,ctx);if(s>bs){bs=s;best=c}}
   if(best){best.rx=relax===true?rt.cands.size:0;return best}
  }
  return null;
@@ -2599,7 +2613,7 @@ async function playTrack(st,tr,o){
  fillQueue(st);goPrep(st);renderUpNext();saveSong();
  if(st.queue[0]&&st.queue[0].it&&ytWanted())ytFind(st.queue[0],st.queue[0].it).catch(()=>{});
  /* have the next song's preview found before this one ends */
- const nx=st.queue[0];if(nx&&!nx.it)ensureIT(nx,false).then(x=>{if(x&&ytWanted())ytFind(nx,x).catch(()=>{});if(!x&&!ytWanted()){nx.dead=true;st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(curSt()===st)renderUpNext()}).catch(()=>{});
+ const nx=st.queue[0];if(nx&&!nx.it)ensureIT(nx,false).then(x=>{if(x&&ytWanted())ytFind(nx,x).catch(()=>{});if(!x&&!ytWanted()){nx.dead=true;st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(x&&!DB.hol&&!nx.pin&&st.kind!=='playlist'&&(holG(x.g)||holA(x))){/* world7: its album, known only now, is a Christmas one */st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(curSt()===st)renderUpNext()}).catch(()=>{});
  /* the song after this one is measured ahead of time, when nothing has measured it yet */
  /* the next 3 songs are measured ahead (tempo, energy, loudness), on Wi-Fi or cellular, unless the phone is saving power */
  setTimeout(()=>{if(my===tok){pwrCheck();measureAhead(st,my)}},TEST.fast?300:6000);
@@ -3458,7 +3472,7 @@ async function openStation(st,fromStart){
   if(!(rt.restored&&rt.cands.size>20)&&!list())await (st.air?Promise.race([ps[0],airData().then(()=>list()||ps[0],()=>ps[0])]):ps[0]);
  }
  if(!st.now&&DB.cur===st.id){
-  const top=[...rt.cands.values()].filter(c=>c.src===(st.air?'air':'own')&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(st.ex&&st.ex[c.k])).sort((a,b)=>a.rank-b.rank)[0];
+  const top=[...rt.cands.values()].filter(c=>c.src===(st.air?'air':'own')&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(st.ex&&st.ex[c.k])&&!c.nw&&fits(st,c)).sort((a,b)=>a.rank-b.rank)[0];
   if(top){st.queue=st.queue.filter(q=>q.k!==top.k);st.queue.unshift(top)}
   fillQueue(st);if(!advance(st)){loadingNow=false;renderPlaying();if(!st.queue.length&&!rt.cands.size){toast(`Cyren couldn’t find songs for ${first.a} just now. Check your connection and try again.`);DB.stations=DB.stations.filter(s=>s!==st||s.saved);DB.cur=null;location.hash='start';save()}}}
  else{fillQueue(st);renderUpNext()}
@@ -6376,15 +6390,20 @@ async function nextDoorStation(g){
    playing in each style, gathered every night by scripts/onair/build.js (a GitHub job) into one public file; about a quarter of each
    list is new each night. A station plays one song in two from its list and the rest from music like it, tuned the usual way.
    Shown on Explore (all, yours first) and three on Home, chosen by the artists you play and like */
-const ONAIR=[['S01','Afterglow Freeway','Night-drive synths, the 80s and now'],['S02','Porch Light Static','Folk and dusty country rock'],['S03','Basement Sunday','90s alt-rock and the bands it raised'],['S04','Midnight Silk','Slow-burn R&B for after dark'],['S05','Chrome Heart Club','Dance-pop, house and disco'],['S06','Low Tide Radio','Dream pop and shoegaze'],['S07','Gold Thread','70s soft rock and songwriters'],['S08','Second Sun','Afrobeats and amapiano'],['S09','Concrete Choir','Today’s hip‑hop'],['S10','Cassette Cypher','90s and 2000s hip‑hop'],['S11','¡Tranquila Mami!','Reggaeton and Latin pop'],['S13','Tailgate Sunset','Today’s country'],['S14','Polaroid Pop','Bright indie pop'],['S15','Black Static','Metal and hard rock'],['S16','Blue Hour Room','Jazz after sunset'],['S17','Score & Strings','Classical and film scores'],['S18','Rainy Window Beats','Lo-fi beats to drift to'],['S19','Skate Park Heartbreak','Pop-punk and emo'],['S20','Pastel Arcade','K-pop and J-pop'],['X1','Welcome to Jamrock','Reggae, dub and dancehall'],['X3','Soul Glo','60s soul and Motown']];
-const AIRURL='https://raw.githubusercontent.com/cypressreader/cyphonic/onair/onair.json',AIRW={r:'On the radio this week',c:'On the charts now',p:'In listeners’ playlists'};
+const ONAIR=[['S01','Afterglow Freeway','Night-drive synths from the 80s'],['S02','Porch Light Static','Folk and dusty country rock'],['S03','Basement Sunday','90s alt-rock and the bands it raised'],['S04','Midnight Silk','Slow-burn R&B for after dark'],['S05','Chrome Heart Club','Dance-pop, house and disco'],['S06','Low Tide Radio','Dream pop and shoegaze'],['S07','Gold Thread','70s soft rock and songwriters'],['S08','Second Sun','Afrobeats and amapiano'],['S09','Concrete Choir','Today’s hip‑hop'],['S10','Cassette Cypher','90s and 2000s hip‑hop'],['S11','¡Tranquila Mami!','Reggaeton and Latin pop'],['S13','Tailgate Sunset','Today’s country'],['S14','Polaroid Pop','Bright indie pop'],['S15','Black Static','Metal and hard rock'],['S16','Blue Hour Room','Jazz after sunset'],['S17','Score & Strings','Classical and film scores'],['S18','Rainy Window Beats','Lo-fi beats to drift to'],['S19','Skate Park Heartbreak','Pop-punk and emo'],['S20','Pastel Arcade','K-pop and J-pop'],['X1','Welcome to Jamrock','Reggae, dub and dancehall'],['X3','Soul Glo','60s soul and Motown']];
+const AIRURL='https://raw.githubusercontent.com/cypressreader/cyphonic/onair/onair.json',AIRW={r:'On the radio this week',c:'On the charts now',p:'In listeners’ playlists',n:'New from an artist on the list'};
 let AIRD=null;
-const airData=()=>cached('onair','v',6*3600e3,async()=>{const j=await getJSON(AIRURL,{tries:2});return j&&j.st?j:undefined}).then(j=>AIRD=j||AIRD).catch(()=>AIRD);
+/* a list from the night before is asked about again after an hour, so tonight's is not missed for six */
+const airTtl=()=>{const j=CACHE.get('onair','v');return j&&nowMs()-Date.parse(j.at)>22*3600e3?3600e3:6*3600e3};
+const airData=()=>cached('onair','v',airTtl(),async()=>{const j=await getJSON(AIRURL,{tries:2});return j&&j.st?j:undefined}).then(j=>AIRD=j||AIRD).catch(()=>AIRD);
 /* how well a station suits you: its artists you play or liked, its songs you liked, less its artists you turned down; ties change daily */
 function airFit(id){const d=AIRD&&AIRD.st[id];if(!d)return -1;let f=0;const seen=new Set();
  for(const x of (d.s||[]).map(x=>x[1]).concat(d.a||[])){const k=artistKey(x);if(seen.has(k))continue;seen.add(k);const a=DB.artists[k];if(DB.banned[k]||(a&&a.w<0))f-=1;else if(a)f+=(a.w>0?2:0)+(a.p>=2?1:0)}
  for(const x of d.s||[])if(DB.liked[keyOf(x[0],x[1])])f+=2;return f}
-const airTile=r=>`<button class="stile air" data-air="${r[0]}"><span class="cov" aria-hidden="true"><img src="covers/air-${r[0]}.webp" alt="" loading="lazy" decoding="async"></span><span><b>${esc(r[1])}</b><small>${esc(r[2])}</small></span></button>`;
+/* programs4: until you open a station on tonight's list, its small line names an artist who joined it tonight */
+function airNew(id){const n=AIRD&&AIRD.day,S=n&&nowMs()/DAY-n<2&&(AIRD.st[id]||{}).s;if(!S||DB.stations.some(s=>s.sk==='air:'+id&&s.airAt===AIRD.at))return '';
+ const old=new Set(S.filter(x=>x[5]!==n).map(x=>lead1(x[1]))),x=S.find(x=>x[5]===n&&x[1].length<29&&!/,|\bfeat|\bft\b/i.test(x[1])&&!old.has(lead1(x[1]))&&!DB.banned[artistKey(x[1])]&&!((DB.artists[artistKey(x[1])]||{}).w<0));return x?x[1]:''}
+const airTile=(r,nu=airNew(r[0]))=>`<button class="stile air" data-air="${r[0]}"><span class="cov" aria-hidden="true"><img src="covers/air-${r[0]}.webp" alt="" loading="lazy" decoding="async"></span><span><b>${esc(r[1])}</b>${nu?'<small class="nt">New tonight: <span>'+esc(nu)+'</span>':'<small>'+esc(r[2])}</small></span></button>`;
 const AIRWIDE=['S05','S09','S13','X3','S07','S03','S01','S04','S11','S14','S16','X1'],wide5=()=>innerWidth>=680;let AIRL=[];
 {let was=wide5();addEventListener('resize',()=>{if(wide5()!==was){was=wide5();renderExplore()}})}
 const airSheet=()=>`<ul class="list airl">${AIRL.map(r=>`<li><button class="row" data-air="${r[0]}"><span class="thumb"><img src="covers/air-${r[0]}.webp" alt="" loading="lazy" decoding="async"></span><span class="meta"><b>${esc(r[1])}</b><small>${esc(r[2])}</small></span>${svgPlay}</button></li>`).join('')}</ul>`;
@@ -6410,19 +6429,23 @@ function renderAir(){
  L.sort((a,b)=>F.get(b[0])-F.get(a[0]));AIRL=L;$('airHomeH').textContent=known?'On the air for you':'On the air';renderPick();
  /* L5: whole rows only (two rows of five on the open Fold, one row to swipe on the phone); See all lists every one */
  const n=wide5()?10:6,all=$('airB').querySelector('[data-airall]');all.hidden=L.length<=n;all.textContent='See all '+L.length;
- const h=L.slice(0,n).map(airTile).join(''),e=$('airTiles');$('airB').hidden=!L.length;if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}
- const h3=L.slice(0,wide5()?5:3).map(airTile).join(''),e3=$('airHomeT');$('airHome').hidden=!L.length;if(e3.dataset.h!==h3){e3.dataset.h=h3;e3.innerHTML=h3}
+ const h=L.slice(0,n).map(r=>airTile(r)).join(''),e=$('airTiles');$('airB').hidden=!L.length;if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}
+ const h3=L.slice(0,wide5()?5:3).map(r=>airTile(r)).join(''),e3=$('airHomeT');$('airHome').hidden=!L.length;if(e3.dataset.h!==h3){e3.dataset.h=h3;e3.innerHTML=h3}
 }
 async function playAir(id){
  const r=ONAIR.find(x=>x[0]===id);await airData();const d=AIRD&&AIRD.st[id];
  if(!r||!d||!(d.s||[]).length){toast('That station isn’t ready just now. Try again in a moment.');return}
  const ok=a=>!DB.banned[artistKey(a)]&&!((DB.artists[artistKey(a)]||{}).w<0),arts=(d.a||[]).filter(ok);
  if(!arts.length){toast('That station isn’t ready just now. Try again in a moment.');return}
+ /* a new list since this station was opened: it starts again from that one; if it is playing right now, the new list joins it */
+ const st=DB.stations.find(s=>s.sk==='air:'+id);if(st&&st.airAt!==AIRD.at){if(DB.cur===st.id&&st.now)airCands(st);else st.day=0}
  autoOpen('air:'+id,r[1],dayPick(arts.slice(0,8),4,id.length).map(a=>({type:'artist',a})),{adv:30,air:id});
 }
-/* the night's list joins the station's songs, in its order */
-function airCands(st){const d=AIRD&&AIRD.st[st.air];if(!d)return;
- (d.s||[]).forEach((x,i)=>{const c=addCand(st,mkTrack(x[0],x[1],{src:'air',by:st.name,rank:i,why:AIRW[x[2]]||'',art:/^[0-9a-f]{32}$/.test(x[3]||'')?'https://cdn-images.dzcdn.net/images/cover/'+x[3]+'/250x250-000000-80-0-0.jpg':''}));if(!c.why)c.why=AIRW[x[2]]||''})}
+/* the night's list joins the station's songs, in its order; songs kept from an earlier list take their new place in it, and those that left it go */
+function airCands(st){const d=AIRD&&AIRD.st[st.air];if(!d)return;const m=rtOf(st).cands,on=new Set();st.airAt=AIRD.at;
+ (d.s||[]).forEach((x,i)=>{const t=mkTrack(x[0],x[1],{src:'air',by:st.name,rank:i,why:AIRW[x[2]]||'',nw:x[5]&&x[5]===AIRD.day?1:0,art:/^[0-9a-f]{32}$/.test(x[3]||'')?'https://cdn-images.dzcdn.net/images/cover/'+x[3]+'/250x250-000000-80-0-0.jpg':''}),c=addCand(st,t);on.add(c.k);
+  c.nw=t.nw;if(!c.tag)Object.assign(c,{src:'air',by:t.by,rank:i,why:t.why,art:c.art||t.art});else if(!c.why)c.why=t.why});
+ for(const [k,c] of m)if(c.src==='air'&&!on.has(k))m.delete(k)}
 $('airB').addEventListener('click',e=>{const b=e.target.closest('[data-airall]');if(b)openSheet('On the air',airSheet(),b,'air')});
 $('sheetBody').addEventListener('click',e=>{const b=sheetKind==='air'&&e.target.closest('[data-air]');if(b){closeSheet();playAir(b.dataset.air)}});
 $('airTiles').onclick=$('airHomeT').onclick=e=>{const b=e.target.closest('[data-air]');if(b)playAir(b.dataset.air)};
@@ -6447,10 +6470,10 @@ async function loadRising(){
 
 /* 7. Around the world: what each country is playing most, from Apple's free charts, refreshed daily */
 const WORLD=[['br','Brazil','#2f9e5b','#0f4d2a'],['jp','Japan','#e0566b','#7a1d2e'],['us','USA','#e0566b','#1c3a84'],['kr','South Korea','#4a7fe0','#1c3a84'],['fr','France','#6a78e0','#2a2f7a'],['mx','Mexico','#e0873a','#7a3a12'],['gb','UK','#8a6cc0','#33245a'],['ie','Ireland','#3aa86a','#11502f'],['in','India','#e8a23c','#8a4a12'],['za','South Africa','#d8b43c','#6a4a12'],['es','Spain','#e05a3a','#7a1f12'],['ar','Argentina','#5aa8e0','#1d4f7a'],['ca','Canada','#e04a4a','#7a1616'],['tw','Taiwan','#3ab0a8','#0f4f4a'],['jm','Jamaica','#c8b830','#3a5a14']];
-function chartOf(c){return cached('chart3',c,DAY,async()=>{
+function chartOf(c){return cached('chart4',c,DAY,async()=>{
  let L=[];
- try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/100/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||'',id:x.id||'',h:(x.genres||[]).map(g=>g.name).join(',')}))}catch(e){}
- if(!L.length){const j=await getJSON(IT+'/'+c+'/rss/topsongs/limit=100/json');L=((j&&j.feed&&j.feed.entry)||[]).map(e=>({t:(e['im:name']||{}).label,a:(e['im:artist']||{}).label,art:((e['im:image']||[]).slice(-1)[0]||{}).label||'',id:((e.id||{}).attributes||{})['im:id']||'',h:((e.category||{}).attributes||{}).label||''}))}
+ try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/100/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||'',id:x.id||'',h:(x.genres||[]).map(g=>g.name).join(','),...((x.genres||[]).some(g=>+g.genreId===8)?{gid:8}:{})}))}catch(e){}
+ if(!L.length){const j=await getJSON(IT+'/'+c+'/rss/topsongs/limit=100/json');L=((j&&j.feed&&j.feed.entry)||[]).map(e=>({t:(e['im:name']||{}).label,a:(e['im:artist']||{}).label,art:((e['im:image']||[]).slice(-1)[0]||{}).label||'',id:((e.id||{}).attributes||{})['im:id']||'',h:((e.category||{}).attributes||{}).label||'',...(((e.category||{}).attributes||{})['im:id']==='8'?{gid:8}:{})}))}
  return L.filter(x=>x.t&&x.a).slice(0,100)})}
 /* 5.8, the panel: a chart can be one artist's new album (Argentina: Anuel AA from #1 to #8). Keep the chart's order but
    let at least 3 other songs play before the same lead artist comes back, while there are others to play */
@@ -6458,7 +6481,7 @@ const leadArt=a=>artistKey(String(a).split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b|\b
 function spreadArt(T,gap){gap=gap||3;const left=T.slice(),out=[];
  while(left.length){const near=out.slice(-gap).map(t=>leadArt(t.a));let i=left.findIndex(t=>!near.includes(leadArt(t.a)));if(i<0)i=0;out.push(left.splice(i,1)[0])}
  return out}
-async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(1500);for(const w of WORLD){if(CACHE.get('chart3',w[0],DAY))continue;await sleep(400);try{await chartOf(w[0])}catch(e){}}}
+async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(1500);for(const w of WORLD){if(CACHE.get('chart4',w[0],DAY))continue;await sleep(400);try{await chartOf(w[0])}catch(e){}}}
 async function playWorld(c){
  const w=WORLD.find(x=>x[0]===c);if(!w)return;let L=[];
  try{L=await chartOf(c)}catch(e){}

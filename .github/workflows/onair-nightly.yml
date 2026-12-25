@@ -5,7 +5,10 @@
 name: On the air
 on:
   schedule:
-    - cron: '7 11 * * *'   # 3:07 AM Pacific
+    # 9:07 PM Pacific (10:07 PM in summer): GitHub has started these up to seven hours late, and the list should be out before 5 AM
+    - cron: '7 5 * * *'
+    # a second start for a night GitHub skips; it stops when tonight's list is already out
+    - cron: '37 8 * * *'
   workflow_dispatch:
     inputs:
       back: { description: 'Put an earlier list back (its name in nights/, such as 2026-12-22-0307). Empty: gather a new one', required: false }
@@ -18,15 +21,22 @@ concurrency: { group: onair, cancel-in-progress: false }
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75   # the first night with years asks Apple about up to 300 songs, three seconds apart
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
+      - name: Is tonight's list already out?
+        id: today
+        if: ${{ github.event_name == 'schedule' }}
+        run: |
+          git fetch -q --depth 1 origin onair && AT=$(git show FETCH_HEAD:onair.json | node -p "JSON.parse(require('fs').readFileSync(0)).at.slice(0,10)") || AT=
+          if [ "$AT" = "$(date -u +%F)" ]; then echo "Tonight's list is out already ($AT); nothing to do."; echo "done=1" >> "$GITHUB_OUTPUT"; fi
       - name: Gather tonight's songs
-        if: ${{ !inputs.back }}
+        if: ${{ !inputs.back && !steps.today.outputs.done }}
         run: OUT=out/onair.json node scripts/onair/build.js
       - name: Publish
+        if: ${{ !steps.today.outputs.done }}
         env:
           BACK: ${{ inputs.back }}
           URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
@@ -34,5 +44,5 @@ jobs:
           TO=onair-test; [ "$GITHUB_REF" != refs/heads/main ] || TO=onair
           scripts/onair/publish.sh "$URL" "$TO" "$BACK"
       - name: Say so when a station is short of songs or has almost nothing new
-        if: ${{ !inputs.back }}
+        if: ${{ !inputs.back && !steps.today.outputs.done }}
         run: node -e "const w=require('./out/onair.json').weak||[];if(w.length){console.log('Weak tonight:\n'+w.join('\n'));process.exit(1)}"
