@@ -5,13 +5,13 @@ _Formerly CyPhonic. The app id (`com.cyphonic.app`), the signing key alias, the 
 Sound & Discovery. A free personal radio app for Android (built for the Samsung Z Fold).
 
 - **Station picks:** ListenBrainz similar songs and artists (free, no key), steered by thumbs, skips,
-  Familiar / Discovery / Deep cuts, Add variety, no repeats, "I'm tired of this song" and the Mellow to Upbeat dial.
+  Familiar / Discovery / Deep cuts, artists you add in Tune, no repeats, "Hide this song for a month" and the energy dial.
 - **Tempo and energy:** AcousticBrainz where it has the song; otherwise an estimate from genre.
 - **Playback:** Apple's public iTunes Search API (no key) finds each song, its artwork and its length. In the Android app the
   whole song then plays from YouTube (its public search and embedded player, no key), matched by artist, title and length.
 - **The progress bar:** a plain bar drawn on a canvas, colored from the album art the way the background is (since 3.3, in the
   app and on the web alike). The app asks for no microphone or "record audio" permission, and the build fails if one appears.
-  When no YouTube copy plays, or "Full songs from YouTube" is off in settings, Apple's 30-second preview plays instead.
+  When no YouTube copy plays, or "Full songs" is off in Settings, Apple's 30-second preview plays instead.
 - **Library (since 3.4):** pinned favorites (up to 8), your own groups, sort, filter and search, rename, and a "Playing from"
   switcher on the player. A station can be sent as a link (`cypressreader.com/Cyren/#st=…`, the seeds and settings only).
 - **Lyrics:** LRCLIB (free, no key). Timed lyrics move with full YouTube songs.
@@ -37,7 +37,7 @@ The same `www/index.html` also runs in a browser at https://cypressreader.com/Cy
 `worker/cyren-worker.js` is a Cloudflare Worker on the `cypressreader.com/Cyren*` route: it serves `www/` from this repo's `web` marker (a branch the build moves forward only after every test has passed; until it exists, `main` is served) and relays the YouTube search the browser cannot make itself (`POST /Cyren/api/yt`).
 The same worker also keeps the list of people who may use Cyren (`/Cyren/api/acct`, in the KV namespace `cyren-people`, bound as `CY`) and asks Claude for "Tell Claude" (`/Cyren/api/ai`, with the secret `ANTHROPIC_API_KEY` set by David in the Cloudflare dashboard; it is never in the repo or the app).
 It also holds the app back on the web: without a valid sign-in cookie (`cyt`) the page request gets a small sign-in page instead (`GATE` in the worker).
-Deploy it with: `PUT accounts/<id>/workers/scripts/cyren` (multipart: the file as `cyren-worker.js`, plus metadata `{"main_module":"cyren-worker.js","compatibility_date":"2024-11-01","bindings":[{"type":"kv_namespace","name":"CY","namespace_id":"e997dce0d68048d9937d546dbcefb6b9"},{"type":"ratelimit","name":"RL","namespace_id":"1001","simple":{"limit":10,"period":60}}],"keep_bindings":["secret_text"]}`). Leaving out `keep_bindings` deletes the Claude key. `RL` is Cloudflare's own free limit on sign-in tries per address (the worker also runs without it).
+Deploy it with: `PUT accounts/<id>/workers/scripts/cyren` (multipart: the file as `cyren-worker.js`, plus metadata `{"main_module":"cyren-worker.js","compatibility_date":"2024-11-01","bindings":[{"type":"kv_namespace","name":"CY","namespace_id":"e997dce0d68048d9937d546dbcefb6b9"},{"type":"ratelimit","name":"RL","namespace_id":"1001","simple":{"limit":10,"period":60}}],"keep_bindings":["secret_text"]}`). Leaving out `keep_bindings` deletes the Claude key and the two keys `SIGN_KEY` (sign-ins) and `PW_KEY` (the passwords the owner can read), each 32 random bytes in base64url. The worker reads them from its settings when they are there, and from the storage when they are not. `RL` is Cloudflare's own free limit on sign-in tries per address (the worker also runs without it).
 A push to main reaches the web version once its tests pass; a push that fails them leaves the web version as it was. The worker only needs deploying again if `worker/cyren-worker.js` changes.
 Full songs stop when an iPhone's screen locks; Apple's 30-second previews keep going.
 

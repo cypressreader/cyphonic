@@ -15,6 +15,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -27,7 +29,7 @@ import java.util.Locale;
  * The few things the page cannot do by itself: update the app from its GitHub release (the same way CyPress does),
  * hand a song to Apple Music, share a playlist, and keep playing with the screen off.
  */
-@CapacitorPlugin(name = "CyPhonic")
+@CapacitorPlugin(name = "CyPhonic", permissions = @Permission(alias = "notify", strings = { "android.permission.POST_NOTIFICATIONS" }))
 public class CyPhonicPlugin extends Plugin {
 
     private volatile long received = 0;
@@ -70,15 +72,26 @@ public class CyPhonicPlugin extends Plugin {
 
     /** Passes a lock-screen or notification button press (play, pause, toggle, next, prev, like, down) to the page. False when no page is running. */
     static boolean media(final String cmd) {
-        return tell("cyMedia", cmd);
+        CyRing.touch();
+        return tell("cyMedia", cmd, "");
     }
 
     /** The alarm: tells a running page to start the station ("wake"). False when no page is running. */
     static boolean launch(final String cmd) {
-        return tell("cyLaunch", cmd);
+        return tell("cyLaunch", cmd, "," + CyRing.rising);
     }
 
-    private static boolean tell(final String fn, final String cmd) {
+    /** The headphones came out or the speaker went away: the music pauses, but nobody has said the alarm may stop. */
+    static void unplugged() {
+        tell("cyMedia", CyRing.ringing ? "unplug" : "pause", "");
+    }
+
+    /** A station tapped on the widget. */
+    static boolean station(final String sid) {
+        return sid != null && sid.matches(CyWidget.SID) && tell("cyLaunch", "station", ",false,'" + sid + "'");
+    }
+
+    private static boolean tell(final String fn, final String cmd, final String more) {
         final CyPhonicPlugin p = self;
         if (p == null || cmd == null || !cmd.matches("[a-z]{2,10}")) return false;
         try {
@@ -87,7 +100,7 @@ public class CyPhonicPlugin extends Plugin {
                 @Override
                 public void run() {
                     try {
-                        wv.evaluateJavascript("window." + fn + "&&window." + fn + "('" + cmd + "')", null);
+                        wv.evaluateJavascript("window." + fn + "&&window." + fn + "('" + cmd + "'" + more + ")", null);
                     } catch (Throwable t) {
                         // the page has gone
                     }
@@ -111,6 +124,11 @@ public class CyPhonicPlugin extends Plugin {
     @Override
     public void load() {
         self = this;
+        try {
+            CyRing.volumeCheck(getContext());
+        } catch (Throwable t) {
+            // the volume stays as it is
+        }
         // tidy up old downloads and shared files
         try {
             for (String sub : new String[]{"apk", "share"}) {
@@ -219,6 +237,17 @@ public class CyPhonicPlugin extends Plugin {
             // unknown counts as not saving
         }
         r.put("saver", saver);
+        // Android's Data Saver, and whether this connection is one that counts data
+        boolean metered = false, data = false;
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            metered = cm != null && cm.isActiveNetworkMetered();
+            data = metered && cm.getRestrictBackgroundStatus() == android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED;
+        } catch (Exception e) {
+            // unknown counts as not saving
+        }
+        r.put("metered", metered);
+        r.put("data", data);
         call.resolve(r);
     }
 
@@ -240,6 +269,10 @@ public class CyPhonicPlugin extends Plugin {
                 try {
                     android.view.Window w = a.getWindow();
                     int c = light ? 0xFFFFFFFF : 0xFF121212;
+                    // the page's own color, so nothing shows where the page ends and Android's bars begin
+                    try {
+                        c = android.graphics.Color.parseColor(call.getString("bg", "")) | 0xFF000000;
+                    } catch (Throwable t) { }
                     w.getDecorView().setBackgroundColor(c);
                     getBridge().getWebView().setBackgroundColor(c);
                     androidx.core.view.WindowInsetsControllerCompat ic =
@@ -272,14 +305,31 @@ public class CyPhonicPlugin extends Plugin {
     @PluginMethod
     public void playing(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
-        askForNotificationsOnce(on);
         // "playing" tells a paused song from no song at all; older pages only sent "on", meaning the music is sounding
         boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", on));
         // the music can really be heard (the wake-up alarm waits for this before it stays silent)
         PlayService.sounding = Boolean.TRUE.equals(call.getBoolean("snd", false));
         Double pos = call.getDouble("pos"), dur = call.getDouble("dur");
-        PlayService.update(getContext(), on, playing, call.getString("title", ""), call.getString("artist", ""), call.getString("album", ""), call.getString("art", ""), Boolean.TRUE.equals(call.getBoolean("liked", false)),
+        PlayService.update(getContext(), on, playing, call.getString("title", ""), call.getString("artist", ""), call.getString("album", ""), call.getString("art", ""), call.getString("tile", ""), call.getString("station", ""), call.getString("why", ""), PlayService.sounding, Boolean.TRUE.equals(call.getBoolean("liked", false)),
             pos == null ? 0 : pos, dur == null ? 0 : dur);
+        call.resolve();
+    }
+
+    /** The next song's cover, fetched while this one plays, so the change is instant on the lock screen and the widget too. */
+    @PluginMethod
+    public void nextArt(PluginCall call) {
+        final String url = call.getString("art", "");
+        getBridge().executeOnMainThread(() -> {
+            if (url != null && CyArt.get(url) == null) CyArt.load(url, b -> {});
+        });
+        call.resolve();
+    }
+
+    /** The widget's row of stations: up to four of {id, name, art, tile}, and which one plays. */
+    @PluginMethod
+    public void widget(PluginCall call) {
+        com.getcapacitor.JSArray l = call.getArray("list");
+        CyWidget.stations(getContext(), l == null ? "[]" : l.toString(), call.getString("cur", ""));
         call.resolve();
     }
 
@@ -290,11 +340,79 @@ public class CyPhonicPlugin extends Plugin {
             boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
             int h = call.getInt("h", 7), m = call.getInt("m", 0);
             JSObject r = new JSObject();
-            r.put("at", CyAlarm.save(getContext(), on, h, m));
+            r.put("at", CyAlarm.save(getContext(), on, h, m, call.getInt("days", 127), call.getInt("skip", 0), call.getInt("vol", 60), call.getString("name", "")));
             call.resolve(r);
         } catch (Throwable t) {
             call.reject("The alarm could not be set: " + t.getMessage());
         }
+    }
+
+    /** "Try it now": the alarm rings once in ten seconds. The alarm that was set stays as it is. */
+    @PluginMethod
+    public void alarmTry(PluginCall call) {
+        try {
+            JSObject r = new JSObject();
+            r.put("at", CyAlarm.tryIt(getContext(), call.getString("name", ""), call.getInt("vol", 60)));
+            call.resolve(r);
+        } catch (Throwable t) {
+            call.reject("The alarm could not be set: " + t.getMessage());
+        }
+    }
+
+    /** Whether Cyren may show notifications ("ok") and whether Android has been asked before ("asked"). The alarm's Snooze and Stop
+        buttons live on one; the music and its controls on the lock screen do not need it. "ask": Android asks, the first time.
+        "on": Android asks again if it still will, otherwise its own page for Cyren's notifications opens. */
+    @PluginMethod
+    public void alerts(PluginCall call) {
+        Context c = getContext();
+        android.content.SharedPreferences sp = c.getSharedPreferences("cyphonic", Context.MODE_PRIVATE);
+        boolean ok = notesOk(), can = Build.VERSION.SDK_INT >= 33 && getPermissionState("notify") != com.getcapacitor.PermissionState.GRANTED;
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false)), again = can && getPermissionState("notify") == com.getcapacitor.PermissionState.PROMPT_WITH_RATIONALE;
+        if (!ok && can && ((Boolean.TRUE.equals(call.getBoolean("ask", false)) && !sp.getBoolean("askedNotify", false)) || (on && again))) {
+            sp.edit().putBoolean("askedNotify", true).apply();
+            requestPermissionForAlias("notify", call, "notifyDone");
+            return;
+        }
+        if (!ok && on) {
+            try {
+                Intent i = Build.VERSION.SDK_INT >= 26 ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName())
+                    : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.getPackageName()));
+                c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Throwable t) {
+                call.reject("Could not open the settings: " + t.getMessage());
+                return;
+            }
+        }
+        call.resolve(notes(sp));
+    }
+
+    @PermissionCallback
+    private void notifyDone(PluginCall call) {
+        call.resolve(notes(getContext().getSharedPreferences("cyphonic", Context.MODE_PRIVATE)));
+    }
+
+    private boolean notesOk() {
+        return androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+    }
+
+    private JSObject notes(android.content.SharedPreferences sp) {
+        JSObject r = new JSObject();
+        r.put("ok", notesOk());
+        r.put("asked", Build.VERSION.SDK_INT < 33 || sp.getBoolean("askedNotify", false));
+        return r;
+    }
+
+    /** The alarm as Android has it: on or off, and when. */
+    @PluginMethod
+    public void alarmIs(PluginCall call) {
+        android.content.SharedPreferences sp = CyAlarm.prefs(getContext());
+        JSObject r = new JSObject();
+        r.put("on", sp.getBoolean("wakeOn", false));
+        r.put("h", sp.getInt("wakeH", 7));
+        r.put("m", sp.getInt("wakeM", 0));
+        r.put("days", sp.getInt("days", 127));
+        r.put("vol", sp.getInt("vol", 60));
+        call.resolve(r);
     }
 
     /** The person paused or stopped the station the alarm started: its chime must not come in for it. */
@@ -308,6 +426,33 @@ public class CyPhonicPlugin extends Plugin {
         call.resolve();
     }
 
+    /** The floating player: whether it is turned on, and whether Android allows it. With "on" given, turns it on or off;
+        with "ask", opens Android's "Display over other apps" page for Cyren ("info": Cyren's App info page). */
+    @PluginMethod
+    public void floating(PluginCall call) {
+        Context c = getContext();
+        Boolean on = call.getBoolean("on");
+        if (on != null) CyFloat.turn(c, on);
+        String ask = call.getString("ask", "");
+        if (!"".equals(ask)) {
+            Uri u = Uri.parse("package:" + c.getPackageName());
+            String[] ways = "info".equals(ask) ? new String[]{Settings.ACTION_APPLICATION_DETAILS_SETTINGS}
+                : new String[]{Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Settings.ACTION_APPLICATION_DETAILS_SETTINGS};
+            for (String w : ways) {
+                try {
+                    c.startActivity(new Intent(w, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    break;
+                } catch (Throwable t) {
+                    // this phone has no such page: the next one
+                }
+            }
+        }
+        JSObject r = new JSObject();
+        r.put("on", CyFloat.on(c));
+        r.put("ok", CyFloat.allowed(c));
+        call.resolve(r);
+    }
+
     /** What opened the app, once: "wake" (the alarm), "play" (the widget's Play button), or nothing. */
     @PluginMethod
     public void launchCmd(PluginCall call) {
@@ -317,22 +462,10 @@ public class CyPhonicPlugin extends Plugin {
         String sh = MainActivity.takeShared();
         r.put("share", sh == null ? "" : sh);
         r.put("fold", MainActivity.fold);
+        r.put("rise", CyRing.rising);
+        String sid = MainActivity.takeSid();
+        r.put("sid", sid == null ? "" : sid);
         call.resolve(r);
-    }
-
-    /** Android 13 and later hide the "now playing" notification until you allow notifications. Asked once, at the first song. */
-    private void askForNotificationsOnce(boolean on) {
-        try {
-            if (!on || Build.VERSION.SDK_INT < 33) return;
-            Context c = getContext();
-            if (c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) return;
-            android.content.SharedPreferences sp = c.getSharedPreferences("cyphonic", Context.MODE_PRIVATE);
-            if (sp.getBoolean("askedNotify", false)) return;
-            sp.edit().putBoolean("askedNotify", true).apply();
-            getActivity().requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 71);
-        } catch (Throwable t) {
-            // the music plays either way
-        }
     }
 
     /** Opens a link outside the app: an Apple Music link opens the Apple Music app when it is installed, otherwise the browser. */
@@ -436,7 +569,18 @@ public class CyPhonicPlugin extends Plugin {
         r.put("received", received);
         r.put("total", total);
         r.put("busy", busy);
+        // the version on its way, and the version of a file that has already arrived whole (0: none, or not one that can be installed)
+        r.put("code", getting);
+        File f = apkFile();
+        r.put("have", !busy && f.exists() && problemWithApk(getContext(), f) == null ? archiveCode(f) : 0);
         call.resolve(r);
+    }
+
+    private volatile int getting = 0;
+
+    private long archiveCode(File f) {
+        PackageInfo p = getContext().getPackageManager().getPackageArchiveInfo(f.getAbsolutePath(), 0);
+        return p == null ? 0 : codeOf(p);
     }
 
     /** Hosts an update may be fetched from: GitHub itself and the two hosts it redirects release files to. */
@@ -484,6 +628,7 @@ public class CyPhonicPlugin extends Plugin {
             return;
         }
         busy = true;
+        getting = call.getInt("code", 0);
         received = 0;
         total = 0;
         new Thread(() -> {
@@ -672,18 +817,33 @@ public class CyPhonicPlugin extends Plugin {
         }
     }
 
-    /* The newest automatic backup: when it was made, and (unless peek is set) what is in it. */
+    /* "Erase my Cyren data": the automatic backups go too. */
+    @PluginMethod
+    public void clearBackups(PluginCall call) {
+        File[] l = backupDir().listFiles();
+        if (l != null) for (File f : l) f.delete();
+        call.resolve();
+    }
+
+    /* One of the automatic backups, the newest unless i says another: when it was made, and (unless peek is set) what is in it. all: when each was made; size: the largest one */
     @PluginMethod
     public void lastBackup(PluginCall call) {
         try {
             File[] l = backups();
             JSObject r = new JSObject();
             r.put("n", l.length);
+            org.json.JSONArray all = new org.json.JSONArray();
+            long big = 0;
+            for (File f : l) { all.put(f.lastModified()); big = Math.max(big, f.length()); }
+            r.put("all", all);
+            r.put("size", big);
+            Integer at = call.getInt("i", 0);
+            int i = at == null || at < 0 || at >= l.length ? 0 : at;
             if (l.length > 0) {
-                r.put("when", l[0].lastModified());
+                r.put("when", l[i].lastModified());
                 if (!Boolean.TRUE.equals(call.getBoolean("peek", false))) {
-                    byte[] b = new byte[(int) l[0].length()];
-                    try (java.io.FileInputStream in = new java.io.FileInputStream(l[0])) {
+                    byte[] b = new byte[(int) l[i].length()];
+                    try (java.io.FileInputStream in = new java.io.FileInputStream(l[i])) {
                         int off = 0, n;
                         while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
                     }

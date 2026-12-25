@@ -54,7 +54,7 @@ function itItem(t, a, extra) {
     collectionName: ascii(t) + ' - Album', collectionId: hash(norm(a) + '|alb|' + norm(t)) % 900000000 + 5, previewUrl: opts.noPreviewFor.has(norm(t)) ? undefined : 'https://audio.test/' + id + '.wav',
     artworkUrl100: 'https://art.test/' + id + '/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/us/album/x/' + id + '?i=' + id + '&uo=4',
     primaryGenreName: GENRES[hash(norm(a)) % GENRES.length], releaseDate: opts.years ? (1962 + hash(norm(t) + 'y') % 62) + '-06-01T08:00:00Z' : '1999-01-01T08:00:00Z', trackTimeMillis: 240000,
-    trackExplicitness: opts.explicit && hash(norm(t) + 'x') % 3 === 0 ? 'explicit' : 'notExplicit'
+    trackExplicitness: opts.explicit && hash(norm(t) + 'x') % 3 === 0 ? opts.explicit === 'cleaned' ? 'cleaned' : 'explicit' : 'notExplicit'
   }, extra || {});
 }
 /* with opts.rising, every other artist (by name) is new: all their songs came out last year */
@@ -154,6 +154,9 @@ function acousticbrainz(u) {
   if (opts.abDown) return { status: 500, json: {} };
   const out = { mbid_mapping: {} };
   for (const id of (u.searchParams.get('recording_ids') || '').split(';')) {
+    /* opts.ab: songs with known readings, as AcousticBrainz gives them (order2) */
+    const k = (opts.ab || {})[id]; if (k) { const two = (n, v) => ({ all: { [n]: v } }); out[id] = { 0: /high-level/.test(u.pathname) ? { highlevel: { mood_relaxed: two('relaxed', k.relax), mood_acoustic: two('acoustic', k.acou), mood_aggressive: two('aggressive', k.aggr), mood_sad: two('sad', k.sad), mood_happy: two('happy', k.happy) } } : { rhythm: { bpm: k.bpm, danceability: k.dn, onset_rate: k.on }, lowlevel: { average_loudness: k.loud } } }; continue; }
+    if (/high-level/.test(u.pathname)) continue;
     const h = hash(id); if (h % 5 === 0) continue; /* one song in five has never been measured */
     out[id] = { 0: { rhythm: { bpm: 70 + h % 90, danceability: .9 + (h % 60) / 100 }, lowlevel: { average_loudness: .08 + ((h >> 8) % 88) / 100 } } };
   }
@@ -175,13 +178,15 @@ async function install(context, o) {
   Object.assign(opts, { noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), searchMiss: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [], bad: {}, badCalls: [], covers: false }, o || {});
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   const send = (route, r) => route.fulfill({ status: r.status || 200, headers: cors, contentType: 'application/json', body: r.body != null ? r.body : JSON.stringify(r.json) });
+  /* no test ever talks to the real server: what a test has not stood in for is simply not there */
+  await route(/^https:\/\/cypressreader\.com\//, r => send(r, { status: 404, json: { error: 'none' } }));
   await route(/^https:\/\/itunes\.apple\.com\//, r => send(r, itunes(new URL(r.request().url()))));
   await route(/^https:\/\/rss\.marketingtools\.apple\.com\//, r => {
     const c = (/\/v2\/([a-z]{2})\//.exec(r.request().url()) || [])[1];
     if (c !== 'jp' && c !== 'ca') return r.fulfill({ status: 404, body: '' });
     opts.charts.push('mt:' + c);
     /* 9.6: Canada in December - holiday songs found by Apple's Holiday tag, by the title alone, and in Japanese */
-    if (c === 'ca') return send(r, { json: { feed: { results: [['Underneath the Tree', 'Kelly Clarkson', 'Holiday'], ['Run Rudolph Run', 'Chuck Berry', 'Rock'], ['クリスマスソング', 'back number', 'J-Pop']].map(([t, a, g], i) => ({ id: String(900 + i), name: t, artistName: a, artworkUrl100: '', genres: [{ name: g }, { name: 'Music' }] }))
+    if (c === 'ca') return send(r, { json: { feed: { results: [['Underneath the Tree', 'Kelly Clarkson', 'Holiday'], ['Run Rudolph Run', 'Chuck Berry', 'Rock'], ['クリスマスソング', 'back number', 'J-Pop'], ['Shelf Song', 'Known Only By Number', 'Kerstmuziek', '8']].map(([t, a, g, n], i) => ({ id: String(900 + i), name: t, artistName: a, artworkUrl100: '', genres: [{ genreId: n || '14', name: g }, { name: 'Music' }] }))
       .concat(CAT.slice(5, 25).map(x => ({ id: String(itItem(x.t, x.a).trackId), name: ascii(x.t), artistName: ascii(x.a), artworkUrl100: '', genres: [{ name: 'Pop' }, { name: 'Music' }] }))) } } });
     send(r, { json: { feed: { results: CAT.slice(5, 25).map(x => ({ id: String(itItem(x.t, x.a).trackId), name: ascii(x.t), artistName: ascii(x.a), artworkUrl100: 'https://art.test/' + hash(x.t) + '/100x100bb.jpg' })) } } });
   });
@@ -229,4 +234,4 @@ async function install(context, o) {
   }
   return opts;
 }
-module.exports = { install, opts, CAT, norm, DREAMS, LIH, isRising, itunes, wav };
+module.exports = { install, opts, CAT, norm, DREAMS, LIH, isRising, itunes, itItem, wav };

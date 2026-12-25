@@ -9,10 +9,12 @@ Strict on purpose: if anything looks different from what it expects, it stops wi
 instead of quietly producing a broken app.
 """
 import glob
+import json
 import os
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import zlib
 
@@ -74,7 +76,7 @@ if not re.fullmatch(r'\d+', BUILD):
 # --- 1. CyPhonic's Android code -----------------------------------------------------------
 if not os.path.isfile(os.path.join(PKG_DIR, 'MainActivity.java')):
     die('MainActivity.java was not where Capacitor normally puts it (%s). Is the app id still com.cyphonic.app?' % PKG_DIR)
-for name in ('MainActivity.java', 'CyPhonicPlugin.java', 'PlayService.java', 'CyWebView.java', 'CyAlarm.java', 'CyWidget.java', 'CyRing.java', 'CyReceiver.java'):
+for name in ('MainActivity.java', 'CyPhonicPlugin.java', 'PlayService.java', 'CyWebView.java', 'CyAlarm.java', 'CyWidget.java', 'CyRing.java', 'CyReceiver.java', 'CyFloat.java', 'CyArt.java'):
     copy(os.path.join(NATIVE, name), os.path.join(PKG_DIR, name))
 # the screen layout, so the app's web view is CyWebView (keeps YouTube playing with the screen off)
 copy(os.path.join(NATIVE, 'capacitor_bridge_layout_main.xml'), os.path.join(RES, 'layout', 'capacitor_bridge_layout_main.xml'))
@@ -116,7 +118,7 @@ if 'enableOnBackInvokedCallback' not in man:
     if n != 1:
         die('Could not find <application> in AndroidManifest.xml.')
 open(MANIFEST, 'w', encoding='utf-8').write(man)
-for need in ('android.intent.action.SEND', 'REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'com.cyphonic.app.PlayService', 'com.cyphonic.app.CyWidget', 'com.cyphonic.app.CyAlarm', 'com.cyphonic.app.CyRing', 'com.cyphonic.app.CyReceiver', 'ACCESS_NETWORK_STATE', 'USE_EXACT_ALARM', '.fileprovider'):
+for need in ('android.intent.action.SEND', 'REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'com.cyphonic.app.PlayService', 'com.cyphonic.app.CyWidget', 'com.cyphonic.app.CyAlarm', 'com.cyphonic.app.CyRing', 'com.cyphonic.app.CyReceiver', 'ACCESS_NETWORK_STATE', 'USE_EXACT_ALARM', 'SYSTEM_ALERT_WINDOW', '.fileprovider'):
     if need not in man:
         die('AndroidManifest.xml is missing %s after preparing it.' % need)
 say('manifest prepared')
@@ -181,6 +183,23 @@ PAGE = os.path.join(ROOT, 'www', 'index.html')
 h = open(PAGE, encoding='utf-8').read()
 if "const APP_LABEL='%s';" % LABEL not in h:
     die("APP_LABEL in the build (%s) is not the APP_LABEL in www/index.html." % LABEL)
+# What is new in this version goes into the page, so the app can show it after an update without fetching anything.
+notes = []
+with open(os.path.join(ROOT, 'whats-new.txt'), encoding='utf-8') as f:
+    on = False
+    for line in f.read().split('\n'):
+        if line.strip() == LABEL:
+            on = True
+        elif on and re.fullmatch(r'\d+\.\d+(\.\d+)?[a-z]?', line.strip()):
+            break
+        elif on and line.strip():
+            notes.append(re.sub(r'^-\s*', '', line.strip()))
+h, k = re.subn(r'const NEWS=\[.*\];', lambda m: 'const NEWS=' + json.dumps(notes, ensure_ascii=False).replace('<', '\\u003c') + ';', h, count=1)
+if k != 1:
+    die('www/index.html has no NEWS line to fill in.')
+open(PAGE, 'w', encoding='utf-8').write(h)
+say('%d lines about what is new in %s' % (len(notes), LABEL))
+
 if REPO:
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', REPO):
         die('Repository name looks wrong: %r' % REPO)
@@ -191,4 +210,8 @@ if REPO:
     say('updates come from github.com/%s' % REPO)
 else:
     say('no repository name given: this build cannot update itself')
+# the page's rule list names its scripts by fingerprint, and the lines above changed one of them, with or without a repository name
+if subprocess.run(['node', os.path.join(ROOT, 'scripts', 'csp.js')]).returncode or \
+        subprocess.run(['node', os.path.join(ROOT, 'scripts', 'csp.js'), '--check']).returncode:
+    die('The fingerprints in www/index.html could not be renewed, so the app would not open.')
 print('Android project prepared.')

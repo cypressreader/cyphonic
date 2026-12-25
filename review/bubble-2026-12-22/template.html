@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cyren floating player</title>
+<meta name="claude:search" content="A working mock-up of a floating music player for Android: a round bubble that sits over other apps and opens into a small player. Drag the bubble, open it, skip songs, switch between a phone and an unfolded phone, choose a bubble and a player style, then mark it Build, With changes or Skip. Dark plum page with coral accents and a spinning record. Also called a chat head or mini player.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0c10;--pan:#18151b;--line:#2c2731;--ink:#f1ecf4;--soft:#b3a9ba;--acc:#ff5d73;--ok:#7fdca4;--amb:#f2c66d;--hd:"Archivo",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding-inline:max(5vw,16px)}
+header{padding-top:28px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
+h1{font:800 clamp(32px,5vw,50px)/1.05 var(--hd);margin:0 0 10px;text-wrap:balance}
+header p{margin:0;color:var(--soft);max-width:60ch}
+svg.rec{width:clamp(80px,12vw,130px)}
+main{padding-block:24px 120px}
+h2{font:800 26px/1.1 var(--hd);margin:44px 0 6px}
+h3{font:700 19px/1.25 var(--hd);margin:0}
+.sub{color:var(--soft);margin:0 0 16px;max-width:66ch}
+button{font:600 15px "Inter",sans-serif;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button,.act button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#221e26}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0509}
+/* the stage: 1em is 10 of the phone's own dots, so everything keeps its true proportions */
+.stage{display:grid;grid-template-columns:minmax(0,auto) minmax(260px,1fr);gap:32px;align-items:center}
+.frame{container-type:inline-size;width:360px;max-width:100%;border-radius:40px;border:9px solid #29242e;background:#000;box-shadow:0 24px 60px #0009;margin:auto}
+.frame.fold{width:640px;border-radius:26px}
+.scr{font-size:calc(100cqw/39);position:relative;aspect-ratio:390/720;overflow:clip;border-radius:31px;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.fold .scr{font-size:calc(100cqw/88.4);aspect-ratio:884/860;border-radius:17px}
+.bk{position:absolute;inset:0;padding:1.2em 2em;display:flex;flex-direction:column}
+.bk>small{font-size:1.3em;font-weight:600;display:flex;justify-content:space-between}
+.bk b,.bk p,.bk span{display:block}
+.read{background:#faf8f4;color:#211d18}.read b{font:700 3em/1.12 Georgia,serif;margin:1em 0 .5em}.read p{font:1.75em/1.6 Georgia,serif;margin:0 0 1em}.read i{display:block;height:19em;flex:none;border-radius:1.2em;background:linear-gradient(#f3b189,#c9705f 55%,#3f4a6b 56%,#26304d)}
+.msg{background:#fff;color:#1d1b20}.msg b{font-size:2em;margin:1em 0}.msg p{font-size:1.6em;line-height:1.4;padding:.7em 1.1em;border-radius:1.3em;background:#ebe8ee;margin:0 0 .7em;max-width:75%;align-self:flex-start}.msg p.me{background:#5b4fc4;color:#fff;align-self:flex-end}
+.home{background:linear-gradient(160deg,#27406b,#6a4a7c 60%,#c0756d);color:#fff}.home b{font:500 6.4em/1 var(--hd);margin:1em 0 .1em}.home p{font-size:1.7em;margin:0}.home div{display:grid;grid-template-columns:repeat(4,1fr);gap:2.6em 1em;margin-top:auto;padding-bottom:4em}.home div span{font-size:1.25em;text-align:center}.home div span::before{content:"";display:block;width:4.4em;aspect-ratio:1;border-radius:32%;margin:0 auto .5em;background:var(--c)}
+.fold .home div{grid-template-columns:repeat(8,1fr)}
+/* bubble */
+.bub,.pl button{font-size:1em}
+.bub{position:absolute;left:0;top:0;width:6em;height:6em;padding:0;border:0;background:none;border-radius:50%;touch-action:none;z-index:3;cursor:grab;filter:drop-shadow(0 .4em .8em #0007)}
+.bub::after{content:"";position:absolute;inset:min(0px,calc((6em - 48px)/2))}
+.bub.go{transition:transform .28s cubic-bezier(.2,.9,.3,1.1),opacity .2s}
+.bub img,.bub svg{position:absolute;display:block}
+.b-ring svg{inset:0;width:100%;height:100%}.b-ring img{inset:.5em;width:5em;height:5em;border-radius:50%}
+.b-rec{background:repeating-radial-gradient(circle,#17141a 0 .18em,#262129 .2em .32em)!important}.b-rec img{inset:1.35em;width:3.3em;height:3.3em;border-radius:50%}.b-rec svg{inset:0;width:100%;height:100%}
+.b-rec .hole{position:absolute;inset:2.7em;border-radius:50%;background:#0e0c10}
+.b-tab{width:3.6em!important;height:7.4em!important;border-radius:1.8em!important;background:#151c18!important}.b-tab img{left:.4em;top:.4em;width:2.8em;height:2.8em;border-radius:50%}.b-tab svg{left:.8em;bottom:.75em;width:2em;height:2.6em}
+@media(prefers-reduced-motion:no-preference){.on .b-rec img{animation:sp 6s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}.on .b-tab rect{animation:eq .9s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:bottom}.on .b-tab rect:nth-child(2){animation-delay:-.5s}.on .b-tab rect:nth-child(3){animation-delay:-.25s}@keyframes eq{from{transform:scaleY(.35)}}.pop{animation:pop .22s cubic-bezier(.2,.9,.3,1)}@keyframes pop{from{transform:scale(.55);opacity:0}}}
+.drop{position:absolute;left:50%;bottom:3em;width:6.4em;height:6.4em;margin-left:-3.2em;border-radius:50%;background:#000b;color:#fff;display:grid;place-items:center;opacity:0;transition:.18s;z-index:2;pointer-events:none}
+.drop svg{width:2.6em}.drag .drop{opacity:1}.drop.hot{background:var(--acc);transform:scale(1.2)}
+/* mini player: Cyren's own dark panel, tinted by the cover */
+.pl{position:absolute;z-index:4;width:36.6em;border-radius:2.4em;padding:1.4em;color:#eef3ee;background:color-mix(in srgb,var(--t) 24%,#0b100d);border:1px solid color-mix(in srgb,var(--t) 38%,#243029);box-shadow:0 1.2em 3.6em #0009}
+.pl img{border-radius:1em;display:block;flex:none}
+.pl .top{display:flex;gap:1.2em;align-items:center}
+.pl .nm{flex:1;overflow:hidden}.pl .nm b,.pl .nm span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pl .nm b{font-size:1.7em;line-height:1.3}.pl .nm span{font-size:1.4em;color:#d3dbd5}
+.pl button{border:0;background:none;width:4.8em;height:4.8em;border-radius:50%;display:grid;place-items:center;flex:none;padding:0}
+.pl button svg{width:2.4em;height:2.4em}.pl button.on1{color:var(--t)}.pl .pp{background:var(--t);color:#08140d;width:5.6em;height:5.6em}
+.pl button:focus-visible{outline-color:#fff}
+.pl .row{display:flex;justify-content:space-between;align-items:center;margin-top:.8em}
+.ln{height:.4em;border-radius:1em;background:#ffffff2e;margin-top:1.2em}.ln i{display:block;height:100%;border-radius:1em;background:var(--t);width:0}
+.p-card .top img{width:6em;height:6em}
+.p-cover{width:25em}.p-cover .big{width:100%;height:auto;aspect-ratio:1;border-radius:1.4em;margin-bottom:1.1em}.p-cover button{width:4.2em}
+.p-slim{border-radius:5em;padding:.8em}.p-slim .top img{width:5em;height:5em;border-radius:50%}.p-slim .top{gap:.6em}.p-slim .top button{width:3.9em}.p-slim .top .pp{width:4.8em;height:4.8em}.p-slim .nm{margin-left:.5em}.p-slim .ln{margin:.5em 3em .2em}
+.note{position:absolute;left:50%;bottom:4em;transform:translateX(-50%);background:#2b2b2e;color:#fff;border-radius:1.2em;padding:1em 1.4em;font-size:1.4em;width:max-content;max-width:88%;z-index:5}
+.side{display:grid;gap:18px}.side b.l{font:700 16px var(--hd);display:block;margin-bottom:8px}
+.side ul{margin:0;padding-left:18px;color:var(--soft)}.side li{margin-bottom:5px}.side li b{color:var(--ink)}
+.stage.wide{grid-template-columns:minmax(0,1fr)}.stage.wide .side{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+article{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+article.sel{border-color:var(--ok)}article p{margin:0;font-size:15px;color:var(--soft)}
+.tag{font-size:13px;border:1px solid var(--acc);color:var(--acc);border-radius:99px;padding:1px 9px;margin-left:8px;font-weight:400;white-space:nowrap}
+.demo{height:190px;border-radius:10px;background:linear-gradient(150deg,#d9d2c6,#a9b5c4);position:relative;display:grid;place-items:center;font-size:12px;overflow:hidden}
+.demo .bub{position:relative;cursor:default;font-size:15px}.demo .pl{position:relative;font-size:7.6px}
+.demo.tall{height:300px}
+article>button{margin-top:auto;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#221e26}article.sel>button{background:var(--ok);border-color:var(--ok);color:#0e1a12}
+.two{columns:2 320px;gap:32px;color:var(--soft);margin:0;padding-left:18px}.two li{margin-bottom:8px;break-inside:avoid}.two b{color:var(--ink)}
+ol{margin:0;padding-left:22px;max-width:72ch;color:var(--soft)}ol li{margin-bottom:8px}ol b{color:var(--ink)}
+.dec{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:760px;display:grid;gap:12px}
+.act{display:flex;gap:8px;flex-wrap:wrap}.act button{flex:1}.act .y[aria-pressed=true]{background:var(--ok);color:#0e1a12}.act .c[aria-pressed=true]{background:var(--amb);color:#1c1503}.act .n[aria-pressed=true]{background:#5a4f62}
+textarea{width:100%;min-height:84px;border-radius:10px;border:1px solid var(--line);background:#120f14;color:var(--ink);font:16px/1.4 "Inter",sans-serif;padding:10px}
+.bar{position:fixed;inset:auto 0 0;background:#141117f2;border-top:1px solid var(--line);padding:10px max(5vw,16px);display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:9}
+.bar button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--acc);color:#1a0509;font:700 15px var(--hd);flex:none}#cnt{color:var(--soft);font-size:14px}
+@media(prefers-reduced-motion:no-preference){svg.rec{animation:sp2 14s linear infinite}@keyframes sp2{to{transform:rotate(360deg)}}}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){svg.rec{display:none}header{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><div><h1>Cyren, floating</h1><p>A bubble that stays over your other apps and opens into a small player. Drag it, tap it, throw it away. Everything on the screen below works.</p></div>
+<svg class="rec" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#1c181f"/><g fill="none" stroke="#2f2934"><circle cx="100" cy="100" r="84"/><circle cx="100" cy="100" r="72"/><circle cx="100" cy="100" r="60"/><circle cx="100" cy="100" r="48"/></g><path d="M100 4a96 96 0 0 1 83 48" stroke="#ff5d7355" stroke-width="10" fill="none"/><circle cx="100" cy="100" r="30" fill="#ff5d73"/><circle cx="100" cy="100" r="5" fill="#0e0c10"/></svg></header>
+<main>
+<div class="stage" id="stage"><div class="frame" id="frame"><div class="scr on" id="scr"><div id="bk"></div><div class="drop" id="drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></div><button class="bub" id="bub" type="button"></button><div id="plw"></div><div class="note" id="note" role="status" hidden></div></div></div>
+<div class="side">
+<div><b class="l">Screen</b><div class="seg" id="sizes"></div></div>
+<div><b class="l">App underneath</b><div class="seg" id="apps"></div></div>
+<div><b class="l">Try this</b><ul><li><b>Drag</b> the bubble. It snaps to the nearest edge.</li><li><b>Tap</b> it to open the player. Tap outside to close it.</li><li><b>Drop</b> it on the X to put it away. The music keeps playing.</li><li><b>Tap the cover</b> in the player to open Cyren.</li></ul></div>
+<div><button class="btn" id="back" type="button" hidden style="min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#221e26">Bring the bubble back</button></div>
+</div></div>
+<h2>Choose the bubble</h2><p class="sub">Pick one and it changes on the screen above.</p><div class="grid" id="gb"></div>
+<h2>Choose the player</h2><p class="sub">What opens when you tap the bubble. The colors come from the cover, as they do in Cyren.</p><div class="grid" id="gp"></div>
+<h2>When it shows</h2><ul class="two"><li><b>Appears</b> when you leave Cyren while music is playing.</li><li><b>Goes away</b> when you open Cyren, lock the phone or stop the music.</li><li><b>After a pause</b> it stays for a few minutes so you can press Play again.</li><li><b>Dropped on the X</b>, it stays away until the next time you leave Cyren with music on.</li><li><b>Remembers its place</b>, separately for the closed and the open Fold.</li><li><b>Off to begin with.</b> The switch is in Settings, under Playback.</li></ul>
+<h2>Turning it on, once</h2><ol><li>In Cyren, open Settings, then Playback, and turn on <b>Floating player</b>.</li><li>Android opens its <b>Display over other apps</b> page. Allow it for Cyren.</li><li>If Android blocks the switch because Cyren did not come from the Play Store, open Cyren’s App info page, tap the three dots, then <b>Allow restricted settings</b>. Cyren would show these steps.</li></ol>
+<h2>Good to know</h2><ul class="two"><li>Some banking and permission screens hide floating windows or ignore taps while one is showing.</li><li>Android only. The web version cannot float over other apps.</li><li>This page is a drawing of the idea. The feel of the drag, and how it behaves over real apps, needs your phone.</li></ul>
+<h2>Your decision</h2><div class="dec"><div class="act" id="act" role="group" aria-label="Your decision"><button type="button" class="y" data-v="y">Build</button><button type="button" class="c" data-v="c">With changes</button><button type="button" class="n" data-v="n">Skip</button></div><label for="nt">A note for me (optional)</label><textarea id="nt" placeholder="Bigger bubble, no dislike button"></textarea></div>
+</main>
+<div class="bar"><span id="cnt" role="status"></span><button id="cp" type="button">Copy my picks</button></div>
+<script>
+{
+const $=i=>document.getElementById(i),A=/*ART*/[];
+const SONGS=[['Neon Off-Ramp','Afterglow Freeway','#f06ab0'],['Undertow Letters','Low Tide Radio','#6fc3d6'],['Palm Wine Morning','Second Sun','#7fd08a'],['Zion Gate Breeze','Welcome to Jamrock','#e0b04c']].map((s,i)=>({t:s[0],a:s[1],c:s[2],i:A[i]}));
+const ic=(p,f)=>`<svg viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="${f?'none':'currentColor'}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${p}</svg>`;
+const I={dn:ic('<path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/>'),up:ic('<path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/>'),pv:ic('<path d="M19 5 9 12l10 7V5ZM5 5v14"/>'),nx:ic('<path d="M5 5l10 7-10 7V5ZM19 5v14"/>'),pl:ic('<path d="M8 5v14l11-7z"/>',1),pa:ic('<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>',1)};
+const BUB=[['ring','Cover and ring','The cover in a circle. The ring fills as the song plays.',1],['rec','Little record','A small record with the cover as its label. It turns while music plays.'],['tab','Edge tab','Slimmer, and hugs the edge. The bars move with the music.']];
+const PLA=[['card','Card','Cover, song, a progress line and all five buttons in reach.',1],['cover','Big cover','The cover leads, with the buttons under it. It covers more of the app underneath.'],['slim','Slim bar','One line. Only play, next and like, so dislike and back are left out.']];
+const APPS=[['read','Reading'],['msg','Messages'],['home','Home screen']],SIZ=[['phone','Phone'],['fold','Open Fold']];
+const K='cyren-float-v1';let S={bub:'ring',pla:'card',app:'read',siz:innerWidth>1000?'phone':'phone',c:'',n:''};try{Object.assign(S,JSON.parse(localStorage.getItem(K))||{})}catch(e){}
+let n=0,pos=.34,play=true,open=false,gone=false,like={},side=1,y=.32,db=null;
+const ring=(p,c)=>`<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" fill="none" stroke="#0b100d" stroke-width="4"/><circle class="arc" cx="30" cy="30" r="28" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="${p*100} 200" transform="rotate(-90 30 30)"/></svg>`;
+const bubH=(k,s,p)=>{const im=`<img src="${s.i}" alt="" draggable="false">`;return k==='tab'?im+`<svg viewBox="0 0 20 26" fill="${s.c}" aria-hidden="true"><rect x="1" y="4" width="4" height="22" rx="2"/><rect x="8" y="9" width="4" height="17" rx="2"/><rect x="15" y="1" width="4" height="25" rx="2"/></svg>`:k==='rec'?im+'<span class="hole"></span>'+ring(p,s.c):im+ring(p,s.c)};
+const bt=(a,l,i,x)=>`<button type="button" data-a="${a}" aria-label="${l}" ${x||''}>${i}</button>`;
+const plH=(k,s,p,live)=>{const L=like[n],pp=bt('pp',play?'Pause':'Play',play?I.pa:I.pl,'class="pp"'),up=bt('up','Like',I.up,`aria-pressed="${live&&L===1}" class="${live&&L===1?'on1':''}"`),dn=bt('dn','Dislike',I.dn,`aria-pressed="false"`),nx=bt('nx','Next',I.nx),pv=bt('pv','Back',I.pv),nm=`<div class="nm"><b>${s.t}</b><span>${s.a}</span></div>`,ln=`<div class="ln"><i style="width:${p*100}%"></i></div>`,im=c=>`<img src="${s.i}" alt="" data-a="app" class="${c}">`;
+ return k==='slim'?`<div class="top">${im('')}${nm}${up}${pp}${nx}</div>${ln}`:k==='cover'?`${im('big')}<div class="top">${nm}</div>${ln}<div class="row">${dn}${pv}${pp}${nx}${up}</div>`:`<div class="top">${im('')}${nm}</div>${ln}<div class="row">${dn}${pv}${pp}${nx}${up}</div>`};
+const BK={read:'<div class="bk read"><small><span>9:41</span><span>82%</span></small><b>The last lighthouse keepers of the north coast</b><i></i><p style="margin-top:1em">For forty years the lamp was lit by hand. Then, one spring, a letter arrived.</p><p>The road out to the point is gravel for the final mile, and the wind there never quite stops.</p><p>She packed two lamps, a radio and a box of records, and told no one how long she would stay.</p><p>By June the garden behind the tower had come back, first the thrift and then the sea kale.</p></div>',msg:'<div class="bk msg"><small><span>9:41</span><span>82%</span></small><b>Family</b><p>Are we still on for dinner?</p><p class="me">Yes! Leaving at six</p><p>Bring the good olives please</p><p>And the speaker</p><p class="me">Already in the car</p><p>You are the best</p><p class="me">I know</p></div>',home:'<div class="bk home"><small><span>9:41</span><span>82%</span></small><b>9:41</b><p>Tuesday, December 22</p><div>'+[['Phone','#5fb878'],['Mail','#d9705f'],['Maps','#e3b04b'],['Camera','#7a7f8c'],['Notes','#efd27a'],['Weather','#6aa9dd'],['Photos','#b67bd0'],['Clock','#39415c']].map(a=>`<span style="--c:${a[1]}">${a[0]}</span>`).join('')+'</div></div>'};
+const scr=$('scr'),bub=$('bub'),R=()=>scr.getBoundingClientRect();
+function place(anim){const r=R(),w=bub.offsetWidth,h=bub.offsetHeight,g=r.width*(S.siz==='fold'?.008:.015);const x=S.bub==='tab'?(side?r.width-w*.93:-w*.07):side?r.width-w-g:g;bub.classList.toggle('go',!!anim);bub.style.transform=`translate(${x}px,${Math.max(h*.6,Math.min(r.height-h*1.4,y*r.height))}px)`}
+function player(pop){const w=$('plw');bub.style.visibility=open||gone?'hidden':'';if(!open){w.innerHTML='';return}
+ const s=SONGS[n];let p=w.firstElementChild;const cl='pl p-'+S.pla;if(!p||pop){w.innerHTML=`<div class="${cl} pop" role="dialog" aria-label="Cyren floating player"></div>`;p=w.firstElementChild}else p.className=cl;
+ const f=document.activeElement&&p.contains(document.activeElement)?document.activeElement.dataset.a:'';p.style.setProperty('--t',s.c);p.innerHTML=plH(S.pla,s,pos,1);if(f){const e=p.querySelector(`button[data-a=${f}]`);if(e)e.focus()}
+ const r=R(),g=r.width*.025,W=p.offsetWidth,H=p.offsetHeight;p.style.left=(side?r.width-W-g:g)+'px';p.style.top=Math.max(g*2,Math.min(r.height-H-g*2,y*r.height))+'px';p.style.transformOrigin=(side?'100%':'0%')+' 15%'}
+function bubble(){bub.className='bub b-'+S.bub;bub.innerHTML=bubH(S.bub,SONGS[n],pos);bub.setAttribute('aria-label','Open the floating player. '+SONGS[n].t);bub.hidden=gone;$('back').hidden=!gone;scr.classList.toggle('on',play)}
+let nt=0;const say=t=>{$('note').textContent=t;$('note').hidden=false;clearTimeout(nt);nt=setTimeout(()=>$('note').hidden=true,2600)};
+function setOpen(o){open=o;player(o);if(o){const b=$('plw').querySelector('.pp');if(b)b.focus({preventScroll:true})}}
+const seg=(id,L,k)=>{$(id).innerHTML=L.map(x=>`<button type="button" data-v="${x[0]}" aria-pressed="${S[k]===x[0]}">${x[1]}</button>`).join('')};
+function cards(){const f=(L,k,h)=>L.map(x=>`<article class="${S[k]===x[0]?'sel':''}"><div class="demo ${k==='pla'?'tall':''} on" inert>${h(x[0])}</div><h3>${x[1]}${x[3]?'<span class="tag">My pick</span>':''}</h3><p>${x[2]}</p><button type="button" data-k="${k}" data-v="${x[0]}" aria-pressed="${S[k]===x[0]}">${S[k]===x[0]?'Chosen':'Use '+x[1].toLowerCase()}</button></article>`).join('');
+ $('gb').innerHTML=f(BUB,'bub',k=>`<span class="bub b-${k}">${bubH(k,SONGS[1],.62)}</span>`);$('gp').innerHTML=f(PLA,'pla',k=>`<div class="pl p-${k}" style="--t:${SONGS[1].c}">${plH(k,SONGS[1],.62)}</div>`)}
+const nameOf=(L,k)=>L.find(x=>x[0]===k)[1],LAB={y:'Build',c:'With changes',n:'Skip'};
+function sum(){$('cnt').textContent=`${nameOf(BUB,S.bub)} + ${nameOf(PLA,S.pla).toLowerCase()}, ${S.c?LAB[S.c].toLowerCase():'undecided'}`;for(const b of $('act').children)b.setAttribute('aria-pressed',b.dataset.v===S.c)}
+function draw(){seg('sizes',SIZ,'siz');seg('apps',APPS,'app');$('frame').className='frame'+(S.siz==='fold'?' fold':'');$('stage').className='stage'+(S.siz==='fold'?' wide':'');$('bk').innerHTML=BK[S.app];cards();bubble();place();player();sum()}
+let q=Promise.resolve();const keep=sync=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}if(sync&&db){const d={bubble:nameOf(BUB,S.bub),player:nameOf(PLA,S.pla),bub:S.bub,pla:S.pla,choice:S.c,note:S.n};q=q.then(()=>db.doc('decisions/floating').set(d)).catch(()=>{})}};
+/* drag */
+let d=null;bub.addEventListener('pointerdown',e=>{if(e.button)return;const b=bub.getBoundingClientRect();d={x:e.clientX,y:e.clientY,ox:e.clientX-b.left,oy:e.clientY-b.top,m:0};bub.setPointerCapture(e.pointerId)});
+const hot=e=>{const r=$('drop').getBoundingClientRect();return Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)<r.width*.95};
+bub.addEventListener('pointermove',e=>{if(!d)return;if(!d.m&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;d.m=1;scr.classList.add('drag');const r=R(),b=bub;b.classList.remove('go');$('drop').classList.toggle('hot',hot(e));b.style.transform=`translate(${Math.max(-b.offsetWidth*.2,Math.min(r.width-b.offsetWidth*.8,e.clientX-d.ox-r.left))}px,${Math.max(0,Math.min(r.height-b.offsetHeight,e.clientY-d.oy-r.top))}px)`});
+const end=e=>{if(!d)return;const m=d.m,h=e.type==='pointerup'&&m&&hot(e);d=null;scr.classList.remove('drag');$('drop').classList.remove('hot');if(!m)return;moved=Date.now();if(h){gone=true;bubble();say('Put away. The music keeps playing.');return}const r=R(),b=bub.getBoundingClientRect();side=b.left+b.width/2>r.left+r.width/2?1:0;y=(b.top-r.top)/r.height;place(1)};
+let moved=0;bub.addEventListener('pointerup',end);bub.addEventListener('pointercancel',end);
+bub.addEventListener('click',()=>{if(Date.now()-moved<300)return;setOpen(true)});
+bub.addEventListener('keydown',e=>{const k=e.key;if(!/^Arrow/.test(k))return;e.preventDefault();if(k==='ArrowLeft')side=0;if(k==='ArrowRight')side=1;if(k==='ArrowUp')y=Math.max(.05,y-.06);if(k==='ArrowDown')y=Math.min(.85,y+.06);place(1)});
+scr.addEventListener('click',e=>{if(!open)return;const a=e.target.closest('.pl');if(!a){if(!e.target.closest('.bub'))setOpen(false);return}
+ const b=e.target.closest('[data-a]');if(!b)return;const k=b.dataset.a;if(k==='app'){setOpen(false);say('This would open Cyren.');return}
+ if(k==='pp')play=!play;else if(k==='up')like[n]=like[n]===1?0:1;else if(k==='pv'){if(pos<.05)n=(n+SONGS.length-1)%SONGS.length;pos=0}else{n=(n+1)%SONGS.length;pos=0;if(k==='dn')say('Got it. Less like that.')}bubble();player()});
+scr.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){setOpen(false);bub.focus()}});
+$('back').onclick=()=>{gone=false;y=.32;side=1;bubble();place();player();bub.focus({preventScroll:true})};
+$('sizes').onclick=$('apps').onclick=e=>{const b=e.target.closest('button');if(!b)return;const w=b.parentNode.id;S[w==='sizes'?'siz':'app']=b.dataset.v;keep();draw();$(w).querySelector('[aria-pressed=true]').focus({preventScroll:true})};
+$('gb').onclick=$('gp').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k,g=b.closest('.grid').id;S[k]=b.dataset.v;if(k==='pla'){open=true;gone=false}else{open=false;gone=false}keep(1);draw();$(g).querySelector('button[aria-pressed=true][data-k]').focus({preventScroll:true})};
+$('act').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.c=S.c===b.dataset.v?'':b.dataset.v;keep(1);sum()};
+$('nt').value=S.n;$('nt').addEventListener('input',e=>{S.n=e.target.value;keep()});$('nt').addEventListener('change',()=>keep(1));
+$('cp').onclick=async e=>{const t=`Cyren floating player: ${nameOf(BUB,S.bub)}, ${nameOf(PLA,S.pla)}. ${S.c?LAB[S.c]:'Undecided'}.${S.n?' Note: '+S.n:''}`;try{await navigator.clipboard.writeText(t);e.target.textContent='Copied'}catch(_){e.target.textContent='Tell me “picks are in”'}setTimeout(()=>e.target.textContent='Copy my picks',2500)};
+setInterval(()=>{if(!play)return;pos+=1/200;if(pos>=1){pos=0;n=(n+1)%SONGS.length;bubble();player();return}const a=bub.querySelector('.arc');if(a)a.setAttribute('stroke-dasharray',pos*100+' 200');const l=$('plw').querySelector('.ln i');if(l)l.style.width=pos*100+'%'},1000);
+const ro=new ResizeObserver(()=>{if(!d){place();player()}});ro.observe(scr);
+draw();
+(async()=>{try{db=await(window.claude&&claude.use?claude.use('db'):null)}catch(e){}if(!db)return;try{const s=await db.doc('decisions/floating').get();if(!s.exists)return;const v=s.data();if(BUB.some(x=>x[0]===v.bub))S.bub=v.bub;if(PLA.some(x=>x[0]===v.pla))S.pla=v.pla;S.c=LAB[v.choice]?v.choice:'';if(document.activeElement!==$('nt')){S.n=String(v.note||'');$('nt').value=S.n}draw()}catch(e){}})();
+}
+</script></body></html>

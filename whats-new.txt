@@ -1,3 +1,37 @@
+10.2
+More than 100 changes, from a second full review of the app.
+- Full songs: Cyren picks the original far more often, not a remix, cover or TV performance. "Skip explicit songs" really skips them. Songs that were stuck on a 30-second clip are tried again.
+- Songs flow better into each other, at a more even volume. Cyren measures how lively each song really is, so quiet ballads no longer land in a workout.
+- Stations: the artist you asked for comes back more often, one Like no longer pulls a station off course, and a quick skip changes the songs that follow. Skips on a mood no longer change your taste everywhere.
+- Change station and the music does not stop: the old song plays softly until the new one is ready. For full songs, with blends on.
+- New: Thirty Nights. Pick jazz, classical, country, reggae or electronic and get to know it one short evening at a time.
+- Now and then Cyren asks when it is unsure, such as "I got rap wrong here. Less rap?"
+- Music from around the world: artists filed under another alphabet are recognized, and country charts show English letters with the original name below.
+- Words light up as they are sung. Scrolling holds them still, and songs without singing show no invented words.
+- The player: covers and colors change together without a flash. Pull it down to close it, use it sideways, and pause or skip while you look at Up next.
+- Up next puts songs in an order that flows, and never moves the ones you placed or can see.
+- The Fold half open shows the station, its songs and all the buttons, clear of the hinge. Closing it keeps the lyrics.
+- Search understands everyday words and misspelled names, finds your own stations, and can play one song without leaving your station.
+- Bring in a playlist from another app: paste it or pick a file, under the plus in Library.
+- Alarm: choose the days, snooze, and try it now. It can no longer start too softly to hear.
+- The widget shows a bigger cover and your stations. The lock screen keeps its cover when the song changes.
+- Sleep timer: the music calms down before it stops.
+- Car mode: messages show, Undo works, and changing station takes one look.
+- Easier for everyone: large text fits, shaky double taps count once, screen readers hear each new song and keep their place.
+- Weak signal: Cyren says what is wrong, keeps trying, and starts songs sooner.
+- Your account: what a station learns on two devices is joined, a restore can be undone, an old device can be swapped from the sign-in page, and Settings says when something is not saved.
+- Web version: opens without internet, and guides iPhone listeners to full songs.
+10.1.1
+- The floating bubble has a new look: the whole square cover, with a line running round its edge that shows how much of the song has played.
+- Up next: moving a song no longer opens its menu, however slowly you slide it or if you bring it back to where it was. The handle only moves the song.
+- To open the menu, press and hold the song itself without sliding.
+- The floating bubble stays on the same side and at the same height when you fold or unfold the phone.
+- A rabbit hole now plays the artist it moved on to. Songs from the last stop could stay in line.
+10.1
+- New: a floating player. While music plays and you use another app, the album cover stays on top as a small bubble, with a ring that fills as the song plays.
+- Tap the bubble for a small player with the big cover, Dislike, Back, Pause, Next and Like. Tap outside to shrink it, or tap the cover to open Cyren.
+- Drag the bubble to either side of the screen. Drop it on the X to put it away; the music keeps playing.
+- Turn it on in Settings, Playback, Floating player. Android asks you to allow it once. Android only.
 10.0
 Seventy-two changes, from a full review of the app.
 - Up next: move a song by holding it and sliding, or by the handle beside it.

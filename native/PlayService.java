@@ -11,7 +11,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.drawable.Icon;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
@@ -25,10 +24,6 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
-
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 
 /**
  * Keeps CyPhonic alive while a station is playing, so the music carries on with the screen off or another app open,
@@ -46,11 +41,16 @@ public class PlayService extends Service {
 
     private PowerManager.WakeLock wake;
     private MediaSession session;
-    private String title = "", artist = "", album = "", artUrl = "", artWanted = "";
+    private String title = "", artist = "", album = "", artUrl = "", tile = "", station = "", why = "";
     private boolean playing = false, liked = false;
+    /* the page says whether the music can really be heard; when it can not, the bar stands still and, two seconds later, the artist's line says why */
+    private boolean heard = false, whyOn = false, whySoon = false;
     /* where the song is: the position (ms) when the page last said, the clock then, and the song's length (ms, 0 unknown) */
     private long posMs = 0, posAt = 0, durMs = 0;
     private Bitmap art;
+    /* title, artist and album of the song that waits for its cover, and whether one waits */
+    private String[] next;
+    private boolean waits = false;
     private final Handler main = new Handler(Looper.getMainLooper());
     /* headphones pulled out or a Bluetooth speaker gone: the music pauses, so it never carries on out of the phone's own speaker */
     private boolean unplugOn = false;
@@ -59,7 +59,7 @@ public class PlayService extends Service {
         public void onReceive(Context c, Intent i) {
             // always passed on: this service can think it is paused between two songs, while the next one is about to sound
             if (!AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(i.getAction())) return;
-            CyPhonicPlugin.media("pause");
+            CyPhonicPlugin.unplugged();
         }
     };
     /** True while the service runs, so the Home Screen widget knows its buttons can reach the music. */
@@ -68,6 +68,8 @@ public class PlayService extends Service {
     static volatile boolean front = false;
     /** What the page last said: the music can really be heard. */
     static volatile boolean sounding = false;
+    /** The buttons as they are now, for a widget placed while music plays. */
+    static volatile boolean lastPlaying = false, lastLiked = false;
     /** The running service, and whether it is being stopped on purpose (nothing to go back to: no "Paused" notification then). */
     private static volatile PlayService self;
     private static volatile boolean ending = false;
@@ -81,6 +83,8 @@ public class PlayService extends Service {
             if (playing) return;
             stopForeground(Service.STOP_FOREGROUND_DETACH);
             front = false;
+            // from here on Android may close Cyren without a word: the widget's Play opens it instead
+            CyWidget.push(PlayService.this, title, artist, line(), station, false, liked, art, false);
         }
     };
 
@@ -91,6 +95,24 @@ public class PlayService extends Service {
         else c.startService(i);
     }
 
+    /** A button on the floating player: straight to the running service, or started with that button when it is gone. */
+    static void tap(Context c, String cmd) {
+        PlayService s = self;
+        try {
+            if (s != null) s.onStartCommand(new Intent(ACT + cmd), 0, 0);
+            else send(c, cmd);
+        } catch (Throwable t) {
+            Log.w(TAG, "button not passed on: " + t);
+        }
+    }
+
+    /** A station on the widget, while this service runs. */
+    static PendingIntent pressStation(Context c, int place, String sid) {
+        Intent i = new Intent(c, PlayService.class).setAction(ACT + "station").putExtra("sid", sid);
+        int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        return Build.VERSION.SDK_INT >= 26 ? PendingIntent.getForegroundService(c, 70 + place, i, fl) : PendingIntent.getService(c, 70 + place, i, fl);
+    }
+
     /** A button press for the service (the notification's and the widget's buttons). */
     static PendingIntent press(Context c, String cmd) {
         Intent i = new Intent(c, PlayService.class).setAction(ACT + cmd);
@@ -98,7 +120,7 @@ public class PlayService extends Service {
         return Build.VERSION.SDK_INT >= 26 ? PendingIntent.getForegroundService(c, cmd.hashCode(), i, fl) : PendingIntent.getService(c, cmd.hashCode(), i, fl);
     }
 
-    static void update(Context c, boolean on, boolean playing, String title, String artist, String album, String art, boolean liked, double pos, double dur) {
+    static void update(Context c, boolean on, boolean playing, String title, String artist, String album, String art, String tile, String station, String why, boolean heard, boolean liked, double pos, double dur) {
         final Intent i = new Intent(c, PlayService.class);
         try {
             if (!on) {
@@ -116,6 +138,10 @@ public class PlayService extends Service {
             i.putExtra("artist", artist == null ? "" : artist);
             i.putExtra("album", album == null ? "" : album);
             i.putExtra("art", art == null ? "" : art);
+            i.putExtra("tile", tile == null ? "" : tile);
+            i.putExtra("station", station == null ? "" : station);
+            i.putExtra("why", why == null ? "" : why);
+            i.putExtra("snd", heard);
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
             else c.startService(i);
         } catch (Throwable t) {
@@ -135,6 +161,7 @@ public class PlayService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         PlayService.alive = true;
+        CyArt.own = getAssets();
         self = this;
         ending = false;
         String action = intent == null ? null : intent.getAction();
@@ -143,11 +170,11 @@ public class PlayService extends Service {
             // a button on the notification. The page answers with the real state a moment later; until then the service
             // takes the likely outcome, so that a song started again from the lock screen keeps the app alive from the first second.
             String cmd = action.substring(ACT.length());
-            alive = CyPhonicPlugin.media(cmd);
+            alive = "station".equals(cmd) ? CyPhonicPlugin.station(intent.getStringExtra("sid")) : CyPhonicPlugin.media(cmd);
             posMs = nowPos();
             posAt = SystemClock.elapsedRealtime();
             if ("toggle".equals(cmd)) playing = !playing;
-            else if ("next".equals(cmd) || "prev".equals(cmd) || "play".equals(cmd)) playing = true;
+            else if ("next".equals(cmd) || "prev".equals(cmd) || "play".equals(cmd) || "station".equals(cmd)) playing = true;
             else if ("pause".equals(cmd)) playing = false;
         } else if (intent != null && intent.getBooleanExtra("state", false)) {
             playing = intent.getBooleanExtra("playing", false);
@@ -155,15 +182,21 @@ public class PlayService extends Service {
             posMs = Math.max(0, Math.round(intent.getDoubleExtra("pos", 0) * 1000));
             posAt = SystemClock.elapsedRealtime();
             durMs = Math.max(0, Math.round(intent.getDoubleExtra("dur", 0) * 1000));
-            title = str(intent.getStringExtra("title"));
-            artist = str(intent.getStringExtra("artist"));
-            album = str(intent.getStringExtra("album"));
-            String a = str(intent.getStringExtra("art"));
-            if (!a.equals(artUrl)) {
-                artUrl = a;
-                art = null;
-                loadArt(a);
+            String t = str(intent.getStringExtra("title")), by = str(intent.getStringExtra("artist"));
+            // compared with the song that waits for its cover, if one does: hearing of it again must not start its wait anew
+            boolean newSong = !t.equals(next != null ? next[0] : title) || !by.equals(next != null ? next[1] : artist);
+            next = new String[] {t, by, str(intent.getStringExtra("album"))};
+            station = str(intent.getStringExtra("station"));
+            heard = intent.getBooleanExtra("snd", false);
+            why = str(intent.getStringExtra("why"));
+            if (!playing || heard || why.isEmpty()) {
+                whyOn = whySoon = false;
+                main.removeCallbacks(tellWhy);
+            } else if (!whyOn && !whySoon) {
+                whySoon = true;
+                main.postDelayed(tellWhy, 2000);
             }
+            cover(str(intent.getStringExtra("art")), str(intent.getStringExtra("tile")), newSong);
         }
         try {
             ensureSession();
@@ -191,6 +224,15 @@ public class PlayService extends Service {
             // the app itself is gone: nothing can play from here. onDestroy leaves the notification that opens Cyren and plays
             playing = false;
             sounding = false;
+            // a tap on the widget, or Play on headphones, may open Cyren itself where Android allows that (it does with the floating player's permission)
+            String cmd = action.substring(ACT.length()), sid = intent.getStringExtra("sid");
+            if ("toggle".equals(cmd) || "play".equals(cmd) || "station".equals(cmd)) {
+                try {
+                    startActivity(CyAlarm.screen(this, "station".equals(cmd) ? cmd : "play").putExtra("cy_sid", sid));
+                } catch (Throwable t) {
+                    Log.w(TAG, "could not open Cyren: " + t);
+                }
+            }
             cancelNote();
             stopSelf();
             return START_NOT_STICKY;
@@ -212,7 +254,7 @@ public class PlayService extends Service {
 
     /** Where the song is now: Android moves the bar along by itself from the last position the page gave. */
     private long nowPos() {
-        long p = posMs + (playing && posAt > 0 ? SystemClock.elapsedRealtime() - posAt : 0);
+        long p = posMs + (playing && heard && posAt > 0 ? SystemClock.elapsedRealtime() - posAt : 0);
         return durMs > 0 ? Math.min(p, durMs) : p;
     }
 
@@ -330,20 +372,23 @@ public class PlayService extends Service {
         if (durMs > 0) acts |= PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND;
         PlaybackState.Builder sb = new PlaybackState.Builder()
             .setActions(acts)
-            .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, posMs, playing ? 1f : 0f, posAt > 0 ? posAt : SystemClock.elapsedRealtime())
+            .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, posMs, playing && heard ? 1f : 0f, posAt > 0 ? posAt : SystemClock.elapsedRealtime())
             .addCustomAction(new PlaybackState.CustomAction.Builder(DOWN, "Dislike", R.drawable.ic_cy_thumb_down).build())
             .addCustomAction(new PlaybackState.CustomAction.Builder(LIKE, liked ? "Remove like" : "Like",
                 liked ? R.drawable.ic_cy_thumb_up_on : R.drawable.ic_cy_thumb_up).build());
         session.setPlaybackState(sb.build());
         MediaMetadata.Builder mb = new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title.isEmpty() ? "Cyren" : title)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist);
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, line());
         if (durMs > 0) mb.putLong(MediaMetadata.METADATA_KEY_DURATION, durMs);
         // the album too: a car that looks covers up by itself (and a phone that sends them over Bluetooth) goes by it
         if (!album.isEmpty()) mb.putString(MediaMetadata.METADATA_KEY_ALBUM, album).putString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST, artist);
         if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art).putBitmap(MediaMetadata.METADATA_KEY_ART, art);
         session.setMetadata(mb.build());
-        CyWidget.push(this, title, artist, playing, liked, art, true);
+        lastPlaying = playing;
+        lastLiked = liked;
+        CyWidget.push(this, title, artist, line(), station, playing, liked, art, true);
+        CyFloat.state(this, title, line(), playing, heard, whyOn, liked, art, posMs, posAt, durMs);
     }
 
     private Notification.Action button(int icon, String label, String cmd) {
@@ -364,7 +409,7 @@ public class PlayService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         b.setSmallIcon(R.drawable.ic_stat_cyphonic)
             .setContentTitle(title.isEmpty() ? "Cyren" : title)
-            .setContentText(artist.isEmpty() ? (playing ? "Playing" : "Paused") : artist)
+            .setContentText(line().isEmpty() ? (playing ? "Playing" : "Paused") : line())
             .setContentIntent(pi)
             .setOngoing(playing)
             .setOnlyAlertOnce(true)
@@ -381,47 +426,82 @@ public class PlayService extends Service {
         return b.build();
     }
 
-    /** Fetches the album art for the notification, off the main thread. A song without art simply shows none. */
-    private void loadArt(final String url) {
-        artWanted = url;
-        if (url.isEmpty() || !url.startsWith("https://")) return;
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                Bitmap bmp = null;
-                HttpURLConnection c = null;
-                try {
-                    c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setConnectTimeout(8000);
-                    c.setReadTimeout(8000);
-                    InputStream in = c.getInputStream();
-                    try {
-                        bmp = BitmapFactory.decodeStream(in);
-                    } finally {
-                        in.close();
-                    }
-                } catch (Throwable t) {
-                    // no art this time
-                } finally {
-                    if (c != null) c.disconnect();
-                }
-                final Bitmap got = bmp;
-                main.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (got == null || session == null || !url.equals(artWanted)) return;
-                        art = got;
-                        try {
-                            publish();
-                            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-                            if (nm != null) nm.notify(NOTE_ID, build());
-                        } catch (Throwable t) {
-                            // the notification keeps its plain look
-                        }
-                    }
-                });
-            }
-        }, "cyphonic-art").start();
+    /** The cover for the song now playing. Until it is here the old one stays, for 0.9 seconds at most; then the tile with letters
+        stands in, never an empty space. "" means the page does not know the cover yet. */
+    private void cover(String url, String letters, boolean newSong) {
+        if (!newSong && url.equals(artUrl) && letters.equals(tile)) {
+            if (!waits) songNow();
+            return;
+        }
+        artUrl = url;
+        tile = letters;
+        Bitmap b = url.isEmpty() ? null : CyArt.get(url);
+        if (b != null) {
+            main.removeCallbacks(standIn);
+            art = b;
+            songNow();
+            return;
+        }
+        if (newSong && !title.isEmpty()) waits = true;
+        else if (!waits) songNow();
+        if (newSong || art == null) {
+            main.removeCallbacks(standIn);
+            main.postDelayed(standIn, 900);
+        }
+        CyArt.load(url, got -> {
+            PlayService s = self;
+            if (s == null || !url.equals(s.artUrl)) return;
+            s.main.removeCallbacks(s.standIn);
+            s.art = got;
+            s.songNow();
+            s.show();
+        });
+    }
+
+    /** The name of the new song changes together with its cover (or the tile that stands in), never before it. */
+    private void songNow() {
+        waits = false;
+        if (next == null) return;
+        title = next[0];
+        artist = next[1];
+        album = next[2];
+        next = null;
+    }
+
+    private final Runnable standIn = new Runnable() {
+        @Override
+        public void run() {
+            art = CyArt.tile(tile);
+            songNow();
+            show();
+        }
+    };
+
+    /** Something changed by itself (a cover came, the signal went): every place that shows the song hears of it. */
+    private void show() {
+        if (session == null) return;
+        try {
+            publish();
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(NOTE_ID, build());
+        } catch (Throwable t) {
+            // the next change brings it
+        }
+    }
+
+    /** No sound for two seconds while it should play: the artist's line says why. Two seconds, so it does not flicker between songs. */
+    private final Runnable tellWhy = new Runnable() {
+        @Override
+        public void run() {
+            whySoon = false;
+            if (!playing || heard || why.isEmpty()) return;
+            whyOn = true;
+            show();
+        }
+    };
+
+    private String line() {
+        return whyOn ? why : artist;
     }
 
     private void cancelNote() {
@@ -466,11 +546,15 @@ public class PlayService extends Service {
         }
         cancelNote();
         main.removeCallbacks(letGo);
+        main.removeCallbacks(standIn);
+        main.removeCallbacks(tellWhy);
         if (!ending) leavePaused();
         front = false;
         self = null;
         PlayService.alive = false;
-        CyWidget.push(this, title, artist, false, liked, art, false);
+        lastPlaying = false;
+        CyWidget.push(this, title, artist, artist, station, false, liked, art, false);
+        CyFloat.gone();
         super.onDestroy();
     }
 

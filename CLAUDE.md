@@ -11,6 +11,9 @@ push `HANDOFF.md` to `claude/next`, then give him ONE code block to paste, start
 
 `Cyren, the music app (repo cypressreader/cyphonic, NOT CyPress): add that repo if it isn't attached, checkout its branch claude/next, read its CLAUDE.md and HANDOFF.md, and Continue.`
 
+His third app is **Sketch Stack!**, a block game: repo `cypressreader/sketch-stack`, branch `main`. If he names that one or CyPress,
+attach its repo and follow its own CLAUDE.md; do not start work here.
+
 ## What this is
 Cyren (formerly CyPhonic): a free Pandora-style radio app for David's Samsung Z Fold. One HTML file,
 `www/index.html`, wrapped as a Capacitor 8 Android app (`com.cyphonic.app`). Every push to `main` that changes
@@ -39,9 +42,10 @@ serves `www/` straight from `main` and relays the YouTube search.
 | What | Where |
 |---|---|
 | The app | `www/index.html` (big: `grep -n` a name, then read only those lines) |
-| Android pieces | `native/` — `MainActivity`, `CyPhonicPlugin` (JS bridge), `PlayService` (notification/lock screen), `CyWebView`, `CyAlarm` (wake-up alarm), `CyWidget` (Home Screen widget), `layout/ xml/ drawable/`, `AndroidManifest.extra.xml` |
+| Android pieces | `native/` — `MainActivity`, `CyPhonicPlugin` (JS bridge), `PlayService` (notification/lock screen), `CyWebView`, `CyAlarm` (wake-up alarm), `CyWidget` (Home Screen widget), `CyFloat` (floating bubble and player), `layout/ xml/ drawable/`, `AndroidManifest.extra.xml` |
 | Applies them to the Capacitor project | `scripts/prepare_android.py` |
 | Tests (Playwright with stand-in services) | `tests/run.js`, `tests/mock.js` |
+| Test on a real Android emulator (GitHub) | `tests/device/run.js`; change `tests/device/RUN` on `claude/next` to start it |
 | Release notes | `whats-new.txt` |
 | Web worker | `worker/cyren-worker.js` |
 

@@ -25,13 +25,18 @@ env:
   # update check always sees a GitHub build as newer. (Run 1 is build 101, run 2 is build 102...)
   RUN: ${{ github.run_number }}
   # Shown to people as the version. Must match APP_LABEL in www/index.html.
-  APP_LABEL: "10.0"
+  APP_LABEL: "10.2"
 
 jobs:
   test:
     name: Test the app
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # every test, shared out over six machines side by side
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,15 +52,33 @@ jobs:
         run: |
           grep -q "APP_LABEL='${APP_LABEL}'" www/index.html || { echo "::error title=Version label::APP_LABEL in this workflow (${APP_LABEL}) is not the APP_LABEL in www/index.html"; exit 1; }
           grep -qF "const CP_REPO='';" www/index.html || { echo "::error title=Update placeholder::www/index.html must keep the empty CP_REPO placeholder; the build fills it in."; exit 1; }
+      - name: Check the fingerprints of the page's scripts
+        run: node scripts/csp.js --check
       - name: Run every test (stand-in services, so the result is the same every time)
-        run: node tests/run.js --shots
+        run: node tests/run.js --shots --part=${{ matrix.part }}/6
       - name: Ask the real ListenBrainz once (a warning only, so their bad day never blocks a release)
+        if: matrix.part == 1
         continue-on-error: true
         run: 'node tests/run.js --live --only=live:'
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.part }}
+          path: tests/shots/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  web:
+    name: Move the web version
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
       # The web version (cypressreader.com/Cyren) serves whatever the 'web' marker points at, so it only ever gets a version
       # whose tests have just passed. A failed run leaves the marker, and the web version, where they were.
       - name: Let the web version have this one
-        if: success() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -63,14 +86,6 @@ jobs:
             || gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref=refs/heads/web -f sha="$GITHUB_SHA" >/dev/null \
             || { echo "::warning title=Web version not updated::The 'web' marker could not be moved, so cypressreader.com/Cyren still serves the version before this one."; exit 0; }
           echo "The web version now serves ${GITHUB_SHA}."
-      - name: Keep the screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: tests/shots/
-          retention-days: 14
-          if-no-files-found: ignore
 
   build:
     name: Build and publish
