@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-mIQV6dFPi1fwi+QhL829Tj5A+zKSVXR+eGaRVH9DA9E=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-nZJLP0Qt0vODYaRuGGextsPowGjn5sOxm8tLvybgons=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -53,8 +53,11 @@ img{display:block}
 .stbtn b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stbtn .mode{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .ytbox{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:0;pointer-events:none;z-index:-1;overflow:hidden}
-.ytbox.ytshow{opacity:1;pointer-events:auto;z-index:5;border-radius:16px;background:#000}.ytbox.ytshow iframe{width:100%;height:100%}
-.ytcap{position:absolute;left:0;right:0;bottom:0;margin:0;padding:10px 12px;font-size:14px;text-align:center;color:#fff;background:linear-gradient(transparent,rgb(0 0 0/.75));pointer-events:none}
+.ytbox.ytshow{position:absolute;bottom:auto;opacity:1;pointer-events:auto;z-index:5;border-radius:16px;background:#000}.ytbox.ytshow iframe{width:100%;height:100%}
+/* web1: the one question about full songs in an iPhone's browser, over the foot of the cover */
+.pva{position:absolute;z-index:4;box-sizing:border-box;padding:14px 16px 16px;border-radius:16px;background:#1b1e20;border:1px solid #33383a;color:#fff}.pva p{margin:0;font-size:14px;line-height:1.35;color:#c9cdca}.pva .pvh{font-size:16px;font-weight:700;color:#fff;margin-bottom:4px}
+.pva div{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.pva button{flex:1 1 0;min-width:max-content;min-height:44px;padding:0 12px;border:0;border-radius:99px;background:#2b3032;color:#fff;font:inherit;font-size:15px;font-weight:700}.pva .go{background:#4DE6A6;color:#0b1a14}.pva.sm{padding:10px 12px}.pva.sm p{font-size:13px}.pva.sm .pvh{font-size:15px}.pva.sm div{margin-top:8px}.pva.sm button{font-size:14px;padding:0 8px}.pva button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#plabel button{position:relative;background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}#plabel button::after{content:"";position:absolute;inset:-14px -12px}
 .art{width:min(100%,320px);aspect-ratio:1;margin:0 auto;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.45);background:var(--panel)}
 .art img,.art svg,.thumb img,.thumb svg{display:block;width:100%;height:100%;object-fit:cover}
 .info{text-align:center;margin-top:20px}
@@ -182,7 +185,7 @@ button.row:active{background:rgb(77 230 166/.08)}
 .meta small{display:block;font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{font-size:13px;color:var(--bg);background:var(--mint);border-radius:99px;padding:2px 9px;flex:none;font-weight:600}
 /* in Up next the label is plain text under the artist (it says why the song is here; it isn't a button) */
-#v-playing.tight .why,#v-playing.tight .nu{display:none}#v-playing.tight .stbtn{margin-bottom:4px}#v-playing.tight .info{margin-top:10px}#v-playing.tight .preview,#v-playing.tight .controls{margin-top:12px}
+#v-playing.tight .why:not(.tap),#v-playing.tight .nu{display:none}#v-playing.tight .stbtn{margin-bottom:4px}#v-playing.tight .info{margin-top:10px}#v-playing.tight .preview,#v-playing.tight .controls{margin-top:12px}
 #upnext .meta .pill{display:block;margin-top:3px;padding:0;background:none;border-radius:0;color:var(--acc);font-size:13px;font-weight:600}#upnext .meta .pill.cool{color:var(--cool)}
 .pill.cool{background:var(--panel);color:var(--ink)}
 .stile.world{position:relative}
@@ -1175,6 +1178,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
     <button class="npx" id="npClose" aria-label="Close the player"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <button class="stbtn" id="stBtn" aria-haspopup="dialog"><span id="stFrom">Playing from</span><b><span id="stName"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b><span class="mode" id="stMode"></span></button>
     <div class="art" id="art"></div>
+    <div class="pva" id="pvAsk" role="group" aria-label="Full songs" hidden></div>
     <div class="lyv" id="lyv" hidden></div>
     <div class="info"><div><h1 id="title"></h1><p id="artist" role="button" tabindex="0"></p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
     <p class="why" id="why"></p><span class="vh" id="holdSay" role="status"></span>
@@ -2621,6 +2625,8 @@ const au=(()=>{
   /* speed3: the next song's video is really here: at least 15 seconds of it, as far as the player will say */
   held(id){const o=other();if(!id||!o||!Z.ready||Z.id!==id)return false;const f=o.getVideoLoadedFraction?o.getVideoLoadedFraction():1,d=o.getDuration?o.getDuration():0;return !(d>0)||f>.95||f*d>=15},
   /* 9.4.1: the YouTube upload playing now, and for which song */
+  /* web1: an iPhone's browser waits for the one tap on the video */
+  get needTap(){return me.yt&&IYT()&&!me.tapped},
   get yid(){return me.yt&&Y.ids[Y.i]?{k:Y.k,id:Y.ids[Y.i]}:null},
   blendIn:0,blendT:0,tapped:false,
   /* ext: when something other than Cyren (a call, the Assistant) paused the music, 0 when nothing did. song: the key of the song loaded now */
@@ -2662,9 +2668,10 @@ const au=(()=>{
  /* an iPhone's browser starts a video only from a tap on it, so there the playing video lies on the cover */
  function ytPlace(){if(!IYT())return;for(const p of PL){const f=p.getIframe&&p.getIframe(),b=f&&f.closest('.ytbox');if(!b)continue;
    const a=$('art'),r=a&&a.getBoundingClientRect(),on=p===Y.p&&me.yt&&curView==='playing'&&r&&r.width>0;
-   b.classList.toggle('ytshow',!!on);b.querySelector('.ytcap').hidden=!(on&&!me.tapped);
-   if(on)Object.assign(b.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})}}
- if(IOSWEB)setInterval(ytPlace,400);
+   if(b.classList.contains('ytshow')!==!!on){b.classList.toggle('ytshow',!!on);toastAt()}/* in the page, not on the screen, so it scrolls with the cover by itself */
+   if(on)Object.assign(b.style,{left:r.left+scrollX+'px',top:r.top+scrollY+'px',width:r.width+'px',height:r.height+'px'});else b.style.cssText=''}
+  if(tapWas!==me.needTap){tapWas=me.needTap;whyDraw()}pvDraw()}
+ let tapWas=false,plRq=0;if(IOSWEB){setInterval(ytPlace,400);/* the open iPad's own scrolling side */addEventListener('scroll',()=>{if(!plRq)plRq=requestAnimationFrame(()=>{plRq=0;ytPlace()})},{capture:true,passive:true})}
  function ytCue(play){
   const g=Y.gen,id=Y.ids[Y.i];
   ytApi().then(YT=>{if(g!==Y.gen||!me.yt)return;
@@ -2679,7 +2686,7 @@ const au=(()=>{
  }
  function mk(id,ready){
   const box=document.createElement('div');box.className='ytbox';box.setAttribute('aria-hidden','true');const el=document.createElement('div');box.appendChild(el);document.body.appendChild(box);
-  if(IYT()){box.removeAttribute('aria-hidden');const c=document.createElement('p');c.className='ytcap';c.hidden=true;c.textContent='Tap the video to play the full song';box.appendChild(c)}
+  if(IYT())box.removeAttribute('aria-hidden');
   const p=new YT.Player(el,{width:200,height:200,...(id?{videoId:id}:{}),playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,iv_load_policy:3,origin:location.origin},
    events:{onReady:()=>{const f=box.querySelector('iframe');if(f){f.tabIndex=-1;f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}ready(p)},
     onStateChange:e=>{if(p===Y.p)ytState(e.data);else spare(p,e.data)},
@@ -2934,7 +2941,7 @@ let unheard=null;
 const SAYS={none:['No signal. Your song is holding.','No signal, holding'],weak:['Weak signal. Your song is holding.','No signal, holding'],find:['Finding the song…','Finding the song…'],away:['Full songs are away for now','Full songs are away for now']};
 const HOLD={s:'',h:'',t:0,k:'',to:0},holding=()=>HOLD.s==='none'||HOLD.s==='weak';
 function holdWhat(tr){
- if(!tr||tr.live||!wantPlay||!(NET.wait||loadingNow||!au.paused&&au.readyState<3&&!au.ended)){HOLD.t=0;clearTimeout(HOLD.to);return ''}
+ if(!tr||tr.live||!wantPlay||au.needTap||!(NET.wait||loadingNow||!au.paused&&au.readyState<3&&!au.ended)){HOLD.t=0;clearTimeout(HOLD.to);return ''}
  if(HOLD.k!==tr.k||!HOLD.t){HOLD.k=tr.k;HOLD.t=Date.now()}
  const left=(TEST.holdMs||3000)-(Date.now()-HOLD.t);if(left>0){clearTimeout(HOLD.to);HOLD.to=setTimeout(renderPreview,left+20);return ''}
  return HOLD.h!==tr.k?'find':navigator.onLine===false||NET.gone?'none':'weak'}
@@ -3479,13 +3486,24 @@ const icoPlay='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColo
 const icoPause='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
 const icoBusy='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
 let ppState='';
+/* web1 (25 Dec): in an iPhone's browser every song is a clip until full songs are switched on, and nothing said so. The question shows over the foot of the cover on the first clip and
+   stays until it is answered; '30-second preview' opens it again (pvAsk). A yes plays this same song in full, with the clip kept for when the video is not tapped */
+let pvAsk=false;const pvCan=t=>IYT()&&!!t&&!!t.t&&!t.live&&!t.file&&!au.yt&&!!ytHttp()&&!fixOff('yt');
+function pvDraw(){const e=$('pvAsk'),t=(curSt()||{}).now,on=(pvAsk||DB.ytI===undefined)&&pvCan(t)&&!loadingNow&&!!au.getAttribute('src')&&ytLooking!==t.k&&!$('v-playing').classList.contains('lyon');
+ if(e.hidden===on){e.hidden=!on;e.innerHTML=on?'<p class="pvh">You’re hearing 30-second previews.</p><p>Full songs play while Cyren is on screen. You tap the video once to start.</p><div><button type="button" class="go" data-pv="1">Play full songs</button><button type="button" data-pv="">Keep previews</button></div>':'';toastAt()}
+ if(on){const a=$('art'),w=Math.max(a.offsetWidth-24,Math.min(296,innerWidth-24));e.classList.toggle('sm',a.offsetHeight<230);e.style.width=w+'px';e.style.left=a.offsetLeft+(a.offsetWidth-w)/2+'px';e.style.top=a.offsetTop+a.offsetHeight-12-e.offsetHeight+'px'}}
+$('plabel').onclick=e=>{if(!e.target.closest('button'))return;pvAsk=true;pvDraw();const b=$('pvAsk').querySelector('button');if(b){$('pvAsk').scrollIntoView({block:'nearest'});b.focus({preventScroll:true})}};
+$('pvAsk').onclick=e=>{const b=e.target.closest('[data-pv]');if(!b)return;DB.ytI=!!b.dataset.pv;pvAsk=false;save();pvDraw();if(DB.ytI)pvFull();else{const p=$('plabel').querySelector('button');if(p)p.focus({preventScroll:true})}};
+async function pvFull(){const st=curSt(),tr=st&&st.now,my=tok;if(!tr||!ytWanted())return;let y=[];ytLooking=tr.k;renderPreview();try{y=ytLive(tr,await ytFind(tr,tr.it||{ms:0}))||[]}catch(e){}if(ytLooking===tr.k)ytLooking='';
+ if(my!==tok||st.now!==tr)return;if(!y.length){renderPreview();toast(navigator.onLine===false?'No signal. Full songs start when you’re back online.':`${tr.t} has only a preview. The next song plays in full.`);return}
+ wantPlay=true;au.useYt(y,prevOf(tr,tr.it||{})||'',tr.k);au.song=tr.k;volTick();au.play().catch(()=>{});renderPlaying()}
 function renderPreview(){
  lyrTick();lsTick();
  const tn=(curSt()||{}).now||{};holdDraw((curSt()||{}).now);
  const d=au.duration&&isFinite(au.duration)?au.duration:au.yt||tn.live?0:30,p=EQ.drag??(au.currentTime||0);
  /* 5.7: with full songs on, the first moment before the full song arrives says so, not "30-second preview" */
  /* 21 Dec: the song's length; words only for what is unusual. Before the full song is loaded (after a restart) the album's length */
- const ln=d&&au.yt?d:((tn.it||{}).ms||0)/1000,lb=au.yt||(!au.getAttribute('src')&&ytWanted()&&!tn.live&&!tn.file&&ytLooking!==tn.k)?(ln?fmt(ln):''):tn.live?(NET.wait||(NET.n&&au.readyState<3&&wantPlay)?'Reconnecting…':'Live'):tn.file?'Live recording':ytLooking&&ytLooking===tn.k?'Getting the full song…':'30-second preview';if($('plabel').textContent!==lb){$('plabel').textContent=lb;$('npSeed').hidden=!!tn.live;$('plabel').classList.toggle('onair',lb==='Live')}
+ const ln=d&&au.yt?d:((tn.it||{}).ms||0)/1000,lb=au.yt||(!au.getAttribute('src')&&ytWanted()&&!tn.live&&!tn.file&&ytLooking!==tn.k)?(ln?fmt(ln):''):tn.live?(NET.wait||(NET.n&&au.readyState<3&&wantPlay)?'Reconnecting…':'Live'):tn.file?'Live recording':ytLooking&&ytLooking===tn.k?'Getting the full song…':'30-second preview',P=$('plabel'),pb=lb==='30-second preview'&&pvCan(tn);if(P.textContent!==lb||!!P.firstElementChild!==pb){P.textContent=lb;if(pb)P.innerHTML='<button type="button" aria-label="30-second preview. About full songs">'+lb+'</button>';$('npSeed').hidden=!!tn.live;P.classList.toggle('onair',lb==='Live')}pvDraw();
  /* recording1: another version than the one asked for says so; the full song, found by its own title, needs no note */
  {const v=!au.yt&&!ytLooking&&!loadingNow&&(tn.it||{}).ov||'',e=$('artist');if((e.dataset.v||'')!==v){if(v)e.dataset.v=v;else delete e.dataset.v}}
  if(!BEAT.raf||BEAT.slow&&EQ.drag!=null)eqDraw();$('ptime').textContent=fmt(p);
@@ -3588,7 +3606,8 @@ function renderPlaying(){plMark();
 
 /* the line under the artist: why this song, or that it holds, or that full songs are away (with a way on) */
 const icoNoSig='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M6 17v2M11 13v6M16 16v3M16 8v3M21 4v12"/></svg>';
-function whyDraw(){const st=curSt(),tr=st&&st.now,e=$('why');if(!tr)return;const aw=!HOLD.s&&awayWhat(st,tr);e.classList.toggle('held',holding());e.classList.toggle('away',!!aw);
+function whyDraw(){const st=curSt(),tr=st&&st.now,e=$('why');if(!tr)return;const aw=!HOLD.s&&!au.needTap&&awayWhat(st,tr);e.classList.toggle('held',holding());e.classList.toggle('away',!!aw);e.classList.toggle('tap',au.needTap);
+ if(au.needTap){e.innerHTML='<span role="status">Tap the video once to start</span>';return}
  if(HOLD.s){e.innerHTML=(holding()?icoNoSig:'')+'<span>'+esc(SAYS[HOLD.s][0])+'</span>';return}
  if(aw){const k=aw.join('|'),b=e.querySelector('button');if(e.dataset.a!==k||!b){e.dataset.a=k;e.innerHTML=`<span role="status">${esc(aw[0])}</span><button data-aw="${aw[2]}">${aw[1]}</button>`}return}
  if(tipFor(st,tr)){e.innerHTML=svgSpark+'<span>Want it closer to your taste? <button data-tune4="1">Judge four short clips.</button></span>';return}
@@ -4410,6 +4429,7 @@ function toast(msg,undo,alt,why){
    Scrolled down to Up next it sits at the bottom of the screen; over a panel that rises from the bottom it stays at the top */
 function toastAt(){const el=$('toast'),s=el.style;if(!el.classList.contains('show'))return;s.left=s.width=s.top=s.bottom='';if(!$('app').classList.contains('playing'))return;
  if(sheetOpen()){if(!$('sheet').classList.contains('page')){s.top='calc(var(--st) + 6px)';s.bottom='auto'}return}
+ if(!$('pvAsk').hidden||document.querySelector('.ytshow'))return;/* web1: never on the video, nor on the question about it: at the foot of the screen */
  const a=$('art').getBoundingClientRect(),b=$('stBtn').getBoundingClientRect();if(!a.width)return;
  s.width=Math.min(460,(innerWidth<680?$('art').parentNode.clientWidth:a.width)-16)+'px';const lo=Math.max(8,b.height?b.bottom:0),h=el.offsetHeight,y=Math.max(a.bottom-8-h,lo);/* a long title shrinks the cover: a tall message may then reach over the title, never over a button */
  if(y+h>Math.max(a.bottom-8,$('artist').getBoundingClientRect().top)){s.width='';return}
@@ -5426,7 +5446,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.name==='float'){const on=e.target.checked;fltFill(on&&!FLT.ok?{on,ask:'page'}:{on});return}
  if(e.target.name==='level'){DB.level=e.target.checked;save();volTick();return}
  if(e.target.name==='yt'){DB.yt=e.target.checked;save();reAbout();return}
- if(e.target.name==='ytI'){DB.ytI=e.target.checked;save();reAbout();if(DB.ytI)toast('The next song plays in full. Tap its video on the cover to start it.');return}
+ if(e.target.name==='ytI'){DB.ytI=e.target.checked;save();reAbout();if(DB.ytI)toast('The next song plays in full. Tap the video once to start.');return}
  if(e.target.name==='goOn'){DB.goOn=e.target.checked;if(!DB.goOn){const s=curSt();GO={id:''};if(s&&s.kind==='playlist'){s.queue=(s.queue||[]).filter(q=>!q.go);renderUpNext()}}save();return}
  if(e.target.name==='clean'){DB.clean=e.target.checked;save();if(st&&st.kind!=='playlist'){misfit=0;requeue(st);renderUpNext()}return}
  if(e.target.name==='hol'){DB.hol=e.target.checked;save();if(st&&st.kind!=='playlist'){misfit=0;requeue(st);renderUpNext()}return}
