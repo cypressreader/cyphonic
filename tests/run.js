@@ -5587,7 +5587,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const e = await S(page, () => { const c = window.__cy, k = c.curSt().now.k; return { es: c.CACHE.get('es', k), snd: c.sndOf(c.curSt().now) }; });
     eq(JSON.stringify(e.es), JSON.stringify([120, 7, -12.4, 20, -0.13]), 'Dreams: 120 beats a minute, energy 7, C major (8B on the DJ wheel), a little sad');
     eq(e.snd && e.snd.bpm, 120, 'the station’s flow uses the measured tempo');
-    await page.waitForFunction(() => true, null, { timeout: 100 });
     await sleep(500);
     ok(wanted.length > 0 && !wanted.includes('Dreams'), 'songs not yet heard are named for tonight, the heard one is not: ' + wanted.slice(0, 5).join(', '));
     await ctx.close();
