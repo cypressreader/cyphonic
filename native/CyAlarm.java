@@ -19,7 +19,7 @@ import java.util.Calendar;
 public class CyAlarm extends BroadcastReceiver {
 
     private static final String TAG = "CyPhonic";
-    private static final String PREFS = "cyphonic";
+    static final String PREFS = "cyphonic";
 
     /** Saves the alarm (on or off, hour, minute) and sets or clears it with Android. Returns when it rings next, 0 when off. */
     static long save(Context c, boolean on, int h, int m) {

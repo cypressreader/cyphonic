@@ -616,14 +616,17 @@ const GATE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
 <style>:root{color-scheme:dark}body{margin:0;background:#111315;color:#fff;font:17px/1.5 system-ui,-apple-system,sans-serif}main{max-width:420px;margin:0 auto;padding:calc(48px + env(safe-area-inset-top)) 24px 40px}
 img{width:56px;height:56px}h1{font-size:30px;margin:12px 0 6px}p{color:#a7a7a7;margin:0}label{display:block;margin:18px 0 6px;font-weight:600}
 input{width:100%;height:50px;border-radius:16px;border:1.5px solid #25292b;background:#1b1e20;color:#fff;padding:0 14px;font-size:17px;box-sizing:border-box}input:focus{border-color:#4DE6A6;outline:none}
+#k{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#fff}
 #w ul{list-style:none;margin:24px 0 0;padding:0;border:1.5px solid #25292b;border-radius:16px;background:#1b1e20}#w li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:10px 14px 10px 16px;box-sizing:border-box}#w li+li{border-top:1px solid #33383a}#w b{display:block;font-weight:600;overflow-wrap:anywhere}#w small{display:block;color:#a7a7a7;font-size:14px}#w small.lg{color:#4DE6A6}#w p{color:#fff}#w p.er{color:#ff8a80;margin-top:14px}
 #w button{margin:0;width:auto;min-height:46px;padding:0 18px;background:#33383a;color:#fff;font-size:16px;flex:none}#w button.can{display:block;margin:12px auto 0;background:none;color:#a7a7a7}
 button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#i{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#ddd}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}</style></head>
-<body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given. Whoever gave you this password can see it.</p><p id="i" hidden>On iPhone, add Cyren to your Home Screen first (tap Share, then Add to Home Screen), then open it there and sign in. Signing in here in Safari would count as a separate device.</p>
+<body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given. Whoever gave you this password can see it.</p><p id="k" hidden></p><p id="i" hidden>On iPhone, add Cyren to your Home Screen first (tap Share, then Add to Home Screen), then open it there and sign in. Signing in here in Safari would count as a separate device.</p>
 <form id="f" novalidate><label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
 <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p></form><div id="w" hidden></div></main>
 <script>
-const K='cyphonic.v1';let db={};try{db=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(x){}
+const K='cyphonic.v1';let db={};try{const w=localStorage.getItem(K);try{db=JSON.parse(w||'{}')||{}}catch(x){localStorage.setItem(K+'.bad',w);k.textContent='Your saved data on this device couldn’t be read. Sign in to load your account’s copy.';k.hidden=false}}catch(x){}
+/* a link someone sent: only its kind is read, never a name in it; it opens after signing in */
+{const t={'#pl=':'a playlist','#st=':'a station','#bl=':'an invitation to blend tastes'}[location.hash.slice(0,4)];if(t){k.textContent='Someone sent you '+t+'. Sign in to open it.';k.hidden=false}}
 let dk='';try{dk=localStorage.getItem('cyphonic.dev')||''}catch(x){}const dev=db.dev||dk||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));
 const ua=navigator.userAgent,dn=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android phone':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows computer':'A device';
 const post=b=>fetch('api/acct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>({s:r.status,d:await r.json().catch(()=>({}))}),()=>({s:0,d:{}}));
@@ -644,7 +647,7 @@ async function go(sw){if(!u.value.trim()||!p.value){e.textContent='Type your use
  e.textContent=x==='devices'&&r.d.dev?'This account is already on '+r.d.lim+' devices, and 3 were swapped today. Try again tomorrow, or ask the owner to make room.':x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':x==='short'?'Use at least 8 characters for the password.':x==='full'?'Cyren is busy until tomorrow. Try again then.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'}
 </script></body></html>`;
 
-const BUSY = GATE.replace(/<form[\s\S]*<\/script>/, '</main>').replace(/<p id="i"[\s\S]*?<\/p>/, '').replace('Sign in to Cyren</h1>', 'Cyren is busy</h1>').replace('Use the username and password you were given. Whoever gave you this password can see it.', 'Try again in a minute. You are still signed in.');
+const BUSY = GATE.replace(/<form[\s\S]*<\/script>/, '</main>').replace(/<p id="[ki]"[\s\S]*?<\/p>/g, '').replace('Sign in to Cyren</h1>', 'Cyren is busy</h1>').replace('Use the username and password you were given. Whoever gave you this password can see it.', 'Try again in a minute. You are still signed in.');
 /* 6.7's relay did not work: Apple turns away requests from Cloudflare's servers (search 429, lookup 403). The browser asks
    Apple itself, as before 6.7; this only sends a 6.7 page there. */
 async function apple(req, env, path, search) {

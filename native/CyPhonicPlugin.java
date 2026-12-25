@@ -297,6 +297,17 @@ public class CyPhonicPlugin extends Plugin {
         }
     }
 
+    /** The alarm as Android has it: on or off, and when. */
+    @PluginMethod
+    public void alarmIs(PluginCall call) {
+        android.content.SharedPreferences sp = getContext().getSharedPreferences(CyAlarm.PREFS, Context.MODE_PRIVATE);
+        JSObject r = new JSObject();
+        r.put("on", sp.getBoolean("wakeOn", false));
+        r.put("h", sp.getInt("wakeH", 7));
+        r.put("m", sp.getInt("wakeM", 0));
+        call.resolve(r);
+    }
+
     /** The person paused or stopped the station the alarm started: its chime must not come in for it. */
     @PluginMethod
     public void wakeOff(PluginCall call) {
