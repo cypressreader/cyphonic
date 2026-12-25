@@ -4,7 +4,7 @@
    node tests/run.js --shots    also saves screenshots to tests/shots/ */
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
-const mock = require('./mock');
+const mock = require('./mock'), { stamp } = require('../scripts/csp.js');
 const WWW = path.join(__dirname, '..', 'www');
 const LIVE = process.argv.includes('--live'), SHOTS = process.argv.includes('--shots');
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
@@ -15,6 +15,8 @@ const server = http.createServer((q, s) => {
   if (!p.startsWith(WWW) || !fs.existsSync(p)) { s.writeHead(404); return s.end(); }
   let body = fs.readFileSync(p);
   if (p.endsWith('index.html') && native) body = Buffer.from(body.toString('utf8').replace("const CP_REPO='';", "const CP_REPO='cypressreader/cyphonic';"));
+  /* the fingerprints of the page's scripts as they are now; that the saved ones are right too is a test of its own */
+  if (p.endsWith('index.html')) body = Buffer.from(stamp(body.toString('utf8')));
   s.writeHead(200, { 'content-type': TYPES[path.extname(p)] || 'application/octet-stream' }); s.end(body);
 });
 let pass = 0, failed = [];
@@ -849,7 +851,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await P.click('#sheetBody [data-o=plim][data-d="1"]'); await P.waitForFunction(() => /2 of 4 in use/.test(document.getElementById('sheetBody').innerText), null, { timeout: 8000 });
     ok(true, 'signing out a device and raising the limit with +');
     ok(await P.locator('#sheetBody #pName').inputValue() === 'Sam' && /••••/.test(await text(P, '#pPwShow')), 'Sam’s page shows the username and a hidden password');
-    await P.click('#sheetBody [data-o=pshow]'); eq(await text(P, '#pPwShow'), 'sam-pass', 'Show reveals the password to the owner');
+    await P.click('#sheetBody [data-o=pshow]'); await P.fill('#pOwn', 'owner-pw'); await P.click('#pOwnGo'); await P.waitForFunction(() => /sam/.test(document.getElementById('pPwShow').textContent)); eq(await text(P, '#pPwShow'), 'sam-pass', 'Show reveals the password to the owner');
     await P.click('#sheetBody [data-o=poutall]'); await P.click('#toastAlt');
     await P.waitForFunction(() => /0 of 4 in use/.test(document.getElementById('sheetBody').innerText), null, { timeout: 8000 });
     await S(sams[1].page, () => window.acctCheck(true)); await sams[1].page.waitForSelector('#gate:not([hidden])', { timeout: 8000 });
@@ -1099,6 +1101,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       { const u = rec(), id = Object.keys(u.dev)[0]; eq((await R.call('acct', { op: 'login', u: 'Ann', p: 'wrong-one', dev: 'zz', swap: id })).d.error, 'wrong', 'never without the right password'); eq(Object.keys(rec().dev).join(), Object.keys(u.dev).join(), 'and then nothing changes'); }
       /* damaged data does not cost a place */
       const B = await open({ store: { v: 1, stations: [], dev: 'keepme' }, test: { fast: true, acct: true, api: '/apitest/' } }); R.ctxs.push(B.ctx); await S(B.page, () => devId()); await S(B.page, () => { saveNow = () => {}; DB.dev = ''; }); eq(await S(B.page, () => devId()), 'keepme', 'a device keeps its own mark beside the saved data');
+    } finally { await R.close(); }
+  };
+  tests['safety7: a password is shown one at a time, for the owner’s own; the keys move and nothing is lost'] = async () => {
+    const R = await acctRig(), get = k => R.K.store.get(k), key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+    try {
+      const L = (await R.call('acct', { op: 'add', name: 'Sam', pw: 'sams-pass-1' }, R.own)).d; ok(!/sams-pass|longenough|"pw"/.test(JSON.stringify(L)) && L.people.every(p => p.kept), 'the list of people carries no passwords'); const sam = (await R.call('acct', { op: 'login', u: 'Sam', p: 'sams-pass-1', dev: 's1' })).d.t;
+      eq((await R.call('acct', { op: 'show', name: 'Ann', p: 'sams-pass-1' }, sam)).s, 403, 'only the owner can ask');
+      const A = await R.dev('d0'), T = []; await gear(A, 'people'); await A.click('[data-o=person][data-pn=Sam]'); await A.waitForSelector('[data-o=pshow]'); await A.click('[data-o=pshow]'); ok(await S(A, () => document.activeElement.id) === 'pOwn' && !/sams-pass/.test(await S(A, () => document.documentElement.outerHTML + JSON.stringify(PEO))), 'Show asks for the owner’s own password first'); await sleep(200); await shot(A, 'safety7');
+      const show = async p => { await A.fill('#pOwn', p); await A.click('#pOwnGo'); await A.waitForFunction(() => { const e = document.getElementById('pOwnE'); return !e || e.textContent; }); return S(A, () => document.getElementById('pOwnE') ? document.getElementById('pOwnE').textContent : document.getElementById('pPwShow').textContent); };
+      eq(await show('nope'), 'That password isn’t right.', 'a wrong one shows nothing'); eq(await show('longenough'), 'sams-pass-1', 'the right one shows Sam’s'); await A.click('[data-o=pshow]'); ok(/•/.test(await text(A, '#pPwShow')), 'and Hide hides it');
+      for (let i = 0; i < 6; i++) T.push((await R.call('acct', { op: 'show', name: 'Sam', p: 'x' + i }, R.own)).d.error); eq(T.join(), 'wrong,wrong,wrong,wrong,wrong,wait', 'five tries an hour'); await A.click('[data-o=pshow]'); ok(/Too many tries/.test(await show('longenough')), 'and the page says so'); await S(A, () => closeSheet());
+      /* what people are told */
+      await gear(A, 'people'); await A.waitForSelector('#nP'); ok(/You can see this password later, so pick one they don’t use anywhere else\./.test(await text(A, '#sheetBody')), 'words4: the line under Add a person is true'); await A.locator('#nP').scrollIntoViewIfNeeded(); await shot(A, 'words4'); await S(A, () => { setPg = 'acct'; reAbout(); }); ok(!await A.locator('#acSees').count(), 'the owner’s own Account page needs no such line');
+      await S(A, () => { DB.own = false; reAbout(); }); eq(await text(A, '#acSees'), 'The person who runs this Cyren can see your username, password, devices and number of requests.', 'everyone else’s says it'); await shot(A, 'words4-acct'); await S(A, () => { DB.own = true; closeSheet(); });
+      ok(/Whoever gave you this password can see it\./.test(await (await R.W.fetch(new Request('https://cypressreader.com/Cyren/'), R.env)).text()), 'so does the web sign-in page'); await S(A, () => acctLock()); await A.waitForFunction(() => /Whoever gave you this password can see it\./.test(document.getElementById('gateSub').textContent)); ok(true, 'and the one in the app');
+      /* the keys move to the server's settings */
+      const Q = await acctRig('Kay'), get2 = k => Q.K.store.get(k); await Q.call('acct', { op: 'add', name: 'Sam', pw: 'sams-pass-1' }, Q.own); const sam2 = (await Q.call('acct', { op: 'login', u: 'Sam', p: 'sams-pass-1', dev: 's1' })).d.t, env0 = Q.env, e0 = JSON.parse(get2('u:sam')).e, W2 = await worker(); Q.env = { ...env0, SIGN_KEY: key(), PW_KEY: key() }; const call = (p, b, t) => wCall(W2, Q.env, p, b, t);
+      eq((await call('acct', { op: 'me' }, sam2)).s, 401, 'with the new key everyone signs in once more'); const n = (await call('acct', { op: 'login', u: 'Sam', p: 'sams-pass-1', dev: 's1' })).d; ok(!!n.t && Object.keys(JSON.parse(get2('u:sam')).dev).length === 1, 'the same password works, and takes no second place'); const own = (await call('acct', { op: 'login', u: 'Kay', p: 'longenough', dev: 'd0' })).d.t; ok((await call('acct', { op: 'me' }, own)).s === 200, 'and stays signed in');
+      eq((await call('acct', { op: 'show', name: 'Sam', p: 'longenough' }, own)).d.pw, 'sams-pass-1', 'readable copies from before still open'); await call('acct', { op: 'list' }, own); const e1 = JSON.parse(get2('u:sam')).e; ok(e1 !== e0 && get2('pwkey') && get2('signkey') && +get2('keys') > 0, 'opening People seals them again with the new key; the old keys wait a week');
+      Q.K.store.set('keys', String(Date.now() - 8 * 864e5)); await call('acct', { op: 'list' }, own); ok(!get2('pwkey') && !get2('signkey') && get2('keys') === 'done', 'then they leave the storage'); eq((await call('acct', { op: 'show', name: 'Sam', p: 'longenough' }, own)).d.pw, 'sams-pass-1', 'and everything still opens'); eq((await call('acct', { op: 'add', name: 'Bo', pw: 'bos-password' }, own)).s, 200, 'and new people can be added'); ok(!get2('pwkey') && !get2('signkey'), 'without the keys coming back');
+      /* a setting that is odd is left alone */
+      const K3 = await acctRig('Eve'); K3.env.SIGN_KEY = 'short'; K3.env.PW_KEY = '***'; eq((await K3.call('acct', { op: 'me' }, K3.own)).s, 200, 'an odd setting changes nothing'); await K3.close();
+      Q.K.store.set('keys', 'done'); const lost = await wCall(await worker(), env0, 'acct', { op: 'me' }, own); ok(lost.s >= 500 && !get2('signkey'), 'a setting lost by mistake: no new key is made, nobody is signed out');
     } finally { await R.close(); }
   };
   tests['21 Dec: sign-in on the server is sturdier, and a day without saves is said plainly'] = async () => {
@@ -3055,6 +3080,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await ctx.close();
     }
   };
+  tests['safety7: the fingerprints of the page’s scripts are up to date'] = async () => {
+    const h = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8'), csp = (h.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || ''; ok((csp.match(/'sha256-[A-Za-z0-9+/]{43}='/g) || []).length === 2 && !/nonce|unsafe|'self'[^;]*https/.test(csp), 'only the page’s own two scripts and YouTube’s may run: ' + csp.slice(0, 160));
+    ok(stamp(h) === h, 'www/index.html was changed after its fingerprints were made: run  node scripts/csp.js');
+    const { ctx, page } = await open(); await page.route(/127\.0\.0\.1:\d+\/(#.*)?$/, r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: h })); await page.reload(); ok(await page.waitForFunction(() => !!window.__cy, null, { timeout: 5000 }).then(() => true, () => false), 'the page as saved opens'); await ctx.close();
+  };
   tests['21 Dec: hostile names and answers: nothing runs, and the second lock holds even where the first is forgotten'] = async () => {
     const X = '<img src=x onerror="window.__hit=(window.__hit||0)+1">', E = 'Evil' + X, tk = i => ({ k: 'evil' + i + '|x', t: E + i, a: E, ts: Date.now() - i, sid: 's1', sn: E, art: '"><script>window.__hit=1</script>' });
     const { ctx, page } = await open({ store: { v: 1, stations: [{ id: 's1', name: E, sk: 's|x', seeds: [{ type: 'song', t: E, a: E }], when: Date.now(), queue: [1, 2, 3].map(tk), past: [tk(9)], now: tk(0) }], cur: 's1', hist: [1, 2, 3].map(tk), liked: { a: tk(1) }, disliked: {}, artists: {}, playlists: [{ id: 'p1', name: E, ts: 1, tracks: [tk(4)] }], groups: [], pins: ['s1'] } });
@@ -3064,8 +3094,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await S(page, () => window.__hit || 0), 0, 'and nothing in them runs');
     /* as if one spot forgot to make a name safe: page code put straight in. The browser's rule list stops it (and says so in the console, which is not a fault here) */
     const e0 = errors.length;
-    const hit = await S(page, async () => { window.hit = []; const d = document.createElement('div'); d.id = 'evil'; d.innerHTML = `<img src=x onerror="hit.push('tag')"><svg onload="hit.push('svg')"></svg><iframe srcdoc="<script>parent.hit.push('frame')<\/script>"></iframe><iframe src="javascript:parent.hit.push('jsframe')"></iframe><a id="jj" href="javascript:hit.push('link')">x</a>`; document.body.append(d); const s = document.createElement('script'); s.src = 'https://art.test/evil.js'; s.onload = () => hit.push('outside script'); document.head.append(s); const i = document.createElement('script'); i.textContent = "hit.push('inline')"; document.head.append(i); await new Promise(r => setTimeout(r, 600)); document.getElementById('jj').click(); await new Promise(r => setTimeout(r, 300)); d.remove(); return hit; });
-    eq(hit.join(), '', 'six ways to slip page code in: none runs'); await sleep(100); errors.splice(e0);
+    const hit = await S(page, async () => { window.hit = []; const d = document.createElement('div'); d.id = 'evil'; d.innerHTML = `<img src=x onerror="hit.push('tag')"><svg onload="hit.push('svg')"></svg><iframe srcdoc="<script>parent.hit.push('frame')<\/script>"></iframe><iframe srcdoc="<script nonce=cyren>parent.hit.push('frame with the old word')<\/script>"></iframe><iframe src="javascript:parent.hit.push('jsframe')"></iframe><a id="jj" href="javascript:hit.push('link')">x</a>`; document.body.append(d); const s = document.createElement('script'); s.src = 'https://art.test/evil.js'; s.onload = () => hit.push('outside script'); document.head.append(s); const i = document.createElement('script'); i.textContent = "hit.push('inline')"; document.head.append(i); await new Promise(r => setTimeout(r, 600)); document.getElementById('jj').click(); await new Promise(r => setTimeout(r, 300)); d.remove(); return hit; });
+    eq(hit.join(), '', 'seven ways to slip page code in: none runs'); await sleep(100); errors.splice(e0);
     /* what the app itself needs still works: YouTube's player script, and what the Android app writes into the page on an older phone (before the rule list, right after <head>) */
     await ctx.route(/^https:\/\/www\.youtube\.com\/(iframe_api|s\/player)/, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: /iframe_api/.test(r.request().url()) ? "window.__yt1=1;var s=document.createElement('script');s.src='https://www.youtube.com/s/player/x/www-widgetapi.js';document.head.append(s)" : 'window.__yt2=1' }));
     await S(page, () => { const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s); }); ok(await page.waitForFunction(() => window.__yt1 && window.__yt2, null, { timeout: 4000 }).then(() => true, () => false), 'YouTube’s player scripts load');

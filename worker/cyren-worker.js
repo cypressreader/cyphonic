@@ -11,7 +11,7 @@
  *   4. (6.5) keeps the list of people who may use Cyren (/Cyren/api/acct), in the KV namespace 'cyren-people' (binding CY).
  *      The first account made is the owner; only the owner sees and changes the list. Passwords are checked against
  *      salted PBKDF2 hashes; a copy the owner can read back (David: "their user name and password where I can change them")
- *      is kept encrypted (AES-GCM, key 'pwkey' in the same storage) and is shown only on the owner's People page. Each person may use up to `lim` devices (3 unless the owner changes it); a sign-in from one more is
+ *      is kept encrypted (AES-GCM, key PW_KEY in the server's settings) and is given out one at a time, for the owner's own password. Each person may use up to `lim` devices (3 unless the owner changes it); a sign-in from one more is
  *      refused and noted for the owner. Claude is capped at DAY requests a person a day and MONTH dollars a month in all.
  *   5. (6.6) holds the app itself back until someone signs in (David: "Make the server hold back everything unless they
  *      sign in"): the page is sent only with a valid sign-in cookie (cyt); otherwise a small sign-in page (GATE) is sent,
@@ -97,7 +97,11 @@ async function hashPw(pw, salt) {
   const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
   return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: ub64(salt), iterations: 20000 }, k, 256)));
 }
+/* safety7: the two keys live in the server's own settings, SIGN_KEY and PW_KEY (32 random bytes, written as mint() writes them). While a setting is missing or odd, the key in the
+   storage is used, as before. */
+const setKey = v => { try { const k = ub64(String(v || '').trim()); return k.length >= 32 ? k : null; } catch (e) { return null; } };
 async function signKey(env) {
+  const own = setKey(env.SIGN_KEY); if (own) return crypto.subtle.importKey('raw', own, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
   let k = await env.CY.get('signkey');
   /* only before the first account: a storage that forgets for a moment must never get a new key, which would sign everyone out */
   if (!k && await env.CY.get('owner')) throw new Error('storage');
@@ -126,15 +130,30 @@ async function who(req, env) {
   if (!u.dev[c.d]) { if (!(c.x > Date.now()) || (u.gone || []).includes(c.d) || Object.keys(u.dev).length >= (u.lim || LIM)) return no('device'); u.dev[c.d] = { first: Date.now(), dn: 'A device', last: 0 }; }
   u.cur = c.d; return u;
 }
+const aes = k => crypto.subtle.importKey('raw', k.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
 async function pwKey(env) {
+  const own = setKey(env.PW_KEY); if (own) return aes(own);
   let k = await env.CY.get('pwkey');
   if (!k) { k = b64(crypto.getRandomValues(new Uint8Array(32))); await env.CY.put('pwkey', k); }
-  return crypto.subtle.importKey('raw', ub64(k), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return aes(ub64(k));
 }
+const open1 = async (key, e) => { const [iv, ct] = e.split('.'); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(iv) }, key, ub64(ct))); };
 async function seal(env, pw) { const iv = crypto.getRandomValues(new Uint8Array(12));
   return b64(iv) + '.' + b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await pwKey(env), enc.encode(pw)))); }
-async function unseal(env, e) { if (!e) return ''; try { const [iv, ct] = e.split('.');
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(iv) }, await pwKey(env), ub64(ct))); } catch (x) { return ''; } }
+/* sealed before the key moved: opened with the old key */
+async function unseal(env, e) { if (!e) return ''; try { return await open1(await pwKey(env), e); } catch (x) {}
+  try { const k = setKey(env.PW_KEY) && await env.CY.get('pwkey'); return k ? await open1(await aes(ub64(k)), e) : ''; } catch (x) { return ''; } }
+/* once both settings are there: every readable copy is sealed again with the new key, each checked before it is saved. A week after the last one the old keys leave the storage.
+   Runs when the owner opens People; 'keys' says how far it is */
+async function moveKeys(env, L) {
+  const st = await env.CY.get('keys'); if (st === 'done' || !setKey(env.PW_KEY) || !setKey(env.SIGN_KEY)) return;
+  const key = await pwKey(env); let left = 0;
+  for (const u of L) { if (!u.e) continue; let ok = true; try { await open1(key, u.e); } catch (x) { ok = false; } if (ok) continue;
+    const pw = await unseal(env, u.e); if (!pw) { left++; continue; } const e = await seal(env, pw); if (await unseal(env, e) !== pw) { left++; continue; } u.e = e; await save(env, u); }
+  if (left) return;
+  if (!st) await env.CY.put('keys', String(Date.now()));
+  else if (Date.now() - st > 7 * 24 * HOUR) { await env.CY.delete('pwkey'); await env.CY.delete('signkey'); await env.CY.put('keys', 'done'); }
+}
 async function setPw(env, u, pw) { u.s = b64(crypto.getRandomValues(new Uint8Array(16))); u.h = await hashPw(pw, u.s); u.e = await seal(env, pw); }
 const save = (env, u) => { const x = Object.assign({}, u); delete x.cur; return env.CY.put(ukey(u.n), JSON.stringify(x)); };
 const pub = u => ({ n: u.n, owner: !!u.owner, off: !!u.off, lim: u.lim || LIM, dev: Object.entries(u.dev || {}).map(([id, d]) => Object.assign({ id }, d)),
@@ -211,8 +230,10 @@ async function acct(req, env) {
     return json({ at });
   }
   if (!me.owner) return json({ error: 'owner' }, 403);
-  const listAll = async () => { const r = await env.CY.list({ prefix: 'u:' }), all = [];
-    for (const k of r.keys) { const u = await env.CY.get(k.name, 'json'); if (u) all.push(Object.assign(pub(u), { pw: await unseal(env, u.e) })); }
+  /* no passwords here: 'show' gives one, and only for the owner's own password */
+  const listAll = async () => { const r = await env.CY.list({ prefix: 'u:' }), all = [], full = [];
+    for (const k of r.keys) { const u = await env.CY.get(k.name, 'json'); if (u) { full.push(u); all.push(Object.assign(pub(u), { kept: !!u.e })); } }
+    if (op === 'list') await note(moveKeys(env, full));
     const m = +(await env.CY.get('m:' + today().slice(0, 7)) || 0);
     return json({ people: all.sort((a, c) => (c.owner - a.owner) || a.n.localeCompare(c.n)), spent: m, cap: MONTH, day: DAY }); };
   if (op === 'list') return listAll();
@@ -226,6 +247,7 @@ async function acct(req, env) {
     await env.CY.put(key, JSON.stringify(nu));
     return listAll();
   }
+  if (op === 'show') { const no = await askPw(env, me, b.p, 'wf', 5); if (no) return no; const u = await env.CY.get(key, 'json'); return u ? json({ pw: await unseal(env, u.e) }) : json({ error: 'none' }, 404); }
   const u = await env.CY.get(key, 'json');
   if (!u) return json({ error: 'none' }, 404);
   const self = u.owner;
@@ -597,7 +619,7 @@ input{width:100%;height:50px;border-radius:16px;border:1.5px solid #25292b;backg
 #w ul{list-style:none;margin:24px 0 0;padding:0;border:1.5px solid #25292b;border-radius:16px;background:#1b1e20}#w li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:10px 14px 10px 16px;box-sizing:border-box}#w li+li{border-top:1px solid #33383a}#w b{display:block;font-weight:600;overflow-wrap:anywhere}#w small{display:block;color:#a7a7a7;font-size:14px}#w small.lg{color:#4DE6A6}#w p{color:#fff}#w p.er{color:#ff8a80;margin-top:14px}
 #w button{margin:0;width:auto;min-height:46px;padding:0 18px;background:#33383a;color:#fff;font-size:16px;flex:none}#w button.can{display:block;margin:12px auto 0;background:none;color:#a7a7a7}
 button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#i{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#ddd}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}</style></head>
-<body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given.</p><p id="i" hidden>On iPhone, add Cyren to your Home Screen first (tap Share, then Add to Home Screen), then open it there and sign in. Signing in here in Safari would count as a separate device.</p>
+<body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given. Whoever gave you this password can see it.</p><p id="i" hidden>On iPhone, add Cyren to your Home Screen first (tap Share, then Add to Home Screen), then open it there and sign in. Signing in here in Safari would count as a separate device.</p>
 <form id="f" novalidate><label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
 <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p></form><div id="w" hidden></div></main>
 <script>
@@ -622,7 +644,7 @@ async function go(sw){if(!u.value.trim()||!p.value){e.textContent='Type your use
  e.textContent=x==='devices'&&r.d.dev?'This account is already on '+r.d.lim+' devices, and 3 were swapped today. Try again tomorrow, or ask the owner to make room.':x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':x==='short'?'Use at least 8 characters for the password.':x==='full'?'Cyren is busy until tomorrow. Try again then.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'}
 </script></body></html>`;
 
-const BUSY = GATE.replace(/<form[\s\S]*<\/script>/, '</main>').replace(/<p id="i"[\s\S]*?<\/p>/, '').replace('Sign in to Cyren</h1>', 'Cyren is busy</h1>').replace('Use the username and password you were given.', 'Try again in a minute. You are still signed in.');
+const BUSY = GATE.replace(/<form[\s\S]*<\/script>/, '</main>').replace(/<p id="i"[\s\S]*?<\/p>/, '').replace('Sign in to Cyren</h1>', 'Cyren is busy</h1>').replace('Use the username and password you were given. Whoever gave you this password can see it.', 'Try again in a minute. You are still signed in.');
 /* 6.7's relay did not work: Apple turns away requests from Cloudflare's servers (search 429, lookup 403). The browser asks
    Apple itself, as before 6.7; this only sends a 6.7 page there. */
 async function apple(req, env, path, search) {

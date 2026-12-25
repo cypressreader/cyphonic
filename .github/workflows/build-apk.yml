@@ -47,6 +47,8 @@ jobs:
         run: |
           grep -q "APP_LABEL='${APP_LABEL}'" www/index.html || { echo "::error title=Version label::APP_LABEL in this workflow (${APP_LABEL}) is not the APP_LABEL in www/index.html"; exit 1; }
           grep -qF "const CP_REPO='';" www/index.html || { echo "::error title=Update placeholder::www/index.html must keep the empty CP_REPO placeholder; the build fills it in."; exit 1; }
+      - name: Check the fingerprints of the page's scripts
+        run: node scripts/csp.js --check
       - name: Run every test (stand-in services, so the result is the same every time)
         run: node tests/run.js --shots
       - name: Ask the real ListenBrainz once (a warning only, so their bad day never blocks a release)

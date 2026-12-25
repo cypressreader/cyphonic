@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'nonce-cyren' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-tP31323N0Z+9U6K6L8WQ4jPu9xzMhFvsiXDGiqcEAfM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
-<script nonce="cyren">try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
+<script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
 <!-- on an iPhone: Share, Add to Home Screen opens it full screen with its own icon -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1247,7 +1247,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
  <button class="btn solid" id="gateGo" type="submit">Sign in</button><p class="err" id="gateErr" role="alert"></p></form><div id="gateSw" hidden></div></div></div>
 <div class="toast" id="toast" role="status"><p id="toastMsg"></p><button id="toastAlt" hidden></button><button id="toastWhy" hidden>Say why</button><button id="toastBtn" hidden>Undo</button></div>
 
-<script nonce="cyren">
+<script>
 'use strict';
 /* ================= Cyren =================
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
@@ -3545,7 +3545,7 @@ function acctLock(msg){
  if($('gate').hidden){$('gateP').value='';$('gateErr').textContent=msg||'';setTimeout(()=>$('gateU').focus(),60)}$('gate').hidden=false;
  apiPost('acct',{op:'status'}).then(r=>{gateMode=r.status===200&&r.data.owner===false?'setup':'in';
   $('gateH').textContent=gateMode==='setup'?'Set up Cyren':'Sign in to Cyren';
-  $('gateSub').textContent=gateMode==='setup'?'Choose your own username and password. You’ll be the owner, and you’ll add everyone else from Settings.':'Use the username and password you were given.';
+  $('gateSub').textContent=gateMode==='setup'?'Choose your own username and password. You’ll be the owner, and you’ll add everyone else from Settings.':'Use the username and password you were given. Whoever gave you this password can see it.';
   $('gateGo').textContent=gateMode==='setup'?'Create my account':'Sign in';$('gateP').autocomplete=gateMode==='setup'?'new-password':'current-password'});
 }
 function acctOpen(){$('gate').hidden=true;gateSwap();for(const el of document.body.children)el.inert=false;behind();renderApp()}
@@ -3752,7 +3752,8 @@ setInterval(()=>{if(syncDirty&&(!hid()||Date.now()-syncAt>=6*SYEV-500))syncNow()
 const sySee=()=>{if(!hid()){if(Date.now()-syncAt>60e3)syncNow();return}if(syncing)syncing.then(()=>{if(hid()&&syncDirty)syncNow()});else if(syncDirty)syncNow()};
 document.addEventListener('visibilitychange',sySee);
 /* Settings > People (the owner only) */
-let PEO=null,PSel='',PShow=false;
+/* PShow: '' hidden, 'ask' the owner's own password is asked, else {n,pw}: that person's, until the page is left */
+let PEO=null,PSel='',PShow='';
 async function peopleLoad(op,extra){
  const r=await apiPost('acct',Object.assign({op:op||'list'},extra||{}));
  if(r.status===401){acctCheck(true);toast('That didn’t work. Try again.');return false}
@@ -3766,7 +3767,8 @@ function peopleHtml(back){
  const p=PEO.people.find(x=>x.n===PSel);
  if(setPg==='person'&&p){const b2=`<button class="sback" data-o="setp" data-pg="people">${svgBack}People</button>`,full=p.dev.length>=p.lim;
   return b2+`<section><h3>Sign-in</h3><label for="pName" class="sub" style="display:block;margin:0">Username</label><div class="field"><input id="pName" value="${esc(p.n)}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30"><button class="btn" data-o="prename" data-needs="pName">Save</button></div>
-  <p class="sub" style="margin:14px 0 0">Password</p><div class="kv" style="min-height:44px"><span id="pPwShow" style="font-size:17px;letter-spacing:.04em">${p.pw?(PShow?esc(p.pw):'••••••••'):'<small class="sub">Set a new one to see it here.</small>'}</span>${p.pw?`<button class="btn" data-o="pshow" aria-pressed="${PShow}">${PShow?'Hide':'Show'}</button>`:''}</div>
+  <p class="sub" style="margin:14px 0 0">Password</p><div class="kv" style="min-height:44px"><span id="pPwShow" style="font-size:17px;letter-spacing:.04em">${p.kept||p.pw?(PShow&&PShow.n===p.n?esc(PShow.pw):'••••••••'):'<small class="sub">Set a new one to see it here.</small>'}</span>${p.kept||p.pw?`<button class="btn" data-o="pshow" aria-expanded="${!!PShow}">${PShow==='ask'?'Cancel':PShow?'Hide':'Show'}</button>`:''}</div>
+  ${PShow==='ask'?`<form id="pOwnF"><label for="pOwn" class="sub" style="display:block;margin:4px 0 0">Your own password, to see ${p.owner?'it':'theirs'}</label><div class="field"><input id="pOwn" type="password" autocomplete="current-password" maxlength="100"><button class="btn solid" type="submit" id="pOwnGo">Show it</button></div><p class="err" id="pOwnE" role="alert"></p></form>`:''}
   <label for="pPw" class="sub" style="display:block;margin:10px 0 0">New password</label><div class="field"><input id="pPw" type="text" autocomplete="off" spellcheck="false"><button class="btn solid" data-o="ppw" data-needs="pPw" disabled>Set</button></div>
   <p class="fine" style="margin-top:8px">${p.owner?'Changing your own keeps this phone signed in.':'Changing the username or password signs them out everywhere until they use the new one.'}</p></section>
   <section><h3>Devices</h3><p class="sub" id="pDevSub">${p.dev.length} of ${p.lim} in use${full?' (full)':''}.</p>
@@ -3781,13 +3783,13 @@ function peopleHtml(back){
  <section class="rows">${PEO.people.map(x=>`<button class="srow nav" data-o="person" data-pn="${esc(x.n)}"><b>${esc(x.n)}${x.owner?' (you)':''}</b><em>${x.off?'Off':`${x.dev.length} of ${x.lim} devices${x.tries.length?' · tried more':''}`}</em>${svgChev}</button>`).join('')}</section>
  <section><h3>Add a person</h3><label for="nU" class="sub" style="display:block;margin:0">Username</label><div class="field"><input id="nU" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30"></div>
  <label for="nP" class="sub" style="display:block;margin:12px 0 0">Password</label><div class="field"><input id="nP" type="text" autocomplete="off" spellcheck="false"><button class="btn solid" data-o="padd" data-needs="nP" disabled>Add</button></div>
- <p class="fine" style="margin-top:10px">Send them the username and password yourself. Passwords are stored scrambled, so write them down; you can always set a new one.</p></section>`;
+ <p class="fine" style="margin-top:10px">Send them the username and password yourself. You can see this password later, so pick one they don’t use anywhere else.</p></section>`;
 }
 function peopleAct(act,o){
- if(act==='person'){PSel=o.dataset.pn;PShow=false;setPg='person';$('sheetTitle').textContent=PSel;reAbout();$('sheet').scrollTop=0;peopleLoad();return true}
+ if(act==='person'){PSel=o.dataset.pn;PShow='';setPg='person';$('sheetTitle').textContent=PSel;reAbout();$('sheet').scrollTop=0;peopleLoad();return true}
  if(act==='padd'){const u=$('nU').value.trim(),pw=$('nP').value;if(!u){toast('Type a username.');$('nU').focus();return true}peopleLoad('add',{name:u,pw}).then(ok=>{if(ok)toast(`Added ${u}. Send them their username and password.`)});return true}
  if(act==='ppw'){peopleLoad('pw',{name:PSel,pw:$('pPw').value}).then(ok=>{if(ok)toast('New password set.')});return true}
- if(act==='pshow'){PShow=!PShow;reAbout();return true}
+ if(act==='pshow'){const p=PEO.people.find(x=>x.n===PSel);PShow=PShow?'':p.pw?{n:p.n,pw:p.pw}:'ask';reAbout();const i=$('pOwn')||document.querySelector('[data-o=pshow]');if(i)i.focus();return true}
  if(act==='plim'){const p=PEO.people.find(x=>x.n===PSel),n=p.lim+(+o.dataset.d);peopleLoad('lim',{name:PSel,lim:n}).then(ok=>{if(ok)toast(`${PSel} can use ${n===1?'1 device':n+' devices'}.`)});return true}
  if(act==='poutall'){toast(`Sign ${PSel} out of every device?`,null,{label:'Sign out',fn:()=>peopleLoad('outall',{name:PSel}).then(ok=>{if(ok)toast(`${PSel} is signed out everywhere.`)})});return true}
  if(act==='prename'){const to=$('pName').value.trim();if(!to||to===PSel)return true;const was=PSel;peopleLoad('rename',{name:was,to}).then(ok=>{if(ok){PSel=to;if(PEO.people.some(x=>x.owner&&x.n===to)){DB.me=to;save()}$('sheetTitle').textContent=to;reAbout();toast(`Renamed to ${to}.`)}});return true}
@@ -3798,6 +3800,11 @@ function peopleAct(act,o){
  if(act==='signout'){apiPost('acct',{op:'out'});closeSheet();acctLock('Signed out.');return true}
  return false;
 }
+
+document.addEventListener('submit',async e=>{if(e.target.id!=='pOwnF')return;e.preventDefault();const p=$('pOwn').value,n=PSel,b=$('pOwnGo'),er=t=>{const x=$('pOwnE');if(x)x.textContent=t};if(!p){er('Type your password.');return}
+ b.disabled=true;er('');const r=await apiPost('acct',{op:'show',name:n,p});b.disabled=false;if(PSel!==n||PShow!=='ask')return;
+ if(r.status===200){PShow=r.data.pw?{n,pw:r.data.pw}:'';reAbout();if(!r.data.pw)toast('That password can’t be read any more. Set a new one.');else{const x=document.querySelector('[data-o=pshow]');if(x)x.focus();}return}
+ er(pwNo(r,'Can’t reach Cyren. Check your internet.','That didn’t work. Try again.'))});
 
 /* ---------- toast and sheets ---------- */
 let tt;
@@ -5404,7 +5411,7 @@ function aboutSheet(){
  ${sw('hol','Holiday songs','Off keeps Christmas and other holiday songs out of every station and chart.',DB.hol,'id="holSw"')}</section>${N()&&N().floating?`<div id="flt">${fltHtml(sw)}</div>`:''}`;
  if(setPg==='ai')return back+`<section class="rows">${sw('ai','Tell Cyren','“Say why” after you like, dislike or skip a song, and a Tell Cyren box in each station.',DB.ai!==false)}</section>${DB.aim?`<section><h3>Cyren remembers</h3><p class="sub">${esc(DB.aim)}</p><button class="btn" data-o="aimforget">Forget this</button></section>`:''}`;
  if(setPg==='acct'){const no=DB.sno&&(DB.sno.told||nowMs()-DB.sno.t0>=DAY);return back+`<section class="rows"><div class="kv srow"><span><b>Signed in as ${esc(DB.me||'')}</b><small>${DB.own?'Owner':''}</small></span><button class="btn" data-o="signout">Sign out</button></div>
- <div class="kv srow" id="acSaved">${no?'':DB.sok?`<i class="sic">${ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</i>`:''}<span><b>${no?'Not saving to your account':DB.sok?'Saved to your account':'Not saved to your account yet'}</b><small>${no?'Your newest likes and stations are not being saved.':''}${no&&DB.sok?' Last saved ':''}${DB.sok?agoText(DB.sok)+(no?'.':''):''}</small></span><button class="btn" data-o="savenow">Save now</button></div>${no?'<button class="srow nav" data-o="backup"><b>Save a backup file</b></button>':''}</section>`}
+ <div class="kv srow" id="acSaved">${no?'':DB.sok?`<i class="sic">${ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</i>`:''}<span><b>${no?'Not saving to your account':DB.sok?'Saved to your account':'Not saved to your account yet'}</b><small>${no?'Your newest likes and stations are not being saved.':''}${no&&DB.sok?' Last saved ':''}${DB.sok?agoText(DB.sok)+(no?'.':''):''}</small></span><button class="btn" data-o="savenow">Save now</button></div>${no?'<button class="srow nav" data-o="backup"><b>Save a backup file</b></button>':''}</section>${DB.own?'':'<p class="fine" id="acSees" style="margin:12px 4px 0">The person who runs this Cyren can see your username, password, devices and number of requests.</p>'}`}
  if(setPg==='people'||setPg==='person')return peopleHtml(back);
  if(setPg==='lyrics')return back+`<section class="rows">${sw('lyr','Lyrics','Tap the cover to read along.',DB.lyr!==false)}${sw('ly1','Show the current lyric','',DB.ly1)}</section>`;
  if(setPg==='look')return back+`<section><p class="sub" id="lookSub">Auto follows your phone.</p><div class="seg3" role="radiogroup" aria-labelledby="lookSub">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>`<button role="radio" aria-checked="${lk===k}" data-o="look" data-m="${k}">${t}</button>`).join('')}</div></section>`;
