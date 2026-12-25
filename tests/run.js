@@ -479,10 +479,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['live radio names the song on air, and a like saves that song'] = async () => {
-    const nat = () => { const calls = []; let n = 0; const P = (nm, f) => (a) => { calls.push([nm, a]); return Promise.resolve(f ? f(a) : {}); };
+    const nat = () => { const calls = []; const P = (nm, f) => (a) => { calls.push([nm, a]); return Promise.resolve(f ? f(a) : {}); };
       window.__native = { calls };
       window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P('info', () => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app' })), playing: P('playing'), backState: P('backState'), openUrl: P('openUrl'),
-        icy: P('icy', a => ({ title: !/n0\.mp3/.test(a.url) ? '' : ++n < 3 ? 'Hatchie - Lose It Again' : 'Big Thief - Vampire Empire' })) } } }; };
+        icy: P('icy', a => ({ title: !/n0\.mp3/.test(a.url) ? '' : !window.__later ? 'Hatchie - Lose It Again' : 'Big Thief - Vampire Empire' })) } } }; };
     const { ctx, page } = await open({ native: nat, mock: { audioSeconds: 60 } });
     const cors = { 'access-control-allow-origin': '*' };
     const many = Array.from({ length: 150 }, (_, i) => ({ stationuuid: 'n' + i, name: 'News ' + i, url_resolved: 'https://audio.test/n' + i + '.mp3', codec: 'MP3', hls: 0, country: i % 3 ? 'Germany' : 'The United States Of America', countrycode: i % 3 ? 'DE' : 'US', tags: 'news' }));
@@ -510,6 +510,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#up');
     ok(await S(page, () => { const l = Object.values(window.__cy.DB.liked); return l.some(x => x.t === 'Lose It Again' && x.a === 'Hatchie'); }), 'a like saves the song, not the station');
     ok(await page.locator('#up[aria-pressed=true]').count() === 1, 'and the button shows it');
+    await S(page, () => { window.__later = true; });/* the station moves on now, not after a set number of questions, which a busy computer could outrun */
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Vampire Empire', null, { timeout: 8000 });
     ok(await page.locator('#up[aria-pressed=false]').count() === 1, 'the next song on air starts unliked');
     ok(await S(page, () => { const c = window.__native.calls.filter(c => c[0] === 'playing').pop(); return c && c[1].title === 'Vampire Empire' && /Big Thief · News 0/.test(c[1].artist); }), 'the lock screen shows the song and the station');
@@ -527,6 +528,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       { k: 'live|k1', t: 'KEXP', a: 'The United States Of America', file: 'https://audio.test/k1.mp3', live: 1, tags: 'indie' },
       { k: 'live|s2', t: 'Some Talk', a: 'The United States Of America', file: 'https://audio.test/s2.mp3', live: 1, tags: 'talk' }] }); });
     await page.goto(page.url().split('#')[0] + '#explore'); await page.goto(page.url().split('#')[0] + '#start');
+    await sleep(1300); eq(await S(page, () => window.__native.calls.filter(c => c[0] === 'icy').length), 0, 'speed8: a station below the edge of the screen is not asked');
+    await S(page, () => document.getElementById('liveMine').scrollIntoView({ block: 'center' }));
     await page.waitForFunction(() => /Now: Hatchie – Lose It Again/.test(document.getElementById('liveMine').textContent), null, { timeout: 8000 }).catch(() => {});
     const subs = await S(page, () => [...document.querySelectorAll('#liveMine .stile small')].map(x => x.textContent));
     ok(subs[0] === 'Now: Hatchie – Lose It Again', 'a saved station names the song on air without being played: ' + JSON.stringify(subs));
@@ -663,6 +666,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       /* Deezer, made from the same stand-in catalog */
       if (u.startsWith('https://api.deezer.com/')) { dzAsked.push(u); const q = new URL(u), tr = q.pathname.match(/^\/track\/(\d+)$/);
         if (tr) return new Response(JSON.stringify({ id: +tr[1], preview: 'https://cdnt-preview.dzcdn.net/api/1/' + tr[1] + '.mp3?hdnea=exp=1' }));
+        if (/busytest/.test(u)) return new Response(JSON.stringify({ error: { type: 'Exception', message: 'Quota limit exceeded', code: 4 } }));
         const am = /^artist:"(.*)"$/.exec(q.searchParams.get('q') || ''), it = new URL('https://itunes.apple.com/search?media=music&entity=song&limit=' + (q.searchParams.get('limit') || 8) + '&term=' + encodeURIComponent(am ? am[1] : q.searchParams.get('q') || '') + (am ? '&attribute=artistTerm' : ''));
         const r = mock.itunes(it), res = ((r.json || JSON.parse(r.body || '{}')).results || []).filter(x => x.kind === 'song');
         return new Response(JSON.stringify({ data: res.map(x => ({ id: x.trackId, readable: true, title: x.trackName, duration: 200, explicit_lyrics: false, preview: 'https://cdnt-preview.dzcdn.net/old.mp3',
@@ -702,6 +706,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.waitForFunction(() => ap.currentTime > 0.2, null, { timeout: 10000 }).catch(() => {});
       ok(await S(page, () => ap.currentTime > 0.2 && /\/dzp\//.test(ap.currentSrc)) && dzpOk > 0, 'and it plays its Deezer preview: ' + await title(page));
       ok(!/Couldn’t reach Apple/.test(await toastText(page)) && (await title(page)).length > 0, 'no “Couldn’t reach Apple” message');
+      /* order1: Deezer's 'too many questions' arrives as an ordinary answer: it is passed on as busy and never kept, a real answer is kept for a day */
+      { const kept = new Map(), tk = await S(page, () => window.__cy.DB.tok), ask = async q => (await W.fetch(new Request('https://cypressreader.com/Cyren/api/dz/search?q=' + q, { headers: { 'X-Cyren-Token': tk } }), { CY })).status, n = q => dzAsked.filter(u => u.includes(q)).length;
+        globalThis.caches = { default: { match: async u => kept.get(u) && kept.get(u).clone(), put: async (u, r) => { kept.set(u, r); } } };
+        try { const st = [await ask('busytest'), await ask('busytest'), await ask('dreams%20kept'), await ask('dreams%20kept')]; eq(st.join() + ' ' + n('busytest') + n('kept'), '503,503,200,200 21', 'a busy answer from Deezer is not kept; a real one is'); } finally { delete globalThis.caches; } }
       await S(page, () => { document.cookie = 'cyt=; path=/Cyren; max-age=0'; }); await page.reload(); await page.waitForSelector('#u');
       ok(await S(page, () => !window.__cy), 'without the sign-in the app is held back again');
     } finally { globalThis.fetch = realFetch; await ctx.close(); }
@@ -922,7 +930,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { clearTimeout(saveT); }); log.length = 0; const w0 = K.puts.length; await S(page, () => syncNow());
     ok(log.length >= 1 && log[0].same && log[0].n < 60 && !log.some(x => x.m === 'POST') && K.puts.length === w0, 'nothing changed: a tiny answer and no save: ' + JSON.stringify(log));
     /* out of sight with a song playing and the station changing all the time; live radio saved, and Home left open */
-    await S(page, () => { radioToggle(mkTrack('Jazz One', 'France', { k: 'live|1', file: 'https://audio.test/l.mp3', live: 1 })); location.hash = 'start'; }); await sleep(1500);
+    await S(page, () => { radioToggle(mkTrack('Jazz One', 'France', { k: 'live|1', file: 'https://audio.test/l.mp3', live: 1 })); location.hash = 'start'; }); await sleep(600); await S(page, () => document.getElementById('liveMine').scrollIntoView({ block: 'center' })); await sleep(1200);
     ok(await S(page, () => window.__icy) > 0, 'on Home the saved radio station is asked what it is playing');
     await S(page, () => { window.__iv = setInterval(() => { window.__cy.curSt().when = Date.now(); save(); }, 700); save(); }); await page.waitForFunction(() => !syncing); log.length = 0;
     /* something has changed at the very moment of leaving (a save of its own just before would rightly leave nothing to do) */
@@ -1039,7 +1047,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#next'); await sleep(300);
     /* the mock plays previews; say the song was playing from a YouTube upload, as on the phone */
     const sk = await S(page, () => { const s = window.__cy.curSt(), tr = s.now; return { t: tr.t, a: tr.a, k: tr.k }; });
-    await S(page, () => { const tr = window.__cy.curSt().now; CACHE.set('yt', tr.k, ['aaaaaaaaaaa', 'bbbbbbbbbbb']); });
+    await S(page, () => { const tr = window.__cy.curSt().now; CACHE.set('yt', tr.k, ['aaaaaaaaaaa', 'bbbbbbbbbbb']); CACHE.set('ytq', tr.k, 'e' + RULES); });
     const w0 = await S(page, a => window.__cy.DB.artists[artistKey(a)] ? window.__cy.DB.artists[artistKey(a)].w : 0, sk.a);
     await S(page, () => { const tr = window.__cy.curSt().now; const o = Object.getOwnPropertyDescriptor(au, 'yid'); Object.defineProperty(au, 'yid', { get: () => ({ k: tr.k, id: 'aaaaaaaaaaa' }), configurable: true }); window.__yidO = o; });
     await page.click('#next'); await sleep(300);
@@ -1319,7 +1327,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForSelector('#v-start.on');
     const fb = await S(page, () => { const D = window.__cy.DB; for (let i = 0; i < 19; i++) window.fullNote(0); const before = !!D.ytBad; window.fullNote(0); return { before, bad: D.ytBad, paused: D.ytPause > Date.now(), kept: D.fullLog.length }; });
     eq(JSON.stringify(fb), '{"before":false,"bad":true,"paused":true,"kept":16}', 'twenty songs with none in full: Cyren notices, and stops asking YouTube for an hour');
-    await gear(page); eq(await text(page, '#ytBad'), 'Full songs aren’t coming through. Check for an update.', 'Settings says so in one line');
+    await gear(page); eq(await text(page, '#ytBad'), 'Full songs are away for now. Cyren tries again every 10 minutes.', 'Settings says so in one line');
     ok(await S(page, async () => (await window.ytFind({ k: 'x|y', t: 'X', a: 'Y' }, null)).length === 0), 'meanwhile songs play as previews without a lookup each');
     await S(page, () => { window.__cy.DB.ytPause = 0; window.fullNote(1); });
     ok(await S(page, () => !window.__cy.DB.ytBad) && await page.locator('#ytBad').count() === 0, 'the first full song after that clears the line');
@@ -1392,8 +1400,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     let { ctx, page } = await start({ mock: { audioSeconds: 6 } });
     const lg = await S(page, async () => { const m = document.getElementById('mark'); await m.decode().catch(() => {}); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.drawImage(m, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let op = 0, cy = 0, corner = d[3]; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { op++; if (d[i + 1] > 150 && d[i + 2] > 120 && d[i] < 120) cy++; } return { nat: m.naturalWidth, op, cy, corner }; });
     ok(lg.nat >= 256 && lg.op > 400 && lg.cy > lg.op * .5 && lg.corner === 0, 'the header shows the real logo picture: sharp, transparent around it, in its green and cyan: ' + JSON.stringify(lg));
-    await page.waitForFunction(() => window.__cy.BEAT.d, null, { timeout: 8000 }).catch(() => {});
-    const d = await S(page, () => { const d = window.__cy.BEAT.d; if (!d) return null; let hits = 0; for (let i = 1; i < d.n; i++) if (d.fx[i] > .6 && d.fx[i - 1] <= .6) hits++; return { n: d.n, hop: d.hop, hits }; });
+    await page.waitForFunction(() => [...window.__cy.BEAT.cache.values()][0], null, { timeout: 8000 }).catch(() => {});
+    const d = await S(page, () => { const d = [...window.__cy.BEAT.cache.values()][0]; if (!d) return null; let hits = 0; for (let i = 1; i < d.n; i++) if (d.fx[i] > .6 && d.fx[i - 1] <= .6) hits++; return { n: d.n, hop: d.hop, hits }; });
     ok(d && Math.abs(d.hop - .02) < .002 && d.n > 250, 'the preview was measured every 20 ms: ' + JSON.stringify(d));
     ok(d && d.hits >= 20 && d.hits <= 28, 'it found the 24 thumps in the 6-second test song: ' + (d && d.hits));
     const g = await S(page, () => { /* the logo bar steps aside on the player: measure it as Home shows it */ const app = document.getElementById('app'), pl = app.classList.contains('playing'); app.classList.remove('playing'); const b = document.querySelector('.markbox').getBoundingClientRect(), h = document.querySelector('header.top').getBoundingClientRect(), m = document.getElementById('mark').getBoundingClientRect(), n = document.querySelector('.brand > span:last-child').getBoundingClientRect(), a = document.getElementById('art');
@@ -1744,6 +1752,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const q = await S(page, () => { const s = window.__cy.curSt(); return [s.now].concat(s.queue).map(x => window.__cy.artistKey(x.a)); });
     let close = 0; for (let i = 1; i < q.length; i++) if (q.slice(Math.max(0, i - 3), i).includes(q[i])) close++;
     ok(close <= 2, 'Up next spaces its artists: ' + q.join(', '));
+    await ctx.close();
+  };
+  tests['recording1: the song itself, not its remix: version words are compared, Apple is asked again, a station passes over what is only another version'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } }); await startSong(page, 'dreams', 'Dreams'); await settled(page);
+    const r = await S(page, async () => { const o = {}, mk = (t, alb, ms, d) => ({ id: 1, t, a: 'Band', alb: alb || t, d: d || '1990-01-01', prev: 'https://audio.test/1.wav', art: '', url: '', g: 'Rock', ms: ms || 200000 }), P = (l, t) => (pickIT(l, t, 'Band') || {}).t;
+      o.cake = P([mk('Never Gonna (Cake Mix)', 0, 347000, '1987-01-01'), mk('Never Gonna', 0, 213000)], 'Never Gonna'); o.want = P([mk('Levels'), mk('Levels (Other Remix)'), mk('Levels (Skrillex Remix)')], 'Levels (Skrillex Remix)');
+      o.tv = P([mk('Love Story', 0, 0, '2008-01-01'), mk('Love Story (Taylor’s Version)', 0, 0, '2021-01-01')], "Love Story (Taylor's Version)"); o.tv0 = P([mk('Love Story (Taylor’s Version)', 0, 0, '2007-01-01'), mk('Love Story')], 'Love Story');
+      o.name = verGap('Live Forever', { t: 'Live Forever', alb: 'Definitely Maybe' }) + ',' + verGap('Rap', { t: 'Rap', alb: 'Alligator Bites Never Heal (Extended)' }) + ',' + verGap('Doll Parts', { t: 'Doll Parts', alb: 'Live Through This' }) + ',' + verGap('Song', { t: 'Song', alb: 'Live at Leeds' }) + ',' + verGap('Song', { t: 'Song (Radio Edit)', alb: '' }) + ',' + verGap('Song', { t: 'Song (2020 Mix)', alb: '' });
+      o.other = P([mk("Don't Fall, Pt. 2"), mk("Don't Fall (Live from Kingston)")], "Don't Fall");
+      const s0 = itSearch, asks = []; let A8, A25; itSearch = async (q, n) => { asks.push(n); return n > 8 ? A25 : A8; };
+      const ask = async (t, a8, a25) => { asks.length = 0; A8 = a8; A25 = a25; const tr = mkTrack(t, 'Band'); const it = await ensureIT(tr, true); return { tr, it, n: asks.join() }; };
+      const c1 = await ask('Creeper', [mk('Creeper (Acoustic)', 'Creeper EP')], [mk('Creeper (Acoustic)'), mk('Creeper')]); o.c1 = c1.it.t + ' ' + c1.n + ' ' + c1.it.ov;
+      const c2 = await ask('Sleeper', [mk('Sleeper (Acoustic)', 'Sleeper EP', 258000)], [mk('Sleeper (Acoustic)', 'Sleeper EP', 258000)]), st = curSt(); o.c2 = c2.it.ov + ' ' + c2.n; o.fits = [fits(st, Object.assign({ src: 'fans' }, c2.tr)), fits(st, Object.assign({ src: 'seed' }, c2.tr)), fits(st, Object.assign({ src: 'fans', pick: 1 }, c2.tr))].join();
+      const c3 = await ask('Keeper', [mk('Keeper (Extended Version)')], []); o.c3 = c3.it.ov + ' ' + fits(st, Object.assign({ src: 'fans' }, c3.tr)); const c4 = await ask('Beeper', [mk('Beeper')], []); o.c4 = c4.n; itSearch = s0;
+      const v = (id, t, len) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: t }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: 'Band - Topic' }] } } });
+      o.yt = ytPick([v('acousticccc', 'Sleeper (Acoustic)', '4:18'), v('therealsong', 'Sleeper', '3:33')], c2.tr, c2.it).join(); return o; });
+    eq(r.cake + ' | ' + r.want + ' | ' + r.tv + ' | ' + r.tv0, 'Never Gonna | Levels (Skrillex Remix) | Love Story (Taylor’s Version) | Love Story', 'the plain song beats an earlier remix, and a version asked for is the one found');
+    eq(r.name, '0,0,0,2,1,0', 'a name that only holds the word is not another version, nor an extended album; a concert album is');
+    eq(r.other, "Don't Fall (Live from Kingston)", 'the song in another version still beats a different song');
+    eq(r.c1, 'Creeper 8,25 undefined', 'only an acoustic copy among the first 8: Apple is asked for 25, and the song itself is found'); eq(r.c4, '8', 'a plain find asks once');
+    eq(r.c2 + ' ' + r.fits, 'Acoustic version 8,25 false,true,true', 'only another version anywhere: a station passes over it, a song you chose plays');
+    eq(r.c3, 'Extended version true', 'an extended copy is better than nothing'); eq(r.yt, 'therealsong', 'another version’s length never judges the full song');
+    await S(page, () => { curSt().now.it.ov = 'Acoustic version'; renderPreview(); });
+    eq(await S(page, () => getComputedStyle(document.getElementById('artist'), '::before').content), '"Acoustic version · "', 'the player says which version it is'); await noOverflow(page, 'recording1'); await shot(page, 'recording1');
     await ctx.close();
   };
   tests['what a station may play: era, range, clean lyrics, blocked artists, Your taste'] = async () => {
@@ -3027,7 +3059,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    me.pauseVideo=()=>{if(s===1){base+=(Date.now()-t0)/1000;set(2)}};
    me.stopVideo=()=>{base=0;set(5)};me.seekTo=v=>{base=v;t0=Date.now();(L.seeks=L.seeks||[]).push(v)};
    me.getCurrentTime=()=>s===1?base+(Date.now()-t0)/1000:base;me.getDuration=()=>s===-1||s===5&&!base?0:241;
-   me.mute=()=>{muted=true};me.unMute=()=>{muted=false};me.setVolume=v=>{vol=v;L.vol=L.vol||new Map();L.vol.set(me,v)};me._s=()=>s;me._m=()=>muted;me._v=()=>vol;me._id=()=>id;me._end=()=>{base=241;set(0)};
+   me.mute=()=>{muted=true};me.unMute=()=>{muted=false};me.setVolume=v=>{vol=v;L.vol=L.vol||new Map();L.vol.set(me,v)};me._s=()=>s;me._m=()=>muted;me._v=()=>vol;me._id=()=>id;me._err=()=>o.events.onError&&o.events.onError({data:2});me._end=()=>{base=241;set(0)};
    const live=()=>L.ps.find(p=>p._s()===1&&!p._m())||L.ps[L.ps.length-1];L.end=()=>live()._end();L.systemPause=()=>live().pauseVideo();
    setTimeout(()=>o.events.onReady&&o.events.onReady({target:me}),20)}};window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()})();`;
   async function ytOpen(o) {
@@ -3212,8 +3244,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const nextReady = page => page.waitForFunction(() => { const s = window.__cy.curSt(), q = s.queue[0]; return q && q.it && (window.__cy.CACHE.get('yt', q.k) || []).length; }, null, { timeout: 10000 });
   const sounding = page => S(page, () => window.__yt.ps.some(p => p._s() === 1 && !p._m()));
   /* the next songs are not looked up yet, and a lookup takes a while or fails: window.__slow in ms, window.__cut true */
-  const lookups = page => S(page, () => { const it = window.fetch; window.fetch = async (u, o) => { if (/itunes\.apple\.com/.test(String(u && u.url || u))) { if (window.__slow) await new Promise(r => setTimeout(r, window.__slow)); if (window.__cut) throw new TypeError('Failed to fetch'); } return it(u, o); }; });
-  const forget = page => S(page, () => { const c = window.__cy; for (const q of c.curSt().queue) { delete q.it; delete c.CACHE.ns('it')[q.k]; } });
+  const lookups = page => S(page, () => { const it = window.fetch; window.fetch = async (u, o) => { if (/itunes\.apple\.com/.test(String(u && u.url || u))) { if (window.__slow) await new Promise(r => setTimeout(r, window.__slow)); if (window.__cut) throw new TypeError('Failed to fetch'); } return it(u, o); };
+    /* no signal is no signal: YouTube’s search is cut as well */
+    const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp, was = H && H.request; if (H) H.request = o => window.__cut ? Promise.reject(new Error('cut')) : was(o); });
+  const forget = page => S(page, () => { const c = window.__cy; for (const q of c.curSt().queue) { delete q.it; delete c.CACHE.ns('it')[q.k]; delete c.CACHE.ns('yt')[q.k]; } });
   tests['21 Dec: Pause always pauses, Play always plays, and Android never hears "paused" between two songs'] = async () => {
     const { ctx, page } = await ytStation(); await lookups(page);
     const pd = () => S(page, () => window.__cy.au.paused), cmd = c => S(page, c => window.cyMedia(c), c);
@@ -3253,10 +3287,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     let { ctx, page } = await ytStation({ test: { fast: true, ytStall: 1500, netMs: 150 } }); await lookups(page);
     const T = () => S(page, () => window.__cy.curSt().now.t), ka = () => S(page, () => window.__ka.slice(-1)[0].playing);
     /* a song in line that is already looked up goes first */
-    const L = await S(page, () => { const c = window.__cy, s = c.curSt(); const [a, b] = s.queue; delete a.it; delete c.CACHE.ns('it')[a.k]; window.__cut = true; return { a: a.t, b: b.t, hasB: !!(b.it || c.CACHE.get('it', b.k)), n: s.plays }; });
+    const L = await S(page, () => { const c = window.__cy, s = c.curSt(); const [a, b] = s.queue; delete a.it; delete c.CACHE.ns('it')[a.k]; delete c.CACHE.ns('yt')[a.k]; window.__cut = true; return { a: a.t, b: b.t, hasB: !!(b.it || c.CACHE.get('it', b.k)), n: s.plays }; });
     if (!L.hasB) await S(page, () => { window.__cut = false; }), await S(page, () => { const c = window.__cy; return c.ensureIT(c.curSt().queue[1]); }), await S(page, () => { window.__cut = true; });
     await page.click('#next'); await page.waitForFunction(b => window.__cy.curSt().now.t === b, L.b, { timeout: 3000 }).catch(() => {}); await sleep(400);
-    ok(await T() === L.b && await sounding(page) && await S(page, a => window.__cy.curSt().queue[0].t === a, L.a), 'a song that cannot be looked up waits in line, and one already looked up plays');
+    ok(await T() === L.b && await S(page, () => !window.__cy.au.paused) && await S(page, a => window.__cy.curSt().queue[0].t === a, L.a), 'a song that cannot be looked up waits in line, and one already looked up plays');
     eq(await S(page, () => window.__cy.curSt().plays), L.n + 1, 'and only the song that played is counted');
     /* nothing is looked up: it tries again by itself, the phone having said nothing about being offline */
     await forget(page); await S(page, () => { window.__cy.au.currentTime = 200; }); await page.click('#next'); await page.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 5000 }).catch(() => {});
@@ -3435,7 +3469,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { Object.defineProperty(navigator, 'onLine', { get: () => window.__off ? false : true, configurable: true }); window.__off = true; window.__cy.au.dispatchEvent(new Event('error')); });
     await sleep(300);
     eq(await S(page, () => window.__cy.curSt().now.k), k, 'offline, a failing song is held, not skipped');
-    ok(/Offline/.test(await toastText(page)), 'and Cyren says it is waiting: ' + await toastText(page));
+    await page.waitForFunction(() => /holding/.test(document.getElementById('why').textContent), null, { timeout: 5000 }).catch(() => {}); eq(await text(page, '#why'), 'No signal. Your song is holding.', 'and Cyren says it is waiting, under the artist');
     await S(page, () => { window.__off = false; dispatchEvent(new Event('online')); });
     await page.waitForFunction(() => !window.__cy.NET.wait && !window.__cy.au.paused, null, { timeout: 6000 });
     eq(await S(page, () => window.__cy.curSt().now.k), k, 'back online, the same song carries on');
@@ -4020,9 +4054,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* same volume: on by default, and a loud song comes down */
     ok(await S(page, () => window.__cy.DB.level !== false), 'same volume is on at first');
     await gear(page, 'play'); await page.locator('input[name=level]').check(); await page.click('#sheetClose');
-    await S(page, () => { const tr = window.__cy.curSt().now; tr.r = tr.r || 'rec-test'; window.__cy.CACHE.set('snd', tr.r, [120, 6, -10]); window.__cy.volTick(); });
-    const v = await S(page, () => window.__cy.au.volume);
-    ok(v > .33 && v < .37, 'with same volume on, a song measured 10 dB loud plays at about a third (9 dB down, the most the wider range turns a song down): ' + v);
+    /* order1: the number may come late: close to what was playing it waits for the song's next play; far off it moves there slowly */
+    const lt = await S(page, async () => { const c = window.__cy, tr = c.curSt().now, w = n => new Promise(r => setTimeout(r, n)); c.CACHE.set('snd', tr.r, 0); c.CACHE.set('es', tr.k, 0); tr.r = ''; CACHE.set('snd2', tr.k, 0);
+      c.volTick(); while (!(c.au.currentTime > 1.6)) await w(50); const a = c.au.volume; CACHE.set('snd2', tr.k, [120, 6, a > .5 ? -11 : -8, 1]); await w(1500); const near = c.au.volume; CACHE.set('snd2', tr.k, [120, 6, 6, 1]); await w(1200); const far = c.au.volume; const target = c.levelOf(); LV.k = ''; c.volTick(); return { a, near, far, target, next: c.au.volume }; });
+    ok(lt.near === lt.a, 'a loudness number that arrives late and is close leaves this song alone: ' + JSON.stringify(lt));
+    ok(lt.target === 1 && lt.far > lt.near && lt.far < .6 && lt.next === 1, 'one far off moves there over seconds, and the next play starts at it: ' + JSON.stringify(lt));
+    /* order1: 'busy' from the music service is not written down as 'no number' */
+    const dz = await S(page, async () => { const o = {}, ap0 = apiPost, tk = DB.tok, nd = TEST.noDzGain; DB.tok = 'x'; TEST.noDzGain = false; const w = () => new Promise(r => setTimeout(r, 30)), ask = async (k, f) => { apiPost = async p => ({ status: 200, data: f(p) }); dzGain({ k, t: 'Song', a: 'Band' }); await w(); return CACHE.get('dzg', k); };
+      const hit = { data: [{ id: 5, title: 'Song', artist: { name: 'Band' } }] }, busy = { error: { code: 4 } };
+      o.busy = [await ask('z1', () => busy), await ask('z2', p => /search/.test(p) ? hit : busy)].map(String).join(); o.none = await ask('z3', () => ({ data: [] })); o.yes = await ask('z1', p => /search/.test(p) ? hit : { id: 5, gain: -8.84 }); apiPost = ap0; if (tk) DB.tok = tk; else delete DB.tok; TEST.noDzGain = nd; return o; });
+    eq(JSON.stringify(dz), '{"busy":"undefined,undefined","none":0,"yes":-8.8}', 'a busy answer is asked again later; a real "nothing" is remembered');
     await gear(page, 'play'); await page.locator('input[name=level]').uncheck(); await page.click('#sheetClose');
     await S(page, () => window.__cy.volTick()); eq(await S(page, () => window.__cy.au.volume), 1, 'off again: full volume');
     /* sleep timer: from the song's options */
@@ -4732,11 +4773,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* F2 */
     const f2 = await S(page, () => { const T = (g, x) => Object.assign({ t: 'S', a: 'A', it: { g, d: '2015-01-01' } }, x || {}), o = {}; delete DB.xfade; DB.smooth = true;
       CACHE.set('snd', 'd1', [124, 7]); CACHE.set('snd', 'd2', [126, 7]); CACHE.set('key', 'd1', 5); CACHE.set('key', 'd2', 5); CACHE.set('snd', 'p1', [100, 8]); CACHE.set('snd', 'p2', [140, 8]); CACHE.set('snd', 'p3', [101, 5]); CACHE.set('key', 'p1', 1); CACHE.set('key', 'p4', 6); CACHE.set('snd', 'p4', [100, 8]);
-      o.auto = chgOf(); o.pop = blendFor(T('Pop'), T('Pop')); o.old = blendFor(T('Rock', { it: { g: 'Rock', d: '1977-02-04' } }), T('Rock')); o.classical = blendFor(T('Classical'), T('Pop')); o.jazz = blendFor(T('Pop'), T('Jazz'));
+      o.auto = chgOf(); o.pop = blendFor(T('Pop'), T('Pop')); o.old = blendFor(T('Rock', { r: 'p1', it: { g: 'Rock', d: '1977-02-04' } }), T('Rock', { r: 'p1' })); o.oldFar = blendFor(T('Rock', { r: 'p3', it: { g: 'Rock', d: '1977-02-04' } }), T('Rock', { r: 'p1' })); o.classical = blendFor(T('Classical'), T('Pop')); o.jazz = blendFor(T('Pop'), T('Jazz'));
       o.live = blendFor(T('Rock', { t: 'Song (Live at Leeds)' }), T('Rock')); o.hiphop = blendFor(T('Hip-Hop/Rap'), T('Pop')); o.dance = blendFor(T('Dance', { r: 'd1' }), T('Electronic', { r: 'd2' }));
       o.tempo = blendFor(T('Pop', { r: 'p1' }), T('Pop', { r: 'p2' })); o.drop = blendFor(T('Pop', { r: 'p1' }), T('Pop', { r: 'p3' })); o.clash = blendFor(T('Pop', { r: 'p1' }), T('Pop', { r: 'p4' }));
       DB.xfade = 3; o.fixed = blendFor(T('Dance', { r: 'd1' }), T('Electronic', { r: 'd2' })); o.sel = chgOf(); DB.xfade = 'auto'; o.sel2 = chgOf(); DB.smooth = false; o.off = chgOf(); DB.smooth = true; delete DB.xfade; return o; });
-    eq(JSON.stringify(f2), JSON.stringify({ auto: 'auto', pop: 6, old: 9, classical: 0, jazz: 0, live: 0, hiphop: 3, dance: 11, tempo: 3, drop: 3, clash: 3, fixed: 3, sel: '3', sel2: 'auto', off: 'off' }), 'F2: Auto chooses the blend for each pair, and a set length still wins');
+    eq(JSON.stringify(f2), JSON.stringify({ auto: 'auto', pop: 6, old: 9, oldFar: 6, classical: 0, jazz: 0, live: 0, hiphop: 3, dance: 10, tempo: 3, drop: 3, clash: 3, fixed: 3, sel: '3', sel2: 'auto', off: 'off' }), 'F2: Auto chooses the blend for each pair, and a set length still wins');
     /* F3, F4, F5, F6 */
     const o = await S(page, () => { const st = window.__cy.curSt(), rt = rtOf(st), o = {}; TEST.noRandom = true;
       const mk = (t, a, x) => addCand(st, mkTrack(t, a, Object.assign({ src: 'fans', rank: 20 }, x || {}))); ['Twin Act', 'Odd Act'].forEach(a => { mk('Pad A', a); mk('Pad B', a); });
@@ -4753,8 +4794,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       o.open = sc(own, { pos: 0, psy: null }) / sc(own, { pos: 3, psy: null }); o.open2 = sc(deepc, { pos: 0, psy: null }) / sc(deepc, { pos: 3, psy: null });
       st.seeds = seeds; st.fp = fp; st.queue = q; SIT.t = S0.t; SIT.n = S0.n;
       /* F5 */
-      const k = st.now.k, lv = g => { CACHE.set('dzg', k, g); return Math.round(levelOf() * 100) / 100; }; const yt = au.yt; o.lv = [lv(-10), lv(-4), lv(-1), lv(2.5), lv(6)].join(); o.yt = yt;
-      CACHE.set('dzg', k, 0); const r0 = st.now.r; st.now.r = 'lvl'; CACHE.set('snd', 'lvl', [100, 5, -6]); o.ab = Math.round(levelOf() * 100) / 100; CACHE.set('snd', 'lvl', [100, 5]); const e = CACHE.get('es', k), s2 = CACHE.get('snd2', k); CACHE.set('es', k, 0); CACHE.set('snd2', k, 0); o.unknown = levelOf(); CACHE.set('es', k, e || 0); CACHE.set('snd2', k, s2 || 0); st.now.r = r0;
+      const k = st.now.k, lv = g => { CACHE.set('dzg', k, g); return Math.round(levelOf() * 100) / 100; }; const yt = au.yt; o.lv = [lv(-3.9), lv(-8.8), lv(-14.8), lv(-25.5)].join(); o.yt = yt;
+      CACHE.set('dzg', k, 0); const r0 = st.now.r; st.now.r = 'lvl'; CACHE.set('snd', 'lvl', [100, 5, 2]); o.ab = Math.round(levelOf() * 100) / 100; CACHE.set('snd', 'lvl', [100, 5]); const e = CACHE.get('es', k), s2 = CACHE.get('snd2', k); CACHE.set('es', k, 0); CACHE.set('snd2', k, 0); o.unknown = Math.round(levelOf() * 100) / 100; o.src = [songL({ k: 'q1' }, true)]; CACHE.set('snd2', 'q1', [100, 5, -6, 1]); CACHE.set('es', 'q1', [100, 5, -9]); o.src.push(songL({ k: 'q1' }, true), songL({ k: 'q1' }, false)); CACHE.set('dzg', 'q1', -20); o.src.push(songL({ k: 'q1' }, true), songL({ k: 'q1' }, false));
+      { const a = { id: 'album', now: { k: 'q1' }, queue: [{ k: 'q2' }, { k: 'q3' }] }; CACHE.set('dzg', 'q2', -14.6); albLevel(a); o.alb = a.lvl; CACHE.set('dzg', 'q3', -5); albLevel(a); o.alb2 = a.lvl; }
+      CACHE.set('es', k, e || 0); CACHE.set('snd2', k, s2 || 0); st.now.r = r0;
       /* F6 */
       const cal = DB.cal; DB.cal = []; const ph = mkTrack('Phone Only', 'Meter Act', {}); CACHE.set('snd2', ph.k, [120, 5, null, 0.3]); o.raw = JSON.stringify(sndOf(ph));
       for (let i = 0; i < 49; i++) DB.cal.push([1 + i % 9, 2 + i % 9]); calFit.n = -1; o.at49 = sndOf(ph).en; DB.cal.push([3, 4]); calFit.n = -1; o.at50 = sndOf(ph).en; CACHE.set('snd2', ph.k, [120, 5, null, 0.05]); o.unsure = sndOf(ph).bpm;
@@ -4766,7 +4809,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(o.mellow === 7 && o.dial === (await S(page, () => ETARGET[4])), 'F4: half size on a mellow station, flat when the Energy dial is set by hand (' + o.mellow + ', ' + o.dial + ')');
     eq(o.pos + ' ' + o.away + ' ' + o.fresh + ' ' + o.second, '7 -1,2 0 1', 'F4: the place in the wave counts songs heard this sitting, and 30 minutes away starts over');
     ok(Math.abs(o.open - 2.5) < 0.01 && Math.abs(o.open2 - 1) < 0.01, 'F4: a sitting opens with a well-known song by the station’s own artist');
-    eq(o.lv + ' ' + o.ab + ' ' + o.unknown, (o.yt ? '0.47,0.47,0.67,1,1 0.47' : '0.35,0.47,0.67,1,1 0.38') + ' 0.6', 'F5: loud songs play about half way down so quiet ones can meet them; Deezer first, then the measured number, a middle setting when unknown');
+    eq(o.lv + ' ' + o.ab + ' ' + o.unknown, (o.yt ? '0.63,0.63,0.76,1 1 0.63' : '0.22,0.38,0.76,1 1 0.4'), 'order1: a loud song comes down and a quiet one stays up; Deezer first, then the measured number, a middle setting when unknown');
+    eq(JSON.stringify(o.src) + ' ' + o.alb + ' ' + o.alb2, '[null,-9,-16,-20.8,-16] -15.4 -15.4', 'order1: each source is read its own way, a preview by its own clip; an album is set by the loudest song known at its start and not changed after');
     eq(o.raw + ' ' + o.at49 + ' ' + o.at50 + ' ' + o.unsure + ' ' + o.pair, '{"bpm":120,"en":5,"own":true} 5 6 0 1:4,6', 'F6: from 50 pairs on the phone’s readings are moved onto the library’s scale; an unsure tempo is ignored');
     await ctx.close();
   };
@@ -4829,6 +4873,254 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/^70s .+ radio$/.test(ts.name) && ts.era === '1970' && ts.n >= 2 && /1970 to 1979/.test(ts.desc), 'C7: the station carries the decade, a lineup and a one-line description: ' + JSON.stringify(ts));
     await ctx.close();
   };
+  tests['recording5 and recording7: how long an answer about a song is kept, a bad spell at YouTube, and the shared list'] = async () => {
+    const r = await ytOpen({ test: { fast: true, ytStall: 1500, api: '/apitest/' }, store: { v: 1, stations: [], tok: 'a.b' } }); const { ctx, page } = r;
+    await page.evaluate(() => { window.__v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); });
+    await page.waitForSelector('#v-start.on');
+    const o = await S(page, async () => { const c = window.__cy, C = c.CACHE, D = 864e5, out = {}, it = { ms: 200000, alb: 'Alb', d: '2001-01-01' };
+      const age = (k, d) => { for (const n of ['yt', 'ytq', 'it', 'ytx']) if (C.ns(n)[k]) C.ns(n)[k][0] = Date.now() - d * D; };
+      const asks = async (tr, i) => { const n = window.__yt.search.length; const L = await c.ytFind(tr, i || it).catch(() => 'fail'); return (window.__yt.search.length > n ? 'asked ' : 'kept ') + (L.join ? L.length : L); };
+      const V = window.__v, none = () => ({ x: [V('other000001', 'Somebody Else - Other', '3:20', 'Nobody')] }), sure = () => ({ x: [V('sure0000001', 'Act - Song (Official Audio)', '3:20', 'Act', 'VERIFIED_ARTIST')] }), video = () => ({ x: [V('video000001', 'Act - Song (Official Music Video)', '3:30', 'Act', 'VERIFIED_ARTIST')] });
+      const tr = k => ({ k, t: 'Song', a: 'Act' }), run = async (k, ans, days, i) => { window.__ytAnswer = ans; const L = [await asks(tr(k), i)]; for (const d of days) { age(k, d); L.push(d + 'd ' + await asks(tr(k), i)); } return L.join(', '); };
+      out.none = await run('n1', none, [3.9, 4.1]); out.nu = await run('n2', none, [0.9, 1.1], Object.assign({}, it, { d: new Date(Date.now() - 5 * D).toISOString().slice(0, 10) }));
+      out.loose = await run('l1', video, [13, 15]); out.sure = await run('s1', sure, [59, 61]);
+      window.__ytAnswer = () => ({ x: [] }); out.odd = await asks(tr('o1')) + ' ' + String(C.get('yt', 'o1'));
+      /* a choice saved under older rules: asked again, and still used when the search fails */
+      C.set('yt', 'r1', ['older000001']); window.__ytAnswer = () => ({ x: [] }); out.old = (await c.ytFind(tr('r1'), it)).join(); window.__ytAnswer = sure; out.old2 = (await c.ytFind(tr('r1'), it)).join();
+      /* a remix keeps notes of its own */
+      const lv = { k: 'levels|avicii', t: 'Levels', a: 'Avicii' }, rm = { k: 'levels|avicii', t: 'Levels (Skrillex Remix)', a: 'Avicii' }; out.keys = itKey(lv) + ' / ' + itKey(rm);
+      window.__ytAnswer = q => ({ x: [/Skrillex/.test(q) ? V('remix000001', 'Avicii - Levels (Skrillex Remix) (Official Audio)', '3:20', 'Avicii', 'VERIFIED_ARTIST') : V('plain000001', 'Avicii - Levels (Official Audio)', '3:20', 'Avicii', 'VERIFIED_ARTIST')] });
+      out.two = [(await c.ytFind(lv, it)).join(), (await c.ytFind(rm, it)).join(), (await c.ytFind(lv, it)).join()].join(' ');
+      /* recording7: the shared list */
+      window.__ytAnswer = sure; C.set('ytv', 'v1', { no: [], ok: 'ZZZZZZZZZZZ' }); out.made = (await c.ytFind(tr('v1'), it)).join();
+      window.__ytAnswer = () => ({ x: [0, 1, 2, 3].map(i => V('own0000000' + i, 'Act - Song (Official Audio)', '3:2' + i, 'Act', 'VERIFIED_ARTIST')) }); C.set('ytv', 'v2', { no: [], ok: 'own00000003' }); out.fourth = (await c.ytFind(tr('v2'), it)).join();
+      window.__ytAnswer = () => undefined; C.set('ytv', 'v3', { no: [], ok: 'own00000001' }); out.fail = (await c.ytFind(tr('v3'), it)).join();
+      /* three different songs refused in a row */
+      for (const k of ['x1', 'x2']) c.au.onYtFail(k); out.b2 = !!C.get('ytx', 'x2') + ' ' + (c.DB.ytPause > Date.now()); c.au.onYtFail('x2'); out.same = String(c.DB.ytPause > Date.now()); c.au.onYtFail('x3');
+      out.b3 = ['x1', 'x2', 'x3'].map(k => !!C.get('ytx', k)).join() + ' ' + Math.round((c.DB.ytPause - Date.now()) / 6e4); c.DB.ytPause = 0;
+      /* what older versions wrote down once: 'not on Apple' and 'would not play' are forgotten, a real find stays */
+      localStorage.setItem('cyphonic.c.it', JSON.stringify({ a: [Date.now(), 0], b: [Date.now(), { t: 'B', a: 'A' }] })); localStorage.setItem('cyphonic.c.ytx', JSON.stringify({ a: [Date.now(), 1] })); delete C.mem.it; delete C.mem.ytx; out.zero = [C.get('it', 'a'), (C.get('it', 'b') || {}).t, C.get('ytx', 'a')].join();
+      /* "not on Apple" is asked again after 3 days */
+      C.set('it', 'q|a', 0); let looked = 0; const q0 = itq.add; itq.add = u => { looked++; return Promise.resolve({ results: [] }); }; await ensureIT({ k: 'q|a', t: 'Q', a: 'A' }); const l1 = looked; age('q|a', 3.1); await ensureIT({ k: 'q|a', t: 'Q', a: 'A' }); itq.add = q0; out.apple = l1 + ' then ' + (looked > 0);
+      return out; });
+    eq(o.none, 'asked 0, 3.9d kept 0, 4.1d asked 0', 'recording5: "nothing found" is asked again after 4 days'); eq(o.nu, 'asked 0, 0.9d kept 0, 1.1d asked 0', 'recording5: after one day for a new song');
+    eq(o.loose, 'asked 1, 13d kept 1, 15d asked 1', 'recording5: a music video is kept 14 days'); eq(o.sure, 'asked 1, 59d kept 1, 61d asked 1', 'recording5: a sure match 60');
+    eq(o.odd, 'asked fail undefined', 'recording5: an answer that cannot be read is a failure, and nothing is written down');
+    eq(o.old + ' ' + o.old2, 'older000001 sure0000001', 'recording5: a choice made under older rules is looked up again, and used when that fails');
+    eq(o.keys, 'levels|avicii / levels|avicii~skrillex remix', 'recording5: a remix keeps a note of its own'); eq(o.two, 'plain000001 remix000001 plain000001', 'recording5: so the song and the remix each find their own upload');
+    eq(o.made, 'sure0000001', 'recording7: an upload this phone did not find itself is not put first'); eq(o.fourth, 'own00000003,own00000000,own00000001', 'recording7: one it did accept goes first, even from fourth place'); eq(o.fail, 'own00000001', 'recording7: and when the search fails the shared one is still used');
+    eq(o.b2 + ' ' + o.same + ' ' + o.b3, 'true false false false,false,false 10', 'recording5: three different songs refused in a row are trouble at YouTube: their notes go, and it is asked again in 10 minutes');
+    eq(o.zero, ',B,', 'recording5: old notes of nothing are cleared once'); eq(o.apple, '0 then true', 'recording5: "not on Apple" is asked again after 3 days');
+    await ctx.close();
+  };
+  /* a phone with full songs, signed in: Deezer through Cyren's server, and Apple as the test says (window.__apple: 'ok', 'err', 'silent') */
+  const spOpen = async (tok, extra) => { const r = await ytOpen({ test: Object.assign({ fast: true, ytStall: 1500, api: '/apitest/', itMs: 700, noDzGain: true, noDzTop: true, noBrief: true }, extra || {}), store: { v: 1, stations: [], tok: tok ? 'a.b' : '' } }); r.apple = 'ok'; r.asked = 0;
+    await r.ctx.route(/^https:\/\/itunes\.apple\.com\//, x => { if (r.apple === 'ok') return x.fallback(); if (/\/search\?/.test(x.request().url())) r.asked++; if (r.apple === 'silent') return; x.fulfill({ status: 500, body: '' }); });
+    await r.ctx.route(/\/Cyren\/api\/dzp\//, x => x.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }));
+    await r.page.evaluate(() => { const H = window.Capacitor.Plugins.CapacitorHttp, was = H.request; window.__dz = []; window.__ytv = [];
+      H.request = o => { const m = /apitest\/dz\/search\?q=([^&]*)/.exec(o.url); if (m) { window.__dz.push(decodeURIComponent(m[1])); const q = decodeURIComponent(m[1]); return window.__dzDown ? Promise.resolve({ status: 503, data: {} }) : Promise.resolve({ status: 200, data: { data: window.__cy.curSt() && window.__cy.curSt().now ? [{ id: 77, readable: true, title: window.__cy.curSt().now.t, preview: 'p', duration: 240, artist: { id: 5, name: window.__cy.curSt().now.a }, album: { title: 'Alb', cover_big: '' } }] : [] } }); }
+        if (/apitest\/ytv\?/.test(o.url)) { window.__ytv.push(decodeURIComponent(o.url.split('k=')[1])); if (window.__tip === 'hang') return new Promise(() => {}); if (window.__tip) return new Promise(r => setTimeout(() => r({ status: 200, data: { r: window.__tipR || {} } }), window.__tip)); }
+        return was(o); };
+      const v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); window.__v = v;
+      const h = s => [...s].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 1e9, 7); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q.startsWith(x.a + ' ' + x.t)) || { t: q, a: q }; return { x: ['a', 'b'].map(n => v((n + h(tr.a + tr.t).toString(36) + 'xxxxxxxxxxx').slice(0, 11), tr.a + ' - ' + tr.t + ' (Official Audio)', '4:01', tr.a, 'VERIFIED_ARTIST')) }; }; });
+    await r.page.waitForSelector('#v-start.on'); return r; };
+  const spSing = (page, ms) => page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: ms || 6000 });
+  /* a song nobody has looked up yet, put first in line and started */
+  const spNew = (page, t) => S(page, t => { const c = window.__cy, st = c.curSt(), tr = c.mkTrack ? c.mkTrack(t, 'New Act', {}) : mkTrack(t, 'New Act', {}); st.queue.unshift(tr); window.__t0 = Date.now(); advance(st); }, t);
+  tests['speed1: a day without Apple’s song search: Deezer answers, or YouTube with the name alone'] = async () => {
+    let r = await spOpen(true), { ctx, page } = r; await startSong(page, 'dreams', 'Dreams'); await spSing(page);
+    r.apple = 'err'; await spNew(page, 'Song One'); await page.waitForFunction(() => window.__cy.curSt().now.t === 'Song One'); await spSing(page);
+    ok(/^dz/.test(await S(page, () => window.__cy.curSt().now.it.id)), 'speed1: Apple answers with an error: Deezer is asked, and the song plays');
+    await spNew(page, 'Song Two'); await page.waitForFunction(() => window.__cy.curSt().now.t === 'Song Two'); await spSing(page); await page.waitForFunction(() => itq.down > Date.now(), null, { timeout: 5000 });
+    await sleep(300); r.asked = 0; await spNew(page, 'Song Three'); await page.waitForFunction(() => window.__cy.curSt().now.t === 'Song Three'); await spSing(page);
+    ok(r.asked === 0 && await S(page, () => itq.down - Date.now() > 2.8e5), 'speed1: after two failures Apple is left alone for 5 minutes'); eq(await S(page, () => document.getElementById('toast').classList.contains('show')), false, 'speed1: nothing is said on screen');
+    /* silence instead of an error */
+    r.apple = 'silent'; await S(page, () => { itq.down = 0; itq.bad = 0; }); await spNew(page, 'Song Four'); await page.waitForFunction(() => window.__cy.curSt().now.t === 'Song Four'); await spSing(page); const ms = await S(page, () => Date.now() - window.__t0); ok(ms < 5000, 'speed1: a silent Apple costs its own limit, not 12 seconds: ' + ms + ' ms');
+    /* back again: a stand-in answer is asked again after 3 days */
+    r.apple = 'ok'; await S(page, () => { itq.down = 0; itq.cool = 0; }); eq(await S(page, async () => { const C = window.__cy.CACHE; C.set('it', 'dreams|z', { id: 'dz1', t: 'Dreams', a: 'Fleetwood Mac', rv: RULES, prev: 'p' }); const a = (await ensureIT({ k: 'dreams|z', t: 'Dreams', a: 'Fleetwood Mac' })).id; C.ns('it')['dreams|z'][0] -= 4 * 864e5; const b = (await ensureIT({ k: 'dreams|z', t: 'Dreams', a: 'Fleetwood Mac' })).id; return a + ' ' + /^\d+$/.test(b); }), 'dz1 true', 'speed1: Deezer’s answer stands in for three days, then Apple is asked');
+    await ctx.close();
+    r = await spOpen(false); ({ ctx, page } = r); await startSong(page, 'dreams', 'Dreams'); await spSing(page); r.apple = 'err'; await spNew(page, 'Song Five'); await page.waitForFunction(() => window.__cy.curSt().now.t === 'Song Five'); await spSing(page);
+    const o = await S(page, () => { const tr = window.__cy.curSt().now; return [window.__dz.length, !!tr.it.tmp, tr.it.ms, CACHE.get('it', tr.k) === undefined, !tr.dead]; }); eq(JSON.stringify(o), '[0,true,0,true,true]', 'speed1: not signed in: YouTube plays it by its name, and Apple is asked again another time');
+    await ctx.close();
+  };
+  tests['speed4: Cyren’s server hangs: a song never waits for its tip'] = async () => {
+    const r = await spOpen(true, { apiMs: 3000 }), { ctx, page } = r; await S(page, () => { window.__tip = 'hang'; });
+    const t0 = Date.now(); await startSong(page, 'dreams', 'Dreams'); await spSing(page, 8000); const ms = Date.now() - t0; ok(ms < 7000, 'speed4: the first song starts although the server never answers: ' + ms + ' ms');
+    /* late tip: remembered for next time, the playing song is left alone */
+    const o = await S(page, async () => { const V = window.__v, C = window.__cy.CACHE, it = { ms: 241000, alb: '' }, tr = { k: 'late', t: 'Late', a: 'Act' }, out = {}; ytvQ = null; ytvOff = 0; ytvSlow = 0; window.__ytAnswer = () => ({ x: [V('first000001', 'Act - Late (Official Audio)', '4:01', 'Act', 'VERIFIED_ARTIST'), V('second00001', 'Act - Late (Official Audio)', '4:02', 'Act', 'VERIFIED_ARTIST')] });
+      window.__tip = 2000; window.__tipR = { late: { no: [], ok: 'second00001' } }; const t = Date.now(); out.now = (await window.__cy.ytFind(tr, it)).join(); out.ms = Date.now() - t; await new Promise(r => setTimeout(r, 1200)); out.next = (await window.__cy.ytFind(tr, it)).join();
+      window.__ytv = []; const st = window.__cy.curSt(); for (const q of st.queue) delete C.ns('ytv')[q.k]; await ytShared('one'); out.asks = window.__ytv.length + ' ' + (window.__ytv[0].split('\n').length > 4); await ytShared(st.queue[0].k); out.asks2 = window.__ytv.length;
+      window.__tip = 2600; await ytShared('s1'); await ytShared('s2'); window.__ytv = []; out.off = await ytShared('s3') + ' ' + window.__ytv.length; return out; });
+    eq(o.now + ' then ' + o.next, 'first000001,second00001 then second00001,first000001', 'speed4: a late tip is kept for the next time'); ok(o.ms < 1900, 'speed4: the wait is 1.2 seconds at most: ' + o.ms);
+    eq(o.asks + ' ' + o.asks2, '1 true 1', 'speed4: one question covers everything in Up next'); eq(o.off, 'null 0', 'speed4: after two slow answers the server is not asked for a while');
+    await ctx.close();
+  };
+  tests['speed2: YouTube’s player waits ready, and Apple and YouTube are asked together'] = async () => {
+    const r = await spOpen(true), { ctx, page } = r; await page.waitForFunction(() => window.__yt.ps && window.__yt.ps.length === 1, null, { timeout: 4000 });
+    ok(await S(page, () => !window.__yt.loads.length && !window.__cy.au.yt), 'speed2: after Home one empty player is there, and nothing is loaded in it');
+    await S(page, () => { window.__yt.ps[0]._err && window.__yt.ps[0]._err(); }); await startSong(page, 'dreams', 'Dreams'); await spSing(page);
+    ok(await S(page, () => window.__yt.loads.length === 1 && !window.__cy.au.dead.size), 'speed2: the first song uses it, and an error from the empty player counts against no video');
+    /* Apple slow: YouTube has been asked already, once */
+    await r.ctx.route(/^https:\/\/itunes\.apple\.com\//, async x => { await sleep(400); x.fallback(); });
+    const o = await S(page, async () => { const tr = mkTrack('Go Your Own Way', 'Fleetwood Mac', {}), n = window.__yt.search.length; const p = playTrack(window.__cy.curSt(), tr, {}); await new Promise(r => setTimeout(r, 60)); const early = window.__yt.search.length - n, it = !!tr.it; await p; return [early, it, window.__yt.search.slice(n).filter(q => q === 'Fleetwood Mac Go Your Own Way').length, !!tr.it.ms]; });
+    eq(JSON.stringify(o), '[1,false,1,true]', 'speed2: YouTube is asked while Apple still thinks, and only once');
+    await ctx.close();
+    for (const [n, f] of [['Data Saver', () => { Object.defineProperty(navigator, 'connection', { value: { saveData: true, addEventListener() {} }, configurable: true }); }], ['Battery Saver', () => { window.Capacitor.Plugins.CyPhonic.power = () => Promise.resolve({ saver: true }); }]]) {
+      const c = await ytOpen({ native: `(${ytNative})();(${f})()` }); await c.page.waitForSelector('#v-start.on'); await sleep(900); eq(c.apiCalls || 0, 0, 'speed2: nothing is loaded ahead on ' + n); await c.ctx.close(); }
+  };
+  tests['speed3: a song stuck on a weak signal: the next one if it is here, or held with its place, and never taken for a pause'] = async () => {
+    const r = await spOpen(false, { ytStall: 1200, netMs: 100 }), { ctx, page } = r; await startSong(page, 'dreams', 'Dreams'); await spSing(page); await waitQueue(page, 4);
+    const now = () => S(page, () => { const c = window.__cy, s = c.curSt(); return { t: s.now.t, at: c.au.currentTime, yt: !!c.au.yt, wait: c.NET.wait, want: wantPlay, plays: s.plays, q: s.queue.slice(0, 2).map(q => q.t), h: c.DB.hist.map(h => h.t), run: !c.au.paused }; });
+    const ready = () => page.waitForFunction(() => { const s = window.__cy.curSt(), q = s.queue[0], h = q && q.it && ytHit(q); if (h && h.length) window.__cy.au.prep(h[0]); return h && window.__cy.au.held(h[0]); }, null, { timeout: 8000 });
+    /* the next song is really here */
+    await ready(); await S(page, () => { window.__cy.au.currentTime = 60; }); await sleep(200); const a = await now(); await S(page, () => { window.__yt.stuck = true; window.__yt.buffer(); }); await sleep(800); eq((await now()).t, a.t, 'speed3: a short silence is waited out');
+    await S(page, () => { window.__yt.stuck = false; const o = window.__yt.ps.find(p => p._s() === 3); o.playVideo = () => {}; }); await page.waitForFunction(t => window.__cy.curSt().now.t !== t, a.t, { timeout: 3000 }); await spSing(page); const b = await now();
+    ok(b.t === a.q[0] && b.q[0] === a.t && b.plays === a.plays, 'speed3: 15 seconds of silence: the loaded song plays, the stuck one is right behind it: ' + JSON.stringify(b));
+    await S(page, () => { for (const p of window.__yt.ps) if (p.playVideo.toString() === '() => {}') { const id = p._id(); p.playVideo = () => p.seekTo(p.getCurrentTime()) || p.loadVideoById(p._id()); } }); await page.click('#next'); await page.waitForFunction(t => window.__cy.curSt().now.t === t && window.__cy.au.currentTime > 55, a.t, { timeout: 8000 }).catch(() => {}); const c = await now();
+    ok(c.t === a.t && c.at >= 59 && c.at < 70, 'speed3: and it goes on at the second it stopped: ' + c.at); eq(c.h.filter(t => t === a.t).length, 1, 'speed3: one line in History, not two');
+    await ctx.close();
+    /* the connection is gone, nothing is loaded */
+    const r2 = await spOpen(false, { ytStall: 1200, netMs: 100 }), p2 = r2.page; await startSong(p2, 'dreams', 'Dreams'); await spSing(p2); const S2 = f => S(p2, f), now2 = () => S2(() => { const c = window.__cy, s = c.curSt(); return { t: s.now.t, at: c.au.currentTime, yt: !!c.au.yt, wait: c.NET.wait, want: wantPlay }; });
+    await S2(() => { window.__cy.au.held = () => false; window.__up = false; TEST.probe = () => window.__up; window.__cy.au.currentTime = 90; }); await sleep(150); const d = await now2(); await S2(() => { window.__yt.stuck = true; window.__yt.buffer(); }); await p2.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 4000 }); await sleep(2500); const e = await now2();
+    ok(e.t === d.t && e.wait && e.want, 'speed3: no connection: the song is held, and nothing else is tried: ' + JSON.stringify(e)); await S2(() => { window.__yt.stuck = false; window.__up = true; }); await p2.waitForFunction(() => !window.__cy.NET.wait && window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 80, null, { timeout: 5000 }).catch(() => {}); const f = await now2();
+    ok(f.t === d.t && f.yt && f.at >= 89 && f.at < 100, 'speed3: the signal returns: the same song, the full one, from the same second: ' + JSON.stringify(f));
+    /* the listener pauses while it is held: nothing starts later */
+    await S2(() => { window.__up = false; window.__yt.stuck = true; window.__yt.buffer(); }); await p2.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 4000 }); await S2(() => window.cyMedia('pause')); await S2(() => { window.__up = true; window.__yt.stuck = false; }); await sleep(1200); ok(!(await now2()).want && await S2(() => window.__cy.au.paused), 'speed3: a pause while it is held stays a pause');
+    /* the connection works, this one song keeps stopping: music in dribbles */
+    await S2(() => window.cyMedia('play')); await spSing(p2); const g = await now2(); const t0 = Date.now(); for (let i = 0; i < 12 && (await now2()).t === g.t; i++) { await S2(() => { window.__yt.stuck = true; window.__yt.buffer(); }); await sleep(700); await S2(() => { window.__yt.stuck = false; const p = window.__yt.ps.find(p => p._s() === 3 && !p._m()); if (p) p.playVideo(); }); await sleep(150); }
+    ok((await now2()).t !== g.t && Date.now() - t0 > 3000, 'speed3: silence in dribbles adds up, and after 45 seconds of it the radio moves on (' + (Date.now() - t0) + ' ms here)');
+    /* Cyren's own stop, reported late, is not a pause; a call still is */
+    await S2(() => { window.__yt.stuck = false; }); await p2.click('#next'); await spSing(p2); await S2(() => { const A = window.__cy.au; A.pause(); A.play(); }); await sleep(400); ok(await S2(() => !window.__cy.au.paused && window.__cy.au.readyState === 4) , 'speed3: a stop of its own, told late, does not show as paused');
+    await sleep(2100); await S2(() => window.__yt.systemPause()); await sleep(200); ok(await S2(() => window.__cy.au.paused), 'speed3: a phone call still pauses the music');
+    await r2.ctx.close();
+    /* History waits for sound */
+    const r3 = await spOpen(false), p3 = r3.page; await S(p3, () => { window.__yt.stuck = true; window.__yt.blocked.add('*'); }); await r3.ctx.route(/audio\.test\//, x => x.abort()); await startSong(p3, 'dreams', 'Dreams').catch(() => {}); await sleep(1500);
+    eq(await S(p3, () => window.__cy.DB.hist.length), 0, 'speed3: a song nobody heard is not in History'); await r3.ctx.close();
+  };
+  tests['speed6: a song that holds says so under the artist, in the small player and in car mode'] = async () => {
+    const r = await spOpen(false, { ytStall: 2500, netMs: 200, holdMs: 700 }), { ctx, page } = r; await startSong(page, 'dreams', 'Dreams'); await spSing(page); await S(page, () => { window.__cy.au.held = () => false; window.__cy.au.currentTime = 56; Object.defineProperty(navigator, 'onLine', { get: () => !window.__off, configurable: true }); });
+    const why = await text(page, '#why'), look = () => S(page, () => ({ why: document.getElementById('why').innerText.trim(), held: document.getElementById('why').classList.contains('held'), pp: document.getElementById('pp').getAttribute('aria-label'), ring: document.getElementById('pp').classList.contains('held'), busy: document.getElementById('pp').classList.contains('busy'), say: document.getElementById('holdSay').textContent, toast: document.getElementById('toast').classList.contains('show') }));
+    await S(page, () => { hideToast && hideToast(); }).catch(() => {}); await S(page, () => document.getElementById('toast').classList.remove('show'));
+    /* the signal goes, loaded music still plays */
+    await S(page, () => { window.__off = true; dispatchEvent(new Event('offline')); }); await sleep(900); const a = await look(); ok(!a.held && a.why === why && !a.toast, 'speed6: nothing is said while the loaded music plays: ' + JSON.stringify(a));
+    await S(page, () => { window.__yt.stuck = true; window.__yt.buffer(); }); await sleep(300); ok(!(await look()).held, 'speed6: nor in the first moments of silence'); await page.waitForFunction(() => HOLD.s === 'none', null, { timeout: 4000 }); await sleep(100); const b = await look();
+    eq(JSON.stringify(b), JSON.stringify({ why: 'No signal. Your song is holding.', held: true, pp: 'Pause. No signal. Your song is holding.', ring: true, busy: false, say: 'No signal. Your song is holding.', toast: false }), 'speed6: then the line, a still button that pauses, one quiet announcement, and no pop-up');
+    ok(await S(page, () => getComputedStyle(document.getElementById('why')).display === 'flex'), 'speed6: the line is on screen'); await noOverflow(page, 'a song that holds'); await shot(page, 'speed6');
+    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mini:not([hidden])'); await sleep(200); eq(await text(page, '#miniA'), 'No signal, holding', 'speed6: the small player says it in short'); await shot(page, 'speed6m');
+    await S(page, () => { window.__off = false; window.__yt.stuck = false; dispatchEvent(new Event('online')); }); await page.waitForFunction(() => HOLD.s === '' && !window.__cy.au.paused && window.__cy.au.currentTime > 50, null, { timeout: 5000 }); eq(await text(page, '#miniA'), 'Fleetwood Mac', 'speed6: and the artist again when sound returns');
+    await page.goto(page.url().split('#')[0] + '#playing'); await sleep(200); eq((await look()).why, why, 'speed6: the line goes back to why this song plays');
+    /* online, but nothing arrives */
+    await S(page, () => { window.__yt.stuck = true; window.__yt.buffer(); }); await page.waitForFunction(() => HOLD.s === 'weak', null, { timeout: 4000 }); eq((await look()).why, 'Weak signal. Your song is holding.', 'speed6: online but silent is a weak signal');
+    await page.click('#pp'); await sleep(400); ok(!(await look()).held, 'speed6: a pause ends it'); await S(page, () => { window.__yt.stuck = false; }); await page.click('#pp'); await spSing(page);
+    /* a song that has not started yet cannot hold */
+    await S(page, () => { TEST.itMs = 9000; window.__yt.stuck = true; const st = window.__cy.curSt(); st.queue.unshift(mkTrack('Slow Start', 'New Act', {})); window.__ytAnswer = () => ({}); }); await r.ctx.route(/^https:\/\/itunes\.apple\.com\//, () => {}); await page.click('#next'); await page.waitForFunction(() => HOLD.s === 'find', null, { timeout: 6000 }); eq((await look()).why, 'Finding the song…', 'speed6: before the first sound it says so');
+    await ctx.close();
+  };
+  tests['survival2: YouTube closed to Cyren: a strip after five songs, live radio on offer, and the way back'] = async () => {
+    const r = await spOpen(false, { ytStall: 1200, awayMs: 1500 }), { ctx, page } = r; await ctx.route(/radio-browser\.info\//, x => x.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([1, 2, 3].map(i => ({ stationuuid: 'u' + i, name: 'Radio ' + i, url_resolved: 'https://audio.test/' + i + '.wav', url: 'https://audio.test/' + i + '.wav', homepage: '', favicon: '', country: 'USA', countrycode: 'US', tags: 'rock', codec: 'MP3', bitrate: 128, votes: 9, clickcount: 9, lastcheckok: 1 }))) }));
+    await startSong(page, 'dreams', 'Dreams'); await spSing(page); await waitQueue(page, 6);
+    /* songs with no upload, however many, are not trouble */
+    const o = await S(page, async () => { const c = window.__cy, keep = window.__ytAnswer, tick = () => new Promise(r => setTimeout(r, 30)); const out = {}; for (let i = 0; i < 6; i++) { window.__ytAnswer = () => ({ x: [window.__v('zz00000000' + i, 'Else - Other', '3:00', 'Else')] }); await c.ytFind({ k: 'rare' + i, t: 'Rare ' + i, a: 'Act ' + i }, { ms: 1e5 }); } out.rare = FSA.n.length; window.__ytAnswer = keep;
+      for (let i = 0; i < 6; i++) awayMiss({ a: 'Same Act' }); await tick(); out.one = !!c.DB.ytBad; TEST.probe = () => false; for (let i = 0; i < 9; i++) awayMiss({ a: 'Act ' + i }); await tick(); out.weak = FSA.n.length; TEST.probe = null; FSA.n = []; return out; });
+    eq(JSON.stringify(o), '{"rare":0,"one":false,"weak":6}', 'survival2: songs nobody uploaded, one artist alone and a dead connection do not count');
+    await S(page, () => { window.__yt.searchStatus = 500; for (const q of window.__cy.curSt().queue) { delete window.__cy.CACHE.ns('yt')[q.k]; } window.__cy.au.prep = () => {}; });
+    let n = 0; for (; n < 9 && !(await S(page, () => window.__cy.DB.ytBad)); n++) { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t); await page.waitForFunction(() => !loadingNow && !window.__cy.au.paused, null, { timeout: 8000 }); await sleep(150); }
+    ok(n >= 5 && n <= 7, 'survival2: noticed after five songs in a row: ' + n); eq(await S(page, () => [...document.querySelectorAll('#why.away span,#why.away button')].map(e => e.textContent).join('|')), 'Full songs are away for now|Try live radio', 'survival2: the line under the artist says so, with a way on');
+    ok(await S(page, () => { const b = document.querySelector('#why button'), r = b.getBoundingClientRect(), hit = y => document.elementFromPoint(r.left + 20, y) === b; return hit(r.top - 5) && hit(r.bottom + 5) && r.height >= 32; }), 'survival2: the button takes a tap 44 points tall'); await noOverflow(page, 'full songs away'); await S(page, () => document.getElementById('toast').classList.remove('show')); await sleep(300); await shot(page, 'survival2');
+    const st = await S(page, () => window.__cy.curSt().id), s0 = await S(page, () => window.__yt.search.length); { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t); await sleep(400); } eq(await S(page, () => window.__yt.search.length), s0, 'survival2: meanwhile YouTube is left alone');
+    await page.click('#why [data-aw=live]'); await page.waitForFunction(() => window.__cy.curSt().id === 'live', null, { timeout: 5000 }); await sleep(200); ok(/^Live (?!news)\w+/.test(await S(page, () => window.__cy.curSt().name)), 'survival2: live radio of the nearest kind plays: ' + await S(page, () => window.__cy.curSt().name)); eq(await text(page, '#why button'), 'Back to my station', 'survival2: with the way back');
+    await S(page, () => { delete window.__cy.au.prep; window.__yt.searchStatus = 200; }); await S(page, () => { const A = window.__cy.au; A.prep = () => {}; Object.defineProperty(A, 'prepped', { get: () => { const s = window.__cy.DB.stations.find(x => x.id === FSA.from), h = s && s.now && (CACHE.get('yt', ytK(s.now)) || []); return h && h[0]; }, configurable: true }); });
+    await page.waitForFunction(() => !window.__cy.DB.ytBad, null, { timeout: 9000 }).catch(() => {}); eq(await text(page, '#why span'), 'Full songs are back.', 'survival2: when a full song loads again the line says so, and nothing switches by itself'); eq(await S(page, () => window.__cy.curSt().id), 'live', 'survival2: the radio plays on');
+    await page.click('#why [data-aw=back]'); await page.waitForFunction(s => window.__cy.curSt().id === s, st, { timeout: 5000 }); await spSing(page); ok(await S(page, () => !document.getElementById('why').classList.contains('away')), 'survival2: back at the station, in full, the strip is gone');
+    await ctx.close();
+  };
+  tests['speed8: Battery Saver, Data Saver, a list that cannot be fetched, a preview that never starts, and small saves'] = async () => {
+    const nat = () => { window.__pw = { saver: false, data: false }; window.__icy = []; window.Capacitor = { isNativePlatform: () => true, Plugins: { CyPhonic: new Proxy({}, { get: (_, k) => k === 'then' ? undefined : k === 'power' ? async () => ({ ...window.__pw }) : k === 'icy' ? async a => { window.__icy.push(a.url); return { title: 'A - B' }; } : async () => ({}) }) } }; };
+    const { ctx, page, m } = await open({ native: nat, mock: { audioSeconds: 60 }, test: { fast: true, pvMs: 700, allMs: 6000 } }); const now = () => S(page, () => curSt().now.t);
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await S(page, () => { DB.smooth = false; });
+    /* 1: how often the bar is drawn */
+    const draws = ms => S(page, ms => new Promise(r => { const c = document.getElementById('eq').getContext('2d'), o = c.clearRect; let n = 0; c.clearRect = function () { n++; return o.apply(c, arguments); }; setTimeout(() => { c.clearRect = o; r(n); }, ms); }), ms);
+    const d0 = await draws(1500); await S(page, () => { window.__pw.saver = true; window.cyAway(true); window.cyAway(false); }); await page.waitForFunction(() => PWR && window.__cy.BEAT.slow, null, { timeout: 4000 }); const d1 = await draws(3000), flat = await S(page, () => EQ.a); ok(d0 > 5 && d1 >= 1 && d1 <= 5 && flat === 0, 'speed8: noticed on coming back; the bar is flat and drawn about once a second, not every frame: ' + [d0, d1, flat]);
+    { const b = await page.locator('#eq').boundingBox(); await page.mouse.move(b.x + 20, b.y + b.height / 2); await page.mouse.down(); const p = draws(600); for (let i = 1; i < 12; i++) await page.mouse.move(b.x + 20 + i * 15, b.y + b.height / 2); ok(await p >= 6, 'speed8: a finger on it still moves it at once'); await page.mouse.up(); }
+    await S(page, () => { window.__pw.saver = false; pwrCheck(); }); await page.waitForFunction(() => !PWR); await sleep(1300); ok(await draws(800) > 5, 'speed8: and it waves again without Battery Saver');
+    /* 4: no clip for a song that is known */
+    const g = await S(page, async () => { const o = beatBytes, L = []; beatBytes = async u => { L.push(u); return null; }; const C = DB.cal; DB.cal = []; calFit.n = -1; CACHE.set('es', 'kk', [100, 5, -8]); CACHE.set('es', 'nog', [100, 5]); CACHE.set('dzg', 'nog', 0); CACHE.set('snd2', 'did', [100, 5, -12, 1]);
+      await beatLoad('few', 'kk'); for (let i = 0; i < 50; i++) DB.cal.push([1 + i % 9, 2 + i % 9]); calFit.n = -1; await beatLoad('all', 'kk'); await beatLoad('nogain', 'nog'); await beatLoad('measured', 'did'); await beatLoad('unknown', 'zz'); DSV = true; await beatLoad('saver', 'z2'); DSV = false; DB.cal = C; calFit.n = -1; beatBytes = o; return L.join(); });
+    eq(g, 'few,nogain,unknown', 'speed8: the clip is fetched only for a song with something still unknown (or while the meter is learning), and never on Data Saver');
+    /* 5: Data Saver: no radio station is asked */
+    await S(page, () => { DB.playlists.unshift({ id: 'radio', name: 'Your radio stations', kind: 'radio', ts: Date.now(), tracks: [{ k: 'live|k1', t: 'KEXP', a: 'USA', file: 'https://audio.test/k1.mp3', live: 1 }] }); window.__pw.data = true; location.hash = 'start'; }); await S(page, () => pwrCheck()); await sleep(300); await S(page, () => document.getElementById('liveMine').scrollIntoView({ block: 'center' })); await sleep(1300); const i0 = await S(page, () => window.__icy.length);
+    await S(page, () => { window.__pw.data = false; pwrCheck(); }); await sleep(1300); ok(i0 === 0 && await S(page, () => window.__icy.length) > 0, 'speed8: with Data Saver on no other radio station is asked; without it, one in view is');
+    /* 6: a song change writes the playing station only; everything a little later */
+    await S(page, () => { location.hash = 'playing'; }); await sleep(600); await S(page, () => saveNow()); await S(page, () => { window.__w = []; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { window.__w.push(k); return o.call(this, k, v); }; playTrack(curSt(), curSt().queue[0], { auto: 1 }); });
+    await sleep(1200); const w1 = await S(page, () => window.__w.join()), t1 = await now(); ok(/cyphonic\.now/.test(w1) && !/cyphonic\.v1/.test(w1), 'speed8: a song change saves what plays, not everything: ' + w1);
+    const kept = await S(page, () => { const k = {}; for (const n of ['cyphonic.v1', 'cyphonic.now']) k[n] = localStorage.getItem(n); return k; }); await page.waitForFunction(() => window.__w.includes('cyphonic.v1'), null, { timeout: 12000 }).catch(() => {}); ok(await S(page, () => window.__w.includes('cyphonic.v1') && !localStorage.getItem('cyphonic.now')), 'speed8: everything follows within the minute');
+    /* closed without a word: the state of that moment comes back */
+    await ctx.addInitScript(k => { if (!sessionStorage.getItem('once')) { sessionStorage.setItem('once', 1); for (const n in k) localStorage.setItem(n, k[n]); } }, kept); await S(page, () => { window.removeEventListener('pagehide', saveNow); sessionStorage.removeItem('once'); }); await page.reload(); await page.waitForFunction(() => window.__cy && curSt());
+    ok(await now() === t1 && await S(page, t => DB.hist[0].t === t && DB.hist.filter(h => h.t === t).length === 1, t1), 'speed8: closed in between, Cyren opens on the song that played, and History has it once');
+   
+    /* 3: a preview that never starts */
+    await S(page, () => { location.hash = 'playing'; TEST.probe = () => true; wantPlay = true; }); await page.click('#next').catch(() => {}); await page.waitForFunction(() => !loadingNow && curSt().queue.length > 2); await ctx.route(/audio\.test|itunes-assets|\.m4a|\.wav/, () => {}); await S(page, () => { errs = 0; const q = curSt().queue[0]; q.it = Object.assign({}, q.it, { prev: location.origin + '/never.wav' }); window.__q = [q.t, curSt().queue[1].t]; }); await ctx.route('**/never.wav', () => {}); await page.click('#next'); await page.waitForFunction(() => curSt().now.t === window.__q[0], null, { timeout: 4000 }); await page.waitForFunction(() => curSt().now.t !== window.__q[0] || NET.wait, null, { timeout: 4000 }).catch(() => {});
+    ok(await now() !== await S(page, () => window.__q[0]), 'speed8: a preview that does not start gives way to the next song'); await S(page, () => { TEST.probe = () => false; }); await page.waitForFunction(() => NET.wait, null, { timeout: 4000 }).catch(() => {}); ok(await S(page, () => NET.wait), 'speed8: with no connection the song is held instead');
+    await ctx.close();
+    /* 2: On the air from the phone's own copy */
+    const at = Date.UTC(2026, 11, 20, 12), list = { at: new Date(at).toISOString(), st: { S1: { s: [['One', 'Act A', 'r']], a: ['Act A'] }, S2: { s: [['Two', 'Act B', 'r']], a: ['Act B'] } } };
+    const o = await open({ mock: {}, test: { fast: true } }); let asks = 0, up = false; await o.ctx.route(/onair\.json/, r => { asks++; return up ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ...list, at: new Date().toISOString() }) }) : r.fulfill({ status: 500, body: '' }); });
+    await S(o.page, ([l, at]) => { l.st = Object.fromEntries(ONAIR.slice(0, 2).map((x, i) => [x[0], Object.values(l.st)[i]])); localStorage.setItem('cyphonic.c.onair', JSON.stringify({ v: [at, l] })); }, [list, at]); await o.page.reload(); await o.page.waitForSelector('#v-start.on'); await o.page.waitForFunction(() => !document.getElementById('airHome').hidden, null, { timeout: 15000 }).catch(() => {});
+    eq(await S(o.page, () => [document.querySelectorAll('#airHomeT .stile').length, document.getElementById('airDay').textContent, document.getElementById('airDay').hidden].join()), '2,From Dec 20,false', 'speed8: the list cannot be fetched: last night\'s stands in and says which day it is from'); await o.page.goto(o.page.url().split('#')[0] + '#explore'); await sleep(400); await shot(o.page, 'speed8');
+    const a0 = asks; await S(o.page, () => renderAir()); await sleep(300); ok(a0 > 0 && asks === a0, 'speed8: asked again after 10 minutes, not at once'); up = true; await S(o.page, () => { cached.no.clear(); renderAir(); }); await o.page.waitForFunction(() => document.getElementById('airDay').hidden, null, { timeout: 5000 }).catch(() => {}); eq(await text(o.page, '#airSub'), 'Fresh from radio, charts and playlists every night.', 'speed8: and the date goes when a new list arrives');
+    await o.ctx.close();
+  };
+  tests['order5 and order8: the words and the room decide the blend, an early end fades, and Next is silent before it changes'] = async () => {
+    const r = await spOpen(false, {}), { ctx, page } = r; await startSong(page, 'dreams', 'Dreams'); await spSing(page); await waitQueue(page, 4); await sleep(500);
+    await S(page, () => { delete DB.xfade; DB.smooth = true; for (const [k, v, y] of [['a', [100, 5], 5], ['near', [130, 6], 5], ['same', [102, 6], 5], ['far', [102, 9], 5]]) { CACHE.set('snd', 'j' + k, v); CACHE.set('key', 'j' + k, y); }
+      window.__pair = (last, first, o) => { o = o || {}; const now = curSt().now, nx = mkTrack('Next Up', 'Other Act', { r: 'j' + (o.r || 'x'), it: { g: o.g || 'Pop', ms: 2e5, d: '2015-01-01' } }); now.r = 'ja'; now.it.g = 'Pop'; now.it.d = '2015-01-01'; LY.k = now.k; LY.d = { s: last === null ? '' : `[00:10.00] One\n[${last}] Two`, p: 'One', du: o.du || au.duration }; CACHE.set('lrc2', nx.k, first === null ? 0 : { s: `[00:${String(first).padStart(2, '0')}.00] Hey`, p: 'Hey', du: o.nd || 200 }); return Math.round(joinLen(now, nx, au.duration, '') * 10) / 10; }; });
+    const D = await S(page, () => au.duration), at = s => { const t = D - s - 4; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + (t % 60).toFixed(2).padStart(5, '0'); };
+    const o = await S(page, ([a20, a2, a5, a0]) => ({ lots: __pair(a20, 30), close: __pair(a20, 30, { r: 'near' }), tempo: __pair(a20, 30, { r: 'same' }), far: __pair(a20, 30, { r: 'far' }), hip: __pair(a20, 30, { r: 'same', g: 'Hip-Hop/Rap' }), sings: __pair(a20, 5, { r: 'same' }), atOnce: __pair(a20, 0), end: __pair(a5, 30, { r: 'same' }), short: __pair(a2, 30), none: __pair(a0, 30), jazz: __pair(a20, 30, { g: 'Jazz' }), noWords: __pair(a20, null), wrongCopy: __pair(a20, 5, { nd: 260 }), otherVideo: __pair(a2, 30, { du: 400 }) }), [at(20), at(2), at(5), at(0)]);
+    eq(JSON.stringify(o), JSON.stringify({ lots: 6, close: 8, tempo: 10, far: 6, hip: 6, sings: 5, atOnce: 3, end: 5, short: 2, none: 0, jazz: 0, noWords: 6, wrongCopy: 6, otherVideo: 6 }), 'order5: the smaller room, 3 to 6 seconds, to 8 for a close pair, 10 when the speed fits; words of another recording do not count');
+    eq(await S(page, () => { const nx = mkTrack('Next Up', 'Other Act', { it: { g: 'Pop', ms: 2e5 } }); CACHE.set('lrc2', nx.k, { s: '[00:25.00] Hey', p: '', du: 220 }); const p = au.preLen; au.preLen = () => 220; CACHE.set('sb', 'vid20', [20, 0]); const a = startRoom(nx, 'vid20'); CACHE.set('lrc2', nx.k, { s: '[00:05.00] Hey', p: '', du: 200 }); const b = startRoom(nx, 'vid20'); au.preLen = p; return [a, b].join(); }), '5,5', 'order5: a skipped opening is taken off when the words were timed with it');
+    eq(await S(page, () => { CACHE.set('atag', artistKey('Club Act'), [['house', 5], ['pop', 2]]); const T = (a, g) => mkTrack('X', a, { r: 'j' + (a === 'Club Act' ? 'a' : 'same'), it: { g, d: '2015-01-01' } }); return [blendFor(T('Club Act', 'Pop'), T('Y', 'Dance')), blendFor(T('Z', 'Pop'), T('Y', 'Dance'))].join(); }), '10,6', 'order5: dance music is known by the artist too');
+    /* order8: the end of a song that Cyren ends early */
+    const f = await S(page, async () => { const st = curSt(), t = st.now, out = {}, yt = ytHit, jl = joinLen, w = n => new Promise(r => setTimeout(r, n)); TEST.noDzGain = 1; await w(400); const D = au.duration, id = au.yid.id; CACHE.set('sb', id, [0, D - 20]); LY.d = null; const nx = st.queue[0]; const full = au.volume, vol = async (left, j, ti) => { const t0 = t.t; if (ti) t.t = ti; joinLen = () => j; const ct = Object.getOwnPropertyDescriptor(au, 'currentTime'); Object.defineProperty(au, 'currentTime', { get: () => (out.D = D) - 20 - left, set() {}, configurable: true }); const lt = leftTok; leftTok = tok; for (let i = 0; i < 80; i++) volTick(); const v = au.volume / (full || 1); leftTok = lt; Object.defineProperty(au, 'currentTime', ct); t.t = t0; return Math.round(v * 100) / 100; };
+      Object.defineProperty(au, 'prepped', { get: () => 'pp', configurable: true }); ytHit = () => ['pp']; if (nx && !nx.it) nx.it = {}; out.early = await vol(2, 0); out.mid = await vol(.75, 0); out.live = await vol(1.5, 0, 'Song (Live at Leeds)'); out.blend = await vol(.75, 5); endRoom = () => .5; out.sung = await vol(.75, 0); CACHE.set('sb', id, [0, 0]); out.own = await vol(-19, 0); ytHit = yt; joinLen = jl; delete out.D; return out; });
+    ok(f.early === 1 && Math.abs(f.mid - .5) < .08 && Math.abs(f.live - .5) < .08 && f.blend === 1 && f.sung === 1 && f.own === 1, 'order8: an early end fades over 1.5 seconds, 3 when live; not under a sung line, before a blend, or at a natural end: ' + JSON.stringify(f));
+    /* order8: Next */
+    const n = await S(page, async () => { const o = skipNow, L = []; const t0 = performance.now(); return await new Promise(r => { skipNow = () => { const x = [Math.round(performance.now() - t0), au.volume, L.length]; skipNow = o; r(x); }; const V = Object.getOwnPropertyDescriptor(au, 'volume'); TEST.fast = false; $('next').click(); $('next').click(); TEST.fast = true; const iv = setInterval(() => { L.push(au.volume); if (SOFT.skip === 0) clearInterval(iv); }, 10); }); });
+    ok(n[1] === 0 && n[0] >= 145, 'order8: Next is silent before the song changes: ' + JSON.stringify(n));
+    const lv = await S(page, () => { const st = curSt(), t = st.now; st.now = { k: 'live|x', live: 1, t: 'FM', a: 'USA', file: 'x' }; const v = levelOf(); st.now = t; return v; }); eq(lv, .5, 'order8: live radio sits 6 dB down');
+    await S(page, () => { setPg = 'play'; openSheet('Settings', aboutSheet(), null, 'about'); }); await page.waitForSelector('#chg'); await sleep(300); const c = await S(page, () => { const s = document.getElementById('chg'), o = s.selectedOptions[0].textContent, x = document.createElement('canvas').getContext('2d'), y = getComputedStyle(s); x.font = y.font; return { o, fits: x.measureText(o).width + parseFloat(y.paddingLeft) + parseFloat(y.paddingRight) <= s.clientWidth + 1 }; }); ok(c.o === 'Cyren chooses' && c.fits, 'order8: the choice has a name that fits: ' + JSON.stringify(c)); await shot(page, 'order8');
+    await ctx.close();
+  };
+  tests['recording7: the shared list on the server: two votes, or one and the exact record company upload'] = async () => {
+    const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map(), CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' || t && t.type === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) };
+    const call = async (p, b, tok) => (await W.fetch(new Request('https://cypressreader.com/Cyren/api/' + p, { method: b ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'X-Cyren-Token': tok || '' }, body: b ? JSON.stringify(b) : undefined }), { CY })).json();
+    const T = [(await call('acct', { op: 'setup', u: 'owner', p: 'pass1234', dev: 'd1', dn: 'Test' })).t]; for (const n of ['Ann', 'Bo']) { await call('acct', { op: 'add', name: n, pw: n + '-password' }, T[0]); T.push((await call('acct', { op: 'login', u: n, p: n + '-password', dev: 'd' + n })).t); }
+    ok(T.every(Boolean), 'three listeners');
+    const A = 'aaaaaaaaaaa', B = 'bbbbbbbbbbb', say = (k, i, id, v, x) => call('ytv', Object.assign({ k, id, v }, x ? { x: 1 } : {}), T[i]), see = async k => { const r = (await call('ytv?k=' + encodeURIComponent(k), null, T[0])).r[k]; return (r.ok || '-') + ' ' + r.no.join(); };
+    await say('s1', 0, A, 'ok'); await say('s1', 0, A, 'ok'); const a1 = await see('s1'); await say('s1', 1, A, 'ok'); eq(a1 + '|' + await see('s1'), '- |' + A + ' ', 'recording7: one listener, even twice, is not proof; two are');
+    await say('s1', 2, A, 'no'); eq(await see('s1'), '- ', 'recording7: one "wrong" takes one vote away'); await say('s1', 1, A, 'no'); eq(await see('s1'), '- ' + A, 'recording7: two retire it, as before');
+    await say('s2', 0, B, 'ok', 1); eq(await see('s2'), B + ' ', 'recording7: one listener and the exact record company upload is proof');
+    for (const [i, id] of ['11111111111', '22222222222', '33333333333', '44444444444'].entries()) await say('s3', i % 3, id, 'ok'); ok(Object.keys(JSON.parse([...store.entries()].find(([k, v]) => /^yv/.test(k) && /"s3"/.test(v))[1]).s3.o).length === 3, 'recording7: at most three uploads a song are weighed');
+  };
+  tests['recording2: Skip explicit songs reads the labels there are, and keeps to clean copies'] = async () => {
+    const r = await ytOpen({ mock: { explicit: 'cleaned', audioSeconds: 30 } }); const { ctx, page } = r;
+    await page.evaluate(() => { window.__v = (id, title, len, ch) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_VERIFIED_ARTIST' } }] } }); });
+    await page.waitForSelector('#v-start.on');
+    const o = await S(page, () => { const c = window.__cy, V = window.__v, tr = { k: keyOf('squabble up', 'Kendrick Lamar'), t: 'squabble up', a: 'Kendrick Lamar' }, it = x => ({ ms: 157000, alb: 'GNX', x, prev: 'p' }), out = {};
+      const L = [V('explicit001', 'Kendrick Lamar - squabble up (Explicit)', '2:38', 'Kendrick Lamar'), V('plain000001', 'Kendrick Lamar - squabble up', '2:38', 'Kendrick Lamar'), V('clean000001', 'Kendrick Lamar - squabble up (Clean)', '2:38', 'Kendrick Lamar')], pick = (x, l) => c.ytPick({ x: l || L }, tr, it(x)).join();
+      out.trim = ['explicit', 'cleaned', 'notExplicit'].map(e => itTrim({ trackExplicitness: e }).x).join();
+      c.DB.clean = false; out.off = pick(2); out.off0 = pick(0); c.DB.clean = true; out.on = pick(2); out.on1 = pick(1); out.none = pick(2, L.slice(0, 2)); out.unmarked = pick(0, L.slice(0, 2)); dzMark(tr.t, tr.a); out.dz = pick(0);
+      out.prev = [prevOf(tr, { x: 2, prev: 'c', px: 'e' }), prevOf(tr, { x: 1, prev: 'e' })].join(); c.DB.clean = false; out.prevOff = prevOf(tr, { x: 2, prev: 'c', px: 'e' }); return out; });
+    eq(o.trim, '1,2,0', 'recording2: "cleaned" is a label of its own'); ok(/^(explicit001|plain000001)/.test(o.off) && !/clean/.test(o.off.split(',')[0]) && !/^clean/.test(o.off0), 'recording2: with the switch off the original goes before the bleeped copy: ' + o.off + ' / ' + o.off0);
+    eq([o.on, o.on1, o.dz].join('|'), 'clean000001|clean000001|clean000001', 'recording2: with it on only the clean upload will do, whichever label said so'); eq(o.none, '', 'recording2: and none is better than an explicit one'); eq(o.unmarked, 'plain000001', 'recording2: a song with no label never plays an upload marked Explicit');
+    eq(o.prev + '|' + o.prevOff, 'c,|e', 'recording2: the clean preview with the switch on, the original with it off');
+    /* the running radio: songs only YouTube has uncut copies of, with Apple saying "cleaned" */
+    await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q.startsWith(x.a + ' ' + x.t)) || { t: q, a: q }; return mk(tr.t, tr.a); }; }, ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
+    await S(page, () => { window.__cy.DB.clean = true; }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const seen = []; for (let i = 0; i < 8; i++) { await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.now && s.now.it && !loadingNow; }, null, { timeout: 8000 }); seen.push(await S(page, () => { const c = window.__cy, n = c.curSt().now; return { t: n.t, x: n.it.x, yt: !!c.au.yt }; })); const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0, 10000); }
+    ok(seen.some(s => s.x === 2) && seen.every(s => s.x !== 2 || !s.yt), 'recording2: songs Apple calls cleaned play their clean preview, not an unmarked upload: ' + JSON.stringify(seen)); ok(seen.some(s => !s.x && s.yt), 'recording2: and songs with no label still play in full');
+    await gear(page, 'play'); ok(/Plays clean versions where they exist and skips the rest/.test(await S(page, () => document.getElementById('sheetBody').textContent)), 'recording2: the switch says what it does'); await noOverflow(page, 'Playback settings'); await S(page, () => document.getElementById('cleanSw').scrollIntoView({ block: 'center' })); await sleep(200); await shot(page, 'recording2');
+    await ctx.close();
+  };
   tests['20 Dec review, sound: one-tap Wrong version, a second search when only a music video is found, and the shared list of uploads'] = async () => {
     const r = await ytOpen({ test: { fast: true, ytStall: 1500, api: '/apitest/' }, store: { v: 1, stations: [], tok: 'a.b' } }); const { ctx, page } = r;
     await page.evaluate(() => { window.__v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); });
@@ -4846,6 +5138,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(!a.dis && a.sk === '{}', 'S11: nothing counts against the song: ' + JSON.stringify(a));
     await sleep(300); const told = await S(page, () => window.__yt.told || []);
     ok(told.some(x => x.k === b.k && x.id === b.id && x.v === 'no'), 'S3: the wrong upload is reported to the shared list: ' + JSON.stringify(told));
+    /* recording6: more taps use up the spares; then Cyren searches again with the album and "audio", and only then says there is no other */
+    { let last = a.id, taps = 0; for (; taps < 6; taps++) { const left = await S(page, () => { const tr = window.__cy.curSt().now; return ytHit(tr).filter(x => !(window.__cy.DB.ytNo[tr.k] || []).concat(window.__cy.au.yid.id).includes(x)).length; }); if (!left) break;
+        await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=wrongver]'); await page.click('#sheetBody [data-o=wrongver]'); await page.waitForFunction(id => window.__yt.current !== id && window.__cy.au.yt, last, { timeout: 8000 }); last = await S(page, () => window.__yt.current); await sleep(150); }
+      const n0 = await S(page, () => { const keep = window.__ytAnswer; window.__keepA = keep; window.__ytAnswer = q => / audio$/.test(q) && window.__more ? { x: [window.__v('fresh000001', 'Fleetwood Mac - Dreams (Official Audio)', '4:18', 'Fleetwood Mac', 'VERIFIED_ARTIST')] } : keep(/ audio$/.test(q) ? (tr => tr.a + ' ' + tr.t)(window.__cy.curSt().now) : q); return window.__yt.search.length; });
+      await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=wrongver]'); await page.click('#sheetBody [data-o=wrongver]');
+      await page.waitForFunction(() => !window.__cy.au.yt && /preview/.test(document.getElementById('toastMsg').textContent), null, { timeout: 8000 });
+      const e = await S(page, n0 => { const c = window.__cy, tr = c.curSt().now; return { t: tr.t, msg: document.getElementById('toastMsg').textContent, q: window.__yt.search.slice(n0).filter(q => q.includes(' ' + tr.t)), no: c.DB.ytNo[tr.k].length }; }, n0);
+      eq(e.t + '|' + e.msg, b.t + '|No other full recording found. Playing the preview.', 'recording6: with no spare left the message is the true one, after ' + (taps + 2) + ' taps');
+      ok(e.q.length === 2 && / audio$/.test(e.q[1]), 'recording6: a new search ran first, the second with the word audio: ' + JSON.stringify(e.q));
+      await shot(page, 'recording6'); await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=findfull]'); await shot(page, 'recording6m'); ok(/Find the full song/.test(await text(page, '[data-o=findfull]')) && await page.locator('[data-o=wrongver]').count() === 0, 'recording6: while the preview plays the menu offers Find the full song');
+      ok((await page.locator('[data-o=findfull]').boundingBox()).height >= 44, 'recording6: big enough to tap');
+      await S(page, () => { window.__more = 1; }); await page.click('#sheetBody [data-o=findfull]');
+      await page.waitForFunction(() => window.__yt.current === 'fresh000001' && window.__cy.au.yt, null, { timeout: 8000 });
+      ok(/^Found another recording of Dreams/.test(await toastText(page)), 'recording6: and plays what the new search found: ' + await toastText(page));
+      await S(page, () => { window.__ytAnswer = window.__keepA; }); }
     /* S3: an upload two listeners reported is never chosen; S5: a music video alone asks once more, with the album and "audio" */
     const A = ytAnswer('Dreams', 'Fleetwood Mac').contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents[0].itemSectionRenderer.contents.map(v => v.videoRenderer.videoId);
     const two = await S(page, async ([k, A]) => { const c = window.__cy; c.CACHE.set('ytv', k + '2', { no: [A[3]], ok: '' }); const tr = { k: k + '2', t: 'Dreams', a: 'Fleetwood Mac' };
@@ -5052,6 +5359,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(w[5], w[0], 'a song\'s line stays the same when the player draws it again');
     eq(w[6], 'Haunting slow-burn torch song, carrying on the trip hop of Teardrop', 'it names the style a song shares with the one before it');
     ok(w[7] !== w[6], 'and does not use the same kind of link twice in a row: ' + w[7]);
+    await ctx.close();
+  };
+  tests['recording3 and recording4: a duet finds the record company\'s own upload, and a cover or a TV performance does not get in unlabeled'] = async () => {
+    const { ctx, page } = await open(); await page.waitForSelector('#v-start.on');
+    const r = await S(page, () => { const n = {}, v = (id, t, ch, s) => ({ videoRenderer: { videoId: (id + '___________').slice(0, 11), title: { runs: [{ text: t }] }, lengthText: { simpleText: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }, ownerText: { runs: [{ text: ch }] } } }),
+      go = (t, a, it, L) => [...ytPick(L.map(x => v(...x)), { t, a }, Object.assign({ ms: 200000, alb: 'x' }, it))].map(x => x.replace(/_+$/, '')).join();
+      const own = (a, ch) => go('Song Name', a, {}, [['ok', 'Song Name', ch + ' - Topic', 200]]);
+      n.duet = [own('Miranda Lambert, Ella Langley', 'Miranda Lambert'), own('SZA & Kendrick Lamar', 'SZA'), own('Earth, Wind & Fire', 'Earth, Wind & Fire'), own('Tyler, The Creator', 'Tyler'), own('Tyler, The Creator', 'Tyler, The Creator')].join('/');
+      const D = (t, ch) => go('Dreams', 'Fleetwood Mac', { ms: 200000, alb: 'Rumours' }, [['x', t, ch || 'someone', 200]]);
+      n.bad = ['KEXP', 'Top of the Pops 1977', 'AI version', 'Drumless', 'Backing Track', '432 Hz', 'Rehearsal', 'Soundcheck', 'Isolated Vocals', 'performed by Rumours of Fleetwood Mac'].filter(x => D('Fleetwood Mac - Dreams (' + x + ')')).join(); n.by = D('Dreams - Fleetwood Mac by Jane Doe', 'Jane Doe'); n.ok = D('Fleetwood Mac - Dreams (Official Lyrics) HD 1977', 'LyricHub');
+      n.last = go('Dreams', 'Fleetwood Mac', { alb: 'Rumours' }, [['orch', 'Fleetwood Mac - Dreams (String Quartet)', 'a', 200], ['odd', 'Fleetwood Mac - Dreams wibble', 'b', 200], ['plain', 'Fleetwood Mac - Dreams (Lyrics)', 'c', 202]]);
+      n.live = go('Live Forever', 'Oasis', {}, [['live', 'Oasis - Live Forever (Live at Knebworth)', 'Oasis', 203], ['str', 'Oasis - Live Forever', 'fan', 200]]); n.cover = go('Cover Me Up', 'Jason Isbell', {}, [['cov', 'Jason Isbell - Cover Me Up (Cover by Bob)', 'Bob', 200], ['ok', 'Jason Isbell - Cover Me Up', 'fan', 200]]);
+      n.remix = go('Levels (Skrillex Remix)', 'Avicii', {}, [['rx', 'Avicii - Levels (Skrillex Remix)', 'UKF', 200], ['no', 'Avicii - Levels', 'Avicii', 200]]); n.long = go('Song', 'Band', {}, [['long', 'Song', 'Band - Topic', 206], ['fit', 'Band - Song (Lyrics)', 'fan', 200]]);
+      n.cl = [go('Bach, JS: Cello Suite No. 1 in G Major, BWV 1007: I. Prelude', 'Yo-Yo Ma', { g: 'Classical', a: 'Yo-Yo Ma' }, [['ok', 'Cello Suite No. 1 in G Major: I. Prélude', 'Yo-Yo Ma - Topic', 201]]), go('Bach, JS: Cello Suite No. 1 in G Major, BWV 1007: I. Prelude', 'Yo-Yo Ma', { g: 'Classical' }, [['no', 'Cello Suite No. 1 in G Major: I. Prélude', 'Yo-Yo Ma - Topic', 205]]), go('Rhapsody in Blue', 'George Gershwin', { g: 'Classical' }, [['ok', 'George Gershwin - Rhapsody in Blue - New York Philharmonic Orchestra', 'fan', 200]])].join('/'); return n; });
+    eq(r.duet, 'ok/ok/ok//ok', 'recording3: the record company’s upload under the first name is taken, a comma or a short name included; a band with commas in its name still works');
+    eq(r.bad + '|' + r.by + '|' + r.ok, '||x', 'recording4: sessions, TV, backing tracks and a stranger naming themselves are refused; a plain lyrics upload is not');
+    eq(r.last, 'plain,orch,odd', 'an orchestra or an unexplained word is only the last choice'); eq(r.live + '|' + r.cover + '|' + r.remix, 'str|ok|rx', 'a word that is part of the song’s name does not excuse a second one, and a remix asked for is found');
+    eq(r.long, 'fit,long', 'a record company upload 6 seconds too long comes last'); eq(r.cl, 'ok//ok', 'classical: the player’s channel, without the composer’s name and number, when the length agrees');
     await ctx.close();
   };
   tests['full songs from YouTube'] = async () => {
