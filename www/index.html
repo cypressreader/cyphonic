@@ -5029,8 +5029,18 @@ $('liked').onclick=e=>{const b=e.target.closest('[data-like]');if(!b)return;cons
 
 /* ---------- Stations screen: Fresh finds, saved stations, new from your artists, history ---------- */
 const fridayKey=()=>{const d=new Date(nowMs());d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+2)%7));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
-const dayKey=()=>new Date(nowMs()).toDateString();
+/* a new day starts at 4 AM on the phone's clock */
+const dayKey=ts=>{const d=new Date(ts||nowMs());d.setHours(d.getHours()-4);return d.toDateString()};
 const warmArtists=()=>Object.entries(DB.artists).filter(([k,a])=>a.w>=1&&a.n).sort((a,b)=>b[1].w-a[1].w);
+/* start1: artists you know without a like: three songs heard to the end, over two days, more finished than skipped, and nothing of theirs turned down. They
+   open the moods, the daily mixes and Hidden gems, after the ones you liked; a finished song still never counts as a like */
+let FAMA={k:'',v:[]};
+function famArtists(){const h=DB.hist[0]||{},key=[DB.hist.length,h.ts,h.e||'',Object.keys(DB.disliked).length].join();
+ if(FAMA.k!==key){const M=new Map(),no=new Set(Object.keys(DB.disliked).map(k=>k.split('|')[0]));
+  for(const x of DB.hist){if((x.e!=='f'&&x.e!=='s')||/^live\|/.test(x.k))continue;const k=artistKey(x.a),m=M.get(k)||M.set(k,{n:x.a,f:0,s:0,d:new Set()}).get(k);if(x.e==='s')m.s++;else{m.f++;m.d.add(dayKey(x.ts))}}
+  FAMA={k:key,v:[...M].filter(([k,m])=>k&&!no.has(k)&&m.f>=3&&m.d.size>=2&&m.f>m.s).sort((a,b)=>b[1].f-a[1].f)}}
+ return FAMA.v.filter(([k])=>!DB.banned[k]&&!((DB.artists[k]||{}).w<0)&&!((DB.artists[k]||{}).w>=1))}
+const mixArts=()=>warmArtists().map(([k,a])=>[k,a.n||k]).concat(famArtists().map(([k,m])=>[k,m.n]));
 let newsBusy=false,freshBusy=false;
 /* New from your artists: Apple's newest songs by the artists you thumbed up (one quiet lookup per artist, once a day) */
 async function loadNews(){
@@ -5085,7 +5095,9 @@ function playlistStation(p){
  DB.stations.push(st);au.pause();openStation(st,true);
 }
 /* Shuffle my stations: one station from the seeds of your own stations, a few of each */
-const shufSrc=()=>{const m=mymOf()[0]==='now'&&nowMood(),by=m?m.by:{};return DB.stations.filter(s=>s.kind!=='playlist'&&!isAuto(s)&&s.seeds&&s.seeds[0]).sort((a,b)=>(by[b.id]||0)-(by[a.id]||0)||(b.plays||0)-(a.plays||0)).slice(0,8)};
+/* start1: an On the air station counts too, once it has played on two days */
+const airTwo=s=>{const d=new Set();for(const h of DB.hist)if(h.sid===s.id&&d.add(dayKey(h.ts)).size>1)return true;return false};
+const shufSrc=()=>{const m=mymOf()[0]==='now'&&nowMood(),by=m?m.by:{};return DB.stations.filter(s=>s.kind!=='playlist'&&s.seeds&&s.seeds[0]&&(!isAuto(s)||(s.air&&airTwo(s)))).sort((a,b)=>(by[b.id]||0)-(by[a.id]||0)||(b.plays||0)-(a.plays||0)).slice(0,8)};
 function shuffleStations(){
  const L=shufSrc();if(!L.length){toast('Start a station first. My Cyren mixes every station you make.');return}
  const seeds=L.map(s=>{const x=s.seeds[0];return x.type==='song'?{type:'song',t:x.t,a:x.a,it:x.it||null,r:x.r||''}:{type:'artist',a:x.a}});
@@ -5272,7 +5284,7 @@ function switchSheet(){
  <div class="btns" style="margin-top:18px"><button class="btn" data-o="golib">Open your whole library</button></div>`;
 }
 function renderMoods(){const warmM=moodSeeds().length>=2;$('moods').hidden=!DB.stations.length&&!warmM;
- $('moods').innerHTML=`<h2 class="sec">Moods</h2><p class="sub wsub">${warmM?'Your favorite artists, steered by energy.':'Like songs by 2 artists to open these.'}</p><div class="shelf">${MOODS.map(m=>`<button class="stile mood${warmM?'':' cold'}" data-mood="${m[0]}" title="${esc(m[3])}" style="--m1:${MOODC[m[0]][0]};--m2:${MOODC[m[0]][1]}"><span class="cov mimg" aria-hidden="true"><img src="covers/${m[0]}.webp" alt="" loading="lazy" decoding="async"><b>${m[1]}</b><small>${esc(m[3])}</small></span><span class="vh"><b>${m[1]}</b></span></button>`).join('')}</div>`}
+ $('moods').innerHTML=`<h2 class="sec">Moods</h2><p class="sub wsub">${warmM?'Made from what you play. Likes make them closer.':'Play a few songs, or like songs by 2 artists, to open these.'}</p><div class="shelf">${MOODS.map(m=>`<button class="stile mood${warmM?'':' cold'}" data-mood="${m[0]}" title="${esc(m[3])}" style="--m1:${MOODC[m[0]][0]};--m2:${MOODC[m[0]][1]}"><span class="cov mimg" aria-hidden="true"><img src="covers/${m[0]}.webp" alt="" loading="lazy" decoding="async"><b>${m[1]}</b><small>${esc(m[3])}</small></span><span class="vh"><b>${m[1]}</b></span></button>`).join('')}</div>`}
 function renderStations(){
  libSecF();
  {const z=!DB.stations.length&&!DB.playlists.length&&!Object.keys(DB.liked).length&&!DB.hist.length;$('lib0').hidden=!z;$('v-stations').classList.toggle('lib0',z)}
@@ -5521,15 +5533,15 @@ const MOODC={workout:['#ef6b3a','#8f2412',MOODI('<path d="M13 2 4 14h7l-1 8 9-12
 const MOODS=[['wind','Wind down',1,'Your artists at their mellowest'],['chill','Easy going',2,'Relaxed, with a few new finds',{adv:40}],['focus','Focus',2,'Calmer songs that stay out of the way'],['happy','Feel good',4,'Your sunniest favorites',{adv:30}],['drive','Drive',4,'Lively, for the road'],['workout','Workout',5,'Your artists at their most upbeat'],['deep','Deep cuts',3,'Songs of theirs you rarely hear',{deep:1}],['new','Something new',3,'Artists like yours you haven’t played',{adv:90}]];
 function moodSeeds(){
  const seen=new Set(),out=[];const add=n=>{const k=artistKey(n);if(n&&!seen.has(k)&&!DB.banned[k]){seen.add(k);out.push(n)}};
- Object.values(DB.artists).filter(a=>a.n&&a.w>=1).sort((a,b)=>b.w-a.w).forEach(a=>add(a.n));likedAll().forEach(l=>add(l.a));
+ Object.values(DB.artists).filter(a=>a.n&&a.w>=1).sort((a,b)=>b.w-a.w).forEach(a=>add(a.n));likedAll().forEach(l=>add(l.a));famArtists().forEach(([k,m])=>add(m.n));
  return out;
 }
 /* Made for you: a daily mix for each kind of music you thumb up, from the artists you warmed, a different handful each day */
 const FAMN={hiphop:'Hip-hop',soul:'Soul and R&B',country:'Country and folk',dance:'Dance',jazz:'Jazz and blues',classical:'Classical',latin:'Latin',reggae:'Reggae',gospel:'Gospel',rock:'Rock',pop:'Pop'};
 function dailyMixes(){
- const by={};for(const [k,a] of warmArtists()){const t=CACHE.get('top',k),g=t&&t[0]&&t[0].g?fam(t[0].g):'';const f=FAMN[g]?g:'all';(by[f]=by[f]||[]).push(a.n||k)}
+ const by={};for(const [k,n] of mixArts()){const t=CACHE.get('top',k),g=t&&t[0]&&t[0].g?fam(t[0].g):'';const f=FAMN[g]?g:'all';(by[f]=by[f]||[]).push(n)}
  let out=Object.entries(by).filter(([f,l])=>f!=='all'&&l.length>=2).sort((a,b)=>b[1].length-a[1].length).slice(0,3).map(([f,l])=>({f,name:FAMN[f]+' mix',arts:l}));
- if(out.length<2){const all=warmArtists().map(([k,a])=>a.n||k);if(all.length>=2)out.push({f:'all',name:'Your daily mix',arts:all})}
+ if(out.length<2){const all=mixArts().map(x=>x[1]);if(all.length>=2)out.push({f:'all',name:'Your daily mix',arts:all})}
  return out}
 function dayPick(l,n,salt){const d=Math.floor(nowMs()/DAY);return l.map((a,i)=>[a,((i+1)*2654435761^(d*40503+salt))>>>0]).sort((x,y)=>x[1]-y[1]).slice(0,n).map(x=>x[0])}
 /* ---------- "Make a new one": the weekly discovery, Forgotten favorites, the daily mixes and Hidden gems, again, with none of the same songs ---------- */
@@ -5546,7 +5558,7 @@ async function remix(st){
  /* a daily mix or Hidden gems: other artists to start from, and nothing it has played or lined up today */
  st.ex=st.ex||{};for(const k of heardIn(st))st.ex[k]=1;st.remix=(st.remix||0)+1;
  const was=new Set(st.seeds.map(x=>artistKey(x.a)));
- let pool=st.sk==='gems'?warmArtists().map(([k,a])=>a.n||k).slice(0,12):((dailyMixes().find(m=>'mix:'+m.f===st.sk)||{}).arts||[]).slice(0,12);
+ let pool=st.sk==='gems'?mixArts().map(x=>x[1]).slice(0,12):((dailyMixes().find(m=>'mix:'+m.f===st.sk)||{}).arts||[]).slice(0,12);
  const fresh=pool.filter(a=>!was.has(artistKey(a)));if(fresh.length>=2)pool=fresh;
  st.seeds=dayPick(pool,4,(st.sk.length+st.remix*7919)).map(a=>({type:'artist',a}));
  st.now=null;st.queue=[];st.past=[];delete st.fp;delete RT[st.id];wantPlay=true;au.pause();openStation(st,true);toast('Here’s a new mix. None of the same songs.');
@@ -5566,7 +5578,7 @@ function renderMfy(){
  const h=mx.map(m=>T('mix:'+m.f,m.name,dayPick(m.arts.slice(0,12),3,m.f.length).join(', '),artOf(dayPick(m.arts.slice(0,12),4,m.f.length)))).join('')+(fr?T('fresh','Fresh finds','New releases, every Friday',f.tracks.slice(0,4).map(t=>t.it&&t.it.art).filter(Boolean)):'');
  const w=DB.wk&&DB.wk.week===mondayKey()&&DB.wk.tracks,arts=l=>l.map(t=>t.it&&t.it.art||caaUrl(t.caa)).filter(Boolean);
  const wk=w&&w.length?`<button class="stile" data-mfy="wk"><span class="pa">${mixImg('wk','cov')}<span class="newb">New Monday</span></span><span><b>Your weekly discovery</b><small>${w.length===1?'1 song':w.length+' songs'}</small></span></button>`:'';
- const gem=warmArtists().length>=2?T('gems','Hidden gems','Deep cuts and small artists',[]):'';
+ const gem=mixArts().length>=2?T('gems','Hidden gems','Deep cuts and small artists',[]):'';
  const lbp=(DB.lbu&&DB.lbpl&&DB.lbpl.list||[]).map(p=>{const c=CACHE.get('lbpl',p.m);const a=c?arts(c.slice(0,4)):[];return a.length>=4?T('lb:'+p.id,p.name,p.sub,a):GT(`data-mfy="lb:${p.id}"`,p.name,p.sub,'#eb743b','#6a2a10',DI.lb)}).join('');
 const fg=forgotten().length>=15?T('forgot','Forgotten favorites','Not heard in months',[]):'';
 const h2=wk+h+gem+fg+lbp;
@@ -5586,7 +5598,7 @@ function moodSongs(R){const want=Object.keys(R.fe).filter(f=>R.fe[f]>0),no=Objec
  return L.sort((a,b)=>b[0]-a[0]).slice(0,12).map(x=>x[1])}
 function moodStation(id){
  const m=MOODS.find(x=>x[0]===id),names=moodSeeds(),R=MOODR[id],songs=R?moodSongs(R):[];if(!m)return;
- if(names.length<2&&songs.length<3){toast('Like songs by 2 artists to open moods.');return}
+ if(names.length<2&&songs.length<3){toast('Play a few songs, or like songs by 2 artists, to open moods.');return}
  const top=names.slice(0,8);for(let i=top.length-1;i>0;i--){const j=Math.floor((TEST.noRandom?0:Math.random())*(i+1));[top[i],top[j]]=[top[j],top[i]]}
  for(let i=songs.length-1;i>0;i--){const j=Math.floor((TEST.noRandom?0:Math.random())*(i+1));[songs[i],songs[j]]=[songs[j],songs[i]]}
  const seeds=songs.length>=3?songs.slice(0,4).map(l=>({type:'song',t:l.t,a:l.a})):top.slice(0,4).map(a=>({type:'artist',a}));
@@ -5905,7 +5917,7 @@ const rabbitSeed=()=>{const l=likedAll()[0];if(l)return {type:'song',t:l.t,a:l.a
 
 /* 4. Hidden gems: your favorite artists' lesser-played songs, and small artists their fans play. A new set each day. */
 function gemsStation(){
- const arts=warmArtists().map(([k,a])=>a.n||k);if(arts.length<2){toast('Like songs by 2 artists to open Hidden gems.');return}
+ const arts=mixArts().map(x=>x[1]);if(arts.length<2){toast('Play a few songs, or like songs by 2 artists, to open Hidden gems.');return}
  autoOpen('gems','Hidden gems',dayPick(arts.slice(0,12),4,7).map(a=>({type:'artist',a})),{deep:true,adv:60,near:2});
 }
 
