@@ -10,7 +10,7 @@
     - MERGED too: b1-sound (17 cards), b1-data (15 cards). After EVERY merge and after the version bump run `node scripts/csp.js` and commit (the page's scripts are now allowed by fingerprint, not by a fixed word; the build checks it; before this first release only, `--reset` accepts changed picture names).
     - Reports to read at release: scratch build/reports/*.md. Watch in the full run: "speed8", "a bad day" (both failed once under heavy load, passed alone).
     - MERGED: b1-engine (13 cards; songs3 step 5 left out on purpose, it narrowed stations).
-    - BUILT, being joined with claude/next by their builders in their own copies (not pushed): b1-player (19 cards), b1-home (19 cards).
+    - MERGED: b1-home (19 cards). BUILT, being joined by its builder in its own copy (not pushed): b1-player (19 cards), last part of wave 1.
     - WAVE 2 running: b2-mix (order2 order4 order6 programs1 programs5 programs7 programs8 world6 world2 wild2 wild3). Rest of wave 2 after player and home are in.
     - RELEASE ORDER: (1) deploy the worker, all bindings and secrets kept; (2) build the app; (3) add worker secrets SIGN_KEY and PW_KEY (random, never in the repo; until then it uses the keys where they are today); (4) David opens Settings, People once, then again a week later. Going back to the old worker is safe until that second visit. CyPress needs one small change: its startFresh() must leave saved entries starting with `cyphonic.` alone.
     - MERGED: b2-night (survival4, programs4, world7). A trial of the nightly list runs on GitHub to `onair-test` when scripts/onair is pushed to claude/**: look at it before release. The first real night should save songs or print the reason it was refused; pick the cure for the refused saves then.
