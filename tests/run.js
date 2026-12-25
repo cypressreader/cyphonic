@@ -1652,13 +1652,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* world6 */
     const w6 = await S(page, async () => { const s = window.__cy.curSt(), o = {}, L = wdArts('br', 1970), k = L.map(artistKey);
       o.seeds = s.seeds.every(x => k.includes(artistKey(x.a))) && s.wl === 1; o.all = WORLD.every(w => [1950, 1960, 1970, 1980, 1990, 2000, 2010].every(d => wdArts(w[0], d).length >= (w[0] === "tw" ? d === 1950 ? 0 : 3 : 8))); o.jp = wdArts('jp', 1980).slice(0, 3).join(', ');
-      const c = (a, r, d) => ({ k: 'z', a, t: 'x', r, it: { a, t: 'x', d, g: 'MPB' } }); CACHE.set('yr', 'w6', 1995); o.fit = [fits(s, c(s.seeds[0].a, '', '2003-01-01')), fits(s, c(s.seeds[0].a, 'w6', '2003-01-01')), fits(s, c('Someone Else', '', '2003-01-01'))].join();
+      const c = (a, r, d, alb) => ({ k: 'z', a, t: 'x', r, it: { a, t: 'x', d, g: 'MPB', alb: alb || 'The Best of' } }); CACHE.set('yr', 'w6', 1995); o.fit = [fits(s, c(s.seeds[0].a, '', '2003-01-01')), fits(s, c(s.seeds[0].a, 'w6', '2003-01-01')), fits(s, c('Someone Else', '', '2003-01-01')), fits(s, c(s.seeds[0].a, '', '2003-01-01', 'New Songs'))].join();
       /* one from before the lists, with likes: seeded afresh, likes kept */
       const old = { id: 'sold', sk: 'wd:jp1980', name: 'Japan in the 1980s', seeds: [{ type: 'artist', a: 'Koji Kondo' }], mode: 'familiar', adv: 30, aw: { x: 2 }, energy: 3, era: '1980', when: 1, now: null, queue: [], saved: true }; DB.stations.push(old); await worldDecade('jp', 1980);
       o.old = old.seeds.length + '|' + old.seeds.some(x => x.a === 'Koji Kondo') + '|' + old.aw.x + '|' + old.saved;
       WDL.br = WDL.br.split('|').map((x, i) => i === 3 ? '' : x).join('|'); DB.stations = DB.stations.filter(x => x.sk !== 'wd:br1980'); await worldDecade('br', 1980); return o; });
     ok(w6.seeds && w6.all, 'world6: every country has eight written artists for each of seven decades (early Taiwan fewer), and a station starts from six of them'); eq(w6.jp, 'Tatsuro Yamashita, Mariya Takeuchi, Anri', 'Japan’s 1980s are led by city pop');
-    eq(w6.fit, 'true,false,false', 'its own artists keep a song whose only date is a new pressing’s; a known later year still stays out'); eq(w6.old, '6|false|2|true', 'an older saved decade starts from the list, with its likes kept');
+    eq(w6.fit, 'true,false,false,false', 'its own artists keep a song whose only date is a best-of’s; a new album does not count; a known later year still stays out'); eq(w6.old, '6|false|2|true', 'an older saved decade starts from the list, with its likes kept');
     ok(m.mbCalls.some(c => /country%3ABR/.test(c) && /1980%20TO%201989/.test(c) && /1955%20TO%201964/.test(c)), 'without a list, bands by when they formed, people by when they were in their twenties');
     /* artist to artist */
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#xplTiles [data-x=trip]'); await page.waitForSelector('#tripB');
@@ -5772,12 +5772,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const cur = c.curSt(), w = { id: 'wo', sk: 'mood:workout', name: 'Workout', energy: 5, seeds: cur.seeds, aw: {}, queue: [], fe: MOODR.workout.fe, mr: MOODR.workout }; DB.stations.push(w);
       CACHE.set('snd', 'soft', [80, 3.4]); CACHE.set('snd', 'hard', [150, 9]); CACHE.set('snd', 'odd', [150, 8.6]); CACHE.set('snd2', 'x|odd', [150, 3, 1]); CACHE.set('bal', 'bal', 1);
       const sc = (st, r, t, relax) => scoreC(st, { k: 'x|' + (t || r), t: t || r, a: 'Metallica', r, src: 'own', rank: 1, by: 'x' }, { ex: new Set(), last: '', cnt: {}, relax: !!relax, ...panelCtx(st, null), ra: null });
+      CACHE.set('snd2', 'nem|nem', [143, 5.5]); CACHE.set('bal', 'nemr', 1); o.nem = softSong({ k: 'nem|nem', t: 'Nem', a: 'Metallica', r: 'nemr' }) + ',' + softSong({ k: 'nem|nem', t: 'Nem', a: 'Metallica', r: 'other' });
       o.soft = [sc(w, 'soft') < 0, sc(w, 'soft', '', 1) < 0, sc(w, 'odd') < 0, sc(w, 'hard') > 0, sc(cur, 'soft') > 0].join();
       const rnd = Math.random; Math.random = () => .5; const plain = sc(w, 'nob', 'plain'), bal = sc(w, 'bal', 'plain'); o.bal = +(bal / plain).toFixed(2); DB.liked['x|plain'] = { t: 'plain', a: 'Metallica', sid: 'wo', ts: 1, r: '' }; o.liked = sc(w, 'bal', 'plain') >= plain; Math.random = rnd; o.bal2 = ballad({ t: 'Nothing (Acoustic)' }) && !ballad({ t: 'Nothing' });
       DB.liked = {}; const add = (a, e, n) => { for (let i = 0; i < n; i++) { CACHE.set('snd', a + i, [120, e]); DB.liked[a + i] = { t: 't' + i, a, r: a + i, sid: 'q', ts: 1 }; } }; add('Quiet Q', 3, 4); add('Loud L', 9, 4); o.first = liveFirst(['Quiet Q', 'Nobody N', 'Loud L']).join();
       AIRD = AIRD || { st: {} }; AIRD.st.S18 = { s: Array.from({ length: 30 }, (_, i) => ['Rain ' + i, 'Beat ' + i, 'p']) }; const f = { id: 'fo', sk: 'mood:focus', name: 'Focus', energy: 2, seeds: cur.seeds, aw: {}, queue: [], mode: 'familiar' }; DB.stations.push(f); for (const c of rtOf(cur).cands.values()) addCand(f, Object.assign({}, c, { r: '' })); fillQueue(f);
       const Q = f.queue.map(q => +(q.src === 'rain')); o.rain = [Q.length, Q.reduce((a, b) => a + b, 0) >= 2, Q.some((x, i) => x && (Q[i + 1] || Q[i + 2])), whyText(f, { src: 'rain', a: 'b', t: 'c' })].join(); return o; });
     eq(o.turn, 'true,focus,true,55-125,1,false,true,55-118,true,,,', 'the button under My Cyren sets the whole recipe of the mood of that name, and Anything lets go of it');
+    eq(o.nem, 'true,false', 'a heavy band’s known ballad under 7 is soft, its other songs are not');
     eq(o.soft, 'true,true,true,true,true', 'Workout never plays a song measured at 4 or lower, nor one two readings disagree on; other stations do');
     ok(o.bal > .1 && o.bal < .3 && o.liked && o.bal2, 'an unmeasured ballad or acoustic take gets a fifth of its chance, unless you liked it there: ' + o.bal);
     eq(o.first, 'Loud L,Nobody N,Quiet Q', 'Workout starts from the artists with the most lively songs');

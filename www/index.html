@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-w5E3uKFTx47yU4bL2DGfvrla1AASvX3fjShUPnNG1r0=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-wtIT/vBDMBB+WCslU4aOww9qkvVUotpFEAYzFd4jW8I=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1594,8 +1594,8 @@ function eraY(st,y){if(st.era==='new')return y>=new Date(nowMs()).getFullYear()-
 function fits(st,c){
  if(!c||!st||st.kind==='playlist'||c.t30)return true;
  if(!DB.hol&&holT(c))return false;
- /* a country's decade with a written list: a later year from Apple alone is often just a new pressing, so its own artists' songs stay until ListenBrainz knows better */
- if(st.era){const y=yearOf(c);if(y&&!eraY(st,y)&&!(st.wl&&y>+st.era+9&&!(c.r&&CACHE.get('yr',c.r))&&st.seeds.some(s=>artistKey(s.a)===artistKey(c.a))))return false}
+ /* a country's decade with a written list: a later year from Apple alone, on a best-of or a remaster, is just a new pressing: its own artists' songs stay until ListenBrainz knows better */
+ if(st.era){const y=yearOf(c);if(y&&!eraY(st,y)&&!(st.wl&&y>+st.era+9&&!(c.r&&CACHE.get('yr',c.r))&&/remaster|best|greatest|anniversary|collection|complete|hits|anthology|essential|edition|singles|ultimate|very|years|gold|ベスト|全曲|精選/i.test(c.it&&(c.it.alb+' '+c.it.t))&&st.seeds.some(s=>artistKey(s.a)===artistKey(c.a))))return false}
  const it=c.it;if(!it)return true;
  if(it.ov&&!it.ovs&&c.src!=='seed'&&!c.pick)return false;
  if(DB.clean&&expl(c,it)&&it.x!==2&&!(ytWanted()&&(ytHit(c,it)||[1]).length))return false;/* it can still play from an upload marked clean: looked for when its turn comes */
@@ -1860,7 +1860,7 @@ function sndOf(tr){
  if(!tr)return null;
  if(tr.r){const s=CACHE.get('snd',tr.r);if(s)return {bpm:s[0],en:enOf(tr,s[1]),raw:s[1]}}
  {const m=essOf(tr.k);if(m){const e=esEn(m);return {bpm:m[0],en:enOf(tr,e),raw:e}}}
- {const m=tr.k&&CACHE.get('snd2',tr.k);if(m){const f=calFit();return {bpm:m[3]!=null&&m[3]<.08?0:m[0],en:enOf(tr,f?clamp(Math.round((f[0]*m[1]+f[1])*10)/10,1,10):m[1]),own:true}}}
+ {const m=tr.k&&CACHE.get('snd2',tr.k);if(m){const f=calFit();return {bpm:m[3]!=null&&m[3]<.08?0:m[0],en:enOf(tr,f?clamp(Math.round((f[0]*m[1]+f[1])*10)/10,1,10):m[1]),raw:f?clamp(Math.round((f[0]*m[1]+f[1])*10)/10,1,10):m[1],own:true}}}
  const g=tr.it&&tr.it.g;if(g){for(const [re,e] of GENRE_E)if(re.test(g))return {en:enOf(tr,e),est:true}}
  {const v=artSnd(tr.a);if(v&&v.en!=null)return {en:enOf(tr,v.en),est:true}}
  return null;
@@ -2540,8 +2540,8 @@ function rediscover(st,ex){
 /* the energy a mood, the Energy dial, 'Too loud' or the wind down asks for now; null when nothing does */
 const dialT=st=>{const w=windAt(st);return w!=null?w:calmOf(st)?arcTarget(st):st.energy&&st.energy!==3?ETARGET[st.energy-1]:null};
 /* order2: measured, and far from that. A heavy band's calm song counts as calm here: it has no place in Workout */
-/* programs7: Workout never plays a song measured at energy 4 or lower, whoever sings it, nor one whose two readings (the library's and Cyren's own) are 4 or more apart */
-const softSong=c=>{const s=sndOf(c);if(s&&!s.est&&(s.raw??s.en)<=4)return true;const l=c.r&&CACHE.get('snd',c.r),m=c.k&&CACHE.get('snd2',c.k),f=calFit();return !!(l&&m)&&Math.abs(l[1]-(f?clamp(f[0]*m[1]+f[1],1,10):m[1]))>=4};
+/* programs7: Workout never plays a song measured at energy 4 or lower, whoever sings it, nor one whose two readings (the library's and Cyren's own) are 4 or more apart, nor a known ballad under 7 (Nothing Else Matters) */
+const softSong=c=>{const s=sndOf(c);if(s&&!s.est&&(s.raw??s.en)<=(ballad(c)?6.5:4))return true;const l=c.r&&CACHE.get('snd',c.r),m=c.k&&CACHE.get('snd2',c.k),f=calFit();return !!(l&&m)&&Math.abs(l[1]-(f?clamp(f[0]*m[1]+f[1],1,10):m[1]))>=4};
 /* a ballad or an acoustic take, by its title or by what people wrote on that very recording (never on the artist: heavy bands sing ballads) */
 const ballad=c=>/\b(ballad|acoustic|unplugged|stripped|piano version)\b/i.test(c.t+' '+(c.it&&c.it.t||''))||!!(c.r&&CACHE.get('bal',c.r));
 async function loadBal(ids){ids=[...new Set(ids.filter(r=>r&&!keepNote('bal',r)))].slice(0,75);for(let i=0;i<ids.length;i+=25){const P=ids.slice(i,i+25);try{const j=await getJSON(LB+'/metadata/recording/?recording_mbids='+P.join(',')+'&inc=tag',{timeout:20000});
