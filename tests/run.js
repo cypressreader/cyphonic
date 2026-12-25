@@ -3149,6 +3149,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
 
+  tests['access1, access4: a second press by a shaking hand does nothing, Undo gives the like back, and Undo waits in Options for ten minutes'] = async () => {
+    const { ctx, page } = await open({ hash: '#start', test: { fast: true, tap: true }, mock: { audioSeconds: 120 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8);
+    const now = () => S(page, () => window.__cy.curSt().now.t), heard = () => page.waitForFunction(() => window.__cy.au.currentTime > 1.2 && !document.querySelector('.caught'), null, { timeout: 8000 }), plays = () => S(page, () => window.__cy.curSt().plays);
+    /* two presses on Dislike, at the pace of a shaking hand */
+    await heard(); await page.click('#up'); let [x, y] = await mid(page, '#down');
+    /* two presses; each carries the time it was meant for, and none waits for the page's answer (a busy machine would make them slow) */
+    const twice = async gap => { const c = page.__cdp || (page.__cdp = await page.context().newCDPSession(page)), t = Date.now(), all = []; for (const [d, type] of [[0, 'touchStart'], [60, 'touchEnd'], [60 + gap, 'touchStart'], [100 + gap, 'touchEnd']]) { if (t + d > Date.now()) await sleep(t + d - Date.now()); all.push(c.send('Input.dispatchTouchEvent', { type, timestamp: (t + d) / 1000, touchPoints: type === 'touchStart' ? [{ x, y }] : [] })); } await Promise.all(all); };
+    for (const gap of [100, 350, 500]) {
+      await heard(); const t0 = await now(), p0 = await plays(); await S(page, () => { window.__c = 0; const t = setInterval(() => { if (['down', 'miniDown', 'carDown'].every(i => document.getElementById(i).classList.contains('caught'))) { window.__c = 1; clearInterval(t); } }, 10); }); await twice(gap); await waitTitleChange(page, t0); await sleep(700); ok(await S(page, () => window.__c), gap + ' ms: the button looked pressed meanwhile, on the player, the small player and in car mode');
+      const off = await S(page, () => Object.values(window.__cy.curSt().no || {}).map(n => n.t)); eq(await plays() - p0, 1, gap + ' ms apart: one song passed over'); ok(off.includes(t0) && !off.includes(await now()), gap + ' ms apart: only the song you meant is turned down');
+      if (gap === 100) { await page.click('#toastBtn'); await waitTitleChange(page, await title(page)).catch(() => {}); eq(await now(), t0, 'Undo brings it back'); ok(await S(page, () => { const k = window.__cy.curSt().now.k; return !!window.__cy.DB.liked[k] && !(window.__cy.curSt().no || {})[k]; }), 'with its like'); }
+    }
+    [x, y] = await mid(page, '#next');
+    for (const gap of [100, 300]) { await heard(); const t0 = await now(), p0 = await plays(); await twice(gap); await waitTitleChange(page, t0); await sleep(400); eq(await plays() - p0, 1, gap + ' ms apart on Next: one song'); }
+    { await heard(); const p0 = await plays(), t0 = await now(); await tapAt(page, x, y); await waitTitleChange(page, t0); await sleep(700); const t1 = await now(); await tapAt(page, x, y); await waitTitleChange(page, t1); eq(await plays() - p0, 2, 'a press .7 seconds after the next song came works: skipping on purpose'); }
+    { await heard(); const p0 = await plays(); await S(page, () => { cyMedia('next'); cyMedia('next'); }); await sleep(400); eq(await plays() - p0, 2, 'a double press on headphones is still two songs'); }
+    /* the message fades: its buttons are gone for the keyboard and a screen reader too */
+    await heard(); const bad = await now(); await page.click('#up'); await page.click('#down'); await waitTitleChange(page, bad); await sleep(300); ok(await S(page, () => document.getElementById('toastBtn').checkVisibility({ visibilityProperty: true })), 'Undo shows'); eq(await text(page, '#say'), await toastText(page), 'and the message is spoken');
+    await S(page, () => hideToast()); await page.waitForFunction(() => getComputedStyle(document.getElementById('toast')).visibility === 'hidden', null, { timeout: 3000 }).catch(() => {}); ok(await S(page, () => { const b = document.getElementById('toastBtn'); b.focus(); return document.activeElement !== b; }), 'once the message has faded its Undo cannot be reached');
+    /* two songs later, from Options */
+    for (let i = 0; i < 2; i++) { const t = await now(); await heard(); await page.click('#next'); await waitTitleChange(page, t); }
+    await heard(); await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=lateundo]'); eq((await text(page, '#sheetBody>div>:first-child')).replace(/\s+/g, ' '), 'Undo ' + bad + ' won’t play here', 'Options begins with Undo and says of what'); const q0 = await S(page, () => { const s = window.__cy.curSt(); return JSON.stringify([s.now.k, s.plays, s.queue.map(q => q.k)]); }), c0 = await S(page, () => window.__cy.au.currentTime);
+    await page.click('[data-o=lateundo]'); await sleep(300); eq(await S(page, () => { const s = window.__cy.curSt(); return JSON.stringify([s.now.k, s.plays, s.queue.map(q => q.k)]); }), q0, 'a late Undo leaves the song that plays and Up next alone'); ok(await S(page, c => window.__cy.au.currentTime >= c && !window.__cy.au.paused, c0), 'and the music goes on'); eq(await toastText(page), bad + ' can play here again.', 'a message confirms it');
+    ok(await S(page, t => { const c = window.__cy, s = c.curSt(); return !Object.values(s.no || {}).some(n => n.t === t) && Object.values(c.DB.liked).some(l => l.t === t); }, bad), 'the thumbs down is gone and the like is back'); await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=addpl]'); eq(await page.locator('[data-o=lateundo]').count(), 0, 'the row is gone once used');
+    await S(page, () => { closeSheet(); toast('Test', () => {}); LATE.at -= 601e3; }); await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=addpl]'); eq(await page.locator('[data-o=lateundo]').count(), 0, 'and after ten minutes');
+    await ctx.close();
+  };
+
   tests['25 Dec review: a heart only on songs you liked, and only artists you added say so'] = async () => {
     const sts = [{ id: 't1', sk: 'tag:hip hop:1990', name: '90s Hip hop radio', seeds: ['2Pac', 'Mobb Deep', 'Toto'].map(a => ({ type: 'artist', a })), tagA: ['2pac', 'mobb deep', 'x', 'y'], adv: 30, energy: 3, when: 2, aw: {},
         now: { k: 'x|0', t: 'Playing One', a: 'Tricky Disco', src: 'variety', tag: 'variety', by: 'Mobb Deep', sa: 'mobb deep', rank: 0 },
