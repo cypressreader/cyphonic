@@ -207,11 +207,11 @@ if REPO:
     if k != 1:
         die('www/index.html has no CP_REPO line to fill in.')
     open(PAGE, 'w', encoding='utf-8').write(h2)
-    # the page's rule list names its scripts by fingerprint, and the line above changed one of them
-    if subprocess.run(['node', os.path.join(ROOT, 'scripts', 'csp.js')]).returncode or \
-            subprocess.run(['node', os.path.join(ROOT, 'scripts', 'csp.js'), '--check']).returncode:
-        die('The fingerprints in www/index.html could not be renewed, so the app would not open.')
     say('updates come from github.com/%s' % REPO)
 else:
     say('no repository name given: this build cannot update itself')
+# the page's rule list names its scripts by fingerprint, and the lines above changed one of them, with or without a repository name
+if subprocess.run(['node', os.path.join(ROOT, 'scripts', 'csp.js')]).returncode or \
+        subprocess.run(['node', os.path.join(ROOT, 'scripts', 'csp.js'), '--check']).returncode:
+    die('The fingerprints in www/index.html could not be renewed, so the app would not open.')
 print('Android project prepared.')

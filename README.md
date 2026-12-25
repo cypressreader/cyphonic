@@ -5,13 +5,13 @@ _Formerly CyPhonic. The app id (`com.cyphonic.app`), the signing key alias, the 
 Sound & Discovery. A free personal radio app for Android (built for the Samsung Z Fold).
 
 - **Station picks:** ListenBrainz similar songs and artists (free, no key), steered by thumbs, skips,
-  Familiar / Discovery / Deep cuts, Add variety, no repeats, "I'm tired of this song" and the Mellow to Upbeat dial.
+  Familiar / Discovery / Deep cuts, artists you add in Tune, no repeats, "Hide this song for a month" and the energy dial.
 - **Tempo and energy:** AcousticBrainz where it has the song; otherwise an estimate from genre.
 - **Playback:** Apple's public iTunes Search API (no key) finds each song, its artwork and its length. In the Android app the
   whole song then plays from YouTube (its public search and embedded player, no key), matched by artist, title and length.
 - **The progress bar:** a plain bar drawn on a canvas, colored from the album art the way the background is (since 3.3, in the
   app and on the web alike). The app asks for no microphone or "record audio" permission, and the build fails if one appears.
-  When no YouTube copy plays, or "Full songs from YouTube" is off in settings, Apple's 30-second preview plays instead.
+  When no YouTube copy plays, or "Full songs" is off in Settings, Apple's 30-second preview plays instead.
 - **Library (since 3.4):** pinned favorites (up to 8), your own groups, sort, filter and search, rename, and a "Playing from"
   switcher on the player. A station can be sent as a link (`cypressreader.com/Cyren/#st=…`, the seeds and settings only).
 - **Lyrics:** LRCLIB (free, no key). Timed lyrics move with full YouTube songs.
