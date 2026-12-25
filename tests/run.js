@@ -875,6 +875,75 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) }; return o; };
   const worker = async () => (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default;
   const wCall = async (W, env, p, body, tok, h) => { const r = await W.fetch(new Request('https://cypressreader.com/Cyren/api/' + p, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(tok ? { 'x-cyren-token': tok } : {}), ...(h || {}) }, body: body ? JSON.stringify(body) : undefined }), env); return { s: r.status, d: await r.json().catch(() => ({})) }; };
+  /* one account on several devices, all on the real server: dev(id, more saved data) opens one, already signed in. `old`: this device runs the page in OLD_APP, the version
+     people have today (OLD_APP=path node tests/run.js --only=...); OLD_WORKER does the same for the server */
+  const acctRig = async (name = 'Ann') => { const R = { K: kv(), ctxs: [], bad: 0, log: [], now: Date.now() }; R.W = process.env.OLD_WORKER ? (await import(process.env.OLD_WORKER)).default : await worker(); R.env = { CY: R.K.CY };
+    R.call = (p, b, t, h) => wCall(R.W, R.env, p, b, t, h);
+    R.own = (await R.call('acct', { op: 'setup', u: name, p: 'longenough', dev: 'd0' })).d.t;
+    R.tok = async d => (await R.call('acct', { op: 'login', u: name, p: 'longenough', dev: d })).d.t;
+    R.relay = ctx => ctx.route(/\/apitest\/(acct|sync|hist)(\?.*)?$/, async r => { const q = r.request(), p = q.url().match(/(acct|sync|hist)(\?.*)?$/)[0]; let b = null; try { b = JSON.parse(q.postData()); } catch (e) {}
+      R.log.push({ p: p.split('?')[0], m: q.method(), op: b && b.op });
+      const no = typeof R.bad === 'function' ? R.bad(p, q.method(), b) : R.bad; if (no === 'offline') return r.abort(); if (no) return r.fulfill({ status: no, contentType: 'application/json', body: '{"error":"busy"}' });
+      const res = await R.W.fetch(new Request('https://cypressreader.com/Cyren/api/' + p, { method: q.method(), headers: q.headers(), body: q.method() === 'POST' ? q.postData() : undefined }), R.env); try { await r.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() }); } catch (e) {} });
+    R.dev = async (d, more, o) => { o = o || {}; const t = d === 'd0' ? R.own : await R.tok(d);
+      const x = await open({ mock: { audioSeconds: 300 }, ...o, test: Object.assign({ fast: true, api: '/apitest/', acct: true }, o.test), store: Object.assign({ v: 1, tok: t, me: name, own: true, dev: d, tokAt: R.now, stations: [] }, more) }); R.ctxs.push(x.ctx);
+      await R.relay(x.ctx); if (o.old && process.env.OLD_APP) await x.ctx.route(/127\.0\.0\.1:\d+\/(#.*)?$/, r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(process.env.OLD_APP) }));
+      await x.page.reload(); await x.page.waitForFunction(() => !!window.__cy); await S(x.page, () => syncNow()); return x.page; };
+    R.sync = async (...P) => { for (const p of P) await S(p, async () => { if (syncing) await syncing; await syncNow(); }); };
+    R.srv = (k = 's') => { const v = R.K.store.get(k + ':' + name.toLowerCase()); return v ? JSON.parse(v.slice(v.indexOf('|') + 1)) : null; };
+    R.close = async () => { for (const c of R.ctxs) await c.close(); }; return R; };
+  const TR = (t, a) => ({ k: a.toLowerCase() + '|' + t.toLowerCase(), t, a }), STN = (id, x) => Object.assign({ id, sk: 'sk' + id, name: 'Station ' + id, seeds: [{ type: 'artist', a: 'Seed ' + id }], mode: 'familiar', adv: 30, aw: {}, energy: 3, when: Date.now() - 864e5, now: null, queue: [], saved: false }, x);
+  tests['safety1: a station is taught on one device and played on the other: nothing taught is lost'] = async () => {
+    const R = await acctRig(), t0 = R.now - 864e5, two = [STN('s1', { now: TR('One', 'Artist'), queue: Array.from({ length: 14 }, (_, i) => TR('Q' + i, 'Band ' + i)) }), STN('s2', { aw: { gone: 1 }, ban: { shut: 'Shut' } })];
+    const st = (p, id) => S(p, id => { const s = DB.stations.find(x => x.id === id); return s && JSON.parse(JSON.stringify(s)); }, id), teach = (p, id, fn) => S(p, ([id, fn]) => { const s = DB.stations.find(x => x.id === id); (0, eval)('(' + fn + ')')(s); save(); }, [id, fn.toString()]);
+    try {
+      const A = await R.dev('d0', { stations: two, cur: 's1' }), B = await R.dev('d1'); await R.sync(A, B, A);
+      eq(await S(B, () => DB.stations.length), 2, 'both devices have both stations');
+      /* taught on the computer while the phone has the station open and only listens */
+      await teach(B, 's1', s => { s.aw.liked = 1.2; (s.ban = s.ban || {})['band 3'] = 'Band 3'; s.energy = 5; s.name = 'My name'; }); await R.sync(B);
+      await teach(A, 's1', s => { s.when = Date.now(); s.plays = 9; s.past = [{ k: 'a|b', t: 'B', a: 'A' }]; }); const obj = await S(A, () => { window.__o = curSt(); window.__n = curSt().now; return curSt().queue.length; });
+      await R.sync(A, B, A);
+      for (const [p, n] of [[A, 'phone'], [B, 'computer']]) { const s = await st(p, 's1'); ok(s.aw.liked === 1.2 && s.ban && s.ban['band 3'] && s.energy === 5 && s.name === 'My name', `the ${n} has the like, the block, energy 5 and the name: ` + JSON.stringify([s.aw, s.ban, s.energy, s.name])); }
+      ok(await S(A, () => curSt() === window.__o && curSt().now === window.__n) && !(await st(A, 's1')).queue.some(q => q.a === 'Band 3') && obj >= 12, 'the song and the station on the phone are the very same, and the blocked artist left Up next');
+      /* not open anywhere, only played since */
+      await teach(B, 's2', s => { s.aw.fresh1 = 2; delete s.ban.shut; }); await R.sync(B); await teach(A, 's2', s => { s.when = Date.now(); s.plays = 3; s.now = { k: 'x|y', t: 'Y', a: 'X' }; }); await R.sync(A, B);
+      { const s = await st(A, 's2'), b = await st(B, 's2'); ok(s.aw.fresh1 === 2 && !s.ban.shut && s.now.t === 'Y' && b.now.t === 'Y' && b.aw.fresh1 === 2, 'a station not open: the lesson stays, an unblocked artist stays unblocked, and what played goes along: ' + JSON.stringify([s.aw, s.ban, b.now])); }
+      /* taught on both, and taken back on one */
+      await teach(A, 's1', s => { s.aw.phone = .6; s.adv = 60; delete s.aw.liked; }); await teach(B, 's1', s => { s.aw.computer = .6; s.energy = 2; }); await R.sync(B, A, B);
+      for (const p of [A, B]) { const s = await st(p, 's1'); ok(s.aw.phone && s.aw.computer && !s.aw.liked && s.adv === 60 && s.energy === 2, 'taught on both: both kept, what was taken back stays away: ' + JSON.stringify([s.aw, s.adv, s.energy])); }
+      /* another starting artist added on each */
+      await teach(A, 's1', s => { s.seeds.push({ type: 'artist', a: 'From phone' }); }); await teach(B, 's1', s => { s.seeds.push({ type: 'artist', a: 'From computer' }); s.seeds[0].r = 'looked-up'; }); await R.sync(A, B, A);
+      eq((await st(A, 's1')).seeds.map(s => s.a).sort().join(), 'From computer,From phone,Seed s1', 'variety added on both');
+      /* deleted there while it is the last one open here, paused */
+      const del = (p, id) => S(p, id => { DB.stations = DB.stations.filter(s => s.id !== id); if (DB.cur === id) DB.cur = null; saveNow(); save(); }, id);
+      await del(B, 's1'); await R.sync(B, A, B); ok(!await st(A, 's1') && !await st(B, 's1') && !R.srv().stations.some(s => s.id === 's1'), 'a deleted station stays deleted, though it was the last one open on the phone');
+      /* deleted there, then played here afterwards: it comes back */
+      await del(B, 's2'); await sleep(20); await teach(A, 's2', s => { s.when = Date.now(); s.plays++; }); await R.sync(B, A, B); ok(!!await st(A, 's2') && !!await st(B, 's2'), 'played after it was deleted, it is kept on both');
+      await sleep(20); await del(A, 's2'); await R.sync(A, B, A); ok(!await st(A, 's2') && !await st(B, 's2'), 'and can be deleted again');
+      /* deleted there while its song sounds here */
+      await S(A, x => { DB.stations.push(x); DB.cur = 's3'; save(); }, STN('s3', { now: TR('Dreams', 'Fleetwood Mac') })); await R.sync(A, B);
+      await S(A, () => { wantPlay = true; playTrack(curSt(), curSt().now); }); await A.waitForFunction(() => !au.paused && au.currentTime > .1, null, { timeout: 8000 }); await sleep(30); await del(B, 's3'); await R.sync(B, A);
+      ok(await S(A, () => !au.paused && curSt() && curSt().id === 's3'), 'deleted elsewhere while it plays: the music goes on'); await R.sync(B); ok(!!await st(B, 's3'), 'and the station is back there');
+    } finally { await R.close(); }
+  };
+  tests['safety1: a device on the version before keeps working beside a new one, and cannot wipe what the new one was taught'] = async () => {
+    const R = await acctRig(), st = (p, id) => S(p, id => { const s = DB.stations.find(x => x.id === id); return s && JSON.parse(JSON.stringify(s)); }, id);
+    try {
+      const O = await R.dev('d1', { stations: [STN('s1', { now: TR('One', 'Artist'), queue: Array.from({ length: 14 }, (_, i) => TR('Q' + i, 'Band ' + i)), aw: { a: 1 } }), STN('s2')], cur: 's1' }, { old: true }), A = await R.dev('d0'); await R.sync(O, A, O, A);
+      ok(!process.env.OLD_APP || await S(O, () => typeof syStation === 'undefined'), 'the older version is running');
+      await S(A, () => { const s = DB.stations.find(x => x.id === 's1'); s.aw.taught = 2; (s.ban = {}).no = 'No'; save(); }); await R.sync(A);
+      if (process.env.OLD_APP) { await S(O, () => { curSt().when = Date.now(); save(); }); await R.sync(O); ok(!R.srv().stations.find(s => s.id === 's1').aw.taught, 'the older version writes over it, as it always did'); }
+      else { /* what the older version does: its own copy of the station it has open replaces the account's, and marks it does not know are handed back as they were */
+        const c = await R.call('sync', null, R.own), s = c.d.db.stations.find(x => x.id === 's1'); delete s.aw.taught; delete s.ban; s.when = Date.now(); await R.call('sync', { base: c.d.at, db: c.d.db }, R.own); }
+      await R.sync(A); { const s = await st(A, 's1'); ok(s.aw.taught === 2 && s.ban && s.ban.no && s.aw.a === 1, 'the new one keeps the like and the block: ' + JSON.stringify([s.aw, s.ban])); ok(!!R.srv().stations.find(s => s.id === 's1').aw.taught, 'and gives them back to the account'); }
+      await S(O, () => { DB.cur = null; const s = DB.stations.find(x => x.id === 's2'); s.aw.old = 1; save(); }); await R.sync(O, A, O);
+      ok((await st(A, 's2')).aw.old === 1 && (await st(O, 's2')).aw.old === 1 && await S(O, () => DB.stations.length) === 2 && await S(A, () => DB.stations.length) === 2, 'what the older one learns still travels');
+      /* the first save after the update: notes from before are one mark for a whole station */
+      await S(A, () => { for (const s of DB.stations) DB.sb.stations[s.id] = syFp('stations', s); const s = DB.stations.find(x => x.id === 's2'); s.aw.mine = 1; s.when = Date.now(); saveNow(); save(); });
+      { const c = await R.call('sync', null, R.own), s = c.d.db.stations.find(x => x.id === 's2'); s.aw.theirs = 1; s.energy = 1; await R.call('sync', { base: c.d.at, db: c.d.db }, R.own); }
+      await R.sync(A); { const s = await st(A, 's2'); ok(s.aw.mine && s.aw.theirs && s.aw.old, 'updating: lessons from both sides are kept: ' + JSON.stringify(s.aw)); ok(await S(A, () => typeof DB.sb.stations.s2 === 'object'), 'and the new marks are written'); }
+    } finally { await R.close(); }
+  };
   tests['21 Dec: sign-in on the server is sturdier, and a day without saves is said plainly'] = async () => {
     const W = await worker(), K = kv(), env = { CY: K.CY }, acct = (b, tok, h, e) => wCall(W, e || env, 'acct', b, tok, h);
     eq((await acct({ op: 'setup', u: 'Ann', p: 'seven77', dev: 'd1' })).d.error, 'short', 'a new password needs 8 characters');

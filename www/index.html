@@ -1319,7 +1319,7 @@ let saveT=0;
 function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,400);syncDirty=true}
 const HISTMAX=3000;
 function saveNow(){clearTimeout(saveT);
- try{tmpTidy(DB.cur)}catch(e){}try{placeSave()}catch(e){}
+ try{tmpTidy(DB.cur)}catch(e){}try{placeSave()}catch(e){}try{syGone()}catch(e){}
  const cut=nowMs()-2*DAY;for(const k in DB.lastPlay)if(DB.lastPlay[k]<cut)delete DB.lastPlay[k];
  for(const k in DB.tired)if(DB.tired[k]<nowMs())delete DB.tired[k];
  /* 4.7: months of history, kept small: past the newest 200 a song keeps only its name, artist, station and time */
@@ -3537,25 +3537,66 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)acctCheck(
    what changed here wins over what didn't, something new on either side is added, something removed on one side goes.
    Things that belong to the device stay on it: the sign-in, the ListenBrainz key, downloads, the alarm, caches. */
 const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs']);
-const SYMAP=new Set(['liked','disliked','tired','skipped','artists','lastPlay','banned','stats','gp']),SYID=new Set(['stations','playlists','groups']);
+const SYMAP=new Set(['liked','disliked','tired','skipped','artists','lastPlay','banned','stats','gp','gone']),SYID=new Set(['stations','playlists','groups']);
 const fpr=v=>{const s=JSON.stringify(v===undefined?null:v)||'';let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+s.length.toString(36)};
 const syPart=s=>Object.assign({},s,{queue:(s.queue||[]).slice(0,12),past:(s.past||[]).slice(-4)});
 const syFp=(k,v)=>k==='stations'?fpr(syPart(v)):fpr(v);
+/* safety1: a station is joined piece by piece. SYPLAY is what listening alone changes (what plays, what is next, counters, things worked out from the songs): never a
+   change to the station, it stays with the device that has the station open, else goes with the device that played it last. SYSET are the lessons, joined one by one.
+   Everything else (name, energy, years, mix) follows the device where it was changed. */
+const SYPLAY=new Set(['now','queue','past','when','plays','day','hop','trail','plan','used','remix','sl','vb','shuf','back','sub','drop','ex','ai','thr','rc','pn','hwK','feH','tint','g','lang','fp','br','fresh']),SYSET=new Set(['aw','no','ban','skp','kw','fe','tp']);
+const syMark=s=>{const m={w:s.when||0};for(const f in s)if(!SYPLAY.has(f)&&f!=='id'){if(SYSET.has(f)&&isObj(s[f])){m[f]={};for(const i in s[f])m[f][i]=fpr(s[f][i])}else m[f]=syFv(f,s[f])}return m};
+/* a starting song also carries notes Cyren looked up: they are not a change */
+const seedK=x=>[x&&x.type,x&&x.t||'',x&&x.a].join('|'),syFv=(f,v)=>f==='seeds'&&Array.isArray(v)?fpr(v.map(seedK)):fpr(v);
 const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 function syLocal(){const o={};for(const k in DB)if(!SYNCOFF.has(k))o[k]=DB[k];o.stations=DB.stations.filter(s=>!s.tmp);return o}
 function syWire(o){return Object.assign({},o,{v:1,stations:o.stations.map(syPart),hist:(o.hist||[]).slice(0,300)})}
 function syBase(o){const b={};for(const k in o){if(k==='hist')continue;const v=o[k];
- if(SYID.has(k)&&Array.isArray(v)){b[k]={};for(const x of v)if(x&&x.id!=null)b[k][x.id]=syFp(k,x)}
+ if(SYID.has(k)&&Array.isArray(v)){b[k]={};for(const x of v)if(x&&x.id!=null)b[k][x.id]=k==='stations'?syMark(x):syFp(k,x)}
  else if(SYMAP.has(k)&&isObj(v)){b[k]={};for(const i in v)b[k][i]=fpr(v[i])}
  else b[k]=fpr(v)}return b}
 /* one piece: kept from here if it changed here (or nothing is known of it), else what the server has */
 const syPick=(k,l,r,b)=>r===undefined?l:l===undefined?(b===undefined?r:syFp(k,r)!==b?r:undefined):b!==undefined&&syFp(k,l)===b?r:l;
-function syMerge(L,R,B){const out={};
+/* a map of single things (likes, blocks): each is kept where it changed. `keep`: the other copy was last saved by an older version, which may have written over things
+   with an old copy of its own, so something missing there does not count as taken back */
+function syMap(l,r,b,keep){const o={};for(const i of new Set([...Object.keys(l),...Object.keys(r)])){const x=l[i],y=r[i],m=b[i];let v;
+ if(x!==undefined&&y!==undefined)v=m!==undefined&&fpr(x)===m?y:m!==undefined&&fpr(y)===m?x:typeof x==='number'&&typeof y==='number'&&x*y>0&&Math.abs(y)>Math.abs(x)?y:x;
+ else if(x!==undefined)v=m!==undefined&&!keep&&fpr(x)===m?undefined:x;
+ else v=m!==undefined&&fpr(y)===m?undefined:y;
+ if(v!==undefined)o[i]=v}return o}
+/* the same station on both sides. A mark written before safety1 is one text for the whole station: lessons from both sides are then kept, once */
+function syStation(l,r,b,keep){const old=typeof b==='string',bb=isObj(b)?b:{},lSame=old&&syFp('stations',l)===b,o={};
+ const w=l.id===DB.cur||(l.when||0)>=(r.when||0)?l:r;
+ for(const f of new Set([...Object.keys(l),...Object.keys(r)])){const x=l[f],y=r[f];let v;
+  if(SYPLAY.has(f))v=w[f];
+  else if(SYSET.has(f)&&(isObj(x)||isObj(y)))v=syMap(isObj(x)?x:{},isObj(y)?y:{},isObj(bb[f])?bb[f]:{},keep);
+  else if(b===undefined)v=x!==undefined?x:y;
+  else if(old)v=lSame?y:x!==undefined?x:y;
+  else if((x===undefined?bb[f]===undefined:syFv(f,x)===bb[f]))v=y;
+  else v=f==='seeds'&&Array.isArray(x)&&Array.isArray(y)&&syFv(f,y)!==bb[f]?y.concat(x.filter(p=>!y.some(q=>seedK(q)===seedK(p)))):x;
+  if(v!==undefined)o[f]=v}
+ return o}
+/* when a station went (DB.gone, saved with the account): it stays gone on every device unless it was played somewhere after that */
+function syGone(){const b=DB.sb&&DB.sb.stations;if(DB.sme!==DB.me)return;const have=new Set(DB.stations.map(s=>s.id)),g=DB.gone||{};
+ for(const id in b)if(!have.has(id)&&!g[id])(DB.gone=g)[id]=nowMs();
+ for(const id in g)if(have.has(id)||nowMs()-g[id]>90*DAY)delete g[id]}
+function syStations(l,r,b,G,keep){const lm=new Map(l.map(x=>[x.id,x])),rm=new Map(r.map(x=>[x.id,x])),a=[],on=!au.paused||loadingNow;
+ for(const y of r){const x=lm.get(y.id),m=b[y.id],w=isObj(m)?m.w:0;
+  if(x){a.push(syStation(x,y,m,keep));continue}
+  if(G[y.id]?(y.when||0)>G[y.id]&&(y.when||0)!==w:m===undefined)a.push(y)}
+ for(const x of l){if(rm.has(x.id))continue;const m=b[x.id],t=G[x.id],here=on&&x.id===DB.cur;
+  if(here&&t)x.when=Math.max(nowMs(),t+1);
+  if(here||(t?(x.when||0)>t:m===undefined||(isObj(m)?(x.when||0)>m.w||fpr(Object.assign(syMark(x),{w:0}))!==fpr(Object.assign({},m,{w:0})):syFp('stations',x)!==m)))a.push(x)}
+ for(const x of a)delete G[x.id];
+ return a}
+function syMerge(L,R,B,moved){const out={},keep=!!moved&&!!R.syn&&fpr(R.syn)===B.syn;
  for(const k of new Set([...Object.keys(L),...Object.keys(R)])){if(SYNCOFF.has(k))continue;const l=L[k],r=R[k],b=B[k];
   if(k==='hist'){const seen=new Set(),h=[];for(const x of (l||[]).concat(r||[])){const id=x.ts+'|'+x.k;if(!seen.has(id)){seen.add(id);h.push(x)}}out.hist=h.sort((a,c)=>(c.ts||0)-(a.ts||0)).slice(0,HISTMAX);continue}
+  if(k==='stations'&&Array.isArray(l)&&Array.isArray(r)){out.gone=syMap(L.gone||{},R.gone||{},B.gone||{});out[k]=syStations(l,r,isObj(b)?b:{},out.gone,keep);continue}
+  if(k==='gone')continue;
   if(SYID.has(k)&&Array.isArray(l)&&Array.isArray(r)){const bb=isObj(b)?b:{},lm=new Map(l.map(x=>[x.id,x])),rm=new Map(r.map(x=>[x.id,x])),a=[];
-   for(const x of r){const v=x.id===DB.cur&&k==='stations'&&lm.has(x.id)?lm.get(x.id):syPick(k,lm.get(x.id),x,bb[x.id]);if(v!==undefined)a.push(v)}
-   for(const x of l)if(!rm.has(x.id)&&(x.id===DB.cur&&k==='stations'||!(bb[x.id]!==undefined&&syFp(k,x)===bb[x.id])))a.push(x);
+   for(const x of r){const v=syPick(k,lm.get(x.id),x,bb[x.id]);if(v!==undefined)a.push(v)}
+   for(const x of l)if(!rm.has(x.id)&&!(bb[x.id]!==undefined&&syFp(k,x)===bb[x.id]))a.push(x);
    out[k]=a;continue}
   if(SYMAP.has(k)&&isObj(l)&&isObj(r)){const bb=isObj(b)?b:{},o={};for(const i of new Set([...Object.keys(l),...Object.keys(r)])){
     const li=l[i],ri=r[i],bi=bb[i];let v;
@@ -3576,14 +3617,16 @@ async function syncRun(){
   /* 7.3: the server's storage can answer with a copy older than the one this phone last saved (it is copied around the
      world and can lag up to a minute): never merge with that, try again later */
   if(r.status===200&&!other&&r.data.at&&DB.sat&&r.data.at<DB.sat&&DB.sme===DB.me)break;
-  syncDirty=false;
-  const L=syLocal(),R=r.data.db,out=R?syMerge(L,R,DB.sb||{}):L,wire=syWire(out),fw=fpr(wire),same=r.data.same?fw===DB.sw:R&&fw===fpr(syWire(R)),before=fpr(syWire(L));
+  syncDirty=false;syGone();
+  const L=syLocal(),R=r.data.db,out=R?syMerge(L,R,DB.sb||{},r.data.at!==DB.sat):L,wire=syWire(out);let fw=fpr(wire);const same=r.data.same?fw===DB.sw:R&&fw===fpr(syWire(R)),before=fpr(syWire(L));
   /* 7.3: what was sent is what is remembered as saved: a like made while it is on its way is not counted as saved */
   const nb=syBase(JSON.parse(JSON.stringify(out)));
   if(fpr(wire)!==before)syApply(out);
   if(same){DB.sat=r.data.at;DB.sb=nb;DB.sme=DB.me;DB.sw=fw;saveNow();return 1}
+  /* syn: a new mark with every save. An older version hands back the mark it found, which is how its saves are known (see syMap) */
+  wire.syn=nowMs().toString(36)+Math.random().toString(36).slice(2,6);nb.syn=fpr(wire.syn);const fs=fpr(wire);
   const p=await apiPost('sync',{base:r.data.at||0,db:wire});
-  if(p.status===200){DB.sat=p.data.at;DB.sb=nb;DB.sme=DB.me;DB.sw=fw;saveNow();return 1}
+  if(p.status===200){DB.syn=wire.syn;fw=fs;DB.sat=p.data.at;DB.sb=nb;DB.sme=DB.me;DB.sw=fw;saveNow();return 1}
   r=p}
  syncDirty=true}
 /* 21 Dec (H10): the saved copy above carries the newest 300 songs of history, as every version of Cyren expects; the whole history
@@ -3606,10 +3649,14 @@ async function histSync(){
 function syApply(out){
  const tmp=DB.stations.filter(s=>s.tmp),ids=new Set(out.stations.map(s=>s.id));
  if(keyFix(out))save();
+ /* the stations in use stay the same objects: a song being looked up or played right now belongs to one of them */
+ const had=new Map(DB.stations.map(s=>[s.id,s])),cur=curSt(),n0=cur&&cur.now;
  for(const k of Object.keys(out))DB[k]=out[k];
- DB.stations=out.stations.concat(tmp.filter(s=>!ids.has(s.id)));
+ DB.stations=out.stations.map(x=>{const s=had.get(x.id);if(!s||s===x)return x;for(const f in s)if(!(f in x))delete s[f];return Object.assign(s,x)}).concat(tmp.filter(s=>!ids.has(s.id)));
+ /* an artist blocked, or a song turned away, on the other device leaves Up next here too; the song that plays is left alone */
+ if(cur&&n0&&DB.stations.includes(cur)&&cur.kind!=='playlist'){const q=cur.queue||[],q2=q.filter(x=>!bannedA(cur,artistKey(x.a))&&!(cur.no&&cur.no[x.k])&&!DB.disliked[x.k]);if(q2.length<q.length){cur.queue=q2;fillQueue(cur);if(curView==='playing')renderUpNext()}}
  for(const id in RT)if(!DB.stations.some(s=>s.id===id))delete RT[id];
- if(DB.cur&&!curSt())DB.cur=null;
+ if(DB.cur&&!curSt()){DB.cur=null;if(cur&&curView==='playing')location.hash='start'}
  try{renderApp();if(curView==='stations')renderStations();if(curView==='start'||curView==='explore')renderStart();renderMini()}catch(e){}
 }
 /* every 5 minutes while Cyren is on screen; out of sight (H5): once as it goes, then at most every 30 minutes; and a look when it comes back */
