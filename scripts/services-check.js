@@ -54,12 +54,13 @@ const checks = [
     need(!(FIX.rb || []).some(h => bad.includes(h)), 'an address in the repairs file does not answer: ' + bad.join(', ')); need(all.length - bad.length >= 2, 'only ' + (all.length - bad.length) + ' of ' + all.length + ' addresses answer'); if (bad.length) console.log('      (no answer from ' + bad.join(', ') + '; the app moves on to the next)'); }],
   ['Cyren’s own server', MUSIC, 'On the web only: Cyren does not open there. The Android app plays on, without signing in or keeping devices in step.', async () => { const r = await fetch(CYREN, { headers: UA, signal: AbortSignal.timeout(25000) }), t = await r.text();
     need(r.ok && /<form|<input/i.test(t) && /Cyren/.test(t), 'HTTP ' + r.status + (r.ok ? ', without the sign-in page' : ' ' + ((/error code:?\s*\d+/i.exec(t) || [''])[0]))); }],
-  ['The nightly listen', EXTRA, 'New songs wait to be heard, so their mood and sound are unknown. Music plays on.', async () => {
+  /* a file of repairs has nothing to do with the night's work, so that never holds it back */
+  ...process.env.REPAIRS ? [] : [['The nightly listen', EXTRA, 'New songs wait to be heard, so their mood and sound are unknown. Music plays on.', async () => {
     const j = await get((process.env.GH_API || 'https://api.github.com') + '/repos/' + REPO + '/actions/workflows/sound-nightly.yml/runs?event=schedule&per_page=10', process.env.GH_TOKEN ? { headers: { ...UA, authorization: 'Bearer ' + process.env.GH_TOKEN } } : undefined);
     /* one still running this morning is not judged yet: the one before it is */
     const r = (j.workflow_runs || []).find(x => x.status === 'completed'), h = r ? (Date.now() - Date.parse(r.created_at)) / 36e5 : 0; need(r, 'no finished night was found');
     need(h <= 44, `it last finished ${Math.round(h)} hours ago: it has stopped running`);
-    need(r.conclusion === 'success', (r.conclusion === 'cancelled' ? 'it was cut off before the end' : 'it ended with: ' + r.conclusion) + ' (' + r.html_url + ')'); }],
+    need(r.conclusion === 'success', (r.conclusion === 'cancelled' ? 'it was cut off before the end' : 'it ended with: ' + r.conclusion) + ' (' + r.html_url + ')'); }]],
 ];
 /* YouTube: asked the way the app asks, and read by the app's own picker (the function ytPick inside www/index.html) */
 async function youtube() {
