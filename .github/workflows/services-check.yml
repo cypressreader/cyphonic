@@ -13,6 +13,7 @@ on:
 permissions:
   contents: read
   issues: write
+  actions: read   # did last night's listen finish
 
 concurrency:
   group: services-check
@@ -37,14 +38,17 @@ jobs:
       - name: Ask each service
         id: ask
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: set -o pipefail; node scripts/services-check.js | tee check.log
       - name: Say so when one is down
         if: failure() && steps.ask.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TITLE="A music service Cyren uses is not answering"
-          BODY="$(printf 'The morning check found:\n\n%s\n\nRun: %s/%s/actions/runs/%s\n' "$(cat services-down.txt 2>/dev/null || tail -20 check.log)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          WHAT="$(cat services-down.txt 2>/dev/null || { echo 'The morning check could not finish.'; tail -20 check.log; })"
+          TITLE="$(echo "$WHAT" | head -1 | tr -d '*'): the morning check found something"
+          BODY="$(printf '%s\n\nFound by the morning check: %s/%s/actions/runs/%s\n' "$WHAT" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
           N=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&labels=services&per_page=1" --jq '.[0].number // empty')
           if [ -n "$N" ]; then gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${N}/comments" -f body="$BODY" >/dev/null
           else gh api -X POST "repos/${GITHUB_REPOSITORY}/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=services' >/dev/null; fi

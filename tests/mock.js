@@ -54,7 +54,7 @@ function itItem(t, a, extra) {
     collectionName: ascii(t) + ' - Album', collectionId: hash(norm(a) + '|alb|' + norm(t)) % 900000000 + 5, previewUrl: opts.noPreviewFor.has(norm(t)) ? undefined : 'https://audio.test/' + id + '.wav',
     artworkUrl100: 'https://art.test/' + id + '/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/us/album/x/' + id + '?i=' + id + '&uo=4',
     primaryGenreName: GENRES[hash(norm(a)) % GENRES.length], releaseDate: opts.years ? (1962 + hash(norm(t) + 'y') % 62) + '-06-01T08:00:00Z' : '1999-01-01T08:00:00Z', trackTimeMillis: 240000,
-    trackExplicitness: opts.explicit && hash(norm(t) + 'x') % 3 === 0 ? 'explicit' : 'notExplicit'
+    trackExplicitness: opts.explicit && hash(norm(t) + 'x') % 3 === 0 ? opts.explicit === 'cleaned' ? 'cleaned' : 'explicit' : 'notExplicit'
   }, extra || {});
 }
 /* with opts.rising, every other artist (by name) is new: all their songs came out last year */
@@ -183,7 +183,7 @@ async function install(context, o) {
     if (c !== 'jp' && c !== 'ca') return r.fulfill({ status: 404, body: '' });
     opts.charts.push('mt:' + c);
     /* 9.6: Canada in December - holiday songs found by Apple's Holiday tag, by the title alone, and in Japanese */
-    if (c === 'ca') return send(r, { json: { feed: { results: [['Underneath the Tree', 'Kelly Clarkson', 'Holiday'], ['Run Rudolph Run', 'Chuck Berry', 'Rock'], ['クリスマスソング', 'back number', 'J-Pop']].map(([t, a, g], i) => ({ id: String(900 + i), name: t, artistName: a, artworkUrl100: '', genres: [{ name: g }, { name: 'Music' }] }))
+    if (c === 'ca') return send(r, { json: { feed: { results: [['Underneath the Tree', 'Kelly Clarkson', 'Holiday'], ['Run Rudolph Run', 'Chuck Berry', 'Rock'], ['クリスマスソング', 'back number', 'J-Pop'], ['Shelf Song', 'Known Only By Number', 'Kerstmuziek', '8']].map(([t, a, g, n], i) => ({ id: String(900 + i), name: t, artistName: a, artworkUrl100: '', genres: [{ genreId: n || '14', name: g }, { name: 'Music' }] }))
       .concat(CAT.slice(5, 25).map(x => ({ id: String(itItem(x.t, x.a).trackId), name: ascii(x.t), artistName: ascii(x.a), artworkUrl100: '', genres: [{ name: 'Pop' }, { name: 'Music' }] }))) } } });
     send(r, { json: { feed: { results: CAT.slice(5, 25).map(x => ({ id: String(itItem(x.t, x.a).trackId), name: ascii(x.t), artistName: ascii(x.a), artworkUrl100: 'https://art.test/' + hash(x.t) + '/100x100bb.jpg' })) } } });
   });

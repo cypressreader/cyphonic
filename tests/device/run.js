@@ -25,8 +25,15 @@ const ART = 'https://raw.githubusercontent.com/cypressreader/cyphonic/main/www/c
 const play = (o = {}) => page.evaluate(m => window.Capacitor.Plugins.CyPhonic.playing(m), Object.assign({ on: true, playing: true, snd: true, pos: 62, dur: 200, title: 'Neon Off-Ramp', artist: 'Afterglow Freeway', album: '', art: ART, liked: false }, o));
 const calls = () => page.evaluate(() => window.__c.splice(0));
 
-/* never hangs: says where it was after nine minutes */
-setTimeout(() => { console.log('  FAIL ran out of time'); try { fs.writeFileSync(OUT + '/log.txt', execSync('adb logcat -d', { maxBuffer: 2e8, timeout: 30000 })) } catch (e) {} console.log(`${pass} passed, ${fail + 1} failed`); process.exit(1) }, 9 * 60e3);
+/* what is on the screen, found by its words: the middle of the first match */
+const ui = () => { sh('uiautomator dump /sdcard/u.xml'); return sh('cat /sdcard/u.xml') };
+const find = (x, re) => { for (const m of x.matchAll(/<node [^>]*>/g)) { const t = (m[0].match(/ text=\"([^\"]*)\"/) || [])[1] || (m[0].match(/ content-desc=\"([^\"]*)\"/) || [])[1] || '', d = (m[0].match(/ content-desc=\"([^\"]*)\"/) || [])[1] || '', b = m[0].match(/bounds=\"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]\"/); if (b && (re.test(t) || re.test(d))) return mid(b.slice(1).map(Number)) } return null };
+const tapOn = async (re, ms = 8000) => { const at = await until(() => find(ui(), re), ms); if (at) { tap(...at); await sleep(1200) } return !!at };
+const vol = () => +(sh('cmd media_session volume --stream 3 --get').match(/volume is (\d+)/) || [0, -1])[1];
+const notes = () => sh('dumpsys notification --noredact');
+
+/* never hangs: says where it was after sixteen minutes (nine for the floating player, seven for the alarm, the lock screen and the widget) */
+setTimeout(() => { console.log('  FAIL ran out of time'); try { fs.writeFileSync(OUT + '/log.txt', execSync('adb logcat -d', { maxBuffer: 2e8, timeout: 30000 })) } catch (e) {} console.log(`${pass} passed, ${fail + 1} failed`); process.exit(1) }, 16 * 60e3);
 
 (async () => {
   const [dev] = await _android.devices(); dev.setDefaultTimeout(60000);
@@ -90,6 +97,36 @@ setTimeout(() => { console.log('  FAIL ran out of time'); try { fs.writeFileSync
   await cyren(); await home(); ok(await until(bubble), 'leaving Cyren again does');
   await play({ on: false }); await sleep(1500); ok(!wins().length, 'the music has ended: gone'); await play(); await sleep(500);
   await cyren(); await play(); await toPlayback(); await page.evaluate(() => document.getElementById('fltSw').click()); await home(); ok(!(await until(bubble, 2500)), 'turned off in Settings: gone for good');
+  console.log('the alarm: days, a trial, the volume, snooze');
+  await cyren(); await page.evaluate(() => { window.__l = []; window.cyLaunch = (...a) => { window.__l.push(a) } });
+  const alarm = o => page.evaluate(o => window.Capacitor.Plugins.CyPhonic.alarm(o).then(r => { const d = new Date(r.at); return r.at ? [d.getDay(), d.getHours(), d.getMinutes(), Math.round((d - Date.now()) / 864e5 * 10) / 10, d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate()] : 0 }), o);
+  const wd = await page.evaluate(() => (new Date().getDay() + 2) % 7), set = { on: true, h: 6, m: 45, days: 1 << wd, vol: 60, name: 'Dreams radio' };
+  const a1 = await alarm(set); ok(a1 && a1[0] === wd && a1[1] === 6 && a1[2] === 45 && a1[3] < 3, 'an alarm for one weekday is set for that day: ' + a1);
+  const a2 = await alarm(Object.assign({ skip: a1[4] }, set)); ok(a2 && a2[0] === wd && a2[3] > 6, 'skipped once, it rings a week later: ' + a2);
+  await alarm(set); const real = () => /com\.cyphonic\.app/.test(sh('dumpsys alarm | grep -A3 RTC_WAKEUP')); ok(real(), 'Android has it');
+  sh('cmd media_session volume --stream 3 --set 1'); await sleep(800); const v0 = vol(); await play({ title: 'Undertow Letters' });
+  await page.evaluate(() => window.Capacitor.Plugins.CyPhonic.alarmTry({ name: 'Dreams radio', vol: 60 })); sh('input keyevent 223');
+  ok(await until(() => /Waking you with Dreams radio/.test(notes()), 25000), 'the trial rings within seconds, with the phone locked, and names the station'); await sleep(1500); ok(/Snooze 10 min/.test(notes()), 'with Snooze and Stop on its notification');
+  const v1 = vol(); await sleep(65000); const v2 = vol(); ok(v0 >= 0 && v1 < v2 && v2 >= 8, `the volume rises over a minute, to about 60%: ${v0}, ${v1}, ${v2}`);
+  ok(await page.evaluate(() => window.__l.some(a => a[0] === 'wake' && a[1] === true)), 'and the page was told to play, and that Android does the volume');
+  sh('input keyevent 224'); await sleep(800); await shot('lock-screen'); ok(/Undertow Letters/.test(sh('dumpsys media_session')), 'the lock screen has the song'); sh('wm dismiss-keyguard'); await sleep(1500);
+  sh('cmd statusbar expand-notifications'); await sleep(1500); await shot('alarm-note'); let napped = await tapOn(/^Snooze 10 min$/i, 6000); if (!napped && await tapOn(/Good morning/, 4000)) napped = await tapOn(/^Snooze 10 min$/i, 4000); sh('cmd statusbar collapse');
+  ok(napped && await until(() => /Snoozing until/.test(notes())), 'Snooze: the notification says until when'); ok(await until(() => vol() === v0), `and the volume is back: ${vol()}`); ok((await calls()).includes('pause'), 'and the music pauses');
+  sh('cmd statusbar expand-notifications'); await sleep(1500); await tapOn(/^Stop$/i, 6000); sh('cmd statusbar collapse'); ok(await until(() => !/Snoozing until/.test(notes())), 'Stop ends the snooze'); ok(real(), 'and the real alarm is still set'); await alarm({ on: false, h: 6, m: 45 });
+
+  console.log('no sound, and the cover');
+  await cyren(); await play({ title: 'First', art: ART }); await sleep(3000); await play({ title: 'Second', art: 'https://127.0.0.1/none.jpg', tile: 'AF|#3d7bf0|#4b2bb8' }); await sleep(2500); sh('input keyevent 223'); sh('input keyevent 224'); await sleep(2500); await shot('lock-screen-letters'); sh('wm dismiss-keyguard'); await sleep(1500);
+  await play({ snd: false, why: 'No signal, holding' }); await sleep(3500); const ms = sh('dumpsys media_session'); ok(/No signal, holding/.test(ms), 'without sound for two seconds the artist’s line says why'); ok(/state=(PLAYING\(3\)|3)[^\n]*speed=0/.test(ms), 'and the bar stands still, with Pause still there'); await play(); await sleep(800);
+
+  console.log('the widget');
+  await page.evaluate(() => window.Capacitor.Plugins.CyPhonic.widget({ cur: 's1', list: [{ id: 'shuffle', name: 'My Cyren', art: 'covers/x-ribbon.webp', tile: 'MC|#3d7bf0|#4b2bb8' }, { id: 's1', name: 'Dreams radio', art: '', tile: 'DR|#16a37a|#0b5a62' }, { id: 's2', name: 'Afterglow Freeway', art: '', tile: 'AF|#e0583b|#8e1f3c' }, { id: 's3', name: 'Tame Impala radio', art: '', tile: 'TI|#c77dff|#5a189a' }] }));
+  await home(); const placed = () => (sh('dumpsys appwidget').split('Widgets:')[1] || '').includes('CyWidget');
+  sh(`input swipe ${Math.round(W / 2)} ${Math.round(H * .45)} ${Math.round(W / 2)} ${Math.round(H * .45)} 1200`); await sleep(1500);
+  if (await tapOn(/^Widgets$/)) { await sleep(2500); if (await tapOn(/^Search/)) { sh('input text Cyren'); await sleep(2500) } await tapOn(/^Cyren$/); await sleep(1500); await shot('widget-picker');
+    const at = find(ui(), /Cyren.*(widget|4 ?[x×] ?2)|4 ?[x×] ?2/i); if (at) { tap(at[0], at[1] - 90 * D); await sleep(1200); if (!await tapOn(/^Add$/, 3000)) { sh(`input swipe ${at[0]} ${Math.round(at[1] - 90 * D)} ${Math.round(W / 2)} ${Math.round(H * .4)} 2500`); await sleep(1500) } } }
+  ok(await until(placed), 'the widget is on the Home Screen'); await home(); await sleep(1500); await shot('widget');
+  if (placed()) { const x = ui(); ok(find(x, /^Pause$/), 'placed while music plays, it shows Pause'); ok(find(x, /^Neon Off-Ramp$/), 'and the song'); await calls(); await tapOn(/^Pause$/); ok((await calls()).join().includes('toggle'), 'and its button works');
+    /* ended the way Android ends it when it needs the memory: without a word, and with the buttons still on the widget */ sh(`run-as ${PKG} kill -9 ${sh('pidof ' + PKG).trim()}`); await sleep(2500); await home(); await sleep(1000); await shot('widget-closed'); ok(find(ui(), /^Neon Off-Ramp$/), 'Cyren closed: the song’s name stays'); await tapOn(/^(Play|Pause)$/); ok(await until(() => front().includes(PKG), 12000), 'one tap opens Cyren') }
   const log = execSync('adb logcat -d', { maxBuffer: 2e8 }).toString(); fs.writeFileSync(OUT + '/log.txt', log);
   ok(!/FATAL EXCEPTION/.test(log), 'no crash'); ok(!/no floating player:/.test(log), 'Android never refused a window'); const lk = log.split('\n').filter(l => /WindowLeaked|has leaked window/.test(l)); ok(!lk.length, 'no window left behind ' + (lk[0] || ''));
 })().catch(async e => { fail++; console.log('  FAIL stopped: ' + (e.stack || e)); try { await shot('stopped'); fs.writeFileSync(OUT + '/log.txt', execSync('adb logcat -d', { maxBuffer: 2e8 })) } catch (_) {} }).then(() => { console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0) });
