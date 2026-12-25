@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-vAsXC65ubHdgtGut/vj0EIs+X5xK/TxQ2tG1TjdYWPE=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-EsZW1g40otlHM+PIp0SMK1XHaLX03ZousM/RZTJKAKo=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -3384,7 +3384,7 @@ const setPk=(c,as)=>{if(c)ROOT.style.setProperty('--pk',as?c:`color-mix(in oklch
 function barTint(){const top=!$('car').hidden||(sheetOpen()&&$('sheet').classList.contains('page')),light=ROOT.dataset.look==='light'&&(top||!$('app').classList.contains('playing'));
  const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=light?'#ffffff':'#121212';
  const n=N(),sb=n&&window.Capacitor.Plugins.SystemBars;if(sb&&sb.setStyle)try{sb.setStyle({style:light?'LIGHT':'DARK'}).catch(()=>{})}catch(e){}
- return n&&n.look?n.look({light}):null}
+ return n&&n.look?n.look({light,/* the page's own color; the player is dark in both looks */bg:light===(ROOT.dataset.look==='light')?getComputedStyle(ROOT).getPropertyValue('--bg').trim():''}):null}
 /* a sheet or car mode covers the page: what is behind it cannot be reached by keyboard or screen reader until it closes (messages stay reachable) */
 function behind(){$('app').inert=document.querySelector('nav').inert=!$('gate').hidden||sheetOpen()||!$('car').hidden;barTint();toastAt()}
 function applyLook(){const m=lookPref(),dark=SYSN!=null?SYSN:!matchMedia('(prefers-color-scheme: light)').matches,light=m==='light'||(m==='auto'&&!dark);

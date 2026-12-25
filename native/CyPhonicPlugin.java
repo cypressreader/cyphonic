@@ -269,6 +269,10 @@ public class CyPhonicPlugin extends Plugin {
                 try {
                     android.view.Window w = a.getWindow();
                     int c = light ? 0xFFFFFFFF : 0xFF121212;
+                    // the page's own color, so nothing shows where the page ends and Android's bars begin
+                    try {
+                        c = android.graphics.Color.parseColor(call.getString("bg", "")) | 0xFF000000;
+                    } catch (Throwable t) { }
                     w.getDecorView().setBackgroundColor(c);
                     getBridge().getWebView().setBackgroundColor(c);
                     androidx.core.view.WindowInsetsControllerCompat ic =
