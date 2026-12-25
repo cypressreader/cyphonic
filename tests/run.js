@@ -104,6 +104,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { closeSheet(); DB.stats = {}; DB.sd = {}; statM = ''; openSheet('Your listening', statsSheet(), null, 'stats'); }); ok(/It is kept with your account\./.test(await text(page, '#sheetBody')), 'Your listening says so too');
     await ctx.close();
   };
+  tests['words6: messages name things you can see, a rabbit hole names an artist, and only a true deep cut is called one'] = async () => {
+    const src = fs.readFileSync(path.join(__dirname, '../www/index.html'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), bad = src.match(/Add variety|the gear|More button|Close match|Near you</g); ok(!bad, 'no message uses a name that is nowhere on the screen: ' + bad);
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const why = await S(page, () => { const st = { id: 'x', name: 'Rabbit hole', seeds: [{ type: 'artist', a: 'Khruangbin' }], trail: ['Mac DeMarco', 'Khruangbin'], adv: 50, queue: [] }, T = (t, a, o) => mkTrack(t, a, o);
+      const rh = [T('August 10', 'Khruangbin', { src: 'own' }), T('Kept Song', 'Mac Fan', { src: 'fans', by: 'Chamber of Reflection', sa: artistKey('Mac DeMarco') }), T('New Song', 'A Friend', { src: 'sim', by: 'August 10', sa: artistKey('Khruangbin') })].map(c => whyText(st, c));
+      const s2 = { id: 'y', name: 'Taylor', seeds: [{ type: 'artist', a: 'Taylor Swift' }], adv: 50, queue: [] }, it = (t, n) => ({ t, a: 'Taylor Swift', alb: 'reputation', d: '2017-11-10', n });
+      const big = T('Delicate', 'Taylor Swift', { src: 'own', rank: 16, dc: 1, r: 'mbid-delicate', it: it('Delicate') }); CACHE.set('pop', 'mbid-delicate', 717369); const deep = T('Dress', 'Taylor Swift', { src: 'own', rank: 30, dc: 1, it: it('Dress') });
+      return [...rh, whyText(s2, big), whyText(s2, deep)]; });
+    eq(why.join(' | '), 'Rabbit hole · from Khruangbin | Rabbit hole · from Mac DeMarco | Rabbit hole · from Khruangbin | From reputation (2017) | Deep cut from reputation (2017)', 'a stop is an artist, never a song title; a big song is not a deep cut');
+    /* the station runs dry with no internet: the button in the message opens Tune */
+    await ctx.setOffline(true); await S(page, () => { const st = curSt(), rt = rtOf(st); st.queue = []; fillQueue = () => {}; rt.loading = rt.expanding = 0; rt.cands.clear(); advance(st); });
+    await page.waitForFunction(() => /couldn’t find more songs/.test(document.getElementById('toastMsg').textContent), null, { timeout: 12000 }); eq(await text(page, '#toastAlt'), 'Open Tune', 'the message has the button in it'); await page.click('#toastAlt'); await sleep(300);
+    ok(await S(page, () => sheetKind === 'station' && document.getElementById('sheet').classList.contains('show')), 'and it opens Tune without internet');
+    await ctx.close();
+  };
   tests['21 Dec: a nearly full phone lets go of the oldest, cheapest notes first'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 120 } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await sleep(1800);
@@ -157,7 +172,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/From\s*London/.test(f) && /Years\s*1967–now/.test(f) && /Stevie Nicks, Mick Fleetwood/.test(f) && /Warner Records/.test(f), 'This song lists facts about the artist: ' + f.replace(/\s+/g, ' '));
     ok(/Facts from Wikidata/.test(await text(page, '#pAb')), 'and says where they came from');
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#liveChips [data-live]');
-    ok(await page.locator('#liveChips .gk[data-live]').count() === 5 && await page.locator('#liveChips .gall').count() === 1 && /Near you/.test(await text(page, '#liveChips')), 'Explore offers live radio: near you, five kinds of music and All genres');
+    ok(await page.locator('#liveChips .gk[data-live]').count() === 5 && await page.locator('#liveChips .gall').count() === 1 && /Your country/.test(await text(page, '#liveChips')), 'Explore offers live radio: your country, five kinds of music and All genres');
     await page.click('#liveChips [data-n="Live jazz radio"]');
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Blue Note Live', null, { timeout: 8000 });
     ok(asked.some(u => /tag=jazz&tagExact=true/.test(u) && /is_https=true/.test(u)), 'it asks the open radio list for jazz stations');
@@ -2319,7 +2334,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       aiDo(st, { actions: [{ do: 'more_artist', name: 'Pop Star' }] }); o.more = P(); TEST.noRandom = false; return o; });
     ok(r.two && Math.abs(r.w[0] - r.str) < 0.01, 'an artist who shares under a fifth of the style, named by no service, is held back to an eighth though two songs are in the fan lists: ' + JSON.stringify(r.w));
     ok(r.w[1] > 1.3 && r.w[2] >= 0.99 && r.w[3] > 0.5, 'one in the station’s style is lifted; one a music service names, and one with only two style words known, are not judged');
-    ok(r.match[0] === 'A step away from this station' && r.match[1] === 'Close match for this station' && r.match[2] === r.match[0] && !r.match[3], 'Info says a good match only when the style really matches, and nothing when too little is known: ' + r.match.join(' | '));
+    ok(r.match[0] === 'A stretch for this station' && r.match[1] === 'Great match for this station' && r.match[2] === r.match[0] && !r.match[3], 'Info says a good match only when the style really matches, and nothing when too little is known: ' + r.match.join(' | '));
     ok(r.done[0] === 0 && r.done[1] && r.liked > 0 && r.back === 0 && r.more > 0, 'finished songs add no style to a station, a Like or a word to Cyren does: ' + JSON.stringify(r));
     await ctx.close();
   };
@@ -2987,7 +3002,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* 21 Dec: the fit is judged by style, and only said once the artist's style words are known */
     await S(page, () => { const st = curSt(); for (const a of [st.seeds[0].a, st.now.a]) CACHE.set('atag', artistKey(a), [['soft rock', 5]]); TAGV++; renderSound(); });
     const snd = await text(page, '#sound');
-    ok(/\d+ beats a minute/.test(snd) && /Energy \d+ of 10/.test(snd) && /Close match for this station/.test(snd), 'tempo, energy and how well it fits show: ' + snd.replace(/\n/g, ' | '));
+    ok(/\d+ beats a minute/.test(snd) && /Energy \d+ of 10/.test(snd) && /Great match for this station/.test(snd), 'tempo, energy and how well it fits show: ' + snd.replace(/\n/g, ' | '));
     ok(m.lbCalls.some(c => /similar-recordings/.test(c)) && m.lbCalls.some(c => /recording-search/.test(c)), 'ListenBrainz was asked for similar songs');
     ok(m.itunesCalls.every(c => !/key=|token=/i.test(c)), 'no key is sent to Apple');
     await noOverflow(page, 'playing'); await shot(page, 'phone-playing');
@@ -3250,9 +3265,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(seen >= 8 && !bad.length, `${scr}: every word reads over every cover (${seen} pieces, least ${least}): ${bad.length} too faint, ${bad.slice(0, 40).join('; ')}`);
       ok(bar >= 4.5, `${scr}: white clock and battery signs read over the top of every cover: ${bar.toFixed(2)}`);
     }
-    /* look8: Info in the day look, with its Close match pill, and the message under Sign in */
-    await S(page, () => { cyFold(null); setLook('light'); tabGo('Ab'); matchOf = () => 'Close match for this station'; renderSound(); renderAb(); }); await page.setViewportSize({ width: 884, height: 904 }); await sleep(500);
-    { const r = await measure(), m = r.els.find(e => /Close match/.test(e[0])), low = r.els.filter(([t, c, big]) => c < (big ? 3 : 4.5)); ok(m && !low.length, 'Info by day: every word reads, Close match too: ' + JSON.stringify([m, low])); }
+    /* look8: Info in the day look, with its Great match pill, and the message under Sign in */
+    await S(page, () => { cyFold(null); setLook('light'); tabGo('Ab'); matchOf = () => 'Great match for this station'; renderSound(); renderAb(); }); await page.setViewportSize({ width: 884, height: 904 }); await sleep(500);
+    { const r = await measure(), m = r.els.find(e => /Great match/.test(e[0])), low = r.els.filter(([t, c, big]) => c < (big ? 3 : 4.5)); ok(m && !low.length, 'Info by day: every word reads, Great match too: ' + JSON.stringify([m, low])); }
     for (const look of ['light', 'dark']) { await S(page, look => { setLook(look); document.getElementById('gate').hidden = false; document.getElementById('gateErr').textContent = 'That name and password don’t match.'; }, look); await sleep(300); const r = await measure('#gate'), m = r.els.find(e => /That name/.test(e[0])); ok(m && m[1] >= 4.5, 'the sign-in message reads, ' + look + ': ' + JSON.stringify(m)); if (process.env.CSHOTS) await page.screenshot({ path: `${process.env.CSHOTS}/g-${look}.png` }); }
     await S(page, () => { document.getElementById('gate').hidden = true; });
     /* R7: the words on Home's My Cyren card, over the same covers */
@@ -6539,7 +6554,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(o.w[0] > 1.3 && Math.abs(o.w[1] - o.strayW) < 0.01 && Math.abs(o.w[2] - 2 * o.strayW) < 0.01, 'M1: an artist in the list\'s style is lifted, one far from it held back, one near it half as much: ' + o.w.map(x => x.toFixed(2)));
     ok(Math.abs(o.w[3] - 1.2) < 0.01 && o.w[4] > 1, 'M1: an artist nobody tagged, and one liked on this station, are not held back');
     ok(o.rng === 2 && o.old === 2 && o.set === 5 && Math.abs(o.wander - 1) < 0.01, 'M1: the station stays mostly close (a saved one too) until its Range is set; Wander lifts the check: ' + [o.rng, o.old, o.set, o.wander]);
-    eq(o.match.join(' | '), 'Close match for this station | A step away from this station | A step away from this station | ', 'M5: the fit is said in words, by style, and not at all when unknown');
+    eq(o.match.join(' | '), 'Great match for this station | A stretch for this station | A stretch for this station | ', 'M5: the fit is said in words, by style, and not at all when unknown');
     ok(Math.abs(o.lang - 0.12) < 0.01 && Math.abs(o.langList - 1) < 0.01, 'M7: an English song is held back on a Spanish-language station, but not one by an artist on its list: ' + o.lang + ', ' + o.langList);
     eq(o.en.join() + ' ' + o.un.join() + ' ' + o.unk, '7,2,3 4,true null', 'M6: heavy styles count as loud unless truly quiet; an unmeasured song takes its artist\'s style');
     ok(o.kw[0] < 0.25 && Math.abs(o.kw[1] - 1) < 0.01 && o.hit[0] === 1 && o.hit[1] === 0.25 && o.hit[2] === 1 && o.hit[3] === 0, 'M2: "less metal" reads style words and close names, by how much they weigh: ' + JSON.stringify([o.kw, o.hit]));
