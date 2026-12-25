@@ -4776,6 +4776,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(o.zero, ',B,', 'recording5: old notes of nothing are cleared once'); eq(o.apple, '0 then true', 'recording5: "not on Apple" is asked again after 3 days');
     await ctx.close();
   };
+  tests['recording7: the shared list on the server: two votes, or one and the exact record company upload'] = async () => {
+    const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map(), CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' || t && t.type === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) };
+    const call = async (p, b, tok) => (await W.fetch(new Request('https://cypressreader.com/Cyren/api/' + p, { method: b ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'X-Cyren-Token': tok || '' }, body: b ? JSON.stringify(b) : undefined }), { CY })).json();
+    const T = [(await call('acct', { op: 'setup', u: 'owner', p: 'pass1234', dev: 'd1', dn: 'Test' })).t]; for (const n of ['Ann', 'Bo']) { await call('acct', { op: 'add', name: n, pw: n + '-password' }, T[0]); T.push((await call('acct', { op: 'login', u: n, p: n + '-password', dev: 'd' + n })).t); }
+    ok(T.every(Boolean), 'three listeners');
+    const A = 'aaaaaaaaaaa', B = 'bbbbbbbbbbb', say = (k, i, id, v, x) => call('ytv', Object.assign({ k, id, v }, x ? { x: 1 } : {}), T[i]), see = async k => { const r = (await call('ytv?k=' + encodeURIComponent(k), null, T[0])).r[k]; return (r.ok || '-') + ' ' + r.no.join(); };
+    await say('s1', 0, A, 'ok'); await say('s1', 0, A, 'ok'); const a1 = await see('s1'); await say('s1', 1, A, 'ok'); eq(a1 + '|' + await see('s1'), '- |' + A + ' ', 'recording7: one listener, even twice, is not proof; two are');
+    await say('s1', 2, A, 'no'); eq(await see('s1'), '- ', 'recording7: one "wrong" takes one vote away'); await say('s1', 1, A, 'no'); eq(await see('s1'), '- ' + A, 'recording7: two retire it, as before');
+    await say('s2', 0, B, 'ok', 1); eq(await see('s2'), B + ' ', 'recording7: one listener and the exact record company upload is proof');
+    for (const [i, id] of ['11111111111', '22222222222', '33333333333', '44444444444'].entries()) await say('s3', i % 3, id, 'ok'); ok(Object.keys(JSON.parse([...store.entries()].find(([k, v]) => /^yv/.test(k) && /"s3"/.test(v))[1]).s3.o).length === 3, 'recording7: at most three uploads a song are weighed');
+  };
   tests['recording2: Skip explicit songs reads the labels there are, and keeps to clean copies'] = async () => {
     const r = await ytOpen({ mock: { explicit: 'cleaned', audioSeconds: 30 } }); const { ctx, page } = r;
     await page.evaluate(() => { window.__v = (id, title, len, ch) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_VERIFIED_ARTIST' } }] } }); });

@@ -1364,7 +1364,7 @@ const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:5
  drop(){for(const n of this.names())localStorage.removeItem('cyphonic.c.'+n);this.mem={};this.dirty.clear()}
 };
 /* the bulky kinds that had only the common limit of 200 */
-Object.assign(CACHE.caps,{ytq:900,dzx:3000,itx:200,dzg:1500,len:4000,brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart3:20});
+Object.assign(CACHE.caps,{ytl:600,ytq:900,dzx:3000,itx:200,dzg:1500,len:4000,brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart3:20});
 /* note books only older versions wrote or read */
 try{for(const n of ['lrc','cred','cred2','tag','tag2','chart','chart2','live'])localStorage.removeItem('cyphonic.c.'+n)}catch(e){}
 /* 'nothing found' is remembered only when the service really said so: a busy or failed answer is an error, and is asked again next time */
@@ -2567,7 +2567,7 @@ function ytPick(j,tr,it){
   if(/ lyrics? /.test(nt))sc-=.5;
   /* 8.0: "Stay" is not "Stay With Me Tonight": an ordinary word right after the title, in a video that does not also name it cleanly, counts against it */
   {const m=nt.split(' '+want+' ').slice(1).map(x=>x.split(' ')[0]);if(m.length&&m.every(x=>x&&!/^(official|audio|video|lyrics?|lyric|hd|hq|4k|remaster(ed)?|visuali[sz]er|music|feat|ft|featuring|by|from|\d{4}|mv|explicit|clean|version|single|album|original|stereo|mono)$/.test(x)&&!aks.some(a=>a.split(' ')[0]===x)))sc-=3}
-  if(ch.endsWith(' topic')||/ (official )?audio /.test(nt))CACHE.set('yta',v.videoId,1);
+  if(ch.endsWith(' topic')||/ (official )?audio /.test(nt))CACHE.set('yta',v.videoId,1);if(chArt&&aud&&len&&off<=3&&!lo)CACHE.set('ytl',v.videoId,1);/* the record company's upload, to the second */
   if(!ok.some(o=>o.id===v.videoId))ok.push({id:v.videoId,sc,aud,lo,off})}
  ok.sort((a,b)=>b.sc-a.sc);const ids=ok.slice(0,3).map(x=>x.id);ids.all=ok.map(x=>x.id);ids.seen=out.length;
  /* S5: the best find is a music video or a loose match: worth one more search */
@@ -2578,7 +2578,7 @@ const ytBusy=new Map();
    month per song, only when signed in; no answer changes nothing */
 function ytShared(k){const c=CACHE.get('ytv',k,30*DAY);if(c!==undefined)return Promise.resolve(c);if(!DB.tok)return Promise.resolve(null);
  return apiPost('ytv?k='+encodeURIComponent(k),null,'GET').then(r=>{if(r.status!==200)return null;const e=(r.data.r||{})[k]||{no:[],ok:''};CACHE.set('ytv',k,e);return e}).catch(()=>null)}
-function ytTell(k,id,v){if(!DB.tok||!k||!id)return;const e=CACHE.get('ytv',k,30*DAY)||{no:[],ok:''};if(v==='ok'){if(e.ok===id||CACHE.get('ytok',k+id,30*DAY))return;CACHE.set('ytok',k+id,1)}apiPost('ytv',{k,id,v}).catch(()=>{})}
+function ytTell(k,id,v){if(!DB.tok||!k||!id)return;const e=CACHE.get('ytv',k,30*DAY)||{no:[],ok:''};if(v==='ok'){if(e.ok===id||CACHE.get('ytok',k+id,30*DAY))return;CACHE.set('ytok',k+id,1)}apiPost('ytv',Object.assign({k,id,v},v==='ok'&&CACHE.get('ytl',id)?{x:1}:{})).catch(()=>{})}
 /* a song's saved uploads: under its own name, a remix or live take apart, and apart again for the clean ones. Beside them, in 'ytq', the rules number and how good the find was:
    e a sure one (kept 60 days), l a music video or a loose match (14), n nothing (4 days; 1 for a song that came out in the last 60 days) */
 const ytK=(tr,it)=>itKey(tr)+(DB.clean&&expl(tr,it)?'~clean':'');
@@ -2687,7 +2687,8 @@ async function measureAhead(st,my){
   if(it&&it.prev&&my===tok){await beatLoad(it.prev,q.k,true);dialVet(st)}}}
 /* hearing a song to the end counts a little in its artist's favor. It never does the work of a thumbs up. */
 const nudge=(a,by,st)=>{const ar=A(artistKey(a)),w0=ar.w;if(ar.w<.9)ar.w=Math.min(.9,ar.w+by);stTaste(st,artistKey(a),ar.w-w0)};
-function songDone(st,blend){{const y=au.yid,t=st.now;if(y&&t&&y.k===t.k)ytTell(t.k,y.id,'ok')}if(SLEEP.end){sleepStop();return}if(st.now&&st.kind!=='playlist')nudge(st.now.a,.06,st);histEnd(st,'f');advance(st,{blend})}
+function songDone(st,blend){{const y=au.yid,t=st.now;/* a remix or a clean copy is not the song the shared list means; and a song that ran out with nobody near the phone proves little */
+ if(y&&t&&y.k===t.k&&ytK(t)===t.k&&(!document.hidden||DB.liked[t.k]))ytTell(t.k,y.id,'ok')}if(SLEEP.end){sleepStop();return}if(st.now&&st.kind!=='playlist')nudge(st.now.a,.06,st);histEnd(st,'f');advance(st,{blend})}
 au.addEventListener('ended',()=>{const st=curSt();if(!st)return;if(leftTok&&leftTok===tok)return;/* a live station never ends: its stream broke off */if(st.now&&st.now.live&&!SLEEP.end){netWait(st);return}songDone(st)});
 au.addEventListener('playing',()=>{leftTok=0});
 /* ---------- song changes like a DJ's ----------
@@ -3505,7 +3506,7 @@ async function findFull(st,tr,wrong){
  if(!ids){toast('That search didn’t go through. Try again in a moment.');return}
  toast('No other full recording found. Playing the preview.');if(wrong)playTrack(st,tr,{})}
 function wrongRec(st,tr){
- if(tr.yid){const L=(DB.ytNo=DB.ytNo||{})[tr.k]||[];if(!L.includes(tr.yid)){DB.ytNo[tr.k]=L.concat(tr.yid).slice(-5);ytTell(tr.k,tr.yid,'no')}}
+ if(tr.yid){const L=(DB.ytNo=DB.ytNo||{})[tr.k]||[];if(!L.includes(tr.yid)){DB.ytNo[tr.k]=L.concat(tr.yid).slice(-5);if(ytK(tr)===tr.k)ytTell(tr.k,tr.yid,'no')}}
  if(tr.dis){const ak=artistKey(tr.a);if(tr.dwd)A(ak).w-=tr.dwd;if(tr.sdw)stTaste(st,ak,-tr.sdw);tr.dwd=tr.sdw=tr.dis=0;if(st.no)delete st.no[tr.k];delete DB.disliked[tr.k];if(DB.dl)delete DB.dl[tr.k]}
  if(tr.skw){const ak=artistKey(tr.a),k=tr.skw,M=skM(st);M[tr.k]=(M[tr.k]||0)-k;if(M[tr.k]<=0)delete M[tr.k];if(!keeps(st))A(ak).w+=.2*k;stTaste(st,ak,.2*k);tr.skw=0}
  return true}

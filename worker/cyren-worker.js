@@ -379,6 +379,9 @@ async function snd(req, env, sub, u) {
 /* 20 Dec review S3: one small shared list of YouTube uploads per song. Listeners report an upload as the wrong recording (two different people retire it
    for everyone) and the upload a song played to the end from is remembered as proven. Only a song key and a video id are kept, plus a short scrambled
    mark of who reported, so one person counts once. GET ?k=<keys, one per line> -> {r:{key:{no:[ids],ok:id}}}; POST {k,id,v:'no'|'ok'}. 30 writes a day each. */
+/* 25 Dec: proven takes two people's votes, or one and an exact match with the record company's upload (x, said by the app); one 'wrong' takes one vote away. Up to 3 uploads
+   a song are weighed. YTV: raise it when the app's choosing rules change a lot, and the list starts fresh. The answer looks the same to every app version */
+const YTV = 2, ytvBest = e => Object.keys(e.o || {}).map(id => [id, e.o[id].length + ((e.x || {})[id] ? 1 : 0) - ((e.n || {})[id] || []).length]).filter(x => x[1] >= 2).sort((a, b) => b[1] - a[1])[0];
 const ytvId = x => typeof x === 'string' && /^[\w-]{11}$/.test(x);
 async function ytv(req, env, u) {
   const me = await who(req, env);
@@ -386,8 +389,8 @@ async function ytv(req, env, u) {
   if (req.method === 'GET') {
     const keys = (u.searchParams.get('k') || '').split('\n').filter(sndOk).slice(0, 40), by = {}, out = {};
     for (const k of keys) (by[sndSh(k)] = by[sndSh(k)] || []).push(k);
-    for (const i of Object.keys(by)) { const yv = (await env.CY.get('yv:' + i, { type: 'json', cacheTtl: 300 })) || {};
-      for (const k of by[i]) { const e = yv[k]; if (e) out[k] = { no: Object.keys(e.n || {}).filter(id => e.n[id].length >= 2), ok: e.o || '' }; } }
+    for (const i of Object.keys(by)) { const yv = (await env.CY.get('yv' + YTV + ':' + i, { type: 'json', cacheTtl: 300 })) || {};
+      for (const k of by[i]) { const e = yv[k]; if (e) out[k] = { no: Object.keys(e.n || {}).filter(id => e.n[id].length >= 2), ok: (ytvBest(e) || [''])[0] }; } }
     return json({ r: out });
   }
   if (req.method !== 'POST') return json({ error: 'no' }, 405);
@@ -396,10 +399,14 @@ async function ytv(req, env, u) {
   const day = 'yw:' + ukey(me.n).slice(2) + ':' + today(), n = +(await env.CY.get(day) || 0);
   if (n >= 30) return json({ error: 'day' }, 429);
   const tag = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ytv|' + ukey(me.n))))).slice(0, 8);
-  const sk = 'yv:' + sndSh(b.k), yv = (await env.CY.get(sk, 'json')) || {}, e = yv[b.k] = yv[b.k] || {};
-  if (b.v === 'no') { e.n = e.n || {}; const L = e.n[b.id] = e.n[b.id] || []; if (L.includes(tag)) return json({ ok: 1 }); L.push(tag); if (e.o === b.id && L.length >= 2) e.o = '';
+  const sk = 'yv' + YTV + ':' + sndSh(b.k), yv = (await env.CY.get(sk, 'json')) || {}, e = yv[b.k] = yv[b.k] || {};
+  if (b.v === 'no') { e.n = e.n || {}; const L = e.n[b.id] = e.n[b.id] || []; if (L.includes(tag)) return json({ ok: 1 }); L.push(tag); if (e.o && e.o[b.id]) { e.o[b.id] = e.o[b.id].filter(x => x !== tag); if (!e.o[b.id].length) delete e.o[b.id]; }
     const ids = Object.keys(e.n); if (ids.length > 8) delete e.n[ids[0]]; }
-  else { if (e.o === b.id || (e.n && e.n[b.id] && e.n[b.id].length >= 2)) return json({ ok: 1 }); e.o = b.id; }
+  else { const N = e.n && e.n[b.id], x = b.x === 1; if (N && N.length >= 2) return json({ ok: 1 }); e.o = e.o || {}; const L = e.o[b.id] || [];
+    if (L.includes(tag) && (!x || e.x && e.x[b.id]) || L.length >= 5) return json({ ok: 1 });
+    if (!e.o[b.id]) { const ids = Object.keys(e.o); if (ids.length >= 3) { const w = ids.sort((p, q) => e.o[p].length - e.o[q].length)[0]; if (e.o[w].length > 1) return json({ ok: 1 }); delete e.o[w]; if (e.x) delete e.x[w]; } }
+    if (N) { e.n[b.id] = N.filter(t => t !== tag); if (!e.n[b.id].length) delete e.n[b.id]; }
+    if (!L.includes(tag)) L.push(tag); e.o[b.id] = L; if (x) (e.x = e.x || {})[b.id] = 1; }
   await env.CY.put(sk, JSON.stringify(yv)); await env.CY.put(day, String(n + 1), { expirationTtl: 172800 });
   return json({ ok: 1 });
 }
