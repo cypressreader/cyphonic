@@ -3997,9 +3997,13 @@ function lfRead(f){try{return JSON.parse(f).lines.map(l=>[l.text||'',(l.words||[
  return out}
 /* kept per timed line as hundredths of a second after the line's own time, one for each word; 0 for a line without. When a line in ten or more starts
    its first word over .6 s away from the line's time, the word times are not to be trusted: whole lines light up for that song */
-function lyrWords(f,s){const F=lfRead(f);let k=0,n=0,bad=0;const w=lrcParse(s).map(r=>{const x=r[1].trim(),c=x?x.split(/\s+/).length:0;if(!c)return 0;
-  for(let q=k;q<Math.min(F.length,k+4);q++){if(F[q][0].trim()!==x)continue;const T=[];let open=false;for(const [t,ms] of F[q][1])for(const z of String(t).split(/(\s+)/)){if(!z)continue;if(!z.trim())open=false;else{if(!open)T.push(ms);open=true}}
-   if(T.length!==c)continue;k=q+1;n++;const o=T.map(ms=>Math.round(ms/10-r[0]*100));if(Math.abs(o[0])>60)bad++;return o}return 0});
+function lyrWords(f,s){const W=[],nm=x=>x.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')||x;let k=0,n=0,bad=0;
+ for(const [,p] of lfRead(f)){let open=false;for(const [t,ms] of p)for(const z of String(t).split(/(\s+)/)){if(!z)continue;if(!z.trim())open=false;else if(open)W[W.length-1][0]+=z;else{W.push([z,ms]);open=true}}}
+ W.forEach(x=>{x[0]=nm(x[0])});
+ const w=lrcParse(s).map(r=>{const x=r[1].trim().split(/\s+/).map(nm),at=r[0]*1000;if(!r[1].trim())return 0;let hit=-1;
+  /* the file may break its lines elsewhere: the words are looked for one after another, at the place nearest to the line's own time */
+  for(let q=k;q+x.length<=W.length&&W[q][1]<at+5000;q++)if(x.every((y,i)=>y===W[q+i][0])&&(hit<0||Math.abs(W[q][1]-at)<Math.abs(W[hit][1]-at)))hit=q;
+  if(hit<0||W[hit][1]<at-5000)return 0;k=hit+x.length;n++;const o=x.map((y,i)=>Math.round((W[hit+i][1]-at)/10));if(Math.abs(o[0])>60)bad++;return o});
  return n&&bad<n*.1?w:null}
 /* from a wider search: only this song by this artist, no other version, and of about the same length: 3 seconds for timed words, 10 for words that stand still. i: 'instrumental' */
 const LYVER=/\b(remix|mix|live|acoustic|instrumental|karaoke|cover|demo|sped|slowed|reprise|version|edit|orchestral)\b/ig,lyrVers=t=>(String(t||'').toLowerCase().match(LYVER)||[]);
