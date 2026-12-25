@@ -1620,7 +1620,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['a kind of music, a country’s decade and a path from one artist to another'] = async () => {
-    const { ctx, page, m } = await open();
+    const { ctx, page, m } = await open({ mock: { audioSeconds: 120 } });
     await page.waitForSelector('#v-start.on'); await search(page, 'shoegaze');
     await page.waitForFunction(() => { const s = document.querySelector('#results small'); return s && s.textContent.split(', ').length === 3; }, null, { timeout: 8000 }).catch(() => {});
     ok(/Shoegaze radio [^,]+, [^,]+, [^,]+$/.test((await page.locator('#results .row').first().innerText()).replace(/\s+/g, ' ').trim()), 'typing a kind of music offers its radio first, and names three artists it starts from'); await shot(page, 'disc-search');
@@ -1653,11 +1653,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(350); await shot(page, 'disc-trip');
     ok(await page.locator('[data-o=tripgo]').isDisabled(), 'Start waits for the second artist');
     await page.fill('#tripA', 'Fleetwood Mac'); await page.fill('#tripB', 'Tame Impala'); await page.click('[data-o=tripgo]');
-    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.plan && s.now; }, null, { timeout: 12000 });
-    const tp = await S(page, () => { const s = window.__cy.curSt(); return { name: s.name, trail: s.trail.slice(), plan: s.plan.slice(), stops: document.querySelectorAll('#trail .tstop').length }; });
-    ok(tp.name === 'Fleetwood Mac to Tame Impala' && tp.trail[0] === 'Fleetwood Mac' && tp.plan[tp.plan.length - 1] === 'Tame Impala' && tp.plan.length <= 3, 'the trip has a path that ends at the second artist: ' + JSON.stringify(tp));
-    const end = await S(page, () => { const s = window.__cy.curSt(); for (let i = 0; i < 6; i++) window.rabbitStep(s); return { last: s.trail[s.trail.length - 1], left: s.plan.length, seed: s.seeds[0].a }; });
-    eq(end.last + '|' + end.left + '|' + end.seed, 'Tame Impala|0|Tame Impala', 'it walks the path and stays at the far end');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.trip && s.now && !s.trip.w; }, null, { timeout: 25000 });
+    const tp = await S(page, () => { const s = window.__cy.curSt(), T = s.trip, L = [s.now, ...s.queue]; return { name: s.name, n: T.n, at: s.now.tp, first: s.now.a, last: s.queue[s.queue.length - 1].a, places: L.map(q => q.tp).join(), arts: new Set(L.slice(1, -1).map(q => q.a)).size, mid: L.length - 2, w: document.getElementById('why').textContent.trim(), dots: document.querySelectorAll('#trail .tdots i').length, say: document.querySelector('#trail p').textContent, stops: document.querySelectorAll('#trail .tstop').length }; });
+    ok(tp.name === 'Fleetwood Mac to Tame Impala' && tp.first === 'Fleetwood Mac' && tp.last === 'Tame Impala' && tp.n >= 5 && tp.at === 1, 'order6: the whole trip is planned, from one artist to the other: ' + JSON.stringify(tp));
+    ok(tp.places === Array.from({ length: tp.n }, (_, i) => i + 1).join() && tp.arts >= tp.mid / 3, 'every song knows its place, and it never stays with one artist');
+    ok(tp.dots === tp.n && tp.say === `Song 1 of ${tp.n} to Tame Impala` && !tp.stops && !tp.w, 'a dot a song, and the words say how far along you are');
+    await page.click('#next'); await page.waitForFunction(() => window.__cy.curSt().now.tp === 2 && !loadingNow, null, { timeout: 8000 }); ok(/^Song 2 of /.test(await text(page, '#trail p')), 'Next moves one dot on'); await sleep(300); await shot(page, 'trip');
+    await page.click('#prev'); await page.waitForFunction(() => window.__cy.curSt().now.tp === 1, null, { timeout: 8000 }); ok(/^Song 1 of /.test(await text(page, '#trail p')), 'and Back one dot back');
+    await S(page, () => { const s = window.__cy.curSt(); DB.goOn = false; s.queue = s.queue.filter(q => q.tp).slice(-1); advance(s); }); await page.waitForFunction(() => /You made it to Tame Impala/.test(document.querySelector('#trail p').textContent), null, { timeout: 8000 });
+    await sleep(300); await shot(page, 'trip-end'); ok(await S(page, () => [...document.querySelectorAll('#trail .tstop')].map(b => b.textContent + (b.offsetHeight >= 44)).join() === 'Keep goingtrue,Go back the other waytrue'), 'at the end: two ways on');
+    await page.click('[data-tg=on]'); await S(page, () => { for (let i = 0; i < 1; i++) advance(window.__cy.curSt()); });
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.go === 'Tame Impala' && s.now; }, null, { timeout: 15000 }); ok(true, 'Keep going plays on with songs like the second artist');
+    /* a trip closed before it was planned is planned when it opens again; one from before this version still walks its stops */
+    const back = await S(page, async () => { const s = window.__cy.DB.stations.find(x => x.trip); tripStart(s.trip.b, s.trip.a, s.trip.p.slice().reverse()); for (let i = 0; i < 150 && !(window.__cy.curSt().trip && window.__cy.curSt().trip.a === 'Tame Impala' && !window.__cy.curSt().trip.w && window.__cy.curSt().now); i++) await new Promise(r => setTimeout(r, 100)); const c = window.__cy.curSt(); return [c.name, c.now.a, c.queue[c.queue.length - 1].a].join('|'); });
+    eq(back, 'Tame Impala to Fleetwood Mac|Tame Impala|Fleetwood Mac', 'and the other way round');
+    const end = await S(page, () => { const s = { id: 's-oldtrip', sk: 'trip:a>b', name: 'Old', seeds: [{ type: 'artist', a: 'Fleetwood Mac' }], trail: ['Fleetwood Mac'], plan: ['Eagles', 'Tame Impala'], plays: 1, hop: 0, energy: 3, queue: [] }; window.__cy.DB.stations.push(s); for (let i = 0; i < 6; i++) window.rabbitStep(s); return { last: s.trail[s.trail.length - 1], left: s.plan.length, seed: s.seeds[0].a }; });
+    eq(end.last + '|' + end.left + '|' + end.seed, 'Tame Impala|0|Tame Impala', 'a trip from an older Cyren still walks its path');
     await ctx.close();
   };
   tests['forgotten favorites, My Cyren by the time of day, and three quick skips'] = async () => {
