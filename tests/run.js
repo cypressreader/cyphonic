@@ -5067,14 +5067,17 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
         if (/xmplaylist/.test(u)) return J({ results: /thehighway/.test(u) ? [{ track: { title: 'Last Thing (from GTAVI: The Album)', artists: ['Real Singer', 'Grand Theft Auto VI'] } }] : [], next: null });
         if (/search\\/playlist/.test(u)) { const q = decodeURIComponent(/q=([^&]*)/.exec(u)[1]); return J({ data: [1, 2, 3].map(n => ({ id: q.replace(/ /g, '_') + n, title: q, nb_tracks: 60 })) }); }
         if (/\\/playlist\\/(.*)\\/tracks/.test(u)) { const q = /playlist\\/(.*?)\\d\\/tracks/.exec(u)[1], shift = +process.env.DAYS || 0, L = [];
-          for (let i = 0; i < 50; i++) { const old = /motown|60s_soul|classic_soul/.test(q) ? [1964, 1985] : /rap_hits|new_hip/.test(q) ? [Y - 1, 1999] : /country/.test(q) ? [Y - 1, 1963] : /90s_alt|grunge/.test(q) ? [1994, 2019] : [1980, 1980]; L.push(tr('Tune ' + old[i % 2] + ' ' + q + (i + shift * 20), 'Act ' + q + (i + shift * 20))) }
+          for (let i = 0; i < (process.env.THIN && /country/.test(q) ? 20 : 50); i++) { const old = /motown|60s_soul|classic_soul/.test(q) ? [1964, 1985] : /rap_hits|new_hip/.test(q) ? [Y - 1, 1999] : /country/.test(q) ? [Y - 1, 1963] : /90s_alt|grunge/.test(q) ? [1994, 2019] : [1980, 1980]; L.push(tr('Tune ' + old[i % 2] + ' ' + q + (i + shift * 20), 'Act ' + q + (i + shift * 20))) }
           if (/motown/.test(q)) L.push(tr('Lost Song', 'Lost Act'), tr('Respect (with The Royal Philharmonic Orchestra)', 'Grand Lady'));
           return J({ data: L }); }
         if (/acr-lookup/.test(u)) return J(JSON.parse(o.body).map((x, i) => ({ index: i, artist_mbids: ['id~' + x.artist_credit_name], recording_mbid: 'r~' + x.recording_name.replace(/,/g, '') })));
         if (/metadata\\/recording/.test(u)) return J(Object.fromEntries(decodeURIComponent(/mbids=([^&]*)/.exec(u)[1]).split(',').map(id => [id, { recording: yearIn(id) ? { first_release_date: yearIn(id) + '-01-01' } : {} }])));
         if (/metadata\\/artist/.test(u)) return J([]);
+        if (/search\\/artist/.test(u)) { const n = decodeURIComponent(/q=([^&]*)/.exec(u)[1]); return J({ data: [{ id: encodeURIComponent(n), name: n }] }); }
+        if (/\\/albums/.test(u)) return J({ data: [{ id: /artist\\/(.*)\\/albums/.exec(u)[1], record_type: 'album', release_date: (Y - 1) + '-02-02' }, { id: 'old', record_type: 'album', release_date: '1990-01-01' }] });
+        if (/\\/album\\//.test(u)) { const n = decodeURIComponent(/album\\/(.*)\\/tracks/.exec(u)[1]); return J({ data: [tr('Brand New ' + n, n)] }); }
         return new Response('', { status: 404 }); };`);
-    const run = days => spawnSync(process.execPath, ['-r', W + '/stub.js', path.join(R, 'scripts/onair/build.js')], { env: { ...process.env, PREV: 'http://x/prev/onair.json', LAST: W + '/last', OUT: W + '/out/onair.json', DAYS: String(days) }, encoding: 'utf8', timeout: 60000 });
+    const run = (days, thin) => spawnSync(process.execPath, ['-r', W + '/stub.js', path.join(R, 'scripts/onair/build.js')], { env: { ...process.env, PREV: 'http://x/prev/onair.json', LAST: W + '/last', OUT: W + '/out/onair.json', DAYS: String(days), THIN: thin || '' }, encoding: 'utf8', timeout: 60000 });
     const yr = t => +(/\b((?:19|20)\d\d)\b/.exec(t) || [])[1] || 0, Y = new Date().getUTCFullYear(), read = () => JSON.parse(fs.readFileSync(W + '/out/onair.json', 'utf8'));
     const r = run(0); ok(r.status === 0, 'the job runs: ' + (r.stderr || '').slice(0, 300)); const j = read(), S = id => j.st[id].s, out = (id, a, b) => S(id).filter(x => yr(x[0]) && (yr(x[0]) < a || yr(x[0]) > b)).length;
     ok(S('X3').length === 60 && out('X3', 1959, 1970) === 0 && S('X3').some(x => x[0] === 'Lost Song' && x[4] === 0), '60s soul holds only songs of its years; one whose year nobody knows stays in: ' + S('X3').length + ' ' + out('X3', 1959, 1970));
@@ -5084,7 +5087,8 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     ok(!S('X3').some(x => /Philharmonic/.test(x[0])) && S('S13').some(x => x[0] === 'Last Thing' && x[1] === 'Real Singer') && !JSON.stringify(j).includes('Shelf Song'), 'no orchestra remakes among 60s soul, a game is not a singer, and nothing from Apple’s holiday shelf');
     const ko = S('S20').filter(x => /k-pop/.test(x[1])).length, ja = S('S20').filter(x => /jpop/.test(x[1])).length; ok(ko >= 20 && ja >= 20, 'K-pop and J-pop each keep twenty places at least: ' + [ko, ja]);
     /* the next night: about a quarter new, spread out, never first; the ones that stay keep their night */
-    fs.renameSync(W + '/out', W + '/last'); const r2 = run(1), k = read(), T = k.st.X3.s, was = new Set(S('X3').map(x => x[0])), at = T.map((x, i) => x[5] === k.day ? i : -1).filter(i => i >= 0);
+    run(0, '1'); const thin = read().st.S13.s; ok(thin.filter(x => x[2] === 'n' && /^Brand New/.test(x[0]) && x[4] === Y - 1).length >= 10 && thin.length >= 40, 'when recent songs run short, the station’s own artists’ newest fill it: ' + thin.length + ' songs, ' + thin.filter(x => x[2] === 'n').length + ' of those');
+    run(0); fs.renameSync(W + '/out', W + '/last'); const r2 = run(1), k = read(), T = k.st.X3.s, was = new Set(S('X3').map(x => x[0])), at = T.map((x, i) => x[5] === k.day ? i : -1).filter(i => i >= 0);
     ok(r2.status === 0 && k.day === j.day + 1 && at.length >= 12 && T.every(x => (x[5] === k.day) === !was.has(x[0])) && T.some(x => x[5] === j.day), 'a new song carries tonight’s number, a kept one its own: ' + at.length);
     ok(at[0] > 0 && at[0] < 5 && at.filter(i => i < 20).length >= 4 && at.filter(i => i < 20).length <= 6, 'the new ones are spread through the list, never first: ' + at.join());
     const wf = fs.readFileSync(path.join(R, '.github/workflows/onair-nightly.yml'), 'utf8'); ok(/cron: '7 5 \* \* \*'/.test(wf) && /steps\.today\.outputs\.done/.test(wf), 'the job starts at 9:07 PM Pacific, and a second start stops when tonight’s list is out');

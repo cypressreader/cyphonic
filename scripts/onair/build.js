@@ -200,16 +200,10 @@ async function main() {
   }
   /* the style of every station first (a word is judged against the other stations), then the picks. The 220 strongest candidates are enough */
   const top = Object.fromEntries(Object.entries(got1).map(([id, x]) => [id, x.all.slice(0, 220).map(y => y[1])])), sw = await styleWords(Object.values(top)), sty = styles(top, sw.tags);
-  /* short of recent songs: its own artists' newest */
-  for (const [id, x] of Object.entries(got1)) x.names = [...new Set(x.ok.slice(0, 120).map(([, c]) => lead(c.a)))];
   const want = new Map(), in1 = (d, y) => !d.y || !y || (y >= d.y[0] && y <= d.y[1]);
   for (const [id, x] of Object.entries(got1)) for (const [k, c] of x.all.slice(0, ST[id].y ? 220 : 90)) if (!want.has(k)) want.set(k, c);
   /* Apple is asked where it can change the answer: a song too late for a station of the past, or one with no year where years matter */
   const yr = await years(want, of => { const L = new Map(); for (let i = 0; i < 220; i++) for (const [id, x] of Object.entries(got1)) { const d = ST[id], e = d.y && x.all[i]; if (e && (!of(e[0]) || (d.y !== NOW && of(e[0]) > d.y[1]))) L.set(e[0], e[1]) } return [...L] });
-  for (const [id, x] of Object.entries(got1)) { const d = ST[id], y = sty[id]; if (d.y !== NOW) continue; const good = x.all.slice(0, 220).filter(([k]) => yr.of(k) && in1(d, yr.of(k))).length; let n = 0;
-    for (const a of good < KEEP + NEW ? x.names.slice(0, 24) : []) { if (good + n >= KEEP + NEW) break; const f = y && y.fit(norm(a)); if (f != null && f < y.f) continue;
-      for (const [t, who, cv, Y] of await newest(a, d.y[0])) { const k = key(t, who); if (HOL.test(t) || BAD.test(t) || x.all.some(z => z[0] === k)) continue; const c = { t, a: who, w: 1.5, by: { n: 1.5 }, cv }; x.all.push([k, c]); x.ok.push([k, c]); want.set(k, c); yr.know[k] = [today, Y]; n++ } }
-    console.log(`${id}: ${good} songs of its years, ${n} of its artists' newest added`) }
   for (const [id, { all: all0, ok: ok0, nx, nd, on }] of Object.entries(got1)) {
     const d = ST[id], y = sty[id], off = new Set(), by = c => on[norm(lead(c.a))] || 0;
     /* an artist with no style words stays, and so does one that a third of the style's playlists name, whatever the words say (Michael McDonald on yacht rock) */
@@ -236,7 +230,8 @@ async function main() {
     const old = ok.filter(([k]) => was.has(k)), fresh = ok.filter(([k]) => !was.has(k));
     /* a station that sings in two languages keeps SIDE places for each: up to 15 of last night's and the rest new, before anything else is chosen */
     const all1 = fresh.concat(all.filter(([k, c]) => c.w < 2 && !was.has(k))), two = (d.l || '').includes(' ');
-    const share = (n, only) => { const room = () => pick.length + n - pick.filter(([k, c]) => only(k, c)).length; if (was.size) take(old, room() - Math.round(n / 4), KEEP, only); take(all1.filter(([k]) => !rest.has(k)), room(), KEEP, only); take(all1, room(), KEEP, only); take(old, room(), KEEP, only) };
+    /* held: last night's, also those only one playlist names */
+    const held = all.filter(([k]) => was.has(k)), share = (n, only) => { const room = () => pick.length + n - pick.filter(([k, c]) => only(k, c)).length; if (was.size) take(held, room() - Math.round(n / 4), KEEP, only); take(all1.filter(([k]) => !rest.has(k)), room(), KEEP, only); take(all1, room(), KEEP, only); take(held, room(), KEEP, only) };
     if (two) for (const l of d.l.split(' ')) share(SIDE, (k, c) => lang(c) === l);
     /* and one with a share for older classics, or for the bands that came after, fills it */
     if (d.y) for (const o of [1, 2]) if (d.y[1 + o]) share(Math.round(KEEP * d.y[1 + o]), k => side(k) === o);
@@ -244,6 +239,12 @@ async function main() {
     if (was.size) take(old, Math.min(KEEP, pick.length + KEEP - NEW - kept()));
     take(fresh.filter(([k]) => !rest.has(k)), KEEP);
     take(all.filter(([k]) => !was.has(k) && !rest.has(k)), KEEP);
+    /* a station of today's music that has run out of songs not heard here lately asks what its own artists have put out since */
+    let nf = 0; for (const a of d.y === NOW && pick.length < KEEP ? new Set(ok.slice(0, 120).map(([, c]) => lead(c.a))) : []) {
+      if (pick.length >= KEEP || nf >= 24) break; if ((per[norm(a)] || 0) >= PER_ARTIST) continue; nf++;
+      const F = (await newest(a, d.y[0])).map(([t, w, cv, Y]) => [key(t, w), { t, a: w, w: 1.5, by: { n: 1.5 }, cv }, Y]).filter(([k, c]) => !HOL.test(c.t) && !BAD.test(c.t) && !was.has(k) && !rest.has(k));
+      for (const [k, , Y] of F) if (!yr.of(k)) yr.know[k] = [today, Y, 1]; take(F, KEEP) }
+    if (nf) console.log(`  ${id}: short of songs not heard lately, asked for the newest of ${nf} artists`);
     take(fresh, KEEP); take(ok, KEEP); take(all, KEEP, KEEP);
     if (pick.length < FLOOR) { floor = true; take(ok, FLOOR, KEEP); take(all, FLOOR, KEEP) }
     const added = Object.fromEntries((P.s || []).map(x => [key(label(undup(x[0])), credit(x[1])), x[5] || 0])), S1 = pick.sort((a, b) => b[1].w - a[1].w || by(b[1]) - by(a[1]));
