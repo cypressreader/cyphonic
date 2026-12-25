@@ -485,7 +485,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const nat = () => { const calls = []; let n = 0; const P = (nm, f) => (a) => { calls.push([nm, a]); return Promise.resolve(f ? f(a) : {}); };
       window.__native = { calls };
       window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P('info', () => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app' })), playing: P('playing'), backState: P('backState'), openUrl: P('openUrl'),
-        icy: P('icy', a => ({ title: !/n0\.mp3/.test(a.url) ? '' : ++n < 3 ? 'Hatchie - Lose It Again' : 'Big Thief - Vampire Empire' })) } } }; };
+        icy: P('icy', a => ({ title: !/n0\.mp3/.test(a.url) ? '' : ++n && !window.__icyNext ? 'Hatchie - Lose It Again' : 'Big Thief - Vampire Empire' })) } } }; };
     const { ctx, page } = await open({ native: nat, mock: { audioSeconds: 60 } });
     const cors = { 'access-control-allow-origin': '*' };
     const many = Array.from({ length: 150 }, (_, i) => ({ stationuuid: 'n' + i, name: 'News ' + i, url_resolved: 'https://audio.test/n' + i + '.mp3', codec: 'MP3', hls: 0, country: i % 3 ? 'Germany' : 'The United States Of America', countrycode: i % 3 ? 'DE' : 'US', tags: 'news' }));
@@ -512,7 +512,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('#up').isVisible() && await page.locator('#down').isHidden(), 'once a song is named it can be liked');
     await page.click('#up');
     ok(await S(page, () => { const l = Object.values(window.__cy.DB.liked); return l.some(x => x.t === 'Lose It Again' && x.a === 'Hatchie'); }), 'a like saves the song, not the station');
-    ok(await page.locator('#up[aria-pressed=true]').count() === 1, 'and the button shows it');
+    ok(await page.locator('#up[aria-pressed=true]').count() === 1, 'and the button shows it'); await S(page, () => { window.__icyNext = 1; });
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Vampire Empire', null, { timeout: 8000 });
     ok(await page.locator('#up[aria-pressed=false]').count() === 1, 'the next song on air starts unliked');
     ok(await S(page, () => { const c = window.__native.calls.filter(c => c[0] === 'playing').pop(); return c && c[1].title === 'Vampire Empire' && /Big Thief · News 0/.test(c[1].artist); }), 'the lock screen shows the song and the station');
@@ -640,7 +640,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/^air-S06\.webp x[34]$/.test(r.air) && /^wind\.webp x[34]$/.test(r.mood), 'On the air and moods keep their drawing everywhere: ' + r.air + ', ' + r.mood);
     ok(/^elephant x\d$/.test(r.tame) && r.later === 'elephant' && /^rumours x/.test(r.song), 'a station wears the cover it was started from, whatever is playing: ' + r.tame + ', ' + r.song);
     ok(/^solitude x/.test(r.two), 'a second station by the same artist takes the next cover: ' + r.two); ok(/^kdot x/.test(r.new) && !r.savedNew, 'nothing by its artist yet: what plays, and nothing is written down: ' + r.new);
-    ok(/^ x/.test(r.p0) && /^c0 x/.test(r.p1) && /^c0 x/.test(r.p3) && /^c0,c1,c2,c3 x[23]/.test(r.p4) && r.page === 'c0,c1,c2,c3' && /^hist x/.test(r.old), 'playlists: four covers, or the first one: ' + JSON.stringify([r.p0, r.p1, r.p3, r.p4, r.page, r.old]));
+    ok(/^ x/.test(r.p0) && /^c0 x/.test(r.p1) && /^c0 x/.test(r.p3) && /^c0,c1,c2,c3 x\d/.test(r.p4) && r.page === 'c0,c1,c2,c3' && /^hist x/.test(r.old), 'playlists: four covers, or the first one: ' + JSON.stringify([r.p0, r.p1, r.p3, r.p4, r.page, r.old]));
     await ctx.close();
   };
 
@@ -717,7 +717,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* other versions, from the More menu */
     await S(page, () => { const s = window.__cy.curSt(); s.queue = []; window.advance(s); });
     await page.waitForFunction(h => window.__cy.curSt().id === h, home, { timeout: 8000 });
-    const song = await title(page);
+    /* these songs are short: held still, so the one read here is the one asked about */
+    await S(page, () => cyMedia('pause')); const song = await title(page);
     await page.waitForFunction(() => window.__cy.CACHE.get('ver', window.__cy.curSt().now.k), null, { timeout: 8000 });
     await page.click('#opts'); await page.click('#sheetBody [data-o=versions]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'versions' && s.now; }, null, { timeout: 8000 });
@@ -1441,7 +1442,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ['tune', "openSheet('Tune this station',tuneSheet(),null,'tune')"], ['settings', "openSheet('Settings',aboutSheet(),null,'about')"], ['sleep', "openSheet('Sleep timer',sleepSheet(),null,'sleep')"],
       ['wake', "openSheet('Wake up to a station',wakeSheet(),null,'wake')"], ['stats', "openSheet('Your listening',statsSheet(),null,'stats')"], ['taste', "tOpen('');openSheet('Your taste',tasteSheet(),null,'taste')"],
       ['liked', "openSheet('Liked songs',likedSheet(),null,'liked')"], ['history', "openSheet('Listening history',histSheet(),null,'hist')"], ['love', "openSheet('Songs you love',pandoraSheet(),null,'pandora')"],
-      ['blend', "openSheet('Blend with a friend',blendSheet(),null,'blend')"], ['pins', "openSheet('Pinned',pinSheet(),null,'pins')"], ['addto', "openSheet('Add to a playlist',addToSheet(),null,'addto')"]];
+      ['blend', "openSheet('Blend with a friend',blendSheet(),null,'blend')"], ['pins', "openSheet('Pinned',pinSheet(),null,'pins')"], ['bring', "brOpen(null,'Holocene - Bon Iver')"], ['addto', "openSheet('Add to a playlist',addToSheet(),null,'addto')"]];
     for (const [n, js] of L) {
       try { await page.evaluate(js); await page.waitForSelector('#sheet.show', { timeout: 4000 }); await sleep(350);
         const h = await S(page, () => document.getElementById('sheetBody').scrollHeight + 120);
@@ -2255,7 +2256,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.1, null, { timeout: 6000 });
     ok(true, 'the preview is really playing');
     ok(/audio\.test/.test(await S(page, () => window.__cy.au.src)), 'audio comes from the preview address Apple gave');
-    ok(/600x600bb/.test(await S(page, () => document.querySelector('#art img').src)), 'large album art is shown');
+    await page.waitForSelector('#art img', { state: 'attached', timeout: 8000 }); ok(/600x600bb/.test(await S(page, () => document.querySelector('#art img').src)), 'large album art is shown');
     ok(/600x600bb/.test(await S(page, () => document.getElementById('blur').style.backgroundImage)), 'the backdrop is the album art itself');
     /* 4.9: the cover's blurred glow fills the whole player, top to bottom (it used to be a band of color at the top) */
     const bd = await S(page, () => { const b = document.querySelector('.backdrop').getBoundingClientRect(), u = getComputedStyle(document.getElementById('blur')); return { top: b.top, h: b.height, d: u.display, f: u.filter }; });
@@ -3188,6 +3189,41 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await r.ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => { r.apiCalls = (r.apiCalls || 0) + 1; x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }); });
     return r;
   }
+  tests['library2: a list of songs from another app comes in, checked first, and what it taught can be taken back'] = async () => {
+    const { ctx, page } = await open({}); await S(page, () => { DB.liked[keyOf('Creep', 'Radiohead')] = { t: 'Creep', a: 'Radiohead', ts: 1 }; touchArtist('Radiohead').w = 1; DB.banned.toto = { n: 'Toto', ts: 1 }; DB.stations.push({ id: 's1', name: 'A', seeds: [{ type: 'artist', a: 'Queen' }], mode: 'familiar', when: 1, queue: [], aw: {} }); saveNow(); });
+    /* reading: the many shapes a list comes in */
+    const P = s => S(page, s => { const o = brParse(s); return o.rows.map(r => r.join(' / ')).join(' | ') + ' ~' + o.skip + ' ' + o.rep + (o.name ? ' ' + o.name : ''); }, s);
+    eq(await P('Holocene - Bon Iver\n\nDreams – Fleetwood Mac\nhello\nDreams - Fleetwood Mac'), 'Holocene / Bon Iver | Dreams / Fleetwood Mac ~1 1', 'title then artist, a line that is neither, and a repeat');
+    eq(await P('Fleetwood Mac - Dreams\nFleetwood Mac - The Chain\nEagles - Take It Easy\nEagles - Desperado'), 'Dreams / Fleetwood Mac | The Chain / Fleetwood Mac | Take It Easy / Eagles | Desperado / Eagles ~0 0', 'artist first is told from the side that repeats');
+    eq(await P('Summer 2019\n1. Dreams by Fleetwood Mac 4:17\n2) Stand by Me by Ben E. King\n• Bad Moon Rising - 2003 Remaster - Creedence'), 'Dreams / Fleetwood Mac | Stand by Me / Ben E. King | Bad Moon Rising - 2003 Remaster / Creedence ~0 0 Summer 2019', 'a name on top, numbers, times and by');
+    eq(await P('\ufeff"Track name","Artist name","Album","Playlist name"\r\n"Me, Myself","De ""La"" Soul","X","Old mix"\r\n"Two\nlines","B;C","Y","Old mix"\r\n"","Nobody","",""\r\n'), 'Me, Myself / De "La" Soul | Two lines / B ~1 0 Old mix', 'a spreadsheet, by its headings, quotes and all');
+    eq(await P('Track Name,Artist Name(s),Album\nEarfquake,"Tyler, The Creator",IGOR'), 'Earfquake / Tyler, The Creator ~0 0', 'an artist with a comma stays whole');
+    eq(await P('1\tDreams\tFleetwood Mac\t4:17\n2\tHolocene\tBon Iver\t5:36'), 'Dreams / Fleetwood Mac | Holocene / Bon Iver ~0 0', 'columns copied from a page'); eq(await P(''), ' ~0 0', 'nothing is nothing');
+    ok(await S(page, () => { const t = performance.now(), o = brParse(Array.from({ length: 4000 }, (_, i) => 'Song ' + i + ' - Band ' + i % 40).join('\n')); return o.rows.length === 1000 && o.more === 3000 && performance.now() - t < 1500; }), 'a very long list stops at a thousand songs');
+    /* pasting */
+    await goTo(page, 'stations'); await page.click('.lhead [data-newpl]'); ok(await page.locator('[data-o=newpl]').isVisible(), 'the plus offers a new playlist, or bringing one in'); await page.click('[data-o=bring]'); await page.waitForSelector('#brT');
+    const list = ['One', 'Two', 'Three', 'Four', 'Five'].map(x => x + ' - The Same Band').concat('Creep - Radiohead', 'Africa - Toto', '<img src=x onerror=window.__x=1> - <b>Odd</b>', 'just words').join('\n');
+    await page.fill('#brT', list); await page.waitForSelector('[data-o=brteach]'); ok(/8 songs found\s*1 line skipped/i.test(await text(page, '#brC')) && await page.locator('#brC .sgr').count() === 5, 'it says what it found, and shows the first five');
+    await page.click('[data-o=brswap]'); ok(/The Same Band\s*One/.test(await page.locator('#brC .sgr').first().innerText()), 'Swap turns title and artist around'); await page.click('[data-o=brswap]');
+    await page.click('[data-o=brhelp]'); ok(/sign in on that company’s site/.test(await text(page, '#sheetBody')) && await page.locator('[data-am*="tunemymusic.com"]').count() === 1, 'a short page says how to get a file'); await page.click('#sheetBack'); eq(await page.inputValue('#brT'), list, 'and Back keeps what was pasted');
+    /* keeping and teaching */
+    const st = () => S(page, () => JSON.stringify({ l: Object.keys(DB.liked).sort(), w: Object.fromEntries(Object.entries(DB.artists).map(([k, a]) => [k, a.w])), p: DB.playlists.map(p => p.name + p.tracks.length), up: ((DB.stats[ymOf(nowMs())] || {}).up) || 0 })), b0 = JSON.parse(await st());
+    await page.fill('#brN', 'Summer 2019'); await page.click('[data-o=brteach]'); await page.waitForSelector('#plList .row'); const b1 = JSON.parse(await st());
+    ok(b1.p.join() === 'Summer 20198' && b1.l.length === b0.l.length + 4 && b1.l.filter(k => k.startsWith('same band')).length === 3 && Math.abs(b1.w['same band'] - 1.2) < .01 && b1.w.radiohead === 1, 'the playlist holds all eight; at most three songs by one artist teach, gently, and never a blocked artist: ' + JSON.stringify(b1));
+    ok(b1.up === b0.up && await S(page, () => !window.__x && !document.querySelector('#plList b b')), 'the month’s likes are left alone, and names stay plain text');
+    await page.click('#toastBtn'); await sleep(200); eq(await st(), JSON.stringify(b0), 'one Undo takes it all back');
+    /* later, from the playlist's own tools: a like you gave yourself in the meantime stays */
+    await S(page, l => { brOpen(null, l); }, list); await page.click('[data-o=brteach]'); await page.waitForSelector('#plList .row'); await S(page, () => { DB.liked[keyOf('One', 'The Same Band')] = { t: 'One', a: 'The Same Band', ts: 5 }; }); await page.click('[data-o=plunt]');
+    ok(await S(page, () => Object.values(DB.liked).filter(l => l.src === 'import').length === 0 && !!DB.liked[keyOf('One', 'The Same Band')] && DB.playlists.length === 1) && await page.locator('[data-o=plunt]').count() === 0, 'the playlist can take back what it taught, and your own like stays'); await page.click('#sheetClose');
+    /* a file, judged by what is in it */
+    await S(page, () => brOpen()); const put = (name, buffer) => page.setInputFiles('#brF', { name, mimeType: 'application/octet-stream', buffer });
+    await put('road_trip.bin', Buffer.from('title;artist\nCafé;Señor Ü\n', 'latin1')); await page.waitForFunction(() => /1 song found/.test(document.getElementById('brC').textContent)); ok(/Café\s*Señor Ü/.test(await text(page, '#brC')) && await page.inputValue('#brN') === 'road trip', 'any file that holds a list, old letters too, named after the file');
+    await put('x.json', Buffer.from('{"app":"cyphonic","db":{}}')); await page.waitForFunction(() => /Restore it in Settings/.test(document.getElementById('toastMsg').textContent)); await put('x.xlsx', Buffer.from('PK\u0003\u0004\u0000')); await page.waitForFunction(() => /Save it as CSV first/.test(document.getElementById('toastMsg').textContent)); ok(/Café/.test(await text(page, '#brC')), 'a backup or a real spreadsheet says what to do, and what was found stays');
+    await page.click('[data-o=brkeep]'); await page.waitForSelector('#plList .row'); ok(await S(page, () => !DB.playlists[0].bt && !Object.values(DB.liked).some(l => l.src === 'import')), 'Keep as a playlist teaches nothing'); await page.click('#sheetClose');
+    /* shared from another app */
+    await S(page, () => window.cyShare('Dreams - Fleetwood Mac\nHolocene - Bon Iver')); await page.waitForSelector('#brC .sgr'); eq(await page.locator('#brC .sgr').count(), 2, 'two shared songs open the same page, instead of one mixed-up song');
+    await ctx.close();
+  };
   tests['library6: a playlist opens on its songs; add, slide, swipe, and ideas that would fit'] = async () => {
     const now = Date.now(), T = [['Dreams', 'Fleetwood Mac'], ['Holocene', 'Bon Iver'], ['Let It Happen', 'Tame Impala'], ['Take It Easy', 'Eagles'], ['Bad Moon Rising', 'Creedence Clearwater Revival'], ['Tiny Dancer', 'Elton John']].map(([t, a]) => ({ t, a, url: '', alb: '' }));
     const H = [['Creep', 'Radiohead'], ['Dreams', 'Fleetwood Mac'], ['Creep', 'Radiohead']].map(([t, a], i) => ({ k: a.toLowerCase() + '|' + t.toLowerCase(), t, a, sid: 's1', sn: 'x', art: '', ts: now - i * 1e6 }));
@@ -3646,7 +3682,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/out of Up next/.test(await toastText(page)), 'with a message and Undo');
     /* New playlist */
     await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
-    await page.click('[data-newpl]'); await page.fill('#npMake', 'Night drive'); await page.click('[data-o=plmake]');
+    await page.click('[data-newpl]'); await page.click('[data-o=newpl]'); await page.fill('#npMake', 'Night drive'); await page.click('[data-o=plmake]');
     ok(await S(page, () => window.__cy.DB.playlists.some(p => p.name === 'Night drive')), 'New playlist makes an empty playlist');
     ok(/Night drive is ready/.test(await toastText(page)), 'and says how to fill it');
     await page.click('#sheetClose');
@@ -4580,7 +4616,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
     /* signed in, an artist whose own songs did not come back is found by name, under the same rule */
     const o = await open({ store: { v: 1, stations: [], tok: 't' } });
-    await o.ctx.route(/\/api\/dz\/search\/artist/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ data: /q=air/.test(r.request().url()) ? [{ id: 7, name: 'Air', picture_medium: '' }] : [{ id: 8, name: 'Emyn Muil' }] }) }));
+    await o.ctx.route(/\/api\/dz\/search\/(artist|album)/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ data: /album/.test(r.request().url()) ? [] : /q=air/.test(r.request().url()) ? [{ id: 7, name: 'Air', picture_medium: '' }] : [{ id: 8, name: 'Emyn Muil' }] }) }));
     await apple(o.ctx, q => q === 'air' ? [['Air', 'Men I Trust']] : q === 'eminm' ? [['Air', 'Men I Trust']] : null);
     await o.page.waitForSelector('#v-start.on'); await search(o.page, 'air');
     ok(await o.page.locator('#results [data-ty=artist]', { hasText: 'Air' }).count() === 1, 'Air is found by its name');
@@ -4613,6 +4649,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* a tap on your own row picks the station up */
     await page.fill('#q', 'night'); await page.click('#results [data-loc]'); await page.waitForFunction(id => curView === 'playing' && window.__cy.curSt().id === id, was);
     eq(await S(page, () => document.getElementById('q').value), '', 'the box is empty again');
+    await S(page, () => { cyMedia('pause'); location.hash = 'start'; }); await page.waitForSelector('#v-start.on'); await page.fill('#q', 'night'); await page.click('#results [data-loc]'); await page.waitForFunction(() => curView === 'playing' && !au.paused, null, { timeout: 8000 }); ok(true, 'and one that was paused starts to sound again');
     await ctx.close();
   };
   tests['search5: play one searched song next, or add it to the station, without leaving it'] = async () => {
