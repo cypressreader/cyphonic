@@ -5048,6 +5048,68 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     ok(/On the air: last night/.test(fs.readFileSync(path.join(R, 'scripts/services-check.js'), 'utf8')), 'H9: the morning check looks at the age of the lists');
     fs.rmSync(W, { recursive: true, force: true });
   };
+  tests['programs4: the nightly job keeps each station to its years and both its languages, and spreads what is new'] = async () => {
+    const os = require('os'), { spawnSync } = require('child_process'), R = path.join(__dirname, '..'), W = fs.mkdtempSync(path.join(os.tmpdir(), 'years-'));
+    /* every title carries its true year ('Tune 1964 3'); 'Lost' ones have none anywhere. Last night's list comes back through a file */
+    fs.writeFileSync(W + '/stub.js', `
+      const st = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => st(f, 0, ...a);
+      const fs = require('fs'), J = o => new Response(JSON.stringify(o), { status: 200 }), tr = (t, a) => ({ title: t, title_short: t, artist: { name: a } }), Y = new Date().getUTCFullYear(), now = Date.now(); Date.now = () => now + (+process.env.DAYS || 0) * 864e5;
+      const yearIn = t => +(/\\b((?:19|20)\\d\\d)\\b/.exec(t) || [])[1] || 0;
+      globalThis.fetch = async (u, o) => { u = String(u);
+        const f = /prev\\/(\\w+\\.json)/.exec(u); if (f) return fs.existsSync(process.env.LAST + '/' + f[1]) ? J(JSON.parse(fs.readFileSync(process.env.LAST + '/' + f[1], 'utf8'))) : new Response('', { status: 404 });
+        if (/marketingtools/.test(u)) return J({ feed: { results: [{ name: 'Shelf Song', artistName: 'Holiday Shelf', genres: [{ genreId: '8', name: 'Kerst' }, { genreId: '6', name: 'Country' }] }] } });
+        if (/xmplaylist/.test(u)) return J({ results: /thehighway/.test(u) ? [{ track: { title: 'Last Thing (from GTAVI: The Album)', artists: ['Real Singer', 'Grand Theft Auto VI'] } }] : [], next: null });
+        if (/search\\/playlist/.test(u)) { const q = decodeURIComponent(/q=([^&]*)/.exec(u)[1]); return J({ data: [1, 2, 3].map(n => ({ id: q.replace(/ /g, '_') + n, title: q, nb_tracks: 60 })) }); }
+        if (/\\/playlist\\/(.*)\\/tracks/.test(u)) { const q = /playlist\\/(.*?)\\d\\/tracks/.exec(u)[1], shift = +process.env.DAYS || 0, L = [];
+          for (let i = 0; i < 50; i++) { const old = /motown|60s_soul|classic_soul/.test(q) ? [1964, 1985] : /rap_hits|new_hip/.test(q) ? [Y - 1, 1999] : /country/.test(q) ? [Y - 1, 1963] : /90s_alt|grunge/.test(q) ? [1994, 2019] : [1980, 1980]; L.push(tr('Tune ' + old[i % 2] + ' ' + q + (i + shift * 20), 'Act ' + q + (i + shift * 20))) }
+          if (/motown/.test(q)) L.push(tr('Lost Song', 'Lost Act'), tr('Respect (with The Royal Philharmonic Orchestra)', 'Grand Lady'));
+          return J({ data: L }); }
+        if (/acr-lookup/.test(u)) return J(JSON.parse(o.body).map((x, i) => ({ index: i, artist_mbids: ['id~' + x.artist_credit_name], recording_mbid: 'r~' + x.recording_name.replace(/,/g, '') })));
+        if (/metadata\\/recording/.test(u)) return J(Object.fromEntries(decodeURIComponent(/mbids=([^&]*)/.exec(u)[1]).split(',').map(id => [id, { recording: yearIn(id) ? { first_release_date: yearIn(id) + '-01-01' } : {} }])));
+        if (/metadata\\/artist/.test(u)) return J([]);
+        return new Response('', { status: 404 }); };`);
+    const run = days => spawnSync(process.execPath, ['-r', W + '/stub.js', path.join(R, 'scripts/onair/build.js')], { env: { ...process.env, PREV: 'http://x/prev/onair.json', LAST: W + '/last', OUT: W + '/out/onair.json', DAYS: String(days) }, encoding: 'utf8', timeout: 60000 });
+    const yr = t => +(/\b((?:19|20)\d\d)\b/.exec(t) || [])[1] || 0, Y = new Date().getUTCFullYear(), read = () => JSON.parse(fs.readFileSync(W + '/out/onair.json', 'utf8'));
+    const r = run(0); ok(r.status === 0, 'the job runs: ' + (r.stderr || '').slice(0, 300)); const j = read(), S = id => j.st[id].s, out = (id, a, b) => S(id).filter(x => yr(x[0]) && (yr(x[0]) < a || yr(x[0]) > b)).length;
+    ok(S('X3').length === 60 && out('X3', 1959, 1970) === 0 && S('X3').some(x => x[0] === 'Lost Song' && x[4] === 0), '60s soul holds only songs of its years; one whose year nobody knows stays in: ' + S('X3').length + ' ' + out('X3', 1959, 1970));
+    ok([out('S09', Y - 4, Y), out('S13', Y - 4, Y)].every(n => n >= 5 && n <= 8), 'today’s hip-hop and country keep one older classic in eight: ' + [out('S09', Y - 4, Y), out('S13', Y - 4, Y)]);
+    ok(out('S03', 1989, 2002) > 8 && out('S03', 1989, 2002) <= 12, 'the 90s station: one song in five is later: ' + out('S03', 1989, 2002));
+    ok(S('X3').every(x => x.length === 6 && x[3] === '') && S('X3')[0][4] === 1964 && JSON.stringify(j.st.X3.y) === '[1959,1970,0,0]', 'each song carries its year, and the station its years');
+    ok(!S('X3').some(x => /Philharmonic/.test(x[0])) && S('S13').some(x => x[0] === 'Last Thing' && x[1] === 'Real Singer') && !JSON.stringify(j).includes('Shelf Song'), 'no orchestra remakes among 60s soul, a game is not a singer, and nothing from Apple’s holiday shelf');
+    const ko = S('S20').filter(x => /k-pop/.test(x[1])).length, ja = S('S20').filter(x => /jpop/.test(x[1])).length; ok(ko >= 20 && ja >= 20, 'K-pop and J-pop each keep twenty places at least: ' + [ko, ja]);
+    /* the next night: about a quarter new, spread out, never first; the ones that stay keep their night */
+    fs.renameSync(W + '/out', W + '/last'); const r2 = run(1), k = read(), T = k.st.X3.s, was = new Set(S('X3').map(x => x[0])), at = T.map((x, i) => x[5] === k.day ? i : -1).filter(i => i >= 0);
+    ok(r2.status === 0 && k.day === j.day + 1 && at.length >= 12 && T.every(x => (x[5] === k.day) === !was.has(x[0])) && T.some(x => x[5] === j.day), 'a new song carries tonight’s number, a kept one its own: ' + at.length);
+    ok(at[0] > 0 && at[0] < 5 && at.filter(i => i < 20).length >= 4 && at.filter(i => i < 20).length <= 6, 'the new ones are spread through the list, never first: ' + at.join());
+    const wf = fs.readFileSync(path.join(R, '.github/workflows/onair-nightly.yml'), 'utf8'); ok(/cron: '7 5 \* \* \*'/.test(wf) && /steps\.today\.outputs\.done/.test(wf), 'the job starts at 9:07 PM Pacific, and a second start stops when tonight’s list is out');
+    fs.rmSync(W, { recursive: true, force: true });
+  };
+  tests['programs4: On the air plays one new song in five, opens from its list, names who is new, and takes each new list in full'] = async () => {
+    const { ctx, page } = await open({ hash: '#explore', mock: { audioSeconds: 60 }, test: { fast: true } });
+    await page.waitForSelector('#airTiles [data-air=S01]', { timeout: 8000 });
+    const tile = () => S(page, () => { renderAir(); const e = document.querySelector('#airTiles [data-air=S01] small'); return e.className + '|' + e.textContent; });
+    eq(await tile(), '|Night-drive synths from the 80s', 'a list without nights (from an older job) shows the usual line');
+    /* tonight's list: every fourth song is new, one of them by an artist who is not on the list otherwise */
+    await S(page, () => { const n = Math.floor(nowMs() / DAY), d = AIRD.st.S01; AIRD.day = n; AIRD.at = new Date(nowMs()).toISOString(); d.s = d.s.map((x, i) => [x[0], x[1], x[2], '', 1984, i % 4 === 2 ? n : n - 1]); d.s[10] = ['Fresh One', 'Fazer <b>Daze', 'p', '', 1984, n]; CACHE.set('onair', 'v', AIRD); window.L0 = d.s.map(x => x[0]); });
+    eq(await tile(), 'nt|New tonight: ' + await S(page, () => { const d = AIRD.st.S01.s, n = AIRD.day, old = new Set(d.filter(x => x[5] !== n).map(x => lead1(x[1]))); return d.find(x => x[5] === n && !/,/.test(x[1]) && !old.has(lead1(x[1])))[1]; }), 'the small line names an artist who joined tonight');
+    ok(await S(page, () => { const m = AIRD.st.S01.s.map(x => x[5]); AIRD.st.S01.s.forEach((x, i) => { if (i !== 10) x[5] = AIRD.day - 1; }); renderAir(); const e = document.querySelector('#airTiles [data-air=S01] small'), r = e.textContent === 'New tonight: Fazer <b>Daze' && !e.children.length && getComputedStyle(e).whiteSpace !== 'nowrap'; AIRD.st.S01.s.forEach((x, i) => { x[5] = m[i]; }); return r; }), 'a name from outside is only ever words');
+    await page.click('#airTiles [data-air=S01]');
+    await page.waitForFunction(() => { const s = curSt(); return s && s.sk === 'air:S01' && s.now && s.queue.length >= 10; }, null, { timeout: 10000 }); await settled(page);
+    const o = await S(page, () => { const st = curSt(), o = {}, L = [st.now].concat(st.queue); o.open = L.slice(0, 3).map(x => x.src).join(); o.first = !!L[0].nw;
+      /* sixty picks from a fresh start: how the list's songs divide */
+      DB.lastPlay = {}; st.now = null; st.queue = []; st.ai = 0; const seq = []; for (let i = 0; i < 50; i++) { const c = pickOne(st, new Set(seq.map(x => x.k)), '', {}); if (!c) break; seq.push(c); st.past = [c]; st.now = c; st.ai++; } const air = seq.filter(x => x.src === 'air').slice(0, 20); o.share = air.map(x => x.nw ? 1 : 0).join(''); return o; });
+    ok(o.open === 'air,air,air' && !o.first, 'it opens on three songs of its list, the first one not new: ' + JSON.stringify(o.open));
+    ok(o.share.length === 20 && o.share[0] === '0' && !/11/.test(o.share) && (o.share.match(/1/g) || []).length >= 3 && (o.share.match(/1/g) || []).length <= 5, 'about one list song in five is new tonight, never the first: ' + o.share);
+    eq(await tile(), '|Night-drive synths from the 80s', 'once opened, the tile has its usual line back');
+    /* a list from another day: new places, and the songs that left it are gone, also from what the phone had saved */
+    const n = await S(page, async () => { const st = curSt(); poolSave(st); const d = AIRD.st.S01, gone = d.s.splice(0, 6).map(x => keyOf(x[0], x[1])); d.s.reverse(); AIRD.at = new Date(nowMs() + 1000).toISOString(); CACHE.set('onair', 'v', AIRD); delete RT[st.id]; DB.cur = null; const was = st.now; await playAir('S01'); const m = rtOf(st).cands;
+      return { again: st.airAt === AIRD.at, left: gone.filter(k => m.has(k) && m.get(k).src === 'air').length, rank: d.s.every((x, i) => { const c = m.get(keyOf(x[0], x[1])); return !c || c.tag || c.rank === i; }) }; });
+    ok(n.again && !n.left && n.rank, 'a new list is taken in full by a station opened before: ' + JSON.stringify(n));
+    /* the songs Cyren adds keep to the station's years */
+    const y = await S(page, () => { const st = curSt(), d = AIRD.st.S01, mk = (t, y) => addCand(st, mkTrack(t, 'Someone ' + t, { src: 'fans', rank: 20, it: { t, a: 'Someone ' + t, g: 'Pop', d: y ? y + '-01-01' : '' } })), W = c => airYr(st, c); d.y = [1959, 1970, 0, .2]; const r = [mk('In', 1965), mk('Old', 1950), mk('Late', 1999), mk('Unknown', 0)].map(W); st.era = '1980'; r.push(W(mk('In', 1965))); st.era = ''; delete d.y; r.push(W(mk('Late', 1999))); return r.join(); });
+    eq(y, '1,0.05,0.2,0.6,1,1', 'an added song outside the station’s years is held back, an unknown year is only a small doubt, and an era you chose decides alone');
+    await ctx.close();
+  };
   tests['9.7: calmer colors, Up next picked again around what you change, varied reason lines'] = async () => {
     /* a minute-long song and a station that has finished loading: with the 1.2 s stand-in the next song's cover and picks arrived in the middle of the checks */
     const { ctx, page } = await open({ hash: '#start', mock: { audioSeconds: 60 } });

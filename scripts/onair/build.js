@@ -9,7 +9,8 @@
    so the app can hold the music it adds beside the list to the same style.
    Output: onair.json (stations by id: s songs [[title, artist, source type]], a the artists most named, g the station's style
    words with how much each says 'this station' [[word, 0-1]], f the least a fitting artist scores on them, l its language if it
-   has one), written to OUT. Stops with an error, and writes nothing, when the sources have dried up; a station that is weak on
+   has one, y its years), written to OUT. A song is [title, artist, source type, cover, year it first came out (0: unknown), night it was added (day number;
+   the file's own is `day`)]; older versions of the app read the first three or four. Stops with an error, and writes nothing, when the sources have dried up; a station that is weak on
    its own keeps last night's list and is named under 'weak', so the workflow and the morning check raise an alert.
    Channel names are never written out: the app only says what KIND of list a song came from. Run: node scripts/onair/build.js */
 const fs = require('fs');
@@ -17,29 +18,32 @@ const OUT = process.env.OUT || 'out/onair.json', PREV = process.env.PREV || 'htt
 const KEEP = 60, NEW = 15, PER_ARTIST = 3, REST = 45, RADIO = 30, PAGES = 5, MINSONGS = 20, MINNEW = 3;
 /* q: Deezer playlist searches (their style names also anchor the station's style), xm: radio channels, ap: Apple genre names (the US
    chart only carries mainstream ones), r: most songs radio may fill (30 unless its channel is broader than the station), f: the style limit, set
-   by hand where the usual one turns away artists the station is about, l: the languages the station sings in */
+   by hand where the usual one turns away artists the station is about, l: the languages the station sings in,
+   y: its years (programs4): [from, to, share that may be older, share that may be newer]. NOW: the last five years, and one older classic in eight.
+   A song whose year nobody knows stays in; under FLOOR songs the years give way, strongest first */
+const YR = new Date().getUTCFullYear(), NOW = [YR - 4, YR, 1 / 8, 0], FLOOR = 40, SIDE = 20;
 const ST = {
-  S01: { q: ['synthwave', '80s synth pop', 'new wave classics'], xm: ['80son8', '1stwave'], f: .2 },
+  S01: { q: ['80s synth pop', 'new wave classics', '80s new wave'], xm: ['80son8', '1stwave'], f: .2, y: [1979, 1990, 0, 0] },
   S02: { q: ['alt country', 'indie folk', 'folk rock'], xm: ['thecoffeehouse', 'northamericana'], f: .17 },
-  S03: { q: ['90s alternative rock', 'grunge'], xm: ['lithium'], f: .17 },
+  S03: { q: ['90s alternative rock', 'grunge'], xm: ['lithium'], f: .17, y: [1989, 2002, 0, 1 / 5] },
   S04: { q: ['neo soul', 'r&b slow jams', 'late night r&b'], xm: ['heartsoul', 'siriusxmsilk330'], ap: ['R&B/Soul'], f: .24 },
   S05: { q: ['dance pop', 'house hits', 'nu disco'], xm: ['bpm', 'studio54radio'], ap: ['Dance'] },
   S06: { q: ['dream pop', 'shoegaze', 'shoegaze dream pop'], xm: [] },
-  S07: { q: ['yacht rock', '70s soft rock', 'singer songwriter 70s'], xm: ['yachtrockradio', '70son7'], f: .16 },
+  S07: { q: ['yacht rock', '70s soft rock', 'singer songwriter 70s'], xm: ['yachtrockradio', '70son7'], f: .16, y: [1969, 1981, 0, 0] },
   S08: { q: ['afrobeats', 'amapiano'], xm: [], ap: ['Afrobeats', 'Afro-Pop', 'Amapiano'] },
-  S09: { q: ['rap hits', 'new hip hop'], xm: ['hiphopnation'], ap: ['Hip-Hop/Rap'] },
-  S10: { q: ['90s hip hop', 'boom bap', '2000s hip hop'], xm: ['rockthebellsradio', 'hiphopchronicles'] },
+  S09: { q: ['rap hits', 'new hip hop'], xm: ['hiphopnation'], ap: ['Hip-Hop/Rap'], y: NOW },
+  S10: { q: ['90s hip hop', 'boom bap', '2000s hip hop'], xm: ['rockthebellsradio', 'hiphopchronicles'], y: [1990, 2009, 0, 0] },
   S11: { q: ['reggaeton', 'latin hits', 'perreo'], xm: ['caliente'], ap: ['Latin', 'Urbano latino', 'Pop Latino'], l: 'es' },
-  S13: { q: ['country hits', 'new country'], xm: ['thehighway'], ap: ['Country'], f: .28 },
+  S13: { q: ['country hits', 'new country'], xm: ['thehighway'], ap: ['Country'], f: .28, y: NOW },
   S14: { q: ['indie pop', 'bedroom pop'], xm: ['altnation'], r: 12, f: .13 },
   S15: { q: ['metal hits', 'hard rock', 'metalcore'], xm: ['liquidmetal', 'octane'], ap: ['Metal', 'Hard Rock'], f: .26 },
   S16: { q: ['jazz classics', 'modern jazz'], xm: ['realjazz'], ap: ['Jazz'], f: .28 },
   S17: { q: ['film scores', 'classical essentials', 'neoclassical'], xm: [], ap: ['Classical', 'Soundtrack'] },
   S18: { q: ['lofi hip hop', 'lofi beats', 'chillhop'], xm: [] },
   S19: { q: ['pop punk', '2000s pop punk', 'emo classics'], xm: [] },
-  S20: { q: ['k-pop hits', 'j-pop'], xm: ['siriusxmkpop'], ap: ['K-Pop', 'J-Pop'], l: 'ko ja', f: .22 },
+  S20: { q: ['k-pop hits', 'jpop'], xm: ['siriusxmkpop'], ap: ['K-Pop', 'J-Pop'], l: 'ko ja', f: .22 },
   X1: { q: ['reggae classics', 'dancehall', 'roots reggae'], xm: [], ap: ['Reggae'] },
-  X3: { q: ['motown', '60s soul', 'classic soul'], xm: ['smokeyssoultown'] },
+  X3: { q: ['motown', '60s soul', 'classic soul'], xm: ['smokeyssoultown'], y: [1959, 1970, 0, 0] },
 };
 const HOL = /\b(christmas|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad(es)?|candy cane|god rest ye|all ye faithful|joy to the world|nanita|burrito (de )?bel[eé]n|arbolito|feliz natal|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide)\b/i;
 const BAD = /\b(karaoke|tribute|instrumental version|made famous|originally performed|in the style of|cover version|8[- ]?bit|lullaby|nightcore|sped[- ]up|slowed|remix)\b/i;
@@ -49,6 +53,8 @@ const lead = a => String(a || '').split(/\s*(?:,|&|\b[Ff]eat\.?|\b[Ff]t\.?|\bx\b
 const key = (t, a) => norm(t) + '|' + norm(lead(a));
 /* Deezer gives a classical piece its work's name twice: 'Symphony No. 5 : Beethoven: Symphony No. 5: I. Allegro'. The first half goes when the second names the same work */
 const undup = t => { const i = String(t || '').indexOf(' : '); if (i < 0) return t; const a = t.slice(0, i), b = t.slice(i + 3), w = x => norm(x.split(/,|\s-\s/)[0]), h = w(a); return h && (' ' + norm(b.replace(/\s-\s/g, ' ')) + ' ').includes(' ' + h + ' ') ? b : t };
+/* a game or a film is not who sings: 'Morgan Wallen & Grand Theft Auto VI', '(from GTAVI: The Album)' */
+const credit = a => String(a || '').replace(/\s*(?:,|&|\band\b)\s*Grand Theft Auto VI\b/i, '').trim(), label = t => String(t || '').replace(/\s*[(\[]from [^)\]]*\b(album|soundtrack)[)\]]/i, '');
 async function get(u, tries = 3, body) {
   for (let i = 0; i < tries; i++) {
     try { const r = await fetch(u, { headers: { 'user-agent': 'Cyren nightly (github.com/cypressreader/cyphonic)', ...(body ? { 'content-type': 'application/json' } : {}) }, redirect: 'follow', ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) }); if (r.ok) return await r.json(); if (r.status === 404) return null;
@@ -102,6 +108,47 @@ async function styleWords(stations) {
   const out = {}; for (const k in know) if (know[k][1].length) out[k] = know[k][1];
   console.log(`style words for ${Object.keys(out).length} of ${want.size} artists, ${ask.length ? new Set(ask.map(x => x[0])).size : 0} asked about tonight`); return { tags: out, know };
 }
+/* ---------- the year a song first came out ----------
+   The earlier of what MusicBrainz says (through ListenBrainz, 50 songs a question) and, when that is missing or too late for the station, what Apple
+   says (one song a question, three seconds apart, APPLE songs a night at most). Kept in years.json beside the lists, so only new songs are asked about */
+const APPLE = +(process.env.APPLE || 300);
+async function years(want, late) {
+  const today = Math.floor(Date.now() / 864e5), had = (await get(PREV.replace(/[^/]*$/, 'years.json'), 1)) || {}, know = {}; let miss = 0, n = 0, a = 0;
+  for (const k of want.keys()) if (had[k]) know[k] = had[k];
+  const ask = [...want].filter(([k]) => !know[k] || (!know[k][1] && today - know[k][0] > 7));
+  for (let i = 0; i < ask.length && miss < 2; i += 50) { const p = ask.slice(i, i + 50), j = await get('https://labs.api.listenbrainz.org/acr-lookup/json', 2, p.map(([, c]) => ({ artist_credit_name: lead(c.a), recording_name: c.t.replace(/\s*[(\[].*$/, '') || c.t })));
+    miss = j ? 0 : miss + 1; if (!j) continue; await sleep(1500); const id = {}; for (const x of j) if (p[x.index] && x.recording_mbid) id[p[x.index][0]] = x.recording_mbid;
+    const ids = [...new Set(Object.values(id))], m = ids.length ? await get('https://api.listenbrainz.org/1/metadata/recording/?recording_mbids=' + ids.join(','), 2) : {}; miss = m ? 0 : miss + 1; if (!m) continue;
+    for (const [k] of p) { know[k] = [today, +String(((m[id[k]] || {}).recording || {}).first_release_date || '').slice(0, 4) || 0]; n++ } await sleep(1500) }
+  /* no answer at all (null) after the usual tries, twice in a row: Apple is left alone until tomorrow */
+  const more = late(k => (know[k] || [])[1] || 0).filter(([k]) => !(know[k] || [])[2]).slice(0, APPLE); miss = 0;
+  for (const [k, c] of more) { if (miss > 1) break; const j = await get('https://itunes.apple.com/search?media=music&entity=song&limit=10&country=US&term=' + encodeURIComponent(lead(c.a) + ' ' + c.t.replace(/\s*[(\[].*$/, '')), 2); miss = j ? 0 : miss + 1; if (!j) continue; a++;
+    const Y = (j.results || []).filter(r => norm(lead(r.artistName)) === norm(lead(c.a)) && norm(r.trackName) === norm(c.t)).map(r => +String(r.releaseDate || '').slice(0, 4)).concat((know[k] || [])[1] || []).filter(Boolean);
+    know[k] = [today, Y.length ? Math.min(...Y) : 0, 1]; await sleep(3000) }
+  console.log(`years for ${Object.values(know).filter(x => x[1]).length} of ${want.size} songs, ${n} asked about tonight, ${a} of them of Apple`);
+  return { of: k => (know[k] || [])[1] || 0, know };
+}
+/* the newest songs of an artist on the list, to fill a station of today's music that is short: the best known of the last two records */
+async function newest(name, from) {
+  const s = await get('https://api.deezer.com/search/artist?limit=5&q=' + encodeURIComponent(name), 2), x = ((s && s.data) || []).find(x => norm(x.name) === norm(name)); await sleep(200); if (!x) return [];
+  const j = await get('https://api.deezer.com/artist/' + x.id + '/albums?limit=60', 2), out = []; await sleep(200);
+  for (const b of ((j && j.data) || []).filter(b => b.record_type !== 'compile' && +String(b.release_date || '').slice(0, 4) >= from).sort((p, q) => p.release_date < q.release_date ? 1 : -1).slice(0, 2)) {
+    const l = await get('https://api.deezer.com/album/' + b.id + '/tracks?limit=40', 2); await sleep(200);
+    out.push(...((l && l.data) || []).filter(t => t.title && t.artist && norm(t.artist.name) === norm(name)).sort((p, q) => (q.rank || 0) - (p.rank || 0)).slice(0, 2).map(t => [t.title_short || t.title, t.artist.name, b.md5_image || t.md5_image || '', +b.release_date.slice(0, 4)])) }
+  return out;
+}
+/* what a song of a two-language station is sung in: its artist's style words first, then its letters, then where it was found */
+function tongue(c, T) {
+  const w = re => (T || []).reduce((n, [g, x]) => n + (re.test(g) ? x : 0), 0), j = w(/^j |japan|anime|shibuya|vocaloid|city pop/), k = w(/^k |korea| k pop/), x = c.t + ' ' + c.a;
+  if (j !== k) return j > k ? 'ja' : 'ko';
+  return /[\u3040-\u30ff]/.test(x) ? 'ja' : /[\uac00-\ud7af]/.test(x) ? 'ko' : (c.lg || {}).ja > ((c.lg || {}).ko || 0) ? 'ja' : (c.lg || {}).ko ? 'ko' : '';
+}
+/* how the list is laid out: about one song in four is new tonight, spread from the third place on, an older classic at every eighth */
+function lay(L, isNew, isOld) {
+  const N = L.filter(isNew), O = L.filter(x => !isNew(x) && isOld(x)), B = L.filter(x => !isNew(x) && !isOld(x)), out = [];
+  for (let i = 0; out.length < L.length; i++) { const q = i % 8 === 7 && O.length ? O : i % 4 === 2 && N.length ? N : B.length ? B : N.length > O.length ? N : O; out.push(q.shift()) }
+  return out;
+}
 /* A word belongs to a station by how many of its artists carry it, less when the other stations' artists carry it as much ('rock' says little,
    'shoegaze' a lot). An artist carrying one of the style names the station searches for counts fully, others a quarter, so a few metal bands in
    listeners' pop-punk playlists do not turn the station's style to metal. An artist's fit is the share of their own words that belong */
@@ -124,22 +171,22 @@ function styles(cands, tags) {
 async function main() {
   const prev = (await get(PREV, 2)) || { st: {} };
   const chart = ((await get('https://rss.marketingtools.apple.com/api/v2/us/music/most-played/100/songs.json')) || { feed: { results: [] } }).feed.results
-    .map((x, i) => ({ t: x.name, a: x.artistName, r: i, g: (x.genres || []).map(g => g.name) }));
-  const out = { at: new Date().toISOString(), st: {} }, xmCache = {}, got1 = {}, weak = [];
+    .map((x, i) => ({ t: x.name, a: x.artistName, r: i, g: (x.genres || []).map(g => g.name), h: (x.genres || []).some(g => +g.genreId === 8) })).filter(x => !x.h);  /* 8: Apple's holiday shelf, the same number in every country */
+  const today = Math.floor(Date.now() / 864e5), out = { at: new Date().toISOString(), day: today, st: {} }, xmCache = {}, got1 = {}, weak = [];
   for (const [id, d] of Object.entries(ST)) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(id)) { if (prev.st[id]) out.st[id] = prev.st[id]; continue }  /* a trial of a few stations */
-    const S = new Map(), add = (t, a, w, ty, cv) => {
-      t = undup(String(t || '').replace(/\s*\(\d\d\)$/, ''));  /* radio logs write the year after a title: 'Cars (80)' */
-      if (!t || !a || HOL.test(t) || BAD.test(t) || /live@/i.test(t + a) || /^(various( artists)?|anon(ymous)?|traditional)$/i.test(a)) return; const k = key(t, a); if (!k || k.startsWith('|')) return;
-      const c = S.get(k) || { t, a, w: 0, by: {} }; c.w += w; c.by[ty] = (c.by[ty] || 0) + w; c.cv = c.cv || cv; S.set(k, c);
+    const S = new Map(), add = (t, a, w, ty, cv, lg) => {
+      t = label(undup(String(t || '').replace(/\s*\(\d\d\)$/, ''))); a = credit(a);  /* radio logs write the year after a title: 'Cars (80)' */
+      if (!t || !a || HOL.test(t) || BAD.test(t) || /live@/i.test(t + a) || /^(various( artists)?|anon(ymous)?|traditional)$/i.test(a) || (id !== 'S17' && /\b(philharmonic|symphony) orchestra\b/i.test(t))) return; const k = key(t, a); if (!k || k.startsWith('|')) return;
+      const c = S.get(k) || { t, a, w: 0, by: {} }; c.w += w; c.by[ty] = (c.by[ty] || 0) + w; c.cv = c.cv || cv; if (lg) { c.lg = c.lg || {}; c.lg[lg] = (c.lg[lg] || 0) + 1 } S.set(k, c);
     };
     let nx = 0, nd = 0; const on = {};  /* on: how many listener playlists each artist is in */
     for (const ch of d.xm || []) {
       const L = xmCache[ch] || (xmCache[ch] = await xm(ch)); nx += L.length; const n = {};
-      for (const [t, a] of L) { const k = key(t, a); n[k] = (n[k] || 0) + 1; if (n[k] <= 4) add(t, a, 2, 'r') }
+      for (const [t, a] of L) { const k = key(t, a); n[k] = (n[k] || 0) + 1; if (n[k] <= 4) add(t, a, 2, 'r', '', /kpop/.test(ch) && 'ko') }
     }
-    for (const x of chart) if ((d.ap || []).some(g => x.g.includes(g))) add(x.t, x.a, 3 + (100 - x.r) / 25, 'c');
-    for (const q of d.q) for (const L of await dz(q)) { nd++; const seen = new Set(); for (const [t, a, cv] of L) { const k = key(t, a); if (!seen.has(k)) { seen.add(k); add(t, a, 1, 'p', cv) } }
+    for (const x of chart) if ((d.ap || []).some(g => x.g.includes(g))) add(x.t, x.a, 3 + (100 - x.r) / 25, 'c', '', x.g.includes('J-Pop') ? 'ja' : x.g.includes('K-Pop') && 'ko');
+    for (const q of d.q) for (const L of await dz(q)) { nd++; const seen = new Set(); for (const [t, a, cv] of L) { const k = key(t, a); if (!seen.has(k)) { seen.add(k); add(t, a, 1, 'p', cv, /^j-?pop/.test(q) ? 'ja' : /^k-?pop/.test(q) && 'ko') } }
       for (const a of new Set(L.map(x => norm(lead(x[1]))))) on[a] = (on[a] || 0) + 1 }
     /* one listener playlist alone is not enough to make the list; between equals, the artist more playlists agree on goes first */
     const by = c => on[norm(lead(c.a))] || 0, all = [...S.entries()].sort((a, b) => b[1].w - a[1].w || by(b[1]) - by(a[1])), ok = all.filter(([, c]) => c.w >= 2);
@@ -147,6 +194,16 @@ async function main() {
   }
   /* the style of every station first (a word is judged against the other stations), then the picks. The 220 strongest candidates are enough */
   const top = Object.fromEntries(Object.entries(got1).map(([id, x]) => [id, x.all.slice(0, 220).map(y => y[1])])), sw = await styleWords(Object.values(top)), sty = styles(top, sw.tags);
+  /* short of recent songs: its own artists' newest */
+  for (const [id, x] of Object.entries(got1)) x.names = [...new Set(x.ok.slice(0, 120).map(([, c]) => lead(c.a)))];
+  const want = new Map(), in1 = (d, y) => !d.y || !y || (y >= d.y[0] && y <= d.y[1]);
+  for (const [id, x] of Object.entries(got1)) for (const [k, c] of x.all.slice(0, ST[id].y ? 220 : 90)) if (!want.has(k)) want.set(k, c);
+  /* Apple is asked where it can change the answer: a song too late for a station of the past, or one with no year where years matter */
+  const yr = await years(want, of => { const L = new Map(); for (let i = 0; i < 220; i++) for (const [id, x] of Object.entries(got1)) { const d = ST[id], e = d.y && x.all[i]; if (e && (!of(e[0]) || (d.y !== NOW && of(e[0]) > d.y[1]))) L.set(e[0], e[1]) } return [...L] });
+  for (const [id, x] of Object.entries(got1)) { const d = ST[id], y = sty[id]; if (d.y !== NOW) continue; const good = x.all.slice(0, 220).filter(([k]) => yr.of(k) && in1(d, yr.of(k))).length; let n = 0;
+    for (const a of good < KEEP + NEW ? x.names.slice(0, 24) : []) { if (good + n >= KEEP + NEW) break; const f = y && y.fit(norm(a)); if (f != null && f < y.f) continue;
+      for (const [t, who, cv, Y] of await newest(a, d.y[0])) { const k = key(t, who); if (HOL.test(t) || BAD.test(t) || x.all.some(z => z[0] === k)) continue; const c = { t, a: who, w: 1.5, by: { n: 1.5 }, cv }; x.all.push([k, c]); x.ok.push([k, c]); yr.know[k] = [today, Y]; n++ } }
+    console.log(`${id}: ${good} songs of its years, ${n} of its artists' newest added`) }
   for (const [id, { all: all0, ok: ok0, nx, nd, on }] of Object.entries(got1)) {
     const d = ST[id], y = sty[id], off = new Set(), by = c => on[norm(lead(c.a))] || 0;
     /* an artist with no style words stays, and so does one that a third of the style's playlists name, whatever the words say (Michael McDonald on yacht rock) */
@@ -154,36 +211,47 @@ async function main() {
     const all = all0.filter(x => fits(x[1])), ok = ok0.filter(x => fits(x[1]));
     /* a style few lists agree on (lo-fi playlists rarely share songs) takes single-playlist songs to fill up */
     if (ok.length < KEEP) ok.push(...all.filter(([, c]) => c.w < 2).slice(0, KEEP - ok.length));
-    const P = prev.st[id] || {}, was = new Set((P.s || []).map(x => key(undup(x[0]), x[1]))), rest = new Set(P.r || []);
+    const P = prev.st[id] || {}, was = new Set((P.s || []).map(x => key(label(undup(x[0])), credit(x[1])))), rest = new Set(P.r || []);
     const ty = c => Object.entries(c.by).sort((a, b) => b[1] - a[1])[0][0];
     const pick = [], got = new Set(), per = {}; let nr = 0;
-    const take = (L, max, cap = d.r || RADIO) => { for (const [k, c] of L) {
-      if (pick.length >= max) return; const a = norm(lead(c.a)), r = ty(c) === 'r';
-      if (got.has(k) || (per[a] || 0) >= PER_ARTIST || (r && nr >= cap)) continue;
+    /* side: which side of the station's years a song falls on (0 inside or unknown); each side has its share. floor: fill to FLOOR whatever the year */
+    const side = k => { const Y = yr.of(k); return in1(d, Y) ? 0 : Y < d.y[0] ? 1 : 2 }, out1 = [0, 0, 0]; let floor = false;
+    const lang = c => (d.l || '').includes(' ') ? tongue(c, sw.tags[norm(lead(c.a))]) : '';
+    const take = (L, max, cap = d.r || RADIO, only) => { for (const [k, c] of L) {
+      if (pick.length >= max) return; const a = norm(lead(c.a)), r = ty(c) === 'r', o = side(k);
+      if (got.has(k) || (per[a] || 0) >= PER_ARTIST || (r && nr >= cap) || (only && lang(c) !== only)) continue;
+      if (o && !floor && out1[o] >= Math.round(KEEP * d.y[1 + o])) continue; out1[o]++;
       got.add(k); per[a] = (per[a] || 0) + 1; nr += r; pick.push([k, c]);
     } };
     /* about three quarters stay (the strongest of last night's that are still named somewhere), then new ones; a song that just left
        rests a few nights, or the same 15 would trade places every other night. Radio fills at most half while other lists can fill
        the rest. A style with few songs brings back rested ones rather than shrinking. */
     const old = ok.filter(([k]) => was.has(k)), fresh = ok.filter(([k]) => !was.has(k));
-    if (was.size) take(old, KEEP - NEW);
+    /* a station that sings in two languages keeps SIDE places for each: up to 15 of last night's and the rest new, before anything else is chosen */
+    if ((d.l || '').includes(' ')) { const F = fresh.concat(all.filter(([k, c]) => c.w < 2 && !was.has(k))), z = l => pick.filter(([, c]) => lang(c) === l).length;
+      for (const l of d.l.split(' ')) { const room = () => pick.length + SIDE - z(l); if (was.size) take(old, room() - 5, KEEP, l); take(F.filter(([k]) => !rest.has(k)), room(), KEEP, l); take(F, room(), KEEP, l); take(old, room(), KEEP, l) } }
+    const kept = () => pick.filter(([k]) => was.has(k)).length;
+    if (was.size) take(old, Math.min(KEEP, pick.length + KEEP - NEW - kept()));
     take(fresh.filter(([k]) => !rest.has(k)), KEEP);
     take(all.filter(([k]) => !was.has(k) && !rest.has(k)), KEEP);
     take(fresh, KEEP); take(ok, KEEP); take(all, KEEP, KEEP);
+    if (pick.length < FLOOR) { floor = true; take(ok, FLOOR, KEEP); take(all, FLOOR, KEEP) }
+    const added = Object.fromEntries((P.s || []).map(x => [key(label(undup(x[0])), credit(x[1])), x[5] || 0])), laid = lay(pick.sort((a, b) => b[1].w - a[1].w || by(b[1]) - by(a[1])), ([k]) => !was.has(k), ([k]) => side(k));
     /* the fourth is the cover's number at Deezer, when a playlist named the song (older versions of the app read the first three) */
-    const songs = pick.map(([, c]) => /^[0-9a-f]{32}$/.test(c.cv || '') ? [c.t, c.a, ty(c), c.cv] : [c.t, c.a, ty(c)]);
+    const songs = laid.map(([k, c]) => [c.t, c.a, ty(c), /^[0-9a-f]{32}$/.test(c.cv || '') ? c.cv : '', yr.of(k), was.has(k) ? added[k] || 0 : today]);
     /* 'Sam & Dave' stays whole; 'Morgan Wallen & someone' is Morgan Wallen, who is on the list by that name too */
     const arts = {}, solo = new Set(ok.map(([, c]) => c.a)); for (const [, c] of ok.slice(0, 120)) { const a = /,|\b[Ff](ea)?t\b|\bx\b/.test(c.a) || solo.has(lead(c.a)) ? lead(c.a) : c.a; arts[a] = (arts[a] || 0) + c.w }
     out.st[id] = { s: songs, a: Object.entries(arts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]), n: pick.filter(([k]) => !was.has(k)).length,
-      r: [...was].filter(k => !got.has(k)).concat(P.r || []).filter((k, i, L) => !got.has(k) && L.indexOf(k) === i).slice(0, REST), ...(y ? { g: y.g, f: y.f } : P.g ? { g: P.g, f: P.f } : {}), ...(d.l ? { l: d.l } : {}) };
+      r: [...was].filter(k => !got.has(k)).concat(P.r || []).filter((k, i, L) => !got.has(k) && L.indexOf(k) === i).slice(0, REST), ...(y ? { g: y.g, f: y.f } : P.g ? { g: P.g, f: P.f } : {}), ...(d.l ? { l: d.l } : {}), ...(d.y ? { y: d.y } : {}) };
     console.log(`${id}: ${songs.length} songs (${out.st[id].n} new), from ${nx} radio plays, ${nd} playlists; top: ${out.st[id].a.slice(0, 4).join(', ')}`);
     console.log(`  style: ${y ? y.g.slice(0, 5).map(x => x[0]).join(', ') + ' (limit ' + y.f + ')' : 'too few style words, not checked'}; left off: ${[...off].slice(0, 12).join(', ') || 'nobody'}`);
+    if (d.y || (d.l || '').includes(' ')) console.log(`  ${d.y ? `years ${d.y[0]}-${d.y[1]}: ${out1[0]} inside (${pick.filter(([k]) => !yr.of(k)).length} unknown), ${out1[1]} older, ${out1[2]} newer` : d.l.split(' ').map(l => l + ' ' + pick.filter(([, c]) => lang(c) === l).length).join(', ')}`);
     if (songs.length < MINSONGS || (was.size && out.st[id].n < MINNEW)) { weak.push(`${id}: ${songs.length} songs, ${out.st[id].n} new`); if (songs.length < MINSONGS && prev.st[id]) { out.st[id] = prev.st[id]; console.log(`  ${id}: too few tonight, kept last night's`) } }
   }
   /* a few weak stations: publish the rest and say so. Most of them weak: the sources have dried up, and an old list under a new date would hide it */
   if (weak.length > Object.keys(got1).length / 2) throw new Error('the sources have dried up, nothing published:\n' + weak.join('\n'));
   if (weak.length) out.weak = weak;
-  fs.mkdirSync(require('path').dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'style.json'), JSON.stringify(sw.know));
+  fs.mkdirSync(require('path').dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'style.json'), JSON.stringify(sw.know)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'years.json'), JSON.stringify(yr.know));
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1) });
-module.exports = { undup, styles, key, norm, lead };
+module.exports = { undup, styles, key, norm, lead, lay, tongue, credit, label };
