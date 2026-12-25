@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-zlla9rNAukmT8p033+ScuRWYuTItk5Q+uCixFoA6y9w=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-gfZCbcRjzOd3t4/w2uQOmS9bWnNSJknNhPeyRIE/BIw=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -72,6 +72,7 @@ img{display:block}
 #v-playing .why.held{display:flex;color:#E8C27A}#v-playing .why.held svg{color:inherit;margin-top:2px}
 :is(.pp,.mb,.cb).held:not(:focus-visible){outline:2px solid color-mix(in srgb,var(--ink) 50%,transparent);outline-offset:3px}#v-playing .pp.held:not(:focus-visible){outline-color:rgba(255,255,255,.5)}
 #v-playing .why.away{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:var(--aw,360px);padding:5px 5px 5px 14px;border-radius:14px;background:color-mix(in srgb,var(--pk,var(--acc)) 18%,transparent);color:#fff;font-size:14px;line-height:1.25;flex-wrap:wrap}
+#v-playing .why:has(.here){align-items:center;gap:8px}#v-playing .why:has(.here) svg{color:inherit;margin:0}.why .here{position:relative;margin:0 0 0 4px;min-height:32px;padding:4px 14px;border:1.5px solid;border-radius:999px;font-weight:600}.why .here::after{content:'';position:absolute;inset:-8px 0}
 .why.away button{position:relative;margin-left:auto;min-height:32px;padding:4px 14px;border:0;border-radius:999px;background:var(--pk,var(--acc));color:#0b0f0d;font:inherit;font-weight:700}.why.away button::after{content:'';position:absolute;inset:-6px 0}
 .sound{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px;min-height:28px}
 .sound span{font-size:15px;color:var(--soft);border:1px solid var(--line2);border-radius:99px;padding:2px 10px}
@@ -866,6 +867,7 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 .rest p{margin:0 0 20px;font-size:17px;line-height:1.5}.rest p span{color:var(--soft)}.rest .btn{width:100%;min-height:52px;justify-content:center}.rest .fine{text-align:center;margin:10px 0 24px;font-size:15px}.rest .rlose{color:#ff8a80}:root[data-look=light] .rlose{color:#c62828}
 #fresh2 h4{font-size:17px;font-weight:600;margin:12px 0 2px}#fresh2 hr{border:0;border-top:1px solid var(--line);margin:20px 0}
 #acSaved{gap:8px}#acSaved .sic{width:20px;height:22px;background:none;color:var(--mint)}#acSaved b{font-size:16px}#acSaved .btn{padding:0 13px;font-size:16px;background:color-mix(in srgb,var(--ink) 12%,transparent);border-color:transparent;flex:none}
+.hs{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:24px}.hs li{display:flex;align-items:center;gap:16px}.hs i{flex:none;width:72px;height:72px;display:grid;place-items:center;border-radius:16px;background:var(--panel)}.hs svg{color:var(--acc)}.hs img{border-radius:11px}.hs b{display:block;font-size:17px;font-weight:600}.hs small{display:block;margin-top:2px;color:var(--soft);font-size:15px;line-height:1.35}
 .srow.nav small{display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px;font-weight:400}
 .srow.nav em{flex:none;max-width:40%;text-align:right}
 .txtb{background:none;border:0;padding:0;min-height:44px;color:var(--mint);font:inherit;font-weight:600;text-align:left}
@@ -1378,12 +1380,14 @@ function save(){SAVES++;clearTimeout(saveT);saveT=setTimeout(saveNow,400);syncDi
 const NOWK='cyphonic.now';let songT=0,allT=0;
 function saveSong(){syncDirty=true;if(!allT)allT=setTimeout(saveNow,TEST.allMs||60000);if(saveT)return;clearTimeout(songT);songT=setTimeout(()=>{const st=curSt();if(!st||!st.now)return;const ak=artistKey(st.now.a);
  try{localStorage.setItem(NOWK,JSON.stringify({ts:nowMs(),st:Object.assign({},st,{queue:qSave(st)}),h:DB.hist.slice(0,40).filter(h=>h.ts>(DB.sv||0)),a:[ak,DB.artists[ak]]}))}catch(e){saveNow()}},400)}
+/* web5: two tabs on the web. far: the tab that plays now, when this one was paused for it. old: another tab saved after this one read its data. n: SAVES when both were the same */
+const TAB={id:Math.random().toString(36).slice(2),ch:null,on:false,far:'',old:false,raw:'',sv:DB.sv||0,n:0,t:0};
 const HISTMAX=3000;
 /* library1: a station refills itself, so 12 waiting songs are enough; a playlist, a mix or an album cannot, so its whole list is kept (up to 1,000), short rows past the 12th */
 const QROW=['k','t','a','r','src','by','alb','why','iid','cc','file','live','home','tags','art','rank','tag','gst','pin'];
 const qSave=s=>{const q=s.queue||[];if(s.kind!=='playlist'||q.length<=12)return q.slice(0,12);
  return q.slice(0,12).concat(q.slice(12,1000).map(x=>{const r={};for(const f of QROW)if(x[f])r[f]=x[f];if(x.it&&q.length<=60)r.it=x.it;return r}))};
-function saveNow(){clearTimeout(saveT);clearTimeout(songT);clearTimeout(allT);saveT=allT=0;const sv0=DB.sv;DB.sv=nowMs();
+function saveNow(){clearTimeout(saveT);clearTimeout(songT);clearTimeout(allT);saveT=allT=0;if(TAB.old&&(SAVES===TAB.n||!syncDirty&&DB.tok)&&!TAB.on)return;/* another tab wrote after this one, and nothing here is unsaved */const sv0=DB.sv;DB.sv=nowMs();
  try{tmpTidy(DB.cur)}catch(e){}try{placeSave()}catch(e){}try{syGone()}catch(e){}
  const cut=nowMs()-2*DAY;for(const k in DB.lastPlay)if(DB.lastPlay[k]<cut)delete DB.lastPlay[k];
  for(const k in DB.tired)if(DB.tired[k]<nowMs())delete DB.tired[k];
@@ -1871,7 +1875,7 @@ const isAuto=st=>!!(st&&/^(liked$|mood:|mix:|shuffle$|gems$|next:|roots:|scene:|
 const ownMix=st=>!!(st&&/^(mood:|mix:(?!all$))/.test(st.sk||''));
 const keeps=st=>!isAuto(st)||!!st.air||ownMix(st)||!!st.solo;
 /* "Keep this station to itself": its likes (l.so) and plays (h.so) stay out of everything drawn from your whole taste; they still show in Liked songs and History */
-function likeW(st,ar,ak,d,so){if(so){stTaste(st,ak,d);return}const w0=ar.w;ar.w=d>0?Math.max(ar.w,0)+1:Math.max(ar.w-1,0);stTaste(st,ak,ar.w-w0)}
+function likeW(st,ar,ak,d,so){syncSoon();if(so){stTaste(st,ak,d);return}const w0=ar.w;ar.w=d>0?Math.max(ar.w,0)+1:Math.max(ar.w-1,0);stTaste(st,ak,ar.w-w0)}
 const likedPub=()=>likedAll().filter(l=>!l.so);
 function soloSet(st,on){if(!!st.solo===on)return;if(on)st.solo=1;else delete st.solo;
  for(const k in DB.liked){const l=DB.liked[k];if(l.sid!==st.id||!!l.so===on)continue;const ar=touchArtist(l.a,l.it);if(on){l.so=1;ar.w=Math.max(ar.w-1,0)}else{delete l.so;ar.w=Math.max(ar.w,0)+1}}
@@ -3623,9 +3627,11 @@ function renderPlaying(){plMark();
 }
 
 /* the line under the artist: why this song, or that it holds, or that full songs are away (with a way on) */
+const svgSpk='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19zM15 9.5a4 4 0 0 1 0 5M18 7a8 8 0 0 1 0 10"/></svg>';
 const icoNoSig='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M6 17v2M11 13v6M16 16v3M16 8v3M21 4v12"/></svg>';
-function whyDraw(){const st=curSt(),tr=st&&st.now,e=$('why');if(!tr)return;const aw=!HOLD.s&&!au.needTap&&awayWhat(st,tr);e.classList.toggle('held',holding());e.classList.toggle('away',!!aw);e.classList.toggle('tap',au.needTap);
+function whyDraw(){const st=curSt(),tr=st&&st.now,e=$('why');if(!tr)return;const aw=!HOLD.s&&!au.needTap&&awayWhat(st,tr);e.classList.toggle('held',holding());e.classList.toggle('away',!!aw);e.classList.toggle('tap',au.needTap||!!TAB.said);
  if(au.needTap){e.innerHTML='<span role="status">'+au.tapSay+'</span>';return}
+ if(TAB.said&&!wantPlay){e.innerHTML=svgSpk+'<span role="status">Playing in another tab</span><button class="here" data-aw="here">Play here</button>';return}
  if(HOLD.s){e.innerHTML=(holding()?icoNoSig:'')+'<span>'+esc(SAYS[HOLD.s][0])+'</span>';return}
  if(aw){const k=aw.join('|'),b=e.querySelector('button');if(e.dataset.a!==k||!b){e.dataset.a=k;e.innerHTML=`<span role="status">${esc(aw[0])}</span><button data-aw="${aw[2]}">${aw[1]}</button>`}return}
  if(tipFor(st,tr)){e.innerHTML=svgSpark+'<span>Want it closer to your taste? <button data-tune4="1">Judge four short clips.</button></span>';return}
@@ -3645,6 +3651,7 @@ function awayWhat(st,tr){
  return DB.ytBad&&ytWanted()&&!au.yt&&!tr.file?[SAYS.away[0],'Try live radio','live']:null}
 /* the kind of live radio nearest to the station: what it plays, then its own name; never news. None fits: the Live radio page */
 $('why').addEventListener('click',e=>{const b=e.target.closest('[data-aw]'),st=curSt();if(!b||!st)return;
+ if(b.dataset.aw==='here'){togglePlay();$('pp').focus({preventScroll:true});return}
  if(b.dataset.aw==='back'){const s=DB.stations.find(x=>x.id===FSA.from);FSA.from='';clearTimeout(FSA.t);if(s){DB.cur='';openStation(s,true)}return}
  const c={};for(const t of [st.now].concat((st.past||[]).slice(-8),(st.queue||[]).slice(0,8))){const g=gKey(t&&t.it&&t.it.g);if(g&&g!=='news')c[g]=(c[g]||0)+1}
  const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||[gKey(st.name)].find(g=>g&&g!=='news'),L=LIVEG.find(x=>x[0]===k);FSA.from=st.id;awayProbe();
@@ -4361,8 +4368,31 @@ function syApply(out){
 const SYEV=TEST.fast?4000:5*60e3;
 setInterval(()=>{if(syncDirty&&(!hid()||Date.now()-syncAt>=6*SYEV-500))syncNow()},SYEV);
 /* a save already on its way carries what was true when it left; what changed since goes right after it */
+/* web5: on the web a like goes to the account about a second later, at most twice a minute */
+let soonT=0;function syncSoon(){if(N()||!DB.tok)return;clearTimeout(soonT);soonT=setTimeout(()=>{if(syncing)syncing.then(()=>{if(syncDirty)syncNow()});else syncNow()},Math.max(TEST.fast?300:1000,(TEST.fast?0:30e3)-(Date.now()-syncAt)))}
 const sySee=()=>{if(!hid()){if(Date.now()-syncAt>60e3)syncNow();return}if(syncing)syncing.then(()=>{if(hid()&&syncDirty)syncNow()});else if(syncDirty)syncNow()};
-document.addEventListener('visibilitychange',sySee);
+document.addEventListener('visibilitychange',()=>{if(!hid())tabTake();sySee()});
+/* web5: one tab plays at a time. A real start tells the other tabs, and they pause; opening a tab says nothing */
+if(!N()&&window.BroadcastChannel)try{const c=TAB.ch=new BroadcastChannel('cyren'),say=t=>c.postMessage({t,id:TAB.id});
+ c.onmessage=e=>{const m=e.data||{};if(m.id===TAB.id)return;
+  if(m.t==='on'){TAB.far=m.id;if(wantPlay||!au.paused){TAB.on=false;pauseNow();TAB.said=true}whyDraw()}
+  else if(m.t==='off'&&TAB.far===m.id){TAB.far='';TAB.said=false;whyDraw()}};
+ au.addEventListener('playing',()=>{if(!wantPlay||loadingNow)return;TAB.on=true;if(TAB.said){TAB.said=false;whyDraw()}TAB.far='';TAB.n=-1;say('on')});
+ au.addEventListener('pause',()=>{if(TAB.on&&!wantPlay){TAB.on=false;say('off');if(TAB.old)TAB.t=setTimeout(()=>{if(!hid())tabTake()},300)}});addEventListener('pagehide',()=>{if(TAB.on)say('off')})}catch(e){}
+/* what another tab saved is read when this one is on screen and not playing. The two are never joined: changes made here that the account does not have yet go there first, and the account's copy brings both together */
+addEventListener('storage',e=>{if(e.key!==DBK||N())return;/* after a reload the page that went tells the new one what it wrote as it left: already read */if(+(/"sv":(\d+)/.exec(e.newValue||'')||[])[1]<=TAB.sv)return;TAB.old=true;TAB.raw=e.newValue||'';clearTimeout(TAB.t);TAB.t=setTimeout(()=>{if(!hid())tabTake()},300)});
+function tabTake(own){if(!TAB.old||wantPlay||loadingNow||TI||sheetOpen())return;own=own||SAVES!==TAB.n;if(syncing){syncing.then(()=>tabTake(own));return}
+ if(SAVES!==TAB.n&&syncDirty&&DB.tok){syncNow().then(ok=>{if(ok&&!syncDirty)tabTake(1)});return}
+ let j=null;try{j=JSON.parse(TAB.raw)}catch(e){}if(!isObj(j)||!dbOk(j)){TAB.old=false;return}
+ if((j.tok||'')!==(DB.tok||'')||(j.me||'')!==(DB.me||'')){TAB.n=SAVES;location.reload();return}/* signed in or out in the other tab */
+ TAB.old=false;TAB.raw='';const st=curSt(),o=Object.assign(fresh0(),j),id=DB.cur,fw=x=>syFw(syWire(x));delete o.sno;if(DB.sno)o.sno=DB.sno;
+ if(fw(syLocal())===fw(Object.assign({},o,{stations:o.stations.filter(s=>!s.tmp)}))){TAB.n=SAVES;return}
+ for(const k in DB)if(!(k in o))delete DB[k];
+ /* the song loaded here stays, at its place */
+ if(st&&st.now&&au.song===st.now.k&&au.getAttribute('src')){const s=o.stations.find(x=>x.id===id);if(s){o.cur=id;for(const k of ['now','queue','past'])s[k]=st[k]}}
+ syApply(o);TAB.n=SAVES;syncDirty=true;if(own)syncNow()}/* else with the next save: two tabs side by side would answer each other for ever */
+/* the first copy read at the start */
+TAB.n=SAVES;
 /* Settings > People (the owner only) */
 /* PShow: '' hidden, 'ask' the owner's own password is asked, else {n,pw}: that person's, until the page is left */
 let PEO=null,PSel='',PShow='';
@@ -6486,10 +6516,12 @@ let NU=null,NUBUSY=false,APPINFO=null,NUP=0,NUSLOW=false,NUDL=null,NUCHK=false;/
 const nuNew=()=>!!NU&&NU.code>NU.cur,nuOld=()=>!NU||nowMs()-NU.at>6*36e5,nuLook=()=>{if(nuOld()&&!NUBUSY&&!NUCHK)updateCheck(false)};
 /* 4.7 (review): Settings is a short list of rows; each opens its own small page (setPg), with a way back on top */
 let setPg='';
-const SETP={acct:'Account',people:'People',person:'People',ai:'Tell Cyren',play:'Playback',lyrics:'Lyrics',look:'Appearance',app:'Music app',lb:'Better suggestions',backup:'Backup and reset',news:'What’s new',about:'About Cyren'};
+const SETP={acct:'Account',people:'People',person:'People',ai:'Tell Cyren',play:'Playback',lyrics:'Lyrics',look:'Appearance',app:'Music app',lb:'Better suggestions',backup:'Backup and reset',news:'What’s new',about:'About Cyren',icon:'Add to Home Screen'};
 const svgBack='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
 const svgChev='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 const chgOf=()=>DB.smooth===false?'off':xfAuto()?'auto':blendLen()?String(blendLen()):'fade';
+/* web5: on an iPhone or iPad, in the browser, not opened from the Home Screen */
+const inSafari=()=>!N()&&IOS&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
 function aboutSheet(){
  const v=APPINFO?`Version ${esc(APPINFO.versionName||APP_LABEL)} (build ${esc(APPINFO.versionCode)})`:`Version ${APP_LABEL}`;
  const av=nuNew();
@@ -6520,6 +6552,7 @@ function aboutSheet(){
  <section><h3>Storage used: ${stUsed()}%</h3><p class="sub">When it fills up, Cyren lets go of old song notes first (covers, lyrics, facts). Your stations, likes, history and settings always stay.</p></section>
  ${DB.tok?`<section id="fresh2"><h3>Start fresh</h3><h4>Clear this device</h4><p class="sub">Your account keeps your stations.</p><button class="btn" data-o="devclear">Clear this device</button><hr><h4>Erase my Cyren data</h4><p class="sub">Stations, likes, history and taste, on every device and in your account. This can’t be undone.</p><button class="btn danger" data-o="wipe">Erase my Cyren data</button></section>`
  :'<section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>'}`;
+ if(setPg==='icon')return back+`<section><p class="sub">Cyren opens full screen from its own icon, and you stay signed in.</p><ol class="hs">${[['Tap Share','At the edge of Safari. Not there? Tap ••• first.','<path d="M24 26V7M17.5 13 24 6.5 30.5 13"/><path d="M17 20h-4v21h22V20h-4"/>'],['Choose Add to Home Screen','Scroll down the list to find it, then tap Add.','<rect x="9" y="9" width="30" height="30" rx="8"/><path d="M24 17v14M17 24h14"/>'],['Open Cyren from its new icon','Use the icon from now on, not Safari.','']].map(([t,s,p])=>`<li><i>${p?`<svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`:'<img src="apple-touch-icon.png" width="48" height="48" alt="">'}</i><span><b>${t}</b><small>${s}</small></span></li>`).join('')}</ol></section>`;
  if(setPg==='news')return back+`<section><h3>Version ${APP_LABEL}</h3><ul class="news">${NEWS.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>`;
  if(setPg==='about')return back+`<section><h3>${v}</h3><p class="sub">Free, no ads. Your stations, likes, settings and history are kept on this device and with your Cyren account, so they follow you.</p><p class="fine">Cyren lets songs rest before playing them again, and tries not to play an artist twice in a row.</p></section>
  <section class="who"><h3>Who gets what</h3><p><b>Music services</b><small>The songs and artists Cyren looks up</small></p><p><b>Claude, an AI service</b><small>What you type to Cyren, a little about your stations and taste, and what a new station starts from</small></p><p><b>ListenBrainz</b><small>Your plays, only if you connect it</small></p>${DB.own?'':'<p><b>The person who runs this Cyren</b><small>Your username, password, devices and number of requests. Your account is kept on the server they run.</small></p>'}
@@ -6530,7 +6563,7 @@ function aboutSheet(){
  <h3 class="sgh">Your data</h3><section class="rows">${DB.tok?row('acct','Account',esc(DB.me||''),'','<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',''):''}${DB.own?row('people','People','','','<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/>','Who can use this Cyren'):''}${row('backup','Backup and reset','','','<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 17v3h16v-3"/>','Save everything to a file, or start over')}</section>
  <h3 class="sgh">Cyren</h3>
  <section class="rows"><div class="kv srow"><span><b id="appv">${line}</b>${NUBUSY?NUSLOW?'<small>Slow connection. Still downloading, you can keep listening.</small>':'':line!==v?`<small>${v}</small>`:''}</span>${N()?`<button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button>`:''}</div>
- ${NUBUSY?`<div class="nubar" id="nuBar" aria-hidden="true"><i style="width:${NUP}%"></i></div>`:av&&NU.notes?`<p class="fine" style="white-space:pre-line;overflow-wrap:anywhere;margin:8px 0">${esc(NU.notes)}</p>`:''}${NEWS.length?row('news','What’s new','','','<path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',`What changed in version ${APP_LABEL}`):''}${row('about','About Cyren','','','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>','What Cyren keeps, and where its music data comes from')}</section>`;
+ ${NUBUSY?`<div class="nubar" id="nuBar" aria-hidden="true"><i style="width:${NUP}%"></i></div>`:av&&NU.notes?`<p class="fine" style="white-space:pre-line;overflow-wrap:anywhere;margin:8px 0">${esc(NU.notes)}</p>`:''}${NEWS.length?row('news','What’s new','','','<path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',`What changed in version ${APP_LABEL}`):''}${inSafari()?row('icon','Put Cyren on your Home Screen','','','<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>','Full screen, with its own icon'):''}${row('about','About Cyren','','','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>','What Cyren keeps, and where its music data comes from')}</section>`;
 }
 /* ---------- Your taste: what was learned and what is blocked, all of it changeable ---------- */
 const songName=k=>DB.dl[k]||DB.hist.find(h=>h.k===k)||{t:k.split('|')[1]||k,a:k.split('|')[0]};
@@ -7666,9 +7699,9 @@ addEventListener('hashchange',route);
 (function boot(){
  const st=curSt();try{skMove();skAir();skipFade()}catch(e){}
  setTimeout(()=>{if(BADSTART)badStart();else{statFix();statTidy();autoBackup()}if(DB.b4&&!b4On()){delete DB.b4;idb('delete','before').catch(()=>{});save()}},TEST.fast?300:6000);setInterval(autoBackup,6*3600e3);
- /* the web version asks the browser to keep its data; in Safari (not on the Home Screen) it says once how to keep it */
+ /* the web version asks the browser to keep its data; in Safari (not on the Home Screen) it offers once to show how to add it; the same page stays in Settings */
  if(!N()){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
-  if(IOS&&!navigator.standalone&&!DB.a2hs&&DB.stations.length){DB.a2hs=1;save();setTimeout(()=>toast('Add Cyren to your Home Screen so your stations are kept.'),1500)}}
+  if(inSafari()&&!DB.a2hs&&DB.stations.length){DB.a2hs=1;save();setTimeout(()=>toast('Put Cyren on your Home Screen to open it like an app.',null,{label:'Show me how',fn:()=>{setPg='icon';openSheet(SETP.icon,aboutSheet(),$('gear'),'about')}}),1500)}}
  if(st&&st.now){st.queue=st.queue||[];/* the list you left is kept: one song that no longer fits is replaced, the rest stay */rtOf(st).keep=st.queue.length>5;if(st.kind!=='playlist')st.seeds.forEach((s,i)=>loadSeed(st,s,seedTag(st,i)))}
  else if(st&&!st.now)DB.cur=null;
  renderApp();offLine();if(WEB&&navigator.onLine===false&&!/^#(bl|pl|st)=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#stations');
