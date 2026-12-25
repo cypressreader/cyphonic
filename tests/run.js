@@ -798,7 +798,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'credit' && s.name === 'Written by Stevie Nicks' && s.now; }, null, { timeout: 10000 });
     eq(await S(page, () => window.__cy.curSt().back), home, 'one side trip from another still goes back to the station');
     /* 6.3 C2 and C1: who played on it, and the label it came out on */
-    await page.waitForSelector('#pAb [data-cr=a-drum]', { timeout: 8000 });
+    await drawn(); await page.waitForSelector('#pAb [data-cr=a-drum]', { timeout: 8000 });
     { const ab = (await text(page, '#pAb')).replace(/\s+/g, ' '); ok(/Played on it Session Drummer/.test(ab) && /On the label Warner Bros\. Records/.test(ab) && !/no label/.test(ab), 'About names who played on it and its label: ' + ab.slice(0, 400)); }
     await page.click('#pAb [data-cr=a-drum]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'credit' && s.name === 'Played by Session Drummer' && s.now; }, null, { timeout: 10000 });
@@ -812,7 +812,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { const s = window.__cy.curSt(); s.queue = []; window.advance(s); });
     await page.waitForFunction(h => window.__cy.curSt().id === h, home, { timeout: 8000 });
     /* these songs are short: held still, so the one read here is the one asked about */
-    await S(page, () => cyMedia('pause')); const song = await title(page);
+    await S(page, () => cyMedia('pause')); await drawn(); const song = await title(page);
     await page.waitForFunction(() => window.__cy.CACHE.get('ver', window.__cy.curSt().now.k), null, { timeout: 8000 });
     await page.click('#opts'); await page.click('#sheetBody [data-o=versions]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'versions' && s.now; }, null, { timeout: 8000 }); await drawn();
