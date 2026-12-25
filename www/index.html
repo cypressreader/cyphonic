@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-+T9Ug0DLcLmPLcWz7u61agniOTWW6tj4okVEZKnZUDc=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-neDX5IzFxOQtUA7eP64RzI+AKWOMrMrDSsoMj3nNQsM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -2278,8 +2278,8 @@ async function loadPop(ids){ids=[...new Set(ids.filter(r=>r&&!keepNote('pop',r))
  for(let i=0;i<ids.length;i+=50){const part=ids.slice(i,i+50);let p;try{p=await postJSON(LB+'/popularity/recording',{recording_mbids:part})}catch(e){break}
   const m={};for(const x of Array.isArray(p)?p:[])if(x&&x.recording_mbid)m[x.recording_mbid]=x.total_listen_count||0;for(const r of part)CACHE.set('pop',r,m[r]>0?Math.round(Math.log10(m[r]+1)*10)/10:0)}}
 /* the counts often arrive after the line is chosen: on Deep cuts a waiting song that turns out to be widely played makes room */
-/* programs1: Hidden gems never plays what everyone knows: a widely played song, or an artist with more than 250,000 fans */
-const famousC=c=>(c.r&&CACHE.get('pop',c.r)||0)>WIDE||dzFans(artistKey(c.a))>25e4;
+/* programs1: Hidden gems never plays what everyone knows: a song with about 60,000 plays or more (4.8 on loadPop's scale), or an artist with more than 250,000 fans */
+const famousC=c=>(c.r&&CACHE.get('pop',c.r)||0)>=4.8||dzFans(artistKey(c.a))>25e4;
 function deepVet(st){if(modeOf(st)!=='deep'&&!st.gem)return;const q=st.queue||[],L=q.filter(x=>!x.pin&&/^(own|sim|fans)$/.test(x.src)&&!x.tag&&(st.gem&&famousC(x)||modeOf(st)==='deep'&&deepOf(x)===false));if(!L.length)return;
  st.queue=q.filter(x=>!L.includes(x));st.drop=(st.drop||[]).concat(L.map(x=>x.k)).slice(-80);fillQueue(st);if(curSt()===st)renderUpNext()}
 let popMe={t:0,v:null};
@@ -6824,9 +6824,9 @@ function smallArts(){if(DB.small&&nowMs()-DB.small.t<7*DAY&&DB.small.L.length>=8
  return smOn=smOn||(async()=>{const by=new Map(),fav=warmArtists().slice(0,12).map(([k,a])=>a.n||k),mine=new Set(fav.map(artistKey));let ok=0;
   const add=(l,from,h)=>l.forEach(([n,f],i)=>{const k=artistKey(n);if(!k||mine.has(k)||/,| & | feat\.? |\/| \+ /i.test(n)||DB.artists[k]&&DB.artists[k].w<0)return;const e=by.get(k)||{n,f,from:[],s:0,h};for(const x of from)if(!e.from.includes(x))e.from.push(x);e.s+=(1-i/60)*(h?.6:1);by.set(k,e)});
   const ask=async(n,from,h)=>{try{const l=await dzRel(n);if(l){ok++;add(l,from,h)}await sleep(TEST.fast?0:150)}catch(e){}};
-  for(const n of fav)await ask(n,[n],0);
+  for(let i=0;i<fav.length;i+=4)await Promise.all(fav.slice(i,i+4).map(n=>ask(n,[n],0)));
   const per={},hop=[...by.values()].filter(e=>e.f>=300&&e.f<5e5).sort((a,b)=>b.from.length-a.from.length||b.s-a.s).filter(e=>(per[e.from[0]]=(per[e.from[0]]||0)+1)<=2).slice(0,15);
-  for(const e of hop)await ask(e.n,e.from.slice(),1);
+  for(let i=0;i<hop.length;i+=4)await Promise.all(hop.slice(i,i+4).map(e=>ask(e.n,e.from.slice(),1)));
   if(!ok)return DB.small?smOk(DB.small.L):null;
   const used={},L=[...by.values()].filter(e=>e.f>=300&&e.f<=5e4&&isNewA(artistKey(e.n))).sort((a,b)=>b.from.length-a.from.length||b.s-a.s).filter(e=>{const f=e.from.find(x=>(used[x]||0)<3);if(!f)return false;used[f]=(used[f]||0)+1;e.from=[f,...e.from.filter(x=>x!==f)].slice(0,3);return true}).slice(0,36).map(e=>[e.n,e.f,e.from]);
   DB.small={t:nowMs(),L};save();return smOk(L)})().finally(()=>{smOn=0})}
@@ -6834,14 +6834,18 @@ function smallArts(){if(DB.small&&nowMs()-DB.small.t<7*DAY&&DB.small.L.length>=8
 const oddRec=(c,fresh)=>{const alb=String(c.it&&c.it.alb||c.alb||'');return verOf(c.t,alb).size>0||BADVER.test(c.t)||/\b(stripped|demos?|medley)\b/i.test(c.t)||(fresh||!DB.hol)&&isHol(c)||!!fresh&&/\b(anniversary|deluxe|tour|remaster(ed)?|greatest hits)\b/i.test(alb+' '+verTx(c.t))};
 /* a small artist's best song. A veteran with few fans on Deezer (The Impressions) is not a small artist */
 async function smallSong(n){const L=(await itArtistSongs(n,true)).filter(s=>artistKey(s.a)===artistKey(n));if(L.length<3||Math.min(...L.map(s=>+String(s.d||'').slice(0,4)||9999))<1985){if(L.length>=3&&DB.small)DB.small.old=(DB.small.old||[]).concat(artistKey(n)).slice(-60);return null}const s=L.find(s=>!oddRec({t:s.t,a:s.a,it:s})&&!DB.disliked[keyOf(s.t,s.a)]);return s?mkTrack(s.t,s.a,{it:s}):null}
+/* four of the day's small artists who have songs to play */
+async function gemSeeds(L){const ok=[];for(const x of dayPick(L.slice(0,24),Math.min(10,L.length),7)){if(ok.length>=4)break;const c=await Promise.race([smallSong(x[0]).catch(()=>null),sleep(6000)]);if(c)ok.push(x[0])}return ok}
 async function gemsStation(){
  const arts=warmArtists().map(([k,a])=>a.n||k);if(arts.length<2){toast('Like songs by 2 artists to open Hidden gems.');return}
  const my0=tok,S=DB.stations.find(s=>s.sk==='gems');const same=S&&!newDay(S,dayN());let L=null;
- if(!same){if(!(DB.small&&DB.small.L.length>=8))toast('Looking for small artists near your favorites…');L=await Promise.race([smallArts().catch(()=>null),sleep(TEST.gemMs||12000)])}
- const ok=[];if(L)for(const x of dayPick(L.slice(0,24),10,7)){if(ok.length>=4)break;const c=await Promise.race([smallSong(x[0]).catch(()=>null),sleep(6000)]);if(c)ok.push(x)}
+ if(!same){if(!(DB.small&&DB.small.L.length>=8))toast('Looking for small artists near your favorites…');L=await Promise.race([smallArts().catch(()=>null),sleep(TEST.gemMs||8000)])}
+ const ok=L&&L.length>=4?await gemSeeds(L):[];
  if(tok!==my0)return;/* something else was started meanwhile */
  const sm=ok.length>=4,x=sm?{deep:0,adv:60,near:2,gem:1}:{deep:true,adv:60,near:2,gem:1};if(S&&!same)Object.assign(S,x,{mode:'familiar'});
- autoOpen('gems','Hidden gems',(sm?ok.map(x=>x[0]):dayPick(arts.slice(0,12),4,7)).map(a=>({type:'artist',a})),x);
+ autoOpen('gems','Hidden gems',(sm?ok:dayPick(arts.slice(0,12),4,7)).map(a=>({type:'artist',a})),x);
+ /* the search was still going: when it is done the station turns to them, and the playing song stays */
+ if(!sm&&!same&&DB.tok){const l=await smallArts().catch(()=>null),s=l&&l.length>=4?await gemSeeds(l):[],st=DB.stations.find(s=>s.sk==='gems');if(s.length>=4&&st&&curSt()===st&&!st.remix&&st.now){Object.assign(st,{deep:0,seeds:s.map(a=>({type:'artist',a}))});delete st.fp;const q=(st.queue||[])[0];delete RT[st.id];try{localStorage.removeItem(POOL+st.id)}catch(e){}st.queue=q&&!famousC(q)?[q]:[];st.seeds.forEach((x,i)=>loadSeed(st,x,seedTag(st,i)).catch(()=>{}))}}
 }
 
 /* 5. Next door to your taste: for each kind of music you play most, the kind right beside it. The station mixes two
