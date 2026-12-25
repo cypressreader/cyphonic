@@ -1031,6 +1031,32 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(await S(A, () => [{ v: 1, stations: null }, { v: 1, stations: [null] }, { v: 1, stations: [{ id: 1 }] }, { v: 1, stations: [], liked: [] }, { v: 1, stations: [], playlists: {} }].every(db => !backupRead(JSON.stringify({ app: 'cyphonic', db })))), 'a damaged backup is turned away');
     } finally { await R.close(); }
   };
+  tests['safety4: clearing a device keeps the account, erasing empties every device and the account'] = async () => {
+    const R = await acctRig(), like = Object.fromEntries(['a', 'b', 'c'].map(t => ['x|' + t, { t, a: 'X', ts: 5 }])), hist = [{ k: 'z|z', t: 'Z', a: 'Z', ts: Date.now() - 1000 }, { k: 'z|y', t: 'Y', a: 'Z', ts: Date.now() - 2000 }], n = p => S(p, () => [DB.stations.length, Object.keys(DB.liked).length, DB.hist.length].join()), gate = p => S(p, () => !document.getElementById('gate').hidden), places = async () => Object.keys(JSON.parse(R.K.store.get('u:ann')).dev).sort().join();
+    const nat = () => { const calls = []; let files = []; const P = (n, f) => a => { calls.push([n, a]); return Promise.resolve(f ? f(a) : {}); }; window.__native = { calls, files: () => files }; window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P('info', () => ({ versionCode: 3 })), playing: P('playing'), backState: P('backState'), alarm: P('alarm'), shareFile: P('shareFile'),
+      keepBackup: P('keepBackup', a => { files.unshift(a.data); }), clearBackups: P('clearBackups', () => { files = []; }), lastBackup: P('lastBackup', a => files.length ? { n: files.length, when: Date.now(), size: Math.max(...files.map(f => f.length)), data: files[0] } : { n: 0 }) } } }; };
+    try {
+      const A = await R.dev('d0', { stations: [STN('s1'), STN('s2')], liked: like, hist, wake: { on: true, h: 6, m: 30 } }, { native: nat }), B = await R.dev('d1'), C = await R.dev('d2', null, { old: true }); await R.sync(A, B, C, A); eq(await n(B) + ' ' + await n(C), '2,3,2 2,3,2', 'three devices hold the same');
+      /* a quick double tap, then two real taps; the account cannot be reached */
+      await gear(A, 'backup'); ok(/Your account keeps your stations\. A backup file is a second copy you hold yourself\./.test(await text(A, '#sheetBody')), 'the page says what the account keeps'); await A.locator('#fresh2').scrollIntoViewIfNeeded(); await shot(A, 'safety4'); const tap = async (p, sel) => { await p.locator(sel).click(); await sleep(120); await p.locator(sel).click(); };
+      await tap(A, '[data-o=devclear]'); ok(await n(A) === '2,3,2' && /Tap again to clear/.test(await text(A, '[data-o=devclear]')), 'a double tap is only one tap');
+      await S(A, () => { DB.liked['x|d'] = { t: 'd', a: 'X', ts: 6 }; save(); }); R.bad = (p, m, b) => m === 'POST' ? 500 : 0; await sleep(800); await A.locator('[data-o=devclear]').click(); await A.waitForFunction(() => /nothing was cleared/.test(document.getElementById('toastMsg').textContent)); ok(await n(A) === '2,4,2' && !await gate(A), 'not saved to the account: nothing is cleared'); R.bad = 0;
+      await S(A, () => { window.__n0 = window.__native.files().length; }); await A.locator('[data-o=devclear]').click(); await sleep(850); await A.locator('[data-o=devclear]').click(); await A.waitForSelector('#gate:not([hidden])');
+      ok(await n(A) === '0,0,0' && R.srv().stations.length === 2 && !!R.srv().liked['x|d'] && !(await places()).includes('d0'), 'cleared: the account has the newest like, and the device place is free: ' + await places()); ok(await S(A, () => window.__native.files().length === window.__n0 + 1 && window.__native.calls.filter(c => c[0] === 'alarm').pop()[1].on === false && DB.dev === 'd0' && !DB.tok), 'a backup was made first, the alarm is off, and the device keeps its own name');
+      await A.fill('#gateU', 'Ann'); await A.fill('#gateP', 'longenough'); await A.click('#gateGo'); await A.waitForSelector('#gate', { state: 'hidden' }); await R.sync(A); eq(await n(A), '2,4,2', 'signing in brings everything back');
+      /* a nearly empty backup */
+      await S(A, async () => { const s = DB.stations, l = DB.liked; window.__f0 = window.__native.files().length; DB.abk = 0; await autoBackup(); window.__f1 = window.__native.files().length; window.__native.files()[0] += ' '.repeat(90000); DB.stations = [s[0]]; DB.liked = {}; DB.abk = 0; await autoBackup(); window.__f2 = window.__native.files().length; DB.stations = s; DB.liked = l; }); eq(await S(A, () => [__f1 - __f0, __f2 - __f1].join()), '1,0', 'a nearly empty weekly backup never pushes out a full one');
+      /* erase */
+      await R.sync(B, C); await gear(A, 'backup'); await A.click('[data-o=wipe]'); await A.waitForSelector('#wipeP'); await sleep(350); await shot(A, 'safety4-erase'); const go = async pw => { await A.fill('#wipeP', pw); await A.click('#wipeGo'); await sleep(850); await A.click('#wipeGo'); await A.waitForFunction(() => { const e = document.getElementById('wipeErr'); return sheetKind !== 'wipe' || e.textContent; }); return S(A, () => sheetKind === 'wipe' ? document.getElementById('wipeErr').textContent : ''); };
+      ok(/isn’t right/.test(await go('nope')) && await n(A) === '2,4,2', 'a wrong password erases nothing'); R.bad = 'offline'; eq(await go('longenough'), 'Connect to the internet to erase your account’s copy.', 'offline it says so'); R.bad = 500; ok(/Nothing was erased/.test(await go('longenough')) && await n(A) === '2,4,2' && !/Everything erased/.test(await toastText(A)), 'a server in trouble: nothing is erased and nothing is claimed'); R.bad = 0;
+      eq(await go('longenough'), '', 'the right one goes through'); await A.waitForFunction(() => /^Everything erased\.$/.test(document.getElementById('toastMsg').textContent)); await R.sync(A); eq(await n(A), '0,0,0', 'nothing is left on this device'); const V = R.srv(); ok(!V.stations.length && !Object.keys(V.liked).length && !V.hist.length && !R.K.store.get('h:ann'), 'nor in the account'); ok(await S(A, () => window.__native.files().length === 0 && !!DB.tok && !Object.keys(localStorage).some(k => /cyphonic\.(pool|c)\./.test(k))), 'nor in the phone’s backups; still signed in');
+      /* another device that has been away, with something new of its own */
+      await S(B, () => { DB.stations[0].when = Date.now(); DB.liked['x|late'] = { t: 'late', a: 'X', ts: 7 }; save(); }); await R.sync(B); ok(await n(B) === '0,0,0' && /erased on another device/.test(await toastText(B)) && !R.srv().stations.length, 'a device that was away empties itself, and does not send its old copy back');
+      await S(B, s => { DB.stations.push(s); DB.liked['x|fresh'] = { t: 'fresh', a: 'X', ts: Date.now() }; save(); }, STN('n1')); await R.sync(B, A); eq(await n(A), '1,1,0', 'and what is new afterwards is shared as always');
+      await R.sync(C, A); ok(await S(C, () => DB.stations.map(s => s.id).join()) === 'n1' && R.srv().hist.length === 0 && await n(A) === '1,1,0', 'one step behind, the third device lets go too: ' + await n(C) + ' / ' + await n(A));
+      const T = []; for (let i = 0; i < 9; i++) T.push((await R.call('acct', { op: 'wipe', p: 'no' + i }, R.own)).d.error); ok(T[0] !== undefined && T.filter(e => e === 'wrong').length <= 8 && (await R.call('acct', { op: 'wipe', p: 'longenough' }, await R.tok('d1'))).s === 429 && R.srv().stations.length === 1, 'wrong passwords are counted');
+    } finally { await R.close(); }
+  };
   tests['21 Dec: sign-in on the server is sturdier, and a day without saves is said plainly'] = async () => {
     const W = await worker(), K = kv(), env = { CY: K.CY }, acct = (b, tok, h, e) => wCall(W, e || env, 'acct', b, tok, h);
     eq((await acct({ op: 'setup', u: 'Ann', p: 'seven77', dev: 'd1' })).d.error, 'short', 'a new password needs 8 characters');
@@ -2232,7 +2258,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/^cyphonic-backup-\d{4}-\d\d-\d\d\.json$/.test(d.suggestedFilename()), 'the backup file is named with the date: ' + d.suggestedFilename());
     const file = await d.path(), j = JSON.parse(fs.readFileSync(file, 'utf8'));
     ok(j.app === 'cyphonic' && j.db.stations.length === 1 && Object.keys(j.db.liked).length === 1, 'it holds the stations and thumbs');
-    await page.locator('[data-o=forget]').click(); await page.locator('[data-o=forget]').click();
+    await page.locator('[data-o=forget]').click(); await sleep(850); await page.locator('[data-o=forget]').click();
     eq(await S(page, () => window.__cy.DB.stations.length), 0, 'everything is cleared');
     await gear(page, 'backup'); await page.waitForSelector('#restoreIn', { state: 'attached' });
     await page.setInputFiles('#restoreIn', { name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
@@ -3108,7 +3134,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* clear everything needs two taps */
     await page.click('#sheetClose'); await gear(page, 'backup'); await page.locator('[data-o=forget]').click();
     ok(/Tap again to erase everything/.test(await text(page, '[data-o=forget]')) && await S(page, () => window.__cy.DB.stations.length === 1), 'Clear everything asks for a second tap');
-    await page.locator('[data-o=forget]').click(); await page.waitForSelector('#v-start.on');
+    await page.locator('[data-o=forget]').click(); ok(await S(page, () => window.__cy.DB.stations.length === 1), 'and a double tap is only one'); await sleep(850); await page.locator('[data-o=forget]').click(); await page.waitForSelector('#v-start.on');
     ok(await S(page, () => window.__cy.DB.stations.length === 0 && localStorage.getItem('cyphonic.c.it') === null), 'then it clears everything');
     await ctx.close();
   };

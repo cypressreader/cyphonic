@@ -699,6 +699,14 @@ public class CyPhonicPlugin extends Plugin {
         }
     }
 
+    /* "Erase my Cyren data": the automatic backups go too. */
+    @PluginMethod
+    public void clearBackups(PluginCall call) {
+        File[] l = backupDir().listFiles();
+        if (l != null) for (File f : l) f.delete();
+        call.resolve();
+    }
+
     /* One of the automatic backups, the newest unless i says another: when it was made, and (unless peek is set) what is in it. all: when each was made; size: the largest one */
     @PluginMethod
     public void lastBackup(PluginCall call) {

@@ -838,6 +838,7 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 .sheet .sgh+section{margin-top:0}
 .srow .sic{width:38px;height:38px;border-radius:11px;background:var(--el);display:grid;place-items:center;color:var(--ink);flex:none}.srow .sic svg{color:inherit;width:20px;height:20px}
 .rest p{margin:0 0 20px;font-size:17px;line-height:1.5}.rest p span{color:var(--soft)}.rest .btn{width:100%;min-height:52px;justify-content:center}.rest .fine{text-align:center;margin:10px 0 24px;font-size:15px}.rest .rlose{color:#ff8a80}:root[data-look=light] .rlose{color:#c62828}
+#fresh2 h4{font-size:17px;font-weight:600;margin:12px 0 2px}#fresh2 hr{border:0;border-top:1px solid var(--line);margin:20px 0}
 #acSaved{gap:8px}#acSaved .sic{width:20px;height:22px;background:none;color:var(--mint)}#acSaved b{font-size:16px}#acSaved .btn{padding:0 13px;font-size:16px;background:color-mix(in srgb,var(--ink) 12%,transparent);border-color:transparent;flex:none}
 .srow.nav small{display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px;font-weight:400}
 .srow.nav em{flex:none;max-width:40%;text-align:right}
@@ -3520,8 +3521,8 @@ function buildStation(sp){
    changes it. The app checks in about once a day (DB.tokAt) and keeps playing up to a week without the internet. */
 const APIB=TEST.api||(location.hostname==='cypressreader.com'?'/Cyren/api/':'https://cypressreader.com/Cyren/api/');
 const GATE=!window.__CYTEST||!!TEST.acct;
-async function apiPost(p,body,m='POST'){
- const H=natHttp(),hd={'Content-Type':'application/json','X-Cyren-Token':DB.tok||''};
+async function apiPost(p,body,m='POST',tok){
+ const H=natHttp(),hd={'Content-Type':'application/json','X-Cyren-Token':tok||DB.tok||''};
  try{
   /* bad: an answer came, but it cannot be read */
   if(H){const r=await H.request(Object.assign({url:APIB+p,method:m,headers:hd,connectTimeout:15000,readTimeout:45000},m==='GET'?{}:{data:body}));let d=r.data||{},bad=0;if(typeof d==='string')try{d=JSON.parse(d)}catch(e){d={};bad=1}return {status:r.status,data:d,bad}}
@@ -3571,7 +3572,10 @@ async function acctAsk(){const t=DB.tok;let r=await apiPost('acct',{op:'me'});
  const w=r.data.why,msg=w==='off'?'You’ve been signed out: this account is turned off. Ask the owner.':w==='pw'?'You’ve been signed out because the password changed. Sign in with the new one.':'You’ve been signed out. Sign in again.';
  DB.tokAt=0;save();const n=(curSt()||{}).now;
  if(wantPlay&&!au.paused&&n&&!n.live){ACT.out=msg;toast('You’ve been signed out. This song plays to its end first.')}else acctLock(msg)}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)acctCheck()});addEventListener('online',()=>acctCheck());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)acctCheck()});addEventListener('online',()=>{outLate();acctCheck()});
+/* a device cleared while Cyren's server was away gives its place back as soon as the server answers */
+const OUTK='cyphonic.out';
+async function outLate(){let t='';try{t=localStorage.getItem(OUTK)||''}catch(e){}if(!t)return;const r=await apiPost('acct',{op:'out'},'POST',t);if(r.status===200||r.status===401)try{localStorage.removeItem(OUTK)}catch(e){}}
 au.addEventListener('pause',()=>{if(ACT.out)setTimeout(()=>{if(ACT.out&&au.paused&&!loadingNow)acctLock(ACT.out)},TEST.fast?300:4000)});
 /* 6.8: stations, likes and settings travel with the account (David: "if they sign on a different phone or the website it
    has all of their stations likes dislikes etc saved"). The server keeps one copy a person (worker sync). Each device
@@ -3679,6 +3683,8 @@ async function syncRun(force){
   /* 7.3: the server's storage can answer with a copy older than the one this phone last saved (it is copied around the
      world and can lag up to a minute): never merge with that, try again later */
   if(r.status===200&&!other&&r.data.at&&DB.sat&&r.data.at<DB.sat&&DB.sme===DB.me)break;
+  /* safety4: er says when everything in this account was erased. A device that last saved before that empties itself too, instead of sending its old copy back */
+  {const er=+((r.data.db||{}).er)||0;if(er>(DB.er||0)){if(!other&&DB.sat&&DB.sat<er){emptyAll({keep:1});toast('Your Cyren data was erased on another device.')}DB.er=er}}
   syncDirty=false;syGone();
   const L=syLocal(),R=r.data.db,out=R?syMerge(L,R,DB.sb||{},r.data.at!==DB.sat):L,wire=syWire(out);let fw=syFw(wire);const same=r.data.same?fw===DB.sw:R&&fw===syFw(syWire(R)),before=syFw(syWire(L));
   /* 7.3: what was sent is what is remembered as saved: a like made while it is on its way is not counted as saved */
@@ -3707,7 +3713,7 @@ async function histSync(){
   if(add.length){DB.hist=DB.hist.concat(add).sort((a,b)=>b.ts-a.ts).slice(0,HISTMAX);if(curView==='stations')renderStations()}
   const h=DB.hist.map(histRow),f=fpr(h),done=at=>{DB.hs={me:DB.me,t:nowMs(),at,f};saveNow()};
   if(r.data.same?f===o.f:r.data.h?f===fpr(r.data.h)||(!r.data.at&&h.length<=300):0)return done(r.data.at);
-  const p=await apiPost('hist?at='+(r.data.at||0),{h});if(p.status===200)return done(p.data.at);r=p}
+  const p=await apiPost('hist?at='+(r.data.at||0),{h,v:2});if(p.status===200)return done(p.data.at);r=p}
  /* a server that cannot take it now is asked again in an hour, not with every save */
  if(r.status>=400){DB.hs=Object.assign(o,{t:nowMs()-DAY+3600e3})}
 }
@@ -4593,7 +4599,9 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='bans'){buildAnswer(o.dataset.a||($('bAns')||{}).value);return}
  if(act==='aimforget'){delete DB.aim;save();reAbout();return}
  if(act==='lbout'){DB.lbt='';DB.lbu='';DB.lbq=[];save();reAbout();toast('Disconnected from ListenBrainz.');return}
- if(act==='forget'){forgetAll();return}
+ if(act==='forget'){forgetAll(o);return}
+ if(act==='devclear'){devClear(o);return}
+ if(act==='wipe'){openSheet('Erase my Cyren data',wipeSheet(),o,'wipe');return}
  if(act==='backup'){backupNow();return}
  if(act==='autorestore'){autoAsk(+o.dataset.i||0);return}
  if(/^(radd|rrep|rback|rgo)$/.test(act)){restoreAct(act,o);return}
@@ -5370,10 +5378,11 @@ function aboutSheet(){
  ${appKey()==='apple'?`<div class="kv srow"><span><label for="ccSel"><b>Country</b></label></span><select id="ccSel" name="cc" ${SEL}>${stores.map(([c,n])=>`<option value="${c}" ${cc()===c?'selected':''}>${n}</option>`).join('')}${stores.some(s=>s[0]===cc())?'':`<option value="${esc(cc())}" selected>${esc(cc())}</option>`}</select></div>`:''}</section>`;
  if(setPg==='lb')return back+(DB.lbu?`<section class="rows"><div class="kv srow"><span><b>Connected as ${esc(DB.lbu)}</b></span><button class="btn" data-o="lbout">Disconnect</button></div>${sw('lb','Share my plays with ListenBrainz','',DB.lb!==false)}</section>`
   :`<section><p class="sub">A free music site. Its picks get better as it learns your plays.</p><ol class="steps"><li><span>Open your ListenBrainz settings.</span><button class="btn" data-o="lbopen">Open ListenBrainz</button></li><li><span>Copy your key (it calls it “User token”).</span></li><li><span>Paste it here.</span><div class="field"><input id="lbTok" type="password" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="ListenBrainz key"><button class="btn solid" data-o="lbpaste">Paste</button></div><button class="btn" data-o="lbtok" style="margin-top:8px">Connect</button></li></ol></section>`);
- if(setPg==='backup')return back+`<section><p class="sub">Everything lives on this phone. A backup file carries it to a new one.</p>
+ if(setPg==='backup')return back+`<section><p class="sub">${DB.tok?'Your account keeps your stations. A backup file is a second copy you hold yourself.':'Everything lives on this phone. A backup file carries it to a new one.'}</p>
  <div class="btns"><button class="btn" data-o="backup">Save a backup file</button><button class="btn" data-o="restore">Restore from a file</button>${b4On()?'<button class="btn" data-o="rback">Go back to before the restore</button>':''}</div><input type="file" id="restoreIn" accept="application/json,.json,text/plain" hidden>${N()&&N().keepBackup?'<p class="fine" style="margin-top:12px">Cyren also saves a backup by itself every week.</p><div id="abk"></div>':''}</section>
  <section><h3>Storage used: ${stUsed()}%</h3><p class="sub">When it fills up, Cyren lets go of old song notes first (covers, lyrics, facts). Your stations, likes, history and settings always stay.</p></section>
- <section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>`;
+ ${DB.tok?`<section id="fresh2"><h3>Start fresh</h3><h4>Clear this device</h4><p class="sub">Your account keeps your stations.</p><button class="btn" data-o="devclear">Clear this device</button><hr><h4>Erase my Cyren data</h4><p class="sub">Stations, likes, history and taste, on every device and in your account. This can’t be undone.</p><button class="btn danger" data-o="wipe">Erase my Cyren data</button></section>`
+ :'<section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>'}`;
  if(setPg==='about')return back+`<section><h3>${v}</h3><p class="sub">Free. No account. Everything stays on this phone.</p><p class="fine">No song repeats within 3 hours, and no artist plays twice in a row.</p><p class="fine">Music data: ListenBrainz, MusicBrainz, AcousticBrainz, Apple, YouTube, LRCLIB, Wikipedia</p></section>`;
  const lost=GATE&&DB.tok&&ACT.fail&&nowMs()-(DB.tokAt||0)>7*DAY;
  return `${lost?`<section class="rows" id="srvLost"><div class="srow" style="align-items:flex-start;padding:12px 0 4px"><i class="sic">${ic('<path d="M7 18h10.5M20.4 16.4A4 4 0 0 0 17.5 10h-.6A6 6 0 0 0 9 6.3M6.3 9.4A4.4 4.4 0 0 0 7 18"/><path d="M4 4l16 16"/>')}</i><span><b>Cyren’s server hasn’t answered${DB.tokAt?' since '+when(DB.tokAt):' for a while'}</b><small style="display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px">Music still works. Your stations are safe on this phone.</small><button class="txtb" data-o="backup">Save a backup</button></span></div></section>`:''}${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<h3 class="sgh">Listening</h3><section class="rows">${row('play','Playback',ytHttp()&&(IYT()?DB.ytI===true:DB.yt!==false)?'Full songs':'Previews','','<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>','Full songs or previews, how songs change')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off','','<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>','The words, following the song')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk],'','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>','Dark, light or follow your phone')}${row('app','Music app',esc(appName()),'','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>','Where a song opens in full')}</section>
@@ -6140,7 +6149,7 @@ const reAbout=()=>{if(sheetKind==='about'){resheet(aboutSheet());abkFill()}};
 /* large things kept beside the main data, in the browser's own database (IndexedDB): idb('get',key), idb('put',key,value), idb('delete',key) */
 const idb=(()=>{let d;const op=()=>d||(d=new Promise((ok,no)=>{const r=indexedDB.open('cyren',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}).catch(e=>{d=null;throw e}));
  return (m,k,v)=>op().then(b=>new Promise((ok,no)=>{const t=b.transaction('k',m==='get'?'readonly':'readwrite'),s=t.objectStore('k'),q=m==='put'?s.put(v,k):s[m](k);t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)}))})();
-let forgetArm=0;
+let forgetArm={k:'',at:0};
 /* a backup holds everything except the ListenBrainz key, which is a password and stays on this phone */
 const backupData=()=>{const d=Object.assign({},DB);delete d.lbt;delete d.lbq;for(const k of ['tok','dev','tokAt','me','own','sb','sat','sme','sw','hs','sno','sok','b4'])delete d[k];return JSON.stringify({app:'cyphonic',v:1,when:new Date(nowMs()).toISOString(),label:APP_LABEL,me:DB.me||'',db:d})};
 /* a saved copy is only used when its parts are what they should be */
@@ -6149,7 +6158,8 @@ const LISTS=['stations','playlists','groups','pins','hist','recent'],dbOk=d=>isO
 const backupRead=t=>{let j=null;try{j=JSON.parse(String(t))}catch(e){}return j&&j.app==='cyphonic'&&dbOk(j.db)?j:null};
 const dayStr=t=>new Date(t).toLocaleDateString([],{month:'long',day:'numeric'});
 /* in the Android app, a backup by itself once a week, in the app's own folder; the phone keeps the newest three */
-async function autoBackup(){const n=N();if(!n||!n.keepBackup||BADSTART||!DB.stations.length||nowMs()-(DB.abk||0)<7*DAY)return;try{await n.keepBackup({data:backupData()});DB.abk=nowMs();save()}catch(e){}}
+/* a nearly empty one never pushes out a full one (size: the largest kept) */
+async function autoBackup(){const n=N();if(!n||!n.keepBackup||BADSTART||!DB.stations.length||nowMs()-(DB.abk||0)<7*DAY)return;const d=backupData(),b=await autoPeek();if(b&&b.size>4*d.length)return;try{await n.keepBackup({data:d});DB.abk=nowMs();save()}catch(e){}}
 async function autoPeek(){const n=N();if(!n||!n.lastBackup)return null;try{const b=await n.lastBackup({peek:true});return b&&b.when?b:null}catch(e){return null}}
 async function autoRestore(i){const n=N();let j=null,b;try{b=await n.lastBackup({i});j=backupRead(b.data)}catch(e){}if(!j){toast('That backup couldn’t be read.');return null}j.when=j.when||b.when;return j}
 /* the floating player (Android, CyFloat): a bubble over other apps. Android keeps the switch and its permission; the page only shows them */
@@ -6222,10 +6232,29 @@ async function restoreAct(act,o){
 const b4On=()=>DB.b4&&nowMs()-DB.b4.t<7*DAY&&DB.b4.me===(DB.me||'');
 /* the phone gives a page about 5.2 million characters */
 const stUsed=()=>{let n=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+localStorage.getItem(k).length}return Math.min(100,Math.max(1,Math.round(n/52e3)))};
-function forgetAll(){
- if(nowMs()-forgetArm>5000){forgetArm=nowMs();const b=document.querySelector('[data-o=forget]');if(b){b.textContent='Tap again to erase everything';setTimeout(()=>{if(document.contains(b))b.textContent='Erase everything'},5000)}return}
- au.pause();wantPlay=false;DB=fresh0();for(const k in RT)delete RT[k];renderApp();CACHE.drop();saveNow();try{localStorage.removeItem(PLACE)}catch(e){}closeSheet();location.hash='start';route();toast('Everything erased.');
-}
+/* safety4: both ways to start fresh ask for a second tap, and one within 0.8 seconds of the first is taken for the same tap */
+function twoTaps(b,say){const k=b.dataset.o||b.id,now=Date.now(),t=now-forgetArm.at;if(forgetArm.k===k&&t<6000){if(t<800)return false;forgetArm.k='';return true}forgetArm={k,at:now};const was=b.textContent;b.textContent=say;setTimeout(()=>{if(document.contains(b)&&!b.disabled&&b.textContent===say)b.textContent=was},6000);return false}
+/* empties this device. The sign-in stays with keep; the device's own name always does, so it is not counted twice */
+function emptyAll(o){const x=o||{},k={dev:DB.dev};if(x.keep)Object.assign(k,{tok:DB.tok,tokAt:DB.tokAt,me:DB.me,own:DB.own});
+ try{au.pause()}catch(e){}wantPlay=false;DB=Object.assign(fresh0(),k);if(!k.dev)delete DB.dev;for(const i in RT)delete RT[i];CACHE.drop();
+ try{for(const i of Object.keys(localStorage))if(/^cyphonic\./.test(i)&&!['cyphonic.look',OUTK,DBK].includes(i))localStorage.removeItem(i)}catch(e){}idb('delete','before').catch(()=>{});wakeArm();
+ saveNow();closeSheet();if(curView!=='start')location.hash='start';renderApp();route()}
+async function forgetAll(b){if(!twoTaps(b,'Tap again to erase everything'))return;const n=N();emptyAll();if(n&&n.clearBackups)n.clearBackups({}).catch(()=>{});toast('Everything erased.')}
+async function devClear(b,sure){
+ if(!sure&&!twoTaps(b,'Tap again to clear this device'))return;const n=N();
+ if(!sure){b.disabled=true;b.textContent='Saving to your account…';if(DB.hs)DB.hs.t=0;let ok;try{if(syncing)await syncing;syncDirty=true;ok=await syncNow(true)}catch(e){}
+  if(!ok){reAbout();toast('Cyren couldn’t save to your account, so nothing was cleared.',null,{label:'Clear anyway',fn:()=>devClear(null,true)});return}}
+ try{if(n&&n.keepBackup){if(DB.stations.length)await n.keepBackup({data:backupData()})}else if(sure)await backupNow()}catch(e){}
+ const t=DB.tok,r=await apiPost('acct',{op:'out'});if(r.status!==200&&r.status!==401)try{localStorage.setItem(OUTK,t)}catch(e){}
+ emptyAll();acctLock('This device is cleared. Sign in to get your stations back from your account.')}
+const wipeSheet=()=>`<p>Stations, likes, history and taste, on every device and in your account. This can’t be undone.</p><div class="btns" style="margin-top:14px"><button class="btn" data-o="backup">Save a backup file first</button></div>
+ <form id="wipeF" style="margin-top:22px"><label for="wipeP" class="sub" style="display:block;margin:0">Your Cyren password</label><div class="field"><input id="wipeP" type="password" autocomplete="current-password"></div><p class="err" id="wipeErr" role="alert"></p><button class="btn danger" id="wipeGo" type="submit" style="margin-top:12px">Erase my Cyren data</button></form>`;
+document.addEventListener('submit',async e=>{if(e.target.id!=='wipeF')return;e.preventDefault();const p=$('wipeP').value,b=$('wipeGo'),er=t=>{const x=$('wipeErr');if(x)x.textContent=t;b.disabled=false;b.textContent='Erase my Cyren data'};
+ if(!p){er('Type your password.');return}$('wipeErr').textContent='';if(!twoTaps(b,'Tap again to erase everything'))return;
+ b.disabled=true;b.textContent='Erasing…';if(syncing)await Promise.race([syncing,sleep(8000)]);
+ const r=await apiPost('acct',{op:'wipe',p});if(r.status!==200||!r.data.at){er(pwNo(r,'Connect to the internet to erase your account’s copy.','Cyren couldn’t erase your account’s copy. Nothing was erased. Try again later.'));return}
+ const n=N();emptyAll({keep:1});DB.er=r.data.at;DB.hs={me:DB.me,t:nowMs()};saveNow();if(n&&n.clearBackups)try{await n.clearBackups({})}catch(e){}syncDirty=true;syncNow(true);toast('Everything erased.')});
+const pwNo=(r,off,other)=>r.status===0?off:r.data.error==='wrong'?'That password isn’t right.':r.data.error==='wait'?'Too many tries. Wait an hour and try again.':other;
 async function updateCheck(manual){
  const n=N();
  if(!n||!CP_REPO){if(manual)toast('Updates are checked inside the Android app.');return null}

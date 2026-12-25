@@ -139,6 +139,18 @@ async function setPw(env, u, pw) { u.s = b64(crypto.getRandomValues(new Uint8Arr
 const save = (env, u) => { const x = Object.assign({}, u); delete x.cur; return env.CY.put(ukey(u.n), JSON.stringify(x)); };
 const pub = u => ({ n: u.n, owner: !!u.owner, off: !!u.off, lim: u.lim || LIM, dev: Object.entries(u.dev || {}).map(([id, d]) => Object.assign({ id }, d)),
   tries: (u.tries || []).slice(-5), mo: u.use && u.use.m === today().slice(0, 7) ? u.use.mn : 0, last: Math.max(0, ...Object.values(u.dev || {}).map(d => d.last || 0)) });
+/* the person's own password, asked again before something that matters; max wrong ones an hour. null when it is right, else the answer to send */
+async function askPw(env, u, p, f, max) {
+  const now = Date.now(), tk = f + ukey(u.n), kept = recent(u[f], now), seen = recent(TRY.get(tk), now);
+  if (Math.max(kept.length, seen.length) >= max) return json({ error: 'wait' }, 429);
+  if (TRY.size > 2000) TRY.clear();
+  TRY.set(tk, seen.concat(now));
+  if (await hashPw(String(p || ''), u.s) !== u.h) { u[f] = kept.concat(now); await note(save(env, u)); return json({ error: 'wrong' }, 403); }
+  TRY.delete(tk); if (u[f]) { delete u[f]; await note(save(env, u)); }
+  return null;
+}
+/* safety4: an account emptied by its person. 'er' says when, so a device that saved before then empties itself; 'e:<name>' is for apps from before, see sync and hist */
+const EMPTY = at => JSON.stringify({ v: 1, stations: [], playlists: [], groups: [], pins: [], hist: [], recent: [], liked: {}, disliked: {}, tired: {}, skipped: {}, artists: {}, lastPlay: {}, banned: {}, stats: {}, gp: {}, gone: {}, er: at });
 const okName = n => /^[\w.\- ]{2,30}$/.test(n || '');
 
 async function acct(req, env) {
@@ -183,6 +195,12 @@ async function acct(req, env) {
     return json({ n: me.n, owner: !!me.owner });
   }
   if (op === 'out') { delete me.dev[me.cur]; me.gone = (me.gone || []).concat(me.cur).slice(-20); await save(env, me); return json({ ok: 1 }); }
+  if (op === 'wipe') {
+    const no = await askPw(env, me, b.p, 'we', TRIES); if (no) return no;
+    const k = ukey(me.n).slice(2), cur = await env.CY.get('s:' + k), at = Math.max(now, cur ? +cur.slice(0, cur.indexOf('|')) + 1 : 0);
+    await env.CY.put('e:' + k, String(at)); await env.CY.put('s:' + k, at + '|' + EMPTY(at)); await env.CY.delete('h:' + k); await env.CY.delete('sx:' + k);
+    return json({ at });
+  }
   if (!me.owner) return json({ error: 'owner' }, 403);
   const listAll = async () => { const r = await env.CY.list({ prefix: 'u:' }), all = [];
     for (const k of r.keys) { const u = await env.CY.get(k.name, 'json'); if (u) all.push(Object.assign(pub(u), { pw: await unseal(env, u.e) })); }
@@ -212,7 +230,7 @@ async function acct(req, env) {
     if (ukey(nn) !== key && await env.CY.get(ukey(nn))) return json({ error: 'exists' }, 409);
     u.n = nn; if (!self) { u.g = (u.g || 0) + 1; u.dev = {}; }
     await env.CY.delete(key); await save(env, u);
-    if (ukey(nn) !== key) for (const p of ['s:', 'h:']) { const sv = await env.CY.get(p + key.slice(2)); if (sv) { await env.CY.put(p + ukey(nn).slice(2), sv); await env.CY.delete(p + key.slice(2)); } }
+    if (ukey(nn) !== key) for (const p of ['s:', 'h:', 'e:', 'sx:']) { const sv = await env.CY.get(p + key.slice(2)); if (sv) { await env.CY.put(p + ukey(nn).slice(2), sv); await env.CY.delete(p + key.slice(2)); } }
     if (self) await env.CY.put('owner', nn.toLowerCase());
     const res = await listAll(), o = await res.json();
     if (self) o.t = await mint(env, u, me.cur);
@@ -221,7 +239,7 @@ async function acct(req, env) {
   else if (op === 'off' && !self) u.off = !!b.off;
   else if (op === 'lim') u.lim = Math.max(1, Math.min(10, Math.round(+b.lim) || LIM));
   else if (op === 'rmdev') { delete u.dev[String(b.dev || '')]; u.gone = (u.gone || []).concat(String(b.dev || '')).slice(-20); u.tries = []; }
-  else if (op === 'del' && !self) { await env.CY.delete(key); await env.CY.delete('s:' + key.slice(2)); await env.CY.delete('h:' + key.slice(2)); await env.CY.delete('sx:' + key.slice(2)); return listAll(); }
+  else if (op === 'del' && !self) { await env.CY.delete(key); await env.CY.delete('s:' + key.slice(2)); await env.CY.delete('h:' + key.slice(2)); await env.CY.delete('sx:' + key.slice(2)); await env.CY.delete('e:' + key.slice(2)); return listAll(); }
   else return json({ error: 'bad' }, 400);
   await save(env, u);
   if (self && op === 'outall') { const o = await (await listAll()).json(); o.t = await mint(env, u, me.cur); return json(o); }
@@ -293,6 +311,8 @@ async function sync(req, env) {
   let b = syncRaw(t);
   if (!b) { try { b = JSON.parse(t); } catch (e) { return json({ error: 'bad' }, 400); }
     if (!b || !b.db || b.db.v !== 1 || !Array.isArray(b.db.stations)) return json({ error: 'bad' }, 400);
+    /* an app from before 'er' would bring back songs heard before everything was erased */
+    const er = +await env.CY.get('e:' + k.slice(2)); if (er) { b.db.er = er; if (Array.isArray(b.db.hist)) b.db.hist = b.db.hist.filter(x => x && x.ts >= er); }
     b.db = JSON.stringify(b.db); }
   if ((+b.base || 0) !== at) { const r = now(); return new Response(r.body, { status: 409, headers: r.headers }); }
   const nat = Math.max(Date.now(), at + 1);
@@ -310,9 +330,10 @@ async function hist(req, env, u) {
   if (req.method === 'GET') return at && q === at ? json({ at, same: 1 }) : now(200);
   const t = await req.text();
   if (t.length > SYNCMAX) return json({ error: 'big' }, 413);
-  let h; try { h = JSON.parse(t).h; } catch (e) {}
+  let h, v; try { ({ h, v } = JSON.parse(t)); } catch (e) {}
   if (!Array.isArray(h)) return json({ error: 'bad' }, 400);
   if (q !== at) return now(409);
+  if (!(v >= 2)) { const er = +await env.CY.get('e:' + k.slice(2)); if (er) h = h.filter(x => x && x[0] >= er); }
   const nat = Math.max(Date.now(), at + 1);
   await env.CY.put(k, nat + '|' + JSON.stringify(h));
   return json({ at: nat });
