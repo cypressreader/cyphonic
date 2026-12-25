@@ -4961,6 +4961,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(w[7] !== w[6], 'and does not use the same kind of link twice in a row: ' + w[7]);
     await ctx.close();
   };
+  tests['recording3 and recording4: a duet finds the record company\'s own upload, and a cover or a TV performance does not get in unlabeled'] = async () => {
+    const { ctx, page } = await open(); await page.waitForSelector('#v-start.on');
+    const r = await S(page, () => { const n = {}, v = (id, t, ch, s) => ({ videoRenderer: { videoId: (id + '___________').slice(0, 11), title: { runs: [{ text: t }] }, lengthText: { simpleText: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }, ownerText: { runs: [{ text: ch }] } } }),
+      go = (t, a, it, L) => [...ytPick(L.map(x => v(...x)), { t, a }, Object.assign({ ms: 200000, alb: 'x' }, it))].map(x => x.replace(/_+$/, '')).join();
+      const own = (a, ch) => go('Song Name', a, {}, [['ok', 'Song Name', ch + ' - Topic', 200]]);
+      n.duet = [own('Miranda Lambert, Ella Langley', 'Miranda Lambert'), own('SZA & Kendrick Lamar', 'SZA'), own('Earth, Wind & Fire', 'Earth, Wind & Fire'), own('Tyler, The Creator', 'Tyler'), own('Tyler, The Creator', 'Tyler, The Creator')].join('/');
+      const D = (t, ch) => go('Dreams', 'Fleetwood Mac', { ms: 200000, alb: 'Rumours' }, [['x', t, ch || 'someone', 200]]);
+      n.bad = ['KEXP', 'Top of the Pops 1977', 'AI version', 'Drumless', 'Backing Track', '432 Hz', 'Rehearsal', 'Soundcheck', 'Isolated Vocals', 'performed by Rumours of Fleetwood Mac'].filter(x => D('Fleetwood Mac - Dreams (' + x + ')')).join(); n.by = D('Dreams - Fleetwood Mac by Jane Doe', 'Jane Doe'); n.ok = D('Fleetwood Mac - Dreams (Official Lyrics) HD 1977', 'LyricHub');
+      n.last = go('Dreams', 'Fleetwood Mac', { alb: 'Rumours' }, [['orch', 'Fleetwood Mac - Dreams (String Quartet)', 'a', 200], ['odd', 'Fleetwood Mac - Dreams wibble', 'b', 200], ['plain', 'Fleetwood Mac - Dreams (Lyrics)', 'c', 202]]);
+      n.live = go('Live Forever', 'Oasis', {}, [['live', 'Oasis - Live Forever (Live at Knebworth)', 'Oasis', 203], ['str', 'Oasis - Live Forever', 'fan', 200]]); n.cover = go('Cover Me Up', 'Jason Isbell', {}, [['cov', 'Jason Isbell - Cover Me Up (Cover by Bob)', 'Bob', 200], ['ok', 'Jason Isbell - Cover Me Up', 'fan', 200]]);
+      n.remix = go('Levels (Skrillex Remix)', 'Avicii', {}, [['rx', 'Avicii - Levels (Skrillex Remix)', 'UKF', 200], ['no', 'Avicii - Levels', 'Avicii', 200]]); n.long = go('Song', 'Band', {}, [['long', 'Song', 'Band - Topic', 206], ['fit', 'Band - Song (Lyrics)', 'fan', 200]]);
+      n.cl = [go('Bach, JS: Cello Suite No. 1 in G Major, BWV 1007: I. Prelude', 'Yo-Yo Ma', { g: 'Classical', a: 'Yo-Yo Ma' }, [['ok', 'Cello Suite No. 1 in G Major: I. Prélude', 'Yo-Yo Ma - Topic', 201]]), go('Bach, JS: Cello Suite No. 1 in G Major, BWV 1007: I. Prelude', 'Yo-Yo Ma', { g: 'Classical' }, [['no', 'Cello Suite No. 1 in G Major: I. Prélude', 'Yo-Yo Ma - Topic', 205]]), go('Rhapsody in Blue', 'George Gershwin', { g: 'Classical' }, [['ok', 'George Gershwin - Rhapsody in Blue - New York Philharmonic Orchestra', 'fan', 200]])].join('/'); return n; });
+    eq(r.duet, 'ok/ok/ok//ok', 'recording3: the record company’s upload under the first name is taken, a comma or a short name included; a band with commas in its name still works');
+    eq(r.bad + '|' + r.by + '|' + r.ok, '||x', 'recording4: sessions, TV, backing tracks and a stranger naming themselves are refused; a plain lyrics upload is not');
+    eq(r.last, 'plain,orch,odd', 'an orchestra or an unexplained word is only the last choice'); eq(r.live + '|' + r.cover + '|' + r.remix, 'str|ok|rx', 'a word that is part of the song’s name does not excuse a second one, and a remix asked for is found');
+    eq(r.long, 'fit,long', 'a record company upload 6 seconds too long comes last'); eq(r.cl, 'ok//ok', 'classical: the player’s channel, without the composer’s name and number, when the length agrees');
+    await ctx.close();
+  };
   tests['full songs from YouTube'] = async () => {
     /* 1: choosing the right video from a search answer */
     let { ctx, page } = await open({});

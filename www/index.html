@@ -2479,8 +2479,10 @@ const YT_BAD=/\b(cover|covers|karaoke|instrumental|live|remix|remixed|acapella|c
    "(Skrillex Remix)" whole, so 14 of 16 wrong uploads used to pass. ytPlain keeps every word. */
 const ytPlain=s=>' '+String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' and ').replace(/[’'`‘]/g,'').replace(/[^a-z0-9]+/g,' ').trim()+' ';
 /* the same for titles in other alphabets: sung by someone else, karaoke, played on an instrument, live */
-const YT_BAD3=/歌ってみた|踊ってみた|弾いてみた|叩いてみた|カラオケ|カバー|ピアノ|ライブ|커버|노래방|반주|라이브|кавер|караоке|минус|翻唱|伴奏|現場|现场/i;
-const YT_BAD2=/ (vocals only|radio edit|re recorded|originally performed|made famous|in the style of|male version|female version|en vivo|ao vivo|sped up|speed up|slowed down|tik tok|fan made|bass boosted|full album|1 hour|10 hours) /;
+const YT_BAD3=/解説|ダンスプラクティス|歌ってみた|踊ってみた|弾いてみた|叩いてみた|カラオケ|カバー|ピアノ|ライブ|커버|노래방|반주|라이브|кавер|караоке|минус|翻唱|伴奏|現場|现场/i;
+const YT_BAD2=/ (vocals only|radio edit|re recorded|originally performed|made famous|in the style of|male version|female version|en vivo|ao vivo|sped up|speed up|slowed down|tik tok|fan made|bass boosted|full album|1 hour|10 hours|performed by|kexp|tiny desk|backing track|drumless|432 ?hz|ai version|ai cover|rehearsal|soundcheck|isolated|first time hearing|jools holland|top of the pops|audiotree|colbert|kimmel|fallon|letterman|snl) /;
+/* recording4: words that need no explaining in a title once the song and the artist are taken out of it, and ones that only make an upload the last choice (not for classical and jazz) */
+const YT_OK=/^(official|oficial|audio|video|videoclip|clip|music|lyrics?|letra|paroles|testo|hd|hq|4k|uhd|hi|res|remaster(ed)?|visuali[sz]er|feat|ft|featuring|with|by|from|the|and|a|an|of|on|in|screen|mv|m|v|explicit|clean|censored|radio|edit|version|single|album|original|stereo|full|song|high|quality|best|vinyl|lp|soundtrack|ost|topic|new|\d+|\d\ds)$/,YT_LAST=/ (orchestra|string quartet|bbc) /;
 /* S4: labels that mean a different recording: the upload and Apple's title must agree on them */
 const YT_REC=/ (taylors version|re recorded|rerecorded|live|acoustic|demo|mono|instrumental|remix) /g;
 const ytRec=p=>[...new Set((p.match(YT_REC)||[]).map(x=>x.trim().replace('re recorded','rerecorded')))].sort().join(',');
@@ -2490,38 +2492,49 @@ function ytPick(j,tr,it){
  const want=norm(tr.t),ak=artistKey(tr.a),len=it&&it.ms?it.ms/1000:0,out=[],ownP=ytPlain(tr.t+' '+tr.a+' '+(it&&it.alb||'')),wantRec=ytRec(ytPlain(tr.t));
  if(!want||!ak)return [];
  /* 8.0: a song credited to two artists ("Calvin Harris & Dua Lipa") is filed on YouTube under the first one, the other named with a comma: the first name alone is enough */
- const a1=ak.split(/ and | x | feat | featuring | with |, /)[0],aks=a1!==ak&&a1.length>=4?[ak,a1]:[ak],bare=x=>x.replace(/ ?(official|vevo|music)$/,'');
+ /* recording3: the names are parted before the commas are cleaned away (150 of 2,314 songs had the record company's own upload refused); "Tyler, The Creator" is one name */
+ const a1=artistKey(String(tr.a||'').split(/\s*(?:,(?!\s*the\b)|&|×|\sx\s|\sand\s|\swith\s|\sfeat\.?\s|\sft\.?\s|\sfeaturing\s)\s*/i)[0]),aks=a1&&a1!==ak&&a1.length>=3?[ak,a1]:[ak],bare=x=>x.replace(/ ?(official|vevo|music)$/,'');
  (function walk(o,d){if(!o||typeof o!=='object'||d>40||out.length>80)return;
   if(o.videoRenderer){const v=o.videoRenderer;out.push(v);return}
   for(const k in o)walk(o[k],d+1)})(j,0);
+ /* recording3, classical: the store writes 'Bach: Cello Suite No. 1, BWV 1007', the upload often leaves out the composer or the number, and it sits with the player. Only with the length within 2 s */
+ const cls=!!(it&&len&&fam(it.g||'')==='classical'),clsT=t=>norm(String(t||'').replace(/[,\s]*\b(op|bwv|kv?|l|jb|d|hob|rv|s)\.?\s?\d+[a-z]?\b/ig,'').replace(/\bno\.?\s?(\d)/ig,'no $1')),wantC=cls?clsT(tr.t.replace(/^.*\s:\s+/,'').replace(/^[^:()\d]{3,40}:\s+/,'')):'';
+ if(cls)for(const p of String(tr.a+','+(it.a||'')).split(/\s*[,&;]\s*/)){const k=artistKey(p);if(k.includes(' ')&&!aks.includes(k))aks.push(k)}
+ /* recording4: what is left of a title once the song's own name (without its brackets) and the artist's are taken out: that is where the warnings are */
+ const base=ytPlain(verCut(tr.t)),tail=ytPlain(tr.t).replace(base,' '),albP=ytPlain(it&&it.alb||''),known=new Set((ownP+ytPlain(it&&it.a||'')+ytPlain(it&&it.t||'')).split(' ')),
+  parts=[tr.a,...String(tr.a).split(/,|&| and /i),...aks].map(ytPlain).filter(x=>x.trim()),cut=(x,w)=>x.replace(w,' '),jc=/^(classical|jazz)$/.test(fam(it&&it.g||''));
  const ok=[];
  for(const v of out){
   if(!v.videoId||!/^[\w-]{11}$/.test(v.videoId))continue;
   const title=((v.title&&(v.title.runs||[]).map(r=>r.text).join(''))||(v.title&&v.title.simpleText)||''),nt=' '+norm(title)+' ',names=w=>NONA.test(w)?(' '+normL(normC(title))+' ').includes(' '+w+' '):nt.includes(' '+w+' ');
   const ch=normFor(ak)(((v.ownerText||v.longBylineText||{}).runs||[{}])[0].text||''),secs=ytSecs(v.lengthText&&v.lengthText.simpleText);
-  if(!secs||!names(want))continue;if(YT_BAD3.test(title)&&!YT_BAD3.test(tr.t+' '+(it&&it.alb||'')))continue;
+  const loose=cls&&!names(want);
+  if(!secs||loose&&!(wantC.length>5&&Math.abs(secs-len)<=2&&(' '+clsT(title)+' ').includes(' '+wantC+' '))||!loose&&!names(want))continue;if(YT_BAD3.test(title)&&!YT_BAD3.test(tr.t+' '+(it&&it.alb||'')))continue;
   const chArt=aks.some(a=>ch===a||ch===a+' topic'||bare(ch)===a.replace(/ /g,'')||bare(ch)===a);
   if(!chArt&&!aks.some(names))continue;
-  /* a band named Live (or Acoustic Alchemy): its own name at the start of a title is not the kind of recording */
-  const pt=ytPlain(title),an=ytPlain(tr.a);
-  {let b=0;for(const m of pt.matchAll(new RegExp(YT_BAD.source,'g')))if(!ownP.includes(' '+m[1]+' ')){b=1;break}
-   if(b)continue;const b2=YT_BAD2.exec(pt);if(b2&&!ownP.includes(b2[0]))continue}
+  /* a band named Live (or Acoustic Alchemy): its own name in a title is not the kind of recording, and in "Live Forever (Live at Knebworth)" only the second 'live' is */
+  const pt=ytPlain(title),has=pt.includes(base);let rest=ytPlain(title.replace(/[(\[](feat|ft|featuring|with)\b[^)\]]*[)\]]/ig,' '));rest=cut(rest,base);for(const p of parts)rest=cut(rest,p);if(albP.trim()&&!chArt)rest=cut(rest,albP);
+  {let b=0;for(const m of rest.matchAll(new RegExp(YT_BAD.source,'g')))if(!(!has||chArt?ownP:tail).includes(' '+m[1]+' ')){b=1;break}
+   if(b)continue;const b2=YT_BAD2.exec(rest);if(b2&&!ownP.includes(b2[0]))continue}
+  /* a stranger's own name among what is left: they play it themselves. Any other word nobody can explain makes a stranger's upload the last choice */
+  const left=rest.split(' ').filter(w=>w&&!known.has(w)&&!YT_OK.test(w)),chW=ytPlain(((v.ownerText||v.longBylineText||{}).runs||[{}])[0].text).split(' ').filter(w=>w.length>2&&!YT_OK.test(w));
+  if(!chArt&&(chW.length&&chW.every(w=>left.includes(w))||/公開/.test(title)))continue;
   /* S4: the explicit song is never answered with a cleaned-up copy; a different recording (Taylor's Version, live, mono...) must be the one asked for */
   const cln=/ (clean|censored|radio edit) /.test(pt)&&!/ (clean|censored) /.test(ownP);
   if(cln&&it&&it.x)continue;
-  if(ytRec(pt.startsWith(an)?pt.slice(an.length-1):pt)!==wantRec)continue;
+  if(ytRec(rest)!==(has?ytRec(tail):wantRec))continue;
   /* S2: length is the strict judge, by kind of upload. The artist's own audio may run long (the tail is trimmed at the album length) but not short; anyone
      else's copy may be 3 s short or 2 s long at most, which removes nearly every sped-up or re-cut copy (4% faster on a 3-minute song is 7 s short); a music video that is
      further off, or a stranger's copy a few seconds LONG (silence at the ends), is a last resort (lo) that any exact upload beats */
   const off=len?Math.abs(secs-len):0,d=len?secs-len:0,aud=/ (official )?audio /.test(nt)||ch.endsWith(' topic');
-  let lo=0;
-  if(len){if(chArt){if(aud?(d<-3||d>25):off>25)continue;if(!aud&&off>4)lo=1}else{if(d<-3||d>6)continue;if(d>2)lo=1}}
+  let lo=!chArt&&left.length||!jc&&YT_LAST.test(rest)&&!YT_LAST.test(ownP)?1:0;
+  if(len){if(chArt){if(aud?(d<-3||d>25):off>25)continue;if(!aud&&off>4||ch.endsWith(' topic')&&d>4)lo=1}else{if(d<-3||d>6)continue;if(d>2)lo=1}}
   else if(secs<60||secs>600)continue;
   const badges=JSON.stringify(v.ownerBadges||[]);
   let sc=-off/3-(lo?8:0);
   if(cln&&it&&it.x===0)sc+=.5;
   if(/ remaster(ed)? /.test(pt)!==/ remaster(ed)? /.test(ytPlain(tr.t)))sc-=.3;
-  if(chArt)sc+=3;if(/VERIFIED_ARTIST/.test(badges))sc+=2;
+  if(chArt)sc+=aks.indexOf(aks.find(a=>ch.startsWith(a)))>0?2.5:3;if(/VERIFIED_ARTIST/.test(badges))sc+=2;
   if(/ (official )?audio /.test(nt)||ch.endsWith(' topic'))sc+=2;
   if(/ (official )?(music )?video /.test(nt))sc-=1;
   if(/ lyrics? /.test(nt))sc-=.5;
