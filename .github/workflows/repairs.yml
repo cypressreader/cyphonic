@@ -1,0 +1,37 @@
+# survival5: sends out scripts/repairs/repairs.json, the few settings every Cyren looks up by itself (see scripts/repairs/check.js for what it may hold).
+# It is tested like a new version first: read by the app's own code, its number checked against the one that is out, every service asked with the new
+# values, and the app opened with it. Only then it goes to the 'repairs' branch, where the app reads it. A work branch publishes to 'repairs-test', which nobody reads.
+# Never change the 'repairs' branch by hand.
+name: Repairs
+on:
+  push:
+    branches: ['claude/**', 'main']
+    paths: ['scripts/repairs/repairs.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: repairs, cancel-in-progress: false }
+jobs:
+  send:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: node scripts/repairs/check.js scripts/repairs/repairs.json --live
+      - run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Ask every service with the new values
+        run: REPAIRS=scripts/repairs/repairs.json node scripts/services-check.js
+      - name: Open the app with it
+        run: REPAIRS=scripts/repairs/repairs.json node tests/run.js --only=survival5
+      - name: Send it out
+        env:
+          URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          TO=repairs-test; [ "$GITHUB_REF" != refs/heads/main ] || TO=repairs
+          W=$(mktemp -d); cp scripts/repairs/repairs.json "$W/"; cd "$W"; git init -q -b "$TO"
+          git config user.name 'Cyren repairs'; git config user.email 'actions@users.noreply.github.com'
+          git add -A; git commit -q -m "Repairs, number $(node -p "JSON.parse(require('fs').readFileSync('repairs.json')).n")"; git push -q -f "$URL" "HEAD:refs/heads/$TO"

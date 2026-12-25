@@ -92,7 +92,9 @@ public class MainActivity extends BridgeActivity {
         String all = ((sub == null ? "" : sub + "\n") + (t == null ? "" : t)).trim();
         i.setAction(Intent.ACTION_MAIN);
         if (all.isEmpty()) return;
-        if (all.length() > 600) all = all.substring(0, 600);
+        // a link someone sent carries a whole playlist (500 songs are about 40,000 letters); anything else is a line or two
+        int most = all.contains("cypressreader.com/Cyren/#") ? 100000 : 600;
+        if (all.length() > most) all = all.substring(0, most);
         shared = all;
         if (!running) return;
         try {
