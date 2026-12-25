@@ -1642,12 +1642,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* a country: now, or a decade */
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=br]'); await page.waitForSelector('#sheet.show [data-o=wdec]');
     await sleep(350); await shot(page, 'disc-world');
+    ok(/Gilberto Gil, Caetano Veloso, Gal Costa/.test(await text(page, '#sheetBody')) && await page.locator('#sheetBody .wrow').evaluateAll(l => l.every(e => e.offsetHeight >= 64)), 'each decade shows three names'); await noOverflow(page, 'the country panel');
     eq(await page.locator('#sheetBody [data-o=wdec]').count(), 7, 'a country offers seven decades beside today’s chart');
     await page.click('#sheetBody [data-o=wdec][data-d="1970"]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'wd:br1970' && s.now; }, null, { timeout: 10000 });
     const wd = await S(page, () => { const s = window.__cy.curSt(); return s.name + '|' + s.era + '|' + s.seeds.length; });
     eq(wd, 'Brazil in the 1970s|1970|6', 'a decade makes a station from that country’s artists of the time, kept to those years');
-    ok(m.mbCalls.some(c => /country%3ABR/.test(c) && /1970%20TO%201979/.test(c) && /1945%20TO%201954/.test(c)), 'bands by when they formed, people by when they were in their twenties');
+    /* world6 */
+    const w6 = await S(page, async () => { const s = window.__cy.curSt(), o = {}, L = wdArts('br', 1970), k = L.map(artistKey);
+      o.seeds = s.seeds.every(x => k.includes(artistKey(x.a))) && s.wl === 1; o.all = WORLD.every(w => [1950, 1960, 1970, 1980, 1990, 2000, 2010].every(d => wdArts(w[0], d).length === 8)); o.jp = wdArts('jp', 1980).slice(0, 3).join(', ');
+      const c = (a, r, d) => ({ k: 'z', a, t: 'x', r, it: { a, t: 'x', d, g: 'MPB' } }); CACHE.set('yr', 'w6', 1995); o.fit = [fits(s, c(s.seeds[0].a, '', '2003-01-01')), fits(s, c(s.seeds[0].a, 'w6', '2003-01-01')), fits(s, c('Someone Else', '', '2003-01-01'))].join();
+      /* one from before the lists, with likes: seeded afresh, likes kept */
+      const old = { id: 'sold', sk: 'wd:jp1980', name: 'Japan in the 1980s', seeds: [{ type: 'artist', a: 'Koji Kondo' }], mode: 'familiar', adv: 30, aw: { x: 2 }, energy: 3, era: '1980', when: 1, now: null, queue: [], saved: true }; DB.stations.push(old); await worldDecade('jp', 1980);
+      o.old = old.seeds.length + '|' + old.seeds.some(x => x.a === 'Koji Kondo') + '|' + old.aw.x + '|' + old.saved;
+      WDL.br = WDL.br.split('|').map((x, i) => i === 3 ? '' : x).join('|'); DB.stations = DB.stations.filter(x => x.sk !== 'wd:br1980'); await worldDecade('br', 1980); return o; });
+    ok(w6.seeds && w6.all, 'world6: every country has eight written artists for each of seven decades, and a station starts from six of them'); eq(w6.jp, 'Tatsuro Yamashita, Mariya Takeuchi, Anri', 'Japan’s 1980s are led by city pop');
+    eq(w6.fit, 'true,false,false', 'its own artists keep a song whose only date is a new pressing’s; a known later year still stays out'); eq(w6.old, '6|false|2|true', 'an older saved decade starts from the list, with its likes kept');
+    ok(m.mbCalls.some(c => /country%3ABR/.test(c) && /1980%20TO%201989/.test(c) && /1955%20TO%201964/.test(c)), 'without a list, bands by when they formed, people by when they were in their twenties');
     /* artist to artist */
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#xplTiles [data-x=trip]'); await page.waitForSelector('#tripB');
     await sleep(350); await shot(page, 'disc-trip');
