@@ -40,7 +40,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (o.store) await ctx.addInitScript(s => { if (!localStorage.getItem('cyphonic.v1')) localStorage.setItem('cyphonic.v1', s); }, JSON.stringify(o.store));
     const page = await ctx.newPage();
     if (process.env.SLOW) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW }); }
-    page.on('pageerror', e => { errors.push(String(e)); console.log('   PAGE ERROR: ' + e); });
+    page.on('pageerror', e => { errors.push(String(e)); console.log('   PAGE ERROR: ' + e + (process.env.STACK ? e.stack : '')); });
     page.on('console', c => { if (c.type() === 'error' && !/Failed to load resource|net::ERR/.test(c.text()) && !(LIVE && /blocked by CORS policy/.test(c.text()))) { errors.push(c.text()); console.log('   CONSOLE: ' + c.text()); } });
     await page.goto(BASE + (o.hash || ''));
     return { ctx, page, m };
@@ -316,8 +316,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
     await page.waitForSelector('#v-start.on'); await page.waitForSelector('#airHomeT [data-air]', { timeout: 8000 });
     eq(await text(page, '#airHome .sec'), 'On the air', 'on a new phone the row does not claim to know you');
-    await S(page, () => { AIRWIDE.forEach((k, i) => { AIRD.st[k] = AIRD.st[k] || { a: ['Artist ' + i], s: [], n: '' }; }); renderPick(); }); await sleep(100);
-    ok(await page.locator('#pickB [data-pk]').count() >= 6 && await S(page, () => document.getElementById('moods').hidden), 'a new phone offers artists to tap');
+    ok(await page.locator('#pickB [data-pk]').count() === 12 && await S(page, () => document.getElementById('moods').hidden), 'a new phone offers artists to tap');
     const a = await page.locator('#pickB [data-pk]').evaluateAll(e => e.slice(0, 3).map(x => x.dataset.pk));
     for (const n of a) await page.locator('#pickB [data-pk]', { hasText: n }).first().click(); await sleep(300);
     const r = await S(page, a => ({ gone: document.getElementById('pickB').hidden, w: a.map(n => (window.__cy.DB.artists[window.__cy.artistKey(n)] || {}).w) }), a);
@@ -331,7 +330,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(!(await page.locator('#finds').count()), 'Home has no Unexpected Finds'); await ctx.close();
     /* someone with stations or likes never sees the taps */
     const c2 = await open({ store: fullLib(), mock: { audioSeconds: 60 } }); await c2.page.waitForSelector('#v-start.on'); await sleep(800);
-    await S(c2.page, () => { AIRWIDE.forEach((k, i) => { AIRD.st[k] = { a: ['Artist ' + i], s: [], n: '' }; }); renderPick(); }); ok(!(await c2.page.locator('#pickB').isVisible()), 'never shown to someone with stations');
+    ok(!(await c2.page.locator('#pickB').isVisible()), 'never shown to someone with stations');
     const o = await S(c2.page, () => { const y = s => { const e = document.querySelector(s); return e && e.offsetParent ? e.getBoundingClientRect().top : null; }; return [y('#q'), y('#jbi'), y('#buildB'), y('#myc')]; });
     ok(o[0] < o[1] && (o[2] === null || o[1] < o[2]) , 'Your Rotation comes right after the search: ' + o); await c2.ctx.close();
   };
@@ -517,6 +516,60 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => { const c = window.__native.calls.filter(c => c[0] === 'playing').pop(); return c && c[1].title === 'Vampire Empire' && /Big Thief · News 0/.test(c[1].artist); }), 'the lock screen shows the song and the station');
     await ctx.close();
   };
+  tests['start2: three taps start a station made from them, and Undo puts everything back'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
+    const tap = async L => { for (const n of L) await page.locator('#pickB [data-pk]').filter({ hasText: n }).first().click(); };
+    await page.waitForSelector('#pickB [data-pk]');
+    const o = await S(page, () => { const y = s => document.querySelector(s).getBoundingClientRect().top; return [y('#q'), y('#pickB'), y('#liveB')]; }); ok(o[0] < o[1] && o[1] < o[2], 'right under the search box: ' + o.map(Math.round));
+    eq(await text(page, '#pkSub'), 'Your first station starts with them.', 'it says what will happen');
+    await tap(['Drake', 'SZA']); eq(await text(page, '#pkSub'), '1 more and the music starts.', 'and how many are left'); await shot(page, 'pick-two');
+    await tap(['KAROL G']); await page.waitForSelector('#v-playing.on'); await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.now && s.queue.length >= 4; }, null, { timeout: 12000 });
+    const r = await S(page, () => { const s = window.__cy.curSt(); return { n: s.name, a: [s.now, ...s.queue].slice(0, 3).map(x => x.a).sort().join(), auto: isAuto(s), myc: shufSrc().length }; });
+    ok(r.n === 'Drake, SZA and KAROL G' && r.a === 'Drake,KAROL G,SZA' && !r.auto && r.myc === 1, 'a song by each comes first, and My Cyren counts the station: ' + JSON.stringify(r));
+    ok(/Your first station\. Like or skip, and it learns\./.test(await toastText(page)), 'the message: ' + await toastText(page));
+    await page.click('#toastBtn'); await page.waitForSelector('#v-start.on'); await sleep(200);
+    const u = await S(page, () => { const D = window.__cy.DB; return { st: D.stations.length, hist: D.hist.length, pk: D.pk, w: (D.artists.drake || {}).w || 0, chips: document.querySelectorAll('#pickB [data-pk]').length, on: document.querySelectorAll('#pickB .on').length, quiet: window.__cy.au.paused, mini: document.getElementById('miniGo').checkVisibility() }; });
+    ok(!u.st && !u.hist && !u.pk && !u.w && u.chips === 12 && !u.on && u.quiet && !u.mini, 'Undo: silence, no station, the twelve names again: ' + JSON.stringify(u));
+    /* three that share no kind of music: the first alone, the others kept in Library */
+    await tap(['Ella Langley', 'Ella Fitzgerald', 'David Guetta']); await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.now; }, null, { timeout: 12000 });
+    ok(await S(page, () => window.__cy.curSt().name + '|' + window.__cy.DB.stations.map(s => s.name).sort().join()) === 'Ella Langley radio|David Guetta radio,Ella Fitzgerald radio,Ella Langley radio' && /Ella Langley starts\. Ella Fitzgerald and David Guetta each have a station in your Library/.test(await toastText(page)), 'unlike picks: ' + await toastText(page));
+    await page.click('#toastBtn'); await page.waitForSelector('#v-start.on');
+    /* Undo while it is still looking, and no signal at the third tap */
+    await ctx.route(/itunes\.apple\.com\/search/, async r => { await sleep(700); r.fallback(); }); await S(page, () => { CACHE.dirty.clear(); CACHE.mem = {}; for (const k of Object.keys(localStorage)) if (/^cyphonic\.c\./.test(k)) localStorage.removeItem(k); });
+    await tap(['Nirvana', 'Bread', 'Marvin Gaye']); await page.waitForSelector('#v-playing.on'); await page.click('#toastBtn'); await sleep(1500);
+    ok(await S(page, () => document.getElementById('v-start').classList.contains('on') && !window.__cy.DB.stations.length && window.__cy.au.paused && !window.__cy.curSt()), 'Undo while it is still looking');
+    await ctx.unroute(/itunes\.apple\.com\/search/); await ctx.route(/itunes\.apple\.com|api\.deezer|dz\//, r => r.abort());
+    await S(page, () => { CACHE.dirty.clear(); CACHE.mem = {}; for (const k of Object.keys(localStorage)) if (/^cyphonic\.c\./.test(k)) localStorage.removeItem(k); }); await tap(['Nirvana', 'Bread', 'Depeche Mode']); await page.waitForFunction(() => /Couldn’t reach the music/.test(document.getElementById('toastMsg').textContent), null, { timeout: 15000 }); await page.waitForSelector('#v-start.on');
+    ok(await page.locator('#pickB .on').count() === 2 && await S(page, () => !window.__cy.DB.stations.length), 'no signal: back on Home with the first two still picked');
+    await ctx.close();
+  };
+
+  tests['start4: Home is whole from the first moment, waits for a tap, and is right when you come back'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } }); await page.waitForFunction(() => AIRD);
+    await ctx.route(/onair\/onair\.json/, async r => { await sleep(1800); r.fallback(); }); await S(page, () => { CACHE.set('onair', 'v', undefined); }); await sleep(1500); await S(page, () => { for (const k of Object.keys(localStorage)) if (/onair/.test(k)) localStorage.removeItem(k); }); await page.goto('about:blank'); await page.goto(BASE);
+    await page.waitForSelector('#airHomeT [data-air]', { timeout: 1500 });
+    const y0 = await S(page, () => ({ t: !!AIRD, n: document.querySelectorAll('#airHomeT [data-air]').length, p: document.querySelectorAll('#pickB [data-pk]').length, y: Math.round(document.getElementById('liveB').getBoundingClientRect().top) }));
+    ok(!y0.t && y0.n === 3 && y0.p === 12, 'three stations and twelve names before the list is here: ' + JSON.stringify(y0));
+    await page.locator('#airHomeT [data-air]').last().click(); ok(/Tuning in…/.test(await toastText(page)), 'a tap waits instead of failing');
+    await page.waitForFunction(() => AIRD, null, { timeout: 5000 }); await sleep(200);
+    const y1 = await S(page, () => ({ n: document.querySelectorAll('#airHomeT [data-air]').length, y: Math.round(document.getElementById('liveB').getBoundingClientRect().top + scrollY) })); ok(y1.n === 3 && y1.y === y0.y, 'after a touch nothing moves: ' + JSON.stringify(y1));
+    /* back the next morning: the words, the chips and the list */
+    const w = await S(page, async () => { const D = window.__cy.DB, C = window.__CYTEST, at = h => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(h, 30, 0, 0); C.clockSkew = d - Date.now(); }, out = {};
+      D.stations = [{ id: 'q', name: 'Queen radio', seeds: [{ type: 'artist', a: 'Queen' }], now: { k: 'queen|x', t: 'X', a: 'Queen' }, queue: [], when: 1 }]; at(23); for (let i = 0; i < 9; i++) D.hist.push({ k: 'queen|' + i, t: 'S', a: 'Queen', sid: 'q', ts: nowMs() });
+      location.hash = 'start'; await new Promise(r => setTimeout(r, 200)); renderStart(); out.late = document.querySelector('#mycMoods .chip').textContent; const at0 = airTo;
+      window.cyAway(true); C.clockSkew += 12 * 3600e3; /* 11:30 the next day */
+      D.hist = D.hist.map(h => ({ ...h, ts: nowMs() })); window.cyAway(false); await new Promise(r => setTimeout(r, 200));
+      out.am = document.querySelector('#mycMoods .chip').textContent; out.greet = document.getElementById('greetT').textContent; out.fetched = airTo > at0; out.key = PARTS(11) + PARTS(12); out.y = scrollY; return out; });
+    ok(w.late === 'Late night' && w.am === 'Morning' && / morning$/.test(w.greet) && w.fetched && w.key === 'MorningAfternoon', 'the first mood, the greeting and the nightly list are all of this morning: ' + JSON.stringify(w));
+    await ctx.close();
+    /* opened paused: still bars, and Resume */
+    const c2 = await open({ store: fullLib(), mock: { audioSeconds: 60 } }); await c2.page.waitForSelector('#v-start.on'); await sleep(300);
+    const p = await S(c2.page, () => { const s = DB.stations.find(s => s.kind !== 'playlist'); s.now = { k: 'a|b', t: 'Holocene', a: 'Bon Iver' }; DB.cur = s.id; renderHome(); const j = document.querySelector('.jt.on'), b = document.querySelector('.jt.on .nowb i'); return { t: j.innerText.replace(/\s+/g, ' '), run: getComputedStyle(b).animationPlayState }; });
+    ok(/Resume · Holocene/.test(p.t) && !/Now playing/.test(p.t) && p.run === 'paused', 'opened paused: ' + JSON.stringify(p));
+    await S(c2.page, () => document.documentElement.classList.remove('aupaused')); ok(/Now playing/.test(await S(c2.page, () => document.querySelector('.jt.on').innerText)), 'and Now playing once it plays, without a redraw');
+    await c2.ctx.close();
+  };
+
   tests['saved radio stations say what is on air on Home, without playing'] = async () => {
     /* 5.8 (David): "radio should automatically tell me what's playing if it's a station I favorited" */
     const nat = () => { const calls = []; const P = (nm, f) => (a) => { calls.push([nm, a]); return Promise.resolve(f ? f(a) : {}); };
@@ -688,7 +741,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         if (res.status === 302 && /^https:\/\/cdnt-preview\.dzcdn\.net\//.test(res.headers.get('location'))) dzpOk++;
         r.fulfill({ status: 200, contentType: 'audio/wav', body: mock.wav(1.2) }); });
       const page = await ctx.newPage();
-      page.on('pageerror', e => { errors.push(String(e)); console.log('   PAGE ERROR: ' + e); });
+      page.on('pageerror', e => { errors.push(String(e)); console.log('   PAGE ERROR: ' + e + (process.env.STACK ? e.stack : '')); });
       await page.goto('https://cypressreader.com/Cyren/'); await page.waitForSelector('#u');
       ok(await S(page, () => !window.__cy && document.getElementById('h').textContent === 'Set up Cyren'), 'a new visitor gets only the sign-in page, never the app');
       ok(await page.locator('#i').isVisible(), 'an iPhone in Safari is told to add Cyren to the Home Screen first');
@@ -2175,7 +2228,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await text(page, '#artist'), 'Fleetwood Mac', 'artist shows');
     eq(await text(page, '#stName'), 'Dreams radio', 'station name');
     ok(/Mostly familiar · Medium energy/.test(await modeLine(page)), 'mode line: ' + await modeLine(page));
-    ok(/^Started this station$/.test(await text(page, '#why')), 'why line for the seed song');
+    ok(/^Started this station$/.test(await text(page, '#why')), 'why line for the seed song: ' + await text(page, '#why'));
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.1, null, { timeout: 6000 });
     ok(true, 'the preview is really playing');
     ok(/audio\.test/.test(await S(page, () => window.__cy.au.src)), 'audio comes from the preview address Apple gave');
@@ -2185,7 +2238,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const bd = await S(page, () => { const b = document.querySelector('.backdrop').getBoundingClientRect(), u = getComputedStyle(document.getElementById('blur')); return { top: b.top, h: b.height, d: u.display, f: u.filter }; });
     ok(bd.top <= 0 && bd.h >= 844 && bd.d !== 'none' && /blur/.test(bd.f), 'the cover’s blurred glow fills the whole player: ' + JSON.stringify(bd));
     ok(await S(page, () => getComputedStyle(document.querySelector('#art img')).maskImage) === 'none', 'the cover ends in a clean edge, not a fade');
-    await waitQueue(page, 6);
+    await waitQueue(page, 12);
     const q = await queue(page);
     eq(q.length, 12, 'twelve songs are lined up');
     ok(q.every((x, i) => (i ? q[i - 1].a : 'Fleetwood Mac') !== x.a), 'no artist twice in a row in Up next: ' + q.map(x => x.a).join(' / '));
