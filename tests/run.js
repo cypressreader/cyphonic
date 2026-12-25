@@ -944,6 +944,31 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await R.sync(A); { const s = await st(A, 's2'); ok(s.aw.mine && s.aw.theirs && s.aw.old, 'updating: lessons from both sides are kept: ' + JSON.stringify(s.aw)); ok(await S(A, () => typeof DB.sb.stations.s2 === 'object'), 'and the new marks are written'); }
     } finally { await R.close(); }
   };
+  tests['survival1: only a clear no from the server signs anyone out, and the song is heard to its end'] = async () => {
+    const R = await acctRig(), gate = p => S(p, () => !document.getElementById('gate').hidden), old = { tokAt: Date.now() - 8 * 864e5 }, ask = p => S(p, () => acctCheck(true));
+    try {
+      const A = await R.dev('d0', { ...old, stations: [STN('s1', { now: TR('Dreams', 'Fleetwood Mac') })], cur: 's1' });
+      for (const bad of [500, 'offline', 503]) { R.bad = bad; await S(A, t => { DB.tokAt = t; ACT.fail = false; }, old.tokAt); await ask(A); ok(!await gate(A) && await S(A, () => !!DB.tok), 'eight days away and the server answers ' + bad + ': still signed in, nothing locked'); }
+      await A.reload(); await A.waitForFunction(() => !!window.__cy); await S(A, () => acctCheck()); await gear(A);
+      ok(await A.locator('#srvLost').isVisible() && /^Cyren’s server hasn’t answered since \w+ \d+\s+Music still works\. Your stations are safe on this phone\.\s+Save a backup$/.test(await text(A, '#srvLost')), 'Settings says so: ' + (await text(A, '#srvLost')).replace(/\n+/g, ' | ')); await shot(A, 'survival1');
+      { const b = await A.locator('#srvLost button').boundingBox(); ok(b.height >= 44, 'the button is easy to tap'); }
+      await S(A, () => { window.__lastExport = null; }); await A.click('#srvLost button'); await A.waitForFunction(() => !!window.__lastExport); ok(await S(A, () => !/"tok"/.test(window.__lastExport.data)), 'and saves a backup, without the sign-in');
+      R.bad = 0; await S(A, () => dispatchEvent(new Event('online'))); await A.waitForFunction(() => !document.getElementById('srvLost'), null, { timeout: 8000 }); ok(true, 'back online it asks again, and the message goes'); await S(A, () => closeSheet());
+      /* the server's own storage stumbles: an error, never a no */
+      const get = R.K.CY.get; R.K.CY.get = async () => { throw new Error('KV get() limit exceeded for the day.'); }; const me = await R.call('acct', { op: 'me' }, R.own); R.K.CY.get = get; ok(me.s === 503, 'trouble in the server’s storage is not a no: ' + me.s);
+      R.K.CY.get = async (k, t) => k === 'signkey' ? null : get(k, t); const m2 = await R.call('acct', { op: 'me' }, R.own); R.K.CY.get = get; ok(m2.s === 500 && (await R.call('acct', { op: 'me' }, R.own)).s === 200, 'and a key that cannot be found for a moment is never replaced');
+      const pg = async (tok, env) => { const r = await R.W.fetch(new Request('https://cypressreader.com/Cyren/', { headers: { cookie: 'cyt=' + tok } }), env || R.env); return [r.status, await r.text()]; };
+      { const [st, h] = await pg(R.own, { CY: { get: async () => { throw new Error('x'); } } }); ok(st === 503 && /Cyren is busy/.test(h) && /Try again in a minute/.test(h) && !/<form/.test(h), 'the web page says Cyren is busy, not "sign in"'); }
+      { const [st, h] = await pg('a.b'); ok(st === 200 && /<form/.test(h), 'a bad sign-in still gets the sign-in page'); }
+      /* one stray no, then a yes */
+      let n = 0; R.bad = (p, m, b) => b && b.op === 'me' && !n++ ? 401 : 0; await ask(A); ok(n === 2 && !await gate(A), 'one no is asked again before anything happens'); R.bad = 0;
+      /* a real no while a song plays */
+      const B = await R.dev('d1', { stations: [] }); await S(A, () => { wantPlay = true; playTrack(curSt(), curSt().now); }); await A.waitForFunction(() => !au.paused && au.currentTime > .1, null, { timeout: 8000 });
+      await S(B, () => apiPost('acct', { op: 'rmdev', name: 'Ann', dev: 'd0' })); await ask(A); ok(!await gate(A) && await S(A, () => !au.paused), 'removed elsewhere: the song goes on'); ok(/plays to its end/.test(await toastText(A)), 'and it says what comes');
+      await S(A, () => songDone(curSt())); await A.waitForSelector('#gate:not([hidden])'); ok(await S(A, () => au.paused && !DB.tok), 'at the end of the song the sign-in page is there'); ok(/signed out/.test(await text(A, '#gateErr')), 'with the reason');
+      const C = await R.dev('d2'); await R.call('acct', { op: 'rmdev', name: 'Ann', dev: 'd2' }, await R.tok('d3')); await S(C, () => acctCheck(true)); ok(await gate(C), 'with nothing playing a removed device is locked at once');
+    } finally { await R.close(); }
+  };
   tests['21 Dec: sign-in on the server is sturdier, and a day without saves is said plainly'] = async () => {
     const W = await worker(), K = kv(), env = { CY: K.CY }, acct = (b, tok, h, e) => wCall(W, e || env, 'acct', b, tok, h);
     eq((await acct({ op: 'setup', u: 'Ann', p: 'seven77', dev: 'd1' })).d.error, 'short', 'a new password needs 8 characters');

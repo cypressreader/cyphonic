@@ -839,6 +839,7 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 .srow .sic{width:38px;height:38px;border-radius:11px;background:var(--el);display:grid;place-items:center;color:var(--ink);flex:none}.srow .sic svg{color:inherit;width:20px;height:20px}
 .srow.nav small{display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px;font-weight:400}
 .srow.nav em{flex:none;max-width:40%;text-align:right}
+.txtb{background:none;border:0;padding:0;min-height:44px;color:var(--mint);font:inherit;font-weight:600;text-align:left}
 .tseg{display:flex;flex-wrap:wrap;gap:8px}
 .tseg button{flex:1 1 auto;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:var(--el);color:var(--ink);font:inherit;font-size:15px;font-weight:600}
 .tseg button[aria-checked=true]{background:var(--mint);color:var(--on)}
@@ -2399,7 +2400,7 @@ let ytLooking='',wantPlay=false,tok=0,fails=0,loadingNow=false,startedAt=0,misfi
 function fmt(x){x=Math.max(0,Math.floor(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
 let verT=0;
 async function playTrack(st,tr,o){
- o=o||{};if(tr.go&&st.kind==='playlist'&&goOn(st,tr,o))return;const my=++tok;
+ o=o||{};if(tr.go&&st.kind==='playlist'&&goOn(st,tr,o))return;if(ACT.out){acctLock(ACT.out);return}const my=++tok;
  if(NET.wait){NET.wait=false;clearTimeout(NET.t)}if(!o.auto&&NET.k!==tr.k)NET.n=0;
  /* remember what was playing, so Previous can go back to it */
  if(st.now&&st.now.k!==tr.k&&!o.back){st.past=st.past||[];st.past.push(st.now);if(st.past.length>20)st.past.shift()}
@@ -3422,7 +3423,7 @@ async function aiSend(st,tr,ev,say,btn){
  const r=await aiPost({say,ctx:aiCtx(st,tr,ev)});
  if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent='Send'}
  const d=r.data||{};
- if(r.status===401){acctLock('Please sign in again.');return}
+ if(r.status===401){acctCheck(true);toast('Cyren didn’t answer. Try again in a minute.');return}
  if(r.status!==200||typeof d.reply!=='string'){toast(d.error==='day'?`That’s today’s ${d.day||40} requests to Cyren. More tomorrow.`:d.error==='month'?'Tell Cyren is paused until next month.':d.error==='credit'?'Tell Cyren is out of credit for now.':d.error==='off'?'Tell Cyren isn’t set up yet.':'Cyren didn’t answer. Try again in a minute.');return}
  if(sheetKind==='ai'||sheetKind==='station')closeSheet();
  const wr=tr&&ev!=='liked'&&((d.actions||[]).some(x=>x&&x.do==='wrong_recording')||WRONGREC.test(say))&&wrongRec(st,tr);
@@ -3486,7 +3487,7 @@ async function buildAsk(){
  const top=Object.values(DB.artists).filter(a=>a.n&&a.w>0).sort((a,b)=>b.w-a.w).slice(0,12).map(a=>a.n);
  const r=await apiPost('ai',{mode:'build',say:BQ.say,qa:BQ.qa,ctx:{artists_they_like:top,their_stations:DB.stations.filter(s=>s.kind!=='playlist').slice(-10).map(s=>s.name),about_me:DB.aim||''}});
  BQ.busy=false;const d=r.data||{};
- if(r.status===401){closeSheet();acctLock('Please sign in again.');return}
+ if(r.status===401){closeSheet();acctCheck(true);toast('Cyren didn’t answer. Try again in a minute.');return}
  if(r.status!==200||d.refused||(!d.done&&!d.ask)){closeSheet();toast(d.error==='day'?`That’s today’s ${d.day||40} requests to Cyren. More tomorrow.`:d.error==='month'?'Tell Cyren is paused until next month.':d.refused?'Cyren can’t build that one. Try describing it another way.':'Cyren didn’t answer. Try again in a minute.');return}
  if(!d.done&&BQ.qa.length<2){BQ.q=d.ask;BQ.ch=(d.choices||[]).slice(0,4);if(sheetKind==='build')resheet(buildHtml());setTimeout(()=>{const c=$('sheetBody').querySelector('.chip');if(c)c.focus()},60);return}
  buildStation(d.station||{});
@@ -3530,7 +3531,7 @@ let gateMode='in';
 /* on the web the server sends the app only with a sign-in cookie (worker GATE), so the cookie follows the sign-in */
 const tokSet=t=>{DB.tok=t||'';if(location.hostname==='cypressreader.com')document.cookie=t?'cyt='+t+'; path=/Cyren; max-age=31536000; secure; samesite=lax':'cyt=; path=/Cyren; max-age=0'};
 function acctLock(msg){
- tokSet('');DB.own=false;save();renderApp();if(!GATE)return;
+ ACT.out='';tokSet('');DB.own=false;save();renderApp();if(!GATE)return;
  try{au.pause()}catch(e){}
  for(const el of document.body.children)if(el.id!=='gate'&&el.tagName!=='SCRIPT')el.inert=true;
  /* 7.7 fix (a build stopped on it): a second lock while the sign-in screen is up (a background request turned away) no longer wipes a password just typed, or moves the cursor out of the password box (the rest of it was typed into the username, in plain sight) */
@@ -3552,15 +3553,23 @@ $('gateF').onsubmit=async e=>{
  $('gateErr').textContent=er==='devices'?`This account is already on ${r.data.lim} devices. Ask the owner to make room.`:er==='wrong'?'That username or password isn’t right.':er==='off'?'This account is turned off. Ask the owner.':er==='wait'?'Too many tries. Wait an hour and try again.':er==='taken'?'Cyren already has an owner. Sign in instead.':er==='full'?'Cyren is busy until tomorrow. Try again then.':er==='bad'?'Use 2 to 30 letters or numbers for the username.':r.status===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.';
  if(er==='taken')acctLock();
 };
-async function acctCheck(force){
- if(!GATE)return;if(!DB.tok){acctLock();return}
- if(!force&&nowMs()-(DB.tokAt||0)<20*3600e3)return;
- const r=await apiPost('acct',{op:'me'});
- if(r.status===200){DB.tokAt=nowMs();DB.me=r.data.n;DB.own=!!r.data.owner;save()}
- else if(r.status===401)acctLock('You’ve been signed out. Sign in again.');
- else if(nowMs()-(DB.tokAt||0)>7*DAY)acctLock('Connect to the internet to keep listening.');
-}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)acctCheck()});
+/* survival1: only a clear no from Cyren's server signs anyone out, said twice, 10 seconds apart; the song playing is heard to its end first (ACT.out). No answer, or an error,
+   changes nothing, for however long: after a week Settings says so (ACT.fail). */
+const ACT={busy:null,fail:false,out:''};
+function acctCheck(force){
+ if(!GATE)return Promise.resolve();if(!DB.tok){acctLock();return Promise.resolve()}
+ if(!force&&nowMs()-(DB.tokAt||0)<20*3600e3)return Promise.resolve();
+ return ACT.busy||(ACT.busy=acctAsk().finally(()=>{ACT.busy=null}))}
+async function acctAsk(){const t=DB.tok;let r=await apiPost('acct',{op:'me'});
+ if(r.status===401){await sleep(TEST.fast?300:10000);if(DB.tok!==t)return;r=await apiPost('acct',{op:'me'})}
+ if(DB.tok!==t)return;const was=ACT.fail;ACT.fail=r.status!==200&&r.status!==401;
+ if(r.status===200){DB.tokAt=nowMs();DB.me=r.data.n;DB.own=!!r.data.owner;save();if(was)reAbout();return}
+ if(r.status!==401){if(!was)reAbout();return}
+ const w=r.data.why,msg=w==='off'?'You’ve been signed out: this account is turned off. Ask the owner.':w==='pw'?'You’ve been signed out because the password changed. Sign in with the new one.':'You’ve been signed out. Sign in again.';
+ DB.tokAt=0;save();const n=(curSt()||{}).now;
+ if(wantPlay&&!au.paused&&n&&!n.live){ACT.out=msg;toast('You’ve been signed out. This song plays to its end first.')}else acctLock(msg)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)acctCheck()});addEventListener('online',()=>acctCheck());
+au.addEventListener('pause',()=>{if(ACT.out)setTimeout(()=>{if(ACT.out&&au.paused&&!loadingNow)acctLock(ACT.out)},TEST.fast?300:4000)});
 /* 6.8: stations, likes and settings travel with the account (David: "if they sign on a different phone or the website it
    has all of their stations likes dislikes etc saved"). The server keeps one copy a person (worker sync). Each device
    merges three ways against a fingerprint of what it last saved there (DB.sb), so a change made on either side is kept:
@@ -3702,7 +3711,7 @@ document.addEventListener('visibilitychange',sySee);
 let PEO=null,PSel='',PShow=false;
 async function peopleLoad(op,extra){
  const r=await apiPost('acct',Object.assign({op:op||'list'},extra||{}));
- if(r.status===401){acctLock('Please sign in again.');return false}
+ if(r.status===401){acctCheck(true);toast('That didn’t work. Try again.');return false}
  if(r.status!==200){toast(r.data.error==='exists'?'That username is taken.':r.data.error==='name'?'Use 2 to 30 letters or numbers for the username.':r.data.error==='short'?'Use at least 8 characters for the password.':r.data.error==='full'?'Cyren is busy until tomorrow. Try again then.':r.status===0?'Can’t reach Cyren. Check your internet.':'That didn’t work. Try again.');return false}
  if(r.data.t){tokSet(r.data.t);DB.tokAt=nowMs();save()}PEO=r.data;reAbout();return true;
 }
@@ -5334,7 +5343,8 @@ function aboutSheet(){
  <section><h3>Storage used: ${stUsed()}%</h3><p class="sub">When it fills up, Cyren lets go of old song notes first (covers, lyrics, facts). Your stations, likes, history and settings always stay.</p></section>
  <section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>`;
  if(setPg==='about')return back+`<section><h3>${v}</h3><p class="sub">Free. No account. Everything stays on this phone.</p><p class="fine">No song repeats within 3 hours, and no artist plays twice in a row.</p><p class="fine">Music data: ListenBrainz, MusicBrainz, AcousticBrainz, Apple, YouTube, LRCLIB, Wikipedia</p></section>`;
- return `${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<h3 class="sgh">Listening</h3><section class="rows">${row('play','Playback',ytHttp()&&(IYT()?DB.ytI===true:DB.yt!==false)?'Full songs':'Previews','','<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>','Full songs or previews, how songs change')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off','','<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>','The words, following the song')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk],'','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>','Dark, light or follow your phone')}${row('app','Music app',esc(appName()),'','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>','Where a song opens in full')}</section>
+ const lost=GATE&&DB.tok&&ACT.fail&&nowMs()-(DB.tokAt||0)>7*DAY;
+ return `${lost?`<section class="rows" id="srvLost"><div class="srow" style="align-items:flex-start;padding:12px 0 4px"><i class="sic">${ic('<path d="M7 18h10.5M20.4 16.4A4 4 0 0 0 17.5 10h-.6A6 6 0 0 0 9 6.3M6.3 9.4A4.4 4.4 0 0 0 7 18"/><path d="M4 4l16 16"/>')}</i><span><b>Cyren’s server hasn’t answered${DB.tokAt?' since '+when(DB.tokAt):' for a while'}</b><small style="display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px">Music still works. Your stations are safe on this phone.</small><button class="txtb" data-o="backup">Save a backup</button></span></div></section>`:''}${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<h3 class="sgh">Listening</h3><section class="rows">${row('play','Playback',ytHttp()&&(IYT()?DB.ytI===true:DB.yt!==false)?'Full songs':'Previews','','<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>','Full songs or previews, how songs change')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off','','<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>','The words, following the song')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk],'','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>','Dark, light or follow your phone')}${row('app','Music app',esc(appName()),'','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>','Where a song opens in full')}</section>
  <h3 class="sgh">Your stations</h3><section class="rows">${row('','Your taste','','taste','<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>','Artists you like and ones to play less')}${row('lb','Better suggestions',DB.lbu?'On':'Off','','<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>','Learn from your plays on ListenBrainz')}${row('ai','Tell Cyren',aiOn()?'On':'Off','','<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/>','Say why a song was wrong, in a sentence')}</section>
  <h3 class="sgh">Your data</h3><section class="rows">${DB.tok?row('acct','Account',esc(DB.me||''),'','<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',''):''}${DB.own?row('people','People','','','<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/>','Who can use this Cyren'):''}${row('backup','Backup and reset','','','<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 17v3h16v-3"/>','Save everything to a file, or start over')}</section>
  <h3 class="sgh">Cyren</h3>

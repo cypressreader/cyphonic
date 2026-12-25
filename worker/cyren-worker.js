@@ -99,6 +99,8 @@ async function hashPw(pw, salt) {
 }
 async function signKey(env) {
   let k = await env.CY.get('signkey');
+  /* only before the first account: a storage that forgets for a moment must never get a new key, which would sign everyone out */
+  if (!k && await env.CY.get('owner')) throw new Error('storage');
   if (!k) { k = b64(crypto.getRandomValues(new Uint8Array(32))); await env.CY.put('signkey', k); }
   return crypto.subtle.importKey('raw', ub64(k), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
@@ -106,19 +108,23 @@ async function mint(env, u, dev, x) {
   const body = b64(enc.encode(JSON.stringify(Object.assign({ u: u.n.toLowerCase(), d: dev, g: u.g || 0 }, x ? { x } : {}))));
   return body + '.' + b64(new Uint8Array(await crypto.subtle.sign('HMAC', await signKey(env), enc.encode(body))));
 }
-/* the person a token belongs to, or null: a bad signature, a changed password, a removed device or a person turned off */
+/* the person a token belongs to, or null: a bad signature, a changed password, a removed device or a person turned off. The reason is kept in WHY for the app.
+   Trouble with the storage is not a no: it goes on as an error, and is answered "busy" */
+const WHY = new WeakMap();
 async function who(req, env) {
+  const no = w => { WHY.set(req, w); return null; };
   const ck = (req.headers.get('cookie') || '').match(/(?:^|;\s*)cyt=([\w.-]+)/);
   const t = req.headers.get('x-cyren-token') || (ck ? ck[1] : ''), [body, sig] = t.split('.');
-  if (!body || !sig || !env.CY) return null;
-  try {
-    if (!await crypto.subtle.verify('HMAC', await signKey(env), ub64(sig), enc.encode(body))) return null;
-    const c = JSON.parse(new TextDecoder().decode(ub64(body))), u = await env.CY.get(ukey(c.u), 'json');
-    if (!u || u.off || (u.g || 0) !== c.g) return null;
-    /* x: signed in on a day the list of devices could not be saved: good for three days, and written down as soon as it can be */
-    if (!u.dev[c.d]) { if (!(c.x > Date.now()) || (u.gone || []).includes(c.d) || Object.keys(u.dev).length >= (u.lim || LIM)) return null; u.dev[c.d] = { first: Date.now(), dn: 'A device', last: 0 }; }
-    u.cur = c.d; return u;
-  } catch (e) { return null; }
+  if (!body || !sig || !env.CY) return no('none');
+  const key = await signKey(env);
+  let c; try { if (!await crypto.subtle.verify('HMAC', key, ub64(sig), enc.encode(body))) return no('bad'); c = JSON.parse(new TextDecoder().decode(ub64(body))); } catch (e) { return no('bad'); }
+  const u = await env.CY.get(ukey(c.u), 'json');
+  if (!u) return no('gone');
+  if (u.off) return no('off');
+  if ((u.g || 0) !== c.g) return no('pw');
+  /* x: signed in on a day the list of devices could not be saved: good for three days, and written down as soon as it can be */
+  if (!u.dev[c.d]) { if (!(c.x > Date.now()) || (u.gone || []).includes(c.d) || Object.keys(u.dev).length >= (u.lim || LIM)) return no('device'); u.dev[c.d] = { first: Date.now(), dn: 'A device', last: 0 }; }
+  u.cur = c.d; return u;
 }
 async function pwKey(env) {
   let k = await env.CY.get('pwkey');
@@ -166,11 +172,11 @@ async function acct(req, env) {
     const known = !!u.dev[dev];
     u.dev[dev] = Object.assign(u.dev[dev] || { first: now }, { dn, last: now });
     const kept = op === 'setup' ? await save(env, u).then(() => true) : await note(save(env, u));
-    if (op === 'setup') await env.CY.put('owner', n.toLowerCase());
+    if (op === 'setup') { await signKey(env); await env.CY.put('owner', n.toLowerCase()); }
     return json({ t: await mint(env, u, dev, kept || known ? 0 : now + 72 * HOUR), n: u.n, owner: !!u.owner });
   }
   const me = await who(req, env);
-  if (!me) return json({ error: 'signin' }, 401);
+  if (!me) return json({ error: 'signin', why: WHY.get(req) }, 401);
   if (op === 'me') {
     const d = me.dev[me.cur];
     if (now - (d.last || 0) > 6 * HOUR) { d.last = now; await note(save(env, me)); }
@@ -564,6 +570,7 @@ f.onsubmit=async ev=>{ev.preventDefault();if(!u.value.trim()||!p.value){e.textCo
  const x=r.d.error;e.textContent=x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':x==='short'?'Use at least 8 characters for the password.':x==='full'?'Cyren is busy until tomorrow. Try again then.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'};
 </script></body></html>`;
 
+const BUSY = GATE.replace(/<form[\s\S]*<\/script>/, '</main>').replace(/<p id="i"[\s\S]*?<\/p>/, '').replace('Sign in to Cyren</h1>', 'Cyren is busy</h1>').replace('Use the username and password you were given.', 'Try again in a minute. You are still signed in.');
 /* 6.7's relay did not work: Apple turns away requests from Cloudflare's servers (search 429, lookup 403). The browser asks
    Apple itself, as before 6.7; this only sends a 6.7 page there. */
 async function apple(req, env, path, search) {
@@ -574,7 +581,9 @@ async function apple(req, env, path, search) {
 async function file(req, rest, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Not found', { status: 404 });
   const p = rest || 'index.html';
-  if (p.endsWith('.html') && !(await who(req, env))) return new Response(GATE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  let me = null;
+  if (p.endsWith('.html')) try { me = await who(req, env); } catch (e) { return new Response(BUSY, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } }); }
+  if (p.endsWith('.html') && !me) return new Response(GATE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
   /* 9.7: webp added (David: a friend on the web saw no pictures; every cover, tile and Explore picture since 9.4.2 is .webp and was refused) */
   if (!/^[\w-]+(\/[\w-]+)*\.(html|js|css|png|webp|webmanifest|json|woff2?|ttf|svg)$/.test(p)) return new Response('Not found', { status: 404 });
   let r = await fetch(RAW + p, { cf: { cacheTtl: 120, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
