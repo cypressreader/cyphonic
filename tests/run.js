@@ -4960,6 +4960,55 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(mem.first === 35 && mem.later === 60, `M12: one failed group of artists does not stop the others (${mem.first} of 60), and is asked again (${mem.later})`);
     await ctx.close();
   };
+  tests['survival4: a refused night says why and stops asking, and the morning check looks at Cyren too'] = async () => {
+    const { spawn, spawnSync } = require('child_process'), R = path.join(__dirname, '..'), os = require('os'), W = fs.mkdtempSync(path.join(os.tmpdir(), 'listen-'));
+    /* the nightly listen with everything around it stood in: 230 songs to hear, and a server that answers each save as told ('' saves) */
+    fs.writeFileSync(W + '/t.py', `
+import sys, json, io, time, urllib.error
+sys.path.insert(0, ${JSON.stringify(path.join(R, 'scripts/sound'))}); sys.argv = ['measure.py']
+import measure as M
+plan = json.loads(sys.stdin.read()); puts = []; naps = []; clock = [0.0]
+def get(url, data=None, headers=None, timeout=30):
+    if url.endswith('snd/queue'):
+        return json.dumps({'s': [{'k': 'k%d' % i, 't': 'Secret Title %d' % i, 'a': 'A'} for i in range(plan['songs'])]}).encode()
+    if url.endswith('snd/put'):
+        a = plan['answers'][min(len(puts), len(plan['answers']) - 1)]; puts.append(len(data['r']))
+        if a:
+            raise urllib.error.HTTPError(url, 503, 'Service Unavailable', {}, io.BytesIO(a.encode()))
+    return b'{}'
+class Ear:
+    def hear(self, f):
+        clock[0] += plan.get('each', 1); return {'bpm': 100}
+M.get = get; M.auth = lambda: {}; M.preview = lambda t, a: 'http://x/a.m4a'; M.Ear = Ear; M.feel = lambda *a: None
+M.time.sleep = naps.append; M.time.time = lambda: clock[0]
+code = 0
+try:
+    M.main()
+except SystemExit as e:
+    code = e.code
+print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1), 'code': code}))
+`);
+    const night = plan => { const r = spawnSync('python3', ['-I', '-B', '-c', 'import runpy;runpy.run_path(' + JSON.stringify(W + '/t.py') + ')'], { input: JSON.stringify(plan), encoding: 'utf8', timeout: 60000, env: { ...process.env, GITHUB_STEP_SUMMARY: W + '/sum.md' } }), m = /RESULT (.*)/.exec(r.stdout); return m ? { ...JSON.parse(m[1]), out: r.stdout } : { puts: [], out: r.stdout + r.stderr }; };
+    const good = night({ songs: 230, answers: [''] }), full = night({ songs: 230, answers: ['', '{"error":"full"}'] }), busy = night({ songs: 230, answers: ['error code: 1102'] }), once = night({ songs: 230, answers: ['error code: 1102', ''] }), long = night({ songs: 230, answers: [''], each: 60 });
+    eq(good.puts.join() + ' ' + good.code, '50,50,50,50,30 0', 'a good night saves every 50 songs');
+    ok(full.puts.join() === '50,50' && full.code === 0 && /day's limit is used up/.test(full.out) && /stopping for tonight/.test(full.out), 'the day\'s limit is used up: said so, and it stops for the night: ' + full.puts + ' ' + full.out.slice(-300));
+    ok(busy.puts.slice(0, 5).join() === '50,100,150,200,230' && busy.puts.length === 7 && busy.naps <= 90 && busy.code === 1 && /too much work at once \(error 1102\)/.test(busy.out), 'any other refusal: 50 more songs before the next try, unsaved songs stay in line, and a night that saved nothing counts as failed: ' + JSON.stringify([busy.puts, busy.naps, busy.code]));
+    ok(once.puts.join() === '50,100,50,50,30' && once.code === 0, 'after one refusal the songs in line go with the next 50: ' + once.puts);
+    ok(long.puts.reduce((a, b) => a + b, 0) === 101 && long.code === 0 && /time is up/.test(long.out), 'it stops in time to save, before the job\'s own limit cuts it off: ' + long.puts);
+    const sum = fs.readFileSync(W + '/sum.md', 'utf8'); ok(/Refused 7 times: too much work at once/.test(sum) && !/Secret/.test(sum), 'the night in a few lines, without a song\'s name');
+    /* the morning check, asked about the listen and Cyren's own server only */
+    let run1 = { status: 'completed', conclusion: 'success', created_at: new Date().toISOString(), html_url: 'http://run/1' }, page1 = '<title>Cyren</title><form><input></form>', code1 = 200; const asked = [];
+    const srv = http.createServer((q, r) => { asked.push(q.method + ' ' + q.url); if (/workflows/.test(q.url)) return r.end(JSON.stringify({ workflow_runs: [{ status: 'in_progress', created_at: new Date().toISOString() }, run1] })); r.statusCode = code1; r.end(page1); }).listen(0, '127.0.0.1'); await new Promise(r => srv.once('listening', r));
+    fs.writeFileSync(W + '/fast.js', 'const st=globalThis.setTimeout;globalThis.setTimeout=(f,ms,...a)=>st(f,0,...a);');
+    const morning = () => new Promise(res => { const b = 'http://127.0.0.1:' + srv.address().port, p = spawn(process.execPath, ['-r', W + '/fast.js', path.join(R, 'scripts/services-check.js')], { env: { ...process.env, ONLY: 'Cyren|nightly listen', CYREN_WEB: b + '/Cyren/', GH_API: b, DOWN: W + '/down.txt', NO_PROXY: '127.0.0.1' } }); p.stdout.resume(); p.on('exit', c => res([c, c && fs.existsSync(W + '/down.txt') ? fs.readFileSync(W + '/down.txt', 'utf8') : ''])); });
+    const m0 = await morning(); asked.length = 0; run1.conclusion = 'cancelled'; const m1 = await morning(), n1 = asked.filter(x => /workflows/.test(x)).length; code1 = 503; page1 = 'error code: 1027'; const m2 = await morning();
+    run1 = { ...run1, conclusion: 'success', created_at: new Date(Date.now() - 50 * 36e5).toISOString() }; const m3 = await morning(); srv.close();
+    ok(m0[0] === 0 && m1[0] === 1 && /^\*\*Extras missing\*\*\n- New songs wait/.test(m1[1]) && /cut off before the end/.test(m1[1]) && n1 === 3, 'the morning check notices a night that was cut off, after three tries: ' + JSON.stringify([m0, m1, n1]));
+    ok(/^\*\*Music stops\*\*\n- On the web only/.test(m2[1]) && /error code: 1027/.test(m2[1]) && m2[1].indexOf('Extras missing') > 0, 'the email starts with the worst, in a listener\'s words: ' + m2[1]);
+    ok(/50 hours ago/.test(m3[1]) && asked.every(x => x.startsWith('GET ')), 'a listen that stopped running is noticed, and nothing is ever sent to be saved');
+    const wf = fs.readFileSync(path.join(R, '.github/workflows/services-check.yml'), 'utf8'); ok(/actions: read/.test(wf) && /GH_TOKEN[^\n]*\n\s+run: set -o pipefail; node scripts\/services-check/.test(wf), 'the morning check may read how the night ended');
+    fs.rmSync(W, { recursive: true, force: true });
+  };
   tests['21 Dec: the nightly job keeps each list to its style, tidies doubled titles, and never publishes a trial to listeners'] = async () => {
     const os = require('os'), { execFileSync, spawnSync } = require('child_process'), R = path.join(__dirname, '..'), W = fs.mkdtempSync(path.join(os.tmpdir(), 'onair-'));
     /* stand-ins for every service the job asks; no waiting */
