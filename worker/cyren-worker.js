@@ -624,7 +624,7 @@ input{width:100%;height:50px;border-radius:16px;border:1.5px solid #25292b;backg
 #w ul{list-style:none;margin:24px 0 0;padding:0;border:1.5px solid #25292b;border-radius:16px;background:#1b1e20}#w li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:10px 14px 10px 16px;box-sizing:border-box}#w li+li{border-top:1px solid #33383a}#w b{display:block;font-weight:600;overflow-wrap:anywhere}#w small{display:block;color:#a7a7a7;font-size:14px}#w small.lg{color:#4DE6A6}#w p{color:#fff}#w p.er{color:#ff8a80;margin-top:14px}
 #w button{margin:0;width:auto;min-height:46px;padding:0 18px;background:#33383a;color:#fff;font-size:16px;flex:none}#w button.can{display:block;margin:12px auto 0;background:none;color:#a7a7a7}
 button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#i{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#ddd}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}#v{font-size:15px;text-align:center}</style></head>
-<body><main><img src="logo.png" alt=""><h1 id="h">Cyren</h1><p id="s">Free radio that learns what you like.</p><p id="k" hidden></p><p id="i" hidden>On iPhone, sign in here first. Then tap Share and Add to Home Screen: on a recent iPhone, Cyren opens there already signed in.</p>
+<body><main><img src="logo-1.webp" alt=""><h1 id="h">Cyren</h1><p id="s">Free radio that learns what you like.</p><p id="k" hidden></p><p id="i" hidden>On iPhone, sign in here first. Then tap Share and Add to Home Screen: on a recent iPhone, Cyren opens there already signed in.</p>
 <form id="f" novalidate><label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
 <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p><p id="v">Cyren is by invitation. Ask the person who sent it to you. Whoever gave you your password can see it.</p></form><div id="w" hidden></div></main>
 <script>
@@ -663,9 +663,12 @@ async function apple(req, env, path, search) {
   return new Response(null, { status: 307, headers: { location: 'https://itunes.apple.com/' + path + search, 'cache-control': 'no-store' } });
 }
 
+/* web4: what a browser gets in place of sw.js while the setting SW_OFF is there: it throws the kept pages away and removes itself */
+const SW_END = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))).then(()=>self.registration.unregister())));`;
 async function file(req, rest, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Not found', { status: 404 });
   const p = rest || 'index.html';
+  if (p === 'sw.js' && env.SW_OFF) return new Response(SW_END, { headers: { 'content-type': TYPES.js, 'cache-control': 'no-store' } });
   let me = null;
   if (p.endsWith('.html')) try { me = await who(req, env); } catch (e) { return new Response(BUSY, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } }); }
   if (p.endsWith('.html') && !me) return new Response(GATE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -674,9 +677,14 @@ async function file(req, rest, env) {
   let r = await fetch(RAW + p, { cf: { cacheTtl: 120, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
   if (r.status === 404) r = await fetch(RAW_MAIN + p, { cf: { cacheTtl: 120, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) return new Response('Not found', { status: 404 });
-  const ext = p.split('.').pop();
-  return new Response(r.body, { headers: { 'content-type': TYPES[ext] || 'application/octet-stream', 'x-content-type-options': 'nosniff',
-    'cache-control': ext === 'html' ? 'private, no-store' : ext === 'webmanifest' ? 'no-cache' : 'public, max-age=3600' } });
+  const ext = p.split('.').pop(), tag = (r.headers.get('etag') || '').replace(/^W\//, ''), html = ext === 'html';
+  /* web4: the page is asked for each time, and sent again only when it changed (never without the sign-in above). Lettering and pictures stay 30 days: one that changes gets a
+     new name (scripts/csp.js checks that) */
+  const h = { 'content-type': TYPES[ext] || 'application/octet-stream', 'x-content-type-options': 'nosniff',
+    'cache-control': html ? 'private, no-cache' : ext === 'webmanifest' || p === 'sw.js' ? 'no-cache' : /^(fonts|covers)\/|^logo-\d/.test(p) ? 'public, max-age=2592000' : 'public, max-age=3600' };
+  if (html) { h['x-cyren-app'] = '1'; h.vary = 'Cookie'; }
+  if (tag) { h.etag = 'W/' + tag; if ((req.headers.get('if-none-match') || '').split(',').some(x => x.trim().replace(/^W\//, '') === tag)) return new Response(null, { status: 304, headers: h }); }
+  return new Response(r.body, { headers: h });
 }
 
 export default {

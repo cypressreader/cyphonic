@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-1hTPa6GNqDahvyb5mRg3UxiCBVx/VJV7yHpboz21MrU=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-tWKlTavwyB1fMayysf4C7jwTaesPdJccy6wDPuxN7PQ=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -271,7 +271,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .gsw{list-style:none;margin:24px 0 0;padding:0;border:1.5px solid var(--line);border-radius:16px;background:var(--panel)}.gsw li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:10px 14px 10px 16px;box-sizing:border-box}.gsw li+li{border-top:1px solid var(--line)}.gsw b{display:block;font-weight:600;font-size:17px;overflow-wrap:anywhere}.gsw small{display:block;color:var(--soft);font-size:14px}.gsw .lg{color:var(--mint)}
 .gate .gsw .btn{margin:0;width:auto;flex:none;font-size:16px;background:var(--el);border-color:transparent}.gcan{display:block;margin:4px auto 0;min-height:48px;padding:0 24px;border:0;background:none;color:var(--soft);font:inherit;font-weight:600}
 .think{position:relative;display:inline-block;width:32px;height:32px;flex:none;vertical-align:middle}.think img{display:block;width:100%;height:100%;animation:thGlow 2.6s ease-in-out infinite alternate}
-.think i{position:absolute;inset:0;-webkit-mask:url(logo.png) center/contain no-repeat;mask:url(logo.png) center/contain no-repeat;background:linear-gradient(120deg,transparent 30%,#8ff7d0 42%,#7cc8ff 50%,#c9a8ff 58%,transparent 70%) 0 0/300% 300%;opacity:.9;animation:thFlow 2.2s ease-in-out infinite}
+.think i{position:absolute;inset:0;-webkit-mask:url(logo-1.webp) center/contain no-repeat;mask:url(logo-1.webp) center/contain no-repeat;background:linear-gradient(120deg,transparent 30%,#8ff7d0 42%,#7cc8ff 50%,#c9a8ff 58%,transparent 70%) 0 0/300% 300%;opacity:.9;animation:thFlow 2.2s ease-in-out infinite}
 @keyframes thFlow{from{background-position:100% 100%}to{background-position:0 0}}@keyframes thGlow{to{filter:hue-rotate(25deg) brightness(1.12)}}
 @media (prefers-reduced-motion:reduce){.think img,.think i{animation:none}.think i{opacity:0}}
 .thinking{display:flex;align-items:center;gap:10px}
@@ -1086,7 +1086,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 <div class="app" id="app" role="main">
  <div class="backdrop" aria-hidden="true"><div class="blur" id="blur"></div><i class="b1"></i><i class="b2"></i><i class="bloom"></i></div>
  <header class="top">
-  <div class="brand"><span class="markbox" aria-hidden="true"><img id="mark" src="logo.png" width="34" height="34" alt=""></span><span>Cyren<small></small></span></div>
+  <div class="brand"><span class="markbox" aria-hidden="true"><img id="mark" src="logo-1.webp" width="34" height="34" alt=""></span><span>Cyren<small></small></span></div>
   <button class="gear" id="carBtn" aria-label="Car mode" aria-haspopup="dialog" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11M5 11h14a2 2 0 0 1 2 2v4H3v-4a2 2 0 0 1 2-2ZM6 17v2M18 17v2"/><path d="M7.5 14h.01M16.5 14h.01"/></svg></button>
   <button class="gear" id="outBtn" aria-label="Play on a speaker or headphones" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="10" height="18" rx="2"/><circle cx="10" cy="14.5" r="2.5"/><path d="M10 7.5h.01"/><path d="M18.5 9a5 5 0 0 1 0 6"/><path d="M21 6.5a9 9 0 0 1 0 11"/></svg></button>
   <button class="gear" id="gear" aria-label="Settings" aria-haspopup="dialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
@@ -1190,6 +1190,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 
  <section class="view" id="v-stations" aria-labelledby="h-st">
   <div class="lhead"><h1 id="h-st">Library</h1><button class="lplay" data-shuffle="1" id="libFab" aria-label="Play My Cyren"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play<span class="lpw"> My Cyren</span></button><button class="ib" id="libFind" aria-label="Search your library" aria-expanded="false" aria-controls="libFindRow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="ib" data-newpl="1" aria-label="New playlist" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <p class="fine" id="offL" role="status" style="margin:4px 0 14px" hidden>You’re offline. Music plays when you’re back online.</p>
   <h2 id="libSecH"></h2>
   <div id="lib0" hidden><p class="empty" style="margin:8px 0 14px">No stations yet</p><a class="btn solid" href="#start" style="text-decoration:none">Start a station</a></div>
   <div class="libbar">
@@ -1246,7 +1247,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
  <div id="sheetBody"></div>
 </div>
 
-<div class="gate" id="gate" hidden><div><div class="ghero"><img src="logo.png" width="72" height="72" alt=""></div><h1 id="gateH">Cyren</h1><p class="sub" id="gateSub"></p><div class="gpics" id="gatePics" aria-hidden="true"><img src="covers/air-S05.webp" width="96" height="96" alt=""><img src="covers/air-S09.webp" width="96" height="96" alt=""><img src="covers/air-S01.webp" width="96" height="96" alt=""></div><div class="gnote" id="gateNote" role="status" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.2"/></svg><span id="gateNoteT"></span></div>
+<div class="gate" id="gate" hidden><div><div class="ghero"><img loading="lazy" src="logo-1.webp" width="72" height="72" alt=""></div><h1 id="gateH">Cyren</h1><p class="sub" id="gateSub"></p><div class="gpics" id="gatePics" aria-hidden="true"><img loading="lazy" src="covers/air-S05.webp" width="96" height="96" alt=""><img loading="lazy" src="covers/air-S09.webp" width="96" height="96" alt=""><img loading="lazy" src="covers/air-S01.webp" width="96" height="96" alt=""></div><div class="gnote" id="gateNote" role="status" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.2"/></svg><span id="gateNoteT"></span></div>
  <form id="gateF" novalidate><label for="gateU">Username</label><input id="gateU" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
  <label for="gateP">Password</label><div class="gpw"><input id="gateP" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="100"><button type="button" id="gateShow" aria-pressed="false" aria-label="Show the password" aria-controls="gateP">Show</button></div>
  <button class="btn solid" id="gateGo" type="submit">Sign in</button><p class="err" id="gateErr" role="alert"></p><p class="ginv" id="gateInv">Cyren is by invitation. Ask the person who sent it to you. Whoever gave you your password can see it.</p></form><div id="gateSw" hidden></div></div></div>
@@ -3486,7 +3487,7 @@ function aiDo(st,d){
    station, picks its artists and sets its dials; the note it writes becomes the station's Tell Cyren memory (st.cn). */
 let BQ=null;
 /* thinking: the logo with soft color moving through its lines */
-const THINK='<span class="think" aria-hidden="true"><img src="logo.png" alt=""><i></i></span>';
+const THINK='<span class="think" aria-hidden="true"><img src="logo-1.webp" alt=""><i></i></span>';
 $('bIn').addEventListener('input',()=>{const e=$('bIn');$('bGo').disabled=!e.value.trim();e.style.height='';if(e.scrollHeight>e.clientHeight+2)e.style.height=e.scrollHeight+'px';e.classList.toggle('tall',e.offsetHeight>60)});
 const bOpenSet=on=>{$('bBody').hidden=!on;$('bOpen').setAttribute('aria-expanded',on)};$('bOpen').onclick=()=>{const on=$('bBody').hidden;bOpenSet(on);if(on)$('bIn').focus({preventScroll:true})};
 $('buildB').addEventListener('click',e=>{const b=e.target.closest('[data-bex]');if(!b)return;const i=$('bIn');i.value=b.textContent;i.dispatchEvent(new Event('input'));i.focus()});
@@ -3546,13 +3547,19 @@ async function apiPost(p,body,m='POST',tok){
 const DEVK='cyphonic.dev',devId=()=>{let k='';try{k=localStorage.getItem(DEVK)||''}catch(e){}if(!DB.dev){DB.dev=k||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));save()}if(k!==DB.dev)try{localStorage.setItem(DEVK,DB.dev)}catch(e){}return DB.dev};
 const devName=()=>{const u=navigator.userAgent,m=u.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/);return m&&!/^wv$|^K$/.test(m[1])?m[1].trim():/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android phone':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows computer':'A device'};
 let gateMode='in';
+/* web4: the web version keeps a copy of its page on the device (sw.js), thrown away when nobody is signed in */
+const swGo=()=>{const W=WEB&&navigator.serviceWorker;if(!W||!DB.tok)return;W.register('sw.js').catch(()=>{})},swDrop=()=>{if(WEB&&window.caches)caches.keys().then(k=>k.forEach(x=>caches.delete(x))).catch(()=>{})};
+/* without internet the Library is what there is to see, and it says so */
+const offLine=()=>{$('offL').hidden=!WEB||navigator.onLine!==false};
+addEventListener('online',offLine);addEventListener('offline',offLine);
 /* on the web the server sends the app only with a sign-in cookie (worker GATE), so the cookie follows the sign-in */
 /* web2: ck, the server set the cookie itself: Safari keeps such a one, and forgets one a page wrote after a week away */
 const WEB=location.hostname==='cypressreader.com',tokSet=(t,ck)=>{DB.tok=t||'';if(WEB&&!(t&&ck))document.cookie=t?'cyt='+t+'; path=/Cyren; max-age=31536000; secure; samesite=lax':'cyt=; path=/Cyren; max-age=0'};
 /* web2: a sign-in that is in the cookie but not in the page's own data (Cyren opened from the Home Screen after signing in in Safari, or Safari cleared the data): used, as the same device */
 function cytTake(){const t=WEB?(document.cookie.match(/(?:^|;\s*)cyt=([\w-]+\.[\w-]+)/)||[])[1]:'';if(!t)return 0;
  try{const d=JSON.parse(unb64u(t.split('.')[0])).d;if(!d)return 0;DB.tok=t;DB.dev=d;DB.tokAt=0;devId();save();return 1}catch(e){return 0}}
-function acctLock(msg){
+if(WEB&&navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.cyren==='out')acctCheck(true)});
+function acctLock(msg){swDrop();
  ACT.out='';tokSet('');DB.own=false;save();renderApp();if(!GATE)return;
  try{au.pause()}catch(e){}
  for(const el of document.body.children)if(el.id!=='gate'&&el.tagName!=='SCRIPT')el.inert=true;
@@ -6429,9 +6436,9 @@ addEventListener('hashchange',route);
   if(IOS&&!navigator.standalone&&!DB.a2hs&&DB.stations.length){DB.a2hs=1;save();setTimeout(()=>toast('Add Cyren to your Home Screen so your stations are kept.'),1500)}}
  if(st&&st.now){st.queue=st.queue||[];if(st.kind!=='playlist')st.seeds.forEach((s,i)=>loadSeed(st,s,seedTag(st,i)))}
  else if(st&&!st.now)DB.cur=null;
- renderApp();
+ renderApp();offLine();if(WEB&&navigator.onLine===false&&!/^#(bl|pl|st)=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#stations');
  route();bgGo();
- if(DB.dev)devId();acctCheck();setTimeout(syncNow,TEST.fast?200:1500);
+ if(DB.dev)devId();acctCheck(WEB&&navigator.serviceWorker&&navigator.serviceWorker.controller);/* a page kept on the device: the server is asked each time */setTimeout(swGo,TEST.fast?300:6000);setTimeout(syncNow,TEST.fast?200:1500);
  if(st&&st.now&&st.now.it&&!ytWanted()&&st.now.it.prev){au.src=st.now.it.prev;au.song=st.now.k}
  placeBack();
  setTimeout(()=>updateCheck(false),4000);
