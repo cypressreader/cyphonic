@@ -1569,6 +1569,32 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await noOverflow(page, 'station sheet'); await shot(page, 'phone-save-choices');
     await ctx.close();
   };
+  tests['25 Dec review: a mood keeps its own skips, a station can keep to itself, and songs that end while you sleep say nothing'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await S(page, () => { for (const [t, a] of [['Tiny Dancer', 'Elton John'], ['Dreams', 'Fleetwood Mac'], ['Africa', 'Toto']]) { DB.liked[keyOf(t, a)] = { t, a, ts: Date.now(), lp: 1, sid: 'x' }; touchArtist(a).w = 1; } save(); moodStation('chill'); });
+    await page.waitForFunction(() => { const s = curSt(); return s && s.now && s.sk === 'mood:chill' && !loadingNow; }, null, { timeout: 15000 });
+    const m = await S(page, () => { const st = curSt(), tr = st.now, ak = artistKey(tr.a), ar = A(ak); ar.w = 1; TEST.noRandom = true; const c = addCand(st, mkTrack('Other Song', tr.a, { src: 'fans', rank: 5 })), cx = { ex: new Set(), last: '', cnt: {}, relax: true }, s0 = scoreC(st, c, cx);
+      QS.n = 0; QS.hold = 0; skipNow(); const o = { w: ar.w, all: DB.skipped[tr.k] || 0, here: (st.skp || {})[tr.k] || 0, aw: st.aw[ak] }; QS.a = []; const sl = st.sl; delete st.sl; delete rtOf(st).echo; o.r = scoreC(st, c, cx) / s0; delete st.aw; o.r0 = scoreC(st, c, cx) / s0; TEST.noRandom = false; return o; });
+    ok(m.w === 1 && !m.all && m.here > 0 && m.aw < 0 && m.r < 0.98, 'a skip on a mood stays on that mood, and the artist keeps their place everywhere else: ' + JSON.stringify(m));
+    ok(m.r > 0.75 && Math.abs(m.r0 - 1) < 0.01, 'the mood still starts from the whole taste: ' + JSON.stringify(m));
+    eq(await S(page, () => ['mood:chill', 'mix:rock', 'mix:all', 'shuffle', 'gems', 'liked', 'air:S01', 'a|x'].map(sk => +keeps({ sk, air: /^air/.test(sk) ? 'S01' : '' })).join('')), '11000011', 'moods and mixes of one kind keep their own notes; mixes of everything answer to the whole app');
+    /* the switch */
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await settled(page);
+    await S(page, () => { openSheet('Tune', stationSheet(), null, 'station'); }); await page.waitForSelector('#sheet.show #stMore'); await page.click('#stMore summary'); await sleep(200);
+    const row = page.locator('label', { hasText: 'Keep this station to itself' }); ok(/Likes, skips and plays here don’t change your other stations or mixes\./.test(await row.innerText()) && !await row.locator('input').isChecked(), 'the switch is in Tune, under More, off by default');
+    const w0 = await S(page, () => { const st = curSt(), t = st.queue[0]; st.now = t; st.now.a = 'Kids Band'; st.now.t = 'Wheels Song'; st.now.k = keyOf(st.now.t, st.now.a); delete DB.artists['kids band']; DB.liked[st.now.k] = { t: st.now.t, a: st.now.a, ts: Date.now() + 5, lp: 1, sid: st.id }; touchArtist('Kids Band').w = 1; DB.hist.unshift({ k: st.now.k, t: st.now.t, a: st.now.a, sid: st.id, ts: Date.now() }); save(); return { warm: warmArtists().some(x => x[0] === 'kids band') }; });
+    await row.locator('input').click(); await sleep(50);
+    const probe = () => S(page, () => { const st = curSt(), o = { solo: !!st.solo, w: A('kids band').w, aw: 0 }; o.warm = warmArtists().some(x => x[0] === 'kids band'); o.seeds = moodSeeds().includes('Kids Band'); o.rabbit = rabbitSeed().a === 'Kids Band'; o.shuf = shufSrc().some(s => s.id === st.id); o.liked = likedAll().some(l => l.a === 'Kids Band'); o.hist = DB.hist[0].so || 0; return o; });
+    const on = await probe(); ok(w0.warm && on.solo && on.w === 0 && !on.warm && !on.seeds && !on.rabbit && !on.shuf && on.liked && on.hist === 1, 'switched on, its likes and plays leave the moods, mixes and My Cyren, and stay in Liked songs: ' + JSON.stringify(on));
+    const wr = await S(page, () => { const st = curSt(), o = {}, ar = A('kids band'), k = st.now.k; $('up').click(); o.un = [!!DB.liked[k], ar.w]; $('up').click(); o.re = [!!DB.liked[k].so, ar.w, st.aw['kids band'] || 0]; songDone(st); o.done = ar.w; const s2 = Object.assign({}, st, { id: 'elsewhere', solo: 0, aw: {} }); RT.elsewhere = rtOf(st); TEST.noRandom = true; const c = addCand(st, mkTrack('Wheels Song', 'Kids Band', { src: 'fans', rank: 1 })), cx = { ex: new Set(), last: '', cnt: {}, relax: true }; delete DB.lastPlay[c.k]; const a = scoreC(s2, c, cx); const l = DB.liked[k]; delete DB.liked[k]; o.same = Math.abs(a / scoreC(s2, c, cx) - 1) < 0.001; DB.liked[k] = l; TEST.noRandom = false; delete RT.elsewhere; save(); return o; });
+    eq(JSON.stringify(wr), '{"un":[false,0],"re":[true,0,0],"done":0,"same":true}', 'likes and finished songs there count there only');
+    await S(page, () => { soloSet(curSt(), false); }); const off = await probe(); ok(off.w === 1 && off.warm && !off.hist, 'switched off, they count again');
+    /* asleep */
+    const z = await S(page, () => { const st = curSt(), o = {}; const go = (at, quiet) => { SLEEP.at = at ? Date.now() + 9e6 : 0; TOUCH = Date.now() - quiet * 6e4; const a = st.now.a, w = A(artistKey(a)).w = 0; songDone(st); return +(A(artistKey(a)).w - w).toFixed(2); };
+      o.on = go(1, 16); o.mark = DB.hist.find(h => h.e === 'f' && h.zz) ? 1 : 0; o.early = go(1, 5); o.none = go(0, 60); SLEEP.at = Date.now() + 9e6; TOUCH = 0; o.z = asleep(); window.cyMedia('ff'); o.btn = asleep(); SLEEP.at = 0; return o; });
+    eq(JSON.stringify(z), '{"on":0,"mark":1,"early":0.06,"none":0.06,"z":true,"btn":false}', 'with a sleep timer and 15 quiet minutes a finished song earns nothing; a headphone button counts as a touch');
+    await ctx.close();
+  };
   tests['Liked songs: one list from every station'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 90 } });
     await page.waitForSelector('#v-start.on');
