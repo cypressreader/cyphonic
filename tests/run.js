@@ -1136,7 +1136,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     try {
       const A = await R.dev('d0', { stations: [STN('s1'), STN('s2')], liked: like, hist, wake: { on: true, h: 6, m: 30 } }, { native: nat }), B = await R.dev('d1'), C = await R.dev('d2', null, { old: true }); await R.sync(A, B, C, A); eq(await n(B) + ' ' + await n(C), '2,3,2 2,3,2', 'three devices hold the same');
       /* a quick double tap, then two real taps; the account cannot be reached */
-      await gear(A, 'backup'); ok(/Your account keeps your stations\. A backup file is a second copy you hold yourself\./.test(await text(A, '#sheetBody')), 'the page says what the account keeps'); await A.locator('#fresh2').scrollIntoViewIfNeeded(); await shot(A, 'safety4'); const tap = async (p, sel) => { await p.locator(sel).click(); await sleep(120); await p.locator(sel).click(); };
+      await gear(A, 'backup'); ok(/Your account keeps your stations\. A backup file is a second copy you hold yourself\./.test(await text(A, '#sheetBody')), 'the page says what the account keeps'); await S(A, () => $('fresh2').scrollIntoView({ block: 'center' })); await shot(A, 'safety4'); const tap = async (p, sel) => { await p.locator(sel).click(); await sleep(120); await p.locator(sel).click(); };
       await tap(A, '[data-o=devclear]'); ok(await n(A) === '2,3,2' && /Tap again to clear/.test(await text(A, '[data-o=devclear]')), 'a double tap is only one tap');
       await S(A, () => { DB.liked['x|d'] = { t: 'd', a: 'X', ts: 6 }; save(); }); R.bad = (p, m, b) => m === 'POST' ? 500 : 0; await sleep(800); await A.locator('[data-o=devclear]').click(); await A.waitForFunction(() => /nothing was cleared/.test(document.getElementById('toastMsg').textContent)); ok(await n(A) === '2,4,2' && !await gate(A), 'not saved to the account: nothing is cleared'); R.bad = 0;
       await S(A, () => { window.__n0 = window.__native.files().length; }); await A.locator('[data-o=devclear]').click(); await sleep(850); await A.locator('[data-o=devclear]').click(); await A.waitForSelector('#gate:not([hidden])');
@@ -1624,6 +1624,35 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.DB.ai === false), 'Tell Cyren can be switched off');
     await ctx.close();
   };
+  tests['25 Dec review: a quick skip changes the line, and Say why in one tap'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const put = `const it = { t: 'x', a: 'x', prev: 'p', art: '', g: 'Rock', ms: 2e5 }, mk = (t, a, p) => { const c = addCand(st, mkTrack(t, a, { src: 'fans', rank: 3, it })); if (p) c.pin = 1; return c; }; const F = st.queue.filter(q => artistKey(q.a) !== 'skip act').slice(0, 6);`;
+    const now = `st.now = mk('Big Song', 'Skip Act'); st.queue = [mk('Big Song (Live)', 'Skip Act'), mk('Second Hit', 'Skip Act'), F[0], mk('Third Hit', 'Skip Act'), F[1], mk('Placed One', 'Skip Act', 1), mk('Big Song', 'Cover Band'), F[2], F[3]];`;
+    const go = extra => S(page, async f => { const st = curSt(); QS.n = 0; QS.hold = 0; QS.a = []; Function('st', f)(st); const tr = st.now; skipNow(); await new Promise(r => setTimeout(r, 80)); NET.wait = false; NET.n = 0; clearTimeout(NET.t); return { all: [st.now].concat(st.queue).map(q => q.t), sk: (st.skp || {})[tr.k] || 0 }; }, put + now + (extra || ''));
+    const a = await go();
+    eq(a.all[0], 'Second Hit', 'the live copy of the song goes at once, so the song after it is next (one skip leaves the next two places to other songs of the artist)');
+    ok(!a.all.includes('Third Hit') && !a.all.some(t => /^Big Song/.test(t)) && a.all.includes('Placed One') && a.all.length >= 12 && a.sk > 0, 'the artist’s later songs and every copy leave, the one you placed stays, the line is full: ' + a.all.join(' | '));
+    const b = await go(`DB.liked[st.now.k] = { t: st.now.t, a: st.now.a, ts: Date.now(), lp: 1, sid: 'other' };`); await S(page, () => { delete DB.liked[keyOf('Big Song', 'Skip Act')]; });
+    ok(b.all.includes('Third Hit'), 'skipping a song you liked changes nothing in the line');
+    const c = await go(`delete (st.skp || {})[st.now.k]; NET.wait = true; NET.n = 2;`);
+    ok(c.all.includes('Third Hit') && !c.sk, 'a skip while the connection is bad does not count');
+    const d = await S(page, async () => { const st = curSt(); st.seeds = [{ type: 'artist', a: st.seeds[0].a }]; const sk0 = st.sk; st.sk = 'a|' + artistKey(st.seeds[0].a); const n = [...rtOf(st).cands.values()].filter(c => byStar(starOf(st), c)); st.now = n[0]; QS.a = []; skipLine(st, n[0]); const was = st.queue.some(q => byStar(starOf(st), q)); st.queue.splice(4, 0, n.find(x => baseT(x.t) !== baseT(n[0].t))); skipLine(st, n[0]); const o = st.queue.some(q => byStar(starOf(st), q)); st.sk = sk0; return o; });
+    ok(d, 'on an artist’s own station their songs stay in the line after a skip');
+    /* Say why */
+    await S(page, () => { const st = curSt(); st.g = 'rock'; st.now.it = Object.assign({}, st.now.it, { g: 'Hip-Hop/Rap' }); aiWhy(st, st.now, 'skipped'); }); await page.waitForSelector('#sheet.show .whyg'); await sleep(200);
+    const w = await S(page, () => ({ b: [...document.querySelectorAll('.whyg button')].map(x => x.textContent), h: Math.min(...[...document.querySelectorAll('.whyg button')].map(x => x.offsetHeight)), focus: document.activeElement.id, send: document.querySelector('[data-o=aisend]').offsetHeight, box: document.getElementById('aiIn').offsetHeight, say: document.querySelector('#sheetBody label').textContent }));
+    eq(w.b.join('|'), 'Not this artist|No hip hop here|Too loud|Heard it too much', 'four answers in one tap'); ok(w.h >= 48 && w.focus !== 'aiIn' && w.send === 0 && w.box < 60 && /Why did you skip it\?/.test(w.say), 'big enough, no keyboard until the box is tapped, Send only after typing: ' + JSON.stringify(w));
+    await page.fill('#aiIn', 'hm'); ok(await page.isVisible('[data-o=aisend]'), 'Send comes with the first word');
+    await page.click('[data-o=wykind]'); eq(await S(page, () => JSON.stringify(curSt().kw) + sheetKind), '{"hip hop":-1}', 'No hip hop here'); await page.click('#toastBtn'); eq(await S(page, () => JSON.stringify(curSt().kw || {})), '{}', 'and undone');
+    const own = await S(page, () => { const st = curSt(); st.g = 'hiphop'; st.now.it = Object.assign({}, st.now.it, { g: 'Hip-Hop/Rap' }); aiWhy(st, st.now, 'skipped'); return [...document.querySelectorAll('.whyg button')].map(x => x.textContent).join('|'); }); eq(own, 'Not this artist|Too loud|Heard it too much', 'the station’s own kind is not offered');
+    await S(page, () => { const st = curSt(); st.queue.forEach((q, i) => { q.r = 'en' + i; CACHE.set('snd', 'en' + i, [i % 2 ? 150 : 80, i % 2 ? 9 : 3]); }); st.now.r = 'enow'; CACHE.set('snd', 'enow', [150, 9]); });
+    await page.click('[data-o=wyloud]'); const l = await S(page, () => { const st = curSt(), en = st.queue.map(q => sndOf(q)).filter(Boolean).map(s => s.en), t = arcTarget(st); SIT.t -= 31 * 6e4; const later = calmOf(st); SIT.t += 31 * 6e4; return { max: Math.max(...en.slice(0, 5)), t, later, saved: st.energy }; });
+    ok(l.t <= 6.5 && l.later === 0 && l.saved === 3, 'Too loud: calmer for this listen, and the station itself is unchanged: ' + JSON.stringify(l)); await page.click('#toastBtn');
+    ok(await S(page, () => { const st = curSt(), k = st.now.k; aiWhy(st, st.now, 'skipped'); document.querySelector('[data-o=wytired]').click(); return DB.tired[k] > Date.now() + 29 * 864e5; }), 'Heard it too much hides the song for a month');
+    const art = await S(page, () => { const st = curSt(), tr = st.queue[2]; aiWhy(st, tr, 'skipped'); document.querySelector('[data-o=wyart]').click(); return !!st.ban[artistKey(tr.a)]; }); ok(art, 'Not this artist blocks them on this station');
+    await ctx.close();
+  };
   tests['6.3: influences, a scene, and classical works kept whole'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
     const cors = { 'access-control-allow-origin': '*' }, asked = [];
@@ -1655,10 +1684,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(!w.q.some(t => /Symphony No\. 7/.test(t)), 'other works on the album stay out');
     await ctx.close();
   };
+  tests['25 Dec review: a kind of music starts from the artists who define it, and the 50s are the 50s'] = async () => {
+    const { ctx, page } = await open({ test: { fast: true }, mock: { audioSeconds: 60 } });
+    /* a made-up ListenBrainz: 0-15 is what everyone plays, 60-100 almost nobody. One famous band is only a little bit of the kind */
+    const r = await S(page, async () => { const o = { asks: [] }, W = [['Famous A', 9e6, .5, 5], ['Famous B', 8e6, .5, 5], ['Famous C', 7e6, .5, 5], ['Stones', 4e7, .05, 5], ['Small D', 5e5, .8, 30], ['Small E', 4e5, .8, 30], ['Techno Nobody', 40, .9, 80]], g0 = getJSON, f0 = window.fetch;
+      getJSON = async (u, x) => { if (/lb-radio\/tags/.test(u)) { const q = new URL(u).searchParams, lo = +q.get('pop_begin'), hi = +q.get('pop_end'); o.asks.push(lo + '-' + hi); return W.map((w, i) => [w, i]).filter(([w]) => w[3] >= lo && w[3] < hi).map(([, i]) => ({ recording_mbid: 'r' + i })); }
+        if (/metadata\/recording/.test(u)) { const out = {}; for (const id of new URL(u).searchParams.get('recording_mbids').split(',')) { const w = W[+id.slice(1)]; if (w) out[id] = { artist: { artists: [{ name: w[0], artist_mbid: 'm' + w[0] }] }, recording: { first_release_date: '1965' }, tag: { artist: [{ tag: 'shoe-gaze', count: Math.round(w[2] * 100), artist_mbid: 'm' + w[0] }, { tag: 'thinkind', count: Math.round(w[2] * 100), artist_mbid: 'm' + w[0] }, { tag: 'pop', count: Math.round(200 - w[2] * 200), artist_mbid: 'm' + w[0] }] } }; } return out; }
+        return g0(u, x); };
+      window.fetch = (u, x) => /popularity\/artist/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify(W.map(w => ({ artist_mbid: 'm' + w[0], total_listen_count: w[1] }))))) : f0(u, x);
+      const L = await tagLive('Shoegaze', ''); o.top = L.top; o.all = L.all; o.big = o.asks.includes('0-15') && !o.asks.some(a => a.startsWith('60')); await tagLive('Shoegaze', '1960'); o.n = o.asks.filter(a => a === '0-15').length;
+      o.e = [tagEra('50s jazz'), tagEra('60s jazz')].map(x => x.era).join(); o.y = [1949, 1950, 1959, 1960].map(y => +eraY({ era: '1950' }, y)).join('') + [1949, 1959, 1969, 1970].map(y => +eraY({ era: '1960' }, y)).join(''); o.line = tagLine({ a: 'Jazz', era: '1950' });
+      /* a station saved from the old scale starts again; the artist you added stays */
+      DB.stations.push({ id: 'old1', sk: 'tag:shoegaze', name: 'Shoegaze radio', seeds: [{ type: 'artist', a: 'Techno Nobody' }, { type: 'artist', a: 'Nas', v: 1 }], adv: 30, aw: {}, energy: 3, when: 1, now: null, queue: [] }); const os = openStation; openStation = s => { o.open = s.sk; };
+      await tagStation('Shoegaze', ''); const st = DB.stations.find(s => s.id === 'old1'); o.re = st.seeds.map(s => s.a).join(); o.tags = st.seeds.map((s, i) => seedTag(st, i)).join('|');
+      TAGS.push('Thinkind'); await tagStation('Thinkind', '1950'); const th = curSt && DB.stations[DB.stations.length - 1]; o.thin = [th.name, th.era, th.sk].join('|'); await tagStation('Jazz', '1950'); const jz = DB.stations[DB.stations.length - 1]; o.jz = [jz.name, jz.era, jz.seeds.slice(0, 3).map(s => s.a).join()].join('|');
+      getJSON = g0; window.fetch = f0; openStation = os; return o; });
+    ok(r.big && r.top.join() === 'Famous A,Famous B,Famous C,Small D,Small E', 'three well-known artists, then two lesser-known, never the songs nobody plays: ' + JSON.stringify(r));
+    ok(!r.all.includes('Stones') && !r.all.includes('Techno Nobody') && r.n === 4, 'an artist who is only a little of the kind does not start it; a decade asks three times');
+    ok(r.e === '1950,1960' && r.y === '01101110', '50s means the 50s; a saved 1960 still means the 60s and earlier: ' + r.e + ' ' + r.y);
+    eq(r.line, 'Miles Davis, Thelonious Monk, Sonny Rollins', 'search names three artists');
+    ok(r.re === 'Famous A,Famous B,Famous C,Small D,Small E,Nas' && r.tags === '|||||variety', 'an older station starts again from them and keeps the one you added: ' + r.re);
+    eq(r.thin, '50s and 60s Thinkind radio|1960|tag:thinkind:1950', 'too few songs from the 50s: the 50s and 60s, and it says so'); eq(r.jz, '50s Jazz radio|1950|Miles Davis,Thelonious Monk,Sonny Rollins', '50s Jazz starts from the names shown');
+    await ctx.close();
+  };
   tests['a kind of music, a country’s decade and a path from one artist to another'] = async () => {
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on'); await search(page, 'shoegaze');
-    ok(/Shoegaze radio A kind of music$/.test((await page.locator('#results .row').first().innerText()).replace(/\s+/g, ' ').trim()), 'typing a kind of music offers its radio first'); await shot(page, 'disc-search');
+    await page.waitForFunction(() => { const s = document.querySelector('#results small'); return s && s.textContent.split(', ').length === 3; }, null, { timeout: 8000 }).catch(() => {});
+    ok(/Shoegaze radio [^,]+, [^,]+, [^,]+$/.test((await page.locator('#results .row').first().innerText()).replace(/\s+/g, ' ').trim()), 'typing a kind of music offers its radio first, and names three artists it starts from'); await shot(page, 'disc-search');
     await page.locator('#results .row').first().click();
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'tag:shoegaze' && s.now; }, null, { timeout: 10000 });
     const tg = await S(page, () => { const s = window.__cy.curSt(); return { name: s.name, n: s.seeds.length }; });
@@ -1677,7 +1730,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* a country: now, or a decade */
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=br]'); await page.waitForSelector('#sheet.show [data-o=wdec]');
     await sleep(350); await shot(page, 'disc-world');
-    eq(await page.locator('#sheetBody [data-o=wdec]').count(), 6, 'a country offers six decades beside today’s chart');
+    eq(await page.locator('#sheetBody [data-o=wdec]').count(), 7, 'a country offers seven decades beside today’s chart');
     await page.click('#sheetBody [data-o=wdec][data-d="1970"]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'wd:br1970' && s.now; }, null, { timeout: 10000 });
     const wd = await S(page, () => { const s = window.__cy.curSt(); return s.name + '|' + s.era + '|' + s.seeds.length; });
@@ -1696,14 +1749,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['forgotten favorites, My Cyren by the time of day, and three quick skips'] = async () => {
-    const { ctx, page } = await open();
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 5);
     /* three quick skips */
     const q0 = (await queue(page)).map(q => q.k).join();
     for (let i = 0; i < 3; i++) { const t = await title(page); await S(page, () => { skAt = 0; /* as if a moment had passed */ }); await page.click('#next'); await waitTitleChange(page, t, 8000); }
-    ok(/^Lots of skips, so Up next goes back to .+ and songs you liked\.$/.test(await toastText(page)), 'three quick skips in a row pull the station back, and say so plainly: ' + await toastText(page));
-    const top = (await queue(page)).slice(0, 2);
-    ok(top.every(q => q.a === 'Fleetwood Mac'), 'Up next leads with the artist the station began with: ' + top.map(q => q.a).join(', '));
+    ok(/^Lots of skips, so Cyren changed what’s next, starting with .+\.$/.test(await toastText(page)), 'three quick skips in a row change what comes next, and say so plainly: ' + await toastText(page));
+    ok((await toastText(page)).includes('starting with ' + await S(page, () => curSt().now.a) + '.'), 'the artist named is the one now playing');
+    const sk3 = await S(page, () => { const st = curSt(), h = DB.hist.slice(1, 4).map(x => artistKey(x.a)), L = [st.now].concat(st.queue).slice(0, 4).map(q => artistKey(q.a)); return { h, L, two: L.some((a, i) => i && a === L[i - 1]) }; });
+    ok(!sk3.h.includes(sk3.L[0]) && !sk3.two, 'nobody just skipped comes next, and no artist twice in a row: ' + JSON.stringify(sk3));
     const q1 = (await queue(page)).map(q => q.k).join(); await page.click('#toastBtn');
     ok((await queue(page)).map(q => q.k).join() !== q1, 'Undo puts Up next back');
     /* forgotten favorites */
@@ -2008,6 +2062,109 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await noOverflow(page, 'station sheet'); await shot(page, 'phone-save-choices');
     await ctx.close();
   };
+  tests['25 Dec review: deep cuts are deep, hits are hits, a small station spreads its artists, and one song by two names is one song'] = async () => {
+    const { ctx, page } = await open({ test: { fast: true, noBrief: true, noDzTop: true }, mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await settled(page);
+    const r = await S(page, () => { TEST.noRandom = true; const st = curSt(), rt = rtOf(st), o = {}, cx = () => ({ ex: new Set(), last: '', cnt: {}, want: '' }), pop = (r, v) => CACHE.set('pop', r, v), mk = (t, a, x) => { const c = addCand(st, mkTrack(t, a, x)); return c; }, sc = c => scoreC(st, c, cx());
+      pop('big', 6.4); pop('mid', 5.2); pop('low', 2);
+      const own = (t, rank, r, dc) => Object.assign(mk(t, 'Fleetwood Mac', { src: 'own', rank, r: r || '' }), dc == null ? {} : { dc });
+      const D = [own('Q1', 2, 'mid'), own('Q2', 20, 'big'), own('Q3', 20, 'mid'), own('Q4', 20), own('Q5', 20, '', 1), own('Q6', 20, '', 0)]; o.deep = D.map(c => String(deepOf(c))).join();
+      st.deep = 1; const E = D.map(sc); o.deepW = E[2] > E[1] * 8 && E[2] > E[0] * 8 && E[4] > E[1] * 8;
+      const line = c => { c.it = { t: c.t, a: c.a, alb: 'Some Album', n: 3, d: '1977-01-01', g: 'Rock' }; return whyText(st, c); }; o.lab = [D[2], D[3], D[1]].map(line).map(x => +/Deep cut/.test(x)).join('');
+      const f = (t, r, nv, a) => Object.assign(mk(t, a || 'Some Act', { src: 'fans', rank: 10, r, by: 'Dreams', sa: 'fleetwood mac' }), { nv: nv || 1 }); touchArtist('Some Act').p = 5; const F = [f('F1', 'big'), f('F2', 'mid')]; o.fans = sc(F[1]) > sc(F[0]) * 6; const u = [f('F3', '', 1), f('F4', '', 1, 'Never Heard')]; o.unk = sc(u[0]) > sc(u[1]) * 2;
+      { const q0 = st.queue, w = f('Wide', 'big', 1, 'Act W'), n = f('Narrow', 'mid', 1, 'Act N'); st.queue = [w, n]; deepVet(st); o.vet = !st.queue.includes(w) && st.queue.includes(n); st.queue = q0; }
+      st.deep = 0; const H = [f('H1', 'big', 1, 'Act H'), f('H2', 'mid', 1, 'Act H'), f('H3', 'low', 3, 'Act H')]; pop('mid', 4.4); const m = sc(H[0]) / sc(H[1]); st.hits = 1; const h = sc(H[0]) / sc(H[1]); o.hits = h > m * 2; o.ratio = [m, h].map(x => +x.toFixed(2)); o.low = hitOf(H[2]); CACHE.set('top', artistKey('Act H'), [{ t: 'H2' }]); o.top = hitOf(H[1]); o.plan = (st.ai = 5, planWant(Object.assign({}, st, { seeds: st.seeds, sk: 'a|x' }))); st.hits = 0;
+      /* the same song by two names */
+      const N = Date.now(), a = mk('Take Five', 'Dave Brubeck', { src: 'fans', rank: 1 }), b = mk('Take Five (Remastered)', 'The Dave Brubeck Quartet', { src: 'fans', rank: 1 }), p1 = mk('Shine On, Pt. 1', 'Act P', { src: 'fans', rank: 1 }), p2 = mk('Shine On, Pt. 2', 'Act P', { src: 'fans', rank: 1 }), p3 = mk('Long One (Part 2)', 'Act P', { src: 'fans', rank: 1 });
+      o.same = [sameK(a) === sameK(b), sameK(p1) === sameK(p2), baseZ(p3) === baseP('Long One (Part 1)')].join(); o.b0 = sc(b) > 0; DB.hist.unshift({ k: a.k, t: a.t, a: a.a, sid: 'x', ts: N - 36e5 }); o.b1 = sc(b); DB.hist[0].ts = N - 7 * 36e5; playN.n = -1; o.b2 = sc(b) > 0;
+      const other = f('Else', 'mid', 1, 'Act E'); o.p2 = sc(p2) > 0; DB.hist.unshift({ k: p1.k, t: p1.t, a: p1.a, sid: 'x', ts: N }); o.p2b = sc(p2) > 0;
+      /* a small station */
+      const cs = rt.cands; rt.cands = new Map([...cs].slice(0, 5)); rt.smN = -1; o.small = smallSt(st); rt.cands = cs; rt.smN = -1; o.big = smallSt(st); const g = f('G1', 'mid', 1, 'Act G'), wc = (n, s = 1) => scoreC(st, g, Object.assign(cx(), { n50: new Map([[artistKey('Act G'), n]]), sml: s })); o.cap = [wc(3) > 0, wc(4)].join(); o.wait = wc(4, 0) / wc(0, 0); TEST.noRandom = false; return o; });
+    ok(r.deep === 'false,false,true,null,true,false' && r.deepW && r.fans && r.unk && r.vet, 'a deep cut is not in the top five and not widely played; one nobody counted needs a known artist: ' + JSON.stringify(r));
+    eq(r.lab, '100', 'the words Deep cut mean the same: a song with no count does not wear them');
+    ok(r.hits && r.low === .8 && r.top === .95 && r.plan !== 'deep', 'Hits pushes well-known songs much harder: ' + JSON.stringify([r.ratio, r.low, r.top, r.plan]));
+    ok(r.same === 'true,false,false' && r.b0 && r.b1 === -1 && r.b2 && r.p2 && r.p2b, 'Take Five by the man and by his quartet rest together; Part 1 and Part 2 are two songs');
+    ok(r.small && !r.big && r.cap === 'true,-1' && r.wait > .3 && r.wait < .5, 'on a small station nobody else plays more than four times in fifty; on any station an artist heard often waits longer');
+    await ctx.close();
+  };
+  tests['25 Dec review: station marks, solo likes and wind down hold through the account, a restore, Undo and a sudden close'] = async () => {
+    const { ctx, page } = await open({ test: { fast: true, noBrief: true, noDzTop: true }, mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4); await settled(page); await page.waitForFunction(() => !unheard && DB.hist.length, null, { timeout: 8000 });
+    const old = { id: 'old1', name: 'Old radio', sk: 'a|nas', seeds: [{ type: 'artist', a: 'Nas' }, { type: 'artist', a: 'Common' }], when: 5, queue: [], past: [], now: null, g: 'pop', lang: 'es', aw: {} };
+    const r = await S(page, old => { const o = {}, st = curSt(), c = x => JSON.parse(JSON.stringify(x));
+      try { vMark([null, 7, {}, { seeds: 3 }, { id: 'x', sk: 5, tagA: 'no', seeds: [null, 4, { a: null }] }]); o.odd = 1; } catch (e) { o.odd = String(e); }
+      /* a station saved by an older Cyren comes in through the account; this device's own stations are left alone */
+      st.g = 'rock'; const out = c(syLocal()); out.stations.push(c(old)); syApply(out); const a = DB.stations.find(s => s.id === 'old1'); o.sync = [a.seeds[1].v, a.g, a.lang, a.vm, curSt().g].join(); o.off = [...['gm', 'op']].every(k => !(k in syLocal())); DB.stations = DB.stations.filter(s => s.id !== 'old1');
+      restoreAdd(Object.assign(c(DB), { stations: [c(old)], liked: { 'nas|one': { t: 'One', a: 'Nas', ts: 3, sid: 'old1' } }, artists: { nas: { n: 'Nas', w: 1, p: 2 } } })); const b = DB.stations.find(s => s.id === 'old1'); o.add = [b.seeds[1].v, DB.artists.nas.w].join();
+      /* a playlist's follow-on is nobody's added variety, and named after no artist */
+      const g = { id: 'g1', sk: 'go:pl_1', go: 'Trip', seeds: [{ type: 'artist', a: 'Nas' }, { type: 'song', t: 'One', a: 'Nas' }] }; vMark([g]); o.go = [seedTag(g, 1), starOf(g), !g.seeds[1].v].join();
+      /* Undo of a like taken off, on a station that keeps to itself and on one that does not */
+      const f = so => { const k = 'nas|one', ar = A('nas'); ar.w = 1; DB.liked[k] = { t: 'One', a: 'Nas', ts: 3, sid: st.id, ...(so ? { so: 1 } : {}) }; st.aw = { nas: 1 }; likeOff(k, ar, st, () => {}); const x = [ar.w, st.aw.nas]; $('toastBtn').click(); return x.concat(ar.w, st.aw.nas, +!!DB.liked[k]).join('/'); }; o.un = [f(1), f(0)].join(' ');
+      /* the wind-down wins over 'Too loud', which works again after it */
+      CALM.id = st.id; CALM.d = 2; CALM.b = 5; const calm = arcTarget(st); SLEEP.wind = true; SLEEP.at = Date.now() + 18e5; SLEEP.t1 = SLEEP.at; SLEEP.m = 30; SLEEP.sid = st.id; SLEEP.en = 9; o.wind = [windAt(st) != null, arcTarget(st) === windAt(st), calm <= 5].join(); SLEEP.at = 0; SLEEP.wind = false; o.after = arcTarget(st) === calm; CALM.id = '';
+      return o; }, old);
+    eq(r.odd, 1, 'marking stations never trips over odd data'); eq(r.sync, '1,,,1,rock', 'a station from an older Cyren is marked when it arrives, and the ones here keep what they know'); ok(r.off, 'notes about this device stay on it');
+    eq(r.add, '1,1', 'so is one that a backup brings back, and its artist keeps the score'); eq(r.go, ',,true', 'the follow-on of a playlist has no added artists'); eq(r.un, '1/0.4/1/1/1 0/0.4/1/1/1', 'Undo gives a like back with the artist’s score as it was'); eq(r.wind + r.after, 'true,true,truetrue', 'winding down comes before Too loud');
+    /* closed without a word: the History line keeps what it said */
+    const z = await S(page, async () => { const st = curSt(); st.solo = 1; saveNow(); const a = A(artistKey(st.queue[0].a)), p = a.p, ak = artistKey(st.queue[0].a); wantPlay = true; await playTrack(st, st.queue[0], { auto: 1 }); for (let i = 0; i < 80 && unheard; i++) await new Promise(r => setTimeout(r, 50)); const one = A(ak).p - p; await playTrack(st, st.now, { back: true }); await new Promise(r => setTimeout(r, 900)); const n = JSON.parse(localStorage.getItem('cyphonic.now') || 'null'); return { p: one, so: DB.hist[0].so, kept: n && n.h[0] && n.h[0].so, twice: DB.hist.filter(h => h.k === st.now.k).length }; });
+    eq(JSON.stringify(z), '{"p":0,"so":1,"kept":1,"twice":1}', 'a song on a station that keeps to itself says so in History, once, also in the quick save');
+    await ctx.close();
+  };
+  tests['25 Dec review: a daily mix really changes, a new day starts at 4 AM, and tapping the station that is on only opens the player'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: { timezoneId: 'America/Los_Angeles' }, test: { fast: true, noBrief: true, noDzTop: true } });
+    const r = await S(page, () => { const o = {}, L = 'abcdefghijkl'.split(''), at = s => { TEST.clockSkew = new Date(s).getTime() - Date.now(); }, sets = [], first = new Set(); let min = 9, two = 9;
+      for (let d = 0; d < 30; d++) { at('2026-03-0' + 1 + 'T12:00:00'); TEST.clockSkew += d * 864e5; const p = dayPick(L, 4, 3), q = dayPick(L, 2, 5); if (sets.length) { min = Math.min(min, p.filter(x => !sets[sets.length - 1].includes(x)).length); two = Math.min(two, q.filter(x => !o.q.includes(x)).length); } o.q = q; sets.push(p); first.add(p[0]); }
+      o.sets = new Set(sets.map(s => s.slice().sort().join(''))).size; o.first = first.size; o.min = min; o.two = two; o.small = dayPick(['x', 'y'], 4, 1).length;
+      const D = s => { at(s); return [dayN(), dayKey(), mondayKey(), fridayKey()].join('|'); };
+      o.pm = D('2026-12-20T15:50:00') === D('2026-12-20T16:02:00') && D('2026-12-20T16:02:00') === D('2026-12-21T03:59:00') && D('2026-12-21T03:59:00') !== D('2026-12-21T04:01:00'); o.mon = [D('2026-12-21T03:59:00'), D('2026-12-21T04:01:00')].map(x => x.split('|')[2]).join(); TEST.clockSkew = 0; return o; });
+    ok(r.sets >= 20 && r.first >= 8 && r.small === 2, '30 days give at least 20 different sets: ' + JSON.stringify(r));
+    ok(r.min >= 2 && r.two >= 1, 'two of the four artists are new each day'); ok(r.pm && r.mon === '2026-12-14,2026-12-21', 'the day turns at 4 AM on this phone, not at 4 PM: ' + r.mon);
+    /* a mix: tile names, tapped again, paused, a new day in the middle of a sitting */
+    await S(page, () => { for (const a of ['Fleetwood Mac', 'Tame Impala', 'Toto', 'Elton John', 'The Weeknd', 'Gorillaz', 'Coldplay', 'Queen']) { DB.artists[artistKey(a)] = { n: a, w: 2, p: 4, g: 'Rock' }; } save(); TEST.noRandom = true; dailyMix('all'); });
+    await page.waitForFunction(() => { const s = curSt(); return s && s.sk === 'mix:all' && s.now && !loadingNow && au.currentTime > .5; }, null, { timeout: 15000 });
+    const a = await S(page, async () => { const st = curSt(), o = {}, k = st.now.k; renderMfy(); o.tile = document.querySelector('[data-mfy="mix:all"] small').textContent === st.seeds.slice(0, 3).map(s => s.a).join(', '); o.op = DB.op[0][0] === k;
+      const t0 = au.currentTime; location.hash = 'start'; dailyMix('all'); await new Promise(r => setTimeout(r, 300)); o.on = st.now.k === k && au.currentTime >= t0 && !au.paused && location.hash === '#playing';
+      pauseNow(); await new Promise(r => setTimeout(r, 700)); const t1 = au.currentTime; dailyMix('all'); await new Promise(r => setTimeout(r, 500)); o.res = !au.paused && st.now.k === k && au.currentTime >= t1 && au.currentTime < t1 + 2;
+      const p = st.past = [mkTrack('Kept', 'Me', {})]; st.day = 1; dailyMix('all'); o.sit = st.past === p && st.now.k === k; DB.hist.forEach(h => { h.ts -= 36e5; }); st.day = 1; dailyMix('all'); o.renew = st.past !== p && st.day === dayN(); return o; });
+    eq(JSON.stringify(a), '{"tile":true,"op":true,"on":true,"res":true,"sit":true,"renew":true}', 'the tile names who it starts from; tapping it again opens the player at the same second; a sitting is not cut off by a new day');
+    /* the opener */
+    const op = await S(page, () => { const st = curSt(), o = {}; DB.op = []; delete DB.lastPlay.zz; o.a = stale(st, 'zz'); DB.lastPlay.zz = Date.now() - 2 * 864e5; o.b = stale(st, 'zz'); DB.lastPlay.zz = Date.now() - 4 * 864e5; o.c = stale(st, 'zz'); DB.op = [['zz', Date.now() - 13 * 864e5]]; o.d = stale(st, 'zz'); DB.op = [['zz', Date.now() - 15 * 864e5]]; o.e = stale(st, 'zz'); return Object.values(o).map(Number).join(''); });
+    eq(op, '01010', 'an opener was not heard in 3 days and did not open a station in 14');
+    const seen = []; for (let i = 0; i < 3; i++) { seen.push(await S(page, async () => { DB.hist.forEach(h => { h.ts -= 9e6; }); const st = DB.stations.find(s => s.sk === 'mix:all'); st.day = 1; DB.cur = null; dailyMix('all'); for (let i = 0; i < 100 && !st.now; i++) await new Promise(r => setTimeout(r, 100)); return st.now && st.now.k; })); }
+    ok(new Set(seen).size === 3 && seen.every(Boolean), 'three openings, three first songs: ' + seen.join(', '));
+    /* My Cyren */
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 5); await S(page, () => { TEST.noRandom = true; shuffleStations(); });
+    await page.waitForFunction(() => { const s = curSt(); return s && s.sk === 'shuffle' && s.now && !loadingNow; }, null, { timeout: 15000 }); await waitQueue(page, 4);
+    const m = await S(page, async () => { const st = curSt(), o = {}, k = st.now.k; shuffleStations(); o.same = st.now.k === k; pauseNow(); DB.hist.forEach(h => { h.ts -= 5 * 36e5; }); shuffleStations(); for (let i = 0; i < 100 && !st.now; i++) await new Promise(r => setTimeout(r, 100)); o.now = st.now && st.now.k !== k; o.back = st.past[st.past.length - 1].k === k; return o; });
+    eq(JSON.stringify(m), '{"same":true,"now":true,"back":true}', 'My Cyren opens with a new song after four hours, and the one you left is one Back press away');
+    await ctx.close();
+  };
+  tests['25 Dec review: a mood keeps its own skips, a station can keep to itself, and songs that end while you sleep say nothing'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await S(page, () => { for (const [t, a] of [['Tiny Dancer', 'Elton John'], ['Dreams', 'Fleetwood Mac'], ['Africa', 'Toto']]) { DB.liked[keyOf(t, a)] = { t, a, ts: Date.now(), lp: 1, sid: 'x' }; touchArtist(a).w = 1; } save(); moodStation('chill'); });
+    await page.waitForFunction(() => { const s = curSt(); return s && s.now && s.sk === 'mood:chill' && !loadingNow; }, null, { timeout: 15000 });
+    const m = await S(page, () => { const st = curSt(), tr = st.now, ak = artistKey(tr.a), ar = A(ak); ar.w = 1; TEST.noRandom = true; const c = addCand(st, mkTrack('Other Song', tr.a, { src: 'fans', rank: 5 })), cx = { ex: new Set(), last: '', cnt: {}, relax: true }; st.plays = 9; const s0 = scoreC(st, c, cx);
+      QS.n = 0; QS.hold = 0; skipNow(); const o = { w: ar.w, all: DB.skipped[tr.k] || 0, here: (st.skp || {})[tr.k] || 0, aw: st.aw[ak] }; QS.a = []; const sl = st.sl; delete st.sl; delete rtOf(st).echo; o.r = scoreC(st, c, cx) / s0; delete st.aw; o.r0 = scoreC(st, c, cx) / s0; TEST.noRandom = false; return o; });
+    ok(m.w === 1 && !m.all && m.here > 0 && m.aw < 0 && m.r < 0.98, 'a skip on a mood stays on that mood, and the artist keeps their place everywhere else: ' + JSON.stringify(m));
+    ok(m.r > 0.75 && Math.abs(m.r0 - 1) < 0.01, 'the mood still starts from the whole taste: ' + JSON.stringify(m));
+    eq(await S(page, () => ['mood:chill', 'mix:rock', 'mix:all', 'shuffle', 'gems', 'liked', 'air:S01', 'a|x'].map(sk => +keeps({ sk, air: /^air/.test(sk) ? 'S01' : '' })).join('')), '11000011', 'moods and mixes of one kind keep their own notes; mixes of everything answer to the whole app');
+    /* the switch */
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await settled(page);
+    await S(page, () => { openSheet('Tune', stationSheet(), null, 'station'); }); await page.waitForSelector('#sheet.show #stMore'); await page.click('#stMore summary'); await sleep(200);
+    const row = page.locator('label', { hasText: 'Keep this station to itself' }); ok(/Likes, skips and plays here don’t change your other stations or mixes\./.test(await row.innerText()) && !await row.locator('input').isChecked(), 'the switch is in Tune, under More, off by default');
+    const w0 = await S(page, () => { const st = curSt(), t = st.queue[0]; st.now = t; st.now.a = 'Kids Band'; st.now.t = 'Wheels Song'; st.now.k = keyOf(st.now.t, st.now.a); delete DB.artists['kids band']; DB.liked[st.now.k] = { t: st.now.t, a: st.now.a, ts: Date.now() + 5, lp: 1, sid: st.id }; touchArtist('Kids Band').w = 1; DB.hist.unshift({ k: st.now.k, t: st.now.t, a: st.now.a, sid: st.id, ts: Date.now() }); save(); return { warm: warmArtists().some(x => x[0] === 'kids band') }; });
+    await row.locator('input').click(); await sleep(50);
+    const probe = () => S(page, () => { const st = curSt(), o = { solo: !!st.solo, w: A('kids band').w, aw: 0 }; o.warm = warmArtists().some(x => x[0] === 'kids band'); o.seeds = moodSeeds().includes('Kids Band'); o.rabbit = rabbitSeed().a === 'Kids Band'; o.shuf = shufSrc().some(s => s.id === st.id); o.liked = likedAll().some(l => l.a === 'Kids Band'); o.hist = DB.hist[0].so || 0; return o; });
+    const on = await probe(); ok(w0.warm && on.solo && on.w === 0 && !on.warm && !on.seeds && !on.rabbit && !on.shuf && on.liked && on.hist === 1, 'switched on, its likes and plays leave the moods, mixes and My Cyren, and stay in Liked songs: ' + JSON.stringify(on));
+    const wr = await S(page, () => { const st = curSt(), o = {}, ar = A('kids band'), k = st.now.k; $('up').click(); o.un = [!!DB.liked[k], ar.w]; $('up').click(); o.re = [!!DB.liked[k].so, ar.w, st.aw['kids band'] || 0]; songDone(st); o.done = ar.w; const s2 = Object.assign({}, st, { id: 'elsewhere', solo: 0, aw: {} }); RT.elsewhere = rtOf(st); TEST.noRandom = true; const c = addCand(st, mkTrack('Wheels Song', 'Kids Band', { src: 'fans', rank: 1 })), cx = { ex: new Set(), last: '', cnt: {}, relax: true }; delete DB.lastPlay[c.k]; const a = scoreC(s2, c, cx); const l = DB.liked[k]; delete DB.liked[k]; o.same = Math.abs(a / scoreC(s2, c, cx) - 1) < 0.001; DB.liked[k] = l; TEST.noRandom = false; delete RT.elsewhere; save(); return o; });
+    eq(JSON.stringify(wr), '{"un":[false,0],"re":[true,0,0],"done":0,"same":true}', 'likes and finished songs there count there only');
+    await S(page, () => { soloSet(curSt(), false); }); const off = await probe(); ok(off.w === 1 && off.warm && !off.hist, 'switched off, they count again');
+    /* asleep */
+    const z = await S(page, () => { const st = curSt(), o = {}; const go = (at, quiet) => { SLEEP.at = at ? Date.now() + 9e6 : 0; TOUCH = Date.now() - quiet * 6e4; if (unheard) { const h = unheard; unheard = null; h.go(); } if (DB.hist[0].k !== st.now.k) DB.hist.unshift({ k: st.now.k, t: st.now.t, a: st.now.a, sid: st.id, ts: Date.now() });/* it was heard */ const a = st.now.a, w = A(artistKey(a)).w = 0; songDone(st); return +(A(artistKey(a)).w - w).toFixed(2); };
+      o.on = go(1, 16); o.mark = DB.hist.find(h => h.e === 'f' && h.zz) ? 1 : 0; o.early = go(1, 5); o.none = go(0, 60); SLEEP.at = Date.now() + 9e6; TOUCH = 0; o.z = asleep(); window.cyMedia('ff'); o.btn = asleep(); SLEEP.at = 0; return o; });
+    eq(JSON.stringify(z), '{"on":0,"mark":1,"early":0.06,"none":0.06,"z":true,"btn":false}', 'with a sleep timer and 15 quiet minutes a finished song earns nothing; a headphone button counts as a touch');
+    await ctx.close();
+  };
   tests['Liked songs: one list from every station'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 90 } });
     await page.waitForSelector('#v-start.on');
@@ -2122,7 +2279,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const w2 = scoreC(s, a, c0);
       const own = [...rtOf(s).cands.values()].find(c => c.src === 'own');
       return { w1, w2, st1, st2: stray(s, a), g, own: own && stray(s, own) }; });
-    ok(r.st1 && !r.st2, 'a fans-also-play song by an artist nothing else ties to the station is a stray; once the fans lists bring that artist up twice, it is not: ' + JSON.stringify(r));
+    ok(r.st1 && !r.st2, 'a fans-also-play song by an artist nothing else ties to the station is a stray; while no style is known, a second song in the fans lists is enough: ' + JSON.stringify(r));
     ok(r.w1 > 0 && r.w1 < r.w2 * .6, 'a stray is held back (Mostly close, the usual range): ' + JSON.stringify(r));
     ok(r.own === false, 'the seed artist’s own songs are never strays');
     ok(!!r.g, 'the station knows its kind of music: ' + r.g);
@@ -2130,6 +2287,144 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const wd = await S(page, () => { const s = window.__cy.curSt(), c0 = { ex: new Set(), last: '', cnt: {}, relax: true }, a = addCand(s, mkTrack('Lone Song', 'Another Lone Band', { src: 'fans', rank: 3 }));
       TEST.noRandom = true; s.r5 = 3; const near = scoreC(s, a, c0); s.r5 = 5; const wander = scoreC(s, a, c0); s.r5 = 1; const close = scoreC(s, a, c0); delete s.r5; TEST.noRandom = false; return { close, near, wander }; });
     ok(wd.wander > wd.near * 1.8 && wd.near > wd.close * 2, 'the Range dial sets how far a station strays: Stay close least, Wander freely: ' + JSON.stringify(wd));
+    await ctx.close();
+  };
+  tests['25 Dec review: pop hits of the same year stay off a rap station: style decides who belongs, and a song that merely finished adds none'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const r = await S(page, () => { const st = curSt(), rt = rtOf(st), o = {}, sa = artistKey(st.seeds[0].a); TEST.noRandom = true; st.aw = {}; delete st.kp;
+      const T = (a, L) => { CACHE.set('atag', artistKey(a), L); TAGV++; }, mk = (t, a) => addCand(st, mkTrack(t, a, { src: 'fans', rank: 12 }));
+      const sc = a => scoreC(st, rt.cands.get(keyOf('Tune', a)), { ex: new Set(), last: '', cnt: {}, relax: true });
+      const L = ['Pop Star', 'Rap Friend', 'Named Star', 'Two Words', 'Liked Pop']; L.forEach(a => { mk('Tune', a); mk('Tune Two', a); });
+      for (const c of rt.cands.values()) if (c.it) c.it.g = '';
+      T(st.seeds[0].a, [['west coast hip hop', 5], ['conscious hip hop', 4], ['hip hop', 3], ['pop', 1]]); rt.dzK = new Set(); const b = Object.fromEntries(L.map(a => [a, sc(a)]));
+      const pop = [['pop', 3], ['dance pop', 3], ['bedroom pop', 3]]; T('Pop Star', pop); T('Named Star', pop); T('Liked Pop', pop); T('Rap Friend', [['conscious hip hop', 3], ['hip hop', 3], ['jazz rap', 2]]); T('Two Words', [['pop', 2], ['r&b', 1]]);
+      rt.dzK = new Set([artistKey('Named Star')]); const kp = a => { st.kp = a === 'Liked Pop' ? { [artistKey(a)]: 1 } : {}; }; o.w = L.map(a => { kp(a); return +(sc(a) / b[a]).toFixed(3); }); kp(''); o.two = rt.two.has(artistKey('Pop Star')); o.str = STRAY[rng(st)];
+      o.match = L.map(a => { kp(a); return matchOf(st, rt.cands.get(keyOf('Tune', a))); }); delete st.kp;
+      /* thirty finished songs by the pop star add nothing; a Keep and a Like do; taking the like back takes it away */
+      const P = () => +((tagProf(st) || {})['bedroom pop'] || 0).toFixed(2); for (let i = 0; i < 30; i++) nudge('Pop Star', .06, st); o.done = [P(), st.aw[artistKey('Pop Star')] > 0];
+      DB.liked.zz = { t: 'Tune', a: 'Pop Star', ts: 1, lp: 1, sid: st.id }; save(); o.liked = P(); delete DB.liked.zz; save(); o.back = P();
+      aiDo(st, { actions: [{ do: 'more_artist', name: 'Pop Star' }] }); o.more = P(); TEST.noRandom = false; return o; });
+    ok(r.two && Math.abs(r.w[0] - r.str) < 0.01, 'an artist who shares under a fifth of the style, named by no service, is held back to an eighth though two songs are in the fan lists: ' + JSON.stringify(r.w));
+    ok(r.w[1] > 1.3 && r.w[2] >= 0.99 && r.w[3] > 0.5, 'one in the station’s style is lifted; one a music service names, and one with only two style words known, are not judged');
+    ok(r.match[0] === 'A step away from this station' && r.match[1] === 'Close match for this station' && r.match[2] === r.match[0] && !r.match[3], 'Info says a good match only when the style really matches, and nothing when too little is known: ' + r.match.join(' | '));
+    ok(r.done[0] === 0 && r.done[1] && r.liked > 0 && r.back === 0 && r.more > 0, 'finished songs add no style to a station, a Like or a word to Cyren does: ' + JSON.stringify(r));
+    await ctx.close();
+  };
+  tests['25 Dec review: an artist filed under another alphabet is recognized, and one unknown song does not leave an artist without a style'] = async () => {
+    const { ctx, page } = await open({ test: { fast: true, noBrief: true }, mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 5); await settled(page);
+    const r = await S(page, async () => { const o = { q: [], look: [] }, g0 = getJSON, a0 = itq.add, X = [['Судно', 'Молчат Дома', 'r-sudno'], ['Lemon', '米津玄師', 'r-lemon'], ['Lemon', 'Fools Garden', 'r-fool'], ['Hello', 'Adele', 'r-hello'], ['Orange', 'Other Band', 'r-or'], ['Joined', 'New Face', 'r-join']],
+        TG = { u2: [['city pop', 5]], 'r-join': [['dream pop', 4]] };
+      getJSON = async (u, x) => { if (/recording-search/.test(u)) { const q = new URL(u).searchParams.get('query'); o.q.push(q); return X.filter(x => q.includes(x[0]) || (x[1] === 'Fools Garden' && /Lemon/.test(q))).map(x => ({ recording_name: x[0], artist_credit_name: x[1], recording_mbid: x[2] })); }
+        if (/metadata\/recording/.test(u) && /tag/.test(u)) { const out = {}; for (const id of new URL(u).searchParams.get('recording_mbids').split(',')) { o.asked = (o.asked || []).concat(id); if (id !== 'u1') out[id] = { tag: { artist: (TG[id] || []).map(([tag, count]) => ({ tag, count })) } }; } return out; } return g0(u, x); };
+      itq.add = function (u, h) { if (/lookup\?id=77&country=jp/.test(u)) { o.look.push(u); return Promise.resolve({ results: [{ trackName: 'Lemon', artistName: '米津玄師' }] }); } return a0.call(itq, u, h); };
+      o.ru = await resolveSong('Судно', 'Molchat Doma'); o.no = await resolveSong('Orange', 'Some Singer'); o.rem = await resolveSong('Hello (Remastered 2014)', 'Adele'); o.jp = await resolveSong('Lemon', 'Kenshi Yonezu', { id: 77, g: 'J-Pop' }); await resolveSong('Lemon', 'Kenshi Yonezu', { id: 77, g: 'J-Pop' }); o.n = o.look.length; o.us = await resolveSong('Orange', 'US Singer', { id: 78, g: 'Rock' });
+      /* one unknown recording, then another of theirs */
+      const st = curSt(); addCand(st, mkTrack('Two', 'Utada', { r: 'u2', src: 'fans', rank: 90 })); await loadTags([{ a: 'Utada', r: 'u1' }]); o.ut = JSON.stringify(CACHE.get('atag', 'utada')); await loadTags([{ a: 'Lone', r: 'u1' }]); o.lone = CACHE.get('atag', 'lone'); await loadTags([{ a: 'Trio', r: 'u1' }, { a: 'Trio', r: 'x2' }, { a: 'Trio', r: 'x3' }, { a: 'Trio', r: 'x4' }]); o.trio = JSON.stringify(CACHE.get('atag', 'trio'));
+      CACHE.ns('atag').trio[0] = Date.now() - 4 * 864e5; o.keep = keepNote('atag', 'trio');
+      addRadio(st, [['Joined', 'New Face']], st.seeds[0].a); await new Promise(r => setTimeout(r, 400)); o.join = JSON.stringify(CACHE.get('atag', artistKey('New Face')));
+      o.dz = [dzHit([{ name: 'Молчат Дома', id: 1 }], 'Molchat Doma'), dzHit([{ name: 'Other' }], 'Molchat Doma'), dzHit([{ name: 'X' }, { name: 'Molchat Doma' }], 'Molchat Doma')].map(x => x ? x.name : 0).join(); getJSON = g0; itq.add = a0; return o; });
+    ok(r.ru === 'r-sudno' && r.no === 0 && r.rem === 'r-hello', 'the same title in Russian letters is the song; a Latin title by someone else is not; Remastered is left out: ' + JSON.stringify([r.ru, r.no, r.rem]));
+    ok(r.jp === 'r-lemon' && r.n === 1 && r.us === 0, 'a Japanese artist spelled in English letters is asked for in the home store, once: ' + JSON.stringify([r.jp, r.n, r.us]));
+    ok(r.ut === '[["city pop",5]]' && r.lone === undefined && r.trio === '[]' && r.keep === false, 'another of their songs is asked; no style is written down only after three, and for three days: ' + JSON.stringify([r.ut, r.lone, r.trio, r.keep]));
+    eq(r.join, '[["dream pop",4]]', 'an artist who joins from Deezer’s radio is described too'); eq(r.dz, 'Молчат Дома,0,Molchat Doma', 'Deezer’s artist in other letters counts');
+    await ctx.close();
+    const o2 = await open({ init: 0 }); await o2.page.evaluate(() => { localStorage.setItem('cyphonic.c.atag', JSON.stringify({ a: [Date.now(), []], b: [Date.now(), [['rock', 3]]] })); localStorage.setItem('cyphonic.c.rs', '{}'); const d = JSON.parse(localStorage.getItem('cyphonic.db') || 'null'); }); await o2.page.reload(); await sleep(400);
+    ok(await S(o2.page, () => CACHE.get('atag', 'a') === undefined && !!CACHE.get('atag', 'b')), 'old empty answers are forgotten, so stations you already have get better'); await o2.ctx.close();
+  };
+  tests['25 Dec review: Apple’s names for kinds of music land in the right family and language, checked as a whole table'] = async () => {
+    const { ctx, page } = await open();
+    const W = { 'latin/es': 'Latin|Pop Latino|Urbano latino|Música Mexicana|Música tropical|Baladas y Boleros|Contemporary Latin|Regional Mexicano|Salsa y Tropical|Bachata|Corridos|Norteño|Cumbia|Cuban', 'latin/pt': 'Brazilian|Sertanejo|MPB|Forró|Pagode|Samba|Baile Funk|Funk Carioca', 'latin/': 'Bossa Nova', 'african/af': 'Afrobeats|Afro-Beat|Afro-Pop|Afro-fusion|Afro-Soul|Amapiano|Highlife|African|Alte|Alté',
+      'reggae/': 'Reggae|Roots Reggae|Modern Dancehall|Dancehall|Dub|Lovers Rock|Ska', 'dance/': 'Dance|Electronic|Electronica|House|Afro House|Tropical House|Techno|Trance|Dubstep', 'rock/': 'Rock|Alternative|Adult Alternative|Indie Rock|Soft Rock|Hard Rock|Goth Rock|Grunge|New Wave|Pop/Rock|Britpop'.replace('|Britpop', ''), 'rock/es': 'Rock y Alternativo', 'rock/tr': 'Turkish Alternative',
+      'hiphop/': 'Hip-Hop/Rap|Rap|East Coast Rap|Latin Rap|Alternative Rap', 'soul/': 'R&B/Soul|Soul|Neo-Soul|Funk|Disco|Motown|Contemporary R&B', 'country/': 'Country|Americana|Singer/Songwriter|Alternative Folk|Contemporary Folk|Bluegrass', 'jazz/': 'Jazz|Latin Jazz|Vocal Jazz|Blues|Chicago Blues|Smooth Jazz', 'classical/': 'Classical|Classical Crossover|Soundtrack|Opera|Original Score', 'pop/': 'Pop|Indie Pop|Vocal Pop|Traditional Pop', 'pop/ko': 'K-Pop', 'pop/ja': 'J-Pop', 'metal/': 'Metal', 'punk/': 'Punk|Hardcore', 'gospel/': 'Gospel|Christian|CCM'.replace('|CCM', '') };
+    const bad = await S(page, W => { const o = []; for (const k in W) for (const g of W[k].split('|')) { const v = fam(g) + '/' + langOf0({ t: '', a: '', it: { g } }); if (v !== k) o.push(g + ': ' + v + ' not ' + k); } return o; }, W);
+    eq(bad.join('; '), '', 'every kind in the table is where it belongs');
+    const r = await S(page, () => { const o = {}, w = (a, tags) => { CACHE.set('atag', artistKey(a), tags); return famOf({ t: 'x', a, it: { g: 'Worldwide' } }); };
+      o.um = w('Umm K', [['arabic', 5], ['egyptian folk', 3]]); o.fk = w('Fela', [['afrobeat', 5]]); o.none = famOf({ t: 'x', a: 'Nobody', it: { g: 'Worldwide' } });
+      o.l = [['வணக்கம்', ''], ['Yalnızlık', ''], ['x', 'Tamil']].map(([t, g]) => langOf0({ t, a: '', it: { g } })).join(); o.nb = ['dance', 'reggae', 'soul', 'country', 'african'].map(f => +!!offKind('african', f)).join(''); o.tag = ['bossa nova', 'música mexicana', 'tamil', 'turkish'].map(t => (LTAG.find(([, re]) => re.test(t)) || [''])[0]).join(); return o; });
+    eq(JSON.stringify(r), '{"um":"","fk":"african","none":"","l":"ta,tr,ta","nb":"00010","tag":"pt,es,ta,tr"}', 'Worldwide asks the fans’ words; Tamil and Turkish are known; African music has neighbors'); await ctx.close();
+    /* a saved station learns its kind again, once */
+    const o2 = await open({ store: { v: 1, stations: [{ id: 'g1', sk: 'a|grupo', name: 'Grupo', g: 'música mexicana', lang: '', seeds: [{ type: 'artist', a: 'Grupo' }], adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] }] } });
+    ok(await S(o2.page, () => DB.stations[0].g === undefined && DB.stations[0].lang === undefined && DB.gm === 1), 'a station saved with the old table learns its kind and language again'); await o2.ctx.close();
+  };
+  tests['25 Dec review: a station that sings in one language stays in it, asks for more songs in it, and never leans on one album'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const r = await S(page, () => { const st = curSt(), rt = rtOf(st), o = {}; TEST.noRandom = true; st.lang = 'es'; st.aw = {}; rt.dzK = new Set(['named rapper']);
+      const T = (a, L) => { CACHE.set('atag', artistKey(a), L.map((x, i) => [x, 5 - i])); TAGV++; }, mk = (t, a, x) => addCand(st, mkTrack(t, a, Object.assign({ src: 'fans', rank: 12 }, x)));
+      const it = (g, alb) => ({ t: 'x', a: 'x', g, alb: alb || '', prev: 'x', art: '' });
+      T('Named Rapper', ['hip hop', 'trap', 'west coast hip hop']); T('Latin Act', ['reggaeton', 'urbano latino', 'pop']); mk('Una', 'Bilingual Star', { it: it('Urbano latino') }); mk('Dos', 'Bilingual Star', { it: it('Latin') });
+      const L = [mk('No Details', 'Named Rapper'), mk('With Details', 'Named Rapper', { it: it('Hip-Hop/Rap') }), mk('Sin Datos', 'Latin Act'), mk('English One', 'Bilingual Star', { it: it('Pop') }), mk('Who Knows', 'Blank Act'), mk('Peer Song', 'Peer Act', { it: it('Pop') }), mk('Liked Song', 'Liked Act', { it: it('Pop') })];
+      const br = st.br; st.br = { peers: { [artistKey('Peer Act')]: 1 }, dont: [], feel: [], roots: [], heirs: [] }; st.kp = { [artistKey('Liked Act')]: 1 };
+      o.off = L.map(c => +offLang(st, c)).join(''); const s1 = c => scoreC(st, c, { ex: new Set(), last: '', cnt: {}, relax: true }), a = s1(L[0]); st.lang = ''; o.w = a / s1(L[0]); st.lang = 'es'; o.r5 = (st.r5 = 5, offLang(st, L[0])); delete st.r5; st.br = br;
+      /* what is already in line goes when the style words arrive; a song you placed stays */
+      const Q = st.queue, p = Object.assign(L[1], { pin: 1 }); Q.splice(2, 0, L[0]); Q.splice(4, 0, p); tagVet(st); o.q = [st.queue.includes(L[0]), st.queue.includes(p), st.queue.length >= 12]; st.lang = '';
+      /* the album cap, on an artist's station */
+      const s2 = Object.assign({}, st, { id: 'cap1', sk: 'a|star', seeds: [{ type: 'artist', a: 'Star' }], queue: [], now: null }); RT.cap1 = Object.assign({}, rt, { cands: new Map(rt.cands) });
+      const al = (t, a, b) => addCand(s2, mkTrack(t, a, { src: 'sim', rank: 2, it: it('Pop', b) })); s2.queue = [al('A1', 'Guest', 'One Record'), al('F1', 'F1', ''), al('A2', 'Guest', 'One Record'), al('F2', 'F2', ''), al('F3', 'F3', ''), al('F4', 'F4', ''), al('S1', 'Star', 'X1'), al('F5', 'F5', ''), al('S2', 'Star', 'X2'), al('F6', 'F6', ''), al('S3', 'Star', 'X3'), al('F7', 'F7', '')];
+      const sc = c => scoreC(s2, c, Object.assign({ ex: new Set(), last: '', cnt: {}, relax: false, slot: null }, panelCtx(s2, null))); o.cap = [sc(al('A3', 'Guest', 'One Record')) < 0, sc(al('A4', 'Guest', 'Other Record')) > 0, sc(al('S9', 'Star', 'One Record')) > 0]; delete RT.cap1;
+      TEST.noRandom = false; return o; });
+    eq(r.off, '1100000', 'a rapper a music service names as similar is out of the language, with Apple’s details or without; a Latin act, one who mostly sings in Spanish, one nobody knows, a named peer and one liked here are not');
+    ok(Math.abs(r.w - 0.12) < 0.01 && r.r5 === false, 'and is held back to an eighth, unless the station may wander (' + r.w + ')');
+    eq(r.q.join(), 'false,true,true', 'a song already in line gives its place away when its style arrives, a placed one stays, the line is full');
+    eq(r.cap.join(), 'true,true,true', 'a third song from one guest’s album waits; another album of theirs, and the star’s own, do not');
+    await ctx.close();
+  };
+  tests['25 Dec review: songs a Like brings pass the same checks, the best fit comes next, the newest like is named, three times at most'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noRandom: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const r = await S(page, () => { const st = curSt(), rt = rtOf(st), o = {}, n = [];
+      const T = (a, L) => { CACHE.set('atag', artistKey(a), L.map((x, i) => [x, 5 - i])); TAGV++; };
+      T(st.seeds[0].a, ['soft rock', 'pop rock', 'rock']); T('Surf Act', ['surf', 'instrumental rock', 'garage']); T('Soft Act', ['soft rock', 'pop rock', 'rock']);
+      const list = [['r1', 'Surf Tune', 'Surf Act'], ['r2', 'Soft Tune', 'Soft Act'], ['r3', 'Blank Tune', 'Blank Act']].map(x => [...x, 0, '', '']), L = addFans(st, list, 'Old Like', 'thumb');
+      const sc = c => scoreC(st, c, { ex: new Set(), last: '', cnt: {}, relax: true }), w = L.map(sc); o.r = [w[0] / w[2], w[1] / w[2]]; o.v = L.map(c => c.tag === 'variety' ? 0 : +stray(st, c)).join('');
+      rt.echo = { by: { 'Old Like': 2 }, g: {} }; o.echo = scoreC(st, L[1], { ex: new Set(), last: '', cnt: {}, relax: true, echo: rt.echo }) / w[1]; delete rt.echo;
+      addFans(st, list, 'New Like', 'thumb'); o.by = L[1].by;
+      o.why = [1, 2, 3, 4].map(i => { const c = addCand(st, mkTrack('T' + i, 'Blank Act', { src: 'thumb', tag: 'thumb', by: 'New Like', rank: i, lc: i })); return whyText(st, c); });
+      o.lite = lite(Object.assign({}, L[1], { lc: 2 })).lc; return o; });
+    ok(r.r[0] < 0.2 && r.r[1] > 1.2 && r.v === '100', 'a song from a Like that is far from the station’s style is held back, one in it lifted, one nobody knows left alone: ' + JSON.stringify(r));
+    ok(Math.abs(r.echo - 0.64) < 0.01, 'two skips of songs from the same Like hold the rest of its songs back');
+    eq(r.by, 'New Like', 'a song two likes point to names the newest one');
+    ok(r.why.slice(0, 3).every(x => x === 'Since you liked New Like') && !/Since you liked/.test(r.why[3]) && r.why[3].length > 3 && r.lite === 2, 'the line is said for three songs, then the usual one, also after a restart: ' + r.why.join(' | '));
+    /* the real button: the best of the songs found comes next, not the first one */
+    const p = await S(page, async () => { const st = curSt(), real = window.addFans, rs = window.scoreC, log = []; let got;
+      window.addFans = (...x) => { const g = real(...x); if (x[3] === 'thumb') got = g; return g; }; window.scoreC = (s, c, x) => { const v = rs(s, c, x); if (got && got.includes(c) && x.slot === undefined && !x.pn) log.push([c.t, v]); return v; };
+      $('up').click(); const t0 = Date.now(); while (!(got && st.queue[0] && got.includes(st.queue[0]) && log.length) && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 30)); window.addFans = real; window.scoreC = rs;
+      log.sort((a, b) => b[1] - a[1]); return { next: st.queue[0].t, best: (log[0] || [])[0], sa: st.queue[0].sa, a: artistKey(st.now.a), n: log.length }; });
+    ok(p.n > 2 && p.next === p.best && p.sa === p.a, 'after a Like the best fit plays next: ' + JSON.stringify(p));
+    await ctx.close();
+  };
+  tests['25 Dec review: an artist’s own station really plays them: every third or fourth song, never two in a row, nobody more often, not one album'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await settled(page);
+    const r = await S(page, () => { const o = {}, st = Object.assign({}, curSt(), { id: 'star4', sk: 'a|band of one', name: 'Band of One radio', seeds: [{ type: 'artist', a: 'Band of One' }], aw: {}, queue: [], now: null, ai: 0, plays: 5, g: '', lang: '' }); delete st.fp; delete st.br;
+      RT.star4 = Object.assign({}, rtOf(curSt()), { cands: new Map(), sim: [], dzK: new Set(), done: new Set(['x']), rel: null, relN: '', loading: 0, expanding: true, ownM: 1 }); delete RT.star4.tpN; delete RT.star4.rel; const rt = RT.star4;
+      const it = (g, alb, y) => ({ t: 'x', a: 'x', g, alb, prev: 'x', art: '', d: (y || 1999) + '-01-01', ms: 200000 });
+      for (let i = 0; i < 40; i++) addCand(st, mkTrack('Own ' + i, i % 9 === 4 ? 'Band of One & Guest' : 'Band of One', { src: 'own', rank: i, it: it('Rock', 'Record ' + (i < 20 ? 1 : i % 5)) }));
+      for (let i = 0; i < 160; i++) addCand(st, mkTrack('Fan ' + i, 'Act ' + (i % 16), { src: 'fans', rank: i % 40, it: it('Rock', 'Album ' + i) }));
+      /* forty songs, really played one after the other */
+      const S1 = 'band of one', L = []; const h0 = DB.hist; DB.hist = []; const t0 = Date.now();
+      for (let n = 0; n < 40; n++) { fillQueue(st); if (n === 9) { const like = addCand(st, mkTrack('Liked In', 'Act 3', { src: 'thumb', tag: 'thumb', by: 'x', rank: 0, it: it('Rock', 'z') })); st.queue.unshift(like); fillQueue(st); } if (n === 12) { const i = st.queue.findIndex(q => byStar(S1, q)); st.queue.splice(i, 1); fillQueue(st); }
+        st.now = st.queue.shift(); DB.hist.unshift({ k: st.now.k, t: st.now.t, a: st.now.a, sid: st.id, ts: Date.now(), alb: st.now.it.alb }); L.push(st.now); }
+      const own = L.map((x, i) => byStar(S1, x) ? i : -1).filter(i => i >= 0), cnt = {}; L.forEach(x => { if (!byStar(S1, x)) cnt[x.a] = (cnt[x.a] || 0) + 1; });
+      o.n = own.length; o.gap = Math.max(...own.map((x, i) => x - (i ? own[i - 1] : -1) - 1)); o.near = Math.min(...own.slice(1).map((x, i) => x - own[i])); o.top = Math.max(...Object.values(cnt)); o.big = own.filter(i => L[i].rank < 10).length; o.alb = own.filter(i => L[i].it.alb === 'Record 1').length;
+      /* a song you placed stays where it is */
+      st.queue = st.queue.filter(q => !byStar(S1, q)).slice(0, 5); st.queue[3].pin = 1; const pk = st.queue[3].k; st.now = L.find(x => byStar(S1, x)); fillQueue(st); o.pin = st.queue.findIndex(q => q.k === pk) >= 3 && st.queue.slice(0, 6).some(q => byStar(S1, q));
+      /* nothing of theirs has rested a day: wait up to eight songs, then repeat */
+      const must = (since, fresh) => { const h = DB.hist; DB.hist = fresh ? [] : [...rt.cands.values()].filter(c => c.src === 'own').map(c => ({ k: c.k, ts: Date.now() - 9 * 36e5, sid: 'z' })); const v = starMust(st, { star: S1, since, s11: 1, ex: new Set() }, 'peer'); DB.hist = h; return v; };
+      o.must = [must(3, 1), must(4, 1), must(5, 0), must(8, 0), must(0, 1)].join();
+      DB.hist = h0; delete RT.star4; return o; });
+    ok(r.n >= 10 && r.n <= 16 && r.gap <= 4 && r.near >= 2, 'in forty songs played, with a like and a removed song on the way, theirs come every second to fifth song: ' + JSON.stringify(r));
+    ok(r.top <= r.n, 'nobody else plays more often than the station’s own artist');
+    ok(r.big >= 3 && r.big <= r.n - 3 && r.alb <= r.n * 0.75, 'well-known and lesser-known songs take turns, and one album does not take over (half their songs are on it)');
+    ok(r.pin, 'a song you placed is not moved');
+    eq(r.must, 'false,true,false,true,false', 'four songs without them is the limit; with none rested the wait goes to eight');
+    /* the act under its other names, and more of their songs when few are left */
+    const m = await S(page, async () => { const real = itq.add; itq.add = async u => /lookup/.test(u) ? { results: Array.from({ length: 30 }, (x, i) => ({ wrapperType: 'track', kind: 'song', trackId: 900 + i, trackName: 'Extra ' + i, artistName: 'Wailing Star & The Players', artistId: 77, collectionName: 'C' + i, previewUrl: 'p' })) } : { results: ['Wailing Star & The Players', 'Wailing Star', 'Somebody Else'].map((a, i) => ({ wrapperType: 'track', kind: 'song', trackId: 800 + i, trackName: 'Tune ' + i, artistName: a, artistId: 77, previewUrl: 'p' })) };
+      const l = await itArtistSongs('Wailing Star'), st = Object.assign({}, curSt(), { id: 'st5', sk: 'a|wailing star', seeds: [{ type: 'artist', a: 'Wailing Star' }], queue: [], now: null }); RT.st5 = Object.assign({}, rtOf(curSt()), { cands: new Map(), loading: 0 }); delete RT.st5.ownM;
+      addArtistSongs(st, l, 'own', 'Wailing Star'); await starMore(st); const n = [...RT.st5.cands.values()].filter(c => c.src === 'own').length; itq.add = real; delete RT.st5; return [l.length, n]; });
+    eq(m.join(), '2,32', 'songs under “Wailing Star & The Players” are theirs too, and more are fetched when few are left');
     await ctx.close();
   };
   tests['6.3: the expert panel: spacing, the clock, tempo, mood, learning, genre rules'] = async () => {
@@ -2246,7 +2541,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const settled = (fn, ms) => page.waitForFunction(fn, null, { timeout: ms || 15000 }).then(() => true, () => false);
     /* era */
     await openSt(page); await page.waitForSelector('[data-era="1980"]');
-    eq(await page.locator('[data-era]').count(), 9, 'nine eras are offered');
+    eq(await page.locator('[data-era]').count(), 10, 'ten eras are offered');
     await page.locator('[data-era="1980"]').click();
     ok(/80s only/.test(await toastText(page)), 'choosing an era confirms it');
     eq(await page.locator('[data-era="1980"]').getAttribute('aria-pressed'), 'true', 'the chosen era is marked');
@@ -2714,7 +3009,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await page.getAttribute('#up', 'aria-pressed'), 'true', 'thumb up shows pressed');
     await page.waitForFunction(() => window.__cy.curSt().queue[0] && window.__cy.curSt().queue[0].tag === 'thumb', null, { timeout: 8000 });
     ok(/is up next/.test(await toastText(page)), 'toast names the song that is up next: ' + await toastText(page));
-    ok(/Liked/.test(await page.locator('#upnext .row').first().innerText()), 'Up next marks the song from your thumbs up');
+    ok(!/Liked/.test(await page.locator('#upnext .row').first().innerText()), 'the song it brought wears no heart: you have not liked that one');
     eq(await S(page, a => window.__cy.DB.artists[artistKey(a)].w, artist), 1, 'the artist is warmed');
     await page.click('#next'); await waitTitleChange(page, song);
     ok(new RegExp('Since you liked ' + song.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await text(page, '#why')), 'why line says because you liked it: ' + await text(page, '#why'));
@@ -2758,11 +3053,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await S(page, () => Object.keys(window.__cy.curSt().skp || {}).length), 1, 'songs heard past 20 seconds are not counted as skips');
     /* the 3-hour rule itself */
     const r = await S(page, () => { const c = window.__cy, st = c.curSt(), k = st.now.k, cand = c.RT[st.id].cands.get(k); const ctx = { ex: new Set(), last: '', cnt: {}, relax: true };
-      const now = c.scoreC(st, cand, ctx); c.DB.lastPlay[k] = Date.now() - 3.1 * 3600e3; const later = c.scoreC(st, cand, ctx); return { now, later }; });
+      const now = c.scoreC(st, cand, ctx); c.DB.lastPlay[k] = Date.now() - 3.1 * 3600e3; c.DB.hist.forEach(h => { h.ts -= 3.1 * 3600e3; }); const later = c.scoreC(st, cand, ctx); return { now, later }; });
     ok(r.now === -1 && r.later > 0, 'a song waits 3 hours before it can play again');
     await ctx.close();
   };
 
+  tests['25 Dec review: a heart only on songs you liked, and only artists you added say so'] = async () => {
+    const sts = [{ id: 't1', sk: 'tag:hip hop:1990', name: '90s Hip hop radio', seeds: ['2Pac', 'Mobb Deep', 'Toto'].map(a => ({ type: 'artist', a })), tagA: ['2pac', 'mobb deep', 'x', 'y'], adv: 30, energy: 3, when: 2, aw: {},
+        now: { k: 'x|0', t: 'Playing One', a: 'Tricky Disco', src: 'variety', tag: 'variety', by: 'Mobb Deep', sa: 'mobb deep', rank: 0 },
+        queue: [{ k: 'x|1', t: 'Techno', a: 'Tricky Disco', src: 'variety', tag: 'variety', by: 'Mobb Deep', sa: 'mobb deep', rank: 0 }, { k: 'x|2', t: 'Rosanna', a: 'Toto', src: 'variety', tag: 'variety', by: 'Toto', sa: 'toto', rank: 0 }] },
+      { id: 'p1', sk: 's|x', name: 'Plain', seeds: [{ type: 'song', t: 'Dreams', a: 'Fleetwood Mac' }, { type: 'artist', a: 'Nas' }], adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] },
+      { id: 'w1', sk: 'wd:br1970', name: 'Brazil', seeds: 'abcdefg'.split('').map(a => ({ type: 'artist', a })), adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] },
+      { id: 'b1', sk: 'b|b1', built: 1, name: 'Built', seeds: [{ type: 'artist', a: 'Air' }, { type: 'artist', a: 'Moby' }], adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] }];
+    const { ctx, page } = await open({ test: { fast: true }, store: { v: 1, stations: sts, cur: 't1' }, mock: { audioSeconds: 60 } }); await sleep(500);
+    eq(await S(page, () => DB.stations.map(s => s.seeds.map(x => x.v || 0).join('')).join(' ')), '001 01 0000001 00', 'older stations: only what was added by hand is marked');
+    const r = await S(page, () => { const st = DB.stations[0], o = {}; rtOf(st); o.q = st.queue.map(q => q.t); o.now = st.now.tag; const M = (t, a, x) => mkTrack(t, a, x);
+      o.pick = whyText(st, M('Shook', 'Mobb Deep', { src: 'own', by: 'Mobb Deep', sa: 'mobb deep', rank: 3 })); o.mine = whyText(st, M('Africa', 'Toto', { src: 'variety', tag: 'variety', by: 'Toto', sa: 'toto' })); o.near = whyText(st, M('Hold', 'Asia', { src: 'variety', tag: 'variety', by: 'Rosanna', sa: 'toto' }));
+      const b = DB.stations[3]; b.seeds.push({ type: 'artist', a: 'Nas', v: 1 }); o.bn = whyText(b, M('NY', 'Nas', { src: 'variety', tag: 'variety', by: 'Nas', sa: 'nas' })); o.bp = whyText(b, M('Porcelain', 'Moby', { src: 'own', by: 'Moby', sa: 'moby' }));
+      o.tags = [0, 1, 2].map(i => seedTag(st, i)).join('|');
+      DB.cur = 't1'; st.queue = [M('Liked', 'A', { src: 'fans', tag: 'thumb', by: 'z' }), M('Brought', 'B', { src: 'fans', tag: 'thumb', by: 'z' }), M('Africa', 'Toto', { src: 'variety', tag: 'variety', by: 'Toto', sa: 'toto' })]; DB.liked[st.queue[0].k] = { t: 'Liked', a: 'A', ts: 1 }; TEST.noFill = 1; renderUpNext();
+      const R = [...document.querySelectorAll('#upnext [data-k]')].slice(-3); o.h = R.map(x => +!!x.querySelector('.hrt') + '' + +/Liked$/.test(x.querySelector('small').textContent)).join(' '); o.pill = R[2].querySelector('.pill').textContent.trim();
+      const rt = { ss: { a: { n: 'A', lb: [['One', '', 1], ['Two', '', 1]] }, b: { n: 'B', dz: ['Three', 'One', 'Four'] } } }; simMix(rt); o.sim = rt.sim.map(x => x[0]).join(); o.by = rt.simF.three; return o; });
+    ok(r.q[0] === 'Rosanna' && !r.q.includes('Techno') && !r.now, 'songs wrongly kept as added are dropped, the ones you brought stay: ' + JSON.stringify(r.q));
+    ok(!/added|variety/i.test(r.pick) && r.mine === 'You added Toto' && r.near === 'Since you added Toto' && r.bn === 'You added Nas' && r.bp === 'Picked by Cyren' && r.tags === '||variety', 'the line names the artist you added, and only then: ' + JSON.stringify(r));
+    ok(r.h === '11 00 00' && /You added Toto$/.test(r.pill), 'one heart, for the liked song; the song it brought wears none: ' + r.h + r.pill);
+    ok(r.sim === 'One,Three,Two,Four' && r.by === 'B', 'several starting artists take turns: ' + r.sim);
+    await ctx.close();
+  };
   tests['station settings: modes, energy dial, add variety, what it learned'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, noRandom: true } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await sleep(600);
@@ -2779,7 +3096,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(deep.filter(x => (x.src === 'own' && x.rank >= 10) || (x.src === 'fans' && x.rank >= 35) || (x.src === 'sim' && x.rank >= 8)).length >= 5, 'Deep cuts picks lesser-played songs: ' + deep.map(x => x.src + x.rank).join(' '));
     ok(/Deep cuts · /.test(await modeLine(page)), 'mode line updates');
     const own = deep.find(x => x.src === 'own');
-    if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
+    if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); Object.assign(st.queue[0], { dc: 1, rank: 20 }); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
       ok(/^Deep cut$/.test(await text(page, '#why')), 'deep cut why line: ' + await text(page, '#why')); await openSt(page); await page.waitForSelector('#sheet.show'); }
     /* Discovery */
     await page.click('#pop [data-v="1"]');
@@ -2823,7 +3140,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     let q = await queue(page);
     ok(q[0].tag === 'variety' && q[0].a === name, 'the added artist comes up next');
     ok((await page.locator('.chip.seed .nm').allInnerTexts()).some(t => t.trim() === name), 'the added artist shows as part of the station');
-    ok(/Added variety/.test(await page.locator('#upnext .row').first().innerText()), 'Up next marks added variety');
+    ok(/You added /.test(await page.locator('#upnext .row').first().innerText()), 'Up next says which artist you added');
     /* add variety: typed */
     await page.fill('#vIn', 'Radiohead'); await page.locator('[data-o=addvar]').click();
     await page.waitForFunction(() => /Added Radiohead/.test(document.getElementById('toastMsg').textContent), null, { timeout: 10000 });
@@ -2832,8 +3149,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => /couldn’t find songs by/.test(document.getElementById('toastMsg').textContent), null, { timeout: 10000 });
     eq(await page.locator('.chip.seed').count(), 3, 'an artist that cannot be found is not added');
     await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, '');
-    await page.waitForFunction(() => /variety/.test(document.getElementById('why').textContent), null, { timeout: 5000 }).catch(() => {});
-    ok(/^Variety you added$/.test(await text(page, '#why')), 'variety why line: ' + await text(page, '#why'));
+    await page.waitForFunction(() => /ou added/.test(document.getElementById('why').textContent), null, { timeout: 5000 }).catch(() => {});
+    ok(/^You added Radiohead$/.test(await text(page, '#why')), 'the line names the artist you added: ' + await text(page, '#why'));
     /* remove a variety artist */
     await openSt(page); await page.waitForSelector('#sheet.show');
     await page.locator('[data-unseed]').last().click();
@@ -3822,7 +4139,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await T() === held && await sounding(page), 'the signal returns: the same song starts by itself');
     await sleep(500); const at = await S(page, () => window.__cy.au.currentTime); ok(at < 5, 'from its beginning, not from where the song before it was: ' + at);
     /* pause stops the trying */
-    await forget(page); await S(page, () => { window.__cut = true; }); await page.click('#next'); await page.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 5000 }).catch(() => {});
+    await S(page, () => { window.__cut = true; }); await sleep(400);/* what was already being asked comes in first */ await forget(page); await page.click('#next'); await page.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 5000 }).catch(() => {});
     await S(page, () => window.cyMedia('pause')); await S(page, () => { window.__cut = false; }); await sleep(1500); ok(!(await sounding(page)) && !(await ka()), 'pause stops the trying: nothing starts by itself later');
     await S(page, () => window.cyMedia('play')); await page.waitForFunction(() => window.__yt.ps.some(p => p._s() === 1 && !p._m()), null, { timeout: 6000 }).catch(() => {}); ok(await sounding(page), 'and Play starts it');
     /* the app is closed 170 s into a song */
@@ -4238,7 +4555,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     for (const [w, h, name] of [[360, 640, 'short phone'], [390, 844, 'phone'], [374, 860, 'Fold cover screen'], [884, 904, 'Fold inner screen']]) {
       const { ctx, page } = await open({ viewport: { width: w, height: h }, mock: { audioSeconds: 30 } });
       await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
-      await S(page, () => { const st = window.__cy.curSt(); st.queue[0].tag = 'thumb'; st.queue[0].by = 'x'; st.queue[1].tag = 'variety'; window.__cy.renderUpNext(); });
+      await S(page, () => { const st = window.__cy.curSt(); st.queue[0].tag = 'thumb'; st.queue[0].by = 'x'; DB.liked[st.queue[0].k] = { t: 'x', a: 'x', ts: 1, sid: 'x' }; st.queue[1].tag = 'variety'; st.queue[1].sa = 'nas'; st.seeds.push({ type: 'artist', a: 'Nas', v: 1 }); window.__cy.renderUpNext(); });
       await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(400);
       const r = await S(page, () => { const c = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), nt = n.height && n.width < innerWidth / 2 ? innerHeight : n.height ? n.top : innerHeight; return { gap: Math.round(nt - c.bottom), art: document.getElementById('art').offsetWidth, sy: scrollY }; });
       ok(r.gap >= 0 && r.sy === 0, `${name}: the player buttons sit above the tab bar without scrolling (${r.gap}px to spare, cover ${r.art}px)`);
@@ -4541,6 +4858,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.sk === 'gems' && s.remix === 1 && s.now && s.queue.length >= 2; }, null, { timeout: 10000 });
     const g1 = await S(page, () => { const s = window.__cy.curSt(); return [s.now, ...s.queue].map(t => t.k); });
     ok(!g1.some(k => g0.includes(k)), 'the new set has none of the same songs (' + g1.length + ' lined up): ' + g1.filter(k => g0.includes(k)).join(', '));
+    ok(!/Deep cut/.test(await text(page, '#upnext')), 'a song nobody has counted is not called a deep cut'); await S(page, () => { const q = curSt().queue.find(q => q.src === 'own' || q.src === 'sim' || q.src === 'fans'); q.dc = 1; q.rank = 20; delete q.r; renderUpNext(); });
     ok(/Deep cut/.test(await text(page, '#upnext')), 'Up next says which are deep cuts');
     /* 5. Next door to your taste */
     await page.goto(page.url().split('#')[0] + '#explore');
@@ -5363,15 +5681,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
     await page.waitForFunction(() => [...rtOf(window.__cy.curSt()).cands.values()].filter(c => c.src === 'fans').length > 5, null, { timeout: 10000 });
     const r = await S(page, () => { const DB = window.__cy.DB, st = window.__cy.curSt(), rel = relOf(st), C = [...rtOf(st).cands.values()].filter(c => !c.tag && !DB.liked[c.k] && !DB.lastPlay[c.k]);
-      const out = C.find(c => c.src === 'fans' && !rel.has(artistKey(c.a)) && !DB.artists[artistKey(c.a)]), inn = C.find(c => c.src === 'own' && c.k !== st.now.k);
+      const out = C.find(c => c.src === 'fans' && !belongs(st, artistKey(c.a)) && !DB.artists[artistKey(c.a)]), inn = C.find(c => c.src === 'own' && c.k !== st.now.k);
       if (!out || !inn) return { miss: [!!out, !!inn] };
       const sc = c => { TEST.noRandom = true; const v = scoreC(st, c, { ex: new Set(), last: '', cnt: {}, relax: true, slot: 0 }); TEST.noRandom = false; return v; };
       const like = (c, sid) => { DB.liked[c.k] = { t: c.t, a: c.a, ts: 1, lp: 1, sid }; DB.artists[artistKey(c.a)] = Object.assign(DB.artists[artistKey(c.a)] || { p: 0 }, { w: 2, p: 3 }); };
       const o0 = sc(out), i0 = sc(inn); like(out, 'another'); like(inn, 'another'); const o1 = sc(out), i1 = sc(inn);
-      DB.liked[out.k].sid = st.id; const o2 = sc(out);
+      DB.liked[out.k].sid = st.id; SAVES++; const o2 = sc(out);
       return { o0, o1, o2, i0, i1 }; });
     /* the scorecard's notes: each play remembers what kind of pick it was and how it ended */
-    const t0 = await title(page); await page.click('#up'); await page.click('#next'); await waitTitleChange(page, t0);
+    const t0 = await title(page); await page.click('#up'); await page.click('#next'); await waitTitleChange(page, t0); await page.waitForFunction(() => DB.hist.length > 1 && !unheard, null, { timeout: 8000 });/* a song is in History once it is heard */
     const h = await S(page, () => window.__cy.DB.hist.slice(0, 2)), APP_LABEL = await S(page, () => APP_LABEL);
     ok(h[1].e === 's' && h[1].l === 1 && typeof h[1].p === 'number' && h[1].v === APP_LABEL && 'src' in h[1], 'a play remembers that it was liked, then skipped, how far in, and which version chose it (' + JSON.stringify([h[1].e, h[1].l, h[1].p, h[1].v, h[1].src]) + ')');
     ok(!h[0].e, 'the song now playing has no ending yet');
@@ -5550,6 +5868,32 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(wanted.length > 0 && !wanted.includes('Dreams'), 'songs not yet heard are named for tonight, the heard one is not: ' + wanted.slice(0, 5).join(', '));
     await ctx.close();
   };
+  tests['25 Dec review, resting songs: what you heard is remembered past two days, liked and own songs rest less, a station you come back to swaps out what you heard elsewhere'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const o = await S(page, () => { const st = curSt(), o = {}, D = 864e5, now = Date.now(); TEST.noRandom = true;
+      const ctx = () => Object.assign({ ex: new Set(), last: '', cnt: {}, relax: false, ...panelCtx(st, null), slot: null, ra: null });
+      const mk = (t, a, days, n) => { const c = addCand(st, mkTrack(t, a, { src: 'fans', rank: 20 })); if (!days) return c; for (let i = 0; i < (n || 1); i++) DB.hist.push({ k: c.k, t, a, sid: 'elsewhere', ts: now - (days + i) * D }); DB.hist.sort((x, y) => y.ts - x.ts); DB.lastPlay[c.k] = now - days * D; return c; };
+      mk('Pad', 'Yule Trio'); const fresh = mk('Fresh', 'Yule Trio'), three = mk('Three Days', 'Yule Trio', 3), four = mk('Four Plays', 'Yule Trio', 5, 4), liked = mk('Liked Four Plays', 'Yule Trio', 9, 4), old = mk('Liked Long Ago', 'Yule Trio', 11, 4), lf = mk('Liked Fresh', 'Yule Trio');
+      for (const c of [liked, old, lf]) DB.liked[c.k] = { t: c.t, a: c.a, ts: now, sid: st.id };
+      saveNow(); o.gone = !DB.lastPlay[three.k]; const sc = c => scoreC(st, c, ctx()), f = sc(fresh), l = sc(lf);
+      o.three = sc(three) / f; o.four = sc(four) / f; o.liked = sc(liked) / l; o.old = sc(old) / l; for (const c of [liked, old, lf]) delete DB.liked[c.k];
+      /* the station's own artist */
+      const s2 = Object.assign({}, st, { id: 'own9', sk: 'a|yule trio', seeds: [{ type: 'artist', a: 'Yule Trio' }], aw: {}, queue: [], now: null }); RT.own9 = Object.assign({}, rtOf(st), { cands: new Map(rtOf(st).cands) });
+      const c2 = c => scoreC(s2, c, Object.assign({ ex: new Set(), last: '', cnt: {}, relax: false, ...panelCtx(s2, null), slot: null, ra: null })); o.mine = c2(three) / c2(fresh); delete RT.own9;
+      o.acts = [['Diana Ross & The Supremes', 'supremes'], ['The Miles Davis Quintet', 'miles davis'], ['Bob Marley', 'bob marley and the wailers'], ['Queen Latifah', 'queen'], ['Prince Royce', 'prince'], ['Kendrick Lamar, SZA', 'kendrick lamar']].map(([a, s]) => byStar(s, { a, t: 'x' })).join();
+      TEST.noRandom = false; return o; });
+    ok(o.gone && Math.abs(o.three - (0.05 + 0.95 * 0.09)) < 0.01, 'a song heard three days ago still rests after the app has saved (x' + o.three.toFixed(3) + ')');
+    ok(o.four < 0.1 && Math.abs(o.liked - (0.05 + 0.95 * 0.81)) < 0.02 && Math.abs(o.old - 1) < 0.01, 'four plays rest a month, a liked song ten days at most (' + [o.four, o.liked, o.old].map(x => x.toFixed(3)).join(', ') + ')');
+    ok(Math.abs(o.mine - 1) < 0.01, 'on an artist’s own station three days are enough for their songs (x' + o.mine.toFixed(2) + ')');
+    eq(o.acts, 'true,true,true,false,false,true', 'an act counts under its other names, and nobody else does');
+    /* leave, hear two of its waiting songs elsewhere, come back */
+    const q = await S(page, () => { const Q = curSt().queue; Q[1].tag = 'thumb'; Q[3].pin = 1; return [curSt().id].concat(Q.slice(1, 4).map(x => x.k)); });
+    await startSong(page, 'holocene', 'Holocene'); await waitQueue(page, 4);
+    const back = await S(page, async ([id, ...ks]) => { for (const k of ks) DB.hist.unshift({ k, t: 'x', a: 'y', sid: 'elsewhere', ts: Date.now() - 36e5 * 20 }); const st = DB.stations.find(s => s.id === id); await openStation(st); return ks.map(k => st.queue.some(x => x.k === k)).join() + ' ' + st.queue.length; }, q);
+    eq(back, 'false,false,true 12', 'back on the first station, songs heard elsewhere made room (one a Like had brought too), the one you placed stays, and the line is full');
+    await ctx.close();
+  };
   tests['20 Dec review, song picking: held-back versions, a rest that grows, a home for artist stations, style tags, real deep cuts, the brief'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, noBrief: true, noDzTop: true } });
     await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
@@ -5601,9 +5945,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(Math.abs(o.edit - 1) < 0.005 && Math.abs(o.word - 1) < 0.005, 'P7: a radio edit, and a song that only has the word in its name, are left alone');
     eq(o.dup, -1, 'P7: with the studio song waiting too, the acoustic version is not played');
     ok(Math.abs(o.about - 1) < 0.005, 'P7: a station about live music keeps its live songs');
-    ok(Math.abs(o.day1 - (0.12 + 0.88 / 25)) < 0.01 && Math.abs(o.day6 - 1) < 0.005, 'P6: a song heard yesterday is pushed well down, one heard six days ago is back (' + o.day1.toFixed(3) + ', ' + o.day6.toFixed(3) + ')');
-    ok(Math.abs(o.ess1 - (0.12 + 0.88 / 4)) < 0.01 && Math.abs(o.ess3 - 1) < 0.005, 'P6: an essential rests two days, not five (' + o.ess1.toFixed(3) + ')');
-    ok(Math.abs(o.often6 - (0.12 + 0.88 * 0.36)) < 0.01 && o.count === 2, 'P6: three plays this month doubles the rest (' + o.often6.toFixed(3) + ')');
+    ok(Math.abs(o.day1 - (0.05 + 0.95 / 100)) < 0.01 && Math.abs(o.day6 - (0.05 + 0.95 * 0.36)) < 0.01, 'P6: a song rests ten days: heard yesterday it is pushed well down, six days ago it is on its way back (' + o.day1.toFixed(3) + ', ' + o.day6.toFixed(3) + ')');
+    ok(Math.abs(o.ess1 - (0.05 + 0.95 / 25)) < 0.01 && Math.abs(o.ess3 - (0.05 + 0.95 * 0.36)) < 0.01, 'P6: an essential rests five days, not ten (' + o.ess1.toFixed(3) + ')');
+    ok(Math.abs(o.often6 - (0.05 + 0.95 * 0.04)) < 0.01 && o.count === 2, 'P6: each extra play this month doubles the rest, 30 days at most (' + o.often6.toFixed(3) + ')');
     ok(Math.abs(o.thin - 1) < 0.005 && Math.abs(o.relax - 1) < 0.005, 'P6: a station with few songs, or nothing else to play, does not apply the long rest');
     ok(Math.abs(o.near - 1.4) < 0.07 && o.near > 1.3, 'P2: an artist tagged like the station is lifted (x' + o.near.toFixed(2) + ')');
     ok(Math.abs(o.far - o.strayW) < 0.01 && Math.abs(o.none - 1) < 0.005, 'P2: no tag in common is held back like a stray, no tags at all changes nothing (x' + o.far.toFixed(2) + ', x' + o.none.toFixed(2) + ')');
@@ -5716,8 +6060,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       st.adv = 50; o.plan = Array.from({ length: 12 }, (x, i) => { st.ai = i; return planWant(st); }).join();
       st.br = { say: 'x', peers: { [artistKey('Peer Act')]: ['Peer Act', 'Label mate on Sub Pop'] }, dont: [], feel: [], roots: ['Root Act'], heirs: ['Heir Act'], per: [] }; rt.relN = '';
       const root = addCand(st, mkTrack('Root Song', 'Root Act', { src: 'sim', rank: 1 })); root.rl = 'root'; const heir = addCand(st, mkTrack('Heir Song', 'Heir Act', { src: 'sim', rank: 1 })); heir.rl = 'heir';
-      o.plan2 = Array.from({ length: 12 }, (x, i) => { st.ai = i; return planWant(st); }).join(); st.adv = 10; st.ai = 11; o.low = planWant(st); st.adv = 90; st.ai = 6; o.high = planWant(st); st.adv = 50;
-      st.seeds = [{ type: 'artist', a: 'Era Band' }, { type: 'artist', a: 'Other' }]; st.ai = 2; o.multi = planWant(st); st.seeds = [{ type: 'artist', a: 'Era Band' }];
+      o.plan2 = Array.from({ length: 12 }, (x, i) => { st.ai = i; return planWant(st); }).join(); st.adv = 10; st.ai = 6; o.low = planWant(st); st.adv = 90; st.ai = 8; o.high = planWant(st); st.adv = 50;
+      st.seeds = [{ type: 'song', t: 'X', a: 'Era Band' }]; o.plan3 = Array.from({ length: 12 }, (x, i) => { st.ai = i; return planWant(st); }).join(); st.seeds.push({ type: 'artist', a: 'Other' }); st.ai = 2; o.multi = planWant(st); st.seeds = [{ type: 'artist', a: 'Era Band' }];
       const peer = addCand(st, mkTrack('Peer Song', 'Peer Act', { src: 'fans', rank: 20 })), wild = addCand(st, mkTrack('Wild Song', 'Nobody Known', { src: 'fans', rank: 20 }));
       const R = (c, W) => Math.round(sc(c, { want: W }) / sc(c) * 100) / 100; C[1].dc = 1; C[0].dc = 0;
       o.roles = [R(C[0], 'own'), R(peer, 'own'), R(peer, 'peer'), R(C[0], 'peer'), R(C[1], 'deep'), R(C[0], 'deep'), R(root, 'root'), R(peer, 'root'), R(heir, 'heir'), R(wild, 'wild'), R(peer, 'wild')].join();
@@ -5735,8 +6079,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       TEST.noRandom = false; return o; });
     eq(o.per + ' ' + [o.p0, o.p1, o.p2, o.p3, o.p4].join(), '[["early",0,1974],["classic",1975,1987],["late",1988,9999]] classic,early,classic,late,classic', 'C2: an artist station opens in the classic period and moves between periods in runs of five songs');
     ok(Math.abs(o.inP - 1.5) < 0.01 && Math.abs(o.outP - 0.55) < 0.01 && o.perB === 'early1967,classic1973' && o.many === null, 'C2: the artist’s songs from the current period are favored; the brief’s periods win; a station of several artists has none');
-    eq(o.plan, 'own,peer,own,peer,deep,peer,own,peer,peer,own,peer,wild', 'C5: the hour’s plan, with peers standing in while no root or heir is known');
-    eq(o.plan2 + ' ' + o.low + ' ' + o.high + ' ' + o.multi, 'own,peer,own,peer,deep,peer,own,root,peer,own,heir,wild own wild peer', 'C5: a root and an heir get their places; the Adventurous dial moves one place; several artists share the own places');
+    eq(o.plan, 'own,peer,peer,own,peer,deep,wild,peer,peer,own,peer,peer', 'C5: the hour’s plan, with peers standing in while no root or heir is known');
+    eq(o.plan2 + ' ' + o.low + ' ' + o.high + ' ' + o.multi, 'own,peer,root,own,peer,deep,wild,peer,peer,own,heir,peer own wild peer', 'C5: a root and an heir get their places; the Adventurous dial moves one place; several artists share the own places');
+    eq(o.plan3, 'own,peer,own,peer,deep,peer,own,root,peer,own,heir,wild', 'a station from a song keeps its plan');
     eq(o.roles, '1.6,0.75,1.6,0.75,6,0.75,4,0.75,4,1.6,0.75', 'C5: each place leans toward the songs that fill it');
     eq(o.why, 'An influence on Era Band | Influenced by Era Band | Label mate on Sub Pop | Deep cut from Album 1978 (1978) | Track 3 of Album 1976 (1976) | A fan favorite | More from them', 'C6: the line under a song names the real connection');
     ok(o.place === 'Seattle, 1992, like the song before' && /^For fans of /.test(o.noPlace), 'C6: the same town and years as the song before is said, and only then: ' + o.place + ' | ' + o.noPlace);
@@ -6087,15 +6432,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const play = async () => { await page.goto(page.url().split('#')[0] + '#explore'); await page.click('[data-worldall]'); await page.click('#sheetBody [data-world=ca]'); await page.click('#sheetBody [data-o=wnow]');
       await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:ca' && s.now; }, null, { timeout: 8000 }); await sleep(300);
       return S(page, () => { const s = window.__cy.curSt(); return [s.now].concat(s.queue, s.past || []).map(x => x.t); }); };
-    const HOL = ['Underneath the Tree', 'Run Rudolph Run', 'クリスマスソング'];
+    const HOL = ['Underneath the Tree', 'Run Rudolph Run', 'クリスマスソング', 'Shelf Song'];
     const off = await play();
-    ok(off.length >= 10 && !off.some(t => HOL.includes(t)), 'with the switch off, no holiday song plays (Apple\'s tag, the title, Japanese): ' + off.slice(0, 5).join(', '));
+    ok(off.length >= 10 && !off.some(t => HOL.includes(t)), 'with the switch off, no holiday song plays (Apple\'s tag, the title, Japanese, and the shelf\'s number alone): ' + off.slice(0, 5).join(', '));
     await gear(page, 'play'); const sw = page.locator('#holSw');
     ok(await sw.count() === 1 && !(await sw.isChecked()), 'Settings, Playback has a Holiday songs switch, off to start');
     await sw.click(); ok(await S(page, () => window.__cy.DB.hol === true), 'the switch is kept');
     await page.click('#sheetClose').catch(() => {});
     const on = await play();
     ok(HOL.every(t => on.includes(t)), 'with it on, the chart plays them too: ' + on.slice(0, 5).join(', '));
+    /* world7: other languages, more titles, and the album's name on every station; songs that only sound like it still play */
+    const w = await S(page, () => { DB.hol = false; const st = { id: 'x', seeds: [] }, out = (t, a, alb, g) => !fits(st, { t, a, it: { t, a, alb: alb || '', g: g || 'Pop' } }), bare = (t, a) => !fits(st, { t, a });
+      return { hol: [out('白い恋人達', 'Keisuke Kuwata'), out('恋人がサンタクロース', 'Yumi'), out('メリクリ', 'BoA'), out('눈사람', 'Zion.T'), bare('ジングル・ベル・ロック', 'Bobby Helms'), bare('Baby, It’s Cold Outside', 'Idina Menzel'), bare('Carol of the Bells', 'Trans'), bare('Do You Hear What I Hear?', 'Bing'), bare('Joy to the World', 'Mariah Carey'),
+          out('Let It Go', 'Idina Menzel', 'Christmas: A Season of Love'), out('River', 'Someone', 'Have Yourself a Merry Little Holiday'), out('Petit Papa', 'Tino', 'Chansons', 'Fêtes'), out('Noche', 'Coro', 'Villancicos', 'Época festiva'), out('Hallelujah', 'P', 'x', 'ホリデー')].map(Number).join(''),
+        play: [out('Ballad of the Mighty I', 'Noel Gallagher', "Noel Gallagher's High Flying Birds", 'Alternative'), out('Strange Fruit', 'Billie Holiday', 'The Best of Billie Holiday', 'Jazz'), bare('Joy to the World', 'Three Dog Night'), out('Holiday', 'Madonna', 'Madonna'), out('Maria', 'Santana', 'Santana'), out('Natal Nights', 'A Band', 'Natal'), out('Forbidden Colours', 'David Sylvian', 'Merry Christmas Mr. Lawrence'), out("What's This?", 'Danny Elfman', 'The Nightmare Before Christmas')].map(Number).join('') }; });
+    eq(w.hol + ' ' + w.play, '11111111111111 00000000', 'world7: holiday songs are known in other languages and by their album; Noel Gallagher, Billie Holiday and Three Dog Night still play');
     await ctx.close();
   };
   tests['9.9: On the air stations: a shelf on Explore, three on Home, one song in two from the night\'s list'] = async () => {
@@ -6127,7 +6478,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       T('Mist Pop', [['dream pop', 6], ['chillwave', 4]]); T('Heavy Seven', [['alternative metal', 6], ['nu metal', 3], ['alternative rock', 1]]); T('Half In', [['alternative rock', 7], ['shoegaze', 2]]); T('Liked Heavy', [['metal', 5]]);
       /* the night's file has no style words: nothing is held back */
       o.noG = [0, 1].map(i => sc(mk('Tune', ['Mist Pop', 'Heavy Seven'][i])) / no[i]);
-      d.g = [['shoegaze', 1], ['dream pop', 1], ['alternative rock', .05]]; d.f = .3; st.aw = Object.assign(st.aw || {}, { [artistKey('Liked Heavy')]: 1 });
+      d.g = [['shoegaze', 1], ['dream pop', 1], ['alternative rock', .05]]; d.f = .3; st.aw = Object.assign(st.aw || {}, { [artistKey('Liked Heavy')]: 1 }); st.kp = { [artistKey('Liked Heavy')]: 1 };
       const like0 = 1 + .3 * 1; o.w = ['Mist Pop', 'Heavy Seven', 'Half In', 'Blank Act', 'Liked Heavy'].map((a, i) => sc(mk('Tune', a)) / no[i]);
       o.rng = rng(st); o.old = rng({ air: 'S01', near: 3 }); o.set = rng({ air: 'S01', near: 3, r5: 5 }); o.strayW = STRAY[2];
       st.r5 = 5; o.wander = sc(mk('Tune', 'Heavy Seven')) / no[1]; delete st.r5;
@@ -6159,7 +6510,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const was = await title(page); await page.click('#next'); await waitTitleChange(page, was);
     const sk = await S(page, b => { const st = curSt(); return { here: st.skp && st.skp[b.k], all: DB.skipped[b.k] || 0, w: (DB.artists[b.a] || {}).w || 0, aw: (st.aw || {})[b.a] || 0 }; }, b);
     ok(sk.here > 0 && !sk.all && sk.w === b.w && sk.aw < b.aw, 'M4: a skip counts on this station, not everywhere: ' + JSON.stringify([b, sk]));
-    const next = await S(page, async b => { const st = curSt(); st.day = 0; await playAir('S01'); return { same: curSt() === st, here: st.skp && st.skp[b.k], aw: (st.aw || {})[b.a] || 0 }; }, b);
+    const next = await S(page, async b => { const st = curSt(); st.day = 0; DB.hist.forEach(h => { h.ts -= 36e5; }); await playAir('S01'); return { same: curSt() === st, here: st.skp && st.skp[b.k], aw: (st.aw || {})[b.a] || 0 }; }, b);
     ok(next.same && next.here > 0 && next.aw === sk.aw, 'M4: the next night\'s list keeps what the station learned');
     /* skips from before 21 Dec move to the station they happened on, once */
     const mv = await S(page, () => { const st = curSt(), k = keyOf('Old Skip', 'Ride'), ak = artistKey('Ride'); delete DB.skv3; DB.skipped[k] = 1; DB.artists[ak] = { n: 'Ride', w: -.2, p: 1 }; DB.hist.push({ k, t: 'Old Skip', a: 'Ride', sid: st.id, ts: 1 }); skAir(); const r = [DB.skipped[k] || 0, st.skp[k], DB.artists[ak].w]; skAir(); return r.concat(st.skp[k]).join(); });
@@ -6175,6 +6526,55 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(mem.atag >= 1500 && mem.pop >= 2500 && mem.md >= 2500 && mem.key >= 2500 && mem.kept === 2 && mem.touched, 'M3: styles, popularity, mood and key are kept for several stations, those in use the longest: ' + JSON.stringify(mem));
     ok(mem.first === 35 && mem.later === 60, `M12: one failed group of artists does not stop the others (${mem.first} of 60), and is asked again (${mem.later})`);
     await ctx.close();
+  };
+  tests['survival4: a refused night says why and stops asking, and the morning check looks at Cyren too'] = async () => {
+    const { spawn, spawnSync } = require('child_process'), R = path.join(__dirname, '..'), os = require('os'), W = fs.mkdtempSync(path.join(os.tmpdir(), 'listen-'));
+    /* the nightly listen with everything around it stood in: 230 songs to hear, and a server that answers each save as told ('' saves) */
+    fs.writeFileSync(W + '/t.py', `
+import sys, json, io, time, urllib.error
+sys.path.insert(0, ${JSON.stringify(path.join(R, 'scripts/sound'))}); sys.argv = ['measure.py']
+import measure as M
+plan = json.loads(sys.stdin.read()); puts = []; naps = []; clock = [0.0]
+def get(url, data=None, headers=None, timeout=30):
+    if url.endswith('snd/queue'):
+        return json.dumps({'s': [{'k': 'k%d' % i, 't': 'Secret Title %d' % i, 'a': 'A'} for i in range(plan['songs'])]}).encode()
+    if url.endswith('snd/put'):
+        a = plan['answers'][min(len(puts), len(plan['answers']) - 1)]; puts.append(len(data['r']))
+        if a:
+            raise urllib.error.HTTPError(url, 503, 'Service Unavailable', {}, io.BytesIO(a.encode()))
+    return b'{}'
+class Ear:
+    def hear(self, f):
+        clock[0] += plan.get('each', 1); return {'bpm': 100}
+M.get = get; M.auth = lambda: {}; M.preview = lambda t, a: 'http://x/a.m4a'; M.Ear = Ear; M.feel = lambda *a: None
+M.time.sleep = naps.append; M.time.time = lambda: clock[0]
+code = 0
+try:
+    M.main()
+except SystemExit as e:
+    code = e.code
+print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1), 'code': code}))
+`);
+    const night = plan => { const r = spawnSync('python3', ['-I', '-B', '-c', 'import runpy;runpy.run_path(' + JSON.stringify(W + '/t.py') + ')'], { input: JSON.stringify(plan), encoding: 'utf8', timeout: 60000, env: { ...process.env, GITHUB_STEP_SUMMARY: W + '/sum.md' } }), m = /RESULT (.*)/.exec(r.stdout); return m ? { ...JSON.parse(m[1]), out: r.stdout } : { puts: [], out: r.stdout + r.stderr }; };
+    const good = night({ songs: 230, answers: [''] }), full = night({ songs: 230, answers: ['', '{"error":"full"}'] }), busy = night({ songs: 230, answers: ['error code: 1102'] }), once = night({ songs: 230, answers: ['error code: 1102', ''] }), long = night({ songs: 230, answers: [''], each: 60 });
+    eq(good.puts.join() + ' ' + good.code, '50,50,50,50,30 0', 'a good night saves every 50 songs');
+    ok(full.puts.join() === '50,50' && full.code === 0 && /day's limit is used up/.test(full.out) && /stopping for tonight/.test(full.out), 'the day\'s limit is used up: said so, and it stops for the night: ' + full.puts + ' ' + full.out.slice(-300));
+    ok(busy.puts.slice(0, 5).join() === '50,100,150,200,230' && busy.puts.length === 7 && busy.naps <= 90 && busy.code === 1 && /too much work at once \(error 1102\)/.test(busy.out), 'any other refusal: 50 more songs before the next try, unsaved songs stay in line, and a night that saved nothing counts as failed: ' + JSON.stringify([busy.puts, busy.naps, busy.code]));
+    ok(once.puts.join() === '50,100,50,50,30' && once.code === 0, 'after one refusal the songs in line go with the next 50: ' + once.puts);
+    ok(long.puts.reduce((a, b) => a + b, 0) === 101 && long.code === 0 && /time is up/.test(long.out), 'it stops in time to save, before the job\'s own limit cuts it off: ' + long.puts);
+    const sum = fs.readFileSync(W + '/sum.md', 'utf8'); ok(/Refused 7 times: too much work at once/.test(sum) && !/Secret/.test(sum), 'the night in a few lines, without a song\'s name');
+    /* the morning check, asked about the listen and Cyren's own server only */
+    let run1 = { status: 'completed', conclusion: 'success', created_at: new Date().toISOString(), html_url: 'http://run/1' }, page1 = '<title>Cyren</title><form><input></form>', code1 = 200; const asked = [];
+    const srv = http.createServer((q, r) => { asked.push(q.method + ' ' + q.url); if (/workflows/.test(q.url)) return r.end(JSON.stringify({ workflow_runs: [{ status: 'in_progress', created_at: new Date().toISOString() }, run1] })); r.statusCode = code1; r.end(page1); }).listen(0, '127.0.0.1'); await new Promise(r => srv.once('listening', r));
+    fs.writeFileSync(W + '/fast.js', 'const st=globalThis.setTimeout;globalThis.setTimeout=(f,ms,...a)=>st(f,0,...a);');
+    const morning = () => new Promise(res => { const b = 'http://127.0.0.1:' + srv.address().port, p = spawn(process.execPath, ['-r', W + '/fast.js', path.join(R, 'scripts/services-check.js')], { env: { ...process.env, ONLY: 'Cyren|nightly listen', CYREN_WEB: b + '/Cyren/', GH_API: b, DOWN: W + '/down.txt', NO_PROXY: '127.0.0.1' } }); p.stdout.resume(); p.on('exit', c => res([c, c && fs.existsSync(W + '/down.txt') ? fs.readFileSync(W + '/down.txt', 'utf8') : ''])); });
+    const m0 = await morning(); asked.length = 0; run1.conclusion = 'cancelled'; const m1 = await morning(), n1 = asked.filter(x => /workflows/.test(x)).length; code1 = 503; page1 = 'error code: 1027'; const m2 = await morning();
+    run1 = { ...run1, conclusion: 'success', created_at: new Date(Date.now() - 50 * 36e5).toISOString() }; const m3 = await morning(); srv.close();
+    ok(m0[0] === 0 && m1[0] === 1 && /^\*\*Extras missing\*\*\n- New songs wait/.test(m1[1]) && /cut off before the end/.test(m1[1]) && n1 === 3, 'the morning check notices a night that was cut off, after three tries: ' + JSON.stringify([m0, m1, n1]));
+    ok(/^\*\*Music stops\*\*\n- On the web only/.test(m2[1]) && /error code: 1027/.test(m2[1]) && m2[1].indexOf('Extras missing') > 0, 'the email starts with the worst, in a listener\'s words: ' + m2[1]);
+    ok(/50 hours ago/.test(m3[1]) && asked.every(x => x.startsWith('GET ')), 'a listen that stopped running is noticed, and nothing is ever sent to be saved');
+    const wf = fs.readFileSync(path.join(R, '.github/workflows/services-check.yml'), 'utf8'); ok(/actions: read/.test(wf) && /GH_TOKEN[^\n]*\n\s+run: set -o pipefail; node scripts\/services-check/.test(wf), 'the morning check may read how the night ended');
+    fs.rmSync(W, { recursive: true, force: true });
   };
   tests['21 Dec: the nightly job keeps each list to its style, tidies doubled titles, and never publishes a trial to listeners'] = async () => {
     const os = require('os'), { execFileSync, spawnSync } = require('child_process'), R = path.join(__dirname, '..'), W = fs.mkdtempSync(path.join(os.tmpdir(), 'onair-'));
@@ -6228,6 +6628,72 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(await S(page, () => { const e = document.querySelector('#trail [aria-current]'), c = getComputedStyle(e); return c.color === 'rgb(255, 255, 255)' && /rgba\(255, 255, 255, 0\.14\)/.test(c.backgroundColor); }), w + 'the artist you are on is white on a quiet shape');
       await ctx.close();
     }
+  };
+  tests['programs4: the nightly job keeps each station to its years and both its languages, and spreads what is new'] = async () => {
+    const os = require('os'), { spawnSync } = require('child_process'), R = path.join(__dirname, '..'), W = fs.mkdtempSync(path.join(os.tmpdir(), 'years-'));
+    /* every title carries its true year ('Tune 1964 3'); 'Lost' ones have none anywhere. Last night's list comes back through a file */
+    fs.writeFileSync(W + '/stub.js', `
+      const st = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => st(f, 0, ...a);
+      const fs = require('fs'), J = o => new Response(JSON.stringify(o), { status: 200 }), tr = (t, a) => ({ title: t, title_short: t, artist: { name: a } }), Y = new Date().getUTCFullYear(), now = Date.now(); Date.now = () => now + (+process.env.DAYS || 0) * 864e5;
+      const yearIn = t => +(/\\b((?:19|20)\\d\\d)\\b/.exec(t) || [])[1] || 0;
+      globalThis.fetch = async (u, o) => { u = String(u);
+        const f = /prev\\/(\\w+\\.json)/.exec(u); if (f) return fs.existsSync(process.env.LAST + '/' + f[1]) ? J(JSON.parse(fs.readFileSync(process.env.LAST + '/' + f[1], 'utf8'))) : new Response('', { status: 404 });
+        if (/marketingtools/.test(u)) return J({ feed: { results: [{ name: 'Shelf Song', artistName: 'Holiday Shelf', genres: [{ genreId: '8', name: 'Kerst' }, { genreId: '6', name: 'Country' }] }] } });
+        if (/xmplaylist/.test(u)) return J({ results: /thehighway/.test(u) ? [{ track: { title: 'Last Thing (from GTAVI: The Album)', artists: ['Real Singer', 'Grand Theft Auto VI'] } }] : [], next: null });
+        if (/search\\/playlist/.test(u)) { const q = decodeURIComponent(/q=([^&]*)/.exec(u)[1]); return J({ data: [1, 2, 3].map(n => ({ id: q.replace(/ /g, '_') + n, title: q, nb_tracks: 60 })) }); }
+        if (/\\/playlist\\/(.*)\\/tracks/.test(u)) { const q = /playlist\\/(.*?)\\d\\/tracks/.exec(u)[1], shift = +process.env.DAYS || 0, L = [];
+          for (let i = 0; i < (process.env.THIN && /country/.test(q) ? 20 : 50); i++) { const old = /motown|60s_soul|classic_soul/.test(q) ? [1964, 1985] : /rap_hits|new_hip/.test(q) ? [Y - 1, 1999] : /country/.test(q) ? [Y - 1, 1963] : /90s_alt|grunge/.test(q) ? [1994, 2019] : [1980, 1980]; L.push(tr('Tune ' + old[i % 2] + ' ' + q + (i + shift * 20), 'Act ' + q + (i + shift * 20))) }
+          if (/motown/.test(q)) L.push(tr('Lost Song', 'Lost Act'), tr('Respect (with The Royal Philharmonic Orchestra)', 'Grand Lady'));
+          return J({ data: L }); }
+        if (/acr-lookup/.test(u)) return J(JSON.parse(o.body).map((x, i) => ({ index: i, artist_mbids: ['id~' + x.artist_credit_name], recording_mbid: 'r~' + x.recording_name.replace(/,/g, '') })));
+        if (/metadata\\/recording/.test(u)) return J(Object.fromEntries(decodeURIComponent(/mbids=([^&]*)/.exec(u)[1]).split(',').map(id => [id, { recording: yearIn(id) ? { first_release_date: yearIn(id) + '-01-01' } : {} }])));
+        if (/metadata\\/artist/.test(u)) return J([]);
+        if (/search\\/artist/.test(u)) { const n = decodeURIComponent(/q=([^&]*)/.exec(u)[1]); return J({ data: [{ id: encodeURIComponent(n), name: n }] }); }
+        if (/\\/albums/.test(u)) return J({ data: [{ id: /artist\\/(.*)\\/albums/.exec(u)[1], record_type: 'album', release_date: (Y - 1) + '-02-02' }, { id: 'old', record_type: 'album', release_date: '1990-01-01' }] });
+        if (/\\/album\\//.test(u)) { const n = decodeURIComponent(/album\\/(.*)\\/tracks/.exec(u)[1]); return J({ data: [tr('Brand New ' + n, n)] }); }
+        return new Response('', { status: 404 }); };`);
+    const run = (days, thin) => spawnSync(process.execPath, ['-r', W + '/stub.js', path.join(R, 'scripts/onair/build.js')], { env: { ...process.env, PREV: 'http://x/prev/onair.json', LAST: W + '/last', OUT: W + '/out/onair.json', DAYS: String(days), THIN: thin || '' }, encoding: 'utf8', timeout: 60000 });
+    const yr = t => +(/\b((?:19|20)\d\d)\b/.exec(t) || [])[1] || 0, Y = new Date().getUTCFullYear(), read = () => JSON.parse(fs.readFileSync(W + '/out/onair.json', 'utf8'));
+    const r = run(0); ok(r.status === 0, 'the job runs: ' + (r.stderr || '').slice(0, 300)); const j = read(), S = id => j.st[id].s, out = (id, a, b) => S(id).filter(x => yr(x[0]) && (yr(x[0]) < a || yr(x[0]) > b)).length;
+    ok(S('X3').length === 60 && out('X3', 1959, 1970) === 0 && S('X3').some(x => x[0] === 'Lost Song' && x[4] === 0), '60s soul holds only songs of its years; one whose year nobody knows stays in: ' + S('X3').length + ' ' + out('X3', 1959, 1970));
+    ok([out('S09', Y - 4, Y), out('S13', Y - 4, Y)].every(n => n >= 5 && n <= 8), 'today’s hip-hop and country keep one older classic in eight: ' + [out('S09', Y - 4, Y), out('S13', Y - 4, Y)]);
+    ok(out('S03', 1989, 2002) > 8 && out('S03', 1989, 2002) <= 12, 'the 90s station: one song in five is later: ' + out('S03', 1989, 2002));
+    ok(S('X3').every(x => x.length === 6 && x[3] === '') && S('X3')[0][4] === 1964 && JSON.stringify(j.st.X3.y) === '[1959,1970,0,0]', 'each song carries its year, and the station its years');
+    ok(!S('X3').some(x => /Philharmonic/.test(x[0])) && S('S13').some(x => x[0] === 'Last Thing' && x[1] === 'Real Singer') && !JSON.stringify(j).includes('Shelf Song'), 'no orchestra remakes among 60s soul, a game is not a singer, and nothing from Apple’s holiday shelf');
+    const ko = S('S20').filter(x => /k-pop/.test(x[1])).length, ja = S('S20').filter(x => /jpop/.test(x[1])).length; ok(ko >= 20 && ja >= 20, 'K-pop and J-pop each keep twenty places at least: ' + [ko, ja]);
+    /* the next night: about a quarter new, spread out, never first; the ones that stay keep their night */
+    run(0, '1'); const thin = read().st.S13.s; ok(thin.filter(x => x[2] === 'n' && /^Brand New/.test(x[0]) && x[4] === Y - 1).length >= 10 && thin.length >= 40, 'when recent songs run short, the station’s own artists’ newest fill it: ' + thin.length + ' songs, ' + thin.filter(x => x[2] === 'n').length + ' of those');
+    run(0); fs.renameSync(W + '/out', W + '/last'); const r2 = run(1), k = read(), T = k.st.X3.s, was = new Set(S('X3').map(x => x[0])), at = T.map((x, i) => x[5] === k.day ? i : -1).filter(i => i >= 0);
+    ok(r2.status === 0 && k.day === j.day + 1 && at.length >= 12 && T.every(x => (x[5] === k.day) === !was.has(x[0])) && T.some(x => x[5] === j.day), 'a new song carries tonight’s number, a kept one its own: ' + at.length);
+    ok(at[0] > 0 && at[0] < 5 && at.filter(i => i < 20).length >= 4 && at.filter(i => i < 20).length <= 6, 'the new ones are spread through the list, never first: ' + at.join());
+    const wf = fs.readFileSync(path.join(R, '.github/workflows/onair-nightly.yml'), 'utf8'); ok(/cron: '7 5 \* \* \*'/.test(wf) && /steps\.today\.outputs\.done/.test(wf), 'the job starts at 9:07 PM Pacific, and a second start stops when tonight’s list is out');
+    fs.rmSync(W, { recursive: true, force: true });
+  };
+  tests['programs4: On the air plays one new song in five, opens from its list, names who is new, and takes each new list in full'] = async () => {
+    const { ctx, page } = await open({ hash: '#explore', mock: { audioSeconds: 60 }, test: { fast: true } });
+    await page.waitForSelector('#airTiles [data-air=S01]', { timeout: 8000 });
+    const tile = () => S(page, () => { renderAir(); const e = document.querySelector('#airTiles [data-air=S01] small'); return e.className + '|' + e.textContent; });
+    eq(await tile(), '|Night-drive synths from the 80s', 'a list without nights (from an older job) shows the usual line');
+    /* tonight's list: every fourth song is new, one of them by an artist who is not on the list otherwise */
+    await S(page, () => { const n = Math.floor(nowMs() / DAY), d = AIRD.st.S01; AIRD.day = n; AIRD.at = new Date(nowMs()).toISOString(); d.s = d.s.map((x, i) => [x[0], x[1], x[2], '', 1984, i % 4 === 2 ? n : n - 1]); d.s[10] = ['Fresh One', 'Fazer <b>Daze', 'p', '', 1984, n]; CACHE.set('onair', 'v', AIRD); window.L0 = d.s.map(x => x[0]); });
+    eq(await tile(), 'nt|New tonight: ' + await S(page, () => { const d = AIRD.st.S01.s, n = AIRD.day, old = new Set(d.filter(x => x[5] !== n).map(x => lead1(x[1]))); return d.find(x => x[5] === n && !/,/.test(x[1]) && !old.has(lead1(x[1])))[1]; }), 'the small line names an artist who joined tonight');
+    ok(await S(page, () => { const m = AIRD.st.S01.s.map(x => x[5]); AIRD.st.S01.s.forEach((x, i) => { if (i !== 10) x[5] = AIRD.day - 1; }); renderAir(); const e = document.querySelector('#airTiles [data-air=S01] small'), r = e.textContent === 'New tonight: Fazer <b>Daze' && !e.querySelector('b') && getComputedStyle(e).whiteSpace !== 'nowrap'; AIRD.st.S01.s.forEach((x, i) => { x[5] = m[i]; }); return r; }), 'a name from outside is only ever words');
+    await page.click('#airTiles [data-air=S01]');
+    await page.waitForFunction(() => { const s = curSt(); return s && s.sk === 'air:S01' && s.now && s.queue.length >= 10; }, null, { timeout: 10000 }); await settled(page);
+    const o = await S(page, () => { const st = curSt(), o = {}, L = [st.now].concat(st.queue); o.open = L.slice(0, 3).map(x => x.src).join(); o.first = !!L[0].nw;
+      /* sixty picks from a fresh start: how the list's songs divide */
+      DB.lastPlay = {}; st.now = null; st.queue = []; st.ai = 0; const seq = []; for (let i = 0; i < 50; i++) { const c = pickOne(st, new Set(seq.map(x => x.k)), '', {}); if (!c) break; seq.push(c); st.past = [c]; st.now = c; st.ai++; } const air = seq.filter(x => x.src === 'air').slice(0, 20); o.share = air.map(x => x.nw ? 1 : 0).join(''); return o; });
+    ok(o.open === 'air,air,air' && !o.first, 'it opens on three songs of its list, the first one not new: ' + JSON.stringify(o.open));
+    ok(o.share.length === 20 && o.share[0] === '0' && !/11/.test(o.share) && (o.share.match(/1/g) || []).length >= 3 && (o.share.match(/1/g) || []).length <= 5, 'about one list song in five is new tonight, never the first: ' + o.share);
+    eq(await tile(), '|Night-drive synths from the 80s', 'once opened, the tile has its usual line back');
+    /* a list from another day: new places, and the songs that left it are gone, also from what the phone had saved */
+    const n = await S(page, async () => { const st = curSt(); poolSave(st); const d = AIRD.st.S01, gone = d.s.splice(0, 6).map(x => keyOf(x[0], x[1])); d.s.reverse(); AIRD.at = new Date(nowMs() + 1000).toISOString(); CACHE.set('onair', 'v', AIRD); delete RT[st.id]; DB.cur = null; const was = st.now; await playAir('S01'); const m = rtOf(st).cands;
+      return { again: st.airAt === AIRD.at, left: gone.filter(k => m.has(k) && m.get(k).src === 'air').length, rank: d.s.every((x, i) => { const c = m.get(keyOf(x[0], x[1])); return !c || c.tag || c.rank === i; }) }; });
+    ok(n.again && !n.left && n.rank, 'a new list is taken in full by a station opened before: ' + JSON.stringify(n));
+    /* the songs Cyren adds keep to the station's years */
+    const y = await S(page, () => { const st = curSt(), d = AIRD.st.S01, mk = (t, y) => addCand(st, mkTrack(t, 'Someone ' + t, { src: 'fans', rank: 20, it: { t, a: 'Someone ' + t, g: 'Pop', d: y ? y + '-01-01' : '' } })), W = c => airYr(st, c); d.y = [1959, 1970, 0, .2]; const r = [mk('In', 1965), mk('Old', 1950), mk('Late', 1999), mk('Unknown', 0)].map(W); st.era = '1980'; r.push(W(mk('In', 1965))); st.era = ''; delete d.y; r.push(W(mk('Late', 1999))); return r.join(); });
+    eq(y, '1,0.05,0.2,0.6,1,1', 'an added song outside the station’s years is held back, an unknown year is only a small doubt, and an era you chose decides alone');
+    await ctx.close();
   };
   tests['9.7: calmer colors, Up next picked again around what you change, varied reason lines'] = async () => {
     /* a minute-long song and a station that has finished loading: with the 1.2 s stand-in the next song's cover and picks arrived in the middle of the checks */

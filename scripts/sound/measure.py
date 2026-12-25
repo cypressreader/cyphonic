@@ -7,13 +7,15 @@ toolkit AcousticBrainz used), and sends the numbers back. Run by .github/workflo
   python3 measure.py               the real run, inside GitHub Actions: it shows the server the ID GitHub signs for this job
   python3 measure.py a.mp3 b.mp3   measures local files and prints the numbers (no server)
 """
-import base64, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import base64, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 API = os.environ.get('CYREN_API', 'https://cypressreader.com/Cyren/api/')
 MODELS = os.environ.get('CYREN_MODELS', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models'))
 MAX = int(os.environ.get('MAX_SONGS', '300'))
 FEEL_MAX = int(os.environ.get('MAX_FEEL', '400'))  # 7.7: Gemini's free tier allows a few hundred a day
 UA = {'User-Agent': 'Cyren-nightly/1'}
+LONG = float(os.environ.get('MAX_MINUTES', '100')) * 60  # stops hearing in time to save, before the job's own two-hour limit cuts it off
+WHY = {}  # why the server refused to save, and how often
 
 
 def get(url, data=None, headers=None, timeout=30):
@@ -177,16 +179,48 @@ def compare():
                 print(t, '|', m, '|', json.dumps(feel(f, {'t': t, 'a': a}, {'n': 0, 'stop': False})))
 
 
-def save(b):
-    """7.8: hand what was heard to Cyren's server; a refusal (error 1102 ended the 18 Dec run and lost its last songs) is
-    tried again after a pause, and a run never stops over it: songs not saved stay on the list for another night"""
-    for n in range(4):
+def refusal(e):
+    """the server's own reason, not just its number: 503 can mean the day's limit is used up ('full') or too much work at once (error 1102)"""
+    body = ''
+    if isinstance(e, urllib.error.HTTPError):
         try:
-            get(API + 'snd/put', b, auth()); return True
+            body = e.read()[:300].decode('utf-8', 'replace')
+        except Exception:
+            pass
+    x = re.search(r'error code:?\s*(\d+)', body, re.I)
+    # 1027: Cloudflare's own page for a day's limit that is used up
+    if re.search(r'"error"\s*:\s*"full"', body) or (x and x.group(1) == '1027'):
+        return 'full', "the day's limit is used up (%s)" % body.strip()[:80]
+    if x and x.group(1) == '1102':
+        return 'busy', 'too much work at once (error 1102)'
+    return 'busy', (str(e)[:80] + ' ' + ' '.join(body.split())[:120]).strip()
+
+
+def save(b, tries=1):
+    """hand what was heard to Cyren's server: '' when saved, 'full' when the day's limit is used up (no use asking again tonight), 'busy' for
+    anything else. The run goes on hearing and asks again 50 songs later; songs never saved stay on the list for another night"""
+    for n in range(tries):
+        try:
+            get(API + 'snd/put', b, auth()); print('  saved %d songs' % len(b.get('r', {}))); return ''
         except Exception as e:
-            print('  could not save (%s); trying again' % str(e)[:80]); time.sleep(30 * (n + 1))
-    print('  could not save %d songs; they stay on the list' % len(b.get('r', {})))
-    return False
+            kind, say = refusal(e); print('  could not save %d songs: %s' % (len(b.get('r', {})), say)); WHY[say] = WHY.get(say, 0) + 1
+        if kind == 'full':
+            break
+        if n < tries - 1:
+            time.sleep(30 * (n + 1))
+    return kind
+
+
+def tell(saved, lost, t0, gem):
+    """the night in a few lines, in the log and on the run's own page: counts and the server's reasons, never a song's name"""
+    L = ['Saved %d songs in %d minutes; Gemini asked %d times.' % (saved, (time.time() - t0) / 60, gem['n'])]
+    if lost:
+        L.append('%d songs were heard but not saved; they stay on the list.' % lost)
+    L += ['Refused %d times: %s' % (n, w) for w, n in WHY.items()]
+    print('\n'.join(L), flush=True)
+    if os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as fh:
+            fh.write('\n\n'.join(L) + '\n')
 
 
 def main():
@@ -197,13 +231,18 @@ def main():
         for p in sys.argv[1:]:
             print(os.path.basename(p), json.dumps(ear.hear(p)))
         return
-    want = json.loads(get(API + 'snd/queue', headers=auth()))['s'][:MAX]
+    try:
+        want = json.loads(get(API + 'snd/queue', headers=auth()))['s'][:MAX]
+    except urllib.error.HTTPError as e:
+        sys.exit("Cyren's server did not give the list of songs: " + refusal(e)[1])
     print(len(want), 'songs to hear')
     if not want:
         return
-    ear = Ear(); out = {}; fail = []; t0 = time.time(); gem = {'n': 0, 'stop': False}
+    ear = Ear(); out = {}; fail = []; t0 = time.time(); gem = {'n': 0, 'stop': False}; saved = 0; ask = 50; no = ''
     with tempfile.TemporaryDirectory() as d:
         for i, s in enumerate(want):
+            if time.time() - t0 > LONG:
+                print('time is up; the other %d songs wait for another night' % (len(want) - i)); break
             v = 0
             try:
                 u = preview(s['t'], s['a'])
@@ -238,12 +277,22 @@ def main():
             if s.get('fl') and not v:
                 continue  # a song heard before keeps its numbers
             out[s['k']] = v
-            if len(out) >= 50 and save({'r': out}):
-                out = {}
+            if len(out) >= ask:
+                no = save({'r': out})
+                if no == 'full':
+                    print('stopping for tonight'); break
+                if no:
+                    ask = len(out) + 50  # refused: 50 more songs before the next try, these stay in line
+                else:
+                    saved += len(out); out = {}; ask = 50
             time.sleep(0.3)
-    if out or fail:
-        save({'r': out, 'f': fail})
-    print('done in %d s; Gemini asked %d times' % (time.time() - t0, gem['n']))
+    if (out or fail) and no != 'full':
+        no = save({'r': out, 'f': fail}, 3)
+        if not no:
+            saved += len(out); out = {}
+    tell(saved, len(out), t0, gem)
+    if out and not saved:
+        sys.exit(1)  # a night that saved nothing at all is a failed one: the morning check reads this
 
 
 if __name__ == '__main__':
