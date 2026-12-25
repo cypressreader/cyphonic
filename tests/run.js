@@ -2721,6 +2721,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const n = await S(page, async () => { const c = window.__cy, s = c.curSt(), real = [itArtistSongs, lbSearch, simRec, resolveSong]; itArtistSongs = async () => { throw 0; }; lbSearch = async () => []; simRec = async () => []; resolveSong = async () => null;
       c.RT[s.id].sim = [['Nobody Known', '', 1]]; c.rabbitStep(s); await new Promise(r => setTimeout(r, 1500)); [itArtistSongs, lbSearch, simRec, resolveSong] = real; return [s.trail[s.trail.length - 1], s.queue.length]; });
     ok(n[0] === 'Nobody Known' && n[1] >= 6, 'a stop with no answers leaves the music going: ' + n);
+    /* programs5: a list of similar artists that never came is asked for again; an artist with nothing playable is passed over; holiday songs, and songs heard or skipped lately, do not open a stop */
+    const w = await S(page, async () => { const c = window.__cy, s = c.curSt(), real = itArtistSongs, one = (t, a, i) => ({ id: 'z' + t + a, t, a, prev: 'https://audio.test/1.wav', art: '', alb: 'An Album', g: 'Pop', d: '1999-01-01', ms: 2e5 });
+      s.trail = ['Fleetwood Mac']; s.seeds = [{ type: 'artist', a: 'Fleetwood Mac' }]; s.queue = s.queue.filter(q => !q.hop); s.os = []; const rt = c.RT[s.id]; rt.sim = []; rt.loading = 0; let asked = 0;
+      loadSeed = async () => { asked++; if (asked > 1) c.RT[s.id].sim = [['Silent Act', '', 1], ['Real Act', '', 1]]; };
+      itArtistSongs = async a => a === 'Silent Act' ? [] : a === 'Real Act' ? [one('Step into Christmas', a), one('Heard Today', a), one('The Good One', a), one('Another', a)] : real(a);
+      DB.lastPlay[keyOf('Heard Today', 'Real Act')] = nowMs(); s.hn = 4; await rabbitNext(s); itArtistSongs = real; const q = s.queue[0]; return [asked, q.hop, q.t].join(); });
+    eq(w, '2,Real Act,The Good One', 'programs5: the hole asks again, and opens with a song you can hear');
     await ctx.close();
   };
   tests['Up next editing, swiping the album art, back up and restore'] = async () => {
@@ -4614,8 +4621,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return window.__cy.RT[s.id] && window.__cy.RT[s.id].sim.length; }, null, { timeout: 8000 });
     eq(await page.locator('#trail .tstop').count(), 1, 'the trail starts at the song’s artist');
     const t0 = await title(page);
-    await S(page, () => { const s = window.__cy.curSt(); s.hop = s.plays - 4; });
-    await page.click('#next'); await waitTitleChange(page, t0);
+    /* programs5: the stop is found while the last song of this one plays; Back and a pause do not count */
+    await S(page, () => { const s = window.__cy.curSt(); s.hn = 2; rhTok = 0; rabbitHeard(); rabbitHeard(); });
+    await page.waitForFunction(() => window.__cy.curSt().queue.some(q => q.hop), null, { timeout: 8000 });
+    const op = await S(page, () => { const s = window.__cy.curSt(), i = s.queue.findIndex(q => q.hop), q = s.queue[i]; return { i, hn: s.hn, own: artistKey(q.a) === artistKey(q.hop), rank: q.rank, lit: s.trail.length }; });
+    ok(op.i === 1 && op.hn === 3 && op.own && op.rank < 3 && op.lit === 1, 'programs5: the next stop waits after one more song with one of its three best-known songs, and is not lit yet: ' + JSON.stringify(op));
+    await page.click('#next'); await waitTitleChange(page, t0); ok(await S(page, () => window.__cy.curSt().trail.length === 1), 'still the old stop'); const t1 = await title(page);
+    await page.click('#next'); await waitTitleChange(page, t1); ok(await S(page, () => { const s = window.__cy.curSt(); return artistKey(s.now.a) === artistKey(s.trail[s.trail.length - 1]) && whyText(s, s.now); }) === 'Rabbit hole · stop 2', 'the name lights up as its own song starts');
     const tr = await S(page, () => { const s = window.__cy.curSt(); return { trail: s.trail.slice(), seed: s.seeds[0].a }; });
     ok(tr.trail.length === 2 && tr.seed === tr.trail[1], 'after 4 songs it steps to a neighbor artist: ' + tr.trail.join(' → '));
     await page.waitForFunction(n => window.__cy.curSt().queue.some(q => q.sa === window.__cy.artistKey(n) || window.__cy.artistKey(q.a) === window.__cy.artistKey(n)), tr.trail[1], { timeout: 8000 });
