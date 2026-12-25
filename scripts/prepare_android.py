@@ -9,6 +9,7 @@ Strict on purpose: if anything looks different from what it expects, it stops wi
 instead of quietly producing a broken app.
 """
 import glob
+import json
 import os
 import re
 import shutil
@@ -181,6 +182,23 @@ PAGE = os.path.join(ROOT, 'www', 'index.html')
 h = open(PAGE, encoding='utf-8').read()
 if "const APP_LABEL='%s';" % LABEL not in h:
     die("APP_LABEL in the build (%s) is not the APP_LABEL in www/index.html." % LABEL)
+# What is new in this version goes into the page, so the app can show it after an update without fetching anything.
+notes = []
+with open(os.path.join(ROOT, 'whats-new.txt'), encoding='utf-8') as f:
+    on = False
+    for line in f.read().split('\n'):
+        if line.strip() == LABEL:
+            on = True
+        elif on and re.fullmatch(r'\d+\.\d+(\.\d+)?[a-z]?', line.strip()):
+            break
+        elif on and line.strip():
+            notes.append(re.sub(r'^-\s*', '', line.strip()))
+h, k = re.subn(r'const NEWS=\[.*\];', lambda m: 'const NEWS=' + json.dumps(notes, ensure_ascii=False).replace('<', '\\u003c') + ';', h, count=1)
+if k != 1:
+    die('www/index.html has no NEWS line to fill in.')
+open(PAGE, 'w', encoding='utf-8').write(h)
+say('%d lines about what is new in %s' % (len(notes), LABEL))
+
 if REPO:
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', REPO):
         die('Repository name looks wrong: %r' % REPO)

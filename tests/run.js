@@ -4045,6 +4045,60 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.au.paused) && (await title(page)) === t0, 'end of this song: it stops instead of going on to the next');
     await ctx.close();
   };
+  tests['updates: a slow download finishes, is never started over, and says what went wrong; news of a version is kept (Android)'] = async () => {
+    const nativeInit = () => {
+      const log = window.__native = { calls: [], g: { received: 0, total: 1000, busy: false }, dl: null, bad: '' };
+      const P = (name, fn) => (a) => { log.calls.push([name, a]); return Promise.resolve(fn ? fn(a) : undefined); };
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { CyPhonic: {
+        info: P('info', () => ({ versionCode: 3, versionName: '1.0' })), playing: P('playing'), backState: P('backState'), launchCmd: P('launchCmd', () => ({ cmd: log.cmd || '' })),
+        progress: () => Promise.resolve(Object.assign({}, log.g)),
+        download: a => { log.calls.push(['download', a]); if (log.g.busy) return Promise.reject(new Error('already downloading')); Object.assign(log.g, { busy: true, received: 0, code: a.code, have: 0 }); return new Promise((y, n) => { log.dl = { y: () => { Object.assign(log.g, { busy: false, received: 1000, have: a.code }); y({}); }, n: () => { log.g.busy = false; n(new Error('Download failed')); } }; }); },
+        install: a => { log.calls.push(['install', a]); return log.bad ? Promise.reject(new Error(log.bad)) : Promise.resolve(); } } } };
+    };
+    const { ctx, page } = await open({ native: nativeInit, mock: { audioSeconds: 60 }, test: { nuMs: 60 } });
+    let latest = 7, asked = 0, fail = false; const code95 = 'Code: ' + 'a1b2c3d4'.repeat(12).slice(0, 95);
+    await ctx.route(/^https:\/\/api\.github\.com\//, r => { asked++; return fail ? r.abort() : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json',
+      body: JSON.stringify({ tag_name: 'v' + latest, name: 'Cyren v1.1 (build ' + latest + ')', body: '- Calmer Home\n\nCheck your download\n' + code95, assets: [{ name: 'cyphonic.apk' }] }) }); });
+    const body = () => text(page, '#sheetBody'), n = what => S(page, w => window.__native.calls.filter(c => c[0] === w).length, what), skew = ms => S(page, ms => { window.__CYTEST.clockSkew = (window.__CYTEST.clockSkew || 0) + ms; }, ms);
+    await gear(page); await page.waitForFunction(() => /ready to install/.test(document.getElementById('sheetBody').textContent), null, { timeout: 8000 });
+    /* survival6 */
+    ok(/Calmer Home/.test(await body()) && !/Check your download|a1b2c3d4/.test(await body()), 'survival6: the notes stop before the long code');
+    ok(await S(page, () => { const s = document.getElementById('sheet'); return s.scrollWidth <= s.clientWidth; }), 'and Settings does not slide sideways');
+    ok(await S(page, () => { const g = document.getElementById('gear'); return g.classList.contains('dot') && g.getAttribute('aria-label') === 'Settings, update ready'; }), 'survival6: a dot on the Settings button while a version waits');
+    await page.click('#sheetClose'); let a0 = asked; await gear(page); await sleep(200); eq(asked, a0, 'opened again at once, Settings does not ask again');
+    await page.click('#sheetClose'); await skew(7 * 3600e3); fail = true; await gear(page); await page.waitForFunction(() => !/Checking for updates…/.test(document.getElementById('sheetBody').textContent), null, { timeout: 8000 }); ok(asked > a0, 'after more than 6 hours it looks again');
+    ok(!/Couldn’t check/.test(await toastText(page)), 'and when it can not, it keeps quiet'); fail = false; await page.click('#sheetClose'); await gear(page); await page.waitForFunction(() => window.__cy && /ready to install/.test(document.getElementById('sheetBody').textContent), null, { timeout: 8000 }); await sleep(300);
+    /* survival3: three and a half minutes, with bytes coming in */
+    await page.click('#appchk'); await S(page, () => { window.__native.g.received = 410; }); await page.waitForFunction(() => /Downloading… 41%/.test(document.getElementById('sheetBody').textContent), null, { timeout: 5000 });
+    ok(await S(page, () => { const b = document.querySelector('#nuBar i'); return b.style.width === '41%' && document.getElementById('nuBar').offsetHeight === 4; }) && !/Calmer Home/.test(await body()), 'survival3: a line fills as it downloads, and the notes step aside');
+    for (const r of [420, 430, 440, 450, 460]) { await skew(42000); await S(page, r => { window.__native.g.received = r; }, r); await sleep(160); }
+    ok(/Downloading… 46%/.test(await body()) && /Slow connection\. Still downloading, you can keep listening\./.test(await body()), 'survival3: it has no time limit while bytes arrive, and says the connection is slow');
+    await S(page, () => window.__native.dl.y()); await page.waitForFunction(() => window.__native.calls.some(c => c[0] === 'install'), null, { timeout: 5000 });
+    eq([await n('download'), await n('install')].join(), '1,1', 'survival3: one download, one install');
+    /* a file that has arrived is used; Settings closed meanwhile: no installer over the music */
+    await page.reload(); await S(page, () => { Object.assign(window.__native.g, { have: 7, received: 1000, code: 7 }); }); await gear(page); await page.waitForFunction(() => document.getElementById('appchk').textContent === 'Update now', null, { timeout: 8000 });
+    await S(page, () => { window.__native.bad = 'The downloaded file is not signed by the same key as this app'; }); await page.click('#appchk'); await page.waitForFunction(() => /arrived, but your phone couldn’t install it/.test(document.getElementById('toastMsg').textContent), null, { timeout: 5000 });
+    eq(await n('download'), 0, 'survival3: a file that has already arrived is not fetched again, and a refused one is named as that');
+    /* joined after the page was loaded again; no bytes for a minute ends it */
+    await S(page, () => { window.__native.bad = ''; Object.assign(window.__native.g, { busy: true, received: 300, have: 0, code: 7 }); }); await sleep(100); await page.click('#appchk');
+    await page.waitForFunction(() => /Downloading… 30%/.test(document.getElementById('sheetBody').textContent), null, { timeout: 5000 }); ok(true, 'survival3: a tap while the phone downloads shows how far it is');
+    await skew(61000); await page.waitForFunction(() => /didn’t download\. Try again/.test(document.getElementById('toastMsg').textContent), null, { timeout: 5000 }); ok(await S(page, () => !document.getElementById('appchk').disabled), 'survival3: a minute without a byte ends it, and the button works again');
+    await S(page, () => { window.__native.g.busy = false; }); await page.click('#appchk'); await sleep(150); await page.click('#sheetClose'); await S(page, () => window.__native.dl.y());
+    await page.waitForFunction(() => /The update is ready/.test(document.getElementById('toastMsg').textContent), null, { timeout: 5000 }); eq(await n('install'), 1, 'survival3: with Settings closed the installer does not open by itself');
+    await page.click('#toastAlt'); await page.waitForFunction(() => window.__native.calls.filter(c => c[0] === 'install').length === 2, null, { timeout: 5000 }); ok(true, 'Install opens it');
+    /* survival6: the first start after an update */
+    await startSong(page, 'dreams', 'Dreams'); await S(page, () => window.__cy.saveNow());
+    await ctx.route(u => u.pathname === '/' && u.hostname === '127.0.0.1', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace('const NEWS=[];', 'const NEWS=["A <b>calmer</b> Home."];') }); });
+    await S(page, () => { delete window.__cy.DB.ver; window.__cy.saveNow(); }); latest = 3; await page.reload();
+    await page.waitForFunction(() => /^Cyren is now /.test(document.getElementById('toastMsg').textContent), null, { timeout: 5000 }); await page.click('#toastAlt'); await page.waitForSelector('.news li');
+    eq(await text(page, '.news li'), 'A <b>calmer</b> Home.', 'survival6: someone with stations hears of the new version once, with What’s new'); await page.click('#sheetClose');
+    await S(page, () => window.__cy.saveNow()); await page.reload(); await sleep(700); ok(!/Cyren is now/.test(await toastText(page)), 'and only once');
+    await gear(page); await page.locator('[data-pg=news]').click(); eq(await text(page, '#sheetTitle'), 'What’s new', 'survival6: What’s new stays in Settings'); await ctx.close();
+    /* a first install says nothing, and the build fills the notes in */
+    const f = await open({ native: nativeInit }); await f.ctx.route(u => u.pathname === '/' && u.hostname === '127.0.0.1', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace('const NEWS=[];', 'const NEWS=["x"];') }); });
+    await S(f.page, () => { localStorage.clear(); window.__cy.DB.ver = ''; }); await f.page.goto('about:blank'); await f.page.goto(BASE); await sleep(700); ok(!/Cyren is now/.test(await toastText(f.page)), 'survival6: nothing about updates on a first install'); await f.ctx.close();
+    ok(/const NEWS=\[\];/.test(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8')) && /NEWS/.test(fs.readFileSync(path.join(__dirname, '..', 'scripts/prepare_android.py'), 'utf8')), 'the notes are filled in by the Android build');
+  };
   tests['21 Dec: the Android side: no new permission but for the connection, the alarm screen and the floating player, and every part is in the build'] = async () => {
     const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), man = R('native/AndroidManifest.extra.xml'), prep = R('scripts/prepare_android.py');
     eq([...man.matchAll(/<uses-permission android:name="android\.permission\.(\w+)"/g)].map(x => x[1]).sort().join(), 'ACCESS_NETWORK_STATE,FOREGROUND_SERVICE,FOREGROUND_SERVICE_MEDIA_PLAYBACK,POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,REQUEST_INSTALL_PACKAGES,SCHEDULE_EXACT_ALARM,SYSTEM_ALERT_WINDOW,USE_EXACT_ALARM,USE_FULL_SCREEN_INTENT,WAKE_LOCK', 'the permissions Cyren asks Android for');

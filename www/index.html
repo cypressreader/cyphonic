@@ -363,6 +363,8 @@ html{overflow-x:clip}
 /* 4.0: one look, led by the cover, in dark or light. Small corners everywhere; no rings, no pills */
 .side h3,.sec,.sheet h3,.hero h1{font-weight:700}
 .top .gear{border:0;color:var(--ink)}
+.gear.dot{position:relative}.gear.dot::after{content:'';position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px var(--bg)}
+.nubar{height:4px;border-radius:2px;background:var(--sw);overflow:hidden;margin:0 0 14px}.nubar i{display:block;height:100%;border-radius:2px;background:var(--mint)}.news{margin:0;padding-left:20px;line-height:1.5}.news li{margin:0 0 10px;overflow-wrap:anywhere}
 .backdrop .blur,.backdrop::after{display:none}
 .playing .backdrop{background:var(--cv);background:linear-gradient(180deg,color-mix(in srgb,var(--cv) 55%,var(--bg)) 0,color-mix(in srgb,var(--cv) 28%,var(--bg)) 38%,var(--bg) 78%)}
 .playing .stbtn{color:var(--ink)}.playing .stbtn .mode{opacity:.8}
@@ -1252,6 +1254,8 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
 const APP_LABEL='10.1.1';
+/* what is new in this version, line by line: filled in from whats-new.txt when the Android app is built (scripts/prepare_android.py) */
+const NEWS=[];
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -3561,7 +3565,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)acctCheck(
    merges three ways against a fingerprint of what it last saved there (DB.sb), so a change made on either side is kept:
    what changed here wins over what didn't, something new on either side is added, something removed on one side goes.
    Things that belong to the device stay on it: the sign-in, the ListenBrainz key, downloads, the alarm, caches. */
-const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs']);
+const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs','ver','nuSaid']);
 const SYMAP=new Set(['liked','disliked','tired','skipped','artists','lastPlay','banned','stats','gp']),SYID=new Set(['stations','playlists','groups']);
 const fpr=v=>{const s=JSON.stringify(v===undefined?null:v)||'';let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+s.length.toString(36)};
 const syPart=s=>Object.assign({},s,{queue:(s.queue||[]).slice(0,12),past:(s.past||[]).slice(-4)});
@@ -4464,7 +4468,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='saveheard'){savePlaylist(st,'heard');return}
  const sn=e.target.closest('[data-n]');if(sn&&st){saveN=+sn.dataset.n;resheet(stationSheet());return}
  if(act==='openam'){closeSheet();$('openAM').click();return}
- if(act==='settings'){setPg='';openSheet('Settings',aboutSheet(),$('opts'),'about');if(!NU)updateCheck(false);return}
+ if(act==='settings'){setPg='';openSheet('Settings',aboutSheet(),$('opts'),'about');nuLook();return}
  if(act==='addpl'){openAddTo(st.now,$('opts'));return}
  if(act==='hadd'){const h=DB.hist[+o.dataset.i];if(h)openAddTo(h);return}
  if(act==='hmore'){histN+=150;$('histList').innerHTML=histRows();return}
@@ -5283,17 +5287,18 @@ $('playlists').onclick=e=>{{const r=e.target.closest('[data-rad]'),p=radioPl();i
 $('history').onclick=e=>{const all=e.target.closest('[data-hall]');if(all){openSheet('Listening history',histSheet(),all,'history');return}const b=e.target.closest('[data-h]');if(!b)return;const h=DB.hist[+b.dataset.h];if(h)startStation({type:'song',t:h.t,a:h.a,r:h.r||''},{tmp:1})};
 
 /* ---------- About and updates ---------- */
-let NU=null,NUBUSY=false,APPINFO=null;
+let NU=null,NUBUSY=false,APPINFO=null,NUP=0,NUSLOW=false,NUDL=null,NUCHK=false;/* NUP: how far the download is, in percent; NUDL: the version it is for; NUCHK: looking for a newer one */
+const nuNew=()=>!!NU&&NU.code>NU.cur,nuOld=()=>!NU||nowMs()-NU.at>6*36e5,nuLook=()=>{if(nuOld()&&!NUBUSY&&!NUCHK)updateCheck(false)};
 /* 4.7 (review): Settings is a short list of rows; each opens its own small page (setPg), with a way back on top */
 let setPg='';
-const SETP={acct:'Account',people:'People',person:'People',ai:'Tell Cyren',play:'Playback',lyrics:'Lyrics',look:'Appearance',app:'Music app',lb:'Better suggestions',backup:'Backup and reset',about:'About Cyren'};
+const SETP={acct:'Account',people:'People',person:'People',ai:'Tell Cyren',play:'Playback',lyrics:'Lyrics',look:'Appearance',app:'Music app',lb:'Better suggestions',backup:'Backup and reset',news:'What’s new',about:'About Cyren'};
 const svgBack='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
 const svgChev='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 const chgOf=()=>DB.smooth===false?'off':xfAuto()?'auto':blendLen()?String(blendLen()):'fade';
 function aboutSheet(){
  const v=APPINFO?`Version ${esc(APPINFO.versionName||APP_LABEL)} (build ${esc(APPINFO.versionCode)})`:`Version ${APP_LABEL}`;
- const av=NU&&NU.code>NU.cur;
- const line=NUBUSY?esc(NUBUSY):av?`Version ${esc(NU.label||NU.code)} is ready to install`:NU?'You have the latest version':v;
+ const av=nuNew();
+ const line=NUBUSY?esc(NUBUSY):av?`Version ${esc(NU.label||NU.code)} is ready to install`:NUCHK?'Checking for updates…':NU&&!nuOld()?'You have the latest version':v;
  const stores=[['US','United States'],['GB','United Kingdom'],['CA','Canada'],['AU','Australia'],['MX','Mexico'],['DE','Germany'],['FR','France'],['ES','Spain'],['JP','Japan']];
  const lk=lookPref(),SW='style="width:26px;height:26px;accent-color:var(--mint);flex:none"',SEL='style="min-height:44px;font-size:17px;border-radius:8px;background:var(--panel);color:var(--ink);border:0;padding:0 8px;flex:none;max-width:60%"';
  const sw=(name,t,sub,on,x)=>`<label class="kv srow" style="cursor:pointer"><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><input type="checkbox" role="switch" name="${name}" ${on?'checked':''} ${x||''} ${SW}></label>`;
@@ -5317,13 +5322,14 @@ function aboutSheet(){
  <div class="btns"><button class="btn" data-o="backup">Save a backup file</button><button class="btn" data-o="restore">Restore from a file</button></div><input type="file" id="restoreIn" accept="application/json,.json,text/plain" hidden>${N()&&N().keepBackup?'<p class="fine" style="margin-top:12px">Cyren also saves a backup by itself every week.</p><div id="abk"></div>':''}</section>
  <section><h3>Storage used: ${stUsed()}%</h3><p class="sub">When it fills up, Cyren lets go of old song notes first (covers, lyrics, facts). Your stations, likes, history and settings always stay.</p></section>
  <section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>`;
+ if(setPg==='news')return back+`<section><h3>Version ${APP_LABEL}</h3><ul class="news">${NEWS.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>`;
  if(setPg==='about')return back+`<section><h3>${v}</h3><p class="sub">Free. No account. Everything stays on this phone.</p><p class="fine">No song repeats within 3 hours, and no artist plays twice in a row.</p><p class="fine">Music data: ListenBrainz, MusicBrainz, AcousticBrainz, Apple, YouTube, LRCLIB, Wikipedia</p></section>`;
  return `${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<h3 class="sgh">Listening</h3><section class="rows">${row('play','Playback',ytHttp()&&(IYT()?DB.ytI===true:DB.yt!==false)?'Full songs':'Previews','','<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>','Full songs or previews, how songs change')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off','','<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>','The words, following the song')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk],'','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>','Dark, light or follow your phone')}${row('app','Music app',esc(appName()),'','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>','Where a song opens in full')}</section>
  <h3 class="sgh">Your stations</h3><section class="rows">${row('','Your taste','','taste','<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>','Artists you like and ones to play less')}${row('lb','Better suggestions',DB.lbu?'On':'Off','','<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>','Learn from your plays on ListenBrainz')}${row('ai','Tell Cyren',aiOn()?'On':'Off','','<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/>','Say why a song was wrong, in a sentence')}</section>
  <h3 class="sgh">Your data</h3><section class="rows">${DB.tok?row('acct','Account',esc(DB.me||''),'','<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',''):''}${DB.own?row('people','People','','','<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/>','Who can use this Cyren'):''}${row('backup','Backup and reset','','','<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 17v3h16v-3"/>','Save everything to a file, or start over')}</section>
  <h3 class="sgh">Cyren</h3>
- <section class="rows"><div class="kv srow"><span><b id="appv">${line}</b>${NU&&!NUBUSY?`<small>${v}</small>`:''}</span>${N()?`<button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button>`:''}</div>
- ${av&&NU.notes?`<p class="fine" style="white-space:pre-line;margin:0 0 8px">${esc(NU.notes)}</p>`:''}${row('about','About Cyren','','','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>','What Cyren keeps, and where its music data comes from')}</section>`;
+ <section class="rows"><div class="kv srow"><span><b id="appv">${line}</b>${NUBUSY?NUSLOW?'<small>Slow connection. Still downloading, you can keep listening.</small>':'':line!==v?`<small>${v}</small>`:''}</span>${N()?`<button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button>`:''}</div>
+ ${NUBUSY?`<div class="nubar" id="nuBar" aria-hidden="true"><i style="width:${NUP}%"></i></div>`:av&&NU.notes?`<p class="fine" style="white-space:pre-line;overflow-wrap:anywhere;margin:8px 0">${esc(NU.notes)}</p>`:''}${NEWS.length?row('news','What’s new','','','<path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',`What changed in version ${APP_LABEL}`):''}${row('about','About Cyren','','','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>','What Cyren keeps, and where its music data comes from')}</section>`;
 }
 /* ---------- Your taste: what was learned and what is blocked, all of it changeable ---------- */
 const songName=k=>DB.dl[k]||DB.hist.find(h=>h.k===k)||{t:k.split('|')[1]||k,a:k.split('|')[0]};
@@ -6077,11 +6083,16 @@ function tuneAct(act,o){
  toast(yes+no?`Tuned: ${yes?yes+(yes===1?' song fits':' songs fit'):''}${yes&&no?', ':''}${no?no+(no===1?' doesn’t':' don’t'):''}.`:'Nothing changed.');
  return true;
 }
-$('gear').onclick=()=>{setPg='';openSheet('Settings',aboutSheet(),$('gear'),'about');if(!NU)updateCheck(false)};
+$('gear').onclick=()=>{setPg='';openSheet('Settings',aboutSheet(),$('gear'),'about');nuLook()};
+/* a small dot on the Settings button while a newer version waits */
+const gearDot=()=>{const b=$('gear'),on=nuNew();b.classList.toggle('dot',on);b.setAttribute('aria-label',on?'Settings, update ready':'Settings')};
+/* the first start after an update says so, once: not on a first install, not over an alarm, a shared link or anything else that opened Cyren */
+function verSay(quiet){const was=DB.ver;if(was===APP_LABEL)return;if(quiet&&(was||DB.stations.length))return;/* next time */DB.ver=APP_LABEL;save();
+ if(NEWS.length&&(was||DB.stations.length||DB.hist.length))setTimeout(()=>{if(!WAKE.ring)toast(`Cyren is now ${APP_LABEL}.`,null,{label:'What’s new',fn:()=>{setPg='news';openSheet(SETP.news,aboutSheet(),$('gear'),'about')}})},TEST.fast?100:1200)}
 const reAbout=()=>{if(sheetKind==='about'){resheet(aboutSheet());abkFill()}};
 let forgetArm=0,restorePend=null;
 /* a backup holds everything except the ListenBrainz key, which is a password and stays on this phone */
-const backupData=()=>{const d=Object.assign({},DB);delete d.lbt;delete d.lbq;for(const k of ['tok','dev','tokAt','me','own','sb','sat','sme','sw','hs'])delete d[k];return JSON.stringify({app:'cyphonic',v:1,when:new Date(nowMs()).toISOString(),label:APP_LABEL,db:d})};
+const backupData=()=>{const d=Object.assign({},DB);delete d.lbt;delete d.lbq;for(const k of ['tok','dev','tokAt','me','own','sb','sat','sme','sw','hs','ver','nuSaid'])delete d[k];return JSON.stringify({app:'cyphonic',v:1,when:new Date(nowMs()).toISOString(),label:APP_LABEL,db:d})};
 const dayStr=t=>new Date(t).toLocaleDateString([],{month:'long',day:'numeric'});
 /* in the Android app, a backup by itself once a week, in the app's own folder; the phone keeps the newest three */
 async function autoBackup(){const n=N();if(!n||!n.keepBackup||BADSTART||!DB.stations.length||nowMs()-(DB.abk||0)<7*DAY)return;try{await n.keepBackup({data:backupData()});DB.abk=nowMs();save()}catch(e){}}
@@ -6129,37 +6140,54 @@ function forgetAll(){
 async function updateCheck(manual){
  const n=N();
  if(!n||!CP_REPO){if(manual)toast('Updates are checked inside the Android app.');return null}
- try{APPINFO=await n.info()}catch(e){if(manual)toast('Couldn’t read this app’s version.');return null}
+ NUCHK=true;reAbout();const done=()=>{NUCHK=false;reAbout();gearDot()};
+ try{APPINFO=await n.info()}catch(e){done();if(manual)toast('Couldn’t read this app’s version.');return null}
  try{
   const j=await getJSON('https://api.github.com/repos/'+CP_REPO+'/releases/latest',{tries:1,timeout:15000});
   const code=parseInt(String(j.tag_name||'').replace(/\D/g,''),10)||0;
   const asset=(j.assets||[]).find(a=>/\.apk$/i.test(a.name||''));
-  NU={cur:+APPINFO.versionCode,code,label:((String(j.name||'').match(/v(\d+(?:\.\d+)+)/)||[])[1])||'',notes:String(j.body||'').trim(),
+  NU={cur:+APPINFO.versionCode,code,label:((String(j.name||'').match(/v(\d+(?:\.\d+)+)/)||[])[1])||'',at:nowMs(),notes:String(j.body||'').split(/^.*Check your download/m)[0].trim(),
    url:'https://github.com/'+CP_REPO+'/releases/download/'+j.tag_name+'/'+(asset?asset.name:'cyphonic.apk'),got:NU&&NU.code===code?NU.got:0};
-  reAbout();
-  if(code>NU.cur){if(!manual&&sheetKind!=='about')toast(`Cyren ${NU.label||code} is ready. Open the gear to update.`)}
+  done();
+  if(code>NU.cur){if(!manual&&sheetKind!=='about'&&DB.nuSaid!==code){DB.nuSaid=code;save();toast(`Cyren ${NU.label||code} is ready. Open the gear to update.`)}}
   else if(manual)toast('You have the latest version.');
   return NU;
- }catch(e){reAbout();if(manual)toast(e&&e.status===404?'No update has been published yet.':'Couldn’t check for updates. Try again.');return null}
+ }catch(e){done();if(manual)toast(e&&e.status===404?'No update has been published yet.':'Couldn’t check for updates. Try again.');return null}
 }
 const nuWait=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
+/* the download goes on for as long as bytes arrive; only a minute without any, or the phone's own word that it stopped, ends it. One already under way
+   (a second tap, or the page loaded again) is joined, never started over, and a file that has arrived is used */
+async function updateGet(n,code){
+ const look=async()=>{try{return await n.progress()||{}}catch(e){return null}},there=g=>!!g&&!g.busy&&(g.have!==undefined?g.have===code:!!NUDL&&NUDL.code===code&&g.total>0&&g.received>=g.total),wait=ms=>new Promise(r=>setTimeout(r,ms)),every=TEST.nuMs||400;
+ let g=await look()||{};if(there(g))return;
+ /* another version's file still on its way: let it end first */
+ while(g&&g.busy&&g.code&&g.code!==code){await wait(every);g=await look()}
+ let end='',last=-1,at=nowMs(),idle=0;const t0=at;
+ if(!(g&&g.busy)||!NUDL||NUDL.code!==code){NUDL={code};n.download({url:NU.url,code}).then(()=>{end='ok'},e=>{if(!/already downloading/.test(String(e&&e.message||e)))end='no'})}
+ for(;;){
+  await wait(every);if(end==='ok')return;if(end)throw new Error('NO_FILE');
+  g=await look();if(!g)continue;const now=nowMs();
+  if(g.received!==last){last=g.received;at=now}
+  if(g.busy)idle=0;else if(++idle>7){if(there(g))return;throw new Error('NO_FILE')}/* its answer was lost */
+  if(now-at>60000)throw new Error('NO_FILE');
+  if(g.total>0)NUP=Math.min(99,Math.round(g.received*100/g.total));NUBUSY=`Downloading… ${NUP}%`;const slow=now-t0>60000;
+  const el=$('appv');if(el&&sheetKind==='about'){if(slow!==NUSLOW){NUSLOW=slow;reAbout()}else{el.textContent=NUBUSY;$('nuBar').firstElementChild.style.width=NUP+'%'}}NUSLOW=slow;
+ }}
 async function updateTap(){
  const n=N();if(NUBUSY)return;
  if(!NU||NU.code<=NU.cur){await updateCheck(true);if(!NU||NU.code<=NU.cur)return;reAbout();return}
- NUBUSY='Downloading… 0%';reAbout();
+ const got=NU.got;NUP=0;NUSLOW=false;NUBUSY='Downloading… 0%';reAbout();let in1=!!got;
  try{
-  if(!NU.got){
-   const tick=setInterval(async()=>{try{const g=await n.progress();if(g&&g.total>0){NUBUSY='Downloading… '+Math.min(99,Math.round(g.received*100/g.total))+'%';const el=$('appv');if(el&&sheetKind==='about')el.textContent=NUBUSY}}catch(e){}},400);
-   try{await nuWait(n.download({url:NU.url}),18e4)}finally{clearInterval(tick)}
-   NU.got=1;
-  }
-  NUBUSY='Opening the installer…';reAbout();
+  if(!got){await updateGet(n,NU.code);NU.got=1;
+   /* Settings was closed meanwhile: Android's installer does not open over the music */
+   if(sheetKind!=='about'||hid()){NUBUSY=false;reAbout();toast('The update is ready.',null,{label:'Install',fn:updateTap});return}}
+  in1=true;NUBUSY='Opening the installer…';NUP=100;reAbout();
   await nuWait(n.install(),3e4);
   NUBUSY=false;reAbout();toast('Tap Update when Android asks. Cyren will restart.');
  }catch(e){
   NUBUSY=false;const m=String(e&&e.message||e);reAbout();
   if(/NEEDS_PERMISSION/.test(m))toast('Turn on “Allow from this source”, go back, then tap Update now.');
-  else{NU.got=0;toast('The update didn’t download. Try again.')}
+  else{NU.got=0;toast(in1&&!/NO_FILE/.test(m)?'The update arrived, but your phone couldn’t install it. Tap Update now to download it again.':'The update didn’t download. Try again.')}
  }
 }
 
@@ -6214,7 +6242,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it&&!ytWanted()&&st.now.it.prev){au.src=st.now.it.prev;au.song=st.now.k}
  placeBack();
  setTimeout(()=>updateCheck(false),4000);
- const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd,r.rise,r.sid);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
+ const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd,r.rise,r.sid);if(r&&r.share)window.cyShare(r.share);verSay(!!(r&&(r.cmd||r.share)))}).catch(()=>{})}
 })();
 window.__cy={keyFix,keyWas,NET,spreadArt,AIR,rng,fitLyr,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
 </script>

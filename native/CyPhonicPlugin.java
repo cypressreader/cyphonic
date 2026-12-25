@@ -552,7 +552,18 @@ public class CyPhonicPlugin extends Plugin {
         r.put("received", received);
         r.put("total", total);
         r.put("busy", busy);
+        // the version on its way, and the version of a file that has already arrived whole (0: none, or not one that can be installed)
+        r.put("code", getting);
+        File f = apkFile();
+        r.put("have", !busy && f.exists() && problemWithApk(getContext(), f) == null ? archiveCode(f) : 0);
         call.resolve(r);
+    }
+
+    private volatile int getting = 0;
+
+    private long archiveCode(File f) {
+        PackageInfo p = getContext().getPackageManager().getPackageArchiveInfo(f.getAbsolutePath(), 0);
+        return p == null ? 0 : codeOf(p);
     }
 
     /** Hosts an update may be fetched from: GitHub itself and the two hosts it redirects release files to. */
@@ -600,6 +611,7 @@ public class CyPhonicPlugin extends Plugin {
             return;
         }
         busy = true;
+        getting = call.getInt("code", 0);
         received = 0;
         total = 0;
         new Thread(() -> {
