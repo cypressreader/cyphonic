@@ -1593,6 +1593,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await noOverflow(page, 'station sheet'); await shot(page, 'phone-save-choices');
     await ctx.close();
   };
+  tests['25 Dec review: deep cuts are deep, hits are hits, a small station spreads its artists, and one song by two names is one song'] = async () => {
+    const { ctx, page } = await open({ test: { fast: true, noBrief: true, noDzTop: true }, mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await settled(page);
+    const r = await S(page, () => { TEST.noRandom = true; const st = curSt(), rt = rtOf(st), o = {}, cx = () => ({ ex: new Set(), last: '', cnt: {}, want: '' }), pop = (r, v) => CACHE.set('pop', r, v), mk = (t, a, x) => { const c = addCand(st, mkTrack(t, a, x)); return c; }, sc = c => scoreC(st, c, cx());
+      pop('big', 6.4); pop('mid', 5.2); pop('low', 2);
+      const own = (t, rank, r, dc) => Object.assign(mk(t, 'Fleetwood Mac', { src: 'own', rank, r: r || '' }), dc == null ? {} : { dc });
+      const D = [own('Q1', 2, 'mid'), own('Q2', 20, 'big'), own('Q3', 20, 'mid'), own('Q4', 20), own('Q5', 20, '', 1), own('Q6', 20, '', 0)]; o.deep = D.map(c => String(deepOf(c))).join();
+      st.deep = 1; const E = D.map(sc); o.deepW = E[2] > E[1] * 8 && E[2] > E[0] * 8 && E[4] > E[1] * 8;
+      const line = c => { c.it = { t: c.t, a: c.a, alb: 'Some Album', n: 3, d: '1977-01-01', g: 'Rock' }; return whyText(st, c); }; o.lab = [D[2], D[3], D[1]].map(line).map(x => +/Deep cut/.test(x)).join('');
+      const f = (t, r, nv, a) => Object.assign(mk(t, a || 'Some Act', { src: 'fans', rank: 10, r, by: 'Dreams', sa: 'fleetwood mac' }), { nv: nv || 1 }); touchArtist('Some Act').p = 5; const F = [f('F1', 'big'), f('F2', 'mid')]; o.fans = sc(F[1]) > sc(F[0]) * 6; const u = [f('F3', '', 1), f('F4', '', 1, 'Never Heard')]; o.unk = sc(u[0]) > sc(u[1]) * 2;
+      st.deep = 0; const H = [f('H1', 'big', 1, 'Act H'), f('H2', 'mid', 1, 'Act H'), f('H3', 'low', 3, 'Act H')]; pop('mid', 4.4); const m = sc(H[0]) / sc(H[1]); st.hits = 1; const h = sc(H[0]) / sc(H[1]); o.hits = h > m * 2; o.ratio = [m, h].map(x => +x.toFixed(2)); o.low = hitOf(H[2]); CACHE.set('top', artistKey('Act H'), [{ t: 'H2' }]); o.top = hitOf(H[1]); o.plan = (st.ai = 5, planWant(Object.assign({}, st, { seeds: st.seeds, sk: 'a|x' }))); st.hits = 0;
+      /* the same song by two names */
+      const N = Date.now(), a = mk('Take Five', 'Dave Brubeck', { src: 'fans', rank: 1 }), b = mk('Take Five (Remastered)', 'The Dave Brubeck Quartet', { src: 'fans', rank: 1 }), p1 = mk('Shine On, Pt. 1', 'Act P', { src: 'fans', rank: 1 }), p2 = mk('Shine On, Pt. 2', 'Act P', { src: 'fans', rank: 1 }), p3 = mk('Long One (Part 2)', 'Act P', { src: 'fans', rank: 1 });
+      o.same = [sameK(a) === sameK(b), sameK(p1) === sameK(p2), baseZ(p3) === baseP('Long One (Part 1)')].join(); o.b0 = sc(b) > 0; DB.hist.unshift({ k: a.k, t: a.t, a: a.a, sid: 'x', ts: N - 36e5 }); o.b1 = sc(b); DB.hist[0].ts = N - 7 * 36e5; playN.n = -1; o.b2 = sc(b) > 0;
+      const other = f('Else', 'mid', 1, 'Act E'); o.p2 = sc(p2) > 0; DB.hist.unshift({ k: p1.k, t: p1.t, a: p1.a, sid: 'x', ts: N }); o.p2b = sc(p2) > 0;
+      /* a small station */
+      const cs = rt.cands; rt.cands = new Map([...cs].slice(0, 5)); rt.smN = -1; o.small = smallSt(st); rt.cands = cs; rt.smN = -1; o.big = smallSt(st); const g = f('G1', 'mid', 1, 'Act G'), wc = n => scoreC(st, g, Object.assign(cx(), { n50: new Map([[artistKey('Act G'), n]]) })); o.cap = [wc(3) > 0, wc(4)].join(); TEST.noRandom = false; return o; });
+    ok(r.deep === 'false,false,true,null,true,false' && r.deepW && r.fans && r.unk, 'a deep cut is not in the top five and not widely played; one nobody counted needs a known artist: ' + JSON.stringify(r));
+    eq(r.lab, '100', 'the words Deep cut mean the same: a song with no count does not wear them');
+    ok(r.hits && r.low === .8 && r.top === .95 && r.plan !== 'deep', 'Hits pushes well-known songs much harder: ' + JSON.stringify([r.ratio, r.low, r.top, r.plan]));
+    ok(r.same === 'true,false,false' && r.b0 && r.b1 === -1 && r.b2 && r.p2 && r.p2b, 'Take Five by the man and by his quartet rest together; Part 1 and Part 2 are two songs');
+    ok(r.small && !r.big && r.cap === 'true,-1', 'on a small station nobody else plays more than four times in fifty');
+    await ctx.close();
+  };
   tests['25 Dec review: a daily mix really changes, a new day starts at 4 AM, and tapping the station that is on only opens the player'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: { timezoneId: 'America/Los_Angeles' }, test: { fast: true, noBrief: true, noDzTop: true } });
     const r = await S(page, () => { const o = {}, L = 'abcdefghijkl'.split(''), at = s => { TEST.clockSkew = new Date(s).getTime() - Date.now(); }, sets = [], first = new Set(); let min = 9, two = 9;
@@ -2513,7 +2537,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await S(page, () => Object.keys(window.__cy.curSt().skp || {}).length), 1, 'songs heard past 20 seconds are not counted as skips');
     /* the 3-hour rule itself */
     const r = await S(page, () => { const c = window.__cy, st = c.curSt(), k = st.now.k, cand = c.RT[st.id].cands.get(k); const ctx = { ex: new Set(), last: '', cnt: {}, relax: true };
-      const now = c.scoreC(st, cand, ctx); c.DB.lastPlay[k] = Date.now() - 3.1 * 3600e3; const later = c.scoreC(st, cand, ctx); return { now, later }; });
+      const now = c.scoreC(st, cand, ctx); c.DB.lastPlay[k] = Date.now() - 3.1 * 3600e3; c.DB.hist.forEach(h => { h.ts -= 3.1 * 3600e3; }); const later = c.scoreC(st, cand, ctx); return { now, later }; });
     ok(r.now === -1 && r.later > 0, 'a song waits 3 hours before it can play again');
     await ctx.close();
   };
@@ -2556,7 +2580,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(deep.filter(x => (x.src === 'own' && x.rank >= 10) || (x.src === 'fans' && x.rank >= 35) || (x.src === 'sim' && x.rank >= 8)).length >= 5, 'Deep cuts picks lesser-played songs: ' + deep.map(x => x.src + x.rank).join(' '));
     ok(/Deep cuts · /.test(await modeLine(page)), 'mode line updates');
     const own = deep.find(x => x.src === 'own');
-    if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
+    if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); Object.assign(st.queue[0], { dc: 1, rank: 20 }); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
       ok(/^Deep cut$/.test(await text(page, '#why')), 'deep cut why line: ' + await text(page, '#why')); await openSt(page); await page.waitForSelector('#sheet.show'); }
     /* Discovery */
     await page.click('#pop [data-v="1"]');
@@ -4072,6 +4096,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.sk === 'gems' && s.remix === 1 && s.now && s.queue.length >= 2; }, null, { timeout: 10000 });
     const g1 = await S(page, () => { const s = window.__cy.curSt(); return [s.now, ...s.queue].map(t => t.k); });
     ok(!g1.some(k => g0.includes(k)), 'the new set has none of the same songs (' + g1.length + ' lined up): ' + g1.filter(k => g0.includes(k)).join(', '));
+    ok(!/Deep cut/.test(await text(page, '#upnext')), 'a song nobody has counted is not called a deep cut'); await S(page, () => { const q = curSt().queue.find(q => q.src === 'own' || q.src === 'sim' || q.src === 'fans'); q.dc = 1; q.rank = 20; delete q.r; renderUpNext(); });
     ok(/Deep cut/.test(await text(page, '#upnext')), 'Up next says which are deep cuts');
     /* 5. Next door to your taste */
     await page.goto(page.url().split('#')[0] + '#explore');
