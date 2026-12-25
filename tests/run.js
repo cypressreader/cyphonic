@@ -1706,6 +1706,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(r.cap.join(), 'true,true,true', 'a third song from one guest’s album waits; another album of theirs, and the star’s own, do not');
     await ctx.close();
   };
+  tests['25 Dec review: songs a Like brings pass the same checks, the best fit comes next, the newest like is named, three times at most'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noRandom: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const r = await S(page, () => { const st = curSt(), rt = rtOf(st), o = {}, n = [];
+      const T = (a, L) => { CACHE.set('atag', artistKey(a), L.map((x, i) => [x, 5 - i])); TAGV++; };
+      T(st.seeds[0].a, ['soft rock', 'pop rock', 'rock']); T('Surf Act', ['surf', 'instrumental rock', 'garage']); T('Soft Act', ['soft rock', 'pop rock', 'rock']);
+      const list = [['r1', 'Surf Tune', 'Surf Act'], ['r2', 'Soft Tune', 'Soft Act'], ['r3', 'Blank Tune', 'Blank Act']].map(x => [...x, 0, '', '']), L = addFans(st, list, 'Old Like', 'thumb');
+      const sc = c => scoreC(st, c, { ex: new Set(), last: '', cnt: {}, relax: true }), w = L.map(sc); o.r = [w[0] / w[2], w[1] / w[2]]; o.v = L.map(c => c.tag === 'variety' ? 0 : +stray(st, c)).join('');
+      rt.echo = { by: { 'Old Like': 2 }, g: {} }; o.echo = scoreC(st, L[1], { ex: new Set(), last: '', cnt: {}, relax: true, echo: rt.echo }) / w[1]; delete rt.echo;
+      addFans(st, list, 'New Like', 'thumb'); o.by = L[1].by;
+      o.why = [1, 2, 3, 4].map(i => { const c = addCand(st, mkTrack('T' + i, 'Blank Act', { src: 'thumb', tag: 'thumb', by: 'New Like', rank: i, lc: i })); return whyText(st, c); });
+      o.lite = lite(Object.assign({}, L[1], { lc: 2 })).lc; return o; });
+    ok(r.r[0] < 0.2 && r.r[1] > 1.2 && r.v === '100', 'a song from a Like that is far from the station’s style is held back, one in it lifted, one nobody knows left alone: ' + JSON.stringify(r));
+    ok(Math.abs(r.echo - 0.64) < 0.01, 'two skips of songs from the same Like hold the rest of its songs back');
+    eq(r.by, 'New Like', 'a song two likes point to names the newest one');
+    ok(r.why.slice(0, 3).every(x => x === 'Since you liked New Like') && !/Since you liked/.test(r.why[3]) && r.why[3].length > 3 && r.lite === 2, 'the line is said for three songs, then the usual one, also after a restart: ' + r.why.join(' | '));
+    /* the real button: the best of the songs found comes next, not the first one */
+    const p = await S(page, async () => { const st = curSt(), ex = new Set(st.queue.map(q => q.k)); ex.add(st.now.k); const real = window.addFans; let got; window.addFans = (...x) => { const g = real(...x); if (x[3] === 'thumb') got = g; return g; }; $('up').click(); const t0 = Date.now(); while (!(got && st.queue[0] && got.includes(st.queue[0])) && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 30)); window.addFans = real;
+      const s = got.filter(c => c.tag === 'thumb').map(c => [c.t, scoreC(st, c, { ex, last: artistKey(st.now.a), cnt: {}, relax: false })]).sort((a, b) => b[1] - a[1]); return { next: st.queue[0].t, best: s[0][0], sa: st.queue[0].sa, a: artistKey(st.now.a), n: s.length }; });
+    ok(p.n > 2 && p.next === p.best && p.sa === p.a, 'after a Like the best fit plays next: ' + JSON.stringify(p));
+    await ctx.close();
+  };
   tests['6.3: the expert panel: spacing, the clock, tempo, mood, learning, genre rules'] = async () => {
     /* David picked all 27 of the panel's changes (17 Dec) */
     const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
