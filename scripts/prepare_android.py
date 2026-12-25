@@ -74,7 +74,7 @@ if not re.fullmatch(r'\d+', BUILD):
 # --- 1. CyPhonic's Android code -----------------------------------------------------------
 if not os.path.isfile(os.path.join(PKG_DIR, 'MainActivity.java')):
     die('MainActivity.java was not where Capacitor normally puts it (%s). Is the app id still com.cyphonic.app?' % PKG_DIR)
-for name in ('MainActivity.java', 'CyPhonicPlugin.java', 'PlayService.java', 'CyWebView.java', 'CyAlarm.java', 'CyWidget.java', 'CyRing.java', 'CyReceiver.java', 'CyFloat.java'):
+for name in ('MainActivity.java', 'CyPhonicPlugin.java', 'PlayService.java', 'CyWebView.java', 'CyAlarm.java', 'CyWidget.java', 'CyRing.java', 'CyReceiver.java', 'CyFloat.java', 'CyArt.java'):
     copy(os.path.join(NATIVE, name), os.path.join(PKG_DIR, name))
 # the screen layout, so the app's web view is CyWebView (keeps YouTube playing with the screen off)
 copy(os.path.join(NATIVE, 'capacitor_bridge_layout_main.xml'), os.path.join(RES, 'layout', 'capacitor_bridge_layout_main.xml'))

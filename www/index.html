@@ -391,6 +391,10 @@ html{overflow-x:clip}
 .cb{border:0;border-radius:16px}
 .seg3{display:flex;gap:6px}.seg3 button{flex:1;min-height:44px;border:0;border-radius:8px;background:var(--panel);font-size:15px;font-weight:600;color:var(--ink)}
 .seg3 button[aria-checked=true]{background:var(--mint);color:var(--on);font-weight:700}
+/* the alarm's page: seven round days, and its buttons one over two */
+.wkd{display:flex;justify-content:space-between;margin-top:12px}.wkd button{width:44px;height:44px;flex:none;margin:0 -2px;padding:0;border:1.5px solid var(--soft);border-radius:50%;background:none;color:var(--ink);font-size:15px;font-weight:600}
+.wkd button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:var(--on);font-weight:700}
+.wks{font-size:14px}.wkk{cursor:pointer;margin-top:8px;border:0}.wkk input{width:26px;height:26px;accent-color:var(--mint);flex:none}#wkNote{margin-top:12px}#wkNote .btn{display:flex;margin-top:8px}.wkb{margin-top:16px}.wkb .btn{flex:1;justify-content:center;white-space:nowrap}.wkb .solid{flex-basis:100%}
 :root[data-look=light] .art,:root[data-look=light] .mini{box-shadow:0 8px 22px rgb(0 0 0/.18)}
 :root[data-look=light] input[role=switch]:checked::before{background:var(--on)}
 /* 4.2: no text is cut off with "..." (David, 15 Dec); long names wrap onto more lines instead */
@@ -2818,7 +2822,7 @@ function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick)
 au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);document.addEventListener('visibilitychange',beatGo);
 for(const e of ['play','pause'])au.addEventListener(e,()=>bgGo());document.addEventListener('visibilitychange',()=>bgGo());
 /* pause always means stop, whatever Cyren is doing: playing, finding the next song, waiting for the connection, or between two songs */
-function pauseNow(){wantPlay=false;if(WAKE.ring){WAKE.ring=false;/* the alarm's chime waits for music that will not come now */const n=N();if(n&&n.wakeOff)n.wakeOff().catch(()=>{})}
+function pauseNow(){wantPlay=false;clearTimeout(WAKE.t);if(WAKE.ring){WAKE.ring=false;/* the alarm's chime waits for music that will not come now */const n=N();if(n&&n.wakeOff)n.wakeOff().catch(()=>{})}
  NET.wait=false;clearTimeout(NET.t);if(skipT){clearTimeout(skipT);skipT=0}
  /* a quarter-second fade on pause and on play, so nothing clicks */
  if(!loadingNow&&!au.paused&&!IOS&&DB.smooth!==false){SOFT.out=nowMs();SOFT.in=0;volTick();setTimeout(()=>{if(!wantPlay)au.pause();SOFT.out=0},260)}else au.pause();
@@ -2835,12 +2839,13 @@ function togglePlay(){
  au.play().catch(()=>{wantPlay=false;renderPreview()});renderPreview();
 }
 /* tells Android what is playing, for the lock screen and the notification. "on" is "there is a song", "playing" is "it is sounding". */
+const sounding=()=>wantPlay&&!au.paused&&!loadingNow&&!NET.wait&&au.readyState>2;
 let kaLast='',kaOn='';/* kaOn: the song whose notification is showing, so a pause at 0:00 keeps it */
 /* what Android shows on the notification and the lock screen. The position goes only with a change (play, pause, a jump,
    a new song): Android moves the bar along by itself from there. force: send the position even if nothing else changed */
 function keepAlive(force){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{
  /* while the next song loads the player still answers for the last one: its place is 0 and its length what Apple says. 'snd': the music can really be heard (the wake-up alarm waits for it) */
- const d0=au.duration,du=!loadingNow&&d0>0?d0:tr&&tr.it&&tr.it.ms&&(au.yt||ytWanted())?tr.it.ms/1000:0,m={snd:wantPlay&&!au.paused&&!loadingNow&&!NET.wait&&au.readyState>2,dur:du>0&&isFinite(du)?Math.round(du*10)/10:0,on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:wantPlay&&(!au.paused||loadingNow||NET.wait||au.ended),title:tr?shown(tr).t:'',artist:tr?(tr.song?shown(tr).a+' · '+tr.t:tr.a):'',album:tr&&tr.it&&tr.it.alb||'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[shown(tr).k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast&&force!==true)return;kaLast=key;n.playing(Object.assign({pos:loadingNow?0:Math.round((au.currentTime||0)*10)/10},m)).catch(()=>{})}catch(e){}}
+ const d0=au.duration,du=!loadingNow&&d0>0?d0:tr&&tr.it&&tr.it.ms&&(au.yt||ytWanted())?tr.it.ms/1000:0,m={snd:sounding(),dur:du>0&&isFinite(du)?Math.round(du*10)/10:0,on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:wantPlay&&(!au.paused||loadingNow||NET.wait||au.ended),title:tr?shown(tr).t:'',artist:tr?(tr.song?shown(tr).a+' · '+tr.t:tr.a):'',album:tr&&tr.it&&tr.it.alb||'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[shown(tr).k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast&&force!==true)return;kaLast=key;n.playing(Object.assign({pos:loadingNow?0:Math.round((au.currentTime||0)*10)/10},m)).catch(()=>{})}catch(e){}}
 /* buttons on the lock screen, the notification, headphones and the car arrive here */
 window.cyMedia=(cmd,v)=>{const st=curSt();if(!st||!st.now)return;
  if(cmd==='seek'){const d=au.duration;if(d>0&&isFinite(d)&&v>=0){au.currentTime=clamp(+v,0,d-.5);renderPreview();setTimeout(()=>keepAlive(true),300)}return}
@@ -2849,6 +2854,7 @@ window.cyMedia=(cmd,v)=>{const st=curSt();if(!st||!st.now)return;
  if(cmd==='next')$('next').click();else if(cmd==='prev')$('prev').click();
  else if(cmd==='toggle')togglePlay();
  else if(cmd==='play'){if(NET.wait)netTry();else if(!wantPlay||(au.paused&&!loadingNow))togglePlay()}
+ else if(cmd==='unplug'){/* the headphones came out while the alarm goes off: quiet, but nobody has stopped the alarm, so its chime may take over */const r=WAKE.ring;WAKE.ring=false;if(wantPlay||!au.paused)pauseNow();WAKE.ring=r}
  else if(cmd==='pause'){if(wantPlay||(!au.paused&&!SOFT.out))pauseNow()}
  else if(cmd==='like'){$('up').click();keepAlive()}};
 /* live radio: most stations slip the song's name into the stream ("Artist - Title"). Only the Android app can read it
@@ -3729,7 +3735,7 @@ function backState(){const n=N();if(n&&n.backState)try{n.backState({open:!$('car
    One number, worked out a few times a second while a song plays. An iPhone doesn't let a web page change the volume,
    so there these settings are shown as Android only and the sleep timer simply stops the music. ---------- */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const SLEEP={at:0,end:false},WAKE={at:0,ring:false},SOFT={in:0,out:0};
+const SLEEP={at:0,end:false},WAKE={at:0,ring:false,from:.15,ms:60000,t:0,try:null},SOFT={in:0,out:0};
 /* how loud to play this song so it matches the others: AcousticBrainz measured many songs (replay gain, in dB).
    Only turning down is possible, so loud songs come down toward quiet ones. YouTube already turns its loudest videos
    down to about -4 dB, so a full song is never counted louder than that. A song nobody measured gets a middle setting. */
@@ -3759,8 +3765,8 @@ function volTick(){
   if(d>0&&isFinite(d)&&!albumNext(tr,st&&st.queue[0])&&!(blendLen()&&au.prepped&&!SLEEP.end))f=Math.min(f,Math.max(0,(songEnd(tr,d)-t)/2.5))}
  if(SOFT.out)f*=Math.max(0,1-(now-SOFT.out)/250);else if(SOFT.in){const r=(now-SOFT.in)/250;if(r>=1)SOFT.in=0;else f*=Math.max(0,r)}
  if(SLEEP.at){if(now>=SLEEP.at){sleepStop();return}f*=Math.min(1,(SLEEP.at-now)/12000)}
- /* the wake-up alarm starts quietly and reaches full volume over a minute */
- if(WAKE.at){const r=(now-WAKE.at)/60000;if(r>=1)WAKE.at=0;else f*=.15+.85*Math.max(0,r)}
+ /* the wake-up alarm starts quietly and reaches full volume over a minute. When Android raises the phone's own volume meanwhile, the page's part is short (or the two would multiply) */
+ if(WAKE.at){const r=(now-WAKE.at)/WAKE.ms;if(r>=1)WAKE.at=0;else f*=WAKE.from+(1-WAKE.from)*Math.max(0,r)}
  /* 8.0: a loudness measurement that arrives after a song has started moves the volume there over a few seconds, not in one step */
  /* F5: during a blend the level glides from the old song's to the new one's across the overlap */
  {const k=((curSt()||{}).now||{}).k||'',L=levelOf(),bi=au.blendIn&&bt<au.blendIn,same=LV.on===DB.level;if(bi&&same&&LV.k&&LV.k!==k)LV={k,v:LV.v,on:DB.level,from:LV.v};else if(LV.k!==k||!same||(t<1&&!bi))LV={k,v:L,on:DB.level};else if(bi&&LV.from!=null)LV.v=LV.from+(L-LV.from)*bt/au.blendIn;else{LV.from=null;LV.v+=clamp(L-LV.v,-.015,.015)}}
@@ -3787,28 +3793,61 @@ function sleepSheet(){
  const on=SLEEP.end?'end':SLEEP.at?'on':'';
  return `<section><p class="sub">${on==='end'?'The music stops when this song ends.':on?`The music stops in ${sleepLeft()}${IOS?'':', fading out over the last few seconds'}.`:'Stop the music after a while, so you can fall asleep to it.'}</p>
  <div class="chips" role="group" aria-label="Stop the music">${[[15,'15 minutes'],[30,'30 minutes'],[45,'45 minutes'],[60,'1 hour'],['end','End of this song']].map(([v,l])=>`<button class="chip" data-o="sleep" data-m="${v}">${l}</button>`).join('')}</div>
- ${on?'<button class="btn" data-o="sleep" data-m="0" style="margin-top:16px">Turn off the sleep timer</button>':''}</section>${N()?`<section><h3>Wake up</h3><p class="sub">${DB.wake&&DB.wake.on?`Alarm set for ${hhmm(DB.wake.h,DB.wake.m)}.`:'Have Cyren play a station in the morning.'}</p><button class="btn" data-o="wakesheet">Wake up to a station</button></section>`:''}`;
+ ${on?'<button class="btn" data-o="sleep" data-m="0" style="margin-top:16px">Turn off the sleep timer</button>':''}</section>${N()?`<section><h3>Wake up</h3><p class="sub">${DB.wake&&DB.wake.on?`Alarm set for ${hhmm(DB.wake.h,DB.wake.m)}, ${daysSay(wkDays(DB.wake))}.`:'Have Cyren play a station in the morning.'}</p><button class="btn" data-o="wakesheet">Wake up to a station</button></section>`:''}`;
 }
 /* wake up to a station (Android): Android's alarm clock opens Cyren at that time every day and the station starts quietly */
 const hhmm=(h,m)=>new Date(2000,0,1,h,m).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+/* its days: Sunday is 1, Monday 2, Tuesday 4 and so on to Saturday 64. An alarm from before there were days rings on all seven (127) */
+const DAYN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],wkDays=w=>w.days??127;
+function daysSay(d){const L=DAYN.filter((x,i)=>d>>i&1);return d===127?'every day':d===62?'Monday to Friday':d===65?'Saturday and Sunday':L.length>1?L.slice(0,-1).join(', ')+' and '+L[L.length-1]:'every '+L[0]}
+const ymd=d=>d.getFullYear()*1e4+(d.getMonth()+1)*100+d.getDate();
+/* when it rings next, by this phone's clock; skip: the one day left out (20261231) */
+function wakeNext(w,skip){const n=new Date(nowMs());for(let i=0;i<9;i++){const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+i,w.h,w.m);if(d>n&&wkDays(w)>>d.getDay()&1&&ymd(d)!==skip)return d}return null}
+const wakeSkips=w=>{const d=wakeNext(w,0);return !!(w.skip&&d&&ymd(d)===w.skip)};
+const dayWord=d=>{const n=new Date(nowMs()),t=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1);return ymd(d)===ymd(n)?'today':ymd(d)===ymd(t)?'tomorrow':'on '+DAYN[d.getDay()]};
+/* days, volume, skip and the trial need the Android app that came with them (its alarmTry); an older one rings every day, as it always did */
 function wakeSheet(){
- const w=DB.wake||{},sts=DB.stations.filter(s=>s.kind!=='playlist'),t=String(w.h??7).padStart(2,'0')+':'+String(w.m??0).padStart(2,'0');
+ const w=DB.wake||{},sts=DB.stations.filter(s=>s.kind!=='playlist'),t=String(w.h??7).padStart(2,'0')+':'+String(w.m??0).padStart(2,'0'),n=N(),nu=!!(n&&n.alarmTry),dy=w.h==null?62:wkDays(w),vol=w.vol||60;
  if(!sts.length)return '<section><p class="sub">Start a station first. Then Cyren can wake you up to it.</p></section>';
- return `<section><p class="sub">${w.on?`Cyren wakes you at <b>${hhmm(w.h,w.m)}</b> every day.`:'Cyren opens and plays a station at this time every day.'} It starts quietly and gets louder over a minute. Keep the phone’s media volume up.</p><p class="sub">If the station can’t be heard, a chime plays instead, at the phone’s alarm volume. If Cyren doesn’t open by itself, tap its notification to start the station. Until you have seen it work on your phone, keep a second alarm set.</p>
- <label class="sub" for="wkTime" style="display:block;margin:12px 0 4px">Time</label><input type="time" id="wkTime" value="${t}" style="height:48px;border-radius:8px;border:0;background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">
- <label class="sub" for="wkSt" style="display:block;margin:12px 0 4px">Station</label><select id="wkSt" style="height:48px;border-radius:8px;border:0;background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${sts.map(s=>`<option value="${esc(s.id)}" ${s.id===(w.sid||DB.cur)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
- <div class="btns" style="margin-top:16px"><button class="btn solid" data-o="wkon" data-needs="wkTime">${w.on?'Save the alarm':'Set the alarm'}</button>${w.on?'<button class="btn" data-o="wkoff">Turn off the alarm</button>':''}</div></section>`;
+ const box='style="height:48px;border-radius:8px;border:0;background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%"',lab='class="sub" style="display:block;margin:12px 0 4px"',nx=wakeNext(w,w.skip);
+ return `<section><p class="sub">${w.on?`Cyren wakes you at <b>${hhmm(w.h,w.m)}</b>${nu&&dy!==127?', ':' '}${nu?daysSay(dy):'every day'}.${nu&&wakeSkips(w)&&nx?` The next one is skipped, so it rings again ${dayWord(nx)}.`:''}`:`Cyren opens and plays a station at this time${nu?'':' every day'}.`} It starts quietly and gets louder over a minute. ${nu?'Cyren sets the volume for you and puts it back afterward.':'Keep the phone’s media volume up.'}</p><p class="sub wks">If the station can’t play, a chime does. If Cyren doesn’t open, tap its notification.</p>
+ <label for="wkTime" ${lab}>Time</label><input type="time" id="wkTime" value="${t}" ${box}>
+ ${nu?`<div class="wkd" role="group" aria-label="Days">${DAYN.map((x,i)=>`<button aria-pressed="${!!(dy>>i&1)}" aria-label="${x}" data-o="wkday" data-m="${i}">${x[0]}</button>`).join('')}</div>`:''}
+ <label for="wkSt" ${lab}>Station</label><select id="wkSt" ${box}>${sts.map(s=>`<option value="${esc(s.id)}" ${s.id===(w.sid||DB.cur)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
+ ${nu?`<div id="wkVolL" ${lab}>Wake-up volume</div><div class="seg3" role="radiogroup" aria-labelledby="wkVolL">${[[40,'Soft'],[60,'Medium'],[80,'Loud']].map(([v,l])=>`<button role="radio" aria-checked="${v===vol}" data-o="wkvol" data-m="${v}">${l}</button>`).join('')}</div>`:''}
+ ${nu&&w.on?`<label class="srow wkk"><span><b>Skip next alarm</b></span><input type="checkbox" role="switch" name="wkskip" ${wakeSkips(w)?'checked':''}></label>`:''}
+ <div id="wkNote" class="sub" hidden></div>
+ <div class="btns wkb"><button class="btn solid" data-o="wkon" data-needs="wkTime">${w.on?'Save the alarm':'Set the alarm'}</button>${nu?'<button class="btn" data-o="wktry">Try it now</button>':''}${w.on?'<button class="btn" data-o="wkoff">Turn off</button>':''}</div></section>`;
 }
-function wakeArm(){const n=N(),w=DB.wake;if(!n||!n.alarm)return Promise.resolve(null);return n.alarm({on:!!(w&&w.on),h:w?w.h:7,m:w?w.m:0}).catch(()=>null)}
-function wakeAct(act){
- if(act==='wakesheet'){openSheet('Wake up to a station',wakeSheet(),null,'wake');return true}
- if(act==='wkoff'){DB.wake=Object.assign({},DB.wake,{on:false});save();wakeArm();closeSheet();toast('Alarm off.');return true}
+/* the alarm's Snooze and Stop are on a notification: said before Android asks, and when notifications are off */
+function wakeNote(o){const n=N();if(!n||!n.alerts)return Promise.resolve();return n.alerts(o||{}).then(r=>{const e=$('wkNote');if(!e||!r)return;e.hidden=!!r.ok;
+ e.innerHTML=r.ok?'':r.asked?'Notifications are off, so Snooze and Stop can’t show. <button class="btn" data-o="wknote">Turn on</button>':'Android will ask to show notifications. Cyren uses them for the alarm’s Snooze and Stop buttons.'}).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(!hid()&&sheetKind==='wake')wakeNote()});
+function wakeArm(){const n=N(),w=DB.wake;if(!n||!n.alarm)return Promise.resolve(null);const s=w&&DB.stations.find(x=>x.id===w.sid);
+ return n.alarm({on:!!(w&&w.on),h:w?w.h:7,m:w?w.m:0,days:w?wkDays(w):127,skip:w&&w.skip||0,vol:w&&w.vol||60,name:s?s.name:''}).catch(()=>null)}
+function wakeAct(act,b){
+ if(act==='wakesheet'){openSheet('Wake up to a station',wakeSheet(),null,'wake');wakeNote();return true}
+ if(act==='wkday'){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');return true}
+ if(act==='wkvol'){for(const x of b.parentNode.children)x.setAttribute('aria-checked',x===b);return true}
+ if(act==='wknote'){wakeNote({on:true});return true}
+ const vb=document.querySelector('[data-o=wkvol][aria-checked=true]'),vol=vb?+vb.dataset.m:60;
+ if(act==='wktry'){const n=N(),s=DB.stations.find(x=>x.id===$('wkSt').value);
+  n.alarmTry({name:s?s.name:'',vol}).then(()=>{WAKE.try={sid:s&&s.id,ts:nowMs()};toast('The alarm rings in 10 seconds. You can lock the phone and watch.');wakeNote({ask:true})}).catch(()=>toast('Couldn’t ring the alarm. Allow alarms for Cyren in Android settings.'));return true}
+ if(act==='wkoff'){DB.wake=Object.assign({},DB.wake,{on:false,skip:0});save();wakeArm();closeSheet();toast('Alarm off.');return true}
  if(act!=='wkon')return false;
  const v=($('wkTime').value||'').match(/^(\d\d):(\d\d)/);if(!v){toast('Choose a time first.');return true}
- DB.wake={on:true,h:+v[1],m:+v[2],sid:$('wkSt').value};save();closeSheet();
- wakeArm().then(r=>toast(r&&r.at?`Cyren wakes you at ${hhmm(DB.wake.h,DB.wake.m)}${new Date(r.at).getDate()===new Date().getDate()?' today':' tomorrow'}, then every day.`:'Couldn’t set the alarm. Allow alarms for Cyren in Android settings.'));
+ const D=[...document.querySelectorAll('[data-o=wkday]')];let days=127;if(D.length){days=D.reduce((a,x,i)=>a+(x.getAttribute('aria-pressed')==='true'?1<<i:0),0);if(!days){toast('Choose at least one day.');return true}}
+ const w=DB.wake={on:true,h:+v[1],m:+v[2],sid:$('wkSt').value,days,vol,skip:0},sk=document.querySelector('[name=wkskip]');if(sk&&sk.checked){const d=wakeNext(w,0);w.skip=d?ymd(d):0}
+ save();closeSheet();
+ wakeArm().then(r=>{toast(r&&r.at?`Cyren wakes you at ${hhmm(w.h,w.m)} ${dayWord(new Date(r.at))}${days===127?', then every day':days===62?', Monday to Friday':''}.`:'Couldn’t set the alarm. Allow alarms for Cyren in Android settings.');if(r&&r.at)wakeNote({ask:true})});
  return true;
 }
+/* one alarm left out: from the switch, at once. It turns itself off again when that day has passed */
+function wakeSkip(on){const w=DB.wake;if(!w)return;const d=on&&wakeNext(w,0);w.skip=d?ymd(d):0;save();wakeArm();const x=wakeNext(w,w.skip);{const p=$('sheetBody').querySelector('p'),t=document.createElement('template');t.innerHTML=wakeSheet();if(p)p.innerHTML=t.content.querySelector('p').innerHTML}
+ toast(d?`No alarm ${dayWord(d)}.${x?` It rings again ${dayWord(x)}.`:''}`:x?`The alarm rings ${dayWord(x)}.`:'The alarm is on.')}
+/* what to wake up to: a calm song you liked that belongs on this station, not one from the last two days */
+function wakePick(st){const R=relOf(st),now=st.now&&st.now.k,L=likedAll().filter(l=>l.t&&l.a&&l.k!==now&&(l.sid===st.id||R.has(artistKey(l.a)))&&!DB.lastPlay[l.k]&&!DB.disliked[l.k]&&!(st.no&&st.no[l.k])&&!bannedA(st,artistKey(l.a)))
+ .map(l=>{const t=mkTrack(l.t,l.a,{src:'own',rank:0,r:l.r||'',it:l.it||null});t.k=l.k;const s=sndOf(t);return [t,s?s.en:5]}).filter(x=>fits(st,x[0])).sort((a,b)=>a[1]-b[1]);return L.length?L[0][0]:null}
 /* the alarm or the widget opened the app */
 /* ---------- a song shared to Cyren from another app (Android's share menu) starts a station ----------
    Shazam, Apple Music, Spotify and YouTube share a line of words and a link. The words usually name the song;
@@ -3835,11 +3874,18 @@ window.cyShare=async text=>{
  if(!pick){toast('Cyren couldn’t find '+(w.t||w.q)+'. Try searching for it.');location.hash='start';$('q').value=w.q;return}
  startStation({type:'song',t:pick.t,a:pick.a,it:pick});
 };
-window.cyLaunch=cmd=>{
- if(cmd==='wake'){const w=DB.wake||{},st=DB.stations.find(s=>s.id===w.sid&&s.kind!=='playlist')||curSt()||DB.stations[0];if(!st)return;
-  WAKE.at=nowMs();WAKE.ring=true;NET.resume=null;au.volume=.15;if(sheetOpen())closeSheet();
-  if(st.id===DB.cur&&st.now){location.hash='playing';cyMedia('play')}else openStation(st);
-  toast('Good morning. Tap pause to stop the alarm.');return}
+/* rise: Android raises the phone's volume over the same minute */
+window.cyLaunch=(cmd,rise,sid)=>{
+ if(cmd==='wake'){/* last night's sleep timer must not stop the alarm */SLEEP.at=0;SLEEP.end=false;sleepShow();
+  const w=DB.wake||{},tr=WAKE.try&&nowMs()-WAKE.try.ts<60000?WAKE.try.sid:'',st=DB.stations.find(s=>s.id===(tr||w.sid)&&s.kind!=='playlist')||curSt()||DB.stations[0];WAKE.try=null;if(!st)return;
+  WAKE.at=nowMs();WAKE.ring=true;WAKE.from=rise?.5:.15;WAKE.ms=rise?20000:60000;NET.resume=null;au.volume=WAKE.from;if(sheetOpen())closeSheet();toast('Good morning. Tap pause to stop the alarm.');
+  const last=st.now;if(!last){openStation(st);return}
+  if(last.live){if(st.id===DB.cur){location.hash='playing';cyMedia('play')}else openStation(st);return}
+  /* a gentle song you liked, or else a new one, not the song you fell asleep to. That one is for when the new one has not started after ten seconds */
+  const p=wakePick(st);DB.cur=st.id;wantPlay=true;location.hash='playing';if(p){st.queue=(st.queue||[]).filter(q=>q.k!==p.k);st.queue.unshift(p)}
+  const back=()=>{if(curSt()!==st||!WAKE.ring||sounding())return;wantPlay=true;playTrack(st,last,{back:true})};clearTimeout(WAKE.t);WAKE.t=setTimeout(back,TEST.wakeMs||10000);
+  advance(st);openStation(st);return}
+ if(cmd==='station'){const st=DB.stations.find(s=>s.id===sid);if(sid==='shuffle')shuffleStations();else if(st&&st.id===DB.cur&&st.now){location.hash='playing';cyMedia('play')}else if(st)openStation(st);return}
  if(cmd==='play'){const st=curSt();if(!st)return;if(st.now){location.hash='playing';cyMedia('play')}else openStation(st)}
 };
 $('sheetBack').onclick=shBack;
@@ -4446,7 +4492,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='aist'&&st){aiSend(st,null,'',$('aiSt').value,o);return}
  if(act==='aiforget'&&st){/* a mood station's feel is its own recipe, not a note */const K=['cn','cl','kw','tp'].concat(/^mood:/.test(st.sk||'')?[]:'fe'),was={};for(const k of K)if(st[k]!==undefined){was[k]=st[k];delete st[k]}
   const say=()=>{save();if(sheetKind==='station'&&curSt()===st)resheet(stationSheet())};say();toast('Cyren’s notes for this station are cleared.',()=>{Object.assign(st,was);say()});return}
- if(wakeAct(act))return;
+ if(wakeAct(act,o))return;
  if(act==='sleepsheet'){openSheet('Sleep timer',sleepSheet(),$('opts'),'sleep');return}
  if(act==='sleep'){const m=o.dataset.m;sleepSet(m==='end'?'end':+m);closeSheet();return}
  if(act==='ban'){banArtist();return}
@@ -4521,6 +4567,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.dataset.gpick&&gPick){if(e.target.checked)gPick.add(e.target.dataset.gpick);else gPick.delete(e.target.dataset.gpick);return}
  if(e.target.id==='hSt'){$('histList').innerHTML=histRows();return}
  if(e.target.id==='restoreIn'){const f=e.target.files&&e.target.files[0];if(f)restoreRead(f);return}
+ if(e.target.name==='wkskip'){wakeSkip(e.target.checked);return}
  if(e.target.name==='cc'){DB.cc=e.target.value;save();return}
  if(e.target.name==='app'){DB.app=e.target.value;save();renderApp();reAbout();return}
  if(e.target.name==='ai'){DB.ai=e.target.checked;save();renderApp();return}
@@ -6148,7 +6195,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it&&!ytWanted()&&st.now.it.prev){au.src=st.now.it.prev;au.song=st.now.k}
  placeBack();
  setTimeout(()=>updateCheck(false),4000);
- const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
+ const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd,r.rise,r.sid);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
 })();
 window.__cy={keyFix,keyWas,NET,spreadArt,AIR,rng,fitLyr,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
 </script>

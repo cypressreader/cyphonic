@@ -4034,6 +4034,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['21 Dec: the Android side: no new permission but for the connection, the alarm screen and the floating player, and every part is in the build'] = async () => {
     const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), man = R('native/AndroidManifest.extra.xml'), prep = R('scripts/prepare_android.py');
     eq([...man.matchAll(/<uses-permission android:name="android\.permission\.(\w+)"/g)].map(x => x[1]).sort().join(), 'ACCESS_NETWORK_STATE,FOREGROUND_SERVICE,FOREGROUND_SERVICE_MEDIA_PLAYBACK,POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,REQUEST_INSTALL_PACKAGES,SCHEDULE_EXACT_ALARM,SYSTEM_ALERT_WINDOW,USE_EXACT_ALARM,USE_FULL_SCREEN_INTENT,WAKE_LOCK', 'the permissions Cyren asks Android for');
+    /* outside2: a new time zone, a set clock and a restart set the alarm again, before the first unlock too */
+    for (const a of ['BOOT_COMPLETED', 'LOCKED_BOOT_COMPLETED', 'TIMEZONE_CHANGED', 'TIME_SET']) ok(man.includes(`"android.intent.action.${a}"`), 'the alarm hears of ' + a);
+    for (const c of ['CyRing', 'CyReceiver', 'CyAlarm']) ok(new RegExp(`com\\.cyphonic\\.app\\.${c}"\\s+android:directBootAware="true"`).test(man), c + ' works while the phone is locked after a restart');
     const parts = [...man.matchAll(/android:name="com\.cyphonic\.app\.(\w+)"/g)].map(x => x[1]); ok(parts.includes('CyRing') && parts.includes('CyReceiver'), 'the alarm and the button receiver are declared: ' + parts);
     const miss = fs.readdirSync(path.join(__dirname, '..', 'native')).filter(f => f.endsWith('.java') && !prep.includes(`'${f}'`)); eq(miss.join(), '', 'every Android file is copied into the build');
   };
@@ -4044,30 +4047,57 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       window.Capacitor = { isNativePlatform: () => true, Plugins: { CyPhonic: {
         info: P('info', () => ({ versionCode: 3, versionName: '1.0' })), playing: P('playing'), backState: P('backState'), outputs: P('outputs'),
         alarm: P('alarm', a => ({ at: a.on ? Date.now() + 3600e3 : 0 })), wakeOff: P('wakeOff'), launchCmd: P('launchCmd', () => { const c = log.cmd; log.cmd = ''; return { cmd: c }; }) } } };
+      Object.assign(window.Capacitor.Plugins.CyPhonic, { alarmTry: P('alarmTry', () => ({ at: Date.now() + 10000 })), alerts: P('alerts', a => { if (a.ask) log.asked = 1; if (a.on) log.ok = true; return { ok: !!log.ok, asked: !!log.asked }; }) });
     };
     const { ctx, page } = await open({ native: nativeInit, mock: { audioSeconds: 30 } });
     await startSong(page, 'dreams', 'Dreams');
     await page.click('#opts'); await page.waitForSelector('#sheet.show');
     await page.locator('#sheetBody [data-o=wakesheet]').click();
     await page.waitForSelector('#wkTime');
-    await page.fill('#wkTime', '06:45'); await page.locator('#sheetBody [data-o=wkon]').click();
+    eq(await S(page, () => [...document.querySelectorAll('.wkd button')].map(b => b.getAttribute('aria-label')[0] + (b.getAttribute('aria-pressed') === 'true' ? 1 : 0)).join('')), 'S0M1T1W1T1F1S0', 'outside3: a new alarm starts with Monday to Friday');
+    ok(/Android will ask to show notifications/.test(await text(page, '#wkNote')), 'start8: the alarm says why Android will ask about notifications, before it does');
+    ok(await S(page, () => !window.__native.calls.some(c => c[0] === 'alerts' && c[1].ask)), 'and nothing has asked yet, not even playing a song');
+    await page.fill('#wkTime', '06:45'); await page.locator('.wkd [data-m="5"]').click(); await page.locator('[data-o=wkvol][data-m="80"]').click(); await page.locator('#sheetBody [data-o=wkon]').click();
     await page.waitForFunction(() => /wakes you at/.test(document.getElementById('toastMsg').textContent), null, { timeout: 3000 });
     const al = await S(page, () => window.__native.calls.filter(c => c[0] === 'alarm').pop()[1]);
     ok(al.on && al.h === 6 && al.m === 45, 'setting the alarm hands the time to Android: ' + JSON.stringify(al));
+    eq([al.days, al.vol, al.name].join(), [30, 80, await S(page, () => window.__cy.curSt().name)].join(), 'outside1, outside3: with its days (no Friday now), its volume and the station’s name');
+    ok(await S(page, () => { const c = window.__native.calls.map(c => c[0] + (c[1] && c[1].ask ? '?' : '')); return c.indexOf('alerts?') > c.indexOf('alarm'); }), 'start8: the alarm is set first, then Android asks about notifications');
     ok(await S(page, () => window.__cy.DB.wake.sid === window.__cy.DB.cur), 'for the station that was playing');
-    ok(await S(page, () => { const h = wakeSheet(); return /chime plays instead/.test(h) && /second alarm/.test(h); }), '21 Dec: the alarm’s page says what happens when the station can’t be heard');
+    ok(await S(page, () => { const h = wakeSheet(); return /a chime does/.test(h) && /tap its notification/.test(h) && /sets the volume for you/.test(h); }), '21 Dec: the alarm’s page says what happens when the station can’t be heard');
+    /* outside3: notifications off, the trial, and one alarm skipped */
+    await page.click('#opts'); await page.locator('#sheetBody [data-o=wakesheet]').click(); await page.waitForSelector('#wkNote [data-o=wknote]');
+    ok(/Notifications are off, so Snooze and Stop can’t show/.test(await text(page, '#wkNote')), 'outside3: with notifications off the page says so');
+    ok(await S(page, () => [...document.querySelectorAll('#sheetBody button,#sheetBody select')].every(b => b.offsetHeight >= 44)), 'every button of the alarm is large enough');
+    await page.locator('#wkNote [data-o=wknote]').click(); await page.waitForFunction(() => document.getElementById('wkNote').hidden, null, { timeout: 3000 });
+    const n0 = await S(page, () => window.__native.calls.filter(c => c[0] === 'alarm').length);
+    await page.locator('[data-o=wkvol][data-m="40"]').click(); await page.locator('[data-o=wktry]').click(); await page.waitForFunction(() => /rings in 10 seconds/.test(document.getElementById('toastMsg').textContent), null, { timeout: 3000 });
+    ok(await S(page, n0 => { const c = window.__native.calls; return c.filter(c => c[0] === 'alarmTry').pop()[1].vol === 40 && c.filter(c => c[0] === 'alarm').length === n0 && window.__cy.DB.wake.vol === 80; }, n0), 'outside3: Try it now rings in ten seconds and leaves the real alarm as it was');
+    await page.locator('[name=wkskip]').check(); const sk = await S(page, () => { const w = window.__cy.DB.wake, n = new Date(); let d; for (let i = 0; i < 9; i++) { d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i, 6, 45); if (d > n && 30 >> d.getDay() & 1) break; } return [w.skip, d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(), window.__native.calls.filter(c => c[0] === 'alarm').pop()[1].skip, wakeNext(w, w.skip) > d]; });
+    ok(sk[0] === sk[1] && sk[2] === sk[1] && sk[3], 'outside3: Skip next alarm leaves out that one day only: ' + sk);
+    ok(/skipped/.test(await text(page, '#sheetBody p:first-child')), 'and the page says it');
+    ok(await S(page, () => { const w = window.__cy.DB.wake; return !wakeSkips(Object.assign({}, w, { skip: 20200101 })); }), 'and the switch is off again once that day is past');
+    await page.locator('[name=wkskip]').uncheck(); ok(await S(page, () => window.__cy.DB.wake.skip === 0), 'Skip off again'); await page.click('#sheetClose');
+    ok(await S(page, () => { const w = window.__cy.DB.wake, k = w.days; delete w.days; const x = wkDays(w); w.days = k; return x === 127; }), 'an alarm from before there were days keeps all seven');
+    /* outside2: last night's sleep timer; outside3: a song you liked and not last night's */
+    await S(page, () => { const c = window.__cy, st = c.curSt(); const q = st.queue.find(x => x.k !== st.now.k); window.__gentle = q.k; c.DB.liked[q.k] = { t: q.t, a: q.a, ts: 1, sid: st.id }; window.__was = st.now.k; c.DB.lastPlay[st.now.k] = Date.now(); delete c.DB.lastPlay[q.k]; });
+    ok(await S(page, () => window.__cy.DB.hist.every(h => h.e !== 's')), 'no skip so far');
     /* the alarm opens the app */
     await page.click('#pp'); await page.waitForFunction(() => window.__cy.au.paused, null, { timeout: 3000 });
-    await S(page, () => window.cyLaunch('wake'));
+    await S(page, () => { window.__cy.SLEEP.end = true; window.__cy.SLEEP.at = Date.now() - 5000; window.cyLaunch('wake'); });
     await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
     const v = await S(page, () => window.__cy.au.volume);
     ok(v < .4, 'the station plays, starting quietly: ' + v);
+    eq(await S(page, () => [window.__cy.SLEEP.at, window.__cy.SLEEP.end, window.__cy.curSt().now.k === window.__gentle, window.__cy.DB.hist.some(h => h.e === 's')].join()), '0,false,true,false', 'outside2, outside3: the old sleep timer is gone, and a liked song plays that is not last night’s (and last night’s is not counted as skipped)');
     ok(/Good morning/.test(await toastText(page)), 'with a good-morning message');
     /* 21 Dec: Android's chime waits for the page to say the music can be heard, and never comes in after a pause */
-    ok(await S(page, () => { const c = window.__native.calls.filter(c => c[0] === 'playing').pop()[1]; return c.snd === true && c.playing === true; }), 'Android is told the music can really be heard');
+    ok(await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'playing').pop()[1]; return c.snd === true && c.playing === true; }, null, { timeout: 3000 }).then(() => true, () => false), 'Android is told the music can really be heard');
     await S(page, () => window.cyMedia('pause')); await sleep(500);
     ok(await S(page, () => window.__native.calls.some(c => c[0] === 'wakeOff') && window.__native.calls.filter(c => c[0] === 'playing').pop()[1].snd === false), 'pausing the alarm’s station stops the alarm too');
-    await S(page, () => window.cyLaunch('wake')); await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
+    await S(page, () => window.cyLaunch('wake', true)); ok(await S(page, () => window.__cy.WAKE.from === .5 && window.__cy.WAKE.ms === 20000), 'outside1: while Android raises the phone’s volume the page’s own rise is short'); await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
+    /* headphones out while it rings: quiet, but the alarm is not stopped */
+    const w0 = await S(page, () => window.__native.calls.filter(c => c[0] === 'wakeOff').length); await S(page, () => window.cyMedia('unplug')); await page.waitForFunction(() => window.__cy.au.paused, null, { timeout: 3000 });
+    ok(await S(page, w0 => window.__native.calls.filter(c => c[0] === 'wakeOff').length === w0 && window.__cy.WAKE.ring, w0), 'outside1: headphones that come out do not stop the alarm'); await S(page, () => window.cyLaunch('wake')); await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
     await S(page, () => { window.__cy.WAKE.at = Date.now() - 61000; window.__cy.volTick(); });
     await page.waitForFunction(() => window.__cy.au.volume > window.__cy.levelOf() - .02, null, { timeout: 4000 }).catch(() => {});
     const v2 = await S(page, () => [window.__cy.au.volume, window.__cy.WAKE.at, window.__cy.levelOf(), window.__cy.au.currentTime]);
@@ -4085,6 +4115,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('#sheetBody [data-o=wkoff]').click();
     ok(await S(page, () => window.__native.calls.filter(c => c[0] === 'alarm').pop()[1].on === false && !window.__cy.DB.wake.on), 'Turn off clears it with Android');
     await ctx.close();
+    /* an older Android app: no days, volume or trial, and the page still sets its alarm */
+    const o = await open({ native: nativeInit, mock: { audioSeconds: 30 } }); await startSong(o.page, 'dreams', 'Dreams'); await S(o.page, () => { delete window.Capacitor.Plugins.CyPhonic.alarmTry; delete window.Capacitor.Plugins.CyPhonic.alerts; });
+    await o.page.click('#opts'); await o.page.locator('#sheetBody [data-o=wakesheet]').click(); eq(await S(o.page, () => document.querySelectorAll('.wkd,[data-o=wkvol],[data-o=wktry]').length + (/media volume up/.test(document.getElementById('sheetBody').textContent) ? 0 : 9)), 0, 'an older Android app is not offered what it cannot do');
+    await o.page.locator('#sheetBody [data-o=wkon]').click(); await o.page.waitForFunction(() => /wakes you at.*every day/.test(document.getElementById('toastMsg').textContent), null, { timeout: 3000 });
+    ok(await S(o.page, () => window.__native.calls.some(c => c[0] === 'alarm' && c[1].on && c[1].days === 127)), 'and its alarm rings every day, as it says'); await o.ctx.close();
   };
   /* 21 Dec (David: "make sure the web version works just as well"): the web version whole, at its own address, every file and answer
      through its own server's code: sign in, search, play, move a song, lyrics, Back, and back again after closing. Only what lies beyond

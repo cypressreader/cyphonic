@@ -39,6 +39,15 @@ public class MainActivity extends BridgeActivity {
         return c;
     }
 
+    /** The station a tap on the widget asked for (the page's own id for it), until the page picks it up. */
+    private static volatile String launchSid = null;
+
+    static String takeSid() {
+        String s = launchSid;
+        launchSid = null;
+        return s;
+    }
+
     /** Text shared to Cyren from another app (a song link, or "Artist - Title"): it starts a station. */
     private static volatile String shared = null;
 
@@ -101,6 +110,8 @@ public class MainActivity extends BridgeActivity {
         String cmd = i == null ? null : i.getStringExtra("cy_cmd");
         if (cmd == null || !cmd.matches("[a-z]{2,10}")) return;
         i.removeExtra("cy_cmd");
+        String sid = i.getStringExtra("cy_sid");
+        launchSid = sid != null && sid.matches(CyWidget.SID) ? sid : null;
         if ("wake".equals(cmd)) {
             try {
                 if (Build.VERSION.SDK_INT >= 27) {
@@ -116,7 +127,7 @@ public class MainActivity extends BridgeActivity {
         if (!running) return;
         try {
             WebView wv = getBridge().getWebView();
-            if (wv != null) wv.evaluateJavascript("window.cyLaunch&&window.cyLaunch(" + quote(takeCmd()) + ")", null);
+            if (wv != null) wv.evaluateJavascript("window.cyLaunch&&window.cyLaunch(" + quote(takeCmd()) + "," + CyRing.rising + "," + quote(takeSid()) + ")", null);
         } catch (Throwable t) {
             // the page asks for it when it starts
         }
@@ -124,6 +135,13 @@ public class MainActivity extends BridgeActivity {
 
     private static String quote(String s) {
         return s == null ? "null" : "'" + s + "'";
+    }
+
+    /** Any touch or key while an alarm goes off: somebody is up. */
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        CyRing.touch();
     }
 
     @Override
@@ -186,6 +204,12 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStart() {
         super.onStart();
+        try {
+            // set again each time Cyren comes back on screen, in case Android has forgotten it
+            CyAlarm.arm(this);
+        } catch (Throwable t) {
+            Log.w(TAG, "alarm not set again: " + t);
+        }
         CyFloat.away(this, false);
         tellAway(false);
         try {

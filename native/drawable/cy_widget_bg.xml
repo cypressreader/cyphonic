@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The widget's background: Cypress Deep with round corners. -->
+<!-- The widget's box: white here, colored from the cover (CyWidget). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#F2091C16" />
-    <corners android:radius="24dp" />
+    <solid android:color="#FFFFFFFF" />
+    <corners android:radius="28dp" />
 </shape>
