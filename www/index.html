@@ -879,8 +879,9 @@ body:has(.app.playing) nav{display:none}
 .playing .backdrop>i{display:block}
 .playing .backdrop .blur,.seg .playing .backdrop .blur{display:block;inset:auto;left:37.5%;top:30%;width:25%;height:25%;filter:blur(28px) saturate(1.5);transform:scale(4.6);opacity:.85;animation:none;transition:none}
 .backdrop .blur.xf{animation:cyXf .6s ease-out}.playing .backdrop .blur.xo,.seg .playing .backdrop .blur.xo{animation:cyXo .6s ease-in forwards}
-@keyframes cyXo{to{opacity:0}}
-@keyframes cyXf{from{opacity:0}}
+/* the outline step keeps these two on the same clock as the veil (--vd): on its own clock the new picture showed bright for a moment before the veil reached it */
+@keyframes cyXo{from{outline-offset:0}to{opacity:0;outline-offset:1px}}
+@keyframes cyXf{from{opacity:0;outline-offset:1px}to{outline-offset:0}}
 .backdrop .b1,.backdrop .b2{inset:-25%;will-change:transform;animation:cyD1 37s ease-in-out infinite alternate}
 .backdrop .b1{background:radial-gradient(40% 35% at 30% 30%,var(--c1),transparent 70%);opacity:.9}
 .backdrop .b2{background:radial-gradient(45% 40% at 70% 75%,var(--c2),transparent 70%);opacity:.8;animation-name:cyD2;animation-duration:53s}
@@ -3176,11 +3177,11 @@ $('outBtn').onclick=()=>{const n=N();if(!n||!n.outputs)return;
   if(!side){if(Math.abs(dx)<10)return;if(Math.abs(e.clientY-y0)>Math.abs(dx)){x0=null;return}side=true;try{a.setPointerCapture(e.pointerId)}catch(x){}}
   a.style.transition='none';a.style.transform=`translateX(${dx}px) rotate(${dx/45}deg)`;a.style.opacity=String(1-Math.min(.5,Math.abs(dx)/500))});
  const back=()=>{a.style.transition='transform .2s,opacity .2s';a.style.transform='';a.style.opacity=''};
- a.addEventListener('pointerup',()=>{if(x0===null)return;x0=null;const d=dx;if(!side)return;swAt=Date.now();
+ a.addEventListener('pointerup',e=>{if(x0===null)return;/* where the finger let go counts, not the last movement a busy phone passed on */const d=e.clientX-x0;x0=null;if(!side&&(Math.abs(d)<10||Math.abs(e.clientY-y0)>Math.abs(d)))return;swAt=Date.now();
   if(d>=60&&$('prev').disabled){back();toast(NOPREV);return}
   if(Math.abs(d)<60||calm()){back();if(Math.abs(d)>=60)$(d<0?'next':'prev').click();return}
   /* the cover slides out only when the next one is ready to slide in; else it springs back and the new one fades in over it when it comes */
-  const st=curSt(),q=d<0?(st.queue||[])[0]:pastOf(st).pop(),art=q&&!q.live&&q.it&&q.it.art,r=art&&artLoad(bigArt(art));
+  const st=curSt(),q=d<0?(st.queue||[])[0]:pastOf(st).pop(),it=q&&!q.live&&(q.it||CACHE.get('it',q.k)),art=it&&it.art,r=art&&artLoad(bigArt(art));
   if(!r||!r.im){back();$(d<0?'next':'prev').click();return}
   a.style.transition='transform .18s ease-in,opacity .18s';a.style.transform=`translateX(${d<0?-130:130}%)`;a.style.opacity='0';NP.gone=true;
   let out=false,drawn=false;const come=()=>{if(!out||!drawn||!NP.gone)return;NP.gone=false;a.style.transition='none';a.style.transform=`translateX(${d<0?50:-50}%)`;

@@ -12,6 +12,10 @@ import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Typeface;
 import android.graphics.drawable.Icon;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
@@ -51,6 +55,14 @@ public class PlayService extends Service {
     /* where the song is: the position (ms) when the page last said, the clock then, and the song's length (ms, 0 unknown) */
     private long posMs = 0, posAt = 0, durMs = 0;
     private Bitmap art;
+    /* the next song waits here until its cover has arrived, 0.9 seconds at most; then its name and its cover change together (the player in the app does the same) */
+    private String[] next = null;
+    private final Runnable late = new Runnable() {
+        @Override
+        public void run() {
+            songNow(null);
+        }
+    };
     private final Handler main = new Handler(Looper.getMainLooper());
     /* headphones pulled out or a Bluetooth speaker gone: the music pauses, so it never carries on out of the phone's own speaker */
     private boolean unplugOn = false;
@@ -166,13 +178,25 @@ public class PlayService extends Service {
             posMs = Math.max(0, Math.round(intent.getDoubleExtra("pos", 0) * 1000));
             posAt = SystemClock.elapsedRealtime();
             durMs = Math.max(0, Math.round(intent.getDoubleExtra("dur", 0) * 1000));
-            title = str(intent.getStringExtra("title"));
-            artist = str(intent.getStringExtra("artist"));
-            album = str(intent.getStringExtra("album"));
-            String a = str(intent.getStringExtra("art"));
-            if (!a.equals(artUrl)) {
-                artUrl = a;
-                art = null;
+            String t = str(intent.getStringExtra("title")), who = str(intent.getStringExtra("artist")), alb = str(intent.getStringExtra("album")), a = str(intent.getStringExtra("art"));
+            boolean same = t.equals(title) && who.equals(artist);
+            if (next != null && next[3].equals(a) && next[0].equals(t) && next[1].equals(who)) next[2] = alb;
+            else if (a.equals(artUrl) && (same || !a.isEmpty())) {
+                next = null;
+                artWanted = a;
+                main.removeCallbacks(late);
+                title = t;
+                artist = who;
+                album = alb;
+            } else {
+                next = new String[] {t, who, alb, a};
+                if (title.isEmpty()) {
+                    title = t;
+                    artist = who;
+                    album = alb;
+                }
+                main.removeCallbacks(late);
+                main.postDelayed(late, 900);
                 loadArt(a);
             }
         }
@@ -393,20 +417,79 @@ public class PlayService extends Service {
         return b.build();
     }
 
-    /** Fetches the album art for the notification, off the main thread. A song without art simply shows none. */
+    /** The waiting song is shown now, with its cover, or with its initials when there is no cover (yet). */
+    private void songNow(Bitmap got) {
+        main.removeCallbacks(late);
+        String[] n = next;
+        next = null;
+        if (n != null) {
+            title = n[0];
+            artist = n[1];
+            album = n[2];
+            artUrl = n[3];
+        } else if (got == null) return;
+        art = got != null ? got : initials(artist.isEmpty() ? title : artist);
+        if (session == null) return;
+        try {
+            publish();
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(NOTE_ID, build());
+        } catch (Throwable t) {
+            // the notification keeps its plain look
+        }
+    }
+
+    private static final int[] MONO = {0xFF3D7BF0, 0xFF4B2BB8, 0xFF16A37A, 0xFF0B5A62, 0xFFE0583B, 0xFF8E1F3C, 0xFFC77DFF, 0xFF5A189A, 0xFFF2A541, 0xFFA0431A, 0xFF2BB3C0, 0xFF164E7A, 0xFFE84A8A, 0xFF7A1648, 0xFF7D8B3A, 0xFF2F4A1F};
+
+    /** The square with initials that stands in for a cover: the same letters and colors as tile() in the app. */
+    private static Bitmap initials(String name) {
+        try {
+            int h = 7;
+            for (int i = 0; i < name.length(); i += Character.charCount(name.codePointAt(i))) h = h * 31 + name.charAt(i);
+            String ini = "";
+            int words = 0;
+            for (String w : name.replaceAll("[^\\p{L}\\p{N} ]", "").trim().split("\\s+")) if (!w.isEmpty() && words++ < 2) ini += w.substring(0, w.offsetByCodePoints(0, 1));
+            if (ini.isEmpty()) ini = "\u266A";
+            Bitmap b = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            c.drawColor(MONO[(h & 7) * 2]);
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(MONO[(h & 7) * 2 + 1]);
+            p.setAlpha(191);
+            Path half = new Path();
+            half.moveTo(300, 0);
+            half.lineTo(300, 300);
+            half.lineTo(0, 300);
+            half.close();
+            c.drawPath(half, p);
+            p.setColor(0xFFFFFFFF);
+            p.setTypeface(Typeface.DEFAULT_BOLD);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTextSize(words > 1 ? 108 : 132);
+            c.drawText(ini.toUpperCase(java.util.Locale.ROOT), 150, 150 - (p.ascent() + p.descent()) / 2, p);
+            return b;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Fetches the album art for the notification, off the main thread. A picture of Cyren's own ("covers/...") comes from the app itself. */
     private void loadArt(final String url) {
         artWanted = url;
-        if (url.isEmpty() || !url.startsWith("https://")) return;
+        final boolean own = url.startsWith("covers/");
+        if (!own && !url.startsWith("https://")) return;
         new Thread(new Runnable() {
             @Override
             public void run() {
                 Bitmap bmp = null;
                 HttpURLConnection c = null;
                 try {
-                    c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setConnectTimeout(8000);
-                    c.setReadTimeout(8000);
-                    InputStream in = c.getInputStream();
+                    if (!own) {
+                        c = (HttpURLConnection) new URL(url).openConnection();
+                        c.setConnectTimeout(8000);
+                        c.setReadTimeout(8000);
+                    }
+                    InputStream in = own ? getAssets().open("public/" + url) : c.getInputStream();
                     try {
                         bmp = BitmapFactory.decodeStream(in);
                     } finally {
@@ -421,15 +504,7 @@ public class PlayService extends Service {
                 main.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (got == null || session == null || !url.equals(artWanted)) return;
-                        art = got;
-                        try {
-                            publish();
-                            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-                            if (nm != null) nm.notify(NOTE_ID, build());
-                        } catch (Throwable t) {
-                            // the notification keeps its plain look
-                        }
+                        if (url.equals(artWanted)) songNow(got);
                     }
                 });
             }
@@ -478,6 +553,7 @@ public class PlayService extends Service {
         }
         cancelNote();
         main.removeCallbacks(letGo);
+        songNow(null);
         if (!ending) leavePaused();
         front = false;
         self = null;
