@@ -1528,10 +1528,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* a busy test machine can outlast the message's 10 seconds before a click lands, so the button is pressed directly once it is offered */
     ok(await S(page, () => !document.getElementById('toastWhy').hidden), 'a like offers "Say why": ' + await toastText(page) + ' / ' + await S(page, () => [window.__cy.DB.tok, window.__cy.DB.ai, document.getElementById('sheet').dataset.k])); await page.$eval('#toastWhy', b => b.click()); await page.waitForSelector('#sheet.show #aiIn');
     await page.fill('#aiIn', 'great chorus'); await page.click('#sheetBody [data-o=aisend]');
-    /* survival1: the song playing is heard to its end first */
-    await page.waitForFunction(() => !window.__cy.DB.tok || ACT.out, null, { timeout: 8000 });
-    ok(true, 'a sign-in the server no longer knows is dropped, after the song');
-    await S(page, () => { ACT.out = ''; window.__cy.DB.tok = 'abc'; });
+    /* survival1: one no signs nobody out; the account check (tested there) decides */
+    await page.waitForFunction(() => /Cyren didn’t answer/.test(document.getElementById('toastMsg').textContent), null, { timeout: 8000 });
+    eq(await S(page, () => window.__cy.DB.tok), 'nope', 'an answer that says no does not sign you out by itself');
+    await S(page, () => { window.__cy.DB.tok = 'abc'; });
     await page.click('#sheetClose'); await sleep(300);
     await gear(page, 'ai'); await page.locator('#sheetBody input[name=ai]').uncheck();
     ok(await S(page, () => window.__cy.DB.ai === false), 'Tell Cyren can be switched off');
