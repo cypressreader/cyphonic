@@ -1158,7 +1158,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   };
   tests['9.4.2: a skip or Not for me counts on its own station only; a liked song never says Playing less'] = async () => {
     /* David: "just because I don't want a rock song on a romance station doesn't mean I don't like that song everywhere unless I specify that" */
-    const { ctx, page } = await open({ test: { fast: true } });
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     const sk = await S(page, () => { const tr = window.__cy.curSt().now; return { k: tr.k, a: tr.a }; });
     await page.click('#next'); await sleep(300);
@@ -1688,7 +1688,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => document.getElementById('prev').nextElementSibling.id === 'pp' && document.getElementById('pp').nextElementSibling.id === 'next'), 'Back, Play and Next sit side by side');
     /* play through three songs */
     const seq = [await title(page)];
-    for (let i = 0; i < 2; i++) { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t, 8000); seq.push(await title(page)); }
+    for (let i = 0; i < 2; i++) { const t = await title(page); await page.waitForFunction(() => window.__cy.au.currentTime > 1.1, null, { timeout: 8000 });/* heard a little: a song passed over in under a second counts as nothing */ await page.click('#next'); await waitTitleChange(page, t, 8000); seq.push(await title(page)); }
     await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 6000 }).catch(() => {});
     ok(!(await page.locator('#prev').isDisabled()), 'after moving on, Previous is switched on');
     const skipsBefore = await S(page, () => JSON.stringify(window.__cy.curSt().skp || {}));
@@ -3499,7 +3499,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (!calm) for (const id of ['next', 'down', 'up', 'lyBtn']) {
 
         const [x, y] = await mid(page, '#' + id), look = () => S(page, id => { const b = document.getElementById(id), e = b.querySelector('span.c') || b.querySelector('svg'), s = b.querySelector('svg'); return [getComputedStyle(e).backgroundColor, new DOMMatrix(getComputedStyle(s).transform).a]; }, id), a = await look();
-        await page.mouse.move(x, y); await page.mouse.down(); await sleep(260); const b = await look(); await page.mouse.move(2, 2); await page.mouse.up(); ok(a[0] !== b[0] && a[1] === 1 && b[1] < .95, id + ' shows that it is pressed: ' + a + ' / ' + b);
+        await page.mouse.move(x, y); await page.mouse.down(); await sleep(260); if ((await look())[1] >= .95) await S(page, () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 260))));/* a busy machine had not drawn a frame yet */ const b = await look(); await page.mouse.move(2, 2); await page.mouse.up(); ok(a[0] !== b[0] && a[1] === 1 && b[1] < .95, id + ' shows that it is pressed: ' + a + ' / ' + b);
       }
       /* 4: the cover follows the finger, and tilts only when movement is welcome */
       const [cx, cy] = await mid(page, '#art'); await finger(page, [[cx, cy], [cx - 50, cy]], 200, { hold: true }); await sleep(150); const tr = await S(page, () => document.getElementById('art').style.transform); await end(); await sleep(350);
@@ -4673,7 +4673,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const flick = async (x, y, by) => { const c = page.__cdp || (page.__cdp = await page.context().newCDPSession(page)), P = [], T = (type, p) => P.push(c.send('Input.dispatchTouchEvent', { type, touchPoints: p })); T('touchStart', [{ x, y }]); for (let i = 1; i <= 5; i++) { await sleep(14); T('touchMove', [{ x, y: y + by * i / 5 }]); } T('touchEnd', []); await Promise.all(P); };
       const rest = async (path, ms, wait, f) => { await finger(page, path, ms, { hold: true }); await sleep(wait); if (f) await f(); await page.__cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
       await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await sleep(400);
-      const panel = async () => { await S(page, () => document.getElementById('stBtn').click()); await page.waitForSelector('#sheet.show'); await sleep(500); return S(page, () => { const r = document.getElementById('sheet').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 14, r.top, r.height]; }); };
+      const panel = async () => { await S(page, () => document.getElementById('stBtn').click()); await page.waitForSelector('#sheet.show'); await sleep(500); await page.waitForFunction(() => { const e = document.getElementById('sheet'), t = e.getBoundingClientRect().top, same = window.__st === t; window.__st = t; return same && !e.getAnimations().length; }, null, { polling: 100, timeout: 8000 });/* up at its place before it is measured */ return S(page, () => { const r = document.getElementById('sheet').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 14, r.top, r.height]; }); };
       const top = () => S(page, () => [document.getElementById('sheet').getBoundingClientRect().top, +getComputedStyle(document.getElementById('scrim')).opacity, sheetOpen()]);
       /* panels */
       let [x, y, t0] = await panel(), held;
