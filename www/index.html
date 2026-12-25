@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-xabU3O1dseOfZyOee8vRq1xOu6MlpKWwVfGdEFwfZgg=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-fchrwVozQhvHS+h556Gn9C6H3JCM80cTLx3G8gKdsSo=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -370,7 +370,14 @@ html{overflow-x:clip}
 .car{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;grid-template-rows:auto auto 1.25fr 1fr 1fr;gap:12px;padding:calc(14px + var(--st)) 16px calc(16px + var(--sb))}
 .car[hidden]{display:none}
 .carTop{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
-#carSt{display:block;width:100%;min-height:56px;margin-bottom:8px;padding:0 16px;border:0;border-radius:8px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:22px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#carSt:not(:disabled)::after{content:' ›';color:var(--soft)}#carSt:disabled{background:none;opacity:1}
+#carSt{display:block;width:100%;min-height:56px;margin-bottom:8px;padding:0 16px;border:0;border-radius:8px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:22px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#carSt:not(:disabled,.msg)::after{content:' ›';color:var(--soft)}#carSt:disabled{background:none;opacity:1}
+#carSt.msg{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:20px;text-align:left}#carSt.act{background:var(--mint);color:var(--on)}.cmt{display:flex;min-width:0}.cmt i{font-style:normal;flex:none}.cmt i:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.cmb{display:flex;align-items:center;gap:8px;flex:none}
+.cmt.two{display:block;line-height:1.2}.cmt.two>*{display:block;overflow:hidden;text-overflow:ellipsis}.cmt.two small{font-size:14px;font-weight:600}.cmt.all{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.2;font-size:18px}
+#carPick{position:absolute;inset:0;z-index:1;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;padding:calc(14px + var(--st)) 16px calc(16px + var(--sb))}#carPick[hidden]{display:none}.car.pick>:not(#carPick){visibility:hidden}#carPick h2{font-family:inherit;font-size:22px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink);margin:0}.carTop .chip{min-height:44px;min-width:72px;flex:none}
+#carTiles{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:12px;min-height:0}.cpt{position:relative;min-width:0;min-height:0;padding:0;border:0;border-radius:16px;overflow:hidden;background:#101512;color:#fff;font:inherit;text-align:left;--mint:#4DE6A6}.cpt .cov{position:absolute;inset:0;width:100%;height:100%;border-radius:0}.cpt .cov{container-type:size;place-items:center;place-content:center}.cpt .cov:not(.q){grid-template:100%/100%}.cpt .cov text{opacity:.16}.cpt .cov:not(.q)>svg{width:max(100cqw,100cqh);height:max(100cqw,100cqh)}.cpt::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 30%,rgb(0 0 0/.6) 60%,rgb(0 0 0/.88))}
+.cpt b{position:absolute;z-index:1;left:14px;right:14px;bottom:14px;font-size:22px;line-height:1.18;font-weight:700;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.cpt.on{outline:3px solid var(--mint)}.cpt .nowb{z-index:1;left:auto;right:14px;top:14px;bottom:auto;height:32px;gap:3px}.cpt .nowb i{width:5px}.cpt:focus-visible{outline:4px solid var(--ink);outline-offset:2px}.cpt:active{filter:brightness(1.2)}.four .cpt:nth-child(n+5){display:none}
+@media(min-width:680px),(orientation:landscape){#carTiles{grid-template-columns:repeat(3,1fr)}.four #carTiles{grid-template-columns:1fr 1fr}}
+/* the Fold half-open: the gap between the two rows, and the end of Play, sit on the hinge */.seg .car{grid-template-rows:auto auto auto 1fr 1fr}.seg #carTiles{grid-auto-rows:auto;grid-template-rows:calc(var(--hy,50dvh) - 82px - var(--st)) minmax(0,1fr);row-gap:max(12px,calc(var(--hb,50dvh) - var(--hy,50dvh)))}
 .carInfo p{color:var(--soft);font-size:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.carInfo h2{font-size:30px;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.carInfo #carA{font-size:22px}
 .carRow{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
 .cb{min-height:72px;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center}
@@ -996,7 +1003,7 @@ body:has(.app.playing) nav{display:none}
 :root[data-look=light]{--bg:#f4f6f5;--deep:#f4f6f5;--panel:#fff;--el:#eaefec;--line:#dbe2de;--line2:#aab5ae;--ink:#0e1a13;--soft:#556259;--mint:#187a42;--emerald:#187a42;--acc:#187a42;--on:#fff;--sheet:#fff;--veil:rgb(14 26 19/.06);--vl:244 246 245;--tint:#dff3e6}
 /* L1 (20 Dec review): the player keeps its dark, colored look whichever look the rest of the app uses: a cover's color diluted with white turned the
    screen pale and gray. Home, Explore, Library and the sheets stay light. The rules that once adapted the player to the light look are gone */
-:root[data-look=light].npm nav,:root[data-look=light] .app.playing #v-playing,:root[data-look=light] .playing .backdrop{color-scheme:dark;--bg:#0b100d;--deep:#0b100d;--panel:#151c18;--el:#1f2823;--line:#243029;--line2:#4b5a51;--ink:#eef3ee;--soft:#d3dbd5;--mint:#4DE6A6;--emerald:#4DE6A6;--acc:#4DE6A6;--on:#08180b;--sheet:#141b17;--veil:rgb(255 255 255/.08);--vl:11 16 13;--tint:rgb(133 243 107/.14);color:var(--ink)}
+:root[data-look=light].npm nav,:root[data-look=light] .app.playing #v-playing,:root[data-look=light] .playing .backdrop,:root[data-look=light] .car.dusk{color-scheme:dark;--bg:#0b100d;--deep:#0b100d;--panel:#151c18;--el:#1f2823;--line:#243029;--line2:#4b5a51;--ink:#eef3ee;--soft:#d3dbd5;--mint:#4DE6A6;--emerald:#4DE6A6;--acc:#4DE6A6;--on:#08180b;--sheet:#141b17;--veil:rgb(255 255 255/.08);--vl:11 16 13;--tint:rgb(133 243 107/.14);color:var(--ink)}
 :root[data-look=light] .card,:root[data-look=light] .near,:root[data-look=light] #jbiTiles>.jt:first-child:not(:only-child){box-shadow:none;border:1px solid var(--line)}
 :root[data-look=light] .sheet section{border:1px solid var(--line)}
 /* 3. Artists in a station: round pictures in a row, songs as covers, ideas with a + */
@@ -1312,9 +1319,10 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 
 <div class="car" id="car" role="dialog" aria-modal="true" aria-label="Car mode" hidden>
  <div class="carTop"><span>Car mode</span><button class="chip" id="carExit">Exit</button></div>
- <div class="carInfo"><button id="carSt" aria-label="Next station"></button><h2 id="carT"></h2><p id="carA"></p></div>
+ <div class="carInfo"><button id="carSt" aria-label="Change station"></button><h2 id="carT"></h2><p id="carA"></p></div>
  <button class="cb w" id="carPP" aria-label="Play"></button>
  <div class="carRow"><button class="cb" id="carPrev" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 9 12l10 7V5Z"/><path d="M5 5v14" stroke-linecap="round"/></svg></button><button class="cb" id="carNext" aria-label="Next"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 7-10 7V5Z"/><path d="M19 5v14" stroke-linecap="round"/></svg></button></div>
+ <div id="carPick" role="group" aria-labelledby="carPickH" hidden><div class="carTop"><h2 id="carPickH"><span>Pick a station</span></h2><button class="chip" id="carPickX">Close</button></div><div id="carTiles"></div></div>
  <div class="carRow"><button class="cb" id="carDown" aria-label="Dislike"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/></svg></button><button class="cb" id="carUp" aria-label="Like" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/></svg></button></div>
 </div>
 <div class="scrim" id="scrim"></div>
@@ -2601,7 +2609,7 @@ if(IOSWEB){const wake=()=>{removeEventListener('touchend',wake,true);removeEvent
 let AWAY=false;/* the app is out of sight (Android says so: the web view itself is kept "visible", so the music is not paused) */
 const hid=()=>document.hidden||AWAY;
 /* 9.0: Android tells the page about the hinge: {top,bottom} in page pixels while the Fold is half-open and level, null otherwise */
-window.cyFold=h=>{const on=!!(h&&h.top>0&&h.bottom>=h.top);ROOT.classList.toggle('seg',on);if(on){ROOT.style.setProperty('--hy',h.top+'px');ROOT.style.setProperty('--hb',h.bottom+'px')}barTint();requestAnimationFrame(()=>{fitArt1();fitHome();sideFit()})};
+window.cyFold=h=>{const on=!!(h&&h.top>0&&h.bottom>=h.top);ROOT.classList.toggle('seg',on);if(on){ROOT.style.setProperty('--hy',h.top+'px');ROOT.style.setProperty('--hb',h.bottom+'px')}barTint();requestAnimationFrame(()=>{fitArt1();fitHome();sideFit();carSize()})};
 window.cyAway=a=>{AWAY=!!a;if(AWAY){saveNow();wgSend()}else{pwrCheck();fltFill();acctCheck();homeBack()}sySee();beatGo();bgGo()};
 /* Cyren left open: when the day or the part of the day has changed (or a mood picked last night has run out), Home is drawn again; a nightly list over six hours old is
    fetched again. The place on the page stays */
@@ -3264,7 +3272,7 @@ const setPk=(c,as)=>{if(c)ROOT.style.setProperty('--pk',as?c:`color-mix(in oklch
 /* L1: the bar at the very top follows the screen under it; the player is dark in both looks */
 /* 21 Dec: the clock and battery signs too. Android's own toolkit (SystemBars) keeps the last style it was told and puts it back on every fold and turn,
    so it is told directly; it knew only the phone's own setting and drew black signs on Cyren's dark pages. look() then puts back the color behind the page */
-function barTint(){const top=!$('car').hidden||(sheetOpen()&&$('sheet').classList.contains('page')),light=ROOT.dataset.look==='light'&&(top||!$('app').classList.contains('playing'));
+function barTint(){const top=!$('car').hidden||(sheetOpen()&&$('sheet').classList.contains('page')),light=ROOT.dataset.look==='light'&&!(!$('car').hidden&&$('car').classList.contains('dusk'))&&(top||!$('app').classList.contains('playing'));
  const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=light?'#ffffff':'#121212';
  const n=N(),sb=n&&window.Capacitor.Plugins.SystemBars;if(sb&&sb.setStyle)try{sb.setStyle({style:light?'LIGHT':'DARK'}).catch(()=>{})}catch(e){}
  return n&&n.look?n.look({light}):null}
@@ -3960,7 +3968,7 @@ $('down').onclick=()=>{
  if(wide)never();else{st.no=st.no||{};st.no[k]=Object.assign({ts:nowMs()},name)}
  const sw0=st.aw&&st.aw[artistKey(a)],dd=wide?ar.w-was.w:-.5;stTaste(st,artistKey(a),dd);const sw1=st.aw&&st.aw[artistKey(a)]||0;tr.dwd=wide?dd||0:0;tr.sdw=dd;tr.dis=1;
  delete DB.liked[k];histEnd(st,'d');
- $('down').setAttribute('aria-pressed','true');save();
+ $('down').setAttribute('aria-pressed','true');save();{const n=N();if(n&&n.tick)n.tick().catch(()=>{})}
  const gone=st.queue.map((q,i)=>[i,q]).filter(([,q])=>artistKey(q.a)===artistKey(a)&&!q.tag);let off=false;
  st.queue=st.queue.filter(q=>artistKey(q.a)!==artistKey(a)||q.tag);rethink(st,[[tr,-1]]);
  /* what it taught, and only that: from the message at once, from Options up to ten minutes later (what other songs taught meanwhile stays) */
@@ -4568,6 +4576,7 @@ function toast(msg,undo,alt,why){
  const c=$('toastAlt');c.hidden=!alt;if(alt){c.textContent=alt.label;c.onclick=()=>{hideToast();alt.fn()}}
  /* 6.5: "Say why" (only once Tell Cyren is set up) */
  why=aiOn()?why:null;const y=$('toastWhy');y.hidden=!why;if(why)y.onclick=()=>{hideToast();why()};
+ if(!$('car').hidden){hideToast();carSay(msg,undo,alt);return}
  const el=$('toast');el.classList.toggle('side',!!(alt&&alt.side));el.classList.add('show');toastAt();clearTimeout(tt);el.dataset.ms=undo&&/ removed\.$/.test(msg)?0:alt||undo?10000:why?5000:3800;toastGo();
 }
 /* 21 Dec: over the player a message lies across the foot of the cover, where there is no button; at the top it hid the close arrow and the station's name.
@@ -4644,7 +4653,7 @@ $('scrim').onclick=closeSheet;$('sheetClose').onclick=closeSheet;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeSheet()});
 /* Android's Back button (U7, 21 Dec review): closes a sheet, then the lyrics, then goes to the top of the player, then closes the player (to the page it came from, like the arrow);
    Explore and Library go to Home, and Home leaves the app with the music playing */
-window.cyBack=()=>{if(!$('car').hidden){carOff();return true}if(!$('sheet').hidden&&$('sheet').classList.contains('show')){if(shStack.length||$('sheetBody').querySelector('.sback'))shBack();else closeSheet();return true}if(curView==='playing'){if($('v-playing').classList.contains('lyon'))lyOn(false);else if(scrollY>innerHeight*.3&&!sideWide())npTop();else location.hash=lastV||'start';return true}if(curView&&curView!=='start'){location.hash='start';return true}return false};
+window.cyBack=()=>{if(!$('car').hidden){if($('carPick').hidden)carOff();else carPick(false);return true}if(!$('sheet').hidden&&$('sheet').classList.contains('show')){if(shStack.length||$('sheetBody').querySelector('.sback'))shBack();else closeSheet();return true}if(curView==='playing'){if($('v-playing').classList.contains('lyon'))lyOn(false);else if(scrollY>innerHeight*.3&&!sideWide())npTop();else location.hash=lastV||'start';return true}if(curView&&curView!=='start'){location.hash='start';return true}return false};
 function backState(){const n=N();if(n&&n.backState)try{n.backState({open:!$('car').hidden||(!$('sheet').hidden&&sheetKind!=='')||(!!curView&&curView!=='start')}).catch(()=>{})}catch(e){}}
 
 /* ---------- volume: smooth song changes, the same volume for every song, and the sleep timer's fade-out.
@@ -5176,7 +5185,7 @@ function renderMini(){
  const pl=curView==='playing';if(!pl)ppOut=false;
  const st=curSt(),tr=st&&st.now,up=!!tr&&npmOn(),on=!!tr&&(!pl||up);if(up!==npmWas){npmWas=up;ROOT.classList.toggle('npm',up);toastAt()}
  $('mini').hidden=!on;$('app').classList.toggle('hasmini',on&&!pl);$('carBtn').hidden=!tr;
- if(!$('car').hidden){if(!tr)carOff();else{$('carSt').textContent=st.name;$('carSt').setAttribute('aria-label',st.name+'. Next station');$('carSt').disabled=carList().length<2;$('carT').textContent=shown(tr).t;$('carA').textContent=artShort(tr);$('carUp').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('carPrev').disabled=!pastOf(st).length}}
+ if(!$('car').hidden){if(!tr)carOff();else{carBar(st,tr);$('carT').textContent=shown(tr).t;$('carA').textContent=artShort(tr);carSize();$('carUp').setAttribute('aria-pressed',!!DB.liked[tr.k]);$('carPrev').disabled=!pastOf(st).length}}
  if(!on)return;
 
  const art=(tr.live?tr.song&&tr.song.art:tr.it&&tr.it.art)||'';if($('miniArt').dataset.k!==tr.k+art){$('miniArt').dataset.k=tr.k+art;$('miniArt').innerHTML=thumbOf(tr)}
@@ -5215,14 +5224,47 @@ const lyLit=()=>{const b=lyBox();return curView==='playing'&&wantPlay&&!au.pause
 function awake(){const on=!document.hidden&&(!$('car').hidden||lyLit());if(on!==AWK){AWK=on;carAwake(on)}}
 function carAwake(on){const n=N();if(n&&n.awake){n.awake({on}).catch(()=>{});return}
  try{if(on&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{if(!AWK)l.release();else carLock=l}).catch(()=>{});else if(!on&&carLock){carLock.release().catch(()=>{});carLock=null}}catch(e){}}
-function carOn(){const st=curSt();if(!st||!st.now)return;if(sheetOpen())closeSheet();carFrom=document.activeElement;$('car').hidden=false;behind();document.body.style.overflow='hidden';ppState='';renderPlaying();renderMini();renderPreview();awake();$('carPP').focus({preventScroll:true});backState()}
-function carOff(){if($('car').hidden)return;$('car').hidden=true;behind();document.body.style.overflow='';awake();if(carFrom&&carFrom.focus&&document.contains(carFrom))carFrom.focus({preventScroll:true});backState()}
+function carOn(){const st=curSt();if(!st||!st.now)return;if(sheetOpen())closeSheet();carFrom=document.activeElement;CARM=null;hideToast();carDusk();$('car').hidden=false;behind();document.body.style.overflow='hidden';ppState='';renderPlaying();renderMini();renderPreview();awake();$('carPP').focus({preventScroll:true});backState()}
+function carOff(){if($('car').hidden)return;carHush();carPick(false);$('car').hidden=true;behind();document.body.style.overflow='';awake();if(carFrom&&carFrom.focus&&document.contains(carFrom))carFrom.focus({preventScroll:true});backState()}
 $('carBtn').onclick=carOn;$('carExit').onclick=carOff;
-/* car mode: the station name is a big button that steps to the next pinned station (or the next saved one) */
-const carList=()=>{const p=DB.pins.map(id=>DB.stations.find(x=>x.id===id)).filter(Boolean);return p.length>1?p:DB.stations.filter(x=>!isAuto(x)&&x.kind!=='playlist')};
-$('carSt').onclick=()=>{const L=carList(),i=L.findIndex(x=>x.id===DB.cur),x=L[(i+1)%L.length];if(x&&x.id!==DB.cur)openStation(x)};
+/* moments1 (25 Dec review): a message in car mode takes the station's place at the top, so nothing moves and no button is covered: "Dreams won't play here" and Undo for eight seconds, "Liked" for two.
+   One button at most: Undo, or the one thing to try. It goes when another song starts; a message about a lost connection stays until the music is back */
+let CARM=null,carMT=0;
+function carSay(msg,undo,alt){const st=curSt(),w=undo&&undo.late&&undo.late.what&&undo.late.what(),t=w||(/^(More like this|Liked )/.test(msg)?'Liked':msg.replace(/[.]$/,''));
+ CARM={t,go:undo?()=>{LATE=null;undo()}:alt?alt.fn:null,b:undo?'Undo':alt?alt.label:'',tr:st&&st.now,sid:DB.cur,net:/^(Reconnecting|Can’t reach the music)/.test(msg)};clearTimeout(carMT);
+ if(!CARM.net)carMT=setTimeout(carHush,CARM.go?8000:t==='Liked'?2000:3800);if(!$('carPick').hidden&&CARM.go)carPick(false);renderMini()}
+function carHush(){clearTimeout(carMT);if(CARM){CARM=null;renderMini()}}
+au.addEventListener('playing',()=>{if(CARM&&CARM.net)carHush()});
+function carBar(st,tr){const b=$('carSt'),m=CARM;if(m&&m.go&&(m.tr!==tr||m.sid!==st.id)){CARM=null;clearTimeout(carMT);return carBar(st,tr)}
+ const h=!m?esc(st.name):m.b==='Undo'?`<span class="cmt">${(x=>x?`<i>${esc(x[1])}</i><i>&nbsp;${esc(x[2])}</i>`:`<i>${esc(m.t)}</i>`)(/^(.+) (won’t play.*)$/.exec(m.t))}</span><span class="cmb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></svg>Undo</span>`:m.b?`<span class="cmt two"><small>${esc(m.t)}</small><b>${esc(m.b)}</b></span>`:`<span class="cmt all">${esc(m.t)}</span>`;
+ if(b._h!==h){b._h=h;b.innerHTML=h;b.style.fontSize=''}b.classList.toggle('msg',!!m);b.classList.toggle('act',!!m&&(!!m.go||m.t==='Liked'));
+ b.setAttribute('aria-label',!m?st.name+'. Change station':m.b?m.b+'. '+m.t:m.t);const d=!m&&!carTiles().some(x=>!carIs(x));if(b.disabled!==d){const f=document.activeElement===b;b.disabled=d;if(d&&f)$('carPP').focus({preventScroll:true})}carSize()}
+/* letters a little smaller where a name or a message would not fit, before anything is cut; Play ends above the hinge of a half-open Fold */
+const carFit=(b,ok,lo)=>{b.style.fontSize='';const f=parseFloat(getComputedStyle(b).fontSize),g=()=>parseFloat(getComputedStyle(b).fontSize);if(ok(b))return;/* the phone's own text size multiplies what is written here */b.style.fontSize=f+'px';const k=f/g()||1;for(let s=.94;s>lo;s-=.06){b.style.fontSize=f*s*k+'px';if(ok(b))break}};
+function carSize(){const c=$('car'),b=$('carSt'),n=b.querySelector('.cmt>i'),p=$('carPP');if(c.hidden)return;{const t=$('carT'),k=t.textContent+innerWidth+innerHeight;if(t._f!==k){t._f=k;carFit(t,()=>c.scrollHeight<=c.clientHeight+1,.4)}}
+ if(n&&b._f!==b._h+innerWidth){b._f=b._h+innerWidth;carFit(b,()=>n.clientWidth>=Math.min(n.scrollWidth,96)&&n.parentNode.scrollWidth<=n.parentNode.clientWidth+1,.45)}
+ const sg=ROOT.classList.contains('seg'),v=x=>parseFloat(ROOT.style.getPropertyValue(x))||0;p.style.height=p.style.marginBottom='';if(sg){p.style.height=Math.max(96,v('--hy')-p.offsetTop)+'px';p.style.marginBottom=Math.max(0,v('--hb')-v('--hy')-12)+'px'}
+ if(!$('carPick').hidden)for(const x of $('carTiles').querySelectorAll('b'))carFit(x,()=>x.scrollWidth<=x.clientWidth+1&&x.scrollHeight<=x.clientHeight+2,.55)}
+addEventListener('resize',carSize);
+/* from 7 PM to 7 AM car mode is dark, whatever look was picked */
+function carDusk(){const h=new Date(nowMs()).getHours(),d=h>=19||h<7,c=$('car').classList;if(c.contains('dusk')!==d){c.toggle('dusk',d);barTint()}}
+setInterval(()=>{if(!$('car').hidden)carDusk()},60000);
+/* moments2 (25 Dec review): the station's name opens six big tiles: what you pinned, in your order, then saved stations, the latest first. The order is kept for four hours: tiles never swap places during a drive */
+let CARL=null,carPT=0;const carIs=x=>isPl(x)?DB.cur==='pl_'+x.id:x.id===DB.cur;
+function carTiles(){const pins=DB.pins.join(),old=CARL&&CARL.pins===pins&&nowMs()-CARL.at<4*3600e3?CARL.ids:[],L=[...new Set(old.concat(DB.pins,DB.stations.filter(x=>x.saved&&!isAuto(x)&&x.kind!=='playlist').sort((a,b)=>b.when-a.when).map(x=>x.id),DB.stations.filter(x=>!x.saved&&!isAuto(x)&&x.kind!=='playlist').sort((a,b)=>b.when-a.when).map(x=>x.id)))].map(libGet).filter(x=>x&&(!isPl(x)||(x.tracks||[]).length)).slice(0,6);
+ CARL={pins,at:old.length?CARL.at:nowMs(),ids:L.map(x=>x.id)};return L}
+function carPick(on){const p=$('carPick'),was=!p.hidden;clearTimeout(carPT);if(on===was&&!on)return;p.hidden=!on;$('car').classList.toggle('pick',on);if(!on){if(!$('car').hidden)$(!$('carSt').disabled?'carSt':'carPP').focus({preventScroll:true});return}
+ $('carTiles').innerHTML=carTiles().map(x=>{const o=carIs(x);return `<button class="cpt${o?' on':''}" data-cp="${esc(x.id)}"${o?' aria-current="true"':''}>${covOf(x)}${o?NOWB:''}<b>${esc(x.name)}</b></button>`}).join('');
+ /* very large text: four tiles, so that two lines of a name fit */
+ p.classList.toggle('four',$('carPickH').firstChild.getClientRects()[0].height>39);carSize();($('carTiles').querySelector('.on')||$('carTiles').firstChild).focus({preventScroll:true});carIdle()}
+const carIdle=()=>{clearTimeout(carPT);if(!$('carPick').hidden)carPT=setTimeout(()=>carPick(false),TEST.carPick||15000)};
+for(const v of ['pointerdown','keydown','focusin'])$('carPick').addEventListener(v,carIdle);
+$('carPickX').onclick=()=>carPick(false);
+$('carTiles').onclick=e=>{const b=e.target.closest('[data-cp]'),x=b&&libGet(b.dataset.cp);if(!x)return;carPick(false);if(carIs(x)){if(!wantPlay)togglePlay();return}
+ if(!isPl(x)){openStation(x);return}const s=DB.stations.find(s=>s.id==='pl_'+x.id);if(s&&s.now&&s.queue.length)openStation(s);else playPlaylist(x,0)};
+$('carSt').onclick=()=>{const m=CARM;if(m){carHush();if(m.go){m.go();return}}carPick(true)};
 $('carPP').onclick=togglePlay;$('carNext').onclick=()=>$('next').click();$('carPrev').onclick=()=>$('prev').click();$('carUp').onclick=()=>{$('up').click();renderMini()};$('carDown').onclick=()=>$('down').click();
-$('car').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();carOff();return}if(e.key!=='Tab')return;const L=[...$('car').querySelectorAll('button:not([disabled])')],i=L.indexOf(document.activeElement);e.preventDefault();L[(i+(e.shiftKey?L.length-1:1))%L.length].focus()});
+$('car').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();if($('carPick').hidden)carOff();else carPick(false);return}if(e.key!=='Tab')return;const L=[...($('carPick').hidden?$('car'):$('carPick')).querySelectorAll('button:not([disabled])')].filter(b=>b.offsetParent),i=L.indexOf(document.activeElement);e.preventDefault();L[(i+(e.shiftKey?L.length-1:1))%L.length].focus()});
 document.addEventListener('visibilitychange',()=>{awake()});
 /* Home: My Cyren (every station of yours in one mix, steered by a mood) and Jump back in (the last four you played) */
 const MYM=[['','Anything',3]];
