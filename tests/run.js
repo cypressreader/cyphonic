@@ -5167,23 +5167,38 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/On the air: last night/.test(fs.readFileSync(path.join(R, 'scripts/services-check.js'), 'utf8')), 'H9: the morning check looks at the age of the lists');
     fs.rmSync(W, { recursive: true, force: true });
   };
+  tests['review: the song name is one even white under the cover, and the artist you are on in a rabbit hole is quiet, not a mint block'] = async () => {
+    for (const vp of [{ width: 390, height: 844 }, { width: 411, height: 960 }]) {
+      const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: { viewport: vp, deviceScaleFactor: 2, reducedMotion: 'reduce' } }), w = vp.width + ' wide: ';
+      await startSong(page, 'dreams', 'Dreams'); await page.evaluate(() => { location.hash = 'playing'; }); await settled(page);
+      await S(page, () => { curSt().trail = ['Fleetwood Mac', 'Mac DeMarco']; renderTrail(); fitArt(); hideToast(); $('title').textContent = 'HHHHH HHHHH HHHHH'; }); await page.waitForTimeout(500);
+      /* the brightest dot of every row of the letters, with the cover's shadow and without it */
+      const rows = async () => { const b = (await page.locator('#title').screenshot()).toString('base64'); return S(page, async u => { const i = new Image(); i.src = 'data:image/png;base64,' + u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, o = []; for (let y = 0; y < c.height; y++) { let m = 0; for (let k = 0; k < c.width; k++) { const p = (y * c.width + k) * 4; m = Math.max(m, .2126 * d[p] + .7152 * d[p + 1] + .0722 * d[p + 2]); } o.push(Math.round(m)); } return o; }, b); };
+      const on = await rows(); await S(page, () => { $('art').style.boxShadow = 'none'; }); const off = await rows();
+      const L = on.map((v, i) => [v, off[i]]).filter(p => p[1] > 230), worst = Math.max(...L.map(p => p[1] - p[0]));
+      ok(L.length > 20 && worst <= 3, w + 'the cover’s shadow does not dull the song name: at most ' + worst + ' of 255 over ' + L.length + ' rows');
+      ok(await S(page, () => { const e = document.querySelector('#trail [aria-current]'), c = getComputedStyle(e); return c.color === 'rgb(255, 255, 255)' && /rgba\(255, 255, 255, 0\.14\)/.test(c.backgroundColor); }), w + 'the artist you are on is white on a quiet shape');
+      await ctx.close();
+    }
+  };
   tests['9.7: calmer colors, Up next picked again around what you change, varied reason lines'] = async () => {
     /* a minute-long song and a station that has finished loading: with the 1.2 s stand-in the next song's cover and picks arrived in the middle of the checks */
     const { ctx, page } = await open({ hash: '#start', mock: { audioSeconds: 60 } });
     await startSong(page, 'dreams', 'Dreams'); await settled(page);
-    /* colors: the dark look's own color is Cyren mint; the play button takes a cover's color, softened; gold stays gold; a gray cover keeps mint */
+    /* colors: the dark look's own color is Cyren mint; the play button takes a cover's color, softened; gold stays gold; a gray cover gives warm silver */
     const col = await S(page, async () => {
       const o = {}, pp = () => getComputedStyle(document.getElementById('pp')).backgroundColor, wait = () => new Promise(r => setTimeout(r, 400));
       o.mint = getComputedStyle(document.documentElement).getPropertyValue('--mint').trim();
-      artTint(location.origin + '/covers/classical.webp'); await wait(); o.gold = TINT.c[0]; o.pk = getComputedStyle(document.documentElement).getPropertyValue('--pk'); o.ppGold = pp();
+      const put = async u => { await artLoad(u).p; artTint(u); }; await put(location.origin + '/covers/classical.webp'); await wait(); o.gold = TINT.c[0]; o.pk = getComputedStyle(document.documentElement).getPropertyValue('--pk'); o.ppGold = pp();
       const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.fillStyle = '#777'; x.fillRect(0, 0, 8, 8);
-      artTint(c.toDataURL()); await wait(); o.pkGray = getComputedStyle(document.documentElement).getPropertyValue('--pk'); o.ppGray = pp();
+      await put(c.toDataURL()); await wait(); o.pkGray = getComputedStyle(document.documentElement).getPropertyValue('--pk'); o.ppGray = pp();
       return o; });
     if (process.env.LOOK !== 'light') eq(col.mint.toLowerCase(), '#4de6a6', 'the dark look uses the calmer Cyren mint, not the neon lime');
     const h = +(/hsl\((\d+)/.exec(col.gold) || [])[1];
     ok(h >= 20 && h <= 50 && /\b(3\d|4\d|5\d|6[0-2])%/.test(col.gold), 'a gold cover reads as gold, not lime, and not at full strength: ' + col.gold);
     ok(/color-mix/.test(col.pk) && col.ppGold !== col.ppGray, 'the play button takes the cover\'s color, softened: ' + col.ppGold);
-    ok(!col.pkGray.trim() && /77, 230, 166|0\.30\d* 0\.\d+ 16\d|oklch\(0\.8/.test(col.ppGray) || !col.pkGray.trim(), 'a gray cover leaves the play button Cyren mint: ' + col.ppGray);
+    ok(/d9d6cf/i.test(col.pkGray) && col.ppGray !== col.ppGold && await S(page, async m => { const pp = getComputedStyle(document.getElementById('pp')), c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.fillStyle = pp.backgroundColor; c.fillRect(0, 0, 1, 1); const [r, g, b] = c.getImageData(0, 0, 1, 1).data; return Math.abs(r - 0xd9) < 4 && Math.abs(g - 0xd6) < 4 && Math.abs(b - 0xcf) < 4 && getComputedStyle(document.querySelector('#why svg')).color === pp.backgroundColor; }), 'a black-and-white cover gives the play button and the star warm silver: ' + col.ppGray);
+    ok(await S(page, async () => { artTint(''); await new Promise(r => setTimeout(r, 400)); return !getComputedStyle(document.documentElement).getPropertyValue('--pk').trim(); }), 'no cover at all keeps Cyren mint');
     /* Up next: a song like the one you turned down goes, even the very next one; the next unrelated songs stay; a song like one you liked moves up */
     const r = await S(page, () => {
       const st = window.__cy.curSt(), tr = st.now, q = st.queue.filter(x => !x.tag && artistKey(x.a) !== artistKey(tr.a)).filter((x, i, A) => A.findIndex(y => artistKey(y.a) === artistKey(x.a)) === i).slice(0, 40), o = {};

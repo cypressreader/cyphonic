@@ -164,7 +164,7 @@ img{display:block}
 .newb{position:absolute;top:8px;left:8px;font-size:13px;font-weight:700;color:var(--on);background:var(--mint);border-radius:99px;padding:2px 8px}
 .nu{margin:2px 0 0;font-size:13px;font-weight:600;color:var(--acc)}
 .trail{flex:none;display:flex;align-items:center;gap:6px;width:fit-content;max-width:100%;margin:10px auto 0;overflow-x:auto;scrollbar-width:none;padding:2px 0}.trail::-webkit-scrollbar{display:none}
-.tstop{flex:none;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--soft);font-size:15px;font-weight:600}.tstop[aria-current]{background:var(--mint);border-color:var(--mint);color:var(--bg);font-weight:600}.tarr{flex:none;color:var(--soft)}
+.tstop{flex:none;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--soft);font-size:15px;font-weight:600}.tstop[aria-current]{color:#fff}.tarr{flex:none;color:var(--soft)}
 .disc{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}.disc b{font-size:28px;color:var(--acc);font-weight:700}
 .slbl{font-size:15px;color:var(--soft);margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center}
 .slbl button{background:none;border:0;color:var(--acc);font-weight:600;font-size:15px;min-height:40px}
@@ -313,6 +313,7 @@ html{overflow-x:clip}
 /* 3.9: the player owns its screen; Home plays in one tap; a small player follows you; car mode */
 .playing .brand{display:none}.playing #carBtn{margin-right:auto}
 @media(max-width:679px){.playing #stBtn{margin-top:-58px;width:fit-content;max-width:calc(100% - 116px)}.np{gap:14px}}
+#v-playing .info,#v-playing .why,#v-playing .trail{position:relative;z-index:1}/* over the cover's shadow, which would gray the title from the top down */
 .info{display:flex;align-items:center;gap:8px;max-width:360px;margin:16px auto 0;text-align:left}.info>div{flex:1;min-width:0}.info h1{font-size:28px;line-height:1.2}
 .why{max-width:360px;justify-content:flex-start}
 .preview{margin-top:14px}.out svg{display:block}
@@ -375,7 +376,7 @@ html{overflow-x:clip}
 .card,.statcard,.lyr{border:0;border-radius:8px}.big3 div,.modes label,.toast{border-radius:8px}.sheet{border-radius:16px 16px 0 0}
 .chip{border:0;border-radius:8px;font-size:15px;font-weight:600}.chip.seed{box-shadow:inset 0 0 0 1px var(--line2)}
 .chip.on{background:var(--mint);color:var(--on);font-weight:600}
-.tstop,.lsrow select{border:0;border-radius:8px;background:var(--panel)}.tstop[aria-current]{background:var(--mint)}
+.tstop,.lsrow select{border:0;border-radius:8px;background:var(--panel)}.tstop[aria-current]{background:rgb(255 255 255/.14)}
 .btn{border:0;border-radius:8px;background:var(--panel);color:var(--ink)}.btn.solid{background:var(--mint);color:var(--on)}.primary{border-radius:8px}
 .pill,.newb{border-radius:4px}.sound span{border:0;border-radius:4px;background:var(--veil)}.sound span.m{background:color-mix(in srgb,var(--mint) 16%,transparent)}
 
@@ -1096,7 +1097,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 .mixc>b{position:absolute;left:9%;right:9%;bottom:8%;font-family:var(--display);font-weight:500;font-size:12.5cqw;line-height:1.08;letter-spacing:-.01em;color:#fff;text-shadow:0 1px 10px rgb(0 0 0/.5);-webkit-line-clamp:unset;display:block}
 #moods .stile.mood .cov.mimg{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-height:144px;padding:12px;border-left:0;border-radius:12px;background:#0b0d0c;color:#fff}#moods .cov.mimg>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#moods .cov.mimg::before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 30%,rgb(0 0 0/.8))}#moods .stile.mood .cov.mimg>b,#moods .stile.mood .cov.mimg>small{position:relative;z-index:2;color:#fff;opacity:1}#moods .stile.mood .cov.mimg>small{opacity:.85}
 /* 9.7 (David, 21 Dec: 'this green is too neon'): the player's play button, its glow and the reason's star and dot take the cover's color,
-   softened toward warm gray (--pk, set by artTint); a gray or missing cover keeps Cyren mint */
+   softened toward warm gray (--pk, set by artTint); a cover without color gives warm silver, a missing one keeps Cyren mint */
 #v-playing .pp{background:var(--pk,var(--mint));box-shadow:0 10px 28px -12px var(--pk,var(--mint));transition:transform .12s ease-out,opacity .12s ease-out,background-color .32s,box-shadow .32s}
 #v-playing .why svg{color:var(--pk,var(--acc))}#v-playing .why .nd{background:var(--pk,var(--acc))}
 </style>
@@ -2761,8 +2762,8 @@ const TINT={k:'',c:['#4DE6A6','#00E5D0']};
 /* the look: dark or light, or whatever the phone is set to; the player, small player and My Cyren card take the cover's color */
 let SYSN=null;const ROOT=document.documentElement,lookPref=()=>{try{const k=localStorage.getItem('cyphonic.look');return k==='light'||k==='dark'?k:'auto'}catch(e){return 'auto'}};
 const setCv=c=>{if(c)ROOT.style.setProperty('--cv',c);else ROOT.style.removeProperty('--cv')};
-/* 9.7: the play button's color, the cover's softened toward warm gray; none = Cyren mint */
-const setPk=c=>{if(c)ROOT.style.setProperty('--pk',`color-mix(in oklch,${c} 72%,#d9d6cf)`);else ROOT.style.removeProperty('--pk')};
+/* 9.7: the play button's color, the cover's softened toward warm gray; a gray cover gives that gray itself, none = Cyren mint */
+const setPk=(c,as)=>{if(c)ROOT.style.setProperty('--pk',as?c:`color-mix(in oklch,${c} 72%,#d9d6cf)`);else ROOT.style.removeProperty('--pk')};
 /* L1: the bar at the very top follows the screen under it; the player is dark in both looks */
 /* 21 Dec: the clock and battery signs too. Android's own toolkit (SystemBars) keeps the last style it was told and puts it back on every fold and turn,
    so it is told directly; it knew only the phone's own setting and drew black signs on Cyren's dark pages. look() then puts back the color behind the page */
@@ -2807,7 +2808,7 @@ addEventListener('online',()=>{for(const [u,a] of ART)if(a.bad)ART.delete(u)});
 function artAhead(){const st=curSt(),q=st&&!hid()&&(st.queue||[])[0];if(!q)return;if(q.live){artLoad(livePic(q));return}const it=q.it||CACHE.get('it',q.k);if(it&&it.art)artLoad(bigArt(it.art))}
 function artTint(src){
  if(TINT.k===src)return;TINT.k=src;const a=src&&ART.get(src),t=a&&a.t;
- ROOT.style.setProperty('--vd',t?t.vd:'.6');setCv(t?t.cv:'');setPk(t?t.pk:'');tintSet(t?t.c:['#4DE6A6','#00E5D0']);
+ ROOT.style.setProperty('--vd',t?t.vd:'.6');setCv(t?t.cv:'');setPk(t?t.pk||'#d9d6cf':'',t&&!t.pk);tintSet(t?t.c:['#4DE6A6','#00E5D0']);
  if(t&&t.pk){const st=curSt();if(st&&st.now&&st.now.it&&(st.now.it.art===src||bigArt(st.now.it.art)===src)){st.tint=TINT.c.slice();save()}}eqDraw()}
 /* A song change on the player: the old cover, name and colors stay until the new cover has arrived, 0.9 seconds at most, and then everything changes at once,
    the new cover fading in over the old one. After that the initials stand in and the cover fades in over them when it comes. want: the song waited for; k: the song shown */
