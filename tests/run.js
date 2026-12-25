@@ -2471,7 +2471,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: { reducedMotion: 'reduce' } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     await page.addStyleTag({ content: '*,:root{transition:none!important}.backdrop .bloom{opacity:.45!important}.hidew #v-playing *,.hidew .mycard *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}.hidew #v-playing svg{visibility:hidden!important}' });
-    const words = '<p class="on">Help me if you can</p>' + '<p>It is just that this is not the way</p>'.repeat(9);
+    const words = '<p class="on wd"><span class="s">Help me</span> <span>if you can</span></p>' + '<p>It is just that this is not the way</p>'.repeat(9);
     const measure = async (root = '#v-playing') => {
       const els = await S(page, root => { const o = [], cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), cc = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; }, w = document.createTreeWalker(document.querySelector(root), 4);
         for (let n; n = w.nextNode();) { const p = n.parentElement; if (!n.textContent.trim() || !p.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || p.closest('.vh,[disabled],.tb,.tile,[aria-hidden=true]')) continue; const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); if (b.width < 4 || b.height < 4 || b.top < 0 || b.bottom > innerHeight || b.right > innerWidth) continue;
@@ -2489,8 +2489,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ['open Fold, Lyrics', 884, 904, 'tab'],
       ['half-open Fold', 884, 904, () => { tabGo('Up'); cyFold({ top: 440, bottom: 464 }); }]]) {
       await page.setViewportSize({ width: w, height: h }); await sleep(150);
-      if (prep === 'words') await S(page, t => { document.getElementById('v-playing').classList.add('lyon'); const l = document.getElementById('lyv'); l.hidden = false; l.innerHTML = t; }, words);
-      else if (prep === 'tab') await S(page, t => { tabGo('Ly'); document.getElementById('pLy').innerHTML = '<div class="lyrics">' + t + '</div>'; }, words);
+      if (prep === 'words') await S(page, t => { document.getElementById('v-playing').classList.add('lyon'); const l = document.getElementById('lyv'); l.hidden = false; l.classList.add('lytm'); l.innerHTML = t; }, words);
+      else if (prep === 'tab') await S(page, t => { tabGo('Ly'); document.getElementById('pLy').innerHTML = '<div class="lyrics lytm">' + t + '</div>'; }, words);
       else await S(page, prep);
       await S(page, () => scrollTo(0, 0)); await sleep(200);
       const bad = []; let least = 99, seen = 0, bar = 99;
@@ -4237,6 +4237,51 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/^Instrumental\s*Just listen\.$/.test((await text(page, '#lyv')).trim()) && await page.locator('#ly1').isHidden(), 'the words’ place says Instrumental, just listen, and the single line is away');
     ok(await S(page, () => { const b = document.querySelector('#lyv .lyin').getBoundingClientRect(), v = document.getElementById('lyv').getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - v.left - v.width / 2) < 2; }), 'in the middle');
     await page.click('#lyv'); ok(await page.locator('#lyv').isHidden(), 'a tap closes it');
+    await ctx.close();
+  };
+  tests['review: each word lights up as it is sung; a song whose word times are off lights whole lines'] = async () => {
+    const L = Array.from({ length: 24 }, (_, i) => i * 4), T = 'It’s only you and me';
+    const yaml = off => "version: '1.0'\nmetadata:\n  title: x\nlines:\n" + L.map((s, i) => `- text: ${i % 2 ? T + ' ' + i : `'${T}, ${i}: don''t'`}\n  start_ms: ${s * 1000 + 20}\n  words:\n` + (T + (i % 2 ? ' ' + i : `, ${i}: don't`)).split(' ').map((w, k) => `  - text: '${w.replace(/'/g, "''")} '\n    start_ms: ${Math.round((s + (off && i % 8 === 0 ? 1 : 0) + k * .5) * 1000)}\n`).join('')).join('') + 'plain: |\n  x\n';
+    const synced = L.map((s, i) => `[${String(s / 60 | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00] ${T}${i % 2 ? ' ' + i : `, ${i}: don't`}`).join('\n');
+    for (const [name, vp, off, calm] of [['phone', { width: 390, height: 844 }, 0, 0], ['open Fold', { width: 884, height: 1000 }, 0, 0], ['times off', { width: 390, height: 844 }, 1, 0], ['less movement', { width: 390, height: 844 }, 0, 1]]) {
+      const box = vp.width > 800 ? '#pLy .lyrics' : '#lyv', { ctx, page } = await lyOpen({ ctx: { viewport: vp, reducedMotion: calm ? 'reduce' : 'no-preference' } }, () => ({ instrumental: false, plainLyrics: 'x', syncedLyrics: synced, hasWordSync: true, lyricsfile: yaml(off) }));
+      await S(page, w => { window.__cy.au.currentTime = 11; w ? tabGo('Ly') : lyOn(true); }, vp.width > 800); await page.waitForFunction(b => document.querySelector(b + ' p.on') && window.__cy.au.currentTime > 12.2, box, { timeout: 15000 });
+      const log = await S(page, b => new Promise(done => { const o = [], t0 = performance.now(), f = () => { const p = document.querySelector(b + ' p.on'), s = p && p.querySelectorAll('span'); if (p) o.push([p.textContent, s.length ? p.querySelectorAll('span.s').length : -1, s.length, [...document.querySelectorAll(b + ' span')].length === s.length, window.__cy.au.currentTime]); if (performance.now() - t0 < 3000) requestAnimationFrame(f); else done(o); }; f(); }), box);
+      const words = [...new Set(log.map(x => x[1]))];
+      if (off || calm) { ok(words.join() === '-1' && log.length > 5, name + ': whole lines, as before: ' + words); await ctx.close(); continue; }
+      ok(words.filter(n => n > 0).length >= 4 && log.every((x, i) => !i || x[0] !== log[i - 1][0] || x[1] >= log[i - 1][1]), name + ': one word after another, never back: ' + words);
+      ok(log.every(x => x[3] && / (\d+|don't)$/.test(x[0]) && x[0].startsWith(T)), name + ': only the line being sung is split, and it reads the same: ' + JSON.stringify(log[0]));
+      ok(log.filter(x => x[1] >= 0).every(x => { const i = +/\d+/.exec(x[0])[0], n = (x[4] - i * 4) / .5 + 1; return x[1] <= Math.max(0, n + 2.7) && x[1] >= Math.min(x[2], n - 1.6); }), name + ': in time with the song');
+      /* paused: nothing moves; a jump inside the line lands at once */
+      await S(page, () => togglePlay()); await page.waitForFunction(() => window.__cy.au.paused); await sleep(300); const n = () => S(page, b => document.querySelectorAll(b + ' span.s').length, box), a = await n(); await sleep(1200); eq(await n(), a, name + ': paused, no word moves on');
+      await S(page, () => { cyMedia('seek', 21.1); togglePlay(); }); await page.waitForFunction(b => { const p = document.querySelector(b + ' p.on'); return p && / 5$/.test(p.textContent) && p.querySelectorAll('span.s').length >= 3; }, box, { timeout: 8000 }); ok(true, name + ': after a jump the right words are lit');
+      await ctx.close();
+    }
+    { const { ctx, page } = await open({}); eq(await S(page, () => JSON.stringify(lyrWords(JSON.stringify({ lines: [{ text: 'One two', start_ms: 1000, words: [{ text: 'One', start_ms: 1000 }, { text: ' ', start_ms: 1200 }, { text: 'tw', start_ms: 1500 }, { text: 'o', start_ms: 1700 }] }] }), '[00:01.00] One two\n[00:03.00] \n[00:04.00] Three'))), '[[0,50],0,0]', 'the other form of the file, with words in pieces, reads too'); await ctx.close(); }
+  };
+  tests['review: a long break shows three dots, words follow a longer ending, other scripts sit on their side, and the screen stays lit'] = async () => {
+    const synced = '[00:08.00] First words\n[00:12.00] Second words\n[00:16.00] \n[00:30.00] مرحبا يا صديقي\n[00:34.00] \n[00:36.00] Last words';
+    const { ctx, page, asked } = await lyOpen({ ctx: { viewport: { width: 390, height: 844 }, hasTouch: true } }, () => ({ instrumental: false, plainLyrics: 'x', syncedLyrics: synced, duration: 221 }));
+    ok(asked.length && asked.every(x => x[1] === 'Cyren'), 'each lyrics request says which app asks: ' + JSON.stringify(asked.slice(0, 3)));
+    /* the video is 20 seconds longer than the record */
+    await S(page, () => { window.__aw = []; N().awake = a => { __aw.push(a.on); return Promise.resolve(); }; CACHE.set('yta', au.yid.id, 1); });
+    ok(await S(page, () => lyrFits()), 'the artist’s own audio with a longer ending: the words keep moving');
+    ok(await S(page, () => { const id = au.yid.id, was = LY.d; CACHE.set('yta', id, 0); const a = lyrFits(); CACHE.set('yta', id, 1); LY.d = Object.assign({}, was, { du: 210 }); const b = lyrFits(); LY.d = Object.assign({}, was, { du: 250 }); const c = lyrFits(); LY.d = Object.assign({}, was, { off: 0 }); return !a && !b && !c; }), 'not for another video, nor one over 25 seconds longer, nor a shorter one');
+    await S(page, () => { LY.d = Object.assign({}, LY.d, { off: 0, s: LY.d.s }); window.__cy.au.currentTime = 2; lyOn(true); lyvRender(); });
+    const dots = () => S(page, () => { const p = document.querySelector('#lyv p.dots.on'); if (!p) return null; const b = [...p.querySelectorAll('b')].map(x => +/scaleX\(([\d.]+)/.exec(x.style.transform || 'scaleX(0)')[1]), i = p.querySelector('i').getBoundingClientRect(), v = document.getElementById('lyv').getBoundingClientRect(); return { b, sum: b[0] + b[1] + b[2], w: i.width, seen: i.top > v.top && i.bottom < v.bottom, left: Math.round(i.left - document.querySelector('#lyv').getBoundingClientRect().left), hid: p.getAttribute('aria-hidden'), t: window.__cy.au.currentTime }; });
+    await page.waitForFunction(() => { const x = document.querySelector('#lyv p.dots.on b'); return x && /[1-9]/.test(x.style.transform); }, null, { timeout: 8000 });
+    const a = await dots(); ok(a.seen && a.w === 10 && a.left <= 1 && a.hid === 'true' && a.b[0] >= a.b[1] && a.b[1] >= a.b[2], 'before the first line: three dots where the bright line sits, filling in turn: ' + JSON.stringify(a));
+    await page.waitForFunction(s => [...document.querySelectorAll('#lyv p.dots.on b')].reduce((n, x) => n + +/scaleX\(([\d.]+)/.exec(x.style.transform)[1], 0) > s + .3, a.sum, { timeout: 8000 }); ok(true, 'they go on with the song');
+    eq(await S(page, () => __aw.join()), 'true', 'the screen stays lit while timed words show and the music plays');
+    await S(page, () => togglePlay()); await page.waitForFunction(() => window.__cy.au.paused); await sleep(700); const p1 = (await dots()).sum; await sleep(1300); eq((await dots()).sum, p1, 'paused, the dots stand still');
+    eq(await S(page, () => __aw.join()), 'true,false', 'and the screen may go dark');
+    await S(page, () => { cyMedia('seek', 23); togglePlay(); }); await page.waitForFunction(() => { const p = document.querySelector('#lyv p.dots.on b'); return p && p.style.transform === 'scaleX(1)'; }, null, { timeout: 8000 }); const m = await dots(); ok(m.b[1] > .3 && m.b[1] < 1 && m.b[2] === 0, 'a break in the middle, joined halfway: ' + JSON.stringify(m));
+    ok(await S(page, () => { const p = document.querySelectorAll('#lyv p:not(.fine)'), v = document.getElementById('lyv').getBoundingClientRect(), r = p[4].getBoundingClientRect(), l = p[1].getBoundingClientRect(); return p.length === 7 && !p[5].classList.contains('dots') && Math.abs(r.right - v.right) < 3 && r.left > v.left + 60 && Math.abs(l.left - v.left) < 3 && getComputedStyle(p[4]).direction === 'rtl'; }), 'a line in Arabic sits on the right, the others on the left; a short break has no dots');
+    /* a line tapped after the intro slot still plays from itself */
+    const [x, y] = await S(page, () => { const e = document.querySelector('#lyv'); e.scrollTop = 0; const r = e.querySelectorAll('p')[1].getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; }); await tapAt(page, x, y); await page.waitForFunction(() => { const t = window.__cy.au.currentTime; return t >= 7.9 && t < 12; }, null, { timeout: 5000 }); ok(true, 'a tapped line plays from there');
+    eq((await S(page, () => __aw)).pop(), true, 'lit again');
+    await S(page, () => { seenAt = nowMs() - 21 * 60e3; lyrTick(); }); eq((await S(page, () => __aw)).pop(), false, '20 minutes without a touch: let go');
+    await S(page, () => { seenAt = nowMs(); lyrTick(); carOn(); lyOn(false); }); eq((await S(page, () => __aw)).pop(), true, 'car mode keeps it on without the words'); await S(page, () => carOff()); eq((await S(page, () => __aw)).pop(), false, 'both closed: let go');
     await ctx.close();
   };
   tests['review: with the words open on a phone they get the room, the song’s name goes on top, and no button moves'] = async () => {

@@ -423,6 +423,10 @@ html{overflow-x:clip}
 .lyv[hidden]{display:none}.lyv p{margin:0;padding:5px 0;font-size:28px;line-height:1.22;font-weight:700;color:color-mix(in srgb,var(--ink) 72%,transparent);transition:color .25s}
 .lyv.lytm p:not(.fine),#pLy .lytm p:not(.fine){width:fit-content;max-width:100%;cursor:pointer}.lyin{display:block;text-align:center;font-size:15px;padding:min(28%,120px) 0}.lyin b{display:block;font-size:22px;color:var(--ink);margin-bottom:6px}
 .lyv p.hit,#pLy .lyrics p.hit{animation:lyHit 1s ease-out}@keyframes lyHit{0%,30%{text-shadow:0 0 18px rgb(255 255 255/.75)}}
+.lyv p,#pLy .lyrics p{text-align:start}.lyv.lytm p:dir(rtl),#pLy .lytm p:dir(rtl){margin-left:auto}
+/* timed: the line being sung stands out from the rest; inside it, the words not sung yet are as quiet as the other lines */
+.lyv.lytm p:not(.on):not(.fine),#v-playing #pLy .lytm p:not(.on):not(.fine),.lyv p.wd.on,#v-playing #pLy .lyrics p.wd.on{color:color-mix(in srgb,var(--ink) 55%,transparent)}p.wd span{transition:color .22s ease-out}p.wd span.s{color:var(--ink)}
+.dots{visibility:hidden}.dots.on{visibility:visible}.dots i{display:inline-block;vertical-align:middle;width:10px;height:10px;margin-right:10px;border-radius:50%;overflow:hidden;background:rgb(255 255 255/.3)}.dots i:first-of-type{margin-left:-.25em}.dots b{display:block;height:100%;background:#fff;transform:scaleX(0);transform-origin:0 0;transition:transform .5s linear}.dots.go i{animation:lyGo .5s ease-out}@keyframes lyGo{40%{transform:scale(1.45)}}
 .lyback{position:absolute;z-index:2;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 18px;border:1px solid rgb(255 255 255/.16);border-radius:99px;background:#3a3d3c;color:#fff;font-size:15px;font-weight:600;white-space:nowrap;box-shadow:0 6px 18px -8px #000}.lyback.dn svg{transform:rotate(180deg)}#pLy>section{position:relative}#pLy .lyback{bottom:16px}
 .lyv p.on{color:var(--ink)}.lyv .fine{font-size:15px;font-weight:400;line-height:1.45;color:var(--soft);margin-top:14px}
 .ly1{height:36px;display:flex;align-items:center;gap:8px;max-width:360px;margin:6px auto 0;font-size:17px;font-weight:600;line-height:1.15;overflow:hidden}
@@ -1378,7 +1382,7 @@ function saveNow(){clearTimeout(saveT);
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
 /* small caches of what the free services answered, so a station restarts fast and they are asked less */
-const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,ly4:80,lrc3:80,vis:400,lrc:80,wiki2:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
+const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,ly4:80,lrc4:80,vis:400,lrc:80,wiki2:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
  /* H1: until 21 Dec a 'busy' answer was written down as 'there is nothing' (0): in these kinds of notes every such answer is
     forgotten once and asked again. '~1' marks a note book already cleaned (its date keeps it from ever being the oldest) */
  zero:['cred3','lab','roots','ver'],
@@ -1394,7 +1398,7 @@ const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:5
   this.dirty.clear()},
  names(){const L=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('cyphonic.c.'))L.push(k.slice(11))}return L},
  /* lists and texts any service gives again at once go first; what took listening or many questions to learn (how songs sound, which video is right) goes last */
- cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag3','chart3','live2','lbpl','lrc2','ly4','lrc3','wiki2','facts2','roots','lab','cred3','ver'],
+ cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag3','chart3','live2','lbpl','ly4','lrc4','wiki2','facts2','roots','lab','cred3','ver'],
  /* makes room for `want` characters: the oldest half of the biggest cheap note book, and again; false when there is nothing left to let go of */
  free(want){let got=0;const S=new Map(this.names().map(n=>[n,(localStorage.getItem('cyphonic.c.'+n)||'').length])),big=L=>L.sort((a,b)=>S.get(b)-S.get(a))[0];
   while(got<want&&S.size){const A=[...S.keys()],n=big(A.filter(x=>S.get(x)>2e4&&this.cheap.includes(x)))||big(A.filter(x=>S.get(x)>2e4))||big(A),m=this.ns(n),ks=Object.keys(m).sort((a,b)=>m[a][0]-m[b][0]);
@@ -1411,13 +1415,13 @@ try{for(const n of ['lrc','cred','cred2','tag','tag2','chart','chart2','live'])l
 const none=e=>{if(e&&(e.status===404||e.status===400))return 0;throw e};
 
 /* ---------- asking the web ---------- */
-async function fetchT(url,ms){
+async function fetchT(url,ms,headers){
  const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
  /* inside the Android app, a request the page itself could not make (or that was turned away) is tried once more through the phone directly */
  const H=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.CapacitorHttp;
- const viaPhone=async()=>{const r=await H.request({url,method:'GET',headers:{Accept:'application/json'},connectTimeout:ms,readTimeout:ms});
+ const viaPhone=async()=>{const r=await H.request({url,method:'GET',headers:Object.assign({Accept:'application/json'},headers),connectTimeout:ms,readTimeout:ms});
   return {ok:r.status>=200&&r.status<300,status:r.status,json:async()=>typeof r.data==='string'?JSON.parse(r.data):r.data}};
- try{const r=await fetch(url,{signal:c.signal});if(r.status===403&&H){try{return await viaPhone()}catch(e){}}return r}
+ try{const r=await fetch(url,headers?{signal:c.signal,headers}:{signal:c.signal});if(r.status===403&&H){try{return await viaPhone()}catch(e){}}return r}
  catch(e){if(H&&e.name!=='AbortError')return viaPhone();throw e}
  finally{clearTimeout(t)}
 }
@@ -1425,7 +1429,7 @@ async function getJSON(url,o){
  o=o||{};const tries=o.tries||2;let err;
  for(let i=0;i<tries;i++){
   try{
-   const r=await fetchT(url,o.timeout||15000);
+   const r=await fetchT(url,o.timeout||15000,o.headers);
    if(r.status===429||r.status===503){err=Object.assign(new Error('busy'),{status:r.status});await sleep(1200*(i+1));continue}
    if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
    return await r.json();
@@ -1440,7 +1444,7 @@ async function cached(ns,key,ttl,fn){
  cached.live.set(k,p);return p;
 }
 cached.live=new Map();
-for(const n of ['lrc','lrc2','wiki','facts'])try{localStorage.removeItem('cyphonic.c.'+n)}catch(e){}/* note books no longer read: some of the words in them were another recording's */
+for(const n of ['lrc','lrc2','lrc3','wiki','facts'])try{localStorage.removeItem('cyphonic.c.'+n)}catch(e){}/* note books no longer read: some of the words in them were another recording's */
 
 /* ---------- Apple's public iTunes Search API (no key). About 20 calls a minute are allowed, so calls queue up:
    the song you are about to hear goes first, background work (new releases) waits its turn. ---------- */
@@ -2699,7 +2703,7 @@ au.addEventListener('error',()=>{if(!au.getAttribute('src'))return;const st=curS
  if(++errs>1)netWait(st,!(au.song===st.now.k&&au.currentTime>2));else advance(st,{quiet:true})});
 au.addEventListener('timeupdate',renderPreview);au.addEventListener('timeupdate',artAhead);
 au.addEventListener('play',()=>{renderPreview();keepAlive()});
-au.addEventListener('pause',()=>{renderPreview();keepAlive()});
+au.addEventListener('pause',()=>{renderPreview();keepAlive();awake()});
 au.addEventListener('waiting',renderPreview);au.addEventListener('playing',()=>{renderPreview();keepAlive(true)});
 
 /* ---------- hearing the preview ----------
@@ -3981,11 +3985,22 @@ $('sleepChip').onclick=()=>openSheet('Sleep timer',sleepSheet(),$('sleepChip'),'
 
 /* ---------- lyrics, from LRCLIB (free, no key). With a full song the timed lines move along with it; a 30-second
    preview starts somewhere in the middle of the song, so it gets the words without the timing. ---------- */
-const LRC='https://lrclib.net/api';
+const LRC='https://lrclib.net/api',lrcGet=p=>getJSON(LRC+p,{tries:1,timeout:10000,headers:{'Lrclib-Client':'Cyren'}});/* its rules ask an app to give its name; that also doubles what it may ask in a minute */
 const LY={k:'',d:null,lines:[],i:-2,rf:''};
 const lyrClean=t=>String(t||'').replace(/\s*[\(\[][^\)\]]*(remaster|version|edit|mono|stereo|live|feat|with)[^\)\]]*[\)\]]/ig,'').replace(/\s[-–]\s.*(remaster|version|edit).*$/i,'').trim();
 /* one answer of the service as we keep it: timed words, plain words, the length they were made for; 0 when it has none */
-const lyrVal=j=>j&&!j.instrumental&&(j.syncedLyrics||j.plainLyrics)?{s:j.syncedLyrics||'',p:j.plainLyrics||'',du:+j.duration||0}:0;
+const lyrVal=j=>{if(!j||j.instrumental||!(j.syncedLyrics||j.plainLyrics))return 0;const v={s:j.syncedLyrics||'',p:j.plainLyrics||'',du:+j.duration||0},w=v.s&&j.lyricsfile&&lyrWords(j.lyricsfile,v.s);if(w)v.w=w;return v};
+/* the time of each single word, when the service has it: a small text file (YAML, sometimes JSON) of lines, each with its words. Read here as [[line, [[piece, ms]..]]..] */
+function lfRead(f){try{return JSON.parse(f).lines.map(l=>[l.text||'',(l.words||[]).map(w=>[w.text,w.start_ms])])}catch(e){}
+ const out=[],un=x=>{x=x.trim();try{return /^'.*'$/.test(x)?x.slice(1,-1).replace(/''/g,"'"):/^".*"$/.test(x)?JSON.parse(x):x}catch(e){return x}};let w=null,m;
+ for(const ln of String(f).slice(String(f).indexOf('\nlines:')+1).split('\n').slice(1)){if((m=/^- text: ?(.*)$/.exec(ln))){out.push([un(m[1]),[]]);w=null}else if((m=/^  - text: ?(.*)$/.exec(ln))&&out.length)out[out.length-1][1].push(w=[un(m[1]),0]);else if(w&&(m=/^    start_ms: (\d+)/.exec(ln)))w[1]=+m[1];else if(/^[a-z]/.test(ln))break}
+ return out}
+/* kept per timed line as hundredths of a second after the line's own time, one for each word; 0 for a line without. When a line in ten or more starts
+   its first word over .6 s away from the line's time, the word times are not to be trusted: whole lines light up for that song */
+function lyrWords(f,s){const F=lfRead(f);let k=0,n=0,bad=0;const w=lrcParse(s).map(r=>{const x=r[1].trim(),c=x?x.split(/\s+/).length:0;if(!c)return 0;
+  for(let q=k;q<Math.min(F.length,k+4);q++){if(F[q][0].trim()!==x)continue;const T=[];let open=false;for(const [t,ms] of F[q][1])for(const z of String(t).split(/(\s+)/)){if(!z)continue;if(!z.trim())open=false;else{if(!open)T.push(ms);open=true}}
+   if(T.length!==c)continue;k=q+1;n++;const o=T.map(ms=>Math.round(ms/10-r[0]*100));if(Math.abs(o[0])>60)bad++;return o}return 0});
+ return n&&bad<n*.1?w:null}
 /* from a wider search: only this song by this artist, no other version, and of about the same length: 3 seconds for timed words, 10 for words that stand still. i: 'instrumental' */
 const LYVER=/\b(remix|mix|live|acoustic|instrumental|karaoke|cover|demo|sped|slowed|reprise|version|edit|orchestral)\b/ig,lyrVers=t=>(String(t||'').toLowerCase().match(LYVER)||[]);
 function lyrPick(L,tr,d){const nt=norm(lyrClean(tr.t)),ak=artistKey(tr.a),own=new Set(lyrVers(tr.t));
@@ -3997,7 +4012,7 @@ async function lyricsOf(tr){
  const q='artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t));let j=null;
  /* 7.7: asked with the song's length, so the timing is for this recording, not a radio edit or a video's */
  const ms=tr.it&&tr.it.ms,d=ms?ms/1000:0;
- let bad=null;const get=(p)=>getJSON(LRC+p,{tries:1,timeout:10000}).catch(e=>{if(e.status!==404)bad=e;return null});
+ let bad=null;const get=(p)=>lrcGet(p).catch(e=>{if(e.status!==404)bad=e;return null});
  j=await get('/get?'+q+(ms?'&duration='+Math.round(d):''));
  /* the answer for this very recording says nobody sings on it: that is the answer */
  if(!(ms&&j&&j.instrumental)){
@@ -4007,6 +4022,8 @@ async function lyricsOf(tr){
  const v=j&&j.instrumental?{i:1}:lyrVal(j);
  if(bad&&!v)throw bad;if(!bad)CACHE.set('ly4',tr.k,v);return v;
 }
+/* a video that is the artist's own audio (yta) and only longer, by up to 25 seconds, is longer at its end: the words fit it as they are */
+const lyrTail=()=>{const d=lyrDur(),y=au.yid,x=d-LY.d.du;return !!y&&x>0&&x<=25&&!!CACHE.get('yta',y.id)&&!sbGet(y.id)[0]};
 function lrcParse(t){const out=[];for(const ln of String(t||'').split('\n')){const m=/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/.exec(ln.trim());if(m)out.push([+m[1]*60+ +m[2],m[3]])}return out}
 /* 7.7 (David: "check why lyrics are not always in sync"): the timed words fit one recording. When what is playing (often
    a YouTube video, whose intro can be longer) differs in length by more than 3 seconds, a timing made for that length is
@@ -4014,20 +4031,36 @@ function lrcParse(t){const out=[];for(const ln of String(t||'').split('\n')){con
 const lyrDur=()=>au.duration>0&&isFinite(au.duration)?au.duration:0;
 /* 21 Dec: a video with a spoken opening (sbOf knows how long) is longer than the record by just that much: the words move along by it. Only when what is left matches the record within 2 seconds */
 const lyrShift=()=>{const d=lyrDur(),y=au.yid,du=LY.d&&LY.d.du;if(!du||!d||!y)return 0;const [s,e]=sbGet(y.id),r=Math.abs((e||d)-s-du);return s>0&&r<=2&&r<Math.abs(d-du)?s:0};
-const lyrFits=()=>{const d=lyrDur();return !LY.d.du||!d||Math.abs(d-LY.d.du)<=3||lyrShift()>0};
+const lyrFits=()=>{const d=lyrDur();return !LY.d.du||!d||Math.abs(d-LY.d.du)<=3||lyrShift()>0||lyrTail()};
 const lyrTimed=()=>!!(LY.d&&LY.d.s&&au.yt&&!LY.d.off&&lyrFits());
 async function lyrRefit(tr){
  if(au.yid)await sbOf(au.yid.id);if(LY.k!==tr.k||!LY.d)return;if(lyrFits()){LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender();lyrTick();return}
- const d=lyrDur(),k=tr.k,c=CACHE.get('lrc3',k+'|'+Math.round(d),30*DAY);
+ const d=lyrDur(),k=tr.k,c=CACHE.get('lrc4',k+'|'+Math.round(d),30*DAY);
  let s=c;if(s===undefined){s='';
-  try{const L=await getJSON(LRC+'/search?artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t)),{tries:1,timeout:10000});
-   const m=(Array.isArray(L)?L:[]).filter(x=>x.syncedLyrics&&x.duration&&Math.abs(x.duration-d)<=2).sort((a,b)=>Math.abs(a.duration-d)-Math.abs(b.duration-d))[0];
-   if(m)s=[m.syncedLyrics,m.duration]}catch(e){return}
-  CACHE.set('lrc3',k+'|'+Math.round(d),s)}
+  try{const L=await lrcGet('/search?artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t))),m=lyrPick((Array.isArray(L)?L:[]).filter(x=>x.syncedLyrics&&x.duration),tr,d),v=m&&Math.abs(m.duration-d)<=2&&lyrVal(m);
+   if(v)s=[v.s,v.du,v.w||0]}catch(e){return}
+  CACHE.set('lrc4',k+'|'+Math.round(d),s)}
  if(LY.k!==k||!LY.d)return;
- if(s){LY.d=Object.assign({},LY.d,{s:s[0],du:s[1]})}else LY.d=Object.assign({},LY.d,{off:1});
+ if(s){LY.d=Object.assign({},LY.d,{s:s[0],du:s[1],w:s[2]})}else LY.d=Object.assign({},LY.d,{off:1});
  LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender();lyrTick()}
-function lyrLines(){return lyrTimed()?lrcParse(LY.d.s).map(x=>x[1]):String(LY.d&&(LY.d.p||LY.d.s.replace(/^\[[^\]]*\]\s*/gm,''))||'').split('\n')}
+/* the timed lines being shown; a song that starts singing after 6 seconds or more gets an empty line first, for the three dots */
+const LR={s:null,r:[],o:0};function lyrRows(){const s=LY.d.s;if(LR.s!==s){LR.s=s;LR.r=lrcParse(s);LR.o=+!!(LR.r.length&&LR.r[0][0]>=6);if(LR.o)LR.r.unshift([0,''])}return LR.r}
+/* the break the empty line i stands in, [start, end], when it is 6 seconds or longer */
+function lyrGap(i){const L=lyrRows();if(!L[i]||L[i][1].trim())return null;let a=i,b=i;while(a>0&&!L[a-1][1].trim())a--;while(L[b]&&!L[b][1].trim())b++;return L[b]&&L[b][0]-L[a][0]>=6?[L[a][0],L[b][0]]:null}
+const lyrP=(x,j,on)=>lyrTimed()&&lyrGap(j)?`<p class="dots${on?' on':''}" aria-hidden="true">&nbsp;<i><b></b></i><i><b></b></i><i><b></b></i></p>`:`<p dir="auto"${on?' class="on"':''}>${esc(x)||'&nbsp;'}</p>`;
+/* where the song is now, between two reports of the player: a video tells its place only a few times a second */
+const CK={c:-1,b:0,at:0};au.addEventListener('pause',()=>{CK.c=-1});
+function lyClock(){const c=au.currentTime||0,n=performance.now();if(au.paused){CK.c=-1;return c}const e=CK.b+(n-CK.at)/1000;if(c!==CK.c){const first=CK.c<0;CK.c=c;if(first||c>e||e-c>.3){CK.b=c;CK.at=n;return c}}return Math.min(e,c+1.2)}
+/* the line being sung, split into its words; each lights up when its time comes. Only while it can be seen and the music plays */
+const WD={p:null,o:null,at:0,i:-1,t:0};
+function lyWords(ps,i){const p=ps[i],w=LY.d.w&&!calm()?LY.d.w[i-LR.o]:0;if(WD.p&&(WD.p!==p||!w)){if(WD.p.isConnected){WD.p.textContent=WD.x;WD.p.classList.remove('wd')}WD.p=null}
+ if(!p||!w||WD.p===p)return;WD.p=p;WD.x=lyrRows()[i][1];WD.o=w;WD.at=lyrRows()[i][0];WD.i=i;let k=0;p.innerHTML=WD.x.trim().split(/(\s+)/).map(z=>z.trim()?`<span>${esc(z)}</span>`:z).join('');p.classList.add('wd');lyWd()}
+function lyWd(){clearTimeout(WD.t);const p=WD.p;if(!p||!LY.d||hid()||!p.isConnected||!p.offsetParent)return;const t=lyClock()-lyrShift(),S=p.children;let n=1e9;
+ WD.o.forEach((o,k)=>{const at=WD.at+o/100-.08;if(S[k])S[k].classList.toggle('s',at<=t);if(at>t)n=Math.min(n,at)});if(au.paused)return;
+ const nx=lyrRows()[WD.i+1];if(nx)n=Math.min(n,nx[0]-.3);if(n<=t){n=t;if(!WD.in){WD.in=1;lyrTick();WD.in=0;if(WD.p!==p)return}}WD.t=setTimeout(lyWd,clamp((n-t)*1000,60,400))}
+/* a long break: three dots fill one after another, stand still with the music, and beat once just before the voice */
+function lyDots(i,t){const g=lyrGap(i),b=lyBox(),p=g&&b&&b.offsetWidth&&b.querySelectorAll('p:not(.fine)')[i];if(!p)return;const f=clamp((t-g[0])/(g[1]-g[0]),0,1)*3;[...p.querySelectorAll('b')].forEach((x,k)=>{x.style.transform=`scaleX(${clamp(f-k,0,1).toFixed(3)})`});p.classList.toggle('go',g[1]-t<1.2)}
+function lyrLines(){return lyrTimed()?lyrRows().map(x=>x[1]):String(LY.d&&(LY.d.p||LY.d.s.replace(/^\[[^\]]*\]\s*/gm,''))||'').split('\n')}
 const lyrNote=()=>lyrTimed()?'':((curSt()||{}).now||{}).live?'Live radio, so the words don’t move. ':au.yt?'These lyrics have no timing, so they don’t move with the song. ':'A preview starts partway into the song, so the words don’t move with it. ';
 const lyrNone=()=>LY.got==='in'?'<span class="lyin"><b>Instrumental</b>Just listen.</span>':LY.got==='err'?'Couldn’t look for the words just now. Cyren will try again next time.':'No lyrics were found for this song.';
 function lyrLoad(tr){
@@ -4043,7 +4076,7 @@ document.addEventListener('scroll',e=>{const b=e.target;if(b!==lyBox()||!lyrTime
 for(const v of ['wheel','touchmove','keydown','pointermove'])document.addEventListener(v,e=>{const b=lyBox();if(b&&(v==='keydown'?/^(Arrow|Page|Home|End| )/.test(e.key):v!=='pointermove'||e.buttons)&&(e.target===b||b.contains(e.target)))LH.u=Date.now()},{capture:true,passive:true});
 document.addEventListener('click',e=>{const p=e.target.closest('.lyback');if(p)lyFree()});
 /* a tap on a line of timed words: true when it was one */
-function lyTap(e){const p=e.target.closest('p:not(.fine)'),b=lyBox();if(!p||!b||!lyrTimed()||String(getSelection()||''))return false;const i=[...b.querySelectorAll('p:not(.fine)')].indexOf(p),l=lrcParse(LY.d.s)[i];if(!l||!l[1].trim())return false;
+function lyTap(e){const p=e.target.closest('p:not(.fine)'),b=lyBox();if(!p||!b||!lyrTimed()||String(getSelection()||''))return false;const i=[...b.querySelectorAll('p:not(.fine)')].indexOf(p),l=lyrRows()[i];if(!l||!l[1].trim())return false;
  cyMedia('seek',l[0]+lyrShift());p.classList.remove('hit');void p.offsetWidth;p.classList.add('hit');setTimeout(()=>p.classList.remove('hit'),1000);lyFree(1);LY.vi=-9;LY.i=-2;lyrTick();return true}
 $('pLy').addEventListener('click',lyTap);
 let lyJump=false;/* L6: the Lyrics tab opens at the line being sung, playing or paused, without a long scroll to it */
@@ -4053,22 +4086,22 @@ function lyrTick(){
  if(!LY.d){$('lyr').hidden=true;$('ly1').hidden=true;return}
  if(LY.d.s&&au.yt&&!LY.d.off&&!lyrFits()&&LY.rf!==tr.k+'|'+Math.round(lyrDur())){LY.rf=tr.k+'|'+Math.round(lyrDur());lyrRefit(tr)}
  let i=-1,L;
- if(lyrTimed()){L=lrcParse(LY.d.s);const t=(au.currentTime||0)-lyrShift()+.3;for(let j=0;j<L.length;j++){if(L[j][0]<=t)i=j;else break}}
- if(i===LY.i&&!$('lyr').hidden)return;LY.i=i;$('lyr').hidden=false;
+ let t=0;if(lyrTimed()){L=lyrRows();t=lyClock()-lyrShift()+.3;for(let j=0;j<L.length;j++){if(L[j][0]<=t)i=j;else break}}
+ awake();if(L)lyDots(i,t-.3);if(i===LY.i&&!$('lyr').hidden){if(L&&!WD.in)lyWd();return}LY.i=i;$('lyr').hidden=false;
  if(L){const now=i>=0?L[i][1]:'',nx=L.slice(i+1).find(x=>x[1]);$('lyrNow').textContent=now||(i<0?'♪':'♪');$('lyrNext').textContent=nx?nx[1]:''}
  else{const P=lyrLines().filter(x=>x.trim());$('lyrNow').textContent=P[0]||'';$('lyrNext').textContent='Tap for all the words'}
  fitLyr();ly1Set(L?(i>=0?L[i][1]:'')||'♪':$('lyrNow').textContent);lyvSync(i);
  $('lyr').setAttribute('aria-label','Lyrics: '+($('lyrNow').textContent==='♪'?'music':$('lyrNow').textContent)+'. Show all the words');
- if(tabOn==='Ly'){if(!$('pLy').querySelector('.lyrics'))renderLy();const bx=$('pLy').querySelector('.lyrics');if(bx&&L){const ps=bx.querySelectorAll('p');ps.forEach((p,j)=>p.classList.toggle('on',j===i));if(ps[i]&&!LH.at)bx.scrollTo({top:ps[i].offsetTop-bx.offsetTop-bx.clientHeight/2+ps[i].offsetHeight/2,behavior:calm()||lyJump?'auto':'smooth'})}}
+ if(tabOn==='Ly'){if(!$('pLy').querySelector('.lyrics'))renderLy();const bx=$('pLy').querySelector('.lyrics');if(bx&&L){const ps=bx.querySelectorAll('p');ps.forEach((p,j)=>p.classList.toggle('on',j===i));lyWords(ps,i);if(ps[i]&&!LH.at)bx.scrollTo({top:ps[i].offsetTop-bx.offsetTop-bx.clientHeight/2+ps[i].offsetHeight/2,behavior:calm()||lyJump?'auto':'smooth'})}}
 }
 function lyrSheet(){
  const timed=lyrTimed(),L=lyrLines();
- return `<section><div class="lyrics${timed?' lytm':''}">${L.map((x,j)=>`<p${timed&&j===LY.i?' class="on"':''}>${esc(x)||'&nbsp;'}</p>`).join('')}
+ return `<section><div class="lyrics${timed?' lytm':''}">${L.map((x,j)=>lyrP(x,j,timed&&j===LY.i)).join('')}
  <p class="fine">${timed?'The words follow the song. ':lyrNote()}Lyrics from LRCLIB.</p></div><button class="lyback" hidden>${$('lyBack').innerHTML}</button></section>`;
 }
 /* 4.3: lyrics in the cover's place (tap the cover or the lyrics icon; tap the words to get the cover back), and the
    optional single line under the song. Neither changes the size of anything on the player. */
-function lyOn(on){const v=$('v-playing'),was=v.classList.contains('lyon'),A=$('art'),r0=A.getBoundingClientRect();on=!!on;v.classList.toggle('lyon',on);$('lyv').hidden=!on;$('lyBtn').setAttribute('aria-pressed',on);if(on){fitArt();lyvRender()}else{lyFree(1);if(was)fitArt()}
+function lyOn(on){const v=$('v-playing'),was=v.classList.contains('lyon'),A=$('art'),r0=A.getBoundingClientRect();on=!!on;v.classList.toggle('lyon',on);$('lyv').hidden=!on;$('lyBtn').setAttribute('aria-pressed',on);if(on){fitArt();lyvRender()}else{lyFree(1);if(was)fitArt()}awake();
  if(on!==was&&!calm()&&curView==='playing'&&!sideWide()&&r0.width){const r=A.getBoundingClientRect(),o={duration:260,easing:'cubic-bezier(.2,.8,.3,1)'};if(r.width!==r0.width){A.animate([{borderRadius:(on?16:10)*r.width/r0.width+'px',boxShadow:'0 0 0 0 transparent',transformOrigin:'0 0',transform:`translate(${r0.left-r.left}px,${r0.top-r.top}px) scale(${r0.width/r.width})`},{transformOrigin:'0 0',transform:'none'}],o);v.querySelector('.info').animate([{opacity:0},{opacity:1}],o)}if(on)$('lyv').animate([{opacity:0},{opacity:1}],o)}}
 function lyvRender(){
  const v=$('lyv'),tr=songOf((curSt()||{}).now);if(v.hidden||!tr)return;
@@ -4076,11 +4109,11 @@ function lyvRender(){
  if(LY.k!==tr.k){lyrLoad(tr)}
  if(!LY.d){v.innerHTML=`<p class="fine">${LY.k===tr.k&&LY.got?lyrNone():'Looking for the words…'}</p>`;return}
  const timed=lyrTimed();v.classList.toggle('lytm',timed);
- v.innerHTML=lyrLines().map(x=>`<p>${esc(x)||'&nbsp;'}</p>`).join('')+`<p class="fine">${lyrNote()}Lyrics from LRCLIB.</p>`;
+ v.innerHTML=lyrLines().map((x,j)=>lyrP(x,j)).join('')+`<p class="fine">${lyrNote()}Lyrics from LRCLIB.</p>`;
  LY.vi=-9;lyvSync(timed?LY.i:-1);
 }
 function lyvSync(i){
- const v=$('lyv');if(v.hidden||!lyrTimed()||i===LY.vi)return;LY.vi=i;const ps=v.querySelectorAll('p:not(.fine)');ps.forEach((p,j)=>p.classList.toggle('on',j===i));
+ const v=$('lyv');if(v.hidden||!lyrTimed()||i===LY.vi)return;LY.vi=i;const ps=v.querySelectorAll('p:not(.fine)');ps.forEach((p,j)=>p.classList.toggle('on',j===i));lyWords(ps,i);
  const p=ps[i];if(p&&!LH.at)v.scrollTo({top:p.offsetTop-v.clientHeight*.35,behavior:calm()?'auto':'smooth'});
 }
 function ly1Set(t){
@@ -4297,17 +4330,21 @@ const npTop=()=>scrollTo({top:0,behavior:calm()?'auto':'smooth'});
   if(b.id==='miniGo'){if(curView==='playing')npTop();else location.hash='playing'}else if(b.id==='miniNext')$('next').click();else if(b.id==='miniPP')togglePlay();else if(b.id==='miniUp'){$('up').click();renderMini()}else if(b.id==='miniDown')$('down').click()},true)}
 /* car mode: five big buttons and nothing to aim at. The screen stays on while it is open. */
 let carFrom=null,carLock=null;
+/* who wants the screen kept on: car mode while it is open, and timed words while they show and the music plays, for 20 minutes after the last touch */
+let AWK=false,seenAt=0;for(const v of ['pointerdown','keydown'])document.addEventListener(v,()=>{seenAt=nowMs()},{capture:true,passive:true});
+const lyLit=()=>{const b=lyBox();return curView==='playing'&&wantPlay&&!au.paused&&!!LY.d&&lyrTimed()&&!!b&&!!b.offsetWidth&&nowMs()-seenAt<12e5};
+function awake(){const on=!document.hidden&&(!$('car').hidden||lyLit());if(on!==AWK){AWK=on;carAwake(on)}}
 function carAwake(on){const n=N();if(n&&n.awake){n.awake({on}).catch(()=>{});return}
- try{if(on&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{if($('car').hidden)l.release();else carLock=l}).catch(()=>{});else if(!on&&carLock){carLock.release().catch(()=>{});carLock=null}}catch(e){}}
-function carOn(){const st=curSt();if(!st||!st.now)return;if(sheetOpen())closeSheet();carFrom=document.activeElement;$('car').hidden=false;behind();document.body.style.overflow='hidden';ppState='';renderPlaying();renderMini();renderPreview();carAwake(true);$('carPP').focus({preventScroll:true});backState()}
-function carOff(){if($('car').hidden)return;$('car').hidden=true;behind();document.body.style.overflow='';carAwake(false);if(carFrom&&carFrom.focus&&document.contains(carFrom))carFrom.focus({preventScroll:true});backState()}
+ try{if(on&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{if(!AWK)l.release();else carLock=l}).catch(()=>{});else if(!on&&carLock){carLock.release().catch(()=>{});carLock=null}}catch(e){}}
+function carOn(){const st=curSt();if(!st||!st.now)return;if(sheetOpen())closeSheet();carFrom=document.activeElement;$('car').hidden=false;behind();document.body.style.overflow='hidden';ppState='';renderPlaying();renderMini();renderPreview();awake();$('carPP').focus({preventScroll:true});backState()}
+function carOff(){if($('car').hidden)return;$('car').hidden=true;behind();document.body.style.overflow='';awake();if(carFrom&&carFrom.focus&&document.contains(carFrom))carFrom.focus({preventScroll:true});backState()}
 $('carBtn').onclick=carOn;$('carExit').onclick=carOff;
 /* car mode: the station name is a big button that steps to the next pinned station (or the next saved one) */
 const carList=()=>{const p=DB.pins.map(id=>DB.stations.find(x=>x.id===id)).filter(Boolean);return p.length>1?p:DB.stations.filter(x=>!isAuto(x)&&x.kind!=='playlist')};
 $('carSt').onclick=()=>{const L=carList(),i=L.findIndex(x=>x.id===DB.cur),x=L[(i+1)%L.length];if(x&&x.id!==DB.cur)openStation(x)};
 $('carPP').onclick=togglePlay;$('carNext').onclick=()=>$('next').click();$('carPrev').onclick=()=>$('prev').click();$('carUp').onclick=()=>{$('up').click();renderMini()};$('carDown').onclick=()=>$('down').click();
 $('car').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();carOff();return}if(e.key!=='Tab')return;const L=[...$('car').querySelectorAll('button:not([disabled])')],i=L.indexOf(document.activeElement);e.preventDefault();L[(i+(e.shiftKey?L.length-1:1))%L.length].focus()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('car').hidden)carAwake(true)});
+document.addEventListener('visibilitychange',()=>{awake()});
 /* Home: My Cyren (every station of yours in one mix, steered by a mood) and Jump back in (the last four you played) */
 const MYM=[['','Anything',3]];
 /* a mood turns My Cyren: energy, and how adventurous (or deep) it is */
