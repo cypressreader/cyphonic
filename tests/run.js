@@ -1792,6 +1792,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(r.done[0] === 0 && r.done[1] && r.liked > 0 && r.back === 0 && r.more > 0, 'finished songs add no style to a station, a Like or a word to Cyren does: ' + JSON.stringify(r));
     await ctx.close();
   };
+  tests['25 Dec review: Apple’s names for kinds of music land in the right family and language, checked as a whole table'] = async () => {
+    const { ctx, page } = await open();
+    const W = { 'latin/es': 'Latin|Pop Latino|Urbano latino|Música Mexicana|Música tropical|Baladas y Boleros|Contemporary Latin|Regional Mexicano|Salsa y Tropical|Bachata|Corridos|Norteño|Cumbia|Cuban', 'latin/pt': 'Brazilian|Sertanejo|MPB|Forró|Pagode|Samba|Baile Funk|Funk Carioca', 'latin/': 'Bossa Nova', 'african/af': 'Afrobeats|Afro-Beat|Afro-Pop|Afro-fusion|Afro-Soul|Amapiano|Highlife|African|Alte|Alté',
+      'reggae/': 'Reggae|Roots Reggae|Modern Dancehall|Dancehall|Dub|Lovers Rock|Ska', 'dance/': 'Dance|Electronic|Electronica|House|Afro House|Tropical House|Techno|Trance|Dubstep', 'rock/': 'Rock|Alternative|Adult Alternative|Indie Rock|Soft Rock|Hard Rock|Goth Rock|Grunge|New Wave|Pop/Rock|Britpop'.replace('|Britpop', ''), 'rock/es': 'Rock y Alternativo', 'rock/tr': 'Turkish Alternative',
+      'hiphop/': 'Hip-Hop/Rap|Rap|East Coast Rap|Latin Rap|Alternative Rap', 'soul/': 'R&B/Soul|Soul|Neo-Soul|Funk|Disco|Motown|Contemporary R&B', 'country/': 'Country|Americana|Singer/Songwriter|Alternative Folk|Contemporary Folk|Bluegrass', 'jazz/': 'Jazz|Latin Jazz|Vocal Jazz|Blues|Chicago Blues|Smooth Jazz', 'classical/': 'Classical|Classical Crossover|Soundtrack|Opera|Original Score', 'pop/': 'Pop|Indie Pop|Vocal Pop|Traditional Pop', 'pop/ko': 'K-Pop', 'pop/ja': 'J-Pop', 'metal/': 'Metal', 'punk/': 'Punk|Hardcore', 'gospel/': 'Gospel|Christian|CCM'.replace('|CCM', '') };
+    const bad = await S(page, W => { const o = []; for (const k in W) for (const g of W[k].split('|')) { const v = fam(g) + '/' + langOf0({ t: '', a: '', it: { g } }); if (v !== k) o.push(g + ': ' + v + ' not ' + k); } return o; }, W);
+    eq(bad.join('; '), '', 'every kind in the table is where it belongs');
+    const r = await S(page, () => { const o = {}, w = (a, tags) => { CACHE.set('atag', artistKey(a), tags); return famOf({ t: 'x', a, it: { g: 'Worldwide' } }); };
+      o.um = w('Umm K', [['arabic', 5], ['egyptian folk', 3]]); o.fk = w('Fela', [['afrobeat', 5]]); o.none = famOf({ t: 'x', a: 'Nobody', it: { g: 'Worldwide' } });
+      o.l = [['வணக்கம்', ''], ['Yalnızlık', ''], ['x', 'Tamil']].map(([t, g]) => langOf0({ t, a: '', it: { g } })).join(); o.nb = ['dance', 'reggae', 'soul', 'country', 'african'].map(f => +!!offKind('african', f)).join(''); o.tag = ['bossa nova', 'música mexicana', 'tamil', 'turkish'].map(t => (LTAG.find(([, re]) => re.test(t)) || [''])[0]).join(); return o; });
+    eq(JSON.stringify(r), '{"um":"","fk":"african","none":"","l":"ta,tr,ta","nb":"00010","tag":"pt,es,ta,tr"}', 'Worldwide asks the fans’ words; Tamil and Turkish are known; African music has neighbors'); await ctx.close();
+    /* a saved station learns its kind again, once */
+    const o2 = await open({ store: { v: 1, stations: [{ id: 'g1', sk: 'a|grupo', name: 'Grupo', g: 'música mexicana', lang: '', seeds: [{ type: 'artist', a: 'Grupo' }], adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] }] } });
+    ok(await S(o2.page, () => DB.stations[0].g === undefined && DB.stations[0].lang === undefined && DB.gm === 1), 'a station saved with the old table learns its kind and language again'); await o2.ctx.close();
+  };
   tests['25 Dec review: a station that sings in one language stays in it, asks for more songs in it, and never leans on one album'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);

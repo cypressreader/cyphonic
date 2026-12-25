@@ -1314,7 +1314,9 @@ let DB=fresh0();
 let BADSTART=false;
 try{const raw=localStorage.getItem(DBK);if(raw){let j=null;try{j=JSON.parse(raw)}catch(e){}if(j&&j.v===1)DB=Object.assign(fresh0(),j);else{BADSTART=true;try{localStorage.setItem(DBK+'.bad',raw)}catch(e){}}}}catch(e){}
 /* 25 Dec review: artists you added in Tune carry a mark (v). Once, on stations from before it, by what each kind of station starts with */
-function vMark(){if(DB.vm)return;DB.vm=1;for(const st of DB.stations){const sk=st.sk||'';if(!st.seeds||st.kind==='playlist'||st.blend||st.trail||st.built||/^(liked$|mood:|mix:|shuffle$|gems$|next:|roots:|scene:|air:)/.test(sk))continue;
+function vMark(){/* the table of music kinds changed: a station learns its kind and language again, once, from its own songs */
+ if(!DB.gm){DB.gm=1;for(const st of DB.stations)if(st.kind!=='playlist'){delete st.g;delete st.lang}}
+ if(DB.vm)return;DB.vm=1;for(const st of DB.stations){const sk=st.sk||'';if(!st.seeds||st.kind==='playlist'||st.blend||st.trail||st.built||/^(liked$|mood:|mix:|shuffle$|gems$|next:|roots:|scene:|air:)/.test(sk))continue;
  st.seeds.forEach((s,i)=>{if(i&&s.type!=='song'&&(!sk||/^[sal]\||^plst:/.test(sk)||/^tag:/.test(sk)&&(i>=5||(st.tagA||[]).length<30&&!(st.tagA||[]).includes(artistKey(s.a)))||/^wd:/.test(sk)&&i>=6))s.v=1})}}
 vMark();
 /* likes became per station (14 Dec 2026): a station's own thumbs up, from before, count for it */
@@ -1453,7 +1455,12 @@ const BADVER=/\b(karaoke|tribute|instrumental version|made famous|originally per
 const LIVEVER=/\b(live|demo|acoustic version|remix)\b/i;
 const REDO=/\b(re-?recorded|re-?recording|remaster(ed)?|\d{4} version)\b/i, HITSALB=/\b(greatest hits|best of|the hits|collection|essentials?|anthology|now that.s what)\b/i;
 /* ---------- what a station may play: era, how far it roams, clean lyrics, blocked artists ---------- */
-const GFAM=[[/hip.?hop|rap/i,'hiphop'],[/r&b|soul|funk|motown|disco/i,'soul'],[/country|americana|bluegrass|folk|singer/i,'country'],[/electronic|dance|house|techno|edm|dubstep|trance/i,'dance'],[/jazz|blues/i,'jazz'],[/classical|opera|soundtrack|score/i,'classical'],[/latin|reggaeton|salsa|mexicano|urbano/i,'latin'],[/reggae|ska|dancehall/i,'reggae'],[/christian|gospel/i,'gospel'],[/metal/i,'metal'],[/punk|hardcore|emo\b/i,'punk'],[/rock|alternative|grunge|new wave/i,'rock'],[/pop/i,'pop']];
+/* 25 Dec review (world4): Apple's names today. First match wins, so the rows whose names carry another kind's word come first: Modern Dancehall is not dance,
+   Baile Funk is not funk, Afro-Pop is not pop. Alte, a Nigerian style, is a whole word only: it also starts Alternative */
+const GFAM=[[/dancehall|lovers rock|\bdub\b|reggae(?!ton)/i,'reggae'],[/afro[ -]?(?:beat|pop|fusion|soul|swing)|amapiano|highlife|(?<!north )\bafrican\b|(?:^|[^\p{L}])alt[eé](?!\p{L})/iu,'african'],
+ [/mexican|corrido|norte[nñ]|\bbanda\b|bachata|cumbia|merengue|salsa|bolero|mariachi|vallenato|tropical(?! house)|\bcuban|brazil|brasil|sertanejo|forr[oó]|pagode|\bsamba\b|bossa|\bmpb\b|(?:baile|carioca) ?funk|funk carioca/i,'latin'],[/hip.?hop|rap/i,'hiphop'],[/r&b|soul|funk|motown|disco/i,'soul'],[/country|americana|bluegrass|folk|singer/i,'country'],[/electronic|dance|house|techno|edm|dubstep|trance/i,'dance'],[/jazz|blues/i,'jazz'],[/classical|opera|soundtrack|score/i,'classical'],[/latin|reggaeton|salsa|mexicano|urbano/i,'latin'],[/reggae|ska|dancehall/i,'reggae'],[/christian|gospel/i,'gospel'],[/metal/i,'metal'],[/punk|hardcore|emo\b/i,'punk'],[/rock|alternative|grunge|new wave/i,'rock'],[/pop/i,'pop']];
+/* Apple files some artists only as "Worldwide" (Umm Kulthum): the fans' style words say the kind, or nothing does and the song is not judged by kind */
+const famOf=c=>{const g=c&&c.it&&c.it.g;if(!g)return '';if(!/^(?:worldwide|world(?: music)?|music)$/i.test(g))return fam(g);for(const [t] of CACHE.get('atag',artistKey(c.a))||[]){const h=GFAM.find(x=>x[0].test(t));if(h&&!/country|classical|gospel/.test(h[1]))return h[1]}return ''};
 const fam=g=>{for(const [re,f] of GFAM)if(re.test(g))return f;return String(g||'').toLowerCase()};
 const ERAS=[['','Any year'],['1950','50s'],['1960','60s and earlier'],['1970','70s'],['1980','80s'],['1990','90s'],['2000','00s'],['2010','10s'],['2020','20s'],['new','Last 2 years']];
 const NEAR=[['Stay close','Only songs in the same kind of music as the station’s first artist'],['Mostly close','Nearly all the same kind of music'],['Nearby','Mostly the same kind of music, with a few neighbors'],['Roam','A good mix of nearby styles'],['Wander','Anything fans also play, whatever the genre']];
@@ -1472,7 +1479,7 @@ function fits(st,c){
  const it=c.it;if(!it)return true;
  if(DB.clean&&it.x)return false;
  if(!DB.hol&&holG(it.g))return false;
- if(rng(st)===1&&st.g&&it.g&&fam(it.g)!==st.g)return false;
+ if(rng(st)===1&&st.g&&it.g&&fam(it.g)!==st.g&&famOf(Object.assign({},c,{it}))!=='')return false;
  return true}
 /* a song in line that can't be judged yet: its year or Apple's details are still unknown */
 const unsure=(st,c)=>!c.it&&!c.dead&&((st.era&&!yearOf(c))||DB.clean||rng(st)===1);
@@ -2001,7 +2008,7 @@ function relOf(st){const rt=rtOf(st);if(rt.rel&&rt.relN===rt.cands.size+'/'+rt.s
  for(const c of rt.cands.values()){const ak=artistKey(c.a);
   if(c.src==='own'||c.src==='seed'||c.src==='sim'||c.src==='air')R.add(ak);else if(c.src==='fans'&&c.rank<80)n[ak]=(n[ak]||0)+1;
   if(c.src==='own'||c.src==='seed'){featsOf(c).forEach(x=>R.add(x));if(c.it){const l=langOf(c);ls[l]=(ls[l]||0)+1;ln++}}
-  if((c.src==='own'||c.src==='seed')&&c.it&&c.it.g){const f=fam(c.it.g);gs[f]=(gs[f]||0)+1}}
+  if((c.src==='own'||c.src==='seed')&&c.it&&c.it.g){const f=famOf(c);if(f)gs[f]=(gs[f]||0)+1}}
  rt.two=new Set(Object.keys(n).filter(k=>n[k]>=2));
  if(!st.g&&st.kind!=='playlist'&&!isAuto(st)){const b=Object.entries(gs).sort((a,b)=>b[1]-a[1])[0];if(b&&b[1]>=2)st.g=b[0]}
  if(st.lang===undefined&&ln>=3&&st.kind!=='playlist'&&!isAuto(st)){const b=Object.entries(ls).sort((a,b)=>b[1]-a[1])[0];st.lang=b[0]&&b[1]>=ln*.6?b[0]:''}
@@ -2046,12 +2053,14 @@ const bpmD=(a,b)=>Math.min(Math.abs(a-b),Math.abs(2*a-b),Math.abs(a-2*b));
 function langOf(c){if(c.lz&&c.lz[0]===c.it)return c.lz[1];const r=langOf0(c);if(c.it)try{Object.defineProperty(c,'lz',{value:[c.it,r],writable:true,configurable:true})}catch(e){}return r}
 function langOf0(c){const x=(c.t||'')+' '+(c.a||''),g=(c.it&&c.it.g)||'';
  if(/[\uac00-\ud7af]/.test(x)||/k-?pop/i.test(g))return 'ko';if(/[\u3040-\u30ff]/.test(x)||/j-?pop|anime|enka/i.test(g))return 'ja';
- if(/[\u4e00-\u9fff]/.test(x)||/c-?pop|mandopop|cantopop/i.test(g))return 'zh';if(/[\u0400-\u04ff]/.test(x))return 'ru';if(/[\u0600-\u06ff]/.test(x)||/arabic/i.test(g))return 'ar';
- if(/[\u0900-\u0a7f]/.test(x)||/bollywood|indian|punjabi/i.test(g))return 'hi';if(fam(g)==='latin'||/brazil|mpb|sertanejo|pagode|tropical|flamenco/i.test(g))return 'es';
- if(/french|chanson|variété/i.test(g))return 'fr';if(/afro|highlife|african/i.test(g))return 'af';return ''}
+ if(/[\u4e00-\u9fff]/.test(x)||/c-?pop|mandopop|cantopop/i.test(g))return 'zh';if(/[\u0400-\u04ff]/.test(x)||/russian/i.test(g))return 'ru';if(/[\u0600-\u06ff]/.test(x)||/arabic|north african|maghreb|\brai\b/i.test(g))return 'ar';
+ if(/[\u0b80-\u0bff]/.test(x)||/tamil/i.test(g))return 'ta';if(/[ğıİ]/.test(x)||/turkish|\bhalk\b|arabesk/i.test(g))return 'tr';
+ if(/[\u0900-\u0a7f]/.test(x)||/bollywood|indian|punjabi/i.test(g))return 'hi';if(/brazil|brasil|\bmpb\b|sertanejo|pagode|forr[oó]|\bsamba\b|(?:baile|carioca) ?funk|funk carioca|portugu|\bfado\b/i.test(g))return 'pt';
+ if(fam(g)==='latin'&&!/bossa/i.test(g)||/flamenco|y alternativo|spanish|espa[nñ]ol/i.test(g))return 'es';
+ if(/french|chanson|variété/i.test(g))return 'fr';if(/afro(?! house)|highlife|african|amapiano/i.test(g)||fam(g)==='african')return 'af';return ''}
 /* 25 Dec review (Kendrick Lamar third on Bad Bunny radio): the language an artist sings in, from their songs in the pool, or else the fans' style words.
    null when nothing says, so nobody is held back on a guess; '' is English or unknown to Apple's kinds */
-const LTAG=[['es',/latin|reggaet|spanish|español|bachata|salsa|merengue|cumbia|corrido|norteñ|mariachi|flamenco|bolero|dembow|regional mexican|brazil|bossa|samba|mpb|sertanejo|\bfado/],['ko',/k ?pop|korean/],['ja',/j ?(pop|rock)|japanese|city pop|enka/],['zh',/c ?pop|mandopop|cantopop|chinese/],['hi',/bollywood|hindi|filmi|punjabi|indian pop/],['fr',/french|chanson|francophone/],['af',/afro|highlife|amapiano|african/],['ar',/arab|\bra[iï]$/],['ru',/russian/]];
+const LTAG=[['pt',/brazil|brasil|bossa|samba|\bmpb|sertanejo|pagode|forr[oó]|baile funk|funk carioca|portugu|\bfado/],['es',/latin|reggaet|spanish|español|bachata|salsa|merengue|cumbia|corrido|norteñ|mariachi|flamenco|bolero|dembow|regional mexican|m[uú]sica mexicana/],['ta',/tamil|kollywood/],['tr',/turkish|türk|anatolian/],['ko',/k ?pop|korean/],['ja',/j ?(pop|rock)|japanese|city pop|enka/],['zh',/c ?pop|mandopop|cantopop|chinese/],['hi',/bollywood|hindi|filmi|punjabi|indian pop/],['fr',/french|chanson|francophone/],['af',/afro|highlife|amapiano|african/],['ar',/arab|\bra[iï]$/],['ru',/russian/]];
 function langOfA(st,ak){const rt=rtOf(st),sig=TAGV+'/'+rt.cands.size;if(rt.lgN!==sig){rt.lgN=sig;rt.lg=new Map()}if(rt.lg.has(ak))return rt.lg.get(ak);
  if(!rt.lgA||rt.lgAN!==rt.cands.size){rt.lgAN=rt.cands.size;rt.lgA=new Map();for(const c of rt.cands.values()){const a=artistKey(c.a),l=langOf(c);if(!c.it&&!l)continue;const m=rt.lgA.get(a)||{};m[l]=(m[l]||0)+1;rt.lgA.set(a,m)}}
  const m=rt.lgA.get(ak),T=CACHE.get('atag',ak);let r=null;
@@ -2065,7 +2074,7 @@ const offLang=(st,c)=>{if(!st.lang||c.tag||rng(st)>=5)return false;const ak=arti
 function tagVet(st){if(!st||st.kind==='playlist'||isAuto(st)||rng(st)>=5)return;const bad=(st.queue||[]).filter((q,i)=>(i||(st.plays||0)<2)&&q.tag!=='variety'&&!q.pin&&!q.vetd&&q.src!=='seed'&&(stray(st,q)||offLang(st,q)));
  if(!bad.length)return;bad.forEach(q=>q.vetd=1);const was=st.queue;st.queue=was.filter(q=>!bad.includes(q));fillQueue(st);if(curSt()===st)renderUpNext()}
 /* G6: a metal or punk song still belongs on a rock station; on a metal or punk station, plain rock is off the kind */
-const offKind=(sg,cf)=>cf!==sg&&!(sg==='rock'&&(cf==='metal'||cf==='punk'));
+const offKind=(sg,cf)=>cf!==sg&&!(sg==='rock'&&(cf==='metal'||cf==='punk'))&&!(sg==='african'&&/^(dance|reggae|soul)$/.test(cf));/* African music has neighbors, or its stations would be too narrow */
 /* S1: which kind of pick (the artist's own songs, artists like them, what fans also play) earns likes or skips here */
 /* M2: you liked a song by an artist new to you: another of theirs comes up within the next few songs */
 async function newAgain(st,tr){if(!st||st.kind==='playlist')return;let L=[];try{L=await itArtistSongs(tr.a)}catch(e){return}if(curSt()!==st)return;
@@ -2170,7 +2179,7 @@ function scoreC(st,c,ctx){
   /* the wrong version: a live take, cover, remix or karaoke track listed as the song itself is held back, unless the station is about that kind.
      Hard only when the song's own name or album says so too; Gemini alone can mistake an original for a cover (trial runs), so its word alone is a gentle push */
   if(X.v&&X.v!=='original'&&VERW[X.v]&&!VERW[X.v].test(stVer(st))){const nm=((c.it&&(c.it.t+' '+(c.it.alb||'')))||'');w*=VERW[X.v].test(nm)?.03:/^(live|karaoke|sped_up|slowed)$/.test(X.v)?.3:X.v==='acoustic'||X.v==='demo'?.8:.6}}
- {const r=rng(st),k=OFFK[r];if(k<1&&st.g&&c.it&&c.it.g&&offKind(st.g,fam(c.it.g)))w*=k;if(stray(st,c))w*=STRAY[r];
+ {const r=rng(st),k=OFFK[r];const kf=k<1&&st.g&&famOf(c);if(kf&&offKind(st.g,kf))w*=k;if(stray(st,c))w*=STRAY[r];
   /* P1: the tally. Deezer naming the artist as related counts as one more list. Two lists: the old 30% lift; three or more: the heart of the station;
      named once, far down one list: it has to earn its place */
   if(!c.tag&&c.src!=='own'&&c.src!=='seed'){const dk=rtOf(st).dzK,n=(c.nv||0)+(dk&&dk.has(ak)?1:0);if(n>=3)w*=1.45+Math.min(.35,.12*(c.v||0));else if(n===2)w*=1.3;else if(c.src==='fans'&&c.rank>40)w*=.8}
@@ -2206,7 +2215,7 @@ function scoreC(st,c,ctx){
  /* M1: the mood changes gradually: a sad song right after a cheerful one is held back */
  if(!c.tag&&ctx.mood!=null){const m=moodOf(c);if(m!=null)w*=Math.exp(-Math.abs(m-ctx.mood)/.8)}
  /* D3: a change of kind goes through a bridge: an artist with songs on both sides */
- const cf=c.it&&c.it.g?fam(c.it.g):'';
+ const cf=famOf(c);
  if(!c.tag&&cf&&ctx.pf&&offKind(ctx.pf,cf)&&offKind(cf,ctx.pf)){const af=ctx.af;if(!((af.get(ak)||new Set()).has(ctx.pf)||(af.get(ctx.pa)||new Set()).has(cf)))w*=.5}
  /* D4: no two songs over 7 minutes in a row, except where long songs are the point */
  if(!c.tag&&ctx.plong&&c.it&&c.it.ms>420000&&!/^(jazz|classical)$/.test(st.g||'')&&!/ambient|new age|post-rock|drone/i.test(c.it.g||''))w*=.2;
@@ -2232,7 +2241,7 @@ function panelCtx(st,prev){const rt=rtOf(st),q=st.queue||[];
  const seq=[];for(const h of DB.hist){if(h.sid===st.id&&seq.push(h)>=25)break}seq.reverse();if(st.now&&(!seq.length||seq[seq.length-1].k!==st.now.k))seq.push(st.now);seq.push(...q);
  const ra=new Map(),T=new Set();seq.slice(-20).forEach(x=>T.add(baseT(x.t)));
  for(let i=seq.length-1,d=1;i>=0&&d<6;i--,d++)for(const x of [artistKey(x0(seq[i]).a)].concat(featsOf(x0(seq[i]))))if(!ra.has(x))ra.set(x,d);
- if(!rt.af||rt.afN!==rt.cands.size){rt.afN=rt.cands.size;rt.af=new Map();for(const c of rt.cands.values())if(c.it&&c.it.g){const a=artistKey(c.a);(rt.af.get(a)||rt.af.set(a,new Set()).get(a)).add(fam(c.it.g))}}
+ if(!rt.af||rt.afN!==rt.cands.size){rt.afN=rt.cands.size;rt.af=new Map();for(const c of rt.cands.values())if(c.it&&c.it.g){const a=artistKey(c.a);(rt.af.get(a)||rt.af.set(a,new Set()).get(a)).add(famOf(c))}}
  const al=new Map();if(starOf(st))seq.slice(-24).forEach(x=>{const a=albK(x);if(a)al.set(a,(al.get(a)||0)+1)});
  const div={dec:{},fam:{},n:0};for(const x of q.slice(-6)){div.n++;const y=yearOf(x);if(y)div.dec[Math.floor(y/10)]=(div.dec[Math.floor(y/10)]||0)+1;const f=x.it&&x.it.g&&fam(x.it.g);if(f)div.fam[f]=(div.fam[f]||0)+1}
  const pit=prev&&prev.it;
@@ -2525,7 +2534,7 @@ async function playTrack(st,tr,o){
   if(ytWanted()){ytLooking=tr.k;renderPreview();try{y0=await ytFind(tr,it||{art:tr.art||'',ms:0})}catch(e){}if(ytLooking===tr.k)ytLooking='';if(my!==tok)return}
   if(!y0.length){tr.dead=true;const c=rtOf(st).cands.get(tr.k);if(c)c.dead=true;return advance(st,{quiet:true,dead:true})}
   it=Object.assign({art:tr.art||'',ms:0,alb:'',url:''},it||{},{prev:''});tr.it=it}
- if(!st.g&&st.kind!=='playlist'&&!isAuto(st)&&it.g&&artistKey(tr.a)===artistKey(st.seeds[0].a))st.g=fam(it.g);
+ if(!st.g&&st.kind!=='playlist'&&!isAuto(st)&&it.g&&artistKey(tr.a)===artistKey(st.seeds[0].a))st.g=famOf(tr);
  if(!o.back&&!fits(st,tr)){
   if(++misfit>15){misfit=0;wantPlay=false;loadingNow=false;renderPlaying();toast('Few songs fit this station’s era and range. Loosen them under Tune.');return}
   return advance(st,{quiet:true})}
@@ -3514,13 +3523,13 @@ function aiWhy(st,tr,ev){
  openSheet('Tell Cyren',`<section><label for="aiIn" class="sub" style="display:block;margin:0 0 12px"><b>${esc(tr.t)}</b> · ${esc(tr.a)}<br>${ask}</label>${B.length?`<div class="whyg">${B.map(([o,l])=>`<button class="btn" data-o="${o}">${esc(l)}</button>`).join('')}</div>`:''}<textarea id="aiIn" class="aiT one" rows="1" maxlength="500" enterkeyhint="send" placeholder="Or say it in your own words"></textarea>
  <button class="btn solid" data-o="aisend" data-needs="aiIn" disabled hidden style="margin-top:12px">Send</button></section>`,null,'ai');
 }
-const KINDW={hiphop:'hip hop',dance:'dance music',soul:'soul',country:'country',jazz:'jazz',classical:'classical',latin:'Latin',reggae:'reggae',gospel:'gospel',metal:'metal',punk:'punk',rock:'rock',pop:'pop'};
+const KINDW={african:'African music',hiphop:'hip hop',dance:'dance music',soul:'soul',country:'country',jazz:'jazz',classical:'classical',latin:'Latin',reggae:'reggae',gospel:'gospel',metal:'metal',punk:'punk',rock:'rock',pop:'pop'};
 /* 25 Dec review: Say why in one tap */
 function whyTap(o){const {st,tr}=AIQ;
  if(o==='wyart'){if(curSt()===st)banArtist(tr.a);return}
  if(o==='wytired'){const k=tr.k,q=st.queue;DB.tired[k]=nowMs()+30*DAY;st.queue=(st.queue||[]).filter(x=>x.k!==k);save();closeSheet();toast(`${tr.t} is hidden for a month.`,()=>{delete DB.tired[k];save()});if(st.kind!=='playlist'&&curSt()===st){fillQueue(st);renderUpNext()}return}
  closeSheet();
- if(o==='wykind'){const g=fam(tr.it.g),w=KINDW[g]||g;const undo=aiDo(st,{actions:[{do:'less_genre',name:g==='hiphop'?'hip hop':g==='dance'?'dance':w}]});save();toast(`Much less ${w} on this station.`,undo);return}
+ if(o==='wykind'){const g=fam(tr.it.g),w=KINDW[g]||g;const undo=aiDo(st,{actions:[{do:'less_genre',name:g==='hiphop'?'hip hop':g==='dance'?'dance':g==='african'?'afro':w}]});save();toast(`Much less ${w} on this station.`,undo);return}
  const c0=Object.assign({},CALM),q0=(st.queue||[]).slice(),s=sndOf(tr);Object.assign(CALM,{id:st.id,b:s?s.en:7,d:2.5});if(sitN()<0)sitTick();
  st.queue=q0.filter(q=>{const e=sndOf(q);return q.pin||(e&&e.en<=CALM.b-1.5)});fillQueue(st);if(curSt()===st)renderUpNext();save();
  toast('Calmer songs for the rest of this listen.',()=>{Object.assign(CALM,c0);st.queue=q0.filter(q=>!(st.now&&q.k===st.now.k));fillQueue(st);if(curSt()===st)renderUpNext();save()})}
@@ -5526,7 +5535,7 @@ function moodSeeds(){
  return out;
 }
 /* Made for you: a daily mix for each kind of music you thumb up, from the artists you warmed, a different handful each day */
-const FAMN={hiphop:'Hip-hop',soul:'Soul and R&B',country:'Country and folk',dance:'Dance',jazz:'Jazz and blues',classical:'Classical',latin:'Latin',reggae:'Reggae',gospel:'Gospel',rock:'Rock',pop:'Pop'};
+const FAMN={hiphop:'Hip-hop',soul:'Soul and R&B',country:'Country and folk',dance:'Dance',jazz:'Jazz and blues',classical:'Classical',latin:'Latin',reggae:'Reggae',gospel:'Gospel',rock:'Rock',pop:'Pop',african:'Afrobeats'};
 function dailyMixes(){
  const by={};for(const [k,a] of warmArtists()){const t=CACHE.get('top',k),g=t&&t[0]&&t[0].g?fam(t[0].g):'';const f=FAMN[g]?g:'all';(by[f]=by[f]||[]).push(a.n||k)}
  let out=Object.entries(by).filter(([f,l])=>f!=='all'&&l.length>=2).sort((a,b)=>b[1].length-a[1].length).slice(0,3).map(([f,l])=>({f,name:FAMN[f]+' mix',arts:l}));
