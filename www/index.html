@@ -1359,7 +1359,7 @@ const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:5
   this.dirty.clear()},
  names(){const L=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('cyphonic.c.'))L.push(k.slice(11))}return L},
  /* lists and texts any service gives again at once go first; what took listening or many questions to learn (how songs sound, which video is right) goes last */
- cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag3','chart3','live2','lbpl','lrc2','lrc3','wiki','facts','roots','lab','cred3','ver'],
+ cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag4','chart3','live2','lbpl','lrc2','lrc3','wiki','facts','roots','lab','cred3','ver'],
  /* makes room for `want` characters: the oldest half of the biggest cheap note book, and again; false when there is nothing left to let go of */
  free(want){let got=0;const S=new Map(this.names().map(n=>[n,(localStorage.getItem('cyphonic.c.'+n)||'').length])),big=L=>L.sort((a,b)=>S.get(b)-S.get(a))[0];
   while(got<want&&S.size){const A=[...S.keys()],n=big(A.filter(x=>S.get(x)>2e4&&this.cheap.includes(x)))||big(A.filter(x=>S.get(x)>2e4))||big(A),m=this.ns(n),ks=Object.keys(m).sort((a,b)=>m[a][0]-m[b][0]);
@@ -1455,7 +1455,7 @@ const REDO=/\b(re-?recorded|re-?recording|remaster(ed)?|\d{4} version)\b/i, HITS
 /* ---------- what a station may play: era, how far it roams, clean lyrics, blocked artists ---------- */
 const GFAM=[[/hip.?hop|rap/i,'hiphop'],[/r&b|soul|funk|motown|disco/i,'soul'],[/country|americana|bluegrass|folk|singer/i,'country'],[/electronic|dance|house|techno|edm|dubstep|trance/i,'dance'],[/jazz|blues/i,'jazz'],[/classical|opera|soundtrack|score/i,'classical'],[/latin|reggaeton|salsa|mexicano|urbano/i,'latin'],[/reggae|ska|dancehall/i,'reggae'],[/christian|gospel/i,'gospel'],[/metal/i,'metal'],[/punk|hardcore|emo\b/i,'punk'],[/rock|alternative|grunge|new wave/i,'rock'],[/pop/i,'pop']];
 const fam=g=>{for(const [re,f] of GFAM)if(re.test(g))return f;return String(g||'').toLowerCase()};
-const ERAS=[['','Any year'],['1960','60s and earlier'],['1970','70s'],['1980','80s'],['1990','90s'],['2000','00s'],['2010','10s'],['2020','20s'],['new','Last 2 years']];
+const ERAS=[['','Any year'],['1950','50s'],['1960','60s and earlier'],['1970','70s'],['1980','80s'],['1990','90s'],['2000','00s'],['2010','10s'],['2020','20s'],['new','Last 2 years']];
 const NEAR=[['Stay close','Only songs in the same kind of music as the station’s first artist'],['Mostly close','Nearly all the same kind of music'],['Nearby','Mostly the same kind of music, with a few neighbors'],['Roam','A good mix of nearby styles'],['Wander','Anything fans also play, whatever the genre']];
 /* 4.6: how far it roams has five steps (st.r5); a station from before keeps its place: its old 1/2/3 is 1/3/5 */
 /* 6.2 (David: "tied to whatever the seed is, and only wander off if the user wants it to"): a station nobody has set
@@ -4978,7 +4978,8 @@ function doSearch(){
   for(const s of songs){const ak=artistKey(s.a);if(seen.has(ak))continue;seen.add(ak);if(ak&&(ak.includes(nv)||nv.includes(ak)))arts.push({type:'artist',a:s.a,art:s.art||'',aid:s.aid})}
   const te=tagEra(v),tg=te?te.tag:tagHit(v);
   sRes=(tg?[{type:'tag',a:tg,era:te?te.era:''}]:[]).concat(arts.slice(0,2)).concat(songs.slice(0,8).map(s=>({type:'song',t:s.t,a:s.a,r:s.r||'',it:s.lb?null:s,art:s.art||''})));
-  $('results').innerHTML=sRes.length?sRes.map((c,i)=>`<li class="lrow"><button class="row" style="min-width:0" data-pick="${i}" data-ty="${c.type}"><span class="thumb">${thumbOf({a:c.a,art:c.art})}</span><span class="meta"><b>${esc(c.type==='song'?c.t:c.type==='tag'?eraLab(c.era)+c.a+' radio':c.a)}</b><small>${esc(c.type==='song'?c.a:c.type==='tag'?'A kind of music':'Artist station')}</small></span></button>${srBtns(c,i)}</li>`).join(''):`<li class="empty">No match for “${esc(v)}”. Try the song title and the artist together.</li>`;
+  if(tg&&!tagLine(sRes[0]))tagLive(tg,sRes[0].era).then(()=>{const w=my===sN&&sRes[0]&&sRes[0].type==='tag'&&tagLine(sRes[0]),b=$('results').querySelector('[data-ty=tag] small');if(w&&b)b.textContent=w}).catch(()=>{});
+  $('results').innerHTML=sRes.length?sRes.map((c,i)=>`<li class="lrow"><button class="row" style="min-width:0" data-pick="${i}" data-ty="${c.type}"><span class="thumb">${thumbOf({a:c.a,art:c.art})}</span><span class="meta"><b>${esc(c.type==='song'?c.t:c.type==='tag'?eraLab(c.era)+c.a+' radio':c.a)}</b><small>${esc(c.type==='song'?c.a:c.type==='tag'?tagLine(c)||'A kind of music':'Artist station')}</small></span></button>${srBtns(c,i)}</li>`).join(''):`<li class="empty">No match for “${esc(v)}”. Try the song title and the artist together.</li>`;
  },TEST.fast?30:450);
 }
 $('q').oninput=doSearch;
@@ -5680,41 +5681,110 @@ function tagHit(v){const n=String(v).toLowerCase().replace(/\s+radio$/,'').repla
 /* C7 (20 Dec review): a kind of music with a decade ('90s alternative', 'soul 70s'), and a lineup chosen the way an editor would: three artists
    everyone agrees define the kind (the most played), two respected lesser-known ones, each from songs released in those years */
 function tagEra(v){const m=/(?:^|\s)'?((?:19|20)?\d0)'?s(?=\s|$)/i.exec(String(v));if(!m)return null;let d=+m[1];if(d<100)d+=d<30?2000:1900;if(d<1950||d>2020)return null;
- const tag=tagHit(String(v).replace(m[0],' ').trim());return tag?{tag,era:String(Math.max(d,1960))}:null}
+ const tag=tagHit(String(v).replace(m[0],' ').trim());return tag?{tag,era:String(d)}:null}
 const eraLab=e=>e?String(e).slice(2)+'s ':'';
+/* programs2 (25 Dec review): the kinds and decades people type most start from artists everyone agrees define them; the rest ask the live lists */
+const TAGTOP={};`
+jazz=Miles Davis,John Coltrane,Bill Evans,Thelonious Monk,Herbie Hancock,Charles Mingus,Duke Ellington
+jazz:1950=Miles Davis,Thelonious Monk,Sonny Rollins,Art Blakey & The Jazz Messengers,Clifford Brown,Dave Brubeck,Chet Baker
+jazz:1960=John Coltrane,Miles Davis,Bill Evans,Wayne Shorter,Lee Morgan,Herbie Hancock,Cannonball Adderley
+jazz:1970=Herbie Hancock,Weather Report,Chick Corea,Grover Washington, Jr.,Keith Jarrett,Pharoah Sanders
+smooth jazz=George Benson,Sade,Grover Washington, Jr.,Kenny G,David Sanborn,Boney James
+swing=Benny Goodman,Glenn Miller,Duke Ellington,Count Basie,Artie Shaw,Ella Fitzgerald
+blues=B.B. King,Muddy Waters,Howlin' Wolf,Buddy Guy,John Lee Hooker,Stevie Ray Vaughan,Etta James
+blues:1950=Muddy Waters,Howlin' Wolf,B.B. King,Little Walter,Elmore James,Jimmy Reed
+blues:1960=Muddy Waters,Howlin' Wolf,B.B. King,John Lee Hooker,Albert King,Otis Rush
+rock:1950=Chuck Berry,Elvis Presley,Little Richard,Buddy Holly,Jerry Lee Lewis,Eddie Cochran,Bo Diddley
+rock:1960=The Beatles,The Rolling Stones,Jimi Hendrix,The Who,The Doors,Cream,The Kinks
+rock:1970=Led Zeppelin,Pink Floyd,Fleetwood Mac,David Bowie,Queen,Neil Young,The Who
+rock:1980=U2,The Police,Bruce Springsteen,Van Halen,Dire Straits,Guns N' Roses,The Cure
+rock:1990=Nirvana,Pearl Jam,Radiohead,Red Hot Chili Peppers,The Smashing Pumpkins,Oasis,Foo Fighters
+rock:2000=The Strokes,The White Stripes,Arctic Monkeys,Coldplay,The Killers,Queens of the Stone Age,Kings of Leon
+classic rock=Led Zeppelin,The Rolling Stones,Fleetwood Mac,The Who,Creedence Clearwater Revival,Eagles,Tom Petty
+alternative:1990=R.E.M.,Radiohead,The Smashing Pumpkins,Beck,Pixies,Weezer,Pavement
+grunge=Nirvana,Pearl Jam,Soundgarden,Alice In Chains,Mudhoney,Screaming Trees
+punk:1970=Ramones,Sex Pistols,The Clash,Buzzcocks,The Damned,Wire,Stiff Little Fingers
+metal:1980=Metallica,Iron Maiden,Judas Priest,Slayer,Megadeth,Dio,Motörhead
+pop:1950=Nat King Cole,Frank Sinatra,Doris Day,The Platters,Dean Martin,Bobby Darin
+pop:1960=The Beach Boys,The Supremes,Dusty Springfield,The Monkees,Petula Clark,The Ronettes
+pop:1970=ABBA,Elton John,Carpenters,Bee Gees,Carly Simon,Billy Joel
+pop:1980=Madonna,Michael Jackson,Prince,Whitney Houston,Cyndi Lauper,Duran Duran,George Michael
+pop:1990=Mariah Carey,Spice Girls,Backstreet Boys,Janet Jackson,TLC,Ace of Base,Savage Garden
+pop:2000=Britney Spears,Beyoncé,Justin Timberlake,Kylie Minogue,Nelly Furtado,P!nk,Christina Aguilera
+new wave:1980=Talking Heads,New Order,Duran Duran,The Cars,Blondie,Tears For Fears,Echo & The Bunnymen
+synthpop:1980=Depeche Mode,The Human League,Pet Shop Boys,Eurythmics,Soft Cell,Yazoo,Orchestral Manoeuvres In the Dark
+hip hop:1980=Run-DMC,Public Enemy,Eric B. & Rakim,Beastie Boys,Boogie Down Productions,N.W.A.,LL COOL J
+hip hop:1990=A Tribe Called Quest,Nas,2Pac,Wu-Tang Clan,The Notorious B.I.G.,Mobb Deep,OutKast
+hip hop:2000=JAY-Z,OutKast,Kanye West,Missy Elliott,50 Cent,MF DOOM,Clipse
+soul=Aretha Franklin,Marvin Gaye,Otis Redding,Stevie Wonder,Al Green,Sam Cooke,Curtis Mayfield
+soul:1960=Otis Redding,Aretha Franklin,Sam Cooke,Sam & Dave,Marvin Gaye,The Temptations,Wilson Pickett
+soul:1970=Marvin Gaye,Al Green,Stevie Wonder,Curtis Mayfield,Donny Hathaway,Bill Withers,The O'Jays
+motown=The Supremes,The Temptations,Marvin Gaye,Four Tops,Smokey Robinson & The Miracles,Martha Reeves & The Vandellas
+r&b:1950=Ray Charles,Ruth Brown,Fats Domino,LaVern Baker,Big Joe Turner,The Drifters
+r&b:1990=Mary J. Blige,TLC,Aaliyah,Boyz II Men,Brandy,SWV,Jodeci
+funk:1970=Parliament,James Brown,Funkadelic,Sly & The Family Stone,The Meters,Ohio Players,Kool & The Gang
+disco=Donna Summer,CHIC,Bee Gees,Gloria Gaynor,Sister Sledge,KC and the Sunshine Band
+country=Johnny Cash,Willie Nelson,Dolly Parton,Merle Haggard,Patsy Cline,George Strait,Loretta Lynn
+country:1950=Hank Williams,Johnny Cash,Kitty Wells,Webb Pierce,Lefty Frizzell,Ray Price
+country:1970=Willie Nelson,Waylon Jennings,Dolly Parton,Merle Haggard,Loretta Lynn,Kris Kristofferson
+country:1990=Garth Brooks,Shania Twain,George Strait,Alan Jackson,Reba McEntire,Brooks & Dunn
+folk:1960=Bob Dylan,Joan Baez,Simon & Garfunkel,Peter, Paul and Mary,Phil Ochs,Judy Collins
+doo wop=The Platters,The Drifters,Dion & The Belmonts,The Flamingos,Frankie Lymon & The Teenagers,The Penguins
+rockabilly=Carl Perkins,Gene Vincent,Eddie Cochran,Wanda Jackson,Buddy Holly,Stray Cats
+reggae=Bob Marley & The Wailers,Peter Tosh,Toots & The Maytals,Jimmy Cliff,Burning Spear,Gregory Isaacs
+bossa nova=Antônio Carlos Jobim,João Gilberto,Astrud Gilberto,Stan Getz,Nara Leão,Luiz Bonfá
+salsa=Héctor Lavoe,Celia Cruz,Willie Colón,Rubén Blades,El Gran Combo de Puerto Rico,Fania All-Stars
+classical=Yo-Yo Ma,Glenn Gould,Martha Argerich,Itzhak Perlman,Hilary Hahn,Lang Lang
+`.trim().split('\n').forEach(l=>{const [k,v]=l.split('=');TAGTOP[k]=v.split(/,(?! (?:Jr|Paul))/)});
+const kindTop=(tag,era)=>(TAGTOP[tag.toLowerCase().replace(/-/g,' ')+(era?':'+era:'')]||[]).filter(a=>!DB.banned[artistKey(a)]);
+/* does the kind make up a fair share of what fans tag this artist with? The Rolling Stones have a blues tag among many; Muddy Waters has little else */
+function tagShare(tags,tag,id){const k=tag.toLowerCase().replace(/-/g,' '),sq=k.replace(/ /g,'');let t=0,m=0;for(const g of tags||[]){if(g.artist_mbid&&id&&g.artist_mbid!==id)continue;const n=String(g.tag||'').toLowerCase().replace(/[-_]/g,' ').trim(),c=+g.count||1;if(!n||TAGSTOP.test(n))continue;t+=c;if((' '+n+' ').includes(' '+k+' ')||n.replace(/ /g,'').includes(sq))m+=c}return t?m/t:-1}
+/* who fans file under a kind. ListenBrainz's scale runs from 0, the songs everyone plays, to 100, the ones almost nobody has: three well-known artists and two respected lesser-known ones */
+const tagLive=(tag,era)=>cached('tag4',tag.toLowerCase()+'|'+era,7*DAY,async()=>{
+ const D={},ask=async(lo,hi,big)=>{const l=await getJSON(LB+'/lb-radio/tags?tag='+encodeURIComponent(tag.toLowerCase())+'&operator=or&pop_begin='+lo+'&pop_end='+hi+'&count=100');
+  const ids=(Array.isArray(l)?l:[]).map(x=>x.recording_mbid).filter(Boolean).slice(0,100);
+  for(let i=0;i<ids.length;i+=50){const part=ids.slice(i,i+50),j=await getJSON(LB+'/metadata/recording/?recording_mbids='+part.join(',')+'&inc=artist+tag',{timeout:20000});
+   for(const r of part){const x=j&&j[r],A0=x&&x.artist,A1=A0&&A0.artists&&A0.artists[0],a=A0&&(A1&&A1.name||A0.name),y=+String(x&&x.recording&&x.recording.first_release_date||'').slice(0,4)||0;
+    if(!a||era&&!(y&&eraY({era},y)))continue;const k=shortA(artistKey(a)),o=D[k]||(D[k]={a,id:A1&&A1.artist_mbid||'',n:0,big:0,s:tagShare(x.tag&&x.tag.artist,tag,A1&&A1.artist_mbid)});o.n++;if(big)o.big=1}}};
+ const R=await Promise.allSettled([ask(0,15,1),ask(15,50,0),...(era?[ask(0,15,1),ask(0,15,1)]:[])]);if(R.every(x=>x.status==='rejected'))return undefined;
+ let L=Object.values(D);const T=L.filter(o=>o.s>=.2);if(L.some(o=>o.s>=0))L=T.length>=5?T:L.filter(o=>o.s>=.1);if(L.length<2)return 0;
+ const P=await popOf('artist',L.map(o=>o.id).filter(Boolean)),sc=o=>Math.log10((P[o.id]||0)+10)*Math.min(1,Math.max(o.s,.1)/.4)+o.n*.01,by=(a,b)=>sc(b)-sc(a);L.sort(by);
+ const top=L.filter(o=>o.big).slice(0,3),small=L.filter(o=>!top.includes(o)&&!(P[o.id]>3e6||P[o.id]<2e4)).slice(0,2);
+ return {top:top.concat(small).map(o=>o.a),small:small.map(o=>o.a),all:[...new Set(top.concat(small,L))].map(o=>o.a).slice(0,30)}});
+/* the line under a kind of music in search: three artists it starts from */
+const tagLine=c=>{const L=kindTop(c.a,c.era),g=L.length?0:CACHE.get('tag4',c.a.toLowerCase()+'|'+c.era);return (L.length?L:g&&g.top||[]).slice(0,3).join(', ')};
 async function tagStation(tag,era){
  era=era||'';const sk='tag:'+tag.toLowerCase()+(era?':'+era:'');let st=DB.stations.find(s=>s.sk===sk);
- if(!st){toast(`Finding ${eraLab(era)}${tag}…`);let got=0;
-  try{got=await cached('tag3',tag.toLowerCase()+'|'+era,7*DAY,async()=>{
-   const ask=async(lo,hi)=>{const l=await getJSON(LB+'/lb-radio/tags?tag='+encodeURIComponent(tag.toLowerCase())+'&operator=or&pop_begin='+lo+'&pop_end='+hi+'&count='+(era?100:60));
-    const ids=(Array.isArray(l)?l:[]).map(x=>x.recording_mbid).filter(Boolean).slice(0,era?100:60);if(!ids.length)return [];const n={};
-    for(let i=0;i<ids.length;i+=50){const part=ids.slice(i,i+50),j=await getJSON(LB+'/metadata/recording/?recording_mbids='+part.join(',')+'&inc=artist');
-     for(const r of part){const x=j&&j[r],A0=x&&x.artist,a=A0&&(A0.artists&&A0.artists[0]&&A0.artists[0].name||A0.name),y=+String(x&&x.recording&&x.recording.first_release_date||'').slice(0,4)||0;
-      if(a&&(!era||(y&&(era==='1960'?y<1970:y>=+era&&y<+era+10))))n[a]=(n[a]||0)+1}}
-    return Object.entries(n).sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
-   const big=await ask(60,100),small=(await ask(15,60).catch(()=>[])).filter(a=>!big.includes(a)),all=big.concat(small);
-   return all.length>=2?{top:big.slice(0,3).concat(small.slice(0,2)),all:all.slice(0,30)}:0})}catch(e){}
+ if(!st||!st.tv){let lab=eraLab(era)+tag,yr=era;toast(`Finding ${lab}…`);const known=kindTop(tag,era),live=tagLive(tag,era).catch(()=>0);
+  let got=await(known.length>4?Promise.race([live,sleep(TEST.fast?300:2500)]):live);
+  /* too few songs left from the 50s: the 50s and 60s together, and it says so */
+  if(era==='1950'&&!known.length&&!(got&&got.all.length>2)){got=await tagLive(tag,yr='1960').catch(()=>0);lab='50s and 60s '+tag}
   /* 5.9: every artist the kind's songs came from is kept (tagA), so Tune it can tell a shoegaze band from a fans-also-play one */
-  const tagA=((got&&got.all)||[]).map(artistKey),ok=a=>!DB.banned[artistKey(a)];let seeds=((got&&got.top)||[]).filter(ok);for(const a of (got&&got.all)||[])if(seeds.length<5&&ok(a)&&!seeds.includes(a))seeds.push(a);
-  if(seeds.length<2){toast(`Couldn’t find ${eraLab(era)}${tag} just now.`);return}
-  st={id:'s'+nowMs().toString(36)+'tg',sk,name:eraLab(era)+tag+' radio',seeds:seeds.slice(0,5).map(a=>({type:'artist',a})),mode:'familiar',adv:30,aw:{},energy:3,when:nowMs(),now:null,queue:[],saved:false,fresh:1,tagA,
-   desc:`Artists fans file under ${tag}${era?(era==='1960'?', up to 1969':`, ${era} to ${+era+9}`):''}: ${seeds.slice(0,3).join(', ')} and others.`};if(era)st.era=era;DB.stations.push(st)}
+  const ok=a=>!DB.banned[artistKey(a)],seeds=[],add=(L,n)=>{for(const a of L||[])if(seeds.length<n&&ok(a)&&!seeds.some(x=>artistKey(x)===artistKey(a)))seeds.push(a)},kindA=g=>[...new Set(known.concat(seeds,g&&g.all||[]).map(artistKey))];
+  add(known,3);add(got&&(known.length?got.small:got.top),5);add(known,5);add(got&&got.all,5);
+  if(seeds.length<2){if(st){openStation(st,true);return}toast(`Couldn’t find ${lab} just now.`);return}
+  const S=seeds.map(a=>({type:'artist',a})),desc=`Artists fans file under ${tag}${yr?(yr==='1960'?', up to 1969':`, ${yr} to ${+yr+9}`):''}: ${seeds.slice(0,3).join(', ')} and others.`;
+  if(st){/* made before the scale was put right: it starts again from the artists who define it; the ones you added stay */
+   au.pause();st.seeds=S.concat(st.seeds.filter(s=>s.v));st.tagA=kindA(got);st.desc=desc;st.tv=4;st.now=null;st.queue=[];delete st.g;delete st.fp;delete st.br;delete RT[st.id];try{localStorage.removeItem(POOL+st.id)}catch(e){}}
+  else{st={id:'s'+nowMs().toString(36)+'tg',sk,name:lab+' radio',seeds:S,mode:'familiar',adv:30,aw:{},energy:3,when:nowMs(),now:null,queue:[],saved:false,fresh:1,tagA:kindA(got),tv:4,desc};if(yr)st.era=yr;DB.stations.push(st)}
+  if(!got)live.then(g=>{if(g){st.tagA=kindA(g);rtOf(st).relN='';save()}})}
  wantPlay=true;au.pause();openStation(st,true);
 }
 /* around the world, by decade: the country's artists who began then, the most-played first */
-const worldSheet=c=>`<div><button class="opt" data-o="wnow" data-c="${c}">${icList}<span><b>Top songs now</b><small>Updated every day</small></span></button></div><section><h3>Or pick a decade</h3><div class="chips">${[1960,1970,1980,1990,2000,2010].map(d=>`<button class="chip" data-o="wdec" data-c="${c}" data-d="${d}">${d}s</button>`).join('')}</div></section>`;
+const worldSheet=c=>`<div><button class="opt" data-o="wnow" data-c="${c}">${icList}<span><b>Top songs now</b><small>Updated every day</small></span></button></div><section><h3>Or pick a decade</h3><div class="chips">${[1950,1960,1970,1980,1990,2000,2010].map(d=>`<button class="chip" data-o="wdec" data-c="${c}" data-d="${d}">${d}s</button>`).join('')}</div></section>`;
 async function worldDecade(c,d){
- const w=WORLD.find(x=>x[0]===c);if(!w)return;const sk='wd:'+c+d,name=`${w[1]} in the ${d}s`;let st=DB.stations.find(s=>s.sk===sk);
+ const w=WORLD.find(x=>x[0]===c);if(!w)return;const sk='wd:'+c+d;let name=`${w[1]} in the ${d}s`,yr=d;let st=DB.stations.find(s=>s.sk===sk);
  if(!st){toast(`Finding ${name}…`);let arts=0;
-  try{arts=await cached('wd',c+d,30*DAY,async()=>{
+  const find=(d1,d2)=>cached('wd',c+d1+(d2-d1>9?'-'+d2:''),30*DAY,async()=>{
    /* a band begins when it forms; a person's date is a birthday, so they count from their twenties */
-   const j=await mbz('artist?query='+encodeURIComponent(`country:${c.toUpperCase()} AND tag:* AND ((type:group AND begin:[${d} TO ${d+9}]) OR (type:person AND begin:[${d-25} TO ${d-16}]))`)+'&limit=100');
+   const j=await mbz('artist?query='+encodeURIComponent(`country:${c.toUpperCase()} AND tag:* AND ((type:group AND begin:[${d1} TO ${d2}]) OR (type:person AND begin:[${d1-25} TO ${d2-25}]))`)+'&limit=100');
    const L=(j.artists||[]).filter(a=>a.id&&a.name);if(L.length<3)return 0;
    const pop=await popOf('artist',L.map(a=>a.id));
-   return L.map((a,i)=>[a.name,pop[a.id]||0,i]).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).slice(0,10).map(x=>x[0])})}catch(e){}
+   return L.map((a,i)=>[a.name,pop[a.id]||0,i]).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).slice(0,10).map(x=>x[0])});
+  try{arts=await find(d,d+9);if(d===1950&&(arts||[]).length<3){arts=await find(1950,1969);yr=1960;name=`${w[1]} in the 50s and 60s`}}catch(e){}
   arts=(arts||[]).filter(a=>!DB.banned[artistKey(a)]).slice(0,6);
   if(arts.length<3){toast(`Couldn’t find ${name} just now.`);return}
-  st={id:'s'+nowMs().toString(36)+'wd',sk,name,seeds:arts.map(a=>({type:'artist',a})),mode:'familiar',adv:30,aw:{},energy:3,era:String(d),when:nowMs(),now:null,queue:[],saved:false,fresh:1};DB.stations.push(st)}
+  st={id:'s'+nowMs().toString(36)+'wd',sk,name,seeds:arts.map(a=>({type:'artist',a})),mode:'familiar',adv:30,aw:{},energy:3,era:String(yr),when:nowMs(),now:null,queue:[],saved:false,fresh:1};DB.stations.push(st)}
  wantPlay=true;au.pause();openStation(st,true);
 }
 /* from this artist to that one: a path through artists their listeners share, played a few songs at each stop */

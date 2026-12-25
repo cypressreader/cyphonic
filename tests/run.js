@@ -1215,10 +1215,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(!w.q.some(t => /Symphony No\. 7/.test(t)), 'other works on the album stay out');
     await ctx.close();
   };
+  tests['25 Dec review: a kind of music starts from the artists who define it, and the 50s are the 50s'] = async () => {
+    const { ctx, page } = await open({ test: { fast: true }, mock: { audioSeconds: 60 } });
+    /* a made-up ListenBrainz: 0-15 is what everyone plays, 60-100 almost nobody. One famous band is only a little bit of the kind */
+    const r = await S(page, async () => { const o = { asks: [] }, W = [['Famous A', 9e6, .5, 5], ['Famous B', 8e6, .5, 5], ['Famous C', 7e6, .5, 5], ['Stones', 4e7, .05, 5], ['Small D', 5e5, .8, 30], ['Small E', 4e5, .8, 30], ['Techno Nobody', 40, .9, 80]], g0 = getJSON, f0 = window.fetch;
+      getJSON = async (u, x) => { if (/lb-radio\/tags/.test(u)) { const q = new URL(u).searchParams, lo = +q.get('pop_begin'), hi = +q.get('pop_end'); o.asks.push(lo + '-' + hi); return W.map((w, i) => [w, i]).filter(([w]) => w[3] >= lo && w[3] < hi).map(([, i]) => ({ recording_mbid: 'r' + i })); }
+        if (/metadata\/recording/.test(u)) { const out = {}; for (const id of new URL(u).searchParams.get('recording_mbids').split(',')) { const w = W[+id.slice(1)]; if (w) out[id] = { artist: { artists: [{ name: w[0], artist_mbid: 'm' + w[0] }] }, recording: { first_release_date: '1965' }, tag: { artist: [{ tag: 'shoe-gaze', count: Math.round(w[2] * 100), artist_mbid: 'm' + w[0] }, { tag: 'thinkind', count: Math.round(w[2] * 100), artist_mbid: 'm' + w[0] }, { tag: 'pop', count: Math.round(200 - w[2] * 200), artist_mbid: 'm' + w[0] }] } }; } return out; }
+        return g0(u, x); };
+      window.fetch = (u, x) => /popularity\/artist/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify(W.map(w => ({ artist_mbid: 'm' + w[0], total_listen_count: w[1] }))))) : f0(u, x);
+      const L = await tagLive('Shoegaze', ''); o.top = L.top; o.all = L.all; o.big = o.asks.includes('0-15') && !o.asks.some(a => a.startsWith('60')); await tagLive('Shoegaze', '1960'); o.n = o.asks.filter(a => a === '0-15').length;
+      o.e = [tagEra('50s jazz'), tagEra('60s jazz')].map(x => x.era).join(); o.y = [1949, 1950, 1959, 1960].map(y => +eraY({ era: '1950' }, y)).join('') + [1949, 1959, 1969, 1970].map(y => +eraY({ era: '1960' }, y)).join(''); o.line = tagLine({ a: 'Jazz', era: '1950' });
+      /* a station saved from the old scale starts again; the artist you added stays */
+      DB.stations.push({ id: 'old1', sk: 'tag:shoegaze', name: 'Shoegaze radio', seeds: [{ type: 'artist', a: 'Techno Nobody' }, { type: 'artist', a: 'Nas', v: 1 }], adv: 30, aw: {}, energy: 3, when: 1, now: null, queue: [] }); const os = openStation; openStation = s => { o.open = s.sk; };
+      await tagStation('Shoegaze', ''); const st = DB.stations.find(s => s.id === 'old1'); o.re = st.seeds.map(s => s.a).join(); o.tags = st.seeds.map((s, i) => seedTag(st, i)).join('|');
+      TAGS.push('Thinkind'); await tagStation('Thinkind', '1950'); const th = curSt && DB.stations[DB.stations.length - 1]; o.thin = [th.name, th.era, th.sk].join('|'); await tagStation('Jazz', '1950'); const jz = DB.stations[DB.stations.length - 1]; o.jz = [jz.name, jz.era, jz.seeds.slice(0, 3).map(s => s.a).join()].join('|');
+      getJSON = g0; window.fetch = f0; openStation = os; return o; });
+    ok(r.big && r.top.join() === 'Famous A,Famous B,Famous C,Small D,Small E', 'three well-known artists, then two lesser-known, never the songs nobody plays: ' + JSON.stringify(r));
+    ok(!r.all.includes('Stones') && !r.all.includes('Techno Nobody') && r.n === 4, 'an artist who is only a little of the kind does not start it; a decade asks three times');
+    ok(r.e === '1950,1960' && r.y === '01101110', '50s means the 50s; a saved 1960 still means the 60s and earlier: ' + r.e + ' ' + r.y);
+    eq(r.line, 'Miles Davis, Thelonious Monk, Sonny Rollins', 'search names three artists');
+    ok(r.re === 'Famous A,Famous B,Famous C,Small D,Small E,Nas' && r.tags === '|||||variety', 'an older station starts again from them and keeps the one you added: ' + r.re);
+    eq(r.thin, '50s and 60s Thinkind radio|1960|tag:thinkind:1950', 'too few songs from the 50s: the 50s and 60s, and it says so'); eq(r.jz, '50s Jazz radio|1950|Miles Davis,Thelonious Monk,Sonny Rollins', '50s Jazz starts from the names shown');
+    await ctx.close();
+  };
   tests['a kind of music, a country’s decade and a path from one artist to another'] = async () => {
     const { ctx, page, m } = await open();
     await page.waitForSelector('#v-start.on'); await search(page, 'shoegaze');
-    ok(/Shoegaze radio A kind of music$/.test((await page.locator('#results .row').first().innerText()).replace(/\s+/g, ' ').trim()), 'typing a kind of music offers its radio first'); await shot(page, 'disc-search');
+    await page.waitForFunction(() => { const s = document.querySelector('#results small'); return s && s.textContent.split(', ').length === 3; }, null, { timeout: 8000 }).catch(() => {});
+    ok(/Shoegaze radio [^,]+, [^,]+, [^,]+$/.test((await page.locator('#results .row').first().innerText()).replace(/\s+/g, ' ').trim()), 'typing a kind of music offers its radio first, and names three artists it starts from'); await shot(page, 'disc-search');
     await page.locator('#results .row').first().click();
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'tag:shoegaze' && s.now; }, null, { timeout: 10000 });
     const tg = await S(page, () => { const s = window.__cy.curSt(); return { name: s.name, n: s.seeds.length }; });
@@ -1237,7 +1261,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* a country: now, or a decade */
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=br]'); await page.waitForSelector('#sheet.show [data-o=wdec]');
     await sleep(350); await shot(page, 'disc-world');
-    eq(await page.locator('#sheetBody [data-o=wdec]').count(), 6, 'a country offers six decades beside today’s chart');
+    eq(await page.locator('#sheetBody [data-o=wdec]').count(), 7, 'a country offers seven decades beside today’s chart');
     await page.click('#sheetBody [data-o=wdec][data-d="1970"]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'wd:br1970' && s.now; }, null, { timeout: 10000 });
     const wd = await S(page, () => { const s = window.__cy.curSt(); return s.name + '|' + s.era + '|' + s.seeds.length; });
@@ -1908,7 +1932,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const settled = (fn, ms) => page.waitForFunction(fn, null, { timeout: ms || 15000 }).then(() => true, () => false);
     /* era */
     await openSt(page); await page.waitForSelector('[data-era="1980"]');
-    eq(await page.locator('[data-era]').count(), 9, 'nine eras are offered');
+    eq(await page.locator('[data-era]').count(), 10, 'ten eras are offered');
     await page.locator('[data-era="1980"]').click();
     ok(/80s only/.test(await toastText(page)), 'choosing an era confirms it');
     eq(await page.locator('[data-era="1980"]').getAttribute('aria-pressed'), 'true', 'the chosen era is marked');
