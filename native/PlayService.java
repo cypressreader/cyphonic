@@ -48,6 +48,9 @@ public class PlayService extends Service {
     /* where the song is: the position (ms) when the page last said, the clock then, and the song's length (ms, 0 unknown) */
     private long posMs = 0, posAt = 0, durMs = 0;
     private Bitmap art;
+    /* title, artist and album of the song that waits for its cover, and whether one waits */
+    private String[] next;
+    private boolean waits = false;
     private final Handler main = new Handler(Looper.getMainLooper());
     /* headphones pulled out or a Bluetooth speaker gone: the music pauses, so it never carries on out of the phone's own speaker */
     private boolean unplugOn = false;
@@ -158,6 +161,7 @@ public class PlayService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         PlayService.alive = true;
+        CyArt.own = getAssets();
         self = this;
         ending = false;
         String action = intent == null ? null : intent.getAction();
@@ -179,9 +183,9 @@ public class PlayService extends Service {
             posAt = SystemClock.elapsedRealtime();
             durMs = Math.max(0, Math.round(intent.getDoubleExtra("dur", 0) * 1000));
             String t = str(intent.getStringExtra("title")), by = str(intent.getStringExtra("artist"));
-            boolean newSong = !t.equals(title) || !by.equals(artist);
-            title = t;
-            artist = by;
+            // compared with the song that waits for its cover, if one does: hearing of it again must not start its wait anew
+            boolean newSong = !t.equals(next != null ? next[0] : title) || !by.equals(next != null ? next[1] : artist);
+            next = new String[] {t, by, str(intent.getStringExtra("album"))};
             station = str(intent.getStringExtra("station"));
             heard = intent.getBooleanExtra("snd", false);
             why = str(intent.getStringExtra("why"));
@@ -192,7 +196,6 @@ public class PlayService extends Service {
                 whySoon = true;
                 main.postDelayed(tellWhy, 2000);
             }
-            album = str(intent.getStringExtra("album"));
             cover(str(intent.getStringExtra("art")), str(intent.getStringExtra("tile")), newSong);
         }
         try {
@@ -426,15 +429,21 @@ public class PlayService extends Service {
     /** The cover for the song now playing. Until it is here the old one stays, for 0.9 seconds at most; then the tile with letters
         stands in, never an empty space. "" means the page does not know the cover yet. */
     private void cover(String url, String letters, boolean newSong) {
-        if (!newSong && url.equals(artUrl) && letters.equals(tile)) return;
+        if (!newSong && url.equals(artUrl) && letters.equals(tile)) {
+            if (!waits) songNow();
+            return;
+        }
         artUrl = url;
         tile = letters;
         Bitmap b = url.isEmpty() ? null : CyArt.get(url);
         if (b != null) {
             main.removeCallbacks(standIn);
             art = b;
+            songNow();
             return;
         }
+        if (newSong && !title.isEmpty()) waits = true;
+        else if (!waits) songNow();
         if (newSong || art == null) {
             main.removeCallbacks(standIn);
             main.postDelayed(standIn, 900);
@@ -444,14 +453,26 @@ public class PlayService extends Service {
             if (s == null || !url.equals(s.artUrl)) return;
             s.main.removeCallbacks(s.standIn);
             s.art = got;
+            s.songNow();
             s.show();
         });
+    }
+
+    /** The name of the new song changes together with its cover (or the tile that stands in), never before it. */
+    private void songNow() {
+        waits = false;
+        if (next == null) return;
+        title = next[0];
+        artist = next[1];
+        album = next[2];
+        next = null;
     }
 
     private final Runnable standIn = new Runnable() {
         @Override
         public void run() {
             art = CyArt.tile(tile);
+            songNow();
             show();
         }
     };

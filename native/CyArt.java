@@ -41,13 +41,16 @@ final class CyArt {
 
     private CyArt() {}
 
+    /** The app's own files, for Cyren's own drawings ("covers/...") that a radio station wears. */
+    static android.content.res.AssetManager own;
+
     static Bitmap get(String url) {
         return KEPT.get(url);
     }
 
     /** Fetches a cover off the main thread and hands it over on it. "then" is not called when all four tries failed. Main thread only. */
     static void load(String url, Got then) {
-        if (!url.startsWith("https://")) return;
+        if (!url.startsWith("https://") && (own == null || !url.startsWith("covers/"))) return;
         List<Got> l = BUSY.get(url);
         if (l != null) {
             l.add(then);
@@ -78,6 +81,11 @@ final class CyArt {
     static Bitmap read(String url) {
         HttpURLConnection c = null;
         try {
+            if (url.startsWith("covers/")) {
+                try (InputStream in = own.open("public/" + url)) {
+                    return BitmapFactory.decodeStream(in);
+                }
+            }
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
