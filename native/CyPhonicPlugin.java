@@ -699,18 +699,25 @@ public class CyPhonicPlugin extends Plugin {
         }
     }
 
-    /* The newest automatic backup: when it was made, and (unless peek is set) what is in it. */
+    /* One of the automatic backups, the newest unless i says another: when it was made, and (unless peek is set) what is in it. all: when each was made; size: the largest one */
     @PluginMethod
     public void lastBackup(PluginCall call) {
         try {
             File[] l = backups();
             JSObject r = new JSObject();
             r.put("n", l.length);
+            org.json.JSONArray all = new org.json.JSONArray();
+            long big = 0;
+            for (File f : l) { all.put(f.lastModified()); big = Math.max(big, f.length()); }
+            r.put("all", all);
+            r.put("size", big);
+            Integer at = call.getInt("i", 0);
+            int i = at == null || at < 0 || at >= l.length ? 0 : at;
             if (l.length > 0) {
-                r.put("when", l[0].lastModified());
+                r.put("when", l[i].lastModified());
                 if (!Boolean.TRUE.equals(call.getBoolean("peek", false))) {
-                    byte[] b = new byte[(int) l[0].length()];
-                    try (java.io.FileInputStream in = new java.io.FileInputStream(l[0])) {
+                    byte[] b = new byte[(int) l[i].length()];
+                    try (java.io.FileInputStream in = new java.io.FileInputStream(l[i])) {
                         int off = 0, n;
                         while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
                     }

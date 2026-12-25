@@ -837,7 +837,8 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 .sheet .sgh{font-family:inherit;font-size:14px;font-weight:600!important;letter-spacing:.02em;color:var(--soft);margin:26px 4px 8px}.sheet .sgh:first-child{margin-top:10px}
 .sheet .sgh+section{margin-top:0}
 .srow .sic{width:38px;height:38px;border-radius:11px;background:var(--el);display:grid;place-items:center;color:var(--ink);flex:none}.srow .sic svg{color:inherit;width:20px;height:20px}
-#acSaved{gap:10px}#acSaved .sic{width:22px;height:22px;background:none;color:var(--mint)}#acSaved b{font-size:16px}#acSaved .btn{padding:0 14px;font-size:16px;background:var(--el);flex:none}
+.rest p{margin:0 0 20px;font-size:17px;line-height:1.5}.rest p span{color:var(--soft)}.rest .btn{width:100%;min-height:52px;justify-content:center}.rest .fine{text-align:center;margin:10px 0 24px;font-size:15px}.rest .rlose{color:#ff8a80}:root[data-look=light] .rlose{color:#c62828}
+#acSaved{gap:8px}#acSaved .sic{width:20px;height:22px;background:none;color:var(--mint)}#acSaved b{font-size:16px}#acSaved .btn{padding:0 13px;font-size:16px;background:color-mix(in srgb,var(--ink) 12%,transparent);border-color:transparent;flex:none}
 .srow.nav small{display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px;font-weight:400}
 .srow.nav em{flex:none;max-width:40%;text-align:right}
 .txtb{background:none;border:0;padding:0;min-height:44px;color:var(--mint);font:inherit;font-weight:600;text-align:left}
@@ -3577,7 +3578,7 @@ au.addEventListener('pause',()=>{if(ACT.out)setTimeout(()=>{if(ACT.out&&au.pause
    merges three ways against a fingerprint of what it last saved there (DB.sb), so a change made on either side is kept:
    what changed here wins over what didn't, something new on either side is added, something removed on one side goes.
    Things that belong to the device stay on it: the sign-in, the ListenBrainz key, downloads, the alarm, caches. */
-const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs','sno','sok']);
+const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs','sno','sok','b4']);
 const SYMAP=new Set(['liked','disliked','tired','skipped','artists','lastPlay','banned','stats','gp','gone']),SYID=new Set(['stations','playlists','groups']);
 const fpr=v=>{const s=JSON.stringify(v===undefined?null:v)||'';let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+s.length.toString(36)};
 /* safety3: a station not played for 14 days goes to the account without its songs: its name, starting artists, settings, what it learned and 4 covers (cov). Opened again it
@@ -4594,7 +4595,8 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='lbout'){DB.lbt='';DB.lbu='';DB.lbq=[];save();reAbout();toast('Disconnected from ListenBrainz.');return}
  if(act==='forget'){forgetAll();return}
  if(act==='backup'){backupNow();return}
- if(act==='autorestore'){autoAsk();return}
+ if(act==='autorestore'){autoAsk(+o.dataset.i||0);return}
+ if(/^(radd|rrep|rback|rgo)$/.test(act)){restoreAct(act,o);return}
  if(act==='restore'){$('restoreIn').value='';$('restoreIn').click();return}
  if(act==='plshare'){sharePlaylist(o.dataset.id,'text');return}
  if(act==='plcsv'){sharePlaylist(o.dataset.id,'csv');return}
@@ -5369,7 +5371,7 @@ function aboutSheet(){
  if(setPg==='lb')return back+(DB.lbu?`<section class="rows"><div class="kv srow"><span><b>Connected as ${esc(DB.lbu)}</b></span><button class="btn" data-o="lbout">Disconnect</button></div>${sw('lb','Share my plays with ListenBrainz','',DB.lb!==false)}</section>`
   :`<section><p class="sub">A free music site. Its picks get better as it learns your plays.</p><ol class="steps"><li><span>Open your ListenBrainz settings.</span><button class="btn" data-o="lbopen">Open ListenBrainz</button></li><li><span>Copy your key (it calls it “User token”).</span></li><li><span>Paste it here.</span><div class="field"><input id="lbTok" type="password" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="ListenBrainz key"><button class="btn solid" data-o="lbpaste">Paste</button></div><button class="btn" data-o="lbtok" style="margin-top:8px">Connect</button></li></ol></section>`);
  if(setPg==='backup')return back+`<section><p class="sub">Everything lives on this phone. A backup file carries it to a new one.</p>
- <div class="btns"><button class="btn" data-o="backup">Save a backup file</button><button class="btn" data-o="restore">Restore from a file</button></div><input type="file" id="restoreIn" accept="application/json,.json,text/plain" hidden>${N()&&N().keepBackup?'<p class="fine" style="margin-top:12px">Cyren also saves a backup by itself every week.</p><div id="abk"></div>':''}</section>
+ <div class="btns"><button class="btn" data-o="backup">Save a backup file</button><button class="btn" data-o="restore">Restore from a file</button>${b4On()?'<button class="btn" data-o="rback">Go back to before the restore</button>':''}</div><input type="file" id="restoreIn" accept="application/json,.json,text/plain" hidden>${N()&&N().keepBackup?'<p class="fine" style="margin-top:12px">Cyren also saves a backup by itself every week.</p><div id="abk"></div>':''}</section>
  <section><h3>Storage used: ${stUsed()}%</h3><p class="sub">When it fills up, Cyren lets go of old song notes first (covers, lyrics, facts). Your stations, likes, history and settings always stay.</p></section>
  <section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>`;
  if(setPg==='about')return back+`<section><h3>${v}</h3><p class="sub">Free. No account. Everything stays on this phone.</p><p class="fine">No song repeats within 3 hours, and no artist plays twice in a row.</p><p class="fine">Music data: ListenBrainz, MusicBrainz, AcousticBrainz, Apple, YouTube, LRCLIB, Wikipedia</p></section>`;
@@ -6135,24 +6137,31 @@ function tuneAct(act,o){
 }
 $('gear').onclick=()=>{setPg='';openSheet('Settings',aboutSheet(),$('gear'),'about');if(!NU)updateCheck(false)};
 const reAbout=()=>{if(sheetKind==='about'){resheet(aboutSheet());abkFill()}};
-let forgetArm=0,restorePend=null;
+/* large things kept beside the main data, in the browser's own database (IndexedDB): idb('get',key), idb('put',key,value), idb('delete',key) */
+const idb=(()=>{let d;const op=()=>d||(d=new Promise((ok,no)=>{const r=indexedDB.open('cyren',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}).catch(e=>{d=null;throw e}));
+ return (m,k,v)=>op().then(b=>new Promise((ok,no)=>{const t=b.transaction('k',m==='get'?'readonly':'readwrite'),s=t.objectStore('k'),q=m==='put'?s.put(v,k):s[m](k);t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)}))})();
+let forgetArm=0;
 /* a backup holds everything except the ListenBrainz key, which is a password and stays on this phone */
-const backupData=()=>{const d=Object.assign({},DB);delete d.lbt;delete d.lbq;for(const k of ['tok','dev','tokAt','me','own','sb','sat','sme','sw','hs','sno','sok'])delete d[k];return JSON.stringify({app:'cyphonic',v:1,when:new Date(nowMs()).toISOString(),label:APP_LABEL,db:d})};
+const backupData=()=>{const d=Object.assign({},DB);delete d.lbt;delete d.lbq;for(const k of ['tok','dev','tokAt','me','own','sb','sat','sme','sw','hs','sno','sok','b4'])delete d[k];return JSON.stringify({app:'cyphonic',v:1,when:new Date(nowMs()).toISOString(),label:APP_LABEL,me:DB.me||'',db:d})};
+/* a saved copy is only used when its parts are what they should be */
+const LISTS=['stations','playlists','groups','pins','hist','recent'],dbOk=d=>isObj(d)&&d.v===1&&Array.isArray(d.stations)&&LISTS.every(k=>d[k]==null||Array.isArray(d[k])&&(k==='pins'||k==='recent'||d[k].every(isObj)))&&[...SYMAP].every(k=>d[k]==null||isObj(d[k]))
+ &&d.stations.every(s=>Array.isArray(s.seeds)&&s.seeds.every(isObj)&&(s.queue==null||Array.isArray(s.queue)))&&(d.playlists||[]).every(p=>Array.isArray(p.tracks)||p.tracks==null)&&(d.groups||[]).every(g=>Array.isArray(g.ids));
+const backupRead=t=>{let j=null;try{j=JSON.parse(String(t))}catch(e){}return j&&j.app==='cyphonic'&&dbOk(j.db)?j:null};
 const dayStr=t=>new Date(t).toLocaleDateString([],{month:'long',day:'numeric'});
 /* in the Android app, a backup by itself once a week, in the app's own folder; the phone keeps the newest three */
 async function autoBackup(){const n=N();if(!n||!n.keepBackup||BADSTART||!DB.stations.length||nowMs()-(DB.abk||0)<7*DAY)return;try{await n.keepBackup({data:backupData()});DB.abk=nowMs();save()}catch(e){}}
 async function autoPeek(){const n=N();if(!n||!n.lastBackup)return null;try{const b=await n.lastBackup({peek:true});return b&&b.when?b:null}catch(e){return null}}
-async function autoRestore(){const n=N();try{const b=await n.lastBackup({}),j=JSON.parse(b.data);if(!j||j.app!=='cyphonic'||!j.db||j.db.v!==1||!Array.isArray(j.db.stations))throw 0;restorePend=j.db;restoreDo()}catch(e){toast('That backup couldn’t be read.')}}
+async function autoRestore(i){const n=N();let j=null,b;try{b=await n.lastBackup({i});j=backupRead(b.data)}catch(e){}if(!j){toast('That backup couldn’t be read.');return null}j.when=j.when||b.when;return j}
 /* the floating player (Android, CyFloat): a bubble over other apps. Android keeps the switch and its permission; the page only shows them */
 let FLT={on:false,ok:false};
 const fltHtml=sw=>`<section class="rows">${sw('float','Floating player','A bubble over your other apps while music plays. Tap it for the controls.',FLT.on&&FLT.ok,'id="fltSw"')}</section>${FLT.on&&!FLT.ok?`<section id="fltHow"><h3>One more step</h3><p class="sub">Android has to allow Cyren to show over other apps.</p><ol class="steps"><li><span>Open Android’s page and turn on Cyren. Samsung calls it “Appear on top”.</span><button class="btn solid" data-o="fltask" data-m="page">Open Android’s page</button></li><li><span>If the switch there is gray, open App info, tap the three dots, then “Allow restricted settings”. Then do step 1 again.</span><button class="btn" data-o="fltask" data-m="info">Open App info</button></li></ol><button class="btn" data-o="fltask" data-m="no" style="margin-top:16px">Not now</button></section>`:''}`;
 async function fltFill(o){const n=N();if(!n||!n.floating)return;let r;try{r=await n.floating(o||{})}catch(e){return}if(!r||(r.on===FLT.on&&r.ok===FLT.ok&&!o))return;const was=FLT;FLT={on:!!r.on,ok:!!r.ok};
  if(!was.ok&&was.on&&FLT.ok&&!o)toast('The floating player is on. Start a song and open another app.');
  if(sheetKind==='about'&&setPg==='play'&&$('flt')){const f=document.activeElement,id=f&&f.id==='fltSw';resheet(aboutSheet());if(id&&$('fltSw'))$('fltSw').focus({preventScroll:true})}}
-async function abkFill(){fltFill();if(!$('abk'))return;const b=await autoPeek(),el=$('abk');if(b&&el)el.innerHTML=`<div class="btns" style="margin-top:8px"><button class="btn" data-o="autorestore">Restore the backup from ${esc(new Date(b.when).toLocaleDateString([],{month:'short',day:'numeric'}))}</button></div>`}
-async function autoAsk(){const b=await autoPeek();if(!b)return;toast(`Replace what’s on this phone with the backup from ${dayStr(b.when)}?`,null,{label:'Restore',fn:autoRestore})}
+async function abkFill(){fltFill();if(!$('abk'))return;const b=await autoPeek(),el=$('abk');if(b&&el)el.innerHTML=`<div class="btns" style="margin-top:8px">${(b.all||[b.when]).slice(0,3).map((t,i)=>`<button class="btn" data-o="autorestore" data-i="${i}">Restore the backup from ${esc(new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}))}</button>`).join('')}</div>`}
+async function autoAsk(i){const j=await autoRestore(i);if(j)restoreOpen(j)}
 async function badStart(){BADSTART=false;const b=await autoPeek();
- if(b)toast(`Your saved data couldn’t be read. Restore the backup from ${dayStr(b.when)}?`,null,{label:'Restore',fn:autoRestore});
+ if(b)toast(`Your saved data couldn’t be read. Restore the backup from ${dayStr(b.when)}?`,null,{label:'Restore',fn:async()=>{const j=await autoRestore(0);if(j){restoreSet(j.db);toast('Your backup is restored.')}}});
  else toast('Your saved data couldn’t be read, so Cyren started fresh.')}
 async function backupNow(){
  saveNow();const data=backupData();
@@ -6165,17 +6174,52 @@ async function backupNow(){
 function restoreRead(file){
  const r=new FileReader();
  r.onerror=()=>toast('Couldn’t open that file. Pick the one Cyren saved.');
- r.onload=()=>{let j=null;try{j=JSON.parse(String(r.result))}catch(e){}
-  if(!j||j.app!=='cyphonic'||!j.db||j.db.v!==1||!Array.isArray(j.db.stations)){toast('That’s not a Cyren backup. Pick the file Cyren saved.');return}
-  restorePend=j.db;const d=j.when?new Date(j.when).toLocaleDateString([],{month:'long',day:'numeric',year:'numeric'}):'an earlier day';
-  {const ns=j.db.stations.length,nl=Object.keys(j.db.liked||{}).length;toast(`Backup from ${d}: ${ns} ${ns===1?'station':'stations'}, ${nl} liked ${nl===1?'song':'songs'}. Replace what’s on this phone?`,null,{label:'Restore',fn:restoreDo})}};
+ r.onload=()=>{const j=backupRead(r.result);if(!j){toast('That’s not a Cyren backup. Pick the file Cyren saved.');return}restoreOpen(j)};
  r.readAsText(file);
 }
-function restoreDo(){
- if(!restorePend)return;au.pause();wantPlay=false;for(const k in RT)delete RT[k];
- {const tok=DB.lbt,usr=DB.lbu,keep={tok:DB.tok,dev:DB.dev,tokAt:DB.tokAt,me:DB.me,own:DB.own,sb:DB.sb,sat:DB.sat,sme:DB.sme};DB=Object.assign(fresh0(),restorePend,keep);if(!DB.lbt){if(tok&&(!DB.lbu||DB.lbu===usr)){DB.lbt=tok;DB.lbu=usr}else DB.lbu=''}}restorePend=null;try{keyFix(DB)}catch(e){}DB.cur=null;BADSTART=false;
- renderApp();saveNow();closeSheet();location.hash='stations';route();renderStations();toast('Your backup is restored.');
-}
+/* safety2: a restore says first what it adds and what it takes away, on every device. "Add what's missing" only adds; "Replace everything" puts the backup in place of what is here and in
+   the account. How things were before is kept for 7 days (DB.b4 says when; the copy itself is in idb) and can be put back */
+let REST=null;
+const cntT=(n,o,m)=>n?n.toLocaleString()+' '+(n===1?o:m||o+'s'):'',listT=a=>{a=a.filter(Boolean);return a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||''};
+/* what the copy d has that is not here. A song now disliked, or whose artist is blocked, is left out; so is a station made again since */
+function restNew(d,other){const have=new Set(DB.stations.map(s=>s.id)),sk=new Set(DB.stations.map(s=>s.sk)),pl=new Set(DB.playlists.map(p=>p.id)),gr=new Set(DB.groups.map(g=>g.id)),full=DB.hist.length>=HISTMAX?DB.hist[DB.hist.length-1].ts:0,seen=new Set(DB.hist.map(h=>h.ts+'|'+h.k)),L=d.liked||{};
+ return {st:d.stations.filter(s=>!s.tmp&&!have.has(s.id)&&!(s.sk&&sk.has(s.sk))),pl:(d.playlists||[]).filter(p=>!pl.has(p.id)),gr:(d.groups||[]).filter(g=>!gr.has(g.id)),
+  lk:Object.keys(L).filter(k=>!DB.liked[k]&&!DB.disliked[k]&&!DB.banned[artistKey(L[k].a||'')]),hi:other?[]:(d.hist||[]).filter(h=>h.ts>full&&!seen.has(h.ts+'|'+h.k))}}
+/* and what is here that the copy does not have */
+function restLost(d){const st=new Set(d.stations.map(s=>s.id)),pl=new Set((d.playlists||[]).map(p=>p.id)),L=d.liked||{};
+ return listT([cntT(DB.stations.filter(s=>!s.tmp&&!st.has(s.id)).length,'station'),cntT(Object.keys(DB.liked).filter(k=>!L[k]).length,'like'),cntT(DB.playlists.filter(p=>!pl.has(p.id)).length,'playlist')])}
+function restSheet(){const {db,other,me,back}=REST,lost=restLost(db),red=lost?`<p class="fine rlose">You would lose ${lost} added since.</p>`:'<p class="fine">Nothing was added since.</p>';
+ if(back)return `<div class="rest"><p>Puts everything back to how it was, on all your devices.</p><button class="btn solid" data-o="rgo">Go back to before the restore</button>${red}</div>`;
+ const m=restNew(db,other),T=[cntT(m.st.length,'station'),cntT(m.lk.length,'liked song'),cntT(m.pl.length,'playlist'),cntT(m.gr.length,'group')].filter(Boolean);if(!T.length&&m.hi.length)T.push(cntT(m.hi.length,'played song'));
+ const cut=db.playlists&&db.playlists.some(p=>{const q=DB.playlists.find(x=>x.id===p.id);return q&&(q.tracks||[]).length<(p.tracks||[]).length});
+ return `<div class="rest">${other?`<p class="note">This backup is from ${esc(me)}’s account.</p>`:''}${T.length?`<p><span>You no longer have</span><br>${T.join(', ')}</p><button class="btn solid" data-o="radd">Add what’s missing</button><p class="fine">Nothing newer is changed.${cut?' Songs taken out of a playlist you still have don’t come back.':''}</p>`:'<p>You still have everything that’s in this backup.</p>'}
+ <button class="btn" data-o="rrep">Replace everything on ${DB.tok?'all my devices':'this device'}</button>${red}</div>`}
+/* the account is asked first, so the counts are true for every device */
+async function restoreOpen(j){const d=j.when&&new Date(j.when),me=j.me||'';if(DB.tok&&DB.stations.length){toast('Reading the backup…');try{if(syncing)await syncing;await Promise.race([syncNow(true),sleep(8000)])}catch(e){}hideToast()}
+ REST={db:j.db,me,other:!!(me&&DB.me&&me.toLowerCase()!==DB.me.toLowerCase())};
+ openSheet(d&&!isNaN(d)?'Backup from '+d.toLocaleDateString('en-US',Object.assign({month:'long',day:'numeric'},d.getFullYear()===new Date(nowMs()).getFullYear()?{}:{year:'numeric'})):'Your backup',restSheet(),null,'restore')}
+/* puts a whole saved copy in place. Who is signed in, this device and what was last saved stay: with those marks the account sees it as a change made here, now */
+function restoreSet(d,other){
+ au.pause();wantPlay=false;for(const k in RT)delete RT[k];
+ const o=DB,keep={};for(const k of ['tok','dev','tokAt','me','own','sb','sat','sme','sw','hs','sok','b4','er','wake'])if(o[k]!==undefined)keep[k]=o[k];
+ DB=Object.assign(fresh0(),JSON.parse(JSON.stringify(d)),{wake:undefined},keep);if(o.lbt&&(other||!DB.lbu||DB.lbu===o.lbu)){DB.lbt=o.lbt;DB.lbu=o.lbu}else if(!DB.lbt)DB.lbu=other&&o.lbu||'';
+ /* what was heard was heard: history and the monthly numbers are never taken back, and never mixed with another person's */
+ const seen=new Set(),H=[];for(const h of o.hist.concat(other?[]:DB.hist)){const id=h.ts+'|'+h.k;if(!seen.has(id)){seen.add(id);H.push(h)}}DB.hist=H.sort((a,b)=>b.ts-a.ts).slice(0,HISTMAX);DB.stats=Object.assign(other?{}:DB.stats||{},o.stats);
+ try{keyFix(DB)}catch(e){}DB.cur=null;BADSTART=false;renderApp();save();saveNow();closeSheet();location.hash='stations';route();renderStations()}
+function restoreAdd(d,other){const m=restNew(d,other),c=x=>JSON.parse(JSON.stringify(x)),A=d.artists||{};
+ for(const s of m.st){if(DB.gone)delete DB.gone[s.id];DB.stations.push(c(s))}for(const p of m.pl)DB.playlists.push(c(p));for(const g of m.gr)DB.groups.push(c(g));for(const k of m.lk)DB.liked[k]=c(d.liked[k]);for(const k in A)if(!DB.artists[k])DB.artists[k]=c(A[k]);
+ if(m.hi.length)DB.hist=DB.hist.concat(c(m.hi)).sort((a,b)=>b.ts-a.ts).slice(0,HISTMAX);if(!other)DB.stats=Object.assign({},d.stats||{},DB.stats);
+ try{keyFix(DB)}catch(e){}renderApp();save();saveNow();closeSheet();renderStations()}
+async function restoreAct(act,o){
+ if(act==='rback'){const t=await idb('get','before').catch(()=>null);let d=null;try{d=JSON.parse(t)}catch(e){}if(!dbOk(d)){toast('That copy couldn’t be read.');return}if(syncing)await syncing;REST={db:d,back:1};openSheet('Before the restore',restSheet(),o,'restore');return}
+ const R=REST;if(!R)return;REST=null;if(syncing)await Promise.race([syncing,sleep(8000)]);
+ const undo=t=>{let d;try{d=JSON.parse(t)}catch(e){}if(!dbOk(d))return;delete DB.b4;idb('delete','before').catch(()=>{});restoreSet(d);syncNow(true);toast('Back to how it was before the restore.')};
+ if(act==='rgo'){undo(JSON.stringify(R.db));return}
+ const b4=JSON.stringify(JSON.parse(backupData()).db);let kept=true;try{await idb('put','before',b4)}catch(e){kept=false}
+ if(act==='radd')restoreAdd(R.db,R.other);else restoreSet(R.db,R.other);
+ if(kept)DB.b4={t:nowMs(),me:DB.me||''};else delete DB.b4;save();syncNow(true);
+ toast(act==='radd'?'Added what was missing.':'Your backup is restored.',()=>undo(b4))}
+const b4On=()=>DB.b4&&nowMs()-DB.b4.t<7*DAY&&DB.b4.me===(DB.me||'');
 /* the phone gives a page about 5.2 million characters */
 const stUsed=()=>{let n=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+localStorage.getItem(k).length}return Math.min(100,Math.max(1,Math.round(n/52e3)))};
 function forgetAll(){
@@ -6258,7 +6302,7 @@ addEventListener('hashchange',route);
 /* start-up: the last station comes back paused, ready to play */
 (function boot(){
  const st=curSt();try{skMove();skAir();skipFade()}catch(e){}
- setTimeout(()=>{if(BADSTART)badStart();else autoBackup()},TEST.fast?300:6000);setInterval(autoBackup,6*3600e3);
+ setTimeout(()=>{if(BADSTART)badStart();else autoBackup();if(DB.b4&&!b4On()){delete DB.b4;idb('delete','before').catch(()=>{});save()}},TEST.fast?300:6000);setInterval(autoBackup,6*3600e3);
  /* the web version asks the browser to keep its data; in Safari (not on the Home Screen) it says once how to keep it */
  if(!N()){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
   if(IOS&&!navigator.standalone&&!DB.a2hs&&DB.stations.length){DB.a2hs=1;save();setTimeout(()=>toast('Add Cyren to your Home Screen so your stations are kept.'),1500)}}

@@ -1004,6 +1004,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       for (const t of ['{"base":0,"n":3,"db":{"v":1,"stations":[}', '{"base":0,"db":{"v":1}}', 'x']) ok(await send(t) === 400 && R.K.store.get('s:ann') === keep, 'a cut or odd copy is refused: ' + t.slice(0, 30));
     } finally { await R.close(); }
   };
+  tests['safety2: a restore says what it adds and takes away, reaches every device, and can be undone'] = async () => {
+    const R = await acctRig(), st = (p, q) => S(p, q || (() => [DB.stations.map(s => s.id).sort().join(), Object.keys(DB.liked).sort().join(), DB.playlists.map(p => p.id).join()].join(' / '))), lk = t => ['x|' + t, { t, a: 'X', ts: 5 }], pl = id => ({ id, name: 'List ' + id, kind: 'mine', ts: 1, tracks: [TR('One', 'A'), TR('Two', 'B')] });
+    const file = (p, db, more) => S(p, ([db, more]) => restoreOpen(backupRead(JSON.stringify(Object.assign({ app: 'cyphonic', v: 1, when: new Date().getFullYear() + '-12-04T18:00:00Z', me: 'Ann', db }, more)))), [db, more || {}]), panel = async p => (await text(p, '#sheetBody')).replace(/\s+/g, ' ');
+    try {
+      const old = { v: 1, stations: [STN('s1', { energy: 1 }), STN('s2'), STN('gone1')], liked: Object.fromEntries([lk('a'), lk('gone'), lk('hated')]), playlists: [pl('p1')], groups: [], pins: [], hist: [{ k: 'z|z', t: 'Z', a: 'Z', ts: 9 }] };
+      const A = await R.dev('d0', { stations: old.stations, liked: old.liked, playlists: old.playlists, wake: { on: true, h: 6, m: 30 } }), B = await R.dev('d1'); await R.sync(A, B);
+      await S(A, () => { DB.stations = DB.stations.filter(s => s.id !== 'gone1'); DB.stations[0].energy = 4; delete DB.liked['x|gone']; delete DB.liked['x|hated']; DB.disliked['x|hated'] = { t: 'hated', a: 'X', ts: 6 }; save(); }); await R.sync(A, B);
+      await S(B, ([s, l, p]) => { DB.stations.push(s); Object.assign(DB.liked, Object.fromEntries(l)); DB.playlists.push(p); save(); }, [STN('new1'), [lk('n1'), lk('n2')], pl('p2')]); await R.sync(B);
+      const before = 'new1,s1,s2 / x|a,x|n1,x|n2 / p1,p2';
+      await file(A, old); ok(await st(A) === before, 'opening a backup changes nothing here: ' + await st(A)); const t1 = await panel(A);
+      ok(await text(A, '#sheetTitle') === 'Backup from December 4' && /You no longer have 1 station, 1 liked song Add what’s missing Nothing newer is changed\. Replace everything on all my devices You would lose 1 station, 2 likes and 1 playlist added since\./.test(t1), 'the panel counts both ways, other devices included, and leaves out a song now disliked: ' + t1); await sleep(350); await shot(A, 'safety2');
+      for (const b of await A.locator('#sheetBody .btn').all()) ok((await b.boundingBox()).height >= 44, 'easy to tap');
+      await A.click('[data-o=radd]'); await A.waitForFunction(() => /Added what was missing/.test(document.getElementById('toastMsg').textContent)); await R.sync(A, B, A);
+      const added = 'gone1,new1,s1,s2 / x|a,x|gone,x|n1,x|n2 / p1,p2'; for (const p of [A, B]) ok(await st(p) === added && await S(p, () => DB.stations.find(s => s.id === 's1').energy) === 4, 'added on both devices, nothing newer changed: ' + await st(p));
+      await S(B, l => { DB.liked[l[0]] = l[1]; save(); }, lk('later')); await R.sync(B); await A.click('#toastBtn'); await R.sync(A, B, A); for (const p of [A, B]) eq(await st(p), 'new1,s1,s2 / x|a,x|later,x|n1,x|n2 / p1,p2', 'Undo reaches both, and a like made on the other device meanwhile stays');
+      /* everything replaced, then put back a few days later */
+      await file(A, old); await A.click('[data-o=rrep]'); await R.sync(A, B, A); for (const p of [A, B]) eq(await st(p), 'gone1,s1,s2 / x|a,x|gone,x|hated / p1', 'replaced on both devices');
+      ok(await S(A, () => DB.wake.on && DB.wake.h === 6 && !!DB.tok && DB.hist.some(h => h.k === 'z|z')), 'this phone’s alarm and sign-in stay'); await S(B, l => { DB.liked[l[0]] = l[1]; save(); }, lk('much later')); await R.sync(B);
+      await S(A, () => { DB.b4.t -= 6 * 864e5; saveNow(); }); await A.reload(); await A.waitForFunction(() => !!window.__cy); await R.sync(A); await gear(A, 'backup'); await A.click('[data-o=rback]'); await A.waitForSelector('[data-o=rgo]'); ok(/on all your devices/.test(await panel(A)) && /You would lose 1 station/.test(await panel(A)), 'six days later: ' + await panel(A)); await sleep(350); await shot(A, 'safety2-back');
+      await A.click('[data-o=rgo]'); await R.sync(A, B, A); for (const p of [A, B]) ok(/^new1,s1,s2 \/ .*x\|later.*\/ p1,p2$/.test(await st(p)), 'and it is back on both: ' + await st(p));
+      await gear(A, 'backup'); eq(await A.locator('[data-o=rback]').count(), 0, 'the button is gone after that'); await S(A, () => closeSheet());
+      /* another person's, damaged, and nothing missing */
+      await file(A, { ...old, stations: [STN('sam')], hist: [{ k: 'sam|s', t: 'S', a: 'Sam', ts: 8 }] }, { me: 'Sam <b>' }); ok(/^This backup is from Sam <b>’s account\./.test(await panel(A)), 'another person’s backup says whose it is'); await A.click('[data-o=radd]'); await sleep(200); ok(await S(A, () => DB.stations.some(s => s.id === 'sam') && !DB.hist.some(h => h.k === 'sam|s')), 'and their history is never mixed in');
+      const cur = await S(A, () => JSON.parse(backupData()).db); await file(A, cur, { me: undefined }); ok(/You still have everything/.test(await panel(A)) && !await A.locator('[data-o=radd]').count(), 'nothing missing: it says so'); await S(A, () => closeSheet());
+      ok(await S(A, () => [{ v: 1, stations: null }, { v: 1, stations: [null] }, { v: 1, stations: [{ id: 1 }] }, { v: 1, stations: [], liked: [] }, { v: 1, stations: [], playlists: {} }].every(db => !backupRead(JSON.stringify({ app: 'cyphonic', db })))), 'a damaged backup is turned away');
+    } finally { await R.close(); }
+  };
   tests['21 Dec: sign-in on the server is sturdier, and a day without saves is said plainly'] = async () => {
     const W = await worker(), K = kv(), env = { CY: K.CY }, acct = (b, tok, h, e) => wCall(W, e || env, 'acct', b, tok, h);
     eq((await acct({ op: 'setup', u: 'Ann', p: 'seven77', dev: 'd1' })).d.error, 'short', 'a new password needs 8 characters');
@@ -2211,10 +2238,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.setInputFiles('#restoreIn', { name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
     await page.waitForFunction(() => /not a Cyren backup/.test(document.getElementById('toastMsg').textContent)); ok(true, 'a file that is not a backup is turned away');
     await page.setInputFiles('#restoreIn', file);
-    await page.waitForFunction(() => /Replace what’s on this phone/.test(document.getElementById('toastMsg').textContent));
-    ok(/1 station, 1 liked song\./.test(await toastText(page)), 'before restoring it says what the backup holds');
+    await page.waitForSelector('#sheet.show [data-o=radd]');
+    ok(/You no longer have\s+1 station, 1 liked song/.test(await text(page, '#sheetBody')) && /^Backup from \w+ \d+/.test(await text(page, '#sheetTitle')), 'before restoring it says what the backup would bring back');
     eq(await S(page, () => window.__cy.DB.stations.length), 0, 'and changes nothing until you say so');
-    await page.click('#toastAlt'); await page.waitForSelector('#v-stations.on');
+    await page.click('[data-o=rrep]'); await page.waitForSelector('#v-stations.on');
     eq(await S(page, () => { const d = window.__cy.DB; return JSON.stringify([d.stations.map(s => s.name), Object.keys(d.liked), d.playlists.length]); }), before, 'Restore brings the stations, thumbs and playlists back');
     await page.locator('#stList .row').first().click(); await page.waitForSelector('#v-playing.on'); await waitQueue(page, 3);
     ok(await S(page, () => !!window.__cy.curSt().now), 'and a restored station plays');
