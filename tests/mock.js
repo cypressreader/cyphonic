@@ -154,6 +154,9 @@ function acousticbrainz(u) {
   if (opts.abDown) return { status: 500, json: {} };
   const out = { mbid_mapping: {} };
   for (const id of (u.searchParams.get('recording_ids') || '').split(';')) {
+    /* opts.ab: songs with known readings, as AcousticBrainz gives them (order2) */
+    const k = (opts.ab || {})[id]; if (k) { const two = (n, v) => ({ all: { [n]: v } }); out[id] = { 0: /high-level/.test(u.pathname) ? { highlevel: { mood_relaxed: two('relaxed', k.relax), mood_acoustic: two('acoustic', k.acou), mood_aggressive: two('aggressive', k.aggr), mood_sad: two('sad', k.sad), mood_happy: two('happy', k.happy) } } : { rhythm: { bpm: k.bpm, danceability: k.dn, onset_rate: k.on }, lowlevel: { average_loudness: k.loud } } }; continue; }
+    if (/high-level/.test(u.pathname)) continue;
     const h = hash(id); if (h % 5 === 0) continue; /* one song in five has never been measured */
     out[id] = { 0: { rhythm: { bpm: 70 + h % 90, danceability: .9 + (h % 60) / 100 }, lowlevel: { average_loudness: .08 + ((h >> 8) % 88) / 100 } } };
   }

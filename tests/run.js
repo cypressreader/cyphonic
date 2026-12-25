@@ -4847,7 +4847,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 10); await sleep(500);
     /* every song in the pool measured, half of them lively; one put in line by hand */
     const b0 = await S(page, () => { const c = window.__cy, st = c.curSt(), rt = c.RT[st.id]; let i = 0; for (const x of rt.cands.values()) { x.r = x.r || 'r' + i; c.CACHE.set('snd', x.r, [90, i++ % 10 + 1, -6]); } c.CACHE.set('snd', st.now.r = st.now.r || 'rn', [120, 7, -6]);
-      st.queue = st.queue.filter(q => q.tag !== 'thumb'); c.fillQueue(st); const m = st.queue[4]; m.pin = 1; window.__mine = m.k; return { q: st.queue.map(q => q.k), e: st.energy, drop: JSON.stringify(st.drop || null) }; });
+      st.queue = st.queue.filter(q => q.tag !== 'thumb'); c.fillQueue(st); const m = st.queue[4]; m.pin = 1; smooth(st); window.__mine = m.k; return { q: st.queue.map(q => q.k), e: st.energy, drop: JSON.stringify(st.drop || null) }; });
     await page.click('#opts'); await page.locator('[data-o=sleepsheet]').click(); await page.locator('[data-o=sleep][data-m="30"]').click();
     const w = await S(page, () => { const c = window.__cy, st = c.curSt(); return { q: st.queue.map(q => q.k), en: st.queue.map(q => (c.sndOf(q) || {}).en), e: st.energy, mine: window.__mine }; });
     ok(w.q[0] === b0.q[0] && w.q[4] === w.mine, 'the next song stays, and so does a song you put in line');
@@ -5593,6 +5593,43 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(o.lv + ' ' + o.ab + ' ' + o.unknown, (o.yt ? '0.63,0.63,0.76,1 1 0.63' : '0.22,0.38,0.76,1 1 0.4'), 'order1: a loud song comes down and a quiet one stays up; Deezer first, then the measured number, a middle setting when unknown');
     eq(JSON.stringify(o.src) + ' ' + o.alb + ' ' + o.alb2, '[null,-9,-16,-20.8,-16] -15.4 -15.4', 'order1: each source is read its own way, a preview by its own clip; an album is set by the loudest song known at its start and not changed after');
     eq(o.raw + ' ' + o.at49 + ' ' + o.at50 + ' ' + o.unsure + ' ' + o.pair, '{"bpm":120,"en":5,"own":true} 5 6 0 1:4,6', 'F6: from 50 pairs on the phone’s readings are moved onto the library’s scale; an unsure tempo is ignored');
+    await ctx.close();
+  };
+  tests['order2: energy follows how a song feels, old numbers go, every waiting song is measured, a mood holds its mood and opens with a measured song'] = async () => {
+    /* real readings of four songs */
+    const ab = { nosur: { bpm: 154.31, loud: .941, dn: .995, on: 3.059, relax: .964, acou: .933, aggr: 0, sad: .485, happy: .531 }, take: { bpm: 166.65, loud: .87, dn: 1.246, on: 4.665, relax: .003, acou: .055, aggr: .088, sad: .221, happy: .758 }, roads: { bpm: 152.1, loud: .923, dn: 1.132, on: 3.769, relax: .842, acou: .888, aggr: .004, sad: .591, happy: .546 }, slayer: { bpm: 90.6, loud: .96, dn: 1.103, on: 2.005, relax: .809, acou: .096, aggr: 0, sad: .07, happy: .34 } };
+    const { ctx, page } = await open({ mock: { ab }, test: { noRandom: true }, store: { v: 1, stations: [{ id: 's-old', name: 'Old', seeds: [{ type: 'artist', a: 'Eagles' }], energy: 3, fp: { y0: 1970, y1: 1980, e0: 5, e1: 9, core: ['x'] }, queue: [] }], cur: null, liked: {}, disliked: {}, artists: {}, hist: [], recent: [], cal: [[5, 5]] } });
+    eq(await S(page, () => { const c = window.__cy; return JSON.stringify([c.DB.cal, c.DB.stations[0].fp.e1, c.DB.stations[0].fp.core.length]); }), '[null,0,1]', 'what was learned from the old scale is learned again; the rest of the station stays');
+    const e = await S(page, async () => { await loadSound(['nosur', 'take', 'roads', 'slayer']); return ['nosur', 'take', 'roads', 'slayer'].map(r => CACHE.get('snd', r)).concat([[CACHE.get('md', 'take')]]); });
+    ok(e[0][1] < 4.5 && e[2][1] < 5.2 && e[1][1] > 7 && e[1][1] - e[0][1] > 3, 'No Surprises and Roads are quiet, Take On Me is lively: ' + e.map(x => x[1]).join(' '));
+    ok(e[0][0] === 77 && e[1][0] === 83 && e[3][1] > 5 && e[4][0] === .54, 'a relaxed song counted at double speed gets its real one; a shrug is not a reading; the mood comes along: ' + JSON.stringify(e));
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 10);
+    /* songs without a number are looked up while they wait, all of them */
+    await S(page, () => { const st = curSt(); st.queue.slice(2, 8).forEach(q => { delete q.r; }); lineSound(st); });
+    ok(await page.waitForFunction(() => curSt().queue.every(q => q.r || q.nr), null, { timeout: 8000 }).then(() => true, () => false), 'all twelve in line get the number that finds their sound');
+    const v = await S(page, () => { const st = curSt(), rt = RT[st.id], o = {}; let i = 0; for (const c of rt.cands.values()) { c.r = c.r || 'v' + i; CACHE.set('snd', c.r, [100, i++ % 2 ? 9 : 2]); } st.energy = 5; const [a, b, p] = st.queue.slice(2, 5); [a, b, p].forEach(q => CACHE.set('snd', q.r, [80, 2])); DB.lastPlay[a.k] = Date.now() - 9 * 864e5; b.dialed = 1; p.pin = 1; dialVet(st);
+      const has = q => st.queue.some(x => x.k === q.k); o.out = !has(a) && !has(b); o.pin = has(p); o.n = st.queue.length; o.low = st.queue.filter(q => !q.pin && sndOf(q).en < 5).length;
+      /* a heavy band's calm song is calm for Workout; a small station keeps what it has */
+      CACHE.set('atag', 'heavy act', [['metal', 9]]); const h = mkTrack('Soft One', 'Heavy Act', { r: 'hv' }); CACHE.set('snd', 'hv', [90, 4]); o.heavy = [offDial(h, 9), offDial(h, 2)].join();
+      for (const c of rt.cands.values()) CACHE.set('snd', c.r, [80, 2]); const n = st.queue.length; dialVet(st); o.kept = st.queue.length === n; st.energy = 3; return o; });
+    ok(v.out && v.pin && v.n === 12 && v.low === 0, 'the Energy dial checks songs heard before and checked before; a song you placed stays: ' + JSON.stringify(v));
+    ok(v.heavy === 'true,true' && v.kept, 'a heavy band’s calm song counts as calm in Workout and as loud in Wind down; nothing leaves when nothing can take its place: ' + JSON.stringify(v));
+    const op = await S(page, async () => { const now = Date.now(); for (const [t, a] of [['Dreams', 'Fleetwood Mac'], ['Hotel California', 'Eagles']]) { DB.liked[keyOf(t, a)] = { t, a, ts: now }; const x = touchArtist(a); x.w = 2; } CACHE.mem.snd = { '~1': [9e15, 0] }; DB.op = []; const L = await itArtistSongs('Eagles'); await itArtistSongs('Fleetwood Mac'); const x = L[7]; CACHE.set('snd2', keyOf(x.t, x.a), [70, 2, -9, .5]); moodStation('wind'); for (let i = 0; i < 60 && !(curSt().sk === 'mood:wind' && curSt().now); i++) await sleep(100); return [curSt().now.t, x.t]; });
+    ok((await S(page, () => { const s = sndOf(curSt().now); return !!s && !s.est && s.en <= 5; })), 'a mood opens with a song already measured, and calm enough: ' + op);
+    await ctx.close();
+  };
+  tests['order4: songs 3 to 12 stand in the smoothest order; the next two, placed songs, the hour’s plan and an open Up next stay put'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { noRandom: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await sleep(600);
+    const r = await S(page, () => { const st = curSt(), o = {}, E = [5, 5, 9, 1, 8, 2, 9, 1, 8, 2, 7, 3]; st.queue = E.map((e, i) => { const c = mkTrack('Order ' + i, 'Act ' + (i === 6 ? 5 : i), { src: i === 4 || i === 9 ? 'own' : 'fans', r: 'o' + i }); CACHE.set('snd', c.r, [100, e]); CACHE.set('md', c.r, ''); return c; }); CACHE.set('snd', st.now.r, [100, 5]); st.queue[8].pin = 1;
+      const jumps = () => st.queue.slice(1).filter((q, i) => Math.abs(sndOf(q).en - sndOf(st.queue[i]).en) >= 3).length, ts = () => st.queue.map(q => q.t); o.j0 = jumps(); const a = ts();
+      document.querySelector('#upnext').innerHTML = st.queue.map(q => `<li><button data-k="${q.k}">x</button></li>`).join(''); const los = onScreen(document.querySelectorAll('#upnext [data-k]')[2]); o.seen = los; if (!los) document.getElementById('tabs').scrollIntoView(); o.open = onScreen(document.querySelectorAll('#upnext [data-k]')[2]) && smooth(st) === false && ts().join() === a.join();
+      location.hash = 'start'; return o; });
+    await sleep(300);
+    const q = await S(page, () => { const st = curSt(); smooth(st); const T = st.queue.map(q => q.t), own = st.queue.map((q, i) => q.src === 'own' ? i : -1).filter(i => i >= 0).join(), A = st.queue.map(q => q.a), i = A.indexOf('Act 5'); return { T, own, j: st.queue.slice(1).filter((q, i) => Math.abs(sndOf(q).en - sndOf(st.queue[i]).en) >= 3).length, far: A.lastIndexOf('Act 5') - i, n: new Set(T).size, again: smooth(st) }; });
+    ok(r.open, 'while the songs that would move are on screen, nothing moves: ' + JSON.stringify(r));
+    ok(q.T[0] === 'Order 0' && q.T[1] === 'Order 1' && q.T[8] === 'Order 8' && q.own === '4,9' && q.n === 12, 'the next two, a song you placed and the plan’s places stay, and no song is lost: ' + q.T.join(', '));
+    ok(r.j0 >= 9 && q.j <= 4 && q.far >= 4 && q.again === false, `big jumps in energy ${r.j0} -> ${q.j}, one artist at least four songs apart (${q.far}), and it settles`);
     await ctx.close();
   };
   tests['20 Dec review, curation: periods, an hour planned like a show, the real connection under a song, mood recipes, kinds with a decade'] = async () => {

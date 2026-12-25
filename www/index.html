@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-E5f+L8Dyk7/2awkfMQJwLZOmpgey670V3lwVcaI/2Fg=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-hg6HQbqggLDty8mvcKlbmcY9AFT02e9MBdwgtjxVB8Y=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1355,6 +1355,8 @@ function vMark(L){try{if(!DB.gm){DB.gm=1;for(const n of ['rs','tag3'])localStora
   if(!Array.isArray(st.seeds)||st.blend||st.trail||st.built||st.go||/^(liked$|mood:|mix:|shuffle$|gems$|next:|roots:|scene:|air:)/.test(sk))continue;
   st.seeds.forEach((s,i)=>{if(i&&isObj(s)&&s.type!=='song'&&(!sk||/^[sal]\||^plst:/.test(sk)||/^tag:/.test(sk)&&(i>=5||tA.length<30&&!tA.includes(artistKey(s.a)))||/^wd:/.test(sk)&&i>=6))s.v=1})}catch(e){}}
 vMark();
+/* order2: what was learned from the old energy scale goes once: the phone meter's correction pairs and the stations' home energies (they fill in again) */
+if(DB.ev!==2){DB.ev=2;delete DB.cal;try{localStorage.removeItem('cyphonic.c.calp')}catch(e){}for(const st of DB.stations)if(isObj(st.fp))st.fp.e0=st.fp.e1=0}
 /* likes became per station (14 Dec 2026): a station's own thumbs up, from before, count for it */
 for(const st of DB.stations)if(!st.aw&&st.kind!=='playlist'&&!/^(liked$|mood:|mix:|shuffle$)/.test(st.sk||'')){st.aw={};for(const k in DB.liked){const l=DB.liked[k];if(l.sid===st.id){const ak=artistKey(l.a);st.aw[ak]=Math.min(3,(st.aw[ak]||0)+.6)}}}
 try{keyFix(DB)}catch(e){}
@@ -1390,14 +1392,16 @@ function saveNow(){clearTimeout(saveT);clearTimeout(songT);clearTimeout(allT);sa
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
 /* small caches of what the free services answered, so a station restarts fast and they are asked less */
-const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs2:600,nat:300,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,lrc2:80,lrc3:80,vis:400,lrc:80,wiki:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
+const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs2:1500,nat:300,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,lrc2:80,lrc3:80,vis:400,lrc:80,wiki:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
  /* H1: until 21 Dec a 'busy' answer was written down as 'there is nothing' (0): in these kinds of notes every such answer is
     forgotten once and asked again. '~1' marks a note book already cleaned (its date keeps it from ever being the oldest) */
  zero:['cred3','lab','roots','facts','wiki','lrc2','ver','dzg','it','ytx'],/* 25 Dec: every old 'not on Apple' and 'nothing would play' note goes once too: some were written while a service was away */
  ns(n){if(!this.mem[n]){try{this.mem[n]=JSON.parse(localStorage.getItem('cyphonic.c.'+n)||'{}')}catch(e){this.mem[n]={}}
    const m=this.mem[n];if(this.zero.includes(n)&&!m['~1']){for(const k in m)if(m[k][1]===0||n==='ytx')delete m[k];m['~1']=[9e15,1]}
    /* 25 Dec review: one song nobody knew used to leave its artist without a style for good */
-   if(n==='atag'&&!m['~1']){for(const k in m)if(!(m[k][1]||[]).length)delete m[k];m['~1']=[9e15,[]]}}
+   if(n==='atag'&&!m['~1']){for(const k in m)if(!(m[k][1]||[]).length)delete m[k];m['~1']=[9e15,[]]}
+   /* order2: energies of the old scale (beats and loudness only) are asked again */
+   if(n==='snd'&&!m['~1']){for(const k in m)delete m[k];m['~1']=[9e15,0]}}
   return this.mem[n]},
  get(n,k,ttl){const e=this.ns(n)[k];if(!e)return undefined;if(ttl&&nowMs()-e[0]>ttl)return undefined;return e[1]},
  set(n,k,v){const m=this.ns(n);m[k]=[nowMs(),v];this.dirty.add(n);clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),1500)},
@@ -1697,13 +1701,14 @@ async function loadSound(ids){
  for(let i=0;i<ids.length;i+=25){
   const part=ids.slice(i,i+25);
   try{
-   const j=await getJSON(AB+'/low-level?recording_ids='+part.join(';')+'&features=rhythm.bpm;rhythm.danceability;lowlevel.average_loudness;metadata.audio_properties.replay_gain;tonal.key_key;tonal.key_scale',{timeout:20000});
+   const [j,hi]=await Promise.all([getJSON(AB+'/low-level?recording_ids='+part.join(';')+'&features=rhythm.bpm;rhythm.danceability;rhythm.onset_rate;lowlevel.average_loudness;metadata.audio_properties.replay_gain;tonal.key_key;tonal.key_scale',{timeout:20000}),getJSON(AB+'/high-level?recording_ids='+part.join(';'),{timeout:20000})]);
    for(const r of part){
-    const d=j&&j[r]&&j[r]['0'];
+    const d=j&&j[r]&&j[r]['0'],h=hi&&hi[r]&&hi[r]['0']&&hi[r]['0'].highlevel,p=(a,b)=>{const v=h&&h[a]&&h[a].all&&h[a].all[b];return typeof v==='number'?v:null},hp=p('mood_happy','happy'),sd=p('mood_sad','sad');
+    CACHE.set('md',r,hp!=null&&sd!=null?Math.round((hp-sd)*100)/100:'');
     if(!d||!d.rhythm||!d.rhythm.bpm){CACHE.set('snd',r,0);continue}
     const rg=d.metadata&&d.metadata.audio_properties&&d.metadata.audio_properties.replay_gain;
     if(d.tonal&&d.tonal.key_key){const kc=camelot(d.tonal.key_key,d.tonal.key_scale);if(kc)CACHE.set('key',r,kc)}
-    CACHE.set('snd',r,abSnd(d.rhythm.bpm,d.lowlevel&&d.lowlevel.average_loudness,d.rhythm.danceability,rg));
+    CACHE.set('snd',r,abFeel(abSnd(d.rhythm.bpm,d.lowlevel&&d.lowlevel.average_loudness,d.rhythm.danceability,rg),p('mood_relaxed','relaxed'),p('mood_acoustic','acoustic'),p('mood_aggressive','aggressive'),sd,d.rhythm.onset_rate));
    }
   }catch(e){break}
  }
@@ -1711,6 +1716,13 @@ async function loadSound(ids){
 /* most records are mastered loud, so the top of the scale is stretched: a mid-tempo pop song lands near 6, not 9 */
 function abSnd(bpm,loud,dn,rg){if(bpm>165)bpm/=2;loud=loud||.5;dn=dn||1;const e=.5*loud+.3*clamp((bpm-60)/100,0,1)+.2*clamp(dn-.8,0,1);
  return [Math.round(bpm),Math.round(1+9*Math.pow(clamp((e-.1)/.85,0,1),1.6))].concat(typeof rg==='number'?[Math.round(rg*10)/10]:[])}
+/* order2 (25 Dec review: No Surprises read 7 of 10, Take On Me 5): energy is mostly how a recording feels: tense or relaxed, acoustic or not, sad or not, and how
+   busy its notes are; beats and loudness are a third of it. Checked against 110 songs rated by ear: off by 3 or more on 6 of them, 22 before.
+   AcousticBrainz answers 'relaxed: .809' for one song in five, Slayer included: that is its shrug, not a reading, and counts for less.
+   A slow relaxed song counted at double speed gets its real tempo */
+function abFeel(s,rl,ac,ag,sd,on){if(rl==null||ac==null||sd==null)return s;const slow=rl>.8&&Math.abs(rl-.809)>.002;if(!slow&&rl>.8)rl=.65;
+ const raw=.3*(1-rl)+.2*(1-ac)+.15*(ag||0)+.15*(1-sd)+.2*(on>0?clamp((on-1.5)/4,0,1):.4);if(slow&&s[0]>=138)s[0]=Math.round(s[0]/2);
+ s[1]=Math.round(10*(.35*s[1]+.65*(1+9*clamp((raw-.1)/.7,0,1))))/10;return s}
 const FEELS=['chill','upbeat','happy','sad','melancholy','hopeful','romantic','sensual','angry','dark','dreamy','nostalgic','party','workout','focus','sleepy','rainy-day','late-night','road-trip','summer','cozy','epic','heartbreak','empowering','spiritual','peaceful','gritty','euphoric','playful','tense'];
 const VERW={live:/\blive\b/i,cover:/\bcover/i,remix:/remix|\bmix\b/i,sped_up:/sped/i,slowed:/slowed/i,karaoke:/karaoke/i,instrumental:/instrumental/i,acoustic:/acoustic|unplugged/i,demo:/\bdemo/i};
 /* P7 (20 Dec review): a live take, demo, remix, session or instrumental named in the title's brackets or after its dash is held back the moment it
@@ -1806,7 +1818,7 @@ async function essGo(){const L=[...essQ.values()].slice(0,100);L.forEach(c=>essQ
    CACHE.set('es',c.k,v&&(v.bpm||x5)?(v.bpm?abSnd(v.bpm,v.loud,v.dn,typeof v.rg==='number'?v.rg:null).slice(0,2):[0,0]).concat([typeof v.rg==='number'?v.rg:null,v.kk?camelot(v.kk,v.ks):0,typeof v.md==='number'?v.md:null]).concat(x5?[x5]:[]):0);any++}
   else{if(CACHE.get('esq',c.k,2*DAY)===undefined)miss.push({k:c.k,t:c.t,a:c.a});CACHE.set('esq',c.k,CACHE.get('esq',c.k)||1)}}
  if(miss.length)apiPost('snd/want',{s:miss});
- if(any){renderSound();const st=curSt();if(st)dialVet(st)}
+ if(any){renderSound();const st=curSt();if(st)sounded(st)}
  if(essQ.size)essT=setTimeout(essGo,TEST.fast?50:1500)}
 /* a song's key as DJs count it (the Camelot wheel): 1-12 round the circle of fifths, +12 for major. Next door, or the same number, mixes smoothly */
 function camelot(k,sc){const pc={C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11}[k];if(pc===undefined)return 0;
@@ -1826,11 +1838,13 @@ const HEAVY=/metal|hard rock|deathcore|grindcore|djent|thrash|^hardcore( punk)?$
 function artSnd(a){const T=a&&CACHE.get('atag',artistKey(a));if(!T||!T.length)return null;let v=artE.get(T);if(v)return v;let n=0,h=0,e=0,m=0;
  for(const [g,c] of T){n+=c;if(HEAVY.test(g))h+=c;const x=GENRE_E.find(y=>y[0].test(g));if(x){e+=x[1]*c;m+=c}}
  v={heavy:h>=n/2,en:m?Math.round(e/m*10)/10:null};artE.set(T,v);return v}
+/* a song the nightly listen calls sleepy or peaceful, and nothing lively, is never over 4 */
+const esEn=m=>{const f=m[5]&&m[5].f||[];return f.some(x=>x==='sleepy'||x==='peaceful')&&!f.some(x=>FEHIGH.includes(x))?Math.min(m[1],4):m[1]};
 const enOf=(tr,en)=>en>2&&en<7&&(artSnd(tr.a)||{}).heavy?7:en;
 function sndOf(tr){
  if(!tr)return null;
- if(tr.r){const s=CACHE.get('snd',tr.r);if(s)return {bpm:s[0],en:enOf(tr,s[1])}}
- {const m=essOf(tr.k);if(m)return {bpm:m[0],en:enOf(tr,m[1])}}
+ if(tr.r){const s=CACHE.get('snd',tr.r);if(s)return {bpm:s[0],en:enOf(tr,s[1]),raw:s[1]}}
+ {const m=essOf(tr.k);if(m){const e=esEn(m);return {bpm:m[0],en:enOf(tr,e),raw:e}}}
  {const m=tr.k&&CACHE.get('snd2',tr.k);if(m){const f=calFit();return {bpm:m[3]!=null&&m[3]<.08?0:m[0],en:enOf(tr,f?clamp(Math.round((f[0]*m[1]+f[1])*10)/10,1,10):m[1]),own:true}}}
  const g=tr.it&&tr.it.g;if(g){for(const [re,e] of GENRE_E)if(re.test(g))return {en:enOf(tr,e),est:true}}
  {const v=artSnd(tr.a);if(v&&v.en!=null)return {en:enOf(tr,v.en),est:true}}
@@ -2012,7 +2026,7 @@ function addFans(st,list,by,tag){
  const mx=list.reduce((m,x)=>Math.max(m,+x[3]||0),0);
  const out=[];list.forEach((x,i)=>{const c=addCand(st,mkTrack(x[1],x[2],{r:x[0],src:tag||'fans',tag:tag||'',by,rank:i,caa:x[4]&&x[5]?x[4]+'/'+x[5]:''}));vote(c,'f:'+(tag||'')+norm(by),i,mx?(+x[3]||0)/mx:0);if(c.dzo){delete c.dzo;c.rank=Math.min(c.rank,i)}else if(c.src==='fans'&&!tag)c.rank=Math.min(c.rank,i);/* 8.0: the fans name a song Deezer's radio had already brought */out.push(c)});
  if(!tag||tag==='thumb')out.tg=loadTags(out).catch(()=>{});
- loadSound(out.map(c=>c.r)).then(()=>{if(curSt()===st){renderSound();dialVet(st)}}).then(()=>loadMood(out.map(c=>c.r))).then(()=>loadPop(out.map(c=>c.r))).then(()=>{if(curSt()===st)deepVet(st)}).catch(()=>{});
+ loadSound(out.map(c=>c.r)).then(()=>{if(curSt()===st){renderSound();sounded(st)}}).then(()=>loadPop(out.map(c=>c.r))).then(()=>{if(curSt()===st)deepVet(st)}).catch(()=>{});
  if(st.era||airY(st))loadYears(out.map(c=>c.r)).then(()=>{airTidy(st);vet(st)});
  return out;
 }
@@ -2134,7 +2148,8 @@ function dayLean(st){if(isAuto(st))return 0;const d=new Date(nowMs()),h=d.getHou
 /* the station's fingerprint, from its seed: the years and energy it lives in, and the artists its fans play most. A thumbs up widens it */
 function fpOf(st){
  const rt=rtOf(st);if(!st.fp&&!/^mood:/.test(st.sk||'')){const sd=st.seeds[0],c=sd&&rt.cands.get(sd.type==='song'?keyOf(sd.t,sd.a):'');
-  const y=c&&yearOf(c),e=(seedSound(st)||{}).en;if(y||e!=null)st.fp={y0:y?y-4:0,y1:y?y+4:0,e0:e!=null?e-2:0,e1:e!=null?e+2:0,core:[]}}
+  const y=c&&yearOf(c),e=(x=>x&&!x.est?x.en:null)(seedSound(st));if(y||e!=null)st.fp={y0:y?y-4:0,y1:y?y+4:0,e0:e!=null?e-2:0,e1:e!=null?e+2:0,core:[]}}
+ {const f=st.fp;if(f&&!f.art&&!f.e1&&!isAuto(st)){const s=seedSound(st);if(s&&!s.est){f.e0=s.en-2;f.e1=s.en+2}}}
  /* P3 (20 Dec review): an artist station gets a home too: the middle half of the years of the artist's 10 best-known songs, 3 years wider each side, and
     their average measured energy. It is filled in as the years and the measurements arrive */
  {const sd=st.seeds[0],f=st.fp;if(sd&&sd.type==='artist'&&st.seeds.length===1&&!isAuto(st)&&plainSt(st)&&(!f||(f.art&&!(f.y0&&f.e1)))){const ak=artistKey(sd.a),own=[...rt.cands.values()].filter(c=>c.src==='own'&&artistKey(c.a)===ak).sort((a,b)=>a.rank-b.rank).slice(0,10);
@@ -2260,11 +2275,7 @@ function deepVet(st){if(modeOf(st)!=='deep')return;const q=st.queue||[],L=q.filt
 let popMe={t:0,v:null};
 function popLevel(){if(nowMs()-popMe.t<10*60e3)return popMe.v;const L=[];for(const h of DB.hist.slice(0,80)){if(h.so||h.zz)continue;const v=h.r&&CACHE.get('pop',h.r);if(v>0)L.push(v)}
  L.sort((a,b)=>a-b);popMe={t:nowMs(),v:L.length>=8?L[L.length>>1]:null};return popMe.v}
-/* M1: how happy or sad a song sounds (AcousticBrainz, measured from the recording: older songs only) */
-async function loadMood(ids){ids=[...new Set(ids.filter(r=>r&&!keepNote('md',r)))].slice(0,100);
- for(let i=0;i<ids.length;i+=25){const part=ids.slice(i,i+25);let j;try{j=await getJSON(AB+'/high-level?recording_ids='+part.join(';'),{timeout:20000})}catch(e){break}
-  for(const r of part){const h=j&&j[r]&&j[r]['0']&&j[r]['0'].highlevel,hp=h&&h.mood_happy&&h.mood_happy.all,sd=h&&h.mood_sad&&h.mood_sad.all;
-   CACHE.set('md',r,hp&&sd&&typeof hp.happy==='number'&&typeof sd.sad==='number'?Math.round((hp.happy-sd.sad)*100)/100:'')}}}
+/* M1: how happy or sad a song sounds (AcousticBrainz, measured from the recording: older songs only; loadSound asks for it) */
 const moodOf=tr=>{const m=tr&&tr.r?CACHE.get('md',tr.r):'';if(typeof m==='number')return m;const e=tr&&essOf(tr.k);return e&&typeof e[4]==='number'?e[4]:null};
 /* R2: the clock. Every 4 songs, how many are by artists you know and how many are new, by the Adventurous dial */
 const CLOCK=[[1,1,1,0],[1,0,1,0],[1,0,0,0]];
@@ -2289,6 +2300,7 @@ function scoreC(st,c,ctx){
   /* on an artist's station, two songs at most from one album by anyone else in any 25 */
   if(ctx.al&&ctx.al.size&&ctx.al.get(albK(c))>=2&&!c.tag&&!byStar(starOf(st),c))return -1}
  if(bannedA(st,ak)||(st.no&&st.no[k])||(st.ex&&st.ex[k])||!fits(st,c))return -1;
+ if(!ctx.relax&&ctx.dt!=null&&offDial(c,ctx.dt))return -1;
  if(st.sk==='shuffle'&&DB.stations.some(x=>(x.no&&x.no[k])||(x.ban&&x.ban[ak])))return -1;
  const seen=!ctx.relax&&ctx.n50&&!mine&&!c.tag&&c.src!=='seed'&&ctx.n50.get(shortA(ak))||0;if(ctx.sml&&seen>=4)return -1;
  const ar=DB.artists[ak],known=!!(ar&&(ar.p>=2||ar.w>0)),adv=advOf(st),deep=modeOf(st)==='deep';
@@ -2418,7 +2430,7 @@ function panelCtx(st,prev){const rt=rtOf(st),q=st.queue||[];
  const al=new Map();if(starOf(st))seq.slice(-24).forEach(x=>{const a=albK(x);if(a)al.set(a,(al.get(a)||0)+1)});
  const div={dec:{},fam:{},n:0};for(const x of q.slice(-6)){div.n++;const y=yearOf(x);if(y)div.dec[Math.floor(y/10)]=(div.dec[Math.floor(y/10)]||0)+1;const f=x.it&&x.it.g&&fam(x.it.g);if(f)div.fam[f]=(div.fam[f]||0)+1}
  const pit=prev&&prev.it;
- return {...starCtx(st,seq),ra,rt:T,al,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel(),n50:last50(st),sml:smallSt(st)}}
+ return {...starCtx(st,seq),dt:dialT(st),ra,rt:T,al,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel(),n50:last50(st),sml:smallSt(st)}}
 const x0=x=>x||{};
 /* a small station: its fans' lists name fewer than ten songs. No other artist more than four times in fifty there, and more similar artists are asked for */
 function smallSt(st){const rt=rtOf(st);if(rt.smN!==rt.cands.size){rt.smN=rt.cands.size;let n=0;for(const c of rt.cands.values())if(c.src==='fans'&&!c.dzo&&!c.tag&&++n>9)break;rt.sm=n<10}return rt.sm&&!isAuto(st)&&!rt.loading}
@@ -2479,7 +2491,7 @@ function fillQueue(st,want){
  if(rtOf(st).loading&&st.queue.length)rtOf(st).refill=true;
  if(st.queue.length<want)expand(st);
  essWant(st.queue.concat([...rtOf(st).cands.values()].slice(0,150)));
- vet(st);
+ vet(st);if(curSt()===st)lineSound(st);
  saveSong();
 }
 /* now and then a station brings back a song you gave a thumbs up more than a month ago and haven't heard since */
@@ -2488,13 +2500,46 @@ function rediscover(st,ex){
  const L=Object.keys(DB.liked).filter(k=>{const l=DB.liked[k];return l.sid===st.id&&l.ts<t&&(l.lp||0)<t&&!ex.has(k)});
  if(!L.length)return null;const l=DB.liked[L[Math.floor((TEST.noRandom?0:Math.random())*L.length)]];
  const c=addCand(st,mkTrack(l.t,l.a,{r:l.r||'',src:'thumb',by:l.t,rank:0}));c.again=1;
- return scoreC(st,c,{ex,last:'',cnt:{},relax:true})>0?c:null;
+ return !offDial(c,dialT(st))&&scoreC(st,c,{ex,last:'',cnt:{},relax:true})>0?c:null;
 }
-/* the energy dial, off center: a song Cyren chose before its energy was known (measured, or guessed from its genre), that turns out far from the dial, is swapped once */
+/* the energy a mood, the Energy dial, 'Too loud' or the wind down asks for now; null when nothing does */
+const dialT=st=>{const w=windAt(st);return w!=null?w:calmOf(st)?arcTarget(st):st.energy&&st.energy!==3?ETARGET[st.energy-1]:null};
+/* order2: measured, and far from that. A heavy band's calm song counts as calm here: it has no place in Workout */
+function offDial(c,t){if(t==null)return false;const s=sndOf(c);if(!s)return false;if(s.est)return !!c.dialed&&Math.abs(s.en-t)>=4;return Math.abs((t>5&&s.raw!=null?s.raw:s.en)-t)>=(s.own?4:3.5)}
+/* every waiting song is looked at again each time a number arrives, heard before or not (never one you placed). A song that is only guessed at is swapped once.
+   Songs leave only when others can take their place; when those get few, the station first asks for more */
 function dialVet(st){
- if(!st||!st.energy||st.energy===3||st.kind==='playlist'||windAt(st)!=null)return;const t=ETARGET[st.energy-1];
- const off=(st.queue||[]).filter(q=>{if(q.tag||q.dialed||DB.lastPlay[q.k])return false;const s=sndOf(q);return s&&Math.abs(s.en-t)>=4});
- if(!off.length)return;off.forEach(q=>q.dialed=1);st.queue=st.queue.filter(q=>!off.includes(q));fillQueue(st);if(curSt()===st)renderUpNext()}
+ const t=st&&st.kind!=='playlist'?dialT(st):null;if(t==null)return;const far=q=>{const s=sndOf(q);return s?Math.abs(s.en-t):0};
+ let off=(st.queue||[]).filter(q=>!q.pin&&!q.wk&&!q.file&&(offDial(q,t)||(!q.dialed&&!q.tag&&far(q)>=4&&(sndOf(q)||{}).est)));if(!off.length)return;
+ const have=new Set(st.queue.map(q=>q.k).concat(st.now?[st.now.k]:[]));let n=0;
+ for(const c of rtOf(st).cands.values())if(!c.dead&&!have.has(c.k)&&!offDial(c,t)&&!DB.disliked[c.k]&&!bannedA(st,artistKey(c.a))&&nowMs()-lastAt(c.k)>2*H3&&fits(st,c))n++;
+ if(n<off.length+8)expand(st);off=off.sort((a,b)=>far(b)-far(a)).slice(0,n);if(!off.length)return;
+ off.forEach(q=>q.dialed=1);st.queue=st.queue.filter(q=>!off.includes(q));fillQueue(st);if(curSt()===st)renderUpNext()}
+/* order4 (25 Dec review: over 55 test stations 17 in 100 song changes were big energy jumps, a shuffle gives 19): the same songs, put in the order that flows best.
+   Songs 3 to 12 trade places while that brings neighbors closer in energy, speed, key, mood and year, and nearer to the wave of the hour. The next two never move, nor do
+   songs you placed, songs a like brought, whole works, or tonight's new songs; the hour's plan keeps its places, since only songs of the same part trade. While you can see
+   the songs that would move, nothing does (on a wide screen, where they always show, it happens as a song changes) */
+const orderPart=(st,q)=>st.blend?bSide(st,q):q.rl||(q.src==='air'?'air':q.src==='own'||q.src==='seed'||byStar(starOf(st),q)?(dcOf(q)?'deep':'own'):'peer');
+function joinCost(a,b){let c=0;if(a.s&&b.s){const g=Math.abs(a.s.en-b.s.en);c+=a.s.est||b.s.est?g*.15:g*.35+(g>=3?1.5:0);if(a.s.bpm&&b.s.bpm)c+=Math.min(1.2,bpmD(a.s.bpm,b.s.bpm)/Math.min(a.s.bpm,b.s.bpm)*4)}else c+=.9;
+ if(keyFit(a.k,b.k)<1)c+=.5;if(a.m!=null&&b.m!=null)c+=Math.abs(a.m-b.m)*.6;if(a.y&&b.y)c+=Math.min(.5,Math.abs(a.y-b.y)/40);return c}
+function smooth(st,turn){const q=st&&st.queue;if(!q||q.length<4||st.kind==='playlist'||curSt()!==st||upHeld||windAt(st)!=null)return false;
+ if(!(turn&&sideWide())&&curView==='playing'&&[...document.querySelectorAll('#upnext [data-k]')].slice(2).some(onScreen))return false;
+ const V=q.slice(0,12).map(c=>({c,s:sndOf(c),k:keyIn(c),m:moodOf(c),y:yearOf(c),a:shortA(artistKey(c.a)),p:c.pin||c.tag||c.wk||c.nw||c.live||c.file?null:orderPart(st,c)})),n=V.length,W=V.map((x,i)=>arcTarget(st,Math.max(0,sitN())+1+i));
+ const at=i=>{let c=joinCost(V[i-1],V[i]);const w=W[i],s=V[i].s;if(w!=null&&s&&!s.est)c+=.25*Math.abs(s.en-w);for(let j=Math.max(0,i-3);j<i;j++)if(V[j].a===V[i].a)c+=4;return c};
+ const sum=()=>{let c=0;for(let i=2;i<n;i++)c+=at(i);return c};let best=sum(),any=false;
+ for(let go=1,r=0;go&&r<8;r++){go=0;for(let i=2;i<n-1;i++)for(let j=i+1;j<n;j++){if(V[i].p==null||V[i].p!==V[j].p)continue;[V[i],V[j]]=[V[j],V[i]];const c=sum();if(c<best-.05){best=c;go=1;any=true}else [V[i],V[j]]=[V[j],V[i]]}}
+ if(any){V.forEach((x,i)=>q[i]=x.c);renderUpNext();saveSong()}return any}
+/* a new measurement: far-off songs leave, the rest find their order */
+const sounded=st=>{dialVet(st);smooth(st)};
+addEventListener('hashchange',()=>setTimeout(()=>smooth(curSt()),50));
+/* order2: songs from an artist's own list came without the number that finds their sound, and were looked up only while they played. Now all twelve in line are,
+   once the music is on, one question at a time; not on a low battery or with data saver */
+async function lineSound(st){const rt=rtOf(st);if(rt.ln||st.kind==='playlist')return;rt.ln=1;
+ try{await sleep(0);smooth(st,1);if(PWR||dsv()||navigator.onLine===false)return;for(let n=0;n<4;n++){for(let i=0;loadingNow&&i<40;i++)await sleep(TEST.fast?50:500);
+   const L=(st.queue||[]).slice(0,12).filter(q=>!q.r&&!q.file&&!q.nr),got=[];if(!L.length)break;
+   for(const q of L){if(RT[st.id]!==rt||curSt()!==st)return;const r=await resolveSong(q.t,q.a,q.it);if(r){q.r=r;got.push(q)}else q.nr=1}
+   if(!got.length)continue;loadTags(got).catch(()=>{});const ids=got.map(q=>q.r);await loadSound(ids);loadPop(ids).catch(()=>{});if(curSt()!==st)return;sounded(st)}
+ }catch(e){}finally{rt.ln=0}}
 /* era, range and clean lyrics are judged on what Apple says about a song, so songs in line are looked up ahead of time and the ones that don't fit are replaced */
 async function vet(st){
  const rt=rtOf(st);if(rt.vet||st.kind==='playlist'||!hasFilter(st))return;rt.vet=true;
@@ -3039,7 +3084,7 @@ function bgGo(){
 async function measureAhead(st,my){
  for(const q of (st.queue||[]).slice(0,3)){if(my!==tok||PWR||dsv())return;dzGain(q);if(q.file||sndReal(q))continue;
   let it=q.it;if(!it){try{it=await ensureIT(q,false)}catch(e){return}}
-  if(it&&it.prev&&my===tok){await beatLoad(it.prev,q.k,q.r);dialVet(st)}}}
+  if(it&&it.prev&&my===tok){await beatLoad(it.prev,q.k,q.r);sounded(st)}}}
 /* hearing a song to the end counts a little in its artist's favor. It never does the work of a thumbs up. */
 const nudge=(a,by,st)=>{const ar=A(artistKey(a)),w0=ar.w;if(st&&st.solo){stTaste(st,artistKey(a),by);return}if(ar.w<.9)ar.w=Math.min(.9,ar.w+by);stTaste(st,artistKey(a),ar.w-w0)};
 function songDone(st,blend){{const y=au.yid,t=st.now;/* a remix or a clean copy is not the song the shared list means; and a song that ran out with nobody near the phone proves little */
@@ -3624,7 +3669,7 @@ async function openStation(st,fromStart){
  /* a station opened again after a restart gets its pool back from its seeds (mostly from the cache) */
  /* 25 Dec review: songs waiting here that you have since heard on another station make room; the ones you placed stay */
  if(sw)st.queue=(st.queue||[]).filter(q=>q.pin||!justHeard(st,q.k));
- const opens=isAuto(st)&&!st.now;const first=opens&&st.seeds[0].type==='song'&&st.seeds.find(s=>s.type==='song'&&!stale(st,keyOf(s.t,s.a)))||st.seeds[0],needLoad=!rt.done.size;
+ const opens=isAuto(st)&&!st.now;const first=opens&&st.seeds[0].type==='song'&&st.seeds.find(s=>s.type==='song'&&!stale(st,keyOf(s.t,s.a))&&!offDial({k:keyOf(s.t,s.a),t:s.t,a:s.a,r:s.r},dialT(st)))||st.seeds[0],needLoad=!rt.done.size;
  if(!st.now&&first.type==='song'&&!(opens&&stale(st,keyOf(first.t,first.a))&&(rt.cands.size>12||st.seeds.some(s=>s.type!=='song')))){playTrack(st,addCand(st,mkTrack(first.t,first.a,{src:'seed',by:first.t,rank:0,it:first.it||null,r:first.r||''})))}
  else if(st.now&&(sw||fromStart))playTrack(st,st.now);
  else if(!st.now){st.now=null;loadingNow=true;wantPlay=true;showFinding(st)}
@@ -3639,7 +3684,10 @@ async function openStation(st,fromStart){
  if(!st.now&&DB.cur===st.id){
   let L=[...rt.cands.values()].filter(c=>c.src===(st.air?'air':'own')&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(st.ex&&st.ex[c.k])&&!c.nw&&fits(st,c)).sort((a,b)=>justHeard(st,a.k)-justHeard(st,b.k)||a.rank-b.rank);
   /* a mix, a mood or an On the air station opens with one of its best twelve: not one that opened a station in the last two weeks, or that you heard in the last three days */
-  if(isAuto(st)){const cx={ex:new Set(),last:'',cnt:{},relax:true},G=L.filter(c=>!bannedA(st,artistKey(c.a))&&fits(st,c)&&scoreC(st,c,cx)>0),F=G.filter(c=>!stale(st,c.k)).slice(0,12);if(F.length)L=[F[Math.floor((TEST.noRandom?0:Math.random())*F.length)]];else if(G.length)L=G}
+  if(isAuto(st)){const cx={ex:new Set(),last:'',cnt:{},relax:true},G=L.filter(c=>!bannedA(st,artistKey(c.a))&&fits(st,c)&&scoreC(st,c,cx)>0),dt=dialT(st),sure=c=>{const s=sndOf(c);return !!s&&!s.est&&!offDial(c,dt)};
+   let F=G.filter(c=>!stale(st,c.k));/* order2: a mood opens with a song already measured, by its own artists if there is one */
+   if(dt!=null){let M=F.filter(sure);if(!M.length)M=[...rt.cands.values()].filter(c=>c.src==='fans'&&!c.dead&&sure(c)&&!stale(st,c.k)&&scoreC(st,c,cx)>0).sort((a,b)=>(b.nv||0)-(a.nv||0)||a.rank-b.rank);if(M.length)F=M}
+   F=F.slice(0,12);if(F.length)L=[F[Math.floor((TEST.noRandom?0:Math.random())*F.length)]];else if(G.length)L=G}
   const top=L[0];
   if(top){st.queue=st.queue.filter(q=>q.k!==top.k);st.queue.unshift(top)}
   fillQueue(st);if(!advance(st)){loadingNow=false;renderPlaying();if(!st.queue.length&&!rt.cands.size){toast(`Cyren couldn’t find songs for ${first.a} just now. Check your connection and try again.`);DB.stations=DB.stations.filter(s=>s!==st||s.saved);DB.cur=null;location.hash='start';save()}}}
