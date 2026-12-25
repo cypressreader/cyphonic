@@ -3073,7 +3073,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const t3 = await title(page);
     ok(t3 !== t2 && t3 !== t1, 'and again: ' + t3);
     await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
-    ok(/^(For fans of .+|A fan favorite|More from them)$/.test(await text(page, '#why')), 'why line for a suggested song: ' + await text(page, '#why'));
+    ok(/^(For fans of .+|A fan favorite|More from them|From .+ \(\d{4}\)|.+ from \d{4}|.+, like .+)$/.test(await text(page, '#why')), 'why line for a suggested song: ' + await text(page, '#why'));
     await page.waitForFunction(() => window.__cy.DB.hist.length > 2, null, { timeout: 5000 }).catch(() => {}); /* written once it sounds */
     const h = await S(page, () => window.__cy.DB.hist.map(x => x.t));
     ok(h.length >= 3 && h[h.length - 1] === 'Dreams', 'history keeps what played: ' + h.join(', '));
@@ -6599,6 +6599,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(o.lv + ' ' + o.ab + ' ' + o.unknown, (o.yt ? '0.63,0.63,0.76,1 1 0.63' : '0.22,0.38,0.76,1 1 0.4'), 'order1: a loud song comes down and a quiet one stays up; Deezer first, then the measured number, a middle setting when unknown');
     eq(JSON.stringify(o.src) + ' ' + o.alb + ' ' + o.alb2, '[null,-9,-16,-20.8,-16] -15.4 -15.4', 'order1: each source is read its own way, a preview by its own clip; an album is set by the loudest song known at its start and not changed after');
     eq(o.raw + ' ' + o.at49 + ' ' + o.at50 + ' ' + o.unsure + ' ' + o.pair, '{"bpm":120,"en":5,"own":true} 5 6 0 1:4,6', 'F6: from 50 pairs on the phone’s readings are moved onto the library’s scale; an unsure tempo is ignored');
+    await ctx.close();
+  };
+  tests['player1: the line under the artist takes turns, prints only real styles, and stays while the song plays'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const o = await S(page, () => { const o = {}, st = Object.assign({}, curSt(), { id: 'p1', kind: 'artist', seeds: [{ type: 'artist', a: 'Soft Star' }], past: [], queue: [], now: null, mode: 'familiar', br: null }), T = (a, L) => CACHE.set('atag', artistKey(a), L);
+      T('Soft Star', [['rock', 5], ['soft_rock', 5]]); let n = 0;
+      const play = (a, x) => { const t = mkTrack('Song ' + ++n, a, { src: 'fans', by: 'Soft Star', rank: 20, r: 'p1r' + n }); t.sa = artistKey('Soft Star'); t.it = Object.assign({ t: t.t, a, alb: 'Album ' + n, d: '1981-01-01' }, x || {}); if (st.now) st.past.push(st.now); st.now = t; t.wy = whyPick(st, t); return t.wy[1]; };
+      T('Near', [['soft rock', 9], ['rock', 9]]); T('Queer Act', [['queer', 9], ['composer', 8], ['k-pop', 7]]); T('Words', [['queer', 9], ['girl group', 5], ['seen live', 3], ['female vocals', 2]]);
+      o.a = [play('Near'), play('Near'), play('Near'), play('Queer Act')]; o.b = [play('Words', { alb: '' }), play('Words', { alb: '' }), play('Words', { alb: 'Greatest Hits' }), play('Words', { alb: 'Fine Album' })];
+      o.many = Array.from({ length: 20 }, () => play('Near')); o.none = Array.from({ length: 6 }, () => play('Words', { alb: '', d: '' }));
+      /* the album line only with the year it came out */ CACHE.set('yr', 'p1r' + (n + 1), 1959); T('Bare', []); o.re = play('Bare', { alb: 'Old Songs', d: '2004-01-01' }); o.box = play('Bare', { alb: 'The Bare Box', d: '1950-01-01' });
+      o.names = ['k pop', 'K-Pop', 'kpop', 'r&b', 'rnb', 'rhythm & blues', 'post punk', 'synth pop', 'synthpop', 'lo fi', 'j-pop', 'west coast hip hop', 'edm', 'hard bop', 'blues-rock', 'drum & bass'].map(styName).join(); o.not = ['queer', 'composer', 'soundtrack', 'girl group', 'female vocalists', 'canadian', 'gen z', '2010s', 'constructor', '__proto__', ''].map(styName).join('');
+      /* the second line spells styles the same way and does not repeat the first */
+      const k = st.now; CACHE.set('es', k.k, [0, 0, 0, 0, 0, { d: 'Bright soft rock tune', f: [] }]); T('Bare', [['soft rock', 9]]); delete k.wy; CACHE.set('yr', k.r, 1981); o.said = whyPick(st, k)[1];
+      DB.hist.unshift({ k: 'q|q', t: 'Before', a: 'Queer Act', sid: 'p1', ts: 0 }); const h = mkTrack('After', 'Pop Two', { src: 'fans', by: 'Soft Star', r: 'x9' }); T('Pop Two', [['k pop', 5], ['queer', 9]]); T('Queer Act', [['queer', 9], ['k pop', 9]]); CACHE.set('es', h.k, [0, 0, 0, 0, 0, { d: 'A bright tune', f: [] }]); st.now = h; h.wy = ['alb', 'From X (1990)', 'p1']; o.hw = heardWhy(st, h); DB.hist.shift(); return o; });
+    eq(o.a.join(' | '), 'Soft rock, like Soft Star | Soft rock from 1981 | From Album 3 (1981) | K-pop from 1981', 'a shared style, then style and year, in turns; a word for a person is passed over for the next style');
+    eq(o.b.join(' | '), 'For fans of Soft Star | For fans of Soft Star | For fans of Soft Star | From Fine Album (1981)', 'with nothing else known it still says who it is for; the album when there is one, never a hits album');
+    ok(o.many.every((x, i) => !i || x !== o.many[i - 1]) && !o.many.some((x, i) => /^For fans/.test(x) && o.many.slice(Math.max(0, i - 4), i).some(y => /^For fans/.test(y))), 'twenty songs: never the same line twice running, For fans of once in five at most: ' + o.many.join(' | '));
+    ok(!/Old Songs/.test(o.re) && !/1950/.test(o.box), 'no album line for a reissue or a box: ' + o.re + ' / ' + o.box);
+    eq(o.names, 'K-pop,K-pop,K-pop,R&B,R&B,R&B,Post-punk,Synth-pop,Synth-pop,Lo-fi,J-pop,West Coast hip hop,EDM,Hard bop,Blues rock,Drum and bass', 'styles are spelled Cyren’s way'); eq(o.not, '', 'and words that are no style are never shown');
+    ok(!/soft rock/i.test(o.said), 'a style the second line already says is not said twice: ' + o.said); eq(o.hw, 'A bright tune, carrying on the K-pop of Before', 'the second line uses the same list and spelling');
+    /* once per song: what is learned meanwhile does not change it */
+    await page.click('#next'); await waitTitleChange(page, 'Dreams'); await sleep(500); const w = await text(page, '#why'); const x = await S(page, () => { const st = curSt(); CACHE.set('atag', artistKey(st.now.a), [['shoegaze', 9]]); st.now.it.alb = 'Another Album'; renderPlaying(); whyDraw(); return [document.querySelector('#why span').textContent, whyText(st, st.now)]; }); ok(w.startsWith(x[1]) && x[0].startsWith(x[1]), 'the line stays while the song plays: ' + [w, ...x]);
     await ctx.close();
   };
   tests['20 Dec review, curation: periods, an hour planned like a show, the real connection under a song, mood recipes, kinds with a decade'] = async () => {

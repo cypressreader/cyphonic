@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-lDZuEinmVceFL7KJsNg6kdBRvjyMLnU0O7s/9Zr5KRU=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-xc3fUQqLbEVj905e7xh3tMXA2Tpkb9RWy08XLr4iAlw=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1808,13 +1808,13 @@ function heardWhy(st,tr){const X=esx(tr.k);if(!X||!X.d)return '';
     per song, so the line does not change under you */
  if(tr.hwx===undefined){
   const p=DB.hist.find(h=>h.sid===st.id&&h.k!==tr.k),a=sndOf(p),b=sndOf(tr),mv=a&&b&&!a.est&&!b.est?b.en-a.en:0,ak=artistKey(tr.a),n=DB.hist.length;
-  const tg=x=>((x&&CACHE.get('atag',artistKey(x.a)))||[]).slice(0,4).map(t=>t[0]).filter(t=>!/^(rock|pop|seen live|favorites?|american|british|english|usa|uk)$/.test(t));
-  const mine=tg(tr),said=t=>RegExp(t.replace(/[^a-z ]/g,'.'),'i').test(X.d),C=[];
+  const tg=x=>x?styOf(artistKey(x.a)).slice(0,4).map(t=>styLow(t[0])).filter(t=>!/^(rock|pop)$/.test(t)):[];
+  const mine=tg(tr),said=t=>(X.d+' '+(tr.wy?tr.wy[1]:'')).toLowerCase().includes(t.toLowerCase()),C=[];
   {const me=vbPrep({k:tr.k,a:tr.a,d:1}),l=Object.values(DB.liked).find(x=>x.sid===st.id&&artistKey(x.a)!==ak&&alikeP(me,Object.assign({k:''},x))>=CLOSE);
    if(l&&!/liked/i.test(whyText(st,tr)))C.push(['lk',`close to ${l.t}, which you liked here`])}
   if(p&&artistKey(p.a)!==ak){const t=tg(p).find(t=>mine.includes(t)&&!said(t));if(t)C.push(['pv',`carrying on the ${t} of ${p.t}`])}
   if(p&&mv<=-2)C.push(['en',`easing down after ${p.t}`]);else if(p&&mv>=2)C.push(['en',`lifting things after ${p.t}`]);
-  {const t=tagTop(st).find(t=>mine.includes(t)&&!said(t));if(t)C.push(['st',`right in this station's ${t}`])}
+  {const t=tagTop(st).map(styName).filter(Boolean).map(styLow).find(t=>mine.includes(t)&&!said(t));if(t)C.push(['st',`right in this station's ${t}`])}
   const f=st.fe&&X.f.find(x=>st.fe[x]>0)||'';
   if(!C.length&&f&&!(FESAID[f]||RegExp(f,'i')).test(X.d)&&!(FECALM.includes(f)?/upbeat|energetic|lively|driving|punchy|fast|aggressive|anthem|danceable|bouncy/i:FEHIGH.includes(f)?/slow|mellow|downtempo|calm|gentle|ballad|sleepy|hushed/i:/$^/).test(X.d)&&n-(st.feH??-9)>=4){C.push(['fe',`for the ${f} feel`]);st.feH=n}
   const pick=C.find(c=>c[0]!==st.hwK);tr.hwx=pick?pick[1]:'';st.hwK=pick?pick[0]:''}
@@ -3521,8 +3521,15 @@ const svgPlusBig='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" st
 const loadRow=t=>`<li class="load"><i></i><span>${esc(t)}</span></li>`;
 function whenText(ts){const d=new Date(ts),n=new Date(nowMs());const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();const diff=Math.round((day(n)-day(d))/DAY);
  if(diff<=0)return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});if(diff===1)return 'Yesterday';if(diff<7)return d.toLocaleDateString([],{weekday:'long'});if(diff<14)return 'Last week';return d.toLocaleDateString([],{month:'short',day:'numeric'})}
-function whyText(st,tr){
- const a=tr.a,ar=DB.artists[artistKey(a)];
+/* player1: the line is picked once, when its song's name comes on the screen, and stays (tr.wy: its kind, the line, the station). Kinds take turns: never the same twice in a row,
+   'For fans of' once in five songs at most. What is true only of this moment (you put it next, you liked it, the night's note) always comes first */
+const whyText=(st,tr)=>tr.wy&&tr.wy[2]===st.id?tr.wy[1]:whyPick(st,tr)[1];
+function whyPick(st,tr){
+ const now=whyNow(st,tr);if(now)return ['now',now,st.id];
+ const L=whyLines(st,tr),P=(st.now===tr?pastOf(st):[]).slice(-4).map(t=>t.wy&&t.wy[2]===st.id?t.wy:['','']),W=P.map(x=>x[0]),last=W[W.length-1],ok=x=>x[0]!==last&&!(x[0]==='fans'&&W.includes('fans'));
+ const c=L.find(x=>ok(x)&&!P.some(p=>p[1]===x[1]))||L.find(ok)||L.find(x=>x[0]==='sy')||L.find(x=>x[0]==='alb')||L.find(x=>x[0]==='sg')||L[L.length-1];return [c[0],c[1],st.id]}
+function whyNow(st,tr){
+ const a=tr.a;
  if(tr.live)return tr.song?'Live on '+tr.t:tr.why||'Live';
  if(tr.gst)return 'You put this one next';
  if(st.kind==='playlist')return tr.go?`Like the songs in ${st.name}`:tr.why||(st.id==='wk'?`For fans of ${tr.by}`:st.id==='fresh'?'Out this week':/^lb:/.test(st.id)?`From ${st.name}`:`From ${st.name}`);
@@ -3537,30 +3544,38 @@ function whyText(st,tr){
  if(st.built&&st.seeds.some(x=>artistKey(x.a)===artistKey(a)))return 'Picked by Cyren';
  if(st.go)return `Like the songs in ${st.go}`;
  if(tr.src==='seed')return 'Started this station';
- if(tr.src==='air')return tr.why||'On the air';
- const known=ar&&(ar.p>=2||ar.w>0);
+ if(tr.src==='air'&&tr.why)return tr.why;
+ return ''}
+function whyLines(st,tr){
+ const a=tr.a,ar=DB.artists[artistKey(a)],C=[],known=ar&&(ar.p>=2||ar.w>0),add=(k,t)=>{C.push([k,t])},said=(esx(tr.k)||{}).d||'';
  /* 6.3 S5: name the real link where Cyren knows it: a song of theirs you liked */
- if(ar&&ar.w>0&&!DB.liked[tr.k]){const l=Object.values(DB.liked).find(x=>artistKey(x.a)===artistKey(a)&&baseT(x.t)!==baseT(tr.t)&&(!x.so||x.sid===st.id));if(l)return `You liked their ${l.t}`}
+ if(ar&&ar.w>0&&!DB.liked[tr.k]){const l=Object.values(DB.liked).find(x=>artistKey(x.a)===artistKey(a)&&baseT(x.t)!==baseT(tr.t)&&(!x.so||x.sid===st.id));if(l)add('lk',`You liked their ${l.t}`)}
  /* C6 (20 Dec review): the real connection, from the strongest true link known: the brief's reason for a peer, a root or an heir, the same place and
     years as the song before, the album and year. The older wording is the fallback */
  {const sdA=st.seeds[0]&&st.seeds[0].a,ak=artistKey(a),B=st.br,y=yearOf(tr),alb=tr.it&&tr.it.alb?tr.it.alb.replace(/\s*[\(\[].*$/,'').replace(/\s+-\s+(single|ep)$/i,''):'';
-  if(tr.rl&&sdA)return tr.rl==='root'?`An influence on ${sdA}`:`Influenced by ${sdA}`;
-  if(B&&B.peers[ak]&&B.peers[ak][1]&&tr.src!=='own')return B.peers[ak][1];
-  {const q=st.queue||[],i=q.findIndex(x=>x.k===tr.k),pv=i>0?q[i-1]:i===0?st.now:null,fa=CACHE.get('facts2',ak),fb=pv&&artistKey(pv.a)!==ak&&CACHE.get('facts2',artistKey(pv.a)),pl=f=>((f||[]).find(x=>x[0]==='From')||[])[1],py=pv&&yearOf(pv);
-   if(pl(fa)&&pl(fa)===pl(fb)&&y&&py&&Math.abs(y-py)<=4)return `${pl(fa).split(',')[0]}, ${y}, like the song before`}
-  if(tr.src==='own'){if(deepOf(tr)&&alb&&alb.length<=30)return `Deep cut from ${alb}${y?` (${y})`:''}`;if(modeOf(st)==='deep'&&deepOf(tr))return 'Deep cut';
-   if(alb&&alb.length<=28&&tr.it.n&&!HITSALB.test(tr.it.alb)&&norm(alb)!==norm(baseT(tr.t)))return `Track ${tr.it.n} of ${alb}${y?` (${y})`:''}`;
-   return tr.rank<12&&(tr.rank<5||modeOf(st)!=='deep')?'A fan favorite':'More from them'}}
- if(st.mode==='discovery'&&!known)return `Close to ${tr.src==='sim'?tr.by:st.seeds[0].a}`;
- if(tr.src==='sim'&&modeOf(st)==='deep'&&deepOf(tr))return 'Deep cut';
- return fansOf(st,tr);
-}
+  if(tr.rl&&sdA)add('rl',tr.rl==='root'?`An influence on ${sdA}`:`Influenced by ${sdA}`);
+  if(B&&B.peers[ak]&&B.peers[ak][1]&&tr.src!=='own')add('note',B.peers[ak][1]);
+  {const q=st.queue||[],i=q.findIndex(x=>x.k===tr.k),pv=i>0?q[i-1]:i===0?st.now:st.now===tr?pastOf(st).pop():null,fa=CACHE.get('facts2',ak),fb=pv&&artistKey(pv.a)!==ak&&CACHE.get('facts2',artistKey(pv.a)),pl=f=>((f||[]).find(x=>x[0]==='From')||[])[1],py=pv&&yearOf(pv);
+   if(pl(fa)&&pl(fa)===pl(fb)&&y&&py&&Math.abs(y-py)<=4)add('pl',`${pl(fa).split(',')[0]}, ${y}, like the song before`)}
+  const own=tr.src==='own';if(own){if(deepOf(tr)&&alb&&alb.length<=30)add('deep',`Deep cut from ${alb}${y?` (${y})`:''}`);else if(modeOf(st)==='deep'&&deepOf(tr))add('deep','Deep cut');
+   if(alb&&alb.length<=28&&tr.it.n&&!HITSALB.test(tr.it.alb)&&norm(alb)!==norm(baseT(tr.t)))add('alb',`Track ${tr.it.n} of ${alb}${y?` (${y})`:''}`);
+   if(tr.rank<12&&(tr.rank<5||modeOf(st)!=='deep'))add('fav','A fan favorite')}
+  else if(tr.src==='sim'&&modeOf(st)==='deep'&&deepOf(tr))add('deep','Deep cut');
+  /* the year is the song's first release where that is known; a hits album or a new edition carries its own year, so it gets none and no album line */
+  const yr=tr.r&&CACHE.get('yr',tr.r),raw=tr.it&&tr.it.alb||'',ay=tr.it&&tr.it.d?+tr.it.d.slice(0,4)||0:0,re=HITSALB.test(raw)||/\b(box|number (1|one)['’]?s|ultimate|definitive|complete|singles|gold|hits)\b/i.test(raw)||(yr?ay&&Math.abs(yr-ay)>1:/remaster|anniversary|deluxe|expanded|legacy|edition|reissue/i.test(raw)),
+   S=styOf(ak).concat(String(tr.it&&tr.it.g||'').split('/').map(t=>[styName(t),0]).filter(t=>t[0])).filter(x=>!said.toLowerCase().includes(x[0].toLowerCase())),f=fansOf(st,tr,S);
+  if(!own&&f[0]==='sh')add(...f);
+  /* an exact style, unless a plain one is far better known: Aretha Franklin is Soul before she is Gospel */
+  const g=S.find(x=>x[1]>=.15&&x[1]>=S[0][1]*.6&&!STYGEN.test(x[0]))||S[0];if(g&&y>1900&&(yr||!re)&&!/classical|baroque|opera/i.test(g[0]))add('sy',`${g[0]} from ${y}`);
+  if(!own&&alb&&alb.length<=28&&!re&&norm(alb)!==norm(baseT(tr.t)))add('alb',`From ${alb}${y?` (${y})`:''}`);
+  if(f[0]==='sg')add(...f);
+  if(own)add('more','More from them');else if(tr.src==='air')add('fans','On the air');else if(st.mode==='discovery'&&!known)add('fans',`Close to ${tr.src==='sim'?tr.by:st.seeds[0].a}`);else add('fans',`For fans of ${f[2]||tr.by}`)}
+ return C}
 /* 21 Dec review: 'For fans of Be Quiet and Drive (Far Away)' says nothing to someone who does not know the title. It names the artist, and the style
    the two share when both carry it (a real one: not 'rock' or 'pop'), if that stays on one line */
-function fansOf(st,tr){const sa=tr.sa||'',sd=st.seeds.find(x=>artistKey(x.a)===sa),by=tr.src==='sim'?tr.by:sd?sd.a:(DB.artists[sa]||{}).n||tr.by,ak=artistKey(by),T=CACHE.get('atag',artistKey(tr.a))||[],U=CACHE.get('atag',ak)||[];
- if(T.length&&U.length&&ak!==artistKey(tr.a)){const n=L=>L.reduce((a,x)=>a+x[1],0),t=n(T),u=n(U),g=T.find(x=>x[1]/t>=.15&&!/^((alternative |indie |pop |classic )?rock|(dance )?pop|alternative|indie|electronic|dance|soul|folk|metal|hip hop|country|jazz)$/.test(x[0])&&U.some(y=>y[0]===x[0]&&y[1]/u>=.15));
-  if(g&&g[0].length+by.length<=30)return `${g[0][0].toUpperCase()+g[0].slice(1)}, like ${by}`}
- return `For fans of ${by}`}
+function fansOf(st,tr,S){const sa=tr.sa||'',sd=st.seeds.find(x=>artistKey(x.a)===sa),by=tr.src==='sim'?tr.by:sd?sd.a:(DB.artists[sa]||{}).n||tr.by,ak=artistKey(by);
+ if(by&&ak!==artistKey(tr.a)){const U=styOf(ak),h=x=>x[1]>=.15&&U.some(y=>y[0]===x[0]&&y[1]>=.15),g=S.find(x=>h(x)&&!STYGEN.test(x[0]))||S.find(h);if(g&&g[0].length+by.length<=30)return [STYGEN.test(g[0])?'sg':'sh',`${g[0]}, like ${by}`,by]}
+ return ['','',by]}
 /* 21 Dec review: this was a percentage of tempo and energy alone, so hard rock on a dream-pop station 'fit 95%'. Style comes first (the station's own artists
    and its nightly list are its style), then a clear miss on energy or tempo takes it one step down. Nothing is said when the artist's style is unknown */
 const MATCHW=['A step away from this station','Good match for this station','Close match for this station'];
@@ -3711,6 +3726,7 @@ function whyDraw(){const st=curSt(),tr=st&&st.now,e=$('why');if(!tr||!HOLD.s&&NP
  if(HOLD.s){e.innerHTML=(holding()?icoNoSig:'')+'<span>'+esc(SAYS[HOLD.s][$('v-playing').classList.contains('lyhd')?1:0])+'</span>';return}
  if(aw){const k=aw.join('|'),b=e.querySelector('button');if(e.dataset.a!==k||!b){e.dataset.a=k;e.innerHTML=`<span role="status">${esc(aw[0])}</span><button data-aw="${aw[2]}">${aw[1]}</button>`}return}
  if(tipFor(st,tr)){e.innerHTML=svgSpark+'<span>Want it closer to your taste? <button data-tune4="1">Judge four short clips.</button></span>';return}
+ if(st.kind!=='playlist'&&!tr.live&&!(tr.wy&&tr.wy[2]===st.id))tr.wy=whyPick(st,tr);
  const hw=st.kind!=='playlist'&&!tr.live?heardWhy(st,tr):'';e.innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'+(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'')}
 /* ---------- full songs are away (survival2, 25 Dec) ----------
    n: the artists of the songs in a row that YouTube refused or failed. Five of them by three artists, with everything else coming through: full songs are away (DB.ytBad). A song that simply
@@ -7045,6 +7061,16 @@ async function labelStation(id,name){toast(`Finding artists from ${name}…`);le
  sideTrip('credit','Artists from '+name,L,'')}
 /* a kind of music, typed into search: ListenBrainz's listeners tag songs, and the artists tagged most become the station */
 const TAGS='Rock,Pop,Rap,Indie,Alternative,Dance,Latin,Shoegaze,Dream pop,Post-punk,Punk,Pop punk,Hardcore,Emo,Grunge,Indie rock,Indie pop,Indie folk,Alternative rock,Classic rock,Hard rock,Psychedelic rock,Progressive rock,Garage rock,Surf rock,Math rock,Post-rock,New wave,Synthpop,Britpop,Metal,Heavy metal,Black metal,Death metal,Thrash metal,Doom metal,Folk,Americana,Bluegrass,Country,Outlaw country,Blues,Soul,Neo soul,Funk,Disco,Motown,R&B,Gospel,Jazz,Bebop,Jazz fusion,Smooth jazz,Swing,Bossa nova,Samba,Salsa,Cumbia,Reggaeton,Latin pop,Mariachi,Flamenco,Tango,Reggae,Dub,Ska,Dancehall,Afrobeat,Afrobeats,Highlife,Amapiano,Hip hop,Trap,Boom bap,Drill,Grime,Lo-fi,Trip hop,House,Deep house,Techno,Trance,Drum and bass,Dubstep,Garage,Ambient,Downtempo,Chillwave,Vaporwave,Synthwave,Electronic,Electropop,Hyperpop,IDM,Industrial,Krautrock,K-pop,J-pop,City pop,Bollywood,Classical,Baroque,Opera,Piano,Soundtrack,Singer-songwriter,Acoustic,Yacht rock,Soft rock,Power pop,Rockabilly,Doo-wop,Celtic,New age,Oldies,EDM,Dance pop,Phonk,Corridos,Regional Mexican,Christian,Worship,Big band,Standards,Easy listening,Classic country,Rock and roll'.split(',');
+/* the styles Cyren may print, spelled its way: the ones you can start a station from (without the words that are no style, or say who somebody is) and some that only fans' lists use.
+   A tag is matched without its spaces, hyphens and capitals; one that is not here is never shown */
+const STYX={};{const k=t=>t.normalize('NFD').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'');STYX.k=k;STYX.m={__proto__:null,rnb:'R&B',rhythmandblues:'R&B',traplatino:'Latin trap',altcountry:'Alternative country',dnb:'Drum and bass',easycore:''};
+ for(const t of (TAGS.filter(t=>!/^(Soundtrack|Piano|Oldies|Standards|Christian|Worship|Singer-songwriter|Acoustic|Garage|Synthpop)$/.test(t)).join()+','+
+ 'Contemporary R&B,Synth-pop,Pop rock,Instrumental hip hop,Lo-fi hip hop,Electronica,Pop rap,Folk rock,Pop soul,Blues rock,Punk rock,Art pop,Art rock,Alternative metal,Post-hardcore,Experimental rock,Neo-psychedelia,Alternative pop,Psychedelic pop,Indietronica,Alternative R&B,Country pop,Folk pop,Country rock,East Coast hip hop,West Coast hip hop,Southern hip hop,Hardcore hip hop,Alternative hip hop,Conscious hip hop,Underground hip hop,Abstract hip hop,Experimental hip hop,Hip hop soul,Gangsta rap,Cloud rap,Jazz rap,Emo rap,Post-grunge,Metalcore,Nu metal,Alternative dance,Future bass,Vocal jazz,Hard bop,Cool jazz,Post-bop,Soul jazz,Free jazz,Acid jazz,Nu jazz,Jazz-funk,Jazz rock,Jazz pop,Contemporary jazz,Avant-garde jazz,Blue-eyed soul,Smooth soul,Southern soul,Deep soul,Psychedelic soul,Philly soul,Quiet storm,Contemporary country,Traditional country,Alternative country,Chamber pop,Chamber folk,Contemporary folk,Psychedelic folk,Folktronica,Bedroom pop,Baroque pop,Traditional pop,Sunshine pop,Bubblegum pop,Teen pop,Noise pop,Jangle pop,Twee pop,Ambient pop,Emo pop,Europop,Sophisti-pop,Progressive pop,Glam rock,Glam metal,Gothic rock,Acoustic rock,Noise rock,Southern rock,Funk rock,Rap rock,Piano rock,Dance rock,Electronic rock,Roots rock,Arena rock,Acid rock,Space rock,Symphonic rock,Heartland rock,Industrial rock,Industrial metal,Progressive metal,Groove metal,Speed metal,Post-metal,Melodic metalcore,Melodic hardcore,Hardcore punk,Art punk,Dance-punk,Skate punk,Ska punk,Screamo,Slowcore,Electro,Electro house,Progressive house,Tech house,Melodic house,Bass house,French house,Afro house,Tropical house,Melodic techno,Nu disco,Indie dance,Breakbeat,Big beat,Eurodance,Hi-NRG,Electroclash,Boogie,UK garage,Future garage,Darkwave,Coldwave,Minimal synth,EBM,Dark ambient,Latin trap,J-rock,Cantopop,Mandopop,Rocksteady,Roots reggae,Soca,Delta blues,Chicago blues,Electric blues,Country blues,Desert blues,G-funk,New jack swing,Trap soul,Qawwali,Enka,Mambo,Bolero,Bachata,Merengue,Son cubano,Fado,Afropop,Tropicália,MPB,Forró,Norteño,Banda,Modern classical,Contemporary classical').split(','))STYX.m[k(t)]=t}
+const styName=t=>STYX.m[STYX.k(String(t||''))]||'',STYGEN=/^((Alternative |Indie |Pop |Classic )?rock|(Dance )?pop|Alternative|Indie|Electronic|Electronica|Dance|Soul|Folk|Metal|Hip hop|Rap|Country|Jazz|Latin)$/i;
+/* inside a sentence: 'soft rock', but 'K-pop', 'R&B' and 'West Coast hip hop' */
+const styLow=t=>/^.[^a-z]|[A-Z].*[A-Z]|^(Motown|Chicago|Delta|Latin|French|Philly|Celtic)/.test(t)?t:t[0].toLowerCase()+t.slice(1);
+/* an artist's styles that may be printed, the strongest first: [name, its share of all the tags] */
+const styOf=ak=>{const T=CACHE.get('atag',ak)||[],n=T.reduce((a,x)=>a+x[1],0),o=[];for(const x of T){const t=styName(x[0]);if(t&&!o.some(y=>y[0]===t))o.push([t,x[1]/n])}return o};
 /* search4: everyday words. Spaces and dashes do not count, a few words around the name are ignored, and some kinds go by another name too */
 const TAGK=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’.]/g,'').replace(/&/g,' and ').replace(/\bn\b/g,'and').replace(/[^a-z0-9]+/g,''),TAGL=TAGS.map(t=>[t,TAGK(t)]),TAGN=new Map(TAGL.map(([t,k])=>[k,t])),
  TAGAKA={rnb:'R&B',rhythmandblues:'R&B',dnb:'Drum and bass',drumnbass:'Drum and bass',oldcountry:'Classic country',rocknroll:'Rock and roll',crooners:'Standards',goldenoldies:'Oldies',lofihiphop:'Lo-fi',electronicdance:'EDM',synthpop:'Synthpop',ccm:'Christian',norteno:'Regional Mexican',hiphoprap:'Hip hop'};
