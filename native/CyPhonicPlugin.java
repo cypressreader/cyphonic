@@ -219,6 +219,16 @@ public class CyPhonicPlugin extends Plugin {
             // unknown counts as not saving
         }
         r.put("saver", saver);
+        // speed8: Android's Data Saver, on a connection that counts data (the web view does not say)
+        boolean data = false;
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            data = android.os.Build.VERSION.SDK_INT >= 24 && cm != null && cm.isActiveNetworkMetered()
+                && cm.getRestrictBackgroundStatus() == android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED;
+        } catch (Exception e) {
+            // unknown counts as not saving
+        }
+        r.put("data", data);
         call.resolve(r);
     }
 
