@@ -1683,6 +1683,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(r.done[0] === 0 && r.done[1] && r.liked > 0 && r.back === 0 && r.more > 0, 'finished songs add no style to a station, a Like or a word to Cyren does: ' + JSON.stringify(r));
     await ctx.close();
   };
+  tests['25 Dec review: a station that sings in one language stays in it, asks for more songs in it, and never leans on one album'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const r = await S(page, () => { const st = curSt(), rt = rtOf(st), o = {}; TEST.noRandom = true; st.lang = 'es'; st.aw = {}; rt.dzK = new Set(['named rapper']);
+      const T = (a, L) => { CACHE.set('atag', artistKey(a), L.map((x, i) => [x, 5 - i])); TAGV++; }, mk = (t, a, x) => addCand(st, mkTrack(t, a, Object.assign({ src: 'fans', rank: 12 }, x)));
+      const it = (g, alb) => ({ t: 'x', a: 'x', g, alb: alb || '', prev: 'x', art: '' });
+      T('Named Rapper', ['hip hop', 'trap', 'west coast hip hop']); T('Latin Act', ['reggaeton', 'urbano latino', 'pop']); mk('Una', 'Bilingual Star', { it: it('Urbano latino') }); mk('Dos', 'Bilingual Star', { it: it('Latin') });
+      const L = [mk('No Details', 'Named Rapper'), mk('With Details', 'Named Rapper', { it: it('Hip-Hop/Rap') }), mk('Sin Datos', 'Latin Act'), mk('English One', 'Bilingual Star', { it: it('Pop') }), mk('Who Knows', 'Blank Act'), mk('Peer Song', 'Peer Act', { it: it('Pop') }), mk('Liked Song', 'Liked Act', { it: it('Pop') })];
+      const br = st.br; st.br = { peers: { [artistKey('Peer Act')]: 1 }, dont: [], feel: [], roots: [], heirs: [] }; st.kp = { [artistKey('Liked Act')]: 1 };
+      o.off = L.map(c => +offLang(st, c)).join(''); const s1 = c => scoreC(st, c, { ex: new Set(), last: '', cnt: {}, relax: true }), a = s1(L[0]); st.lang = ''; o.w = a / s1(L[0]); st.lang = 'es'; o.r5 = (st.r5 = 5, offLang(st, L[0])); delete st.r5; st.br = br;
+      /* what is already in line goes when the style words arrive; a song you placed stays */
+      const Q = st.queue, p = Object.assign(L[1], { pin: 1 }); Q.splice(2, 0, L[0]); Q.splice(4, 0, p); tagVet(st); o.q = [st.queue.includes(L[0]), st.queue.includes(p), st.queue.length]; st.lang = '';
+      /* the album cap, on an artist's station */
+      const s2 = Object.assign({}, st, { id: 'cap1', sk: 'a|star', seeds: [{ type: 'artist', a: 'Star' }], queue: [], now: null }); RT.cap1 = Object.assign({}, rt, { cands: new Map(rt.cands) });
+      const al = (t, a, b) => addCand(s2, mkTrack(t, a, { src: 'sim', rank: 2, it: it('Pop', b) })); s2.queue = [al('A1', 'Guest', 'One Record'), al('F1', 'F1', ''), al('A2', 'Guest', 'One Record'), al('F2', 'F2', ''), al('F3', 'F3', ''), al('F4', 'F4', '')];
+      const sc = c => scoreC(s2, c, Object.assign({ ex: new Set(), last: '', cnt: {}, relax: false, slot: null }, panelCtx(s2, null))); o.cap = [sc(al('A3', 'Guest', 'One Record')) < 0, sc(al('A4', 'Guest', 'Other Record')) > 0, sc(al('S9', 'Star', 'One Record')) > 0]; delete RT.cap1;
+      TEST.noRandom = false; return o; });
+    eq(r.off, '1100000', 'a rapper a music service names as similar is out of the language, with Apple’s details or without; a Latin act, one who mostly sings in Spanish, one nobody knows, a named peer and one liked here are not');
+    ok(Math.abs(r.w - 0.12) < 0.01 && r.r5 === false, 'and is held back to an eighth, unless the station may wander (' + r.w + ')');
+    eq(r.q.join(), 'false,true,12', 'a song already in line gives its place away when its style arrives, a placed one stays, the line is full');
+    eq(r.cap.join(), 'true,true,true', 'a third song from one guest’s album waits; another album of theirs, and the star’s own, do not');
+    await ctx.close();
+  };
   tests['6.3: the expert panel: spacing, the clock, tempo, mood, learning, genre rules'] = async () => {
     /* David picked all 27 of the panel's changes (17 Dec) */
     const { ctx, page } = await open({ mock: { audioSeconds: 60 } });

@@ -1742,6 +1742,7 @@ async function loadTags(L,again){
     CACHE.set('atag',artistKey(c.a),Object.entries(T).sort((a,b)=>b[1]-a[1]).slice(0,8));
     const d=x&&x.recording&&x.recording.first_release_date;if(d&&CACHE.get('yr',c.r)===undefined)CACHE.set('yr',c.r,+String(d).slice(0,4)||0)}
    TAGV++}catch(e){miss.push(...part)}}
+ if(ids.length)tagVet(curSt());
  /* 21 Dec review: one group that failed used to end the rest. The others go on, and the missing ones are asked again after a minute, three times at most */
  if(miss.length&&(again||0)<3)setTimeout(()=>loadTags(miss,(again||0)+1).catch(()=>{}),TEST.fast?300:6e4)}
 /* 21 Dec review (Deftones among Low Tide Radio's starting artists brought in Korn and Slipknot): an On the air station's style is that of its whole
@@ -1897,7 +1898,9 @@ async function simExpand(st){
  if(modeOf(st)==='discovery')names=names.slice(3,30).filter(n=>(A(artistKey(n)).p||0)<2);
  else names=names.slice(0,12);
  names.sort((a,b)=>(inPool.has(artistKey(b))?1:0)-(inPool.has(artistKey(a))?1:0));
- const want=names.filter(n=>!rt.simDone.has(modeOf(st)+artistKey(n))).slice(0,modeOf(st)==='discovery'?4:3);
+ /* a station that sings in one language asks for twice as many of them, those in its language first */
+ if(st.lang){const lr=n=>{const l=langOfA(st,artistKey(n));return l===st.lang?0:l==null?1:2};names=(modeOf(st)==='discovery'?names:rt.sim.slice(0,24).map(x=>x[0]).filter(n=>!seeds.has(artistKey(n)))).filter(n=>lr(n)<2).sort((a,b)=>lr(a)-lr(b))}
+ const want=names.filter(n=>!rt.simDone.has(modeOf(st)+artistKey(n))).slice(0,(modeOf(st)==='discovery'?4:3)*(st.lang?2:1));
  for(const n of want){
   rt.simDone.add(modeOf(st)+artistKey(n));
   try{const l=await itq.add(IT+'/search?term='+encodeURIComponent(n)+'&media=music&entity=song&attribute=artistTerm&limit=25&country='+cc(),false).then(itSongs);
@@ -2015,6 +2018,21 @@ function langOf0(c){const x=(c.t||'')+' '+(c.a||''),g=(c.it&&c.it.g)||'';
  if(/[\u4e00-\u9fff]/.test(x)||/c-?pop|mandopop|cantopop/i.test(g))return 'zh';if(/[\u0400-\u04ff]/.test(x))return 'ru';if(/[\u0600-\u06ff]/.test(x)||/arabic/i.test(g))return 'ar';
  if(/[\u0900-\u0a7f]/.test(x)||/bollywood|indian|punjabi/i.test(g))return 'hi';if(fam(g)==='latin'||/brazil|mpb|sertanejo|pagode|tropical|flamenco/i.test(g))return 'es';
  if(/french|chanson|variété/i.test(g))return 'fr';if(/afro|highlife|african/i.test(g))return 'af';return ''}
+/* 25 Dec review (Kendrick Lamar third on Bad Bunny radio): the language an artist sings in, from their songs in the pool, or else the fans' style words.
+   null when nothing says, so nobody is held back on a guess; '' is English or unknown to Apple's kinds */
+const LTAG=[['es',/latin|reggaet|spanish|español|bachata|salsa|merengue|cumbia|corrido|norteñ|mariachi|flamenco|bolero|dembow|regional mexican|brazil|bossa|samba|mpb|sertanejo|\bfado/],['ko',/k ?pop|korean/],['ja',/j ?(pop|rock)|japanese|city pop|enka/],['zh',/c ?pop|mandopop|cantopop|chinese/],['hi',/bollywood|hindi|filmi|punjabi|indian pop/],['fr',/french|chanson|francophone/],['af',/afro|highlife|amapiano|african/],['ar',/arab|\bra[iï]$/],['ru',/russian/]];
+function langOfA(st,ak){const rt=rtOf(st),sig=TAGV+'/'+rt.cands.size;if(rt.lgN!==sig){rt.lgN=sig;rt.lg=new Map()}if(rt.lg.has(ak))return rt.lg.get(ak);
+ if(!rt.lgA||rt.lgAN!==rt.cands.size){rt.lgAN=rt.cands.size;rt.lgA=new Map();for(const c of rt.cands.values()){const a=artistKey(c.a),l=langOf(c);if(!c.it&&!l)continue;const m=rt.lgA.get(a)||{};m[l]=(m[l]||0)+1;rt.lgA.set(a,m)}}
+ const m=rt.lgA.get(ak),T=CACHE.get('atag',ak);let r=null;
+ if(m){const b=Object.entries(m).sort((a,b)=>b[1]-a[1])[0];r=b[0]}
+ if(!r&&T&&T.length>=(m?1:3)){const h=LTAG.find(([l,re])=>T.some(x=>re.test(x[0])));r=h?h[0]:''}
+ rt.lg.set(ak,r);return r}
+/* does this song leave the station's language? Its own artists, the ones its description names and the ones you liked there may sing in any; so may an artist who mostly sings in it */
+const offLang=(st,c)=>{if(!st.lang||c.tag||rng(st)>=5)return false;const ak=artistKey(c.a);if(st.seeds.some(s=>artistKey(s.a)===ak)||(st.br&&st.br.peers&&st.br.peers[ak])||likedHere(st,ak))return false;
+ if((c.it||langOf(c))&&langOf(c)===st.lang)return false;const l=langOfA(st,ak);return l===st.lang?false:c.it?true:l!=null};
+/* style words arrive after the line was made: a song in it that turns out not to belong gives its place away, once; the one playing next too only while the station is new */
+function tagVet(st){if(!st||st.kind==='playlist'||isAuto(st)||rng(st)>=5)return;const bad=(st.queue||[]).filter((q,i)=>(i||(st.plays||0)<2)&&!q.tag&&!q.pin&&!q.vetd&&q.src!=='seed'&&(stray(st,q)||offLang(st,q)));
+ if(!bad.length)return;bad.forEach(q=>q.vetd=1);const was=st.queue;st.queue=was.filter(q=>!bad.includes(q));fillQueue(st);if(curSt()===st)renderUpNext()}
 /* G6: a metal or punk song still belongs on a rock station; on a metal or punk station, plain rock is off the kind */
 const offKind=(sg,cf)=>cf!==sg&&!(sg==='rock'&&(cf==='metal'||cf==='punk'));
 /* S1: which kind of pick (the artist's own songs, artists like them, what fans also play) earns likes or skips here */
@@ -2055,7 +2073,9 @@ function scoreC(st,c,ctx){
  if(c.dead||DB.disliked[k]||DB.tired[k]>t||t-(DB.lastPlay[k]||0)<(ctx.relax||st.sk==='liked'?H3:2*H3)||ctx.ex.has(k))return -1;
  const ak=artistKey(c.a);if(!ctx.relax&&ak===ctx.last)return -1;
  /* R1: an artist (featured ones too) once every 4 songs, the seed artist on an artist station every 2; a song title not again within 20 */
- if(!ctx.relax&&ctx.ra){for(const x of [ak].concat(featsOf(c))){const d=ctx.ra.get(x);if(d&&d<(st.seeds.some(s=>s.type==='artist'&&artistKey(s.a)===x)?2:4))return -1}if(ctx.rt.has(c.bz&&c.bz[0]===c.t?c.bz[1]:baseZ(c)))return -1}
+ if(!ctx.relax&&ctx.ra){for(const x of [ak].concat(featsOf(c))){const d=ctx.ra.get(x);if(d&&d<(st.seeds.some(s=>s.type==='artist'&&artistKey(s.a)===x)?2:4))return -1}if(ctx.rt.has(c.bz&&c.bz[0]===c.t?c.bz[1]:baseZ(c)))return -1;
+  /* on an artist's station, two songs at most from one album by anyone else in any 25 */
+  if(ctx.al&&ctx.al.size&&ctx.al.get(albK(c))>=2&&!c.tag&&!byStar(starOf(st),c))return -1}
  if(bannedA(st,ak)||(st.no&&st.no[k])||(st.ex&&st.ex[k])||!fits(st,c))return -1;
  if(st.sk==='shuffle'&&DB.stations.some(x=>(x.no&&x.no[k])||(x.ban&&x.ban[ak])))return -1;
  const ar=DB.artists[ak],known=!!(ar&&(ar.p>=2||ar.w>0)),adv=advOf(st),deep=modeOf(st)==='deep';
@@ -2128,7 +2148,7 @@ function scoreC(st,c,ctx){
   if(st.air&&!c.tag&&c.src!=='air'&&c.src!=='seed'&&!likedHere(st,ak)){const f=airFits(st,ak),d=airG(st);if(d)w*=f==null?1.2/* nobody tagged them yet: as good as a middling fit, so new acts keep their place */:f>=d.f||airOn(st).has(ak)?1+.4*Math.min(1,f/.5):Math.min(1,STRAY[r]*(f>=d.f/2?2:1));
    /* a station that sings in one language (Latin, K-pop and J-pop) stays in it; the list's own artists may sing in any */
    const l=(AIRD&&AIRD.st[st.air]||{}).l;if(l&&c.it&&r<5&&!l.split(' ').includes(langOf(c))&&!airOn(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
-  if(st.lang&&c.it&&r<5&&!c.tag&&langOf(c)!==st.lang&&!relOf(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
+  if(offLang(st,c))w*=[1,.08,.12,.3,.6,1][r]}
  if(st.era&&!yearOf(c))w*=.2;
  if(!c.tag&&st.g==='classical'){const mv=mvtOf(c);if(mv&&mv.n!=='I')w*=.3}
  /* the arc: each slot has an energy to aim for (the dial, off center, sets a fixed one); a song nobody has measured is neither favored nor shut out */
@@ -2173,14 +2193,16 @@ const lastAt=k=>Math.max(DB.lastPlay[k]||0,plays30().last.get(k)||0);
 /* songs waiting in line, or about to open a station, that were heard anywhere in the last two days (six hours on a station with few songs) */
 const justHeard=(st,k)=>nowMs()-lastAt(k)<(rtOf(st).cands.size>=40?2*DAY:2*H3);
 function panelCtx(st,prev){const rt=rtOf(st),q=st.queue||[];
- const seq=[];for(const h of DB.hist){if(h.sid===st.id&&seq.push(h)>=20)break}seq.reverse();if(st.now&&(!seq.length||seq[seq.length-1].k!==st.now.k))seq.push(st.now);seq.push(...q);
+ const seq=[];for(const h of DB.hist){if(h.sid===st.id&&seq.push(h)>=25)break}seq.reverse();if(st.now&&(!seq.length||seq[seq.length-1].k!==st.now.k))seq.push(st.now);seq.push(...q);
  const ra=new Map(),T=new Set();seq.slice(-20).forEach(x=>T.add(baseT(x.t)));
  for(let i=seq.length-1,d=1;i>=0&&d<6;i--,d++)for(const x of [artistKey(x0(seq[i]).a)].concat(featsOf(x0(seq[i]))))if(!ra.has(x))ra.set(x,d);
  if(!rt.af||rt.afN!==rt.cands.size){rt.afN=rt.cands.size;rt.af=new Map();for(const c of rt.cands.values())if(c.it&&c.it.g){const a=artistKey(c.a);(rt.af.get(a)||rt.af.set(a,new Set()).get(a)).add(fam(c.it.g))}}
+ const al=new Map();if(starOf(st))seq.slice(-24).forEach(x=>{const a=albK(x);if(a)al.set(a,(al.get(a)||0)+1)});
  const div={dec:{},fam:{},n:0};for(const x of q.slice(-6)){div.n++;const y=yearOf(x);if(y)div.dec[Math.floor(y/10)]=(div.dec[Math.floor(y/10)]||0)+1;const f=x.it&&x.it.g&&fam(x.it.g);if(f)div.fam[f]=(div.fam[f]||0)+1}
  const pit=prev&&prev.it;
- return {ra,rt:T,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel()}}
+ return {ra,rt:T,al,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel()}}
 const x0=x=>x||{};
+const albK=c=>{const n=(c.it&&c.it.alb)||c.alb;return n?artistKey(c.a)+'|'+norm(n):''};
 function pickOne(st,ex,last,cnt){
  const rt=rtOf(st),ao=st.air&&!((st.ai||0)%2);
  for(const relax of ao?['air',false,true]:[false,true]){
