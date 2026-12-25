@@ -1435,7 +1435,7 @@ const itSongs=j=>((j&&j.results)||[]).filter(r=>r.wrapperType==='track'&&r.kind=
 function itSearch(q,n,hi,c){return itq.add(IT+'/search?term='+encodeURIComponent(q)+'&media=music&entity=song&limit='+(n||8)+'&country='+(c||cc()),hi).then(itSongs)}
 function itArtistSongs(name,lo){return cached('top',artistKey(name),14*DAY,()=>itq.add(IT+'/search?term='+encodeURIComponent(name)+'&media=music&entity=song&attribute=artistTerm&limit=50&country='+cc(),!lo).then(j=>{
   const ak=artistKey(name),seen=new Set(),out=[];
-  for(const s of itSongs(j)){if(artistKey(s.a)!==ak||!s.prev)continue;const k=norm(s.t);if(seen.has(k)||BADVER.test(s.t))continue;seen.add(k);out.push(s)}
+  for(const s of itSongs(j)){if((artistKey(s.a)!==ak&&!actsOf(s.a).has(ak)&&!byStar(ak,s))||!s.prev)continue;/* 'Bob Marley & The Wailers' is Bob Marley too */const k=norm(s.t);if(seen.has(k)||BADVER.test(s.t))continue;seen.add(k);out.push(s)}
   return out}))}
 function itRecent(aid){return itq.add(IT+'/lookup?id='+aid+'&entity=song&sort=recent&limit=12&country='+cc(),false).then(itSongs)}
 /* 9.6 (David, 20 Dec: the Canada chart was 38 Christmas songs out of 50): a holiday song is one Apple files under Holiday or
@@ -1809,9 +1809,13 @@ function periodNow(st){const P=periodsOf(st);if(!P)return null;const sd=st.seeds
 /* C5 (20 Dec review): an hour planned like a radio show. Twelve places: four for the station's own artist (two on a station of many artists), four
    for peers, a deep cut, a root, an heir and a wild card. The Adventurous dial moves one place: low gives the wild card to the artist, high gives a
    second one. A place nobody can fill (no brief yet, so no root or heir) goes to a peer */
+/* 25 Dec review (Radiohead radio played Radiohead at songs 1, 4, 14 and then not until 32): on an artist's own station four places in twelve are theirs,
+   one of them a lesser-known song, and starLine below makes sure they are really kept */
+const PLANS=['own','peer','root','own','peer','deep','wild','peer','peer','own','heir','peer'];
 const PLAN=['own','peer','own','peer','deep','peer','own','root','peer','own','heir','wild'];
-function planWant(st){if(isAuto(st)||st.kind==='playlist'||st.blend||st.trail)return '';const i=(st.ai||0)%12,adv=advOf(st);let w=PLAN[i];
- if((st.seeds.length>1||!plainSt(st))&&(i===2||i===9))w='peer';if(w==='wild'&&adv<.3)w='own';if(i===6&&adv>.6)w='wild';
+function planWant(st){if(isAuto(st)||st.kind==='playlist'||st.blend||st.trail)return '';const i=(st.ai||0)%12,adv=advOf(st);const S=starOf(st);let w=(S?PLANS:PLAN)[i];
+ if(S){if(w==='wild'&&adv<.3)w='own';if(i===8&&adv>.6)w='wild'}
+ else if((st.seeds.length>1||!plainSt(st))&&(i===2||i===9))w='peer';if(!S&&w==='wild'&&adv<.3)w='own';if(!S&&i===6&&adv>.6)w='wild';
  if(w==='root'||w==='heir'){const rt=rtOf(st);if(rt.kinN!==rt.cands.size){rt.kinN=rt.cands.size;rt.kinHas={};for(const c of rt.cands.values())if(c.rl)rt.kinHas[c.rl]=1}if(!rt.kinHas[w])w='peer'}
  return w}
 /* P1 (20 Dec review): every list that names a song gives it a vote, worth more the higher it stands (and by ListenBrainz's own strength number where
@@ -1941,7 +1945,7 @@ function fpOf(st){
  /* P3 (20 Dec review): an artist station gets a home too: the middle half of the years of the artist's 10 best-known songs, 3 years wider each side, and
     their average measured energy. It is filled in as the years and the measurements arrive */
  {const sd=st.seeds[0],f=st.fp;if(sd&&sd.type==='artist'&&st.seeds.length===1&&!isAuto(st)&&plainSt(st)&&(!f||(f.art&&!(f.y0&&f.e1)))){const ak=artistKey(sd.a),own=[...rt.cands.values()].filter(c=>c.src==='own'&&artistKey(c.a)===ak).sort((a,b)=>a.rank-b.rank).slice(0,10);
-   const ys=own.map(yearOf).filter(Boolean).sort((a,b)=>a-b),es=own.map(c=>{const s=sndOf(c);return s&&!s.est?s.en:null}).filter(x=>x!=null),e=es.length>=3?es.reduce((a,b)=>a+b,0)/es.length:null;
+   const ys=own.filter(c=>!(c.it&&HITSALB.test(c.it.alb||''))||(c.r&&CACHE.get('yr',c.r))).map(yearOf).filter(Boolean).sort((a,b)=>a-b),es=own.map(c=>{const s=sndOf(c);return s&&!s.est?s.en:null}).filter(x=>x!=null),e=es.length>=3?es.reduce((a,b)=>a+b,0)/es.length:null;
    if(ys.length>=4||e!=null)st.fp={y0:ys.length>=4?ys[Math.floor((ys.length-1)*.25)]-3:0,y1:ys.length>=4?ys[Math.ceil((ys.length-1)*.75)]+3:0,e0:e!=null?Math.round((e-2)*10)/10:0,e1:e!=null?Math.round((e+2)*10)/10:0,core:(f&&f.core)||[],art:1}}}
  if(!rt.core||rt.coreN!==rt.cands.size){rt.coreN=rt.cands.size;rt.core=new Set();for(const c of rt.cands.values())if((c.src==='fans'&&c.rank<12)||c.src==='own')rt.core.add(artistKey(c.a))}
  return st.fp||null}
@@ -2075,8 +2079,11 @@ function scoreC(st,c,ctx){
  /* R3: a song heard on any station rests six hours (three on your Liked songs, or when little else fits) */
  if(c.dead||DB.disliked[k]||DB.tired[k]>t||t-(DB.lastPlay[k]||0)<(ctx.relax||st.sk==='liked'?H3:2*H3)||ctx.ex.has(k))return -1;
  const ak=artistKey(c.a);if(!ctx.relax&&ak===ctx.last)return -1;
+ /* the station's own artist: theirs only in this place, or not here; and nobody else plays more often than they do */
+ const mine=!!ctx.star&&byStar(ctx.star,c);
+ if(ctx.star&&!ctx.relax&&((ctx.must!=null&&ctx.must!==mine)||(!mine&&c.tag!=='thumb'&&ctx.sn&&(ctx.sn.get(ak)||0)>=Math.max(1,ctx.sn.n))))return -1;
  /* R1: an artist (featured ones too) once every 4 songs, the seed artist on an artist station every 2; a song title not again within 20 */
- if(!ctx.relax&&ctx.ra){for(const x of [ak].concat(featsOf(c))){const d=ctx.ra.get(x);if(d&&d<(st.seeds.some(s=>s.type==='artist'&&artistKey(s.a)===x)?2:4))return -1}if(ctx.rt.has(c.bz&&c.bz[0]===c.t?c.bz[1]:baseZ(c)))return -1;
+ if(!ctx.relax&&ctx.ra){for(const x of [ak].concat(featsOf(c))){const d=ctx.ra.get(x);if(d&&d<((ctx.star?x===ctx.star:(st.seeds.length<3||st.trail)&&st.seeds.some(s=>s.type==='artist'&&artistKey(s.a)===x))?2:4))return -1}if(ctx.rt.has(c.bz&&c.bz[0]===c.t?c.bz[1]:baseZ(c)))return -1;
   /* on an artist's station, two songs at most from one album by anyone else in any 25 */
   if(ctx.al&&ctx.al.size&&ctx.al.get(albK(c))>=2&&!c.tag&&!byStar(starOf(st),c))return -1}
  if(bannedA(st,ak)||(st.no&&st.no[k])||(st.ex&&st.ex[k])||!fits(st,c))return -1;
@@ -2097,6 +2104,8 @@ function scoreC(st,c,ctx){
  }return w};
  /* the slider blends between the familiar and the discovery ways of weighing a song */
  let w=deep?wOf('deep'):wOf('familiar')*(1-adv)+wOf('discovery')*adv;
+ /* their well-known and lesser-known songs take turns; each of their last four songs from the same album halves the chance of one more */
+ if(mine&&ctx.star&&c.src!=='seed'&&!c.tag){if(!deep){const big=c.rank<10&&!c.dc;w=(ctx.less&&!st.hits?!big:big)?1-Math.min(c.rank,60)*.006:.12}if(ctx.sal)w*=Math.pow(.45,ctx.sal.filter(x=>x===albK(c)).length)}
  if(!deep)w*=known?1-.7*adv:1+.35*adv;
  /* 6.3 fix (David's photo: a row of "Playing less" songs): an artist you've been skipping is never a "known" pick for the clock: it is held back in both kinds of slot */
  if(!c.tag&&!deep&&!isAuto(st)&&ctx.slot!=null){const want=CLOCK[adv<.3?0:adv<.6?1:2][ctx.slot],cool=!DB.liked[k]&&((ar&&ar.w<0)||((st.aw||{})[ak]<0)),fam2=!cool&&(c.src==='own'||c.src==='seed'||(bel&&(known||!!LK)));if(cool||(want&&!fam2))w*=.35;else if(!want&&fam2)w*=.6}
@@ -2123,7 +2132,7 @@ function scoreC(st,c,ctx){
  /* P6 (20 and 25 Dec reviews): a song rests longer the more you have heard it: 5 days for a station's essentials, 10 for the rest, doubled per extra play
     this month, 30 at most; half as long, 10 at most, for a song you liked; 2 days, 10 at most, for the artist's own songs on their own station.
     It is pushed down, never shut out, and not at all when the station has few songs to choose from */
- if(!ctx.relax&&ctx.pn&&c.src!=='seed'){const lp=lastAt(k);if(lp){const mine=byStar(starOf(st),c);let rest=Math.min(30,(mine?2:(c.src==='own'||c.src==='fans')&&c.rank<10?5:10)*Math.pow(2,(ctx.pn.get(k)||1)-1));if(LK)rest/=2;if(LK||mine)rest=Math.min(10,rest);const age=(t-lp)/DAY;if(age<rest)w*=.05+.95*Math.pow(age/rest,2)}}
+ if(!ctx.relax&&ctx.pn&&c.src!=='seed'){const lp=lastAt(k);if(lp){let rest=Math.min(30,(mine?2:(c.src==='own'||c.src==='fans')&&c.rank<10?5:10)*Math.pow(2,(ctx.pn.get(k)||1)-1));if(LK)rest/=2;if(LK||mine)rest=Math.min(10,rest);const age=(t-lp)/DAY;if(age<rest)w*=.05+.95*Math.pow(age/rest,2)}}
  const X=esx(c.k);
  if(st.kw){const g=((c.it&&c.it.g)||'').toLowerCase()+' '+(X?X.f.join(' ')+' '+X.d:''),T=CACHE.get('atag',ak)||[];for(const x in st.kw){const h=kwHit(g,T,x);if(h)w*=st.kw[x]>0?1+.6*h:1-.8*h}}/* 6.5: Claude's 'more/less of this style' (7.7: and how it sounds) */
  /* 7.7 (Gemini listens): how a song feels and what it is about, for a station built from a description or told by Tell Cyren */
@@ -2181,7 +2190,7 @@ function scoreC(st,c,ctx){
  const fp=ctx.fp;if(fp&&!c.tag){const y=!st.era&&fp.y0&&yearOf(c);if(y){if(TIGHTY.includes(st.g)||fp.y0<1976)w*=Math.exp(-Math.max(0,fp.y0-4-y,y-fp.y1-4)/2.5);else w*=Math.exp(-Math.max(0,fp.y0-y,y-fp.y1)/12)}
   if(real&&fp.e1&&st.energy===3)w*=Math.exp(-Math.max(0,fp.e0-s.en,s.en-fp.e1)/3);if(st.energy===3&&ctx.core&&(ctx.core.has(ak)||fp.core.includes(ak)))w*=1.2}
  w*=Math.pow(.5,ctx.cnt[ak]||0);
- if(ctx.div&&ctx.div.n&&!c.tag){const y=yearOf(c),D=ctx.div,p=((y?D.dec[Math.floor(y/10)]||0:0)+(cf?D.fam[cf]||0:0))/(2*D.n);w*=1-DIVL[rng(st)]*p}
+ if(ctx.div&&ctx.div.n&&!c.tag&&!mine){const y=yearOf(c),D=ctx.div,p=((y?D.dec[Math.floor(y/10)]||0:0)+(cf?D.fam[cf]||0:0))/(2*D.n);w*=1-DIVL[rng(st)]*p}
  if(st.hits&&!deep&&!c.tag)w*=.3+1.4*hitOf(c);
  if(!deep&&!st.hits&&!c.tag&&ctx.pop!=null&&c.r){const v=CACHE.get('pop',c.r);if(v>0)w*=Math.exp(-Math.abs(v-ctx.pop)/2.5)}
  /* a blend: your side and your friend's take turns, whoever's taste weighs more */
@@ -2203,15 +2212,37 @@ function panelCtx(st,prev){const rt=rtOf(st),q=st.queue||[];
  const al=new Map();if(starOf(st))seq.slice(-24).forEach(x=>{const a=albK(x);if(a)al.set(a,(al.get(a)||0)+1)});
  const div={dec:{},fam:{},n:0};for(const x of q.slice(-6)){div.n++;const y=yearOf(x);if(y)div.dec[Math.floor(y/10)]=(div.dec[Math.floor(y/10)]||0)+1;const f=x.it&&x.it.g&&fam(x.it.g);if(f)div.fam[f]=(div.fam[f]||0)+1}
  const pit=prev&&prev.it;
- return {ra,rt:T,al,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel()}}
+ return {...starCtx(st,seq),ra,rt:T,al,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel()}}
 const x0=x=>x||{};
 const albK=c=>{const n=(c.it&&c.it.alb)||c.alb;return n?artistKey(c.a)+'|'+norm(n):''};
+/* what an artist's station knows about its own artist: songs since the last one of theirs (played or lined up), how many in the last eleven, the albums of
+   the last four, whether a lesser-known one is due, and how often every artist played in the last fifty songs */
+function starCtx(st,seq){const S=starOf(st);if(!S)return {};let i=seq.length-1,since=0;while(i>=0&&!byStar(S,seq[i])){i--;since++}if(i<0&&seq.length)since=99;
+ const M=seq.filter(x=>byStar(S,x)),L=M.slice(-4),sn=new Map();sn.n=0;let n=0;const add=x=>{if(byStar(S,x))sn.n++;else{const a=artistKey(x.a);sn.set(a,(sn.get(a)||0)+1)}n++};
+ (st.queue||[]).forEach(add);if(st.now&&!(DB.hist[0]&&DB.hist[0].k===st.now.k))add(st.now);for(const h of DB.hist){if(n>=50)break;if(h.sid===st.id)add(h)}
+ const own=new Set();for(const c of rtOf(st).cands.values())if(c.src==='own'&&c.it){const a=albK(c);if(a)own.add(a);if(own.size>2)break}
+ const l=L[L.length-1],lc=l&&(rtOf(st).cands.get(l.k)||l);
+ return {star:S,since,s11:seq.slice(-11).filter(x=>byStar(S,x)).length,sn,sal:own.size>2?L.map(albK):null,less:!!l&&(lc.rank!=null?lc.rank:l.rk||0)<10&&!lc.dc}}
+/* theirs in this place? Four songs without them is the limit, five in twelve the most, never two in a row. With none of theirs left that has rested a day,
+   the station waits up to eight songs before it repeats one */
+function starMust(st,x,W){if(!x.star||st.g==='classical')return null;if(!x.since)return false;const due=x.since>=4||((W==='own'||W==='deep')&&x.s11<5);if(!due)return false;
+ if(x.since<8&&![...rtOf(st).cands.values()].some(c=>byStar(x.star,c)&&!c.dead&&!x.ex.has(c.k)&&nowMs()-lastAt(c.k)>DAY&&!(st.no&&st.no[c.k])&&!DB.disliked[c.k]))return false;return true}
+/* few of their songs left to play: Apple is asked for up to 200 by the artist's number */
+async function starMore(st){const S=starOf(st),rt=rtOf(st);if(!S||rt.ownM||rt.loading||navigator.onLine===false)return;const own=[...rt.cands.values()].filter(c=>c.src==='own'&&byStar(S,c));
+ if(own.filter(c=>!c.dead&&nowMs()-lastAt(c.k)>2*DAY).length>=(own.length>=40?8:20))return;const it=(own.find(c=>c.it&&c.it.aid&&artistKey(c.a)===S)||{}).it||{aid:(DB.artists[S]||{}).id};if(!it.aid)return;rt.ownM=1;
+ try{const l=itSongs(await itq.add(IT+'/lookup?id='+it.aid+'&entity=song&limit=200&country='+cc(),false)),seen=new Set(own.map(c=>baseT(c.t)));if(RT[st.id]!==rt)return;let n=0;
+  for(const s of l){const b=baseT(s.t);if(!s.prev||seen.has(b)||BADVER.test(s.t)||LIVEVER.test(s.t)||!byStar(S,s))continue;seen.add(b);const c=addCand(st,mkTrack(s.t,s.a,{it:s,src:'own',by:st.seeds[0].a,rank:own.length+n++}));if(!c.sa)c.sa=S}if(n)loadTags([...rt.cands.values()].slice(-n)).catch(()=>{})}catch(e){}}
+/* the line as it will really play: a like, a song that would not play or one you moved can stretch the wait, so the next of theirs moves up (never a song you placed) */
+function starLine(st){const S=starOf(st),q=st.queue;if(!S||st.g==='classical'||!q||!q.length)return;
+ const seq=[];if(st.now&&!st.now.dead)seq.push(st.now);for(const h of DB.hist){if(seq.length>8)break;if(h.sid===st.id&&!(st.now&&h.k===st.now.k))seq.push(h)}let g=seq.findIndex(x=>byStar(S,x));if(g<0)g=seq.length?99:4;
+ for(let i=0;i<q.length;i++){if(byStar(S,q[i])){if(!g&&!q[i].pin){const j=q.findIndex((x,n)=>n>i&&!x.pin&&!byStar(S,x));if(j>0)q.splice(i,0,q.splice(j,1)[0]),g=1;else g=0}else g=0;continue}
+  if(g>=4&&!q[i].pin&&!q[i].wk){const j=q.findIndex((x,n)=>n>i&&!x.pin&&byStar(S,x));if(j>0){q.splice(i,0,q.splice(j,1)[0]);g=0;continue}}g++}}
 function pickOne(st,ex,last,cnt){
  const rt=rtOf(st),ao=st.air&&!((st.ai||0)%2);
- for(const relax of ao?['air',false,true]:[false,true]){
+ for(const relax of ao?['air',false,true]:starOf(st)?[false,'any',true]:[false,true]){
   if(relax===true&&rt.loading){rt.refill=true;return null}
   const prev=(st.queue||[])[st.queue.length-1]||st.now,fp=fpOf(st);
- let best=null,bs=0;const ctx={ex,last,cnt,relax:relax===true,flow:sndOf(prev),key:keyIn(prev),tgt:arcTarget(st),pos:arcPos(st),per:periodNow(st),want:planWant(st),fp,core:rt.core,...panelCtx(st,prev),bal:st.blend?(st.now?[st.now]:[]).concat(st.queue||[]).slice(-2).reduce((n,q)=>{const d=bSide(st,q);return n+(d==='t'?1:d==='m'?-1:0)},0):0};
+ const px=panelCtx(st,prev),W=planWant(st);let best=null,bs=0;const ctx={ex,last,cnt,relax:relax===true,flow:sndOf(prev),key:keyIn(prev),tgt:arcTarget(st),pos:arcPos(st),per:periodNow(st),want:W,fp,core:rt.core,...px,must:relax?null:starMust(st,Object.assign(px,{ex}),W),bal:st.blend?(st.now?[st.now]:[]).concat(st.queue||[]).slice(-2).reduce((n,q)=>{const d=bSide(st,q);return n+(d==='t'?1:d==='m'?-1:0)},0):0};
   for(const c of rt.cands.values()){if(relax==='air'&&c.src!=='air')continue;const s=scoreC(st,c,ctx);if(s>bs){bs=s;best=c}}
   if(best){best.rx=relax===true?rt.cands.size:0;return best}
  }
@@ -2233,6 +2264,7 @@ function fillQueue(st,want){
   st.queue.push(c);ex.add(c.k);last=artistKey(c.a);cnt[last]=(cnt[last]||0)+1;st.ai=(st.ai||0)+1;st.thr=(st.thr||0)+1;st.pn=(st.pn||0)+1;
   if(isClass(c)&&!c.wk&&mvtOf(c))workKeep(st,c);
  }
+ starLine(st);starMore(st);
  if(rtOf(st).loading&&st.queue.length)rtOf(st).refill=true;
  if(st.queue.length<want)expand(st);
  essWant(st.queue.concat([...rtOf(st).cands.values()].slice(0,150)));
@@ -3169,6 +3201,8 @@ async function openStation(st,fromStart){
   const ps=st.seeds.map((s,i)=>loadSeed(st,s,seedTag(st,i)));
   if(!(rt.restored&&rt.cands.size>20))await ps[0];
  }
+ /* song 1 on an artist's station is theirs: their songs can take a moment more than everyone else's */
+ if(!st.now&&starOf(st))for(let i=0;i<40&&DB.cur===st.id&&rtOf(st).loading&&![...rtOf(st).cands.values()].some(c=>c.src==='own'&&!c.dead);i++)await sleep(100);
  if(!st.now&&DB.cur===st.id){
   const top=[...rt.cands.values()].filter(c=>c.src===(st.air?'air':'own')&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(st.ex&&st.ex[c.k])).sort((a,b)=>justHeard(st,a.k)-justHeard(st,b.k)||a.rank-b.rank)[0];
   if(top){st.queue=st.queue.filter(q=>q.k!==top.k);st.queue.unshift(top)}

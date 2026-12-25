@@ -1694,15 +1694,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const br = st.br; st.br = { peers: { [artistKey('Peer Act')]: 1 }, dont: [], feel: [], roots: [], heirs: [] }; st.kp = { [artistKey('Liked Act')]: 1 };
       o.off = L.map(c => +offLang(st, c)).join(''); const s1 = c => scoreC(st, c, { ex: new Set(), last: '', cnt: {}, relax: true }), a = s1(L[0]); st.lang = ''; o.w = a / s1(L[0]); st.lang = 'es'; o.r5 = (st.r5 = 5, offLang(st, L[0])); delete st.r5; st.br = br;
       /* what is already in line goes when the style words arrive; a song you placed stays */
-      const Q = st.queue, p = Object.assign(L[1], { pin: 1 }); Q.splice(2, 0, L[0]); Q.splice(4, 0, p); tagVet(st); o.q = [st.queue.includes(L[0]), st.queue.includes(p), st.queue.length]; st.lang = '';
+      const Q = st.queue, p = Object.assign(L[1], { pin: 1 }); Q.splice(2, 0, L[0]); Q.splice(4, 0, p); tagVet(st); o.q = [st.queue.includes(L[0]), st.queue.includes(p), st.queue.length >= 12]; st.lang = '';
       /* the album cap, on an artist's station */
       const s2 = Object.assign({}, st, { id: 'cap1', sk: 'a|star', seeds: [{ type: 'artist', a: 'Star' }], queue: [], now: null }); RT.cap1 = Object.assign({}, rt, { cands: new Map(rt.cands) });
-      const al = (t, a, b) => addCand(s2, mkTrack(t, a, { src: 'sim', rank: 2, it: it('Pop', b) })); s2.queue = [al('A1', 'Guest', 'One Record'), al('F1', 'F1', ''), al('A2', 'Guest', 'One Record'), al('F2', 'F2', ''), al('F3', 'F3', ''), al('F4', 'F4', '')];
+      const al = (t, a, b) => addCand(s2, mkTrack(t, a, { src: 'sim', rank: 2, it: it('Pop', b) })); s2.queue = [al('A1', 'Guest', 'One Record'), al('F1', 'F1', ''), al('A2', 'Guest', 'One Record'), al('F2', 'F2', ''), al('F3', 'F3', ''), al('F4', 'F4', ''), al('S1', 'Star', 'X1'), al('F5', 'F5', ''), al('S2', 'Star', 'X2'), al('F6', 'F6', ''), al('S3', 'Star', 'X3'), al('F7', 'F7', '')];
       const sc = c => scoreC(s2, c, Object.assign({ ex: new Set(), last: '', cnt: {}, relax: false, slot: null }, panelCtx(s2, null))); o.cap = [sc(al('A3', 'Guest', 'One Record')) < 0, sc(al('A4', 'Guest', 'Other Record')) > 0, sc(al('S9', 'Star', 'One Record')) > 0]; delete RT.cap1;
       TEST.noRandom = false; return o; });
     eq(r.off, '1100000', 'a rapper a music service names as similar is out of the language, with Apple’s details or without; a Latin act, one who mostly sings in Spanish, one nobody knows, a named peer and one liked here are not');
     ok(Math.abs(r.w - 0.12) < 0.01 && r.r5 === false, 'and is held back to an eighth, unless the station may wander (' + r.w + ')');
-    eq(r.q.join(), 'false,true,12', 'a song already in line gives its place away when its style arrives, a placed one stays, the line is full');
+    eq(r.q.join(), 'false,true,true', 'a song already in line gives its place away when its style arrives, a placed one stays, the line is full');
     eq(r.cap.join(), 'true,true,true', 'a third song from one guest’s album waits; another album of theirs, and the star’s own, do not');
     await ctx.close();
   };
@@ -1723,9 +1723,43 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(r.by, 'New Like', 'a song two likes point to names the newest one');
     ok(r.why.slice(0, 3).every(x => x === 'Since you liked New Like') && !/Since you liked/.test(r.why[3]) && r.why[3].length > 3 && r.lite === 2, 'the line is said for three songs, then the usual one, also after a restart: ' + r.why.join(' | '));
     /* the real button: the best of the songs found comes next, not the first one */
-    const p = await S(page, async () => { const st = curSt(), ex = new Set(st.queue.map(q => q.k)); ex.add(st.now.k); const real = window.addFans; let got; window.addFans = (...x) => { const g = real(...x); if (x[3] === 'thumb') got = g; return g; }; $('up').click(); const t0 = Date.now(); while (!(got && st.queue[0] && got.includes(st.queue[0])) && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 30)); window.addFans = real;
-      const s = got.filter(c => c.tag === 'thumb').map(c => [c.t, scoreC(st, c, { ex, last: artistKey(st.now.a), cnt: {}, relax: false })]).sort((a, b) => b[1] - a[1]); return { next: st.queue[0].t, best: s[0][0], sa: st.queue[0].sa, a: artistKey(st.now.a), n: s.length }; });
+    const p = await S(page, async () => { const st = curSt(), real = window.addFans, rs = window.scoreC, log = []; let got;
+      window.addFans = (...x) => { const g = real(...x); if (x[3] === 'thumb') got = g; return g; }; window.scoreC = (s, c, x) => { const v = rs(s, c, x); if (got && got.includes(c) && x.slot === undefined && !x.pn) log.push([c.t, v]); return v; };
+      $('up').click(); const t0 = Date.now(); while (!(got && st.queue[0] && got.includes(st.queue[0]) && log.length) && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 30)); window.addFans = real; window.scoreC = rs;
+      log.sort((a, b) => b[1] - a[1]); return { next: st.queue[0].t, best: (log[0] || [])[0], sa: st.queue[0].sa, a: artistKey(st.now.a), n: log.length }; });
     ok(p.n > 2 && p.next === p.best && p.sa === p.a, 'after a Like the best fit plays next: ' + JSON.stringify(p));
+    await ctx.close();
+  };
+  tests['25 Dec review: an artist’s own station really plays them: every third or fourth song, never two in a row, nobody more often, not one album'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await settled(page);
+    const r = await S(page, () => { const o = {}, st = Object.assign({}, curSt(), { id: 'star4', sk: 'a|band of one', name: 'Band of One radio', seeds: [{ type: 'artist', a: 'Band of One' }], aw: {}, queue: [], now: null, ai: 0, plays: 5, g: '', lang: '' }); delete st.fp; delete st.br;
+      RT.star4 = Object.assign({}, rtOf(curSt()), { cands: new Map(), sim: [], dzK: new Set(), done: new Set(['x']), rel: null, relN: '', loading: 0, expanding: true, ownM: 1 }); delete RT.star4.tpN; delete RT.star4.rel; const rt = RT.star4;
+      const it = (g, alb, y) => ({ t: 'x', a: 'x', g, alb, prev: 'x', art: '', d: (y || 1999) + '-01-01', ms: 200000 });
+      for (let i = 0; i < 40; i++) addCand(st, mkTrack('Own ' + i, i % 9 === 4 ? 'Band of One & Guest' : 'Band of One', { src: 'own', rank: i, it: it('Rock', 'Record ' + (i < 20 ? 1 : i % 5)) }));
+      for (let i = 0; i < 160; i++) addCand(st, mkTrack('Fan ' + i, 'Act ' + (i % 16), { src: 'fans', rank: i % 40, it: it('Rock', 'Album ' + i) }));
+      /* forty songs, really played one after the other */
+      const S1 = 'band of one', L = []; const h0 = DB.hist; DB.hist = []; const t0 = Date.now();
+      for (let n = 0; n < 40; n++) { fillQueue(st); if (n === 9) { const like = addCand(st, mkTrack('Liked In', 'Act 3', { src: 'thumb', tag: 'thumb', by: 'x', rank: 0, it: it('Rock', 'z') })); st.queue.unshift(like); fillQueue(st); } if (n === 12) { const i = st.queue.findIndex(q => byStar(S1, q)); st.queue.splice(i, 1); fillQueue(st); }
+        st.now = st.queue.shift(); DB.hist.unshift({ k: st.now.k, t: st.now.t, a: st.now.a, sid: st.id, ts: Date.now(), alb: st.now.it.alb }); L.push(st.now); }
+      const own = L.map((x, i) => byStar(S1, x) ? i : -1).filter(i => i >= 0), cnt = {}; L.forEach(x => { if (!byStar(S1, x)) cnt[x.a] = (cnt[x.a] || 0) + 1; });
+      o.n = own.length; o.gap = Math.max(...own.map((x, i) => x - (i ? own[i - 1] : -1) - 1)); o.near = Math.min(...own.slice(1).map((x, i) => x - own[i])); o.top = Math.max(...Object.values(cnt)); o.big = own.filter(i => L[i].rank < 10).length; o.alb = own.filter(i => L[i].it.alb === 'Record 1').length;
+      /* a song you placed stays where it is */
+      st.queue = st.queue.filter(q => !byStar(S1, q)).slice(0, 5); st.queue[3].pin = 1; const pk = st.queue[3].k; st.now = L.find(x => byStar(S1, x)); fillQueue(st); o.pin = st.queue.findIndex(q => q.k === pk) >= 3 && st.queue.slice(0, 6).some(q => byStar(S1, q));
+      /* nothing of theirs has rested a day: wait up to eight songs, then repeat */
+      const must = (since, fresh) => { const h = DB.hist; DB.hist = fresh ? [] : [...rt.cands.values()].filter(c => c.src === 'own').map(c => ({ k: c.k, ts: Date.now() - 9 * 36e5, sid: 'z' })); const v = starMust(st, { star: S1, since, s11: 1, ex: new Set() }, 'peer'); DB.hist = h; return v; };
+      o.must = [must(3, 1), must(4, 1), must(5, 0), must(8, 0), must(0, 1)].join();
+      DB.hist = h0; delete RT.star4; return o; });
+    ok(r.n >= 10 && r.n <= 16 && r.gap <= 4 && r.near >= 2, 'in forty songs played, with a like and a removed song on the way, theirs come every second to fifth song: ' + JSON.stringify(r));
+    ok(r.top <= r.n, 'nobody else plays more often than the station’s own artist');
+    ok(r.big >= 3 && r.big <= r.n - 3 && r.alb <= r.n * 0.75, 'well-known and lesser-known songs take turns, and one album does not take over (half their songs are on it)');
+    ok(r.pin, 'a song you placed is not moved');
+    eq(r.must, 'false,true,false,true,false', 'four songs without them is the limit; with none rested the wait goes to eight');
+    /* the act under its other names, and more of their songs when few are left */
+    const m = await S(page, async () => { const real = itq.add; itq.add = async u => /lookup/.test(u) ? { results: Array.from({ length: 30 }, (x, i) => ({ wrapperType: 'track', kind: 'song', trackId: 900 + i, trackName: 'Extra ' + i, artistName: 'Wailing Star & The Players', artistId: 77, collectionName: 'C' + i, previewUrl: 'p' })) } : { results: ['Wailing Star & The Players', 'Wailing Star', 'Somebody Else'].map((a, i) => ({ wrapperType: 'track', kind: 'song', trackId: 800 + i, trackName: 'Tune ' + i, artistName: a, artistId: 77, previewUrl: 'p' })) };
+      const l = await itArtistSongs('Wailing Star'), st = Object.assign({}, curSt(), { id: 'st5', sk: 'a|wailing star', seeds: [{ type: 'artist', a: 'Wailing Star' }], queue: [], now: null }); RT.st5 = Object.assign({}, rtOf(curSt()), { cands: new Map(), loading: 0 }); delete RT.st5.ownM;
+      addArtistSongs(st, l, 'own', 'Wailing Star'); await starMore(st); const n = [...RT.st5.cands.values()].filter(c => c.src === 'own').length; itq.add = real; delete RT.st5; return [l.length, n]; });
+    eq(m.join(), '2,32', 'songs under “Wailing Star & The Players” are theirs too, and more are fetched when few are left');
     await ctx.close();
   };
   tests['6.3: the expert panel: spacing, the clock, tempo, mood, learning, genre rules'] = async () => {
@@ -4750,8 +4784,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       st.adv = 50; o.plan = Array.from({ length: 12 }, (x, i) => { st.ai = i; return planWant(st); }).join();
       st.br = { say: 'x', peers: { [artistKey('Peer Act')]: ['Peer Act', 'Label mate on Sub Pop'] }, dont: [], feel: [], roots: ['Root Act'], heirs: ['Heir Act'], per: [] }; rt.relN = '';
       const root = addCand(st, mkTrack('Root Song', 'Root Act', { src: 'sim', rank: 1 })); root.rl = 'root'; const heir = addCand(st, mkTrack('Heir Song', 'Heir Act', { src: 'sim', rank: 1 })); heir.rl = 'heir';
-      o.plan2 = Array.from({ length: 12 }, (x, i) => { st.ai = i; return planWant(st); }).join(); st.adv = 10; st.ai = 11; o.low = planWant(st); st.adv = 90; st.ai = 6; o.high = planWant(st); st.adv = 50;
-      st.seeds = [{ type: 'artist', a: 'Era Band' }, { type: 'artist', a: 'Other' }]; st.ai = 2; o.multi = planWant(st); st.seeds = [{ type: 'artist', a: 'Era Band' }];
+      o.plan2 = Array.from({ length: 12 }, (x, i) => { st.ai = i; return planWant(st); }).join(); st.adv = 10; st.ai = 6; o.low = planWant(st); st.adv = 90; st.ai = 8; o.high = planWant(st); st.adv = 50;
+      st.seeds = [{ type: 'song', t: 'X', a: 'Era Band' }]; o.plan3 = Array.from({ length: 12 }, (x, i) => { st.ai = i; return planWant(st); }).join(); st.seeds.push({ type: 'artist', a: 'Other' }); st.ai = 2; o.multi = planWant(st); st.seeds = [{ type: 'artist', a: 'Era Band' }];
       const peer = addCand(st, mkTrack('Peer Song', 'Peer Act', { src: 'fans', rank: 20 })), wild = addCand(st, mkTrack('Wild Song', 'Nobody Known', { src: 'fans', rank: 20 }));
       const R = (c, W) => Math.round(sc(c, { want: W }) / sc(c) * 100) / 100; C[1].dc = 1; C[0].dc = 0;
       o.roles = [R(C[0], 'own'), R(peer, 'own'), R(peer, 'peer'), R(C[0], 'peer'), R(C[1], 'deep'), R(C[0], 'deep'), R(root, 'root'), R(peer, 'root'), R(heir, 'heir'), R(wild, 'wild'), R(peer, 'wild')].join();
@@ -4769,8 +4803,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       TEST.noRandom = false; return o; });
     eq(o.per + ' ' + [o.p0, o.p1, o.p2, o.p3, o.p4].join(), '[["early",0,1974],["classic",1975,1987],["late",1988,9999]] classic,early,classic,late,classic', 'C2: an artist station opens in the classic period and moves between periods in runs of five songs');
     ok(Math.abs(o.inP - 1.5) < 0.01 && Math.abs(o.outP - 0.55) < 0.01 && o.perB === 'early1967,classic1973' && o.many === null, 'C2: the artist’s songs from the current period are favored; the brief’s periods win; a station of several artists has none');
-    eq(o.plan, 'own,peer,own,peer,deep,peer,own,peer,peer,own,peer,wild', 'C5: the hour’s plan, with peers standing in while no root or heir is known');
-    eq(o.plan2 + ' ' + o.low + ' ' + o.high + ' ' + o.multi, 'own,peer,own,peer,deep,peer,own,root,peer,own,heir,wild own wild peer', 'C5: a root and an heir get their places; the Adventurous dial moves one place; several artists share the own places');
+    eq(o.plan, 'own,peer,peer,own,peer,deep,wild,peer,peer,own,peer,peer', 'C5: the hour’s plan, with peers standing in while no root or heir is known');
+    eq(o.plan2 + ' ' + o.low + ' ' + o.high + ' ' + o.multi, 'own,peer,root,own,peer,deep,wild,peer,peer,own,heir,peer own wild peer', 'C5: a root and an heir get their places; the Adventurous dial moves one place; several artists share the own places');
+    eq(o.plan3, 'own,peer,own,peer,deep,peer,own,root,peer,own,heir,wild', 'a station from a song keeps its plan');
     eq(o.roles, '1.6,0.75,1.6,0.75,6,0.75,4,0.75,4,1.6,0.75', 'C5: each place leans toward the songs that fill it');
     eq(o.why, 'An influence on Era Band | Influenced by Era Band | Label mate on Sub Pop | Deep cut from Album 1978 (1978) | Track 3 of Album 1976 (1976) | A fan favorite | More from them', 'C6: the line under a song names the real connection');
     ok(o.place === 'Seattle, 1992, like the song before' && /^For fans of /.test(o.noPlace), 'C6: the same town and years as the song before is said, and only then: ' + o.place + ' | ' + o.noPlace);
