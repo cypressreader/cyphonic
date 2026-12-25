@@ -54,7 +54,7 @@ function itItem(t, a, extra) {
     collectionName: ascii(t) + ' - Album', collectionId: hash(norm(a) + '|alb|' + norm(t)) % 900000000 + 5, previewUrl: opts.noPreviewFor.has(norm(t)) ? undefined : 'https://audio.test/' + id + '.wav',
     artworkUrl100: 'https://art.test/' + id + '/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/us/album/x/' + id + '?i=' + id + '&uo=4',
     primaryGenreName: GENRES[hash(norm(a)) % GENRES.length], releaseDate: opts.years ? (1962 + hash(norm(t) + 'y') % 62) + '-06-01T08:00:00Z' : '1999-01-01T08:00:00Z', trackTimeMillis: 240000,
-    trackExplicitness: opts.explicit && hash(norm(t) + 'x') % 3 === 0 ? 'explicit' : 'notExplicit'
+    trackExplicitness: opts.explicit && hash(norm(t) + 'x') % 3 === 0 ? opts.explicit === 'cleaned' ? 'cleaned' : 'explicit' : 'notExplicit'
   }, extra || {});
 }
 /* with opts.rising, every other artist (by name) is new: all their songs came out last year */
