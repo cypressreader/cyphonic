@@ -2907,7 +2907,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'capacitor.config.json'))).plugins.SystemBars.style, 'DARK', 'white signs from the first moment');
   };
   tests['library8: Undo brings all of it back, a pinned station shows once, and a sent link opens whole'] = async () => {
-    const { ctx, page } = await open({ hash: '#stations', native: `(() => { const P = (n, f) => a => { (window.__sent = window.__sent || []).push([n, a]); return Promise.resolve(f || {}); }; window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P('info', { versionCode: 3 }), playing: P('playing'), backState: P('backState'), launchCmd: P('launchCmd'), shareText: P('shareText') } } }; })()` });
+    const { ctx, page } = await open({ hash: '#stations', mock: { audioSeconds: 300 }, native: `(() => { const P = (n, f) => a => { (window.__sent = window.__sent || []).push([n, a]); return Promise.resolve(f || {}); }; window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P('info', { versionCode: 3 }), playing: P('playing'), backState: P('backState'), launchCmd: P('launchCmd'), shareText: P('shareText') } } }; })()` });
     await S(page, () => { DB.stations = ['a', 'b', 'c'].map((x, i) => ({ id: x, sk: 'a|' + x, name: x.toUpperCase() + ' radio', seeds: [{ type: 'artist', a: x.toUpperCase() }], queue: [], aw: {}, mode: 'familiar', energy: 3, when: Date.now() - i * 1e6, now: null })); DB.playlists = [{ id: 'p1', name: 'Road', tracks: [{ t: 'One', a: 'Two' }] }]; DB.pins = ['a', 'b', 'p1']; DB.groups = [{ id: 'g', name: 'G', ids: ['c', 'b', 'p1'] }]; save(); renderStations(); });
     const seen = n => S(page, n => document.getElementById('stList').textContent.includes(n), n);
     ok(!await seen('B radio') && await seen('C radio'), 'a pinned station is not in the long list as well'); ok(await S(page, () => !document.getElementById('playlists').textContent.includes('Road')), 'nor a pinned playlist'); await sleep(200); await shot(page, 'library8'); await page.click('#libF [data-f=st]'); ok(await seen('B radio'), 'under Stations it is'); await page.click('#libF [data-f=all]'); await S(page, () => { libQ = 'b radio'; renderStations(); }); ok(await seen('B radio'), 'and in a search'); await S(page, () => { libQ = ''; renderStations(); });
@@ -3489,7 +3489,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq((await page.locator('#libTop .ptile b').allInnerTexts()).join('|'), 'Sunday jazz|Motown mornings', 'pins keep their order');
     await page.locator('[data-pinedit]').click(); await page.locator('[data-o=pdown][data-i="0"]').click(); await page.click('#sheetClose');
     eq((await page.locator('#libTop .ptile b').allInnerTexts()).join('|'), 'Motown mornings|Sunday jazz', 'and can be reordered');
-    /* rename */
+    /* rename (a pinned one is in the list under Stations) */
+    ok(await page.locator('#stList .lrow', { hasText: 'Sunday jazz' }).count() === 0, 'a pinned one is not in the list as well'); await page.click('#libF [data-f=st]');
     await page.locator('#stList .lrow', { hasText: 'Sunday jazz' }).locator('.more').click(); await page.locator('[data-o=mren]').click();
     await page.fill('#mrIn', 'Sunday morning jazz'); await page.press('#mrIn', 'Enter');
     await page.locator('#stList .row', { hasText: 'Sunday morning jazz' }).first().waitFor({ timeout: 5000 }).catch(() => {}); /* a busy machine draws the list a moment later */
@@ -3500,7 +3501,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('[data-gpick]').isChecked(), 'a new group is ticked for it');
     await page.locator('[data-o=gsave]').click();
     ok(/is in Morning/.test(await toastText(page)), 'saved: ' + await toastText(page));
-    await page.locator('#playlists .lrow', { hasText: 'Road trip' }).locator('.more').click(); await page.locator('[data-o=mgrp]').click();
+    await page.click('#libF [data-f=all]'); await page.locator('#playlists .lrow', { hasText: 'Road trip' }).locator('.more').click(); await page.locator('[data-o=mgrp]').click();
     await page.locator('[data-gpick]').check(); await page.locator('[data-o=gsave]').click();
     eq((await page.locator('#libTop .gcard > span:last-child').allInnerTexts()).sort().join('|'), 'Road trip|Sunday morning jazz', 'the group shows its station and playlist');
     await sleep(400); await S(page, () => scrollTo(0, 0)); await shot(page, 'library');
@@ -3517,7 +3518,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => window.__cy.saveNow()); await page.reload(); await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
     eq(await page.locator('#libTop .ptile').count(), 2, 'pins survive a restart'); eq(await page.locator('#libTop .gcard').count(), 2, 'and groups too');
     /* removing a station takes it out of pins and groups */
-    await page.locator('#stList .lrow', { hasText: 'Sunday morning jazz' }).locator('.more').click(); await page.locator('[data-o=mdel]').click();
+    await page.click('#libF [data-f=st]'); await page.locator('#stList .lrow', { hasText: 'Sunday morning jazz' }).locator('.more').click(); await page.locator('[data-o=mdel]').click();
     eq(await page.locator('#libTop .ptile').count(), 1, 'removed: gone from the pins');
     await noOverflow(page, 'library');
     await ctx.close();
