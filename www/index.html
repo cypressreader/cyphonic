@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-5E+R+i+xsO95PL1N1uM1/0zmSg5WURcie07VK+XQzcM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-qU/3zcsHU1DdB7I0MwnxzHERng7ydN3rkY10qEwwgdM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -173,6 +173,7 @@ img{display:block}
 .wrow{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 0;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink)}.wrow:last-child{border-bottom:0}.wrow>span{flex:1;min-width:0}.wrow b{display:block;font-size:17px;font-weight:700}.wrow small{display:block;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wrow>i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--el);color:var(--ink)}.wrow .pi{color:inherit;width:16px;height:16px}
 .askc{position:absolute;transform:translateX(-50%);z-index:3;box-sizing:border-box;padding:16px 18px;border-radius:16px;background:var(--panel);border:1px solid var(--line2);color:var(--ink);text-align:left;box-shadow:0 8px 24px rgb(0 0 0/.35)}.askc[hidden]{display:none}#v-playing.lyon .askc{visibility:hidden}#v-playing .askc p{font-size:15px;line-height:1.35;color:var(--soft);margin:0;padding-right:34px}.askc b{display:block;font-size:18px;line-height:1.3;overflow-wrap:anywhere}.askc>div{display:flex;gap:10px;margin-top:12px}.askc>div button{flex:1;min-height:44px;border:0;border-radius:99px;background:var(--el);color:var(--ink);font-weight:600;font-size:15px;padding:4px 8px}.askc .yes{background:var(--mint);color:var(--on)}.askc .x{position:absolute;top:4px;right:4px;width:44px;height:44px;border:0;background:none;color:var(--soft);display:grid;place-items:center}.lnl li{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .blh{font-size:17px;margin:14px 0 8px}.blp{display:flex;align-items:flex-start;justify-content:space-around;gap:8px;margin:14px 0}.blp button{background:none;border:0;color:var(--ink);width:88px;text-align:center;font-size:14px;padding:0}.blp .cov{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 6px;border-radius:50%;overflow:hidden;position:relative}.blp .cov.plus svg{width:22px;height:22px}.blp .cov.plus{border:1.5px dashed var(--line2);background:none;color:var(--soft)}.btns.bl1{flex-direction:column}.btns.bl1 .btn{width:100%}
+.n30{gap:2px;margin:4px 0}.tdots.n30 i{width:5px;height:5px;background:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 45%,transparent)}.tdots.n30 i.was{background:#8fb7ff;box-shadow:none}.tdots.n30 i.on{width:10px;height:10px;background:#d5e3ff;box-shadow:0 0 0 3px rgb(143 183 255/.4)}.why .moon{color:#8fb7ff;flex:none}:root[data-look=light] .tdots.n30 i.was{background:#3f6fc9}.wrow .thumb{width:48px;height:48px;flex:none;border-radius:8px;overflow:hidden}.wrow .thumb img{width:100%;height:100%;object-fit:cover}
 .tdots{display:flex;align-items:center;justify-content:space-between}.tdots .thumb{width:28px;height:28px;border-radius:50%;overflow:hidden;flex:none;font-size:10px}.tdots i{width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--ink) 35%,transparent)}.tdots i.was{background:color-mix(in srgb,var(--mint) 60%,transparent)}.tdots i.on{width:10px;height:10px;background:var(--mint);box-shadow:0 0 0 4px color-mix(in srgb,var(--mint) 30%,transparent)}
 .tgo{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
 .disc{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}.disc b{font-size:28px;color:var(--acc);font-weight:700}
@@ -1378,7 +1379,7 @@ function saveSong(){syncDirty=true;if(!allT)allT=setTimeout(saveNow,TEST.allMs||
  try{localStorage.setItem(NOWK,JSON.stringify({ts:nowMs(),st:Object.assign({},st,{queue:qSave(st)}),h:DB.hist.slice(0,40).filter(h=>h.ts>(DB.sv||0)),a:[ak,DB.artists[ak]]}))}catch(e){saveNow()}},400)}
 const HISTMAX=3000;
 /* library1: a station refills itself, so 12 waiting songs are enough; a playlist, a mix or an album cannot, so its whole list is kept (up to 1,000), short rows past the 12th */
-const QROW=['k','t','a','r','src','by','alb','why','iid','cc','file','live','home','tags','art','rank','tag','tp','hop','t2','a2'];
+const QROW=['k','t','a','r','src','by','alb','why','iid','cc','file','live','home','tags','art','rank','tag','tp','hop','t2','a2','t30'];
 const qSave=s=>{const q=s.queue||[];if(s.kind!=='playlist'||q.length<=12)return q.slice(0,12);
  return q.slice(0,12).concat(q.slice(12,1000).map(x=>{const r={};for(const f of QROW)if(x[f])r[f]=x[f];if(x.it&&q.length<=60)r.it=x.it;return r}))};
 function saveNow(){clearTimeout(saveT);clearTimeout(songT);clearTimeout(allT);saveT=allT=0;const sv0=DB.sv;DB.sv=nowMs();
@@ -1590,7 +1591,7 @@ const yearOf=c=>{const y=c&&c.r?CACHE.get('yr',c.r)||0:0,a=c&&c.it&&c.it.d?+c.it
  return b?a<+String(b[1]).slice(0,4)+(b[0]==='Born'?12:0)?y:a:a<1950&&y-a>25?y:a};
 function eraY(st,y){if(st.era==='new')return y>=new Date(nowMs()).getFullYear()-2;const e=+st.era;return e===1960?y<1970:y>=e&&y<e+10}
 function fits(st,c){
- if(!c||!st||st.kind==='playlist')return true;
+ if(!c||!st||st.kind==='playlist'||c.t30)return true;
  if(!DB.hol&&holT(c))return false;
  /* a country's decade with a written list: a later year from Apple alone is often just a new pressing, so its own artists' songs stay until ListenBrainz knows better */
  if(st.era){const y=yearOf(c);if(y&&!eraY(st,y)&&!(st.wl&&y>+st.era+9&&!(c.r&&CACHE.get('yr',c.r))&&st.seeds.some(s=>artistKey(s.a)===artistKey(c.a))))return false}
@@ -1911,7 +1912,7 @@ const curSt=()=>DB.stations.find(s=>s.id===DB.cur)||null;
 const A=k=>DB.artists[k]||(DB.artists[k]={n:'',w:0,p:0});
 function touchArtist(name,it){const a=A(artistKey(name));if(!a.n)a.n=name;if(it&&it.aid&&artistKey(it.a)===artistKey(name))a.id=it.aid;return a}
 const mkTrack=(t,a,x)=>Object.assign({k:keyOf(t,a),t,a},x||{});
-const lite=tr=>tr&&{k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',src:tr.src,by:tr.by||'',rank:tr.rank||0,caa:tr.caa||'',it:tr.it||null,tag:tr.tag||'',again:tr.again||0,sa:tr.sa||'',...(tr.lc?{lc:tr.lc}:{}),...(tr.tp?{tp:tr.tp}:{}),...(tr.hop?{hop:tr.hop}:{}),...(tr.t2?{t2:tr.t2}:{}),...(tr.a2?{a2:tr.a2}:{}),...(tr.nv?{v:tr.v,nv:tr.nv,vl:tr.vl}:{}),...(tr.dc!=null?{dc:tr.dc}:{}),...(tr.rl?{rl:tr.rl}:{}),...(tr.src==='air'?{why:tr.why||'',art:tr.art||''}:{}),...(tr.file?{file:tr.file,live:tr.live||0,home:tr.home||'',tags:tr.tags||'',why:tr.why||''}:{})};
+const lite=tr=>tr&&{k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',src:tr.src,by:tr.by||'',rank:tr.rank||0,caa:tr.caa||'',it:tr.it||null,tag:tr.tag||'',again:tr.again||0,sa:tr.sa||'',...(tr.lc?{lc:tr.lc}:{}),...(tr.tp?{tp:tr.tp}:{}),...(tr.hop?{hop:tr.hop}:{}),...(tr.t2?{t2:tr.t2}:{}),...(tr.a2?{a2:tr.a2}:{}),...(tr.t30?{t30:tr.t30}:{}),...(tr.nv?{v:tr.v,nv:tr.nv,vl:tr.vl}:{}),...(tr.dc!=null?{dc:tr.dc}:{}),...(tr.rl?{rl:tr.rl}:{}),...(tr.src==='air'?{why:tr.why||'',art:tr.art||''}:{}),...(tr.file?{file:tr.file,live:tr.live||0,home:tr.home||'',tags:tr.tags||'',why:tr.why||''}:{})};
 function addCand(st,tr){
  const m=rtOf(st).cands,old=m.get(tr.k);
  if(old){if(!old.r&&tr.r)old.r=tr.r;if(!old.it&&tr.it)old.it=tr.it;if(!old.caa&&tr.caa)old.caa=tr.caa;
@@ -2520,7 +2521,7 @@ function fillQueue(st,want){
   st.queue.push(c);ex.add(c.k);last=artistKey(c.a);{const a=shortA(last);cnt[a]=(cnt[a]||0)+1}st.ai=(st.ai||0)+1;st.thr=(st.thr||0)+1;st.pn=(st.pn||0)+1;
   if(isClass(c)&&!c.wk&&mvtOf(c))workKeep(st,c);
  }
- starLine(st);starMore(st);
+ starLine(st);starMore(st);t30Add(st);
  if(rtOf(st).loading&&st.queue.length)rtOf(st).refill=true;
  if(st.queue.length<want)expand(st);
  essWant(st.queue.concat([...rtOf(st).cands.values()].slice(0,150)));
@@ -3136,7 +3137,7 @@ async function measureAhead(st,my){
 /* hearing a song to the end counts a little in its artist's favor. It never does the work of a thumbs up. */
 const nudge=(a,by,st)=>{const ar=A(artistKey(a)),w0=ar.w;if(st&&st.solo){stTaste(st,artistKey(a),by);return}if(ar.w<.9)ar.w=Math.min(.9,ar.w+by);stTaste(st,artistKey(a),ar.w-w0)};
 function songDone(st,blend){{const y=au.yid,t=st.now;/* a remix or a clean copy is not the song the shared list means; and a song that ran out with nobody near the phone proves little */
- if(y&&t&&y.k===t.k&&ytK(t)===t.k&&(!document.hidden||DB.liked[t.k]))ytTell(t.k,y.id,'ok')}if(SLEEP.end){sleepStop();return}if(asleep()){if(DB.hist[0]&&st.now&&DB.hist[0].k===st.now.k)DB.hist[0].zz=1}else if(st.now&&st.kind!=='playlist')nudge(st.now.a,.06,st);if(!asleep())tally(st,st.now,0);histEnd(st,'f');advance(st,{blend})}
+ if(y&&t&&y.k===t.k&&ytK(t)===t.k&&(!document.hidden||DB.liked[t.k]))ytTell(t.k,y.id,'ok')}if(SLEEP.end){sleepStop();return}if(asleep()){if(DB.hist[0]&&st.now&&DB.hist[0].k===st.now.k)DB.hist[0].zz=1}else if(st.now&&st.now.t30)t30Done(st.now,'f');else if(st.now&&st.kind!=='playlist')nudge(st.now.a,.06,st);if(!asleep()&&!(st.now||{}).t30)tally(st,st.now,0);histEnd(st,'f');advance(st,{blend})}
 au.addEventListener('ended',()=>{const st=curSt();if(!st)return;if(leftTok&&leftTok===tok)return;/* a live station never ends: its stream broke off */if(st.now&&st.now.live&&!SLEEP.end){netWait(st);return}songDone(st)});
 au.addEventListener('playing',()=>{leftTok=0;rabbitHeard()});
 /* ---------- song changes like a DJ's ----------
@@ -3504,6 +3505,7 @@ function whenText(ts){const d=new Date(ts),n=new Date(nowMs());const day=x=>new 
 function whyText(st,tr){
  const a=tr.a,ar=DB.artists[artistKey(a)];
  if(tr.live)return tr.song?'Live on '+tr.t:tr.why||'Live';
+ if(tr.t30)return `Night ${tr.t30[0]} of 30. ${tr.t30[1]}`;
  if(st.trip&&!tr.go)return '';
  if(st.kind==='playlist')return tr.go?`Like the songs in ${st.name}`:tr.why||(st.id==='wk'?`Near ${tr.by}`:st.id==='fresh'?'Out this week':/^lb:/.test(st.id)?`From ${st.name}`:`From ${st.name}`);
  if(st.blend&&!tr.tag&&sideOf(st,tr))return sideOf(st,tr);
@@ -3669,7 +3671,7 @@ const icoNoSig='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
 function whyDraw(){const st=curSt(),tr=st&&st.now,e=$('why');if(!tr)return;const aw=!HOLD.s&&awayWhat(st,tr);e.classList.toggle('held',holding());e.classList.toggle('away',!!aw);
  if(HOLD.s){e.innerHTML=(holding()?icoNoSig:'')+'<span>'+esc(SAYS[HOLD.s][0])+'</span>';return}
  if(aw){const k=aw.join('|'),b=e.querySelector('button');if(e.dataset.a!==k||!b){e.dataset.a=k;e.innerHTML=`<span role="status">${esc(aw[0])}</span><button data-aw="${aw[2]}">${aw[1]}</button>`}return}
- const hw=st.kind!=='playlist'&&!tr.live?heardWhy(st,tr):'';if(!hw&&!whyText(st,tr)){e.innerHTML='';return}e.innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'+(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'')}
+ const hw=st.kind!=='playlist'&&!tr.live&&!tr.t30?heardWhy(st,tr):'';if(!hw&&!whyText(st,tr)){e.innerHTML='';return}e.innerHTML=(tr.t30?icMoon:svgSpark)+'<span>'+esc(whyText(st,tr))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'+(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'')}
 /* ---------- full songs are away (survival2, 25 Dec) ----------
    n: the artists of the songs in a row that YouTube refused or failed. Five of them by three artists, with everything else coming through: full songs are away (DB.ytBad). A song that simply
    has no upload does not count. Then one song every 10 minutes tries again. from: the station to go back to from live radio */
@@ -3826,7 +3828,7 @@ $('next').onclick=()=>{
  skipNow()};
 function skipNow(){
  const st=curSt();if(!st||!st.now)return;const tr=st.now;wantPlay=true;st.thr=0;
- const pos=au.currentTime||0,d=au.duration>0&&isFinite(au.duration)?au.duration:0,ended=au.ended,k=ended?0:skipWeight(pos,d);
+ const pos=au.currentTime||0,d=au.duration>0&&isFinite(au.duration)?au.duration:0,ended=au.ended,k=ended||tr.t30?0:skipWeight(pos,d);
  {const y=au.yid;tr.yid=y&&y.k===tr.k?y.id:''}
  histEnd(st,ended?'f':'s');
  /* 7.2 (David: "when skipping a song can it ask a small why?"): every skip offers Say why, not only quick ones */
@@ -3837,7 +3839,8 @@ function skipNow(){
  /* going forward again after Previous is not a skip */
  if(QS.hold>0){QS.hold--;QS.n=0}else{const n=Date.now(),quick=k>=1&&st.kind!=='playlist'&&!bad;QS.n=quick?(QS.id===st.id&&n-QS.t<90000?QS.n+1:1):0;if(QS.id!==st.id)QS.a=[];QS.t=n;QS.id=st.id;
   if(k&&pos<60&&st.kind!=='playlist'&&!bad&&!DB.liked[tr.k]){QS.a=QS.a.concat(artistKey(tr.a)).slice(-5);skipLine(st,tr)}}
- if(!wasH&&!bad&&(ended||pos>=1.5&&!(ytWanted()&&!au.yt&&pos<60)))tally(st,tr,!ended&&pos<60&&k>0&&!DB.liked[tr.k]);/* wild2 */
+ if(tr.t30&&!wasH&&!bad&&(ended||pos>=1.5))t30Done(tr,ended||(d&&pos/d>=.8)?'f':'s');
+ if(!tr.t30&&!wasH&&!bad&&(ended||pos>=1.5&&!(ytWanted()&&!au.yt&&pos<60)))tally(st,tr,!ended&&pos<60&&k>0&&!DB.liked[tr.k]);/* wild2 */
  const no=k&&!bad&&st.kind!=='playlist'&&!DB.liked[tr.k];/* moving on from a song you thumbed up is not a 'no' */
  if(no){const M=skM(st);M[tr.k]=(M[tr.k]||0)+k;tr.skw=k;if(!keeps(st)){const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs()}stTaste(st,artistKey(tr.a),-.2*k);srcLearn(st,tr,0,k);if(QS.n>=3){QS.n=0;old=basics(st,tr)}}
  if(!advance(st)){save();return}
@@ -4283,7 +4286,7 @@ const syFp=(k,v)=>k==='stations'?fpr(syPart(v)):fpr(v);
 /* safety1: a station is joined piece by piece. SYPLAY is what listening alone changes (what plays, what is next, counters, things worked out from the songs): never a
    change to the station, it stays with the device that has the station open, else goes with the device that played it last. SYSET are the lessons, joined one by one.
    Everything else (name, energy, years, mix) follows the device where it was changed. */
-const SYPLAY=new Set(['now','queue','past','when','plays','day','hop','trail','plan','trip','gem','hn','os','wl','used','remix','sl','vb','shuf','back','sub','drop','ex','ai','thr','rc','pn','hwK','feH','tint','g','lang','fp','br','fresh','cov','lu']),SYSET=new Set(['aw','no','ban','skp','kw','fe','tp']);
+const SYPLAY=new Set(['now','queue','past','when','plays','day','hop','trail','plan','trip','gem','hn','os','wl','tl','used','remix','sl','vb','shuf','back','sub','drop','ex','ai','thr','rc','pn','hwK','feH','tint','g','lang','fp','br','fresh','cov','lu']),SYSET=new Set(['aw','no','ban','skp','kw','fe','tp','dk']);
 const syMark=s=>{const m={w:s.when||0};for(const f in s)if(!SYPLAY.has(f)&&f!=='id'){if(SYSET.has(f)&&isObj(s[f])){m[f]={};for(const i in s[f])m[f][i]=fpr(s[f][i])}else m[f]=syFv(f,s[f])}return m};
 /* a starting song also carries notes Cyren looked up: they are not a change */
 const seedK=x=>[x&&x.type,x&&x.t||'',x&&x.a].join('|'),syFv=(f,v)=>f==='seeds'&&Array.isArray(v)?fpr(v.map(seedK)):fpr(v);
@@ -6646,23 +6649,23 @@ async function tagStation(tag,era){
 /* around the world, by decade: the country's artists who began then, the most-played first */
 /* world6: who to play from each decade, eight a country, written by hand (country: 1950s|1960s|...|2010s), checked to have songs. The old search by birthday began Japan's 1980s with
    the composers of video games and could never find Tatsuro Yamashita. A station takes six of them, others each day. The search is still there for a decade without a list */
-const WDL={br:"João Gilberto;Dorival Caymmi;Luiz Gonzaga;Ângela Maria;Cauby Peixoto;Maysa;Dolores Duran;Jackson do Pandeiro|Elis Regina;Astrud Gilberto;Jorge Ben Jor;Os Mutantes;Roberto Carlos;Sérgio Mendes;Nara Leão;Wilson Simonal|Gilberto Gil;Caetano Veloso;Gal Costa;Milton Nascimento;Tim Maia;Secos & Molhados;Novos Baianos;Clara Nunes|Legião Urbana;Os Paralamas do Sucesso;Titãs;Djavan;Barão Vermelho;Rita Lee;Lulu Santos;Kid Abelha|Skank;Marisa Monte;Chico Science & Nação Zumbi;Racionais MC's;Daniela Mercury;Raimundos;Sepultura;O Rappa|Seu Jorge;Ivete Sangalo;Los Hermanos;Maria Rita;Charlie Brown Jr.;Pitty;Vanessa da Mata;Céu|Anitta;Marília Mendonça;Emicida;Criolo;Ludmilla;Jorge & Mateus;BaianaSystem;Silva",
- jp:"Hibari Misora;Chiemi Eri;Izumi Yukimura;Hachiro Kasuga;Frank Nagai;Michiya Mihashi;Haruo Minami;Peggy Hayama|Kyu Sakamoto;The Peanuts;Hibari Misora;The Tigers;The Spiders;Yuzo Kayama;Teruhiko Saigo;Linda Yamamoto|Happy End;Yumi Matsutoya;Momoe Yamaguchi;Candies;Pink Lady;Kenji Sawada;Haruomi Hosono;Sugar Babe|Tatsuro Yamashita;Mariya Takeuchi;Anri;Akina Nakamori;Seiko Matsuda;Yellow Magic Orchestra;Taeko Onuki;Southern All Stars|Spitz;Namie Amuro;B'z;Mr.Children;X JAPAN;GLAY;LUNA SEA;Pizzicato Five|Hikaru Utada;Ayumi Hamasaki;L'Arc-en-Ciel;Ringo Sheena;BUMP OF CHICKEN;ASIAN KUNG-FU GENERATION;Ketsumeishi;Mika Nakashima|Perfume;RADWIMPS;Kenshi Yonezu;ONE OK ROCK;Gen Hoshino;Sakanaction;Aimer;BABYMETAL",
+const WDL={br:"João Gilberto;Dorival Caymmi;Luiz Gonzaga;Ângela Maria;Cauby Peixoto;Maysa;Dolores Duran;Jackson do Pandeiro|Elis Regina;Astrud Gilberto;Jorge Ben Jor;Os Mutantes;Roberto Carlos;Sérgio Mendes;Nara Leão;Wilson Simonal|Gilberto Gil;Caetano Veloso;Gal Costa;Milton Nascimento;Tim Maia;Secos & Molhados;Novos Baianos;Clara Nunes|Legião Urbana;Os Paralamas do Sucesso;Titãs;Djavan;Barão Vermelho;Rita Lee;Lulu Santos;Kid Abelha|Skank;Marisa Monte;Chico Science & Nação Zumbi;Racionais MC's;Daniela Mercury;Raimundos;Sepultura;O Rappa|Seu Jorge;Ivete Sangalo;Los Hermanos;Maria Rita;Charlie Brown Jr.;Pitty;Vanessa da Mata;Adriana Calcanhotto|Anitta;Marília Mendonça;Emicida;Criolo;Ludmilla;Jorge & Mateus;BaianaSystem;Tulipa Ruiz",
+ jp:"Hibari Misora;Frank Nagai;Haruo Minami;Izumi Yukimura;Hideo Murata;Michiya Mihashi;Hachiro Kasuga;Chiemi Eri|Kyu Sakamoto;The Peanuts;Hibari Misora;The Tigers;The Spiders;Yuzo Kayama;Yukio Hashi;Yamamoto Linda|Yumi Arai;Haruomi Hosono;Yamaguchi Momoe;Kenji Sawada;Happy End;Minako Yoshida;Ryuichi Sakamoto;Pink Lady|Tatsuro Yamashita;Mariya Takeuchi;Anri;Akina Nakamori;Seiko Matsuda;Yellow Magic Orchestra;Taeko Onuki;Southern All Stars|Spitz;DREAMS COME TRUE;B'z;Mr.Children;X JAPAN;GLAY;LUNA SEA;Pizzicato Five|Hikaru Utada;Ayumi Hamasaki;L'Arc-en-Ciel;Sheena Ringo;BUMP OF CHICKEN;ASIAN KUNG-FU GENERATION;Ketsumeishi;Mika Nakashima|Perfume;RADWIMPS;Kenshi Yonezu;ONE OK ROCK;Gen Hoshino;Sakanaction;Aimer;BABYMETAL",
  us:"Elvis Presley;Chuck Berry;Buddy Holly;Ella Fitzgerald;Fats Domino;Little Richard;Frank Sinatra;The Everly Brothers|The Beach Boys;Aretha Franklin;Bob Dylan;The Supremes;Marvin Gaye;The Doors;Simon & Garfunkel;Otis Redding|Stevie Wonder;Eagles;Donna Summer;Al Green;Carole King;Earth, Wind & Fire;Bruce Springsteen;Bill Withers|Michael Jackson;Prince;Madonna;Whitney Houston;Tom Petty;R.E.M.;Cyndi Lauper;Lionel Richie|Nirvana;Mariah Carey;TLC;Pearl Jam;2Pac;Red Hot Chili Peppers;Boyz II Men;Sheryl Crow|Beyoncé;Alicia Keys;OutKast;The Strokes;Kelly Clarkson;Usher;The Killers;Norah Jones|Taylor Swift;Bruno Mars;Kendrick Lamar;Lana Del Rey;Frank Ocean;Ariana Grande;Katy Perry;Billie Eilish",
- kr:"Hyun In;Lee Nan Young;Nam In Soo;Baek Seol Hee;Hwang Geum Sim;Kim Jung Goo;Park Jae Hong;Jang Se Jung|Patti Kim;Lee Mi Ja;Nam Jin;Na Hoon A;Bae Ho;The Kim Sisters;Choi Hee Jun;Hyun Mi|Shin Joong Hyun;Kim Jung Mi;Kim Min Ki;Yang Hee Eun;San Ul Rim;Song Chang Sik;Kim Choo Ja;Sand Pebbles|Cho Yong Pil;Lee Moon Sae;Deulgukhwa;Kim Hyun Sik;Yoo Jae Ha;Lee Sun Hee;Songolmae;Kim Wan Sun|Seo Taiji and Boys;Kim Kwang Seok;H.O.T.;S.E.S.;Shin Seung Hun;Lee Sora;DEUX;Fin.K.L|BoA;BIGBANG;Girls' Generation;Wonder Girls;TVXQ!;Super Junior;Epik High;Rain|BTS;IU;BLACKPINK;EXO;TWICE;Red Velvet;HYUKOH;2NE1",
- fr:"Édith Piaf;Charles Trenet;Georges Brassens;Yves Montand;Juliette Gréco;Gilbert Bécaud;Boris Vian;Dalida|Françoise Hardy;Serge Gainsbourg;France Gall;Jacques Dutronc;Johnny Hallyday;Sylvie Vartan;Charles Aznavour;Brigitte Bardot|Michel Polnareff;Véronique Sanson;Michel Sardou;Joe Dassin;Claude François;Jean-Michel Jarre;Michel Berger;Magma|Indochine;Téléphone;Jean-Jacques Goldman;Mylène Farmer;Étienne Daho;Les Rita Mitsouko;Alain Bashung;Daniel Balavoine|MC Solaar;IAM;Air;Daft Punk;Noir Désir;Suprême NTM;Zazie;Pascal Obispo|Phoenix;Justice;M83;Camille;Diam's;David Guetta;Raphael;Bénabar|Christine and the Queens;PNL;Angèle;Orelsan;Nekfeu;Aya Nakamura;Vianney;La Femme",
- mx:"Pedro Infante;Jorge Negrete;José Alfredo Jiménez;Trío Los Panchos;Lola Beltrán;Toña la Negra;Miguel Aceves Mejía;Agustín Lara|Javier Solís;Los Teen Tops;Angélica María;Armando Manzanero;César Costa;Enrique Guzmán;Sonora Santanera;Marco Antonio Muñiz|José José;Vicente Fernández;Juan Gabriel;Los Ángeles Negros;Cornelio Reyna;Rigo Tovar;Los Bukis;Lupita D'Alessio|Luis Miguel;Timbiriche;Caifanes;Ana Gabriel;El Tri;Daniela Romo;Yuri;Los Tigres del Norte|Café Tacvba;Maná;Molotov;Gloria Trevi;Alejandro Fernández;Thalía;Control Machete;Fey|Julieta Venegas;Belanova;Zoé;Panda;Paulina Rubio;Natalia Lafourcade;RBD;Reik|Carla Morrison;Christian Nodal;Banda MS;León Larregui;Mon Laferte;Caloncho;Siddhartha;Natanael Cano",
+ kr:"Lee Nan Young;Hwang Geum Sim;Park Jae Hong;Baek Sul-hee;Hyun In;Nam In Soo;Ko Bok Su;Kim Jung Goo|Patti Kim;Lee Mi Ja;Nam Jin;Na Hoon A;Bae Ho;The Kim Sisters;Choi Hee Jun;Hyun Mi|Shin Joong Hyun;Kim Jung Mi;Kim Min Ki;Yang Hee Eun;Sanullim;Song Chang Sik;Kim Choo Ja;Sand Pebbles|Cho Yong Pil;Lee Moon Sae;Deulgukhwa;Kim Hyun Sik;Yoo Jae Ha;Lee Sun Hee;Songolmae;Kim Wan Sun|Seo Taiji and Boys;Kim Kwang Seok;H.O.T.;S.E.S.;Shin Seung Hun;Lee Sora;DEUX;Fin.K.L|BoA;BIGBANG;Girls' Generation;Wonder Girls;TVXQ!;Super Junior;Epik High;SG Wannabe|BTS;IU;BLACKPINK;EXO;TWICE;Red Velvet;HYUKOH;2NE1",
+ fr:"Édith Piaf;Charles Trenet;Georges Brassens;Yves Montand;Juliette Gréco;Gilbert Bécaud;Boris Vian;Dalida|Françoise Hardy;Serge Gainsbourg;France Gall;Jacques Dutronc;Johnny Hallyday;Sylvie Vartan;Charles Aznavour;Brigitte Bardot|Michel Polnareff;Véronique Sanson;Michel Sardou;Joe Dassin;Claude François;Jean-Michel Jarre;Michel Berger;Nino Ferrer|Indochine;Téléphone;Jean-Jacques Goldman;Mylène Farmer;Étienne Daho;Les Rita Mitsouko;Alain Bashung;Daniel Balavoine|MC Solaar;IAM;Air;Daft Punk;Noir Désir;Suprême NTM;Zazie;Pascal Obispo|Phoenix;Justice;M83;Camille;Diam's;David Guetta;Olivia Ruiz;Bénabar|Christine and the Queens;PNL;Angèle;Orelsan;Nekfeu;Aya Nakamura;Vianney;La Femme",
+ mx:"Pedro Infante;Jorge Negrete;José Alfredo Jiménez;Trío Los Panchos;Lola Beltrán;Toña la Negra;Miguel Aceves Mejía;Agustín Lara|Javier Solís;Los Teen Tops;Angélica María;Armando Manzanero;César Costa;Enrique Guzmán;Sonora Santanera;Marco Antonio Muñiz|José José;Vicente Fernández;Juan Gabriel;Los Ángeles Negros;Cornelio Reyna;Rigo Tovar;Los Bukis;Lupita D'Alessio|Luis Miguel;Timbiriche;Caifanes;Ana Gabriel;El Tri;Daniela Romo;Yuri;Los Tigres del Norte|Café Tacvba;Maná;Molotov;Gloria Trevi;Alejandro Fernández;Thalía;Control Machete;Fey|Julieta Venegas;Belanova;Zoé;Moderatto;Paulina Rubio;Natalia Lafourcade;RBD;Reik|Carla Morrison;Christian Nodal;Banda MS de Sergio Lizárraga;León Larregui;Mon Laferte;Caloncho;Siddhartha;Natanael Cano",
  gb:"Lonnie Donegan;Cliff Richard;Tommy Steele;Shirley Bassey;Petula Clark;Alma Cogan;Billy Fury;Vera Lynn|The Beatles;The Rolling Stones;The Kinks;The Who;Dusty Springfield;The Zombies;Small Faces;The Hollies|David Bowie;Led Zeppelin;Pink Floyd;Elton John;T. Rex;Queen;The Clash;Roxy Music|The Smiths;The Cure;Duran Duran;Eurythmics;Depeche Mode;Kate Bush;New Order;The Police|Oasis;Blur;Radiohead;Pulp;Massive Attack;Spice Girls;The Verve;Portishead|Coldplay;Amy Winehouse;Gorillaz;Arctic Monkeys;Lily Allen;Franz Ferdinand;Dido;Keane|Adele;Ed Sheeran;Dua Lipa;Sam Smith;The 1975;Stormzy;Florence + the Machine;alt-J",
- ie:"Ruby Murray;Delia Murphy;Bridie Gallagher;Margaret Barry;Seán Ó Riada;John McCormack;Willie Clancy;The McPeake Family|The Dubliners;The Clancy Brothers;Them;The Chieftains;Val Doonican;Dickie Rock;Sweeney's Men;Joe Dolan|Thin Lizzy;Van Morrison;Horslips;Planxty;The Bothy Band;The Undertones;The Boomtown Rats;Gilbert O'Sullivan|U2;The Pogues;Enya;Clannad;Chris de Burgh;Gary Moore;Christy Moore;The Waterboys|The Cranberries;Sinéad O'Connor;Boyzone;The Corrs;Ash;Westlife;Luka Bloom;The Divine Comedy|Snow Patrol;Damien Rice;The Script;Glen Hansard;Lisa Hannigan;The Frames;Bell X1;Two Door Cinema Club|Hozier;Fontaines D.C.;Kodaline;Dermot Kennedy;James Vincent McMorrow;Villagers;Picture This;Imelda May",
- in:"Lata Mangeshkar;Mohammed Rafi;Geeta Dutt;Talat Mahmood;Mukesh;Hemant Kumar;Manna Dey;Shamshad Begum|Mohammed Rafi;Lata Mangeshkar;Asha Bhosle;Mukesh;Manna Dey;Mahendra Kapoor;Ravi Shankar;Suman Kalyanpur|Kishore Kumar;Lata Mangeshkar;Asha Bhosle;R.D. Burman;Mohammed Rafi;Mukesh;Hemlata;K.J. Yesudas|Jagjit Singh;Bappi Lahiri;Ilaiyaraaja;S.P. Balasubrahmanyam;Kavita Krishnamurthy;Anuradha Paudwal;Shabbir Kumar;Usha Uthup|A.R. Rahman;Kumar Sanu;Alka Yagnik;Udit Narayan;Daler Mehndi;Lucky Ali;Hariharan;Alisha Chinai|Sonu Nigam;Shreya Ghoshal;Sunidhi Chauhan;Shaan;KK;Kailash Kher;Pritam;Shankar Mahadevan|Arijit Singh;Amit Trivedi;Neha Kakkar;Badshah;Prateek Kuhad;Anirudh Ravichander;Atif Aslam;Divine",
- za:"Miriam Makeba;The Manhattan Brothers;Dolly Rathebe;Spokes Mashiyane;Solomon Linda's Original Evening Birds;Lemmy Mabaso;Elias Lerole;The Skylarks|Hugh Masekela;Mahotella Queens;The Blue Notes;Chris McGregor;Four Jacks and a Jill;Mahlathini;Des Lindberg;Dudu Pukwana|Abdullah Ibrahim;Ladysmith Black Mambazo;The Soul Brothers;Harari;Freedom's Children;Letta Mbulu;Mahlathini & The Mahotella Queens;Margaret Singana|Johnny Clegg;Juluka;Savuka;Brenda Fassie;Sipho Mabuse;Mango Groove;Yvonne Chaka Chaka;Lucky Dube|Boom Shaka;Mandoza;Bongo Maffin;TKZee;Vusi Mahlasela;Arthur Mafokate;Springbok Nude Girls;Ringo Madlingozi|Freshlyground;Zola;Mafikizolo;Goldfish;Thandiswa Mazwai;Die Antwoord;Seether;Lira|Black Coffee;Master KG;Sho Madjozi;Nasty C;Kabza De Small;Cassper Nyovest;Jeremy Loops;Zonke",
- es:"Lola Flores;Antonio Molina;Sara Montiel;Manolo Caracol;Juanito Valderrama;Carmen Sevilla;Imperio Argentina;Antonio Machín|Los Bravos;Raphael;Marisol;Los Brincos;Joan Manuel Serrat;Karina;Massiel;Dúo Dinámico|Camarón de la Isla;Paco de Lucía;Triana;Julio Iglesias;Nino Bravo;Cecilia;Mocedades;Las Grecas|Mecano;Alaska y Dinarama;Radio Futura;Miguel Bosé;Nacha Pop;Hombres G;El Último de la Fila;Rocío Jurado|Héroes del Silencio;Alejandro Sanz;Los Planetas;Rosario;Ketama;Jarabe de Palo;Mónica Naranjo;Dover|La Oreja de Van Gogh;Estopa;Amaral;Bebe;El Canto del Loco;Vetusta Morla;David Bisbal;Ojos de Brujo|ROSALÍA;C. Tangana;Pablo Alborán;Love of Lesbian;Izal;Hinds;Aitana;Leiva",
- ar:"Aníbal Troilo;Osvaldo Pugliese;Juan D'Arienzo;Atahualpa Yupanqui;Carlos Di Sarli;Julio Sosa;Tita Merello;Horacio Salgán|Astor Piazzolla;Mercedes Sosa;Sandro;Los Gatos;Los Chalchaleros;Leo Dan;Palito Ortega;Almendra|Sui Generis;Pescado Rabioso;Vox Dei;Invisible;León Gieco;Arco Iris;Pappo's Blues;Roberto Goyeneche|Soda Stereo;Charly García;Virus;Sumo;Los Abuelos de la Nada;Fito Páez;Serú Girán;Los Fabulosos Cadillacs|Andrés Calamaro;Los Auténticos Decadentes;Babasónicos;Divididos;Illya Kuryaki and the Valderramas;Los Pericos;Patricio Rey y sus Redonditos de Ricota;Los Piojos|Gustavo Cerati;Miranda!;Bersuit Vergarabat;Kevin Johansen;Juana Molina;Catupecu Machu;Airbag;Gotan Project|Tan Biónica;Tini;Duki;Bizarrap;Ca7riel & Paco Amoroso;Paulo Londra;Lali;El Kuelgue",
- ca:"Paul Anka;Oscar Peterson;Hank Snow;The Crew-Cuts;Wilf Carter;Félix Leclerc;Moe Koffman;The Diamonds|Leonard Cohen;Joni Mitchell;Gordon Lightfoot;The Guess Who;Ian & Sylvia;Buffy Sainte-Marie;Steppenwolf;Robert Charlebois|Neil Young;Rush;Anne Murray;Bachman-Turner Overdrive;The Band;Kate & Anna McGarrigle;April Wine;Harmonium|Bryan Adams;k.d. lang;Corey Hart;Loverboy;Cowboy Junkies;Men Without Hats;Triumph;Bruce Cockburn|Alanis Morissette;Shania Twain;Céline Dion;The Tragically Hip;Sarah McLachlan;Barenaked Ladies;Our Lady Peace;Sloan|Arcade Fire;Feist;Nelly Furtado;Avril Lavigne;Broken Social Scene;Michael Bublé;Metric;Nickelback|Drake;The Weeknd;Carly Rae Jepsen;Shawn Mendes;Alvvays;Grimes;Mac DeMarco;Tegan and Sara",
- tw:"Teng Yu-hsien;Chi Lu-shyia;Hung I Feng;Wen Hsia;Tzu Wei;Chang Mei Yao;Mei Tai;Chung Chao|Chi Lu-shyia;Yao Su Rong;Wen Hsia;Chang Mei Yao;Hsieh Lei;Ching Shan;Wan Sha Lang;Hung I Feng|Teresa Teng;Fong Fei Fei;Tsai Chin;Liu Wen-cheng;Chyi Yu;Chen Fen Lan;Judy Ongg;Jenny Tseng|Lo Ta-yu;Su Rui;Jonathan Lee;Chyi Chin;Tsai Chin;Angus Tung;Sarah Chen;Wang Jie|A-Mei;Wakin Chau;Emil Chau;Harlem Yu;Wu Bai & China Blue;Sandy Lam;Richie Jen;Faith Yang|Jay Chou;Jolin Tsai;S.H.E;Mayday;David Tao;Stefanie Sun;Leehom Wang;Tanya Chua|Accusefive;No Party for Cao Dong;Hebe Tien;Crowd Lu;Sunset Rollercoaster;Sodagreen;Cheer Chen;Eric Chou",
- jm:"Lord Flea;Count Lasher;The Jolly Boys;Harry Belafonte;Lord Composer;Laurel Aitken;Theophilus Beckford;Harold Richardson|The Skatalites;Desmond Dekker;Toots & The Maytals;Prince Buster;Jimmy Cliff;Millie Small;The Heptones;Alton Ellis|Bob Marley & The Wailers;Burning Spear;Peter Tosh;Dennis Brown;Gregory Isaacs;Lee \"Scratch\" Perry;Augustus Pablo;Althea & Donna|Yellowman;Eek-A-Mouse;Black Uhuru;Barrington Levy;Sister Nancy;Freddie McGregor;Half Pint;Tenor Saw|Buju Banton;Shabba Ranks;Beenie Man;Shaggy;Garnett Silk;Luciano;Sizzla;Chaka Demus & Pliers|Sean Paul;Damian Marley;Elephant Man;Tanya Stephens;Richie Spice;Morgan Heritage;Gyptian;Wayne Wonder|Chronixx;Koffee;Protoje;Vybz Kartel;Popcaan;Spice;Shenseea;Jah9"};
+ ie:"Ruby Murray;Delia Murphy;Bridie Gallagher;Margaret Barry;Seán Ó Riada;John McCormack;Willie Clancy;The McPeake Family|The Dubliners;The Clancy Brothers;Them;The Chieftains;Val Doonican;Dickie Rock;Sweeney's Men;Joe Dolan|Thin Lizzy;Van Morrison;Horslips;Planxty;The Bothy Band;The Undertones;The Boomtown Rats;Gilbert O'Sullivan|U2;The Pogues;Enya;Clannad;Chris de Burgh;Gary Moore;Christy Moore;The Waterboys|The Cranberries;Sinéad O'Connor;Boyzone;The Corrs;Therapy?;Westlife;Luka Bloom;The Divine Comedy|Snow Patrol;Damien Rice;The Script;Glen Hansard;Lisa Hannigan;The Frames;Bell X1;Two Door Cinema Club|Hozier;Fontaines D.C.;Kodaline;Dermot Kennedy;James Vincent McMorrow;Villagers;Picture This;Imelda May",
+ in:"Lata Mangeshkar;Mohammed Rafi;Geeta Dutt;Talat Mahmood;Mukesh;Hemant Kumar;Manna Dey;Shamshad Begum|Mohammed Rafi;Lata Mangeshkar;Asha Bhosle;Mukesh;Manna Dey;Mahendra Kapoor;Ravi Shankar;Suman Kalyanpur|Kishore Kumar;Lata Mangeshkar;Asha Bhosle;R.D. Burman;Mohammed Rafi;Mukesh;Hemlata;K.J. Yesudas|Jagjit Singh;Bappi Lahiri;Ilaiyaraaja;S.P. Balasubrahmanyam;Kavita Krishnamurthy;Anuradha Paudwal;Shabbir Kumar;Usha Uthup|A.R. Rahman;Kumar Sanu;Alka Yagnik;Udit Narayan;Daler Mehndi;Lucky Ali;Hariharan;Alisha Chinai|Sonu Nigam;Shreya Ghoshal;Sunidhi Chauhan;Himesh Reshammiya;Kunal Ganjawala;Kailash Kher;Vishal & Shekhar;Shankar Mahadevan|Arijit Singh;Amit Trivedi;Neha Kakkar;Badshah;Prateek Kuhad;Anirudh Ravichander;Atif Aslam;Divine",
+ za:"Miriam Makeba;The Manhattan Brothers;Dolly Rathebe;Spokes Mashiyane;Solomon Linda's Original Evening Birds;Lemmy Mabaso;Dorothy Masuka;The Skylarks|Hugh Masekela;Mahotella Queens;The Blue Notes;Chris McGregor;Four Jacks and a Jill;Mahlathini;Des Lindberg;Dudu Pukwana|Abdullah Ibrahim;Ladysmith Black Mambazo;The Soul Brothers;Spirits Rejoice;Freedom's Children;Letta Mbulu;Mahlathini & The Mahotella Queens;Margaret Singana|Johnny Clegg;Juluka;Savuka;Brenda Fassie;Sipho 'Hotstix' Mabuse;Mango Groove;Yvonne Chaka Chaka;Lucky Dube|Boom Shaka;Mandoza;Bongo Maffin;TKZee;Vusi Mahlasela;Arthur Mafokate;Springbok Nude Girls;Ringo Madlingozi|Freshlyground;Zahara;Mafikizolo;Goldfish;HHP;Die Antwoord;Seether;Simphiwe Dana|Black Coffee;Master KG;Sho Madjozi;Nasty C;Kabza De Small;Cassper Nyovest;Jeremy Loops;Zonke",
+ es:"Lola Flores;Antonio Molina;Sara Montiel;Manolo Caracol;Juanito Valderrama;Carmen Sevilla;Imperio Argentina;Antonio Machín|Los Bravos;Raphael;Marisol;Los Brincos;Joan Manuel Serrat;Rocío Dúrcal;Massiel;Dúo Dinámico|Camarón de la Isla;Paco de Lucía;Triana;Julio Iglesias;Nino Bravo;Los Chichos;Mocedades;Las Grecas|Mecano;Alaska y Dinarama;Radio Futura;Miguel Bosé;Nacha Pop;Hombres G;El Último de la Fila;Rocío Jurado|Héroes del Silencio;Alejandro Sanz;Los Planetas;Kiko Veneno;Ketama;Jarabe de Palo;Mónica Naranjo;Extremoduro|La Oreja de Van Gogh;Estopa;Amaral;Melendi;El Canto del Loco;Vetusta Morla;David Bisbal;Ojos de Brujo|ROSALÍA;C. Tangana;Pablo Alborán;Love of Lesbian;Izal;Hinds;Aitana;Leiva",
+ ar:"Aníbal Troilo;Osvaldo Pugliese;Juan D'Arienzo;Atahualpa Yupanqui;Carlos Di Sarli;Julio Sosa;Tita Merello;Horacio Salgán|Astor Piazzolla;Mercedes Sosa;Sandro;Los Gatos;Los Chalchaleros;Leo Dan;Palito Ortega;Almendra|Sui Generis;Pescado Rabioso;Vox Dei;Aquelarre;León Gieco;Arco Iris;Pappo's Blues;Roberto Goyeneche|Soda Stereo;Charly García;Los Twist;Sumo;Los Abuelos de la Nada;Fito Páez;Serú Girán;Los Fabulosos Cadillacs|Andrés Calamaro;Los Auténticos Decadentes;Babasónicos;Divididos;Illya Kuryaki and the Valderramas;Los Pericos;Patricio Rey y sus Redonditos de Ricota;Los Piojos|Gustavo Cerati;Miranda!;Bersuit Vergarabat;Kevin Johansen;Juana Molina;Catupecu Machu;Callejeros;Gotan Project|Tan Biónica;Tini;Duki;Bizarrap;Ca7riel & Paco Amoroso;Paulo Londra;Lali;El Kuelgue",
+ ca:"Paul Anka;Oscar Peterson;Hank Snow;The Crew-Cuts;Wilf Carter;Félix Leclerc;Moe Koffman;The Diamonds|Leonard Cohen;Joni Mitchell;Gordon Lightfoot;The Guess Who;Ian & Sylvia;Buffy Sainte-Marie;Steppenwolf;Robert Charlebois|Neil Young;Rush;Anne Murray;Bachman-Turner Overdrive;The Band;Kate & Anna McGarrigle;April Wine;Harmonium|Bryan Adams;k.d. lang;Corey Hart;Loverboy;Cowboy Junkies;Men Without Hats;Glass Tiger;Bruce Cockburn|Alanis Morissette;Shania Twain;Céline Dion;The Tragically Hip;Sarah McLachlan;Barenaked Ladies;Our Lady Peace;Sloan|Arcade Fire;Feist;Nelly Furtado;Avril Lavigne;Broken Social Scene;Michael Bublé;Metric;Nickelback|Drake;The Weeknd;Carly Rae Jepsen;Shawn Mendes;Alvvays;Grimes;Mac DeMarco;Tegan and Sara",
+ tw:"|Yao Su Rong;Teresa Teng;Wan Sha Lang|Teresa Teng;Tsai Chin;Feng Fei Fei;Liu Wen Zheng;Judy Ongg;Jenny Tseng|Lo Ta-You;Julie Su;Jonathan Lee;Chyi Chin;Sarah Chen;Dave Wang;Angus Tung;Tsai Chin|A-Mei;Emil Wakin Chau;Harlem Yu;Wu Bai & China Blue;Sandy Lam;Richie Jen;A-Yue Chang;Faith Yang|Jay Chou;Jolin Tsai;S.H.E;Mayday;David Tao;Stefanie Sun;Leehom Wang;Tanya Chua|Accusefive;No Party for Cao Dong;Hebe Tien;Crowd Lu;Sunset Rollercoaster;Sodagreen;Cheer Chen;Eric Chou",
+ jm:"Lord Flea;Count Lasher;The Jolly Boys;Harry Belafonte;Lord Composer;Laurel Aitken;Theophilus Beckford;Harold Richardson|The Skatalites;Desmond Dekker;Toots & The Maytals;Prince Buster;Jimmy Cliff;Millie Small;The Heptones;Alton Ellis|Bob Marley & The Wailers;Burning Spear;Peter Tosh;Dennis Brown;Gregory Isaacs;Lee \"Scratch\" Perry;Augustus Pablo;Althea & Donna|Yellowman;Eek-A-Mouse;Black Uhuru;Barrington Levy;Sister Nancy;Freddie McGregor;Half Pint;Tenor Saw|Buju Banton;Shabba Ranks;Beenie Man;Shaggy;Garnett Silk;Capleton;Sizzla;Chaka Demus & Pliers|Sean Paul;Damian Marley;Elephant Man;Tanya Stephens;Richie Spice;Morgan Heritage;Gyptian;Wayne Wonder|Chronixx;Koffee;Protoje;Vybz Kartel;Popcaan;Busy Signal;Shenseea;Jah9"};
 const wdArts=(c,d)=>((WDL[c]||'').split('|')[(d-1950)/10]||'').split(';').filter(Boolean);
-const worldSheet=c=>`<div class="wpic" aria-hidden="true" style="background-image:url(covers/w-${c}.webp)"></div>${[0,1950,1960,1970,1980,1990,2000,2010].map(d=>`<button class="wrow" data-o="${d?'wdec':'wnow'}" data-c="${c}"${d?` data-d="${d}"`:''}><span><b>${d?d+'s':'Top songs now'}</b><small>${d?esc(wdArts(c,d).slice(0,3).join(', '))||'Songs from those years':'Updated every day'}</small></span><i aria-hidden="true">${svgPlay}</i></button>`).join('')}`;
+const worldSheet=c=>`<div class="wpic" aria-hidden="true" style="background-image:url(covers/w-${c}.webp)"></div>${[0,1950,1960,1970,1980,1990,2000,2010].filter(d=>!d||wdArts(c,d).length).map(d=>`<button class="wrow" data-o="${d?'wdec':'wnow'}" data-c="${c}"${d?` data-d="${d}"`:''}><span><b>${d?d+'s':'Top songs now'}</b><small>${d?esc(wdArts(c,d).slice(0,3).join(', '))||'Songs from those years':'Updated every day'}</small></span><i aria-hidden="true">${svgPlay}</i></button>`).join('')}`;
 async function worldDecade(c,d){
  const w=WORLD.find(x=>x[0]===c);if(!w)return;const sk='wd:'+c+d;let name=`${w[1]} in the ${d}s`,yr=d;let st=DB.stations.find(s=>s.sk===sk);
  {const ok=wdArts(c,d).filter(a=>!DB.banned[artistKey(a)]);if(ok.length>=3){/* a station from before the lists starts afresh too; what you liked and skipped on it stays */
@@ -6764,6 +6767,7 @@ function tripRow(st,el){const T=st.trip,i=Math.max(1,(st.now&&st.now.tp)||T.i||1
  const pic=a=>{const t=(CACHE.get('top',artistKey(a))||[])[0];return `<span class="thumb" aria-hidden="true">${thumbOf({a,it:t||null})}</span>`};
  el.innerHTML=`<div class="tdots" aria-hidden="true">${pic(T.a)}${Array.from({length:n},(_,j)=>`<i${j+1===i?' class="on"':j+1<i?' class="was"':''}></i>`).join('')}${pic(T.b)}</div><p role="status">${done?`You made it to ${esc(T.b)}`:`Song ${i} of ${n} to ${esc(T.b)}`}</p>${done?'<div class="tgo"><button class="tstop" data-tg="on">Keep going</button><button class="tstop" data-tg="back">Go back the other way</button></div>':''}`}
 function discAct(act,o){
+ if(/^t30/.test(act)&&t30Act(act,o))return true;
  if(act==='album'){playAlbum();return true}
  if(act==='versions'){playVersions();return true}
  if(act==='wnow'){closeSheet();playWorld(o.dataset.c);return true}
@@ -6893,7 +6897,7 @@ function rabbitGo(st,a,keep){
  if(curSt()===st)renderTrail();save();
 }
 function renderTrail(){
- const st=curSt(),T=st&&st.trail,el=$('trail');el.hidden=!T&&!(st&&st.trip);if(st&&st.trip){tripRow(st,el);return}if(!T)return;el.classList.remove('trip');el.setAttribute('aria-label','Rabbit hole trail');
+ const st=curSt(),T=st&&st.trail,el=$('trail');if(st&&st.now&&st.now.t30){el.hidden=false;el.classList.add('trip');el.setAttribute('aria-label',`Night ${st.now.t30[0]} of 30`);el.innerHTML=t30Dots(st.now.t30[0]-1,1);return}el.hidden=!T&&!(st&&st.trip);if(st&&st.trip){tripRow(st,el);return}if(!T)return;el.classList.remove('trip');el.setAttribute('aria-label','Rabbit hole trail');
  el.innerHTML=T.map((a,i)=>`<button class="tstop"${i===T.length-1?' aria-current="step"':''} data-tr="${i}">${esc(a)}</button>`).join('<span class="tarr" aria-hidden="true">→</span>');
  el.scrollLeft=el.scrollWidth;
 }
@@ -7165,6 +7169,249 @@ function playDisc(){
  closeSheet();playMix('disc','Your discoveries',T,'','Artists you found');
 }
 
+/* ---------- wild3: Thirty Nights ----------
+   Learn to love a kind of music: for thirty evenings one song of it slips into the station you are playing, the first ones gentle, well known and near what you already like, each next
+   one a small step deeper. Written by hand, without strong language: title|artist|year|energy 1-10|how deep in 1-5|how it feels|which other kinds it is near to.
+   DB.t30: {k: the kind, n: nights done, s: the place in the list, day: the last evening, ask: songs played, kept: what you liked or heard through} */
+const NIGHTS={jazz:`Blue in Green|Miles Davis|1959|2|1|dark,melancholy,late-night|rock
+What a Wonderful World|Louis Armstrong|1967|2|1|hopeful,peaceful,nostalgic|pop soul country
+Don't Know Why|Norah Jones|2002|2|1|cozy,chill,late-night|pop country
+Take Five|The Dave Brubeck Quartet|1959|5|1|playful,late-night|rock dance hiphop
+Feeling Good|Nina Simone|1965|5|1|empowering,dark|soul rock hiphop
+Cry Me a River|Julie London|1955|2|1|heartbreak,late-night,dark|pop country
+The Girl from Ipanema|Stan Getz & João Gilberto|1964|2|1|summer,chill,dreamy|latin pop
+My Baby Just Cares for Me|Nina Simone|1959|5|1|playful,happy|pop soul
+Dream a Little Dream of Me|Ella Fitzgerald & Louis Armstrong|1950|2|1|romantic,dreamy,cozy|pop country
+So What|Miles Davis|1959|4|2|chill,late-night|rock hiphop dance
+Fly Me to the Moon|Frank Sinatra|1964|6|2|romantic,happy|pop
+Autumn Leaves|Cannonball Adderley|1958|3|2|melancholy,late-night|rock
+Georgia on My Mind|Ray Charles|1960|3|2|nostalgic,melancholy|soul country
+The Look of Love|Diana Krall|2001|3|2|romantic,sensual,late-night|pop soul
+My Funny Valentine|Chet Baker|1954|2|2|melancholy,romantic,sad|pop rock
+Summertime|Ella Fitzgerald & Louis Armstrong|1957|2|2|summer,sleepy,nostalgic|soul pop
+Cantaloupe Island|Herbie Hancock|1964|5|2|chill,playful|hiphop dance soul
+Mercy, Mercy, Mercy|Cannonball Adderley|1966|4|2|happy,chill|soul hiphop
+God Bless the Child|Billie Holiday|1941|2|3|melancholy,late-night|soul rock
+In a Sentimental Mood|Duke Ellington & John Coltrane|1963|2|2|romantic,dreamy,peaceful|classical pop
+Peace Piece|Bill Evans|1958|1|2|peaceful,dreamy|classical dance
+Waltz for Debby|Bill Evans|1962|3|3|nostalgic,peaceful|classical
+Naima|John Coltrane|1960|2|3|spiritual,peaceful,dreamy|classical soul
+Song for My Father|Horace Silver|1965|5|3|chill,nostalgic|latin rock
+Sidewinder|Lee Morgan|1964|6|3|upbeat,playful|soul hiphop dance
+Breezin'|George Benson|1976|5|2|summer,chill|soul pop
+Birdland|Weather Report|1977|7|4|upbeat,euphoric|rock dance
+Goodbye Pork Pie Hat|Charles Mingus|1959|2|3|melancholy,late-night,nostalgic|rock soul
+Chameleon|Herbie Hancock|1973|6|4|gritty,playful|soul hiphop dance
+'Round Midnight|Thelonious Monk|1957|2|3|late-night,dark,melancholy|classical rock
+Blue Train|John Coltrane|1958|6|4|late-night,gritty|rock
+Moanin'|Art Blakey & The Jazz Messengers|1959|6|3|playful,gritty,late-night|soul rock
+Night in Tunisia|Dizzy Gillespie|1946|7|4|playful|latin
+Freddie Freeloader|Miles Davis|1959|4|3|chill,late-night|rock soul
+Footprints|Wayne Shorter|1967|5|4|dark,late-night|rock hiphop
+Maiden Voyage|Herbie Hancock|1965|4|4|dreamy,peaceful|dance rock
+Stolen Moments|Oliver Nelson|1961|4|4|late-night,chill|hiphop soul
+Take the "A" Train|Duke Ellington|1941|6|3|happy,nostalgic|pop
+Afro Blue|John Coltrane|1964|8|5|spiritual,tense|african rock
+Acknowledgement|John Coltrane|1965|6|5|spiritual,epic|rock
+Spain|Chick Corea|1973|7|5|upbeat,playful|latin rock`,
+ classical:`Clair de lune|Claude Debussy|1905|1|1|dreamy,peaceful,romantic|pop dance
+Gymnopédie No. 1|Erik Satie|1888|1|1|melancholy,peaceful,chill|hiphop rock dance
+Cello Suite No. 1 in G Major, BWV 1007: I. Prélude|Yo-Yo Ma|1983|2|1|hopeful,peaceful|country rock
+Canon in D|Johann Pachelbel|1680|2|1|romantic,hopeful,peaceful|pop
+Moonlight Sonata|Ludwig van Beethoven|1801|1|1|dark,melancholy,late-night|rock metal
+Nocturne No. 2 in E-Flat Major, Op. 9|Frédéric Chopin|1832|1|1|romantic,nostalgic,peaceful|jazz pop
+Für Elise|Ludwig van Beethoven|1810|2|1|melancholy,nostalgic|pop
+Air on the G String|Johann Sebastian Bach|1731|1|1|peaceful,spiritual|soul rock
+Spiegel im Spiegel|Arvo Pärt|1978|1|1|peaceful,sleepy,spiritual|dance rock
+The Swan|Camille Saint-Saëns|1886|1|1|romantic,peaceful,dreamy|pop
+Gnossienne No. 1|Erik Satie|1890|1|2|dark,dreamy,late-night|rock hiphop
+Prelude in E Minor, Op. 28 No. 4|Frédéric Chopin|1839|1|2|sad,melancholy,rainy-day|rock jazz
+Adagio for Strings|Samuel Barber|1936|2|2|sad,epic|rock metal dance
+Morning Mood|Edvard Grieg|1875|2|1|hopeful,peaceful|country pop
+Spring|Antonio Vivaldi|1725|5|1|happy,upbeat|pop dance
+Winter|Antonio Vivaldi|1725|6|2|tense,epic|metal rock
+In the Hall of the Mountain King|Edvard Grieg|1875|7|2|playful,tense|metal rock hiphop
+Dance of the Sugar Plum Fairy|Pyotr Ilyich Tchaikovsky|1892|3|2|playful,dreamy|dance hiphop
+Pavane, Op. 50|Gabriel Fauré|1887|2|2|melancholy,romantic|jazz soul
+Meditation from Thaïs|Jules Massenet|1894|2|2|romantic,spiritual|pop
+Liebestraum No. 3|Franz Liszt|1850|3|2|romantic,dreamy|pop jazz
+Arabesque No. 1|Claude Debussy|1891|2|2|dreamy,peaceful|dance jazz
+The Lark Ascending|Ralph Vaughan Williams|1921|2|2|peaceful,nostalgic|country
+Piano Concerto No. 2 in C Minor, Op. 18: II. Adagio sostenuto|Sergei Rachmaninoff|1901|2|2|romantic,melancholy|pop rock
+Piano Concerto No. 21 in C Major, K. 467: II. Andante|Wolfgang Amadeus Mozart|1785|2|2|peaceful,romantic|soul pop
+Nimrod|Edward Elgar|1899|2|3|epic,nostalgic|rock
+Romance for Violin and Orchestra No. 2|Ludwig van Beethoven|1798|2|3|romantic|country
+Swan Lake|Pyotr Ilyich Tchaikovsky|1877|4|3|dark,romantic,epic|metal rock
+Boléro|Maurice Ravel|1928|4|3|sensual,epic|latin dance hiphop
+Hungarian Dance No. 5|Johannes Brahms|1869|6|3|playful,upbeat|country
+Symphony No. 7 in A Major, Op. 92: II. Allegretto|Ludwig van Beethoven|1812|3|3|dark,epic,melancholy|rock metal
+Lacrimosa|Wolfgang Amadeus Mozart|1791|3|3|dark,spiritual,sad|metal soul
+Jupiter|Gustav Holst|1918|6|3|epic,happy|rock pop
+Danse macabre|Camille Saint-Saëns|1874|6|3|dark,playful|metal hiphop
+Symphony No. 5 in C-Sharp Minor: IV. Adagietto|Gustav Mahler|1902|2|4|romantic,melancholy|pop rock
+Symphony No. 9 in E Minor "From the New World": II. Largo|Antonín Dvořák|1893|2|3|nostalgic,peaceful|country soul
+Rhapsody in Blue|George Gershwin|1924|6|3|playful,nostalgic|jazz pop
+Prelude No. 1 in C Major, BWV 846|Johann Sebastian Bach|1722|2|2|peaceful,hopeful|dance pop
+String Quartet No. 8 in C Minor|Dmitri Shostakovich|1960|4|5|dark,tense|metal rock
+Vltava|Bedřich Smetana|1874|4|4|nostalgic,epic|country
+The Firebird: Finale|Igor Stravinsky|1910|6|5|epic,hopeful|rock
+Goldberg Variations, BWV 988: Aria|Glenn Gould|1982|1|3|peaceful,chill|jazz hiphop`,
+ country:`Jolene|Dolly Parton|1973|5|1|heartbreak,nostalgic|rock pop
+Tennessee Whiskey|Chris Stapleton|2015|4|1|romantic,late-night|soul rock
+Take Me Home, Country Roads|John Denver|1971|5|1|nostalgic,road-trip,happy|pop rock
+Crazy|Patsy Cline|1961|2|1|heartbreak,late-night,romantic|jazz pop
+Rainbow|Kacey Musgraves|2018|2|1|hopeful,peaceful|pop
+Always on My Mind|Willie Nelson|1982|2|1|romantic,sad,nostalgic|soul pop
+Ring of Fire|Johnny Cash|1963|6|1|romantic,playful|rock latin
+Need You Now|Lady A|2009|5|1|late-night,heartbreak|pop
+Landslide|The Chicks|2002|3|1|nostalgic,melancholy|rock
+Hurt|Johnny Cash|2002|3|2|dark,sad,melancholy|rock metal
+I Walk the Line|Johnny Cash|1956|4|1|romantic|rock
+Blue Eyes Crying in the Rain|Willie Nelson|1975|2|2|rainy-day,sad,nostalgic|jazz
+The Gambler|Kenny Rogers|1978|5|1|nostalgic,road-trip|hiphop pop rock
+You're Still the One|Shania Twain|1998|4|1|romantic,happy|pop
+Burning House|Cam|2015|2|2|sad,dreamy,heartbreak|pop dance
+Wichita Lineman|Glen Campbell|1968|4|2|melancholy,road-trip,nostalgic|rock pop
+Harvest Moon|Neil Young|1992|3|2|romantic,peaceful,cozy|rock
+I Will Always Love You|Dolly Parton|1974|2|2|heartbreak,romantic|soul pop
+Coat of Many Colors|Dolly Parton|1971|3|2|nostalgic,hopeful|soul
+Amarillo by Morning|George Strait|1983|5|2|road-trip,nostalgic|rock
+The House That Built Me|Miranda Lambert|2009|3|2|nostalgic,sad|pop
+Traveller|Chris Stapleton|2015|5|2|road-trip|rock soul
+Slow Burn|Kacey Musgraves|2018|3|2|chill,dreamy|dance pop hiphop
+Forever and Ever, Amen|Randy Travis|1987|5|2|romantic,happy|pop
+Mama Tried|Merle Haggard|1968|6|3|nostalgic,gritty|rock hiphop
+Folsom Prison Blues|Johnny Cash|1955|6|3|gritty|rock hiphop
+Pancho and Lefty|Townes Van Zandt|1972|3|3|melancholy,road-trip|rock
+Boulder to Birmingham|Emmylou Harris|1975|3|3|sad,spiritual|rock soul
+Friends in Low Places|Garth Brooks|1990|6|3|party,playful|pop rock
+Behind Closed Doors|Charlie Rich|1973|4|3|romantic,sensual|soul jazz
+Strawberry Wine|Deana Carter|1996|4|3|nostalgic,summer|pop
+Cover Me Up|Jason Isbell|2013|3|3|romantic,heartbreak|rock
+Coal Miner's Daughter|Loretta Lynn|1970|5|3|nostalgic,empowering|soul
+Seven Spanish Angels|Willie Nelson & Ray Charles|1984|4|3|epic,sad|latin soul
+If I Needed You|Emmylou Harris|1981|3|3|romantic,cozy|jazz
+Turtles All the Way Down|Sturgill Simpson|2014|4|4|spiritual,dreamy|rock dance
+He Stopped Loving Her Today|George Jones|1980|3|4|sad,heartbreak|soul
+I'm So Lonesome I Could Cry|Hank Williams|1949|2|4|sad,melancholy|jazz rock
+Will the Circle Be Unbroken|The Carter Family|1935|4|5|spiritual,nostalgic|gospel
+Man of Constant Sorrow|The Soggy Bottom Boys|2000|5|3|melancholy,gritty|rock
+Foggy Mountain Breakdown|Flatt & Scruggs|1949|8|5|upbeat,playful|metal dance`,
+ reggae:`Three Little Birds|Bob Marley & The Wailers|1977|5|1|happy,hopeful,chill|pop country
+Is This Love|Bob Marley & The Wailers|1978|5|1|romantic,summer|soul pop
+Redemption Song|Bob Marley & The Wailers|1980|2|1|hopeful,spiritual|country rock
+I Can See Clearly Now|Johnny Nash|1972|5|1|hopeful,happy|pop soul
+Many Rivers to Cross|Jimmy Cliff|1969|3|1|sad,spiritual,hopeful|soul gospel rock
+Red Red Wine|UB40|1983|4|1|heartbreak,chill|pop
+You Can Get It If You Really Want|Jimmy Cliff|1970|6|1|hopeful,upbeat|soul pop
+Waiting in Vain|Bob Marley & The Wailers|1977|4|1|romantic,chill|soul jazz
+Israelites|Desmond Dekker|1968|6|2|nostalgic,playful|rock
+Pressure Drop|Toots & The Maytals|1969|6|2|upbeat,gritty|rock soul
+54-46 Was My Number|Toots & The Maytals|1968|6|2|gritty,upbeat|rock soul hiphop
+No Woman, No Cry|Bob Marley & The Wailers|1975|4|1|nostalgic,hopeful|rock soul
+The Tide Is High|The Paragons|1967|4|2|romantic,summer|pop
+Rivers of Babylon|The Melodians|1970|4|2|spiritual,peaceful|gospel country
+Night Nurse|Gregory Isaacs|1982|4|2|late-night,romantic,sensual|soul jazz
+Money in My Pocket|Dennis Brown|1972|5|2|heartbreak|soul pop
+Here I Come|Barrington Levy|1985|5|3|playful|hiphop dance
+Silly Games|Janet Kay|1979|4|2|romantic,late-night|soul pop
+Could You Be Loved|Bob Marley & The Wailers|1980|7|2|upbeat,party,hopeful|dance latin
+Stir It Up|Johnny Nash|1972|4|2|romantic,summer|pop jazz
+Cherry Oh Baby|Eric Donaldson|1971|5|3|romantic|rock
+Everything I Own|Ken Boothe|1974|4|2|heartbreak,nostalgic|soul country
+I'm Still in Love with You|Alton Ellis|1967|4|2|romantic,nostalgic|soul
+Satta Massagana|The Abyssinians|1976|4|3|spiritual,chill|soul jazz
+Police and Thieves|Junior Murvin|1976|5|3|dark,chill|rock dance hiphop
+Marcus Garvey|Burning Spear|1975|5|4|spiritual,gritty|soul rock
+Fade Away|Junior Byles|1975|4|4|spiritual,dark|dance
+King Tubby Meets Rockers Uptown|Augustus Pablo|1976|4|4|dark,chill,late-night|dance hiphop jazz
+Sweet and Dandy|Toots & The Maytals|1969|6|3|happy,playful|country
+Love Is Overdue|Gregory Isaacs|1974|4|3|heartbreak,romantic|soul
+Affairs of the Heart|Damian Marley|2012|4|3|romantic,happy|hiphop soul
+Bam Bam|Sister Nancy|1982|6|3|playful,summer|hiphop dance
+Uptown Top Ranking|Althea & Donna|1977|6|2|playful,party|pop hiphop
+Sponji Reggae|Black Uhuru|1981|5|4|chill|dance rock
+War Ina Babylon|Max Romeo|1976|5|4|dark,spiritual|rock hiphop
+Chase the Devil|Max Romeo|1976|5|3|playful,dark|dance hiphop
+Untold Stories|Buju Banton|1995|2|3|melancholy,hopeful|country soul
+Here Comes Trouble|Chronixx|2013|6|4|upbeat|hiphop
+Toast|Koffee|2018|6|3|happy,party,hopeful|hiphop dance
+Armagideon Time|Willie Williams|1979|5|4|dark|rock
+Two Sevens Clash|Culture|1977|5|5|spiritual|rock soul
+Ghost Town|The Specials|1981|5|3|dark,tense|rock`,
+ electronic:`Porcelain|Moby|1999|3|1|dreamy,melancholy,chill|rock pop classical
+Teardrop|Massive Attack|1998|3|1|dark,dreamy,late-night|rock soul hiphop
+An Ending (Ascent)|Brian Eno|1983|1|1|peaceful,dreamy,spiritual|classical rock
+Midnight City|M83|2011|7|1|euphoric,late-night,nostalgic|rock pop
+La femme d'argent|Air|1998|3|1|chill,dreamy|jazz rock
+Glory Box|Portishead|1994|3|1|sensual,dark,late-night|soul jazz rock
+Something About Us|Daft Punk|2001|4|1|romantic,late-night|soul pop
+At the River|Groove Armada|1997|2|1|summer,chill,nostalgic|jazz country
+A Walk|Tycho|2011|4|1|chill,dreamy,summer|rock classical
+Says|Nils Frahm|2013|3|2|epic,peaceful|classical jazz
+Kiara|Bonobo|2010|5|2|chill,dreamy|hiphop jazz
+Strobe|deadmau5|2009|5|2|dreamy,euphoric|classical rock
+Eple|Röyksopp|2001|4|1|playful,dreamy|pop
+Enjoy the Silence|Depeche Mode|1990|6|1|dark,romantic|rock pop metal
+Blue Monday|New Order|1983|7|2|dark,party|rock
+Autobahn|Kraftwerk|1974|4|3|road-trip,playful|rock classical
+Oxygène, Pt. 4|Jean-Michel Jarre|1976|4|2|dreamy,nostalgic|classical pop
+Six Days|DJ Shadow|2002|5|2|dark,melancholy|hiphop rock
+Roygbiv|Boards of Canada|1998|4|2|nostalgic,dreamy|hiphop rock
+Aerodynamic|Daft Punk|2001|7|2|epic,upbeat|metal rock
+Finally Moving|Pretty Lights|2006|5|1|hopeful,chill|soul hiphop
+Two Thousand and Seventeen|Four Tet|2017|3|2|peaceful,dreamy|jazz classical latin
+Open Eye Signal|Jon Hopkins|2013|7|4|tense,euphoric|rock metal
+Archangel|Burial|2007|5|3|dark,late-night,rainy-day|soul hiphop
+Never Come Back|Caribou|2020|7|2|euphoric,party|pop soul
+Xtal|Aphex Twin|1992|4|2|dreamy,peaceful|rock classical
+Halcyon and On and On|Orbital|1993|5|2|dreamy,euphoric|pop classical
+Innerbloom|RÜFÜS DU SOL|2015|5|2|dreamy,romantic|pop rock
+Music Sounds Better with You|Stardust|1998|7|1|happy,party|soul pop latin
+Ain't Nobody (Loves Me Better)|Felix Jaehn|2015|7|1|summer,party|soul pop latin
+Lebanese Blonde|Thievery Corporation|2000|4|2|chill,summer|latin jazz african
+Little Fluffy Clouds|The Orb|1990|5|3|dreamy,playful|country
+Flim|Aphex Twin|1997|4|4|dreamy,nostalgic,playful|jazz rock
+Avril 14th|Aphex Twin|2001|1|1|peaceful,nostalgic|classical jazz
+Unfinished Sympathy|Massive Attack|1991|5|1|heartbreak,epic|soul hiphop
+Around the World|Daft Punk|1997|7|2|party,playful|soul pop
+Born Slippy (Nuxx)|Underworld|1996|8|5|euphoric,tense|rock metal
+Go|The Chemical Brothers|2015|8|4|upbeat,party|hiphop rock
+Gosh|Jamie xx|2015|6|4|euphoric|hiphop rock
+Moments in Love|Art of Noise|1985|3|2|romantic,dreamy,sleepy|soul jazz
+Inspector Norse|Todd Terje|2012|7|3|playful,happy|latin pop`};
+const NKIND={jazz:['Jazz','jazz','Miles Davis, Nina Simone, Norah Jones'],classical:['Classical','classical','Debussy, Satie, Bach'],country:['Country','country','Dolly Parton, Johnny Cash, Patsy Cline'],reggae:['Reggae','reggae','Bob Marley, Jimmy Cliff, Desmond Dekker'],electronic:['Electronic','dance','Moby, Air, Daft Punk']};
+const FEADJ={dark:'dark',dreamy:'dreamy',sad:'sad',melancholy:'wistful',hopeful:'hopeful',romantic:'romantic',peaceful:'peaceful',playful:'playful',happy:'happy',nostalgic:'nostalgic',chill:'easygoing',tense:'tense',gritty:'raw',spiritual:'soulful','late-night':'late-night',epic:'grand'};
+const icMoon='<svg class="ico moon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
+/* the songs you like, as far as Cyren knows them: kind, energy, decade, feel */
+function t30Taste(){return Object.entries(DB.liked).filter(([,l])=>l&&l.t&&!l.so).sort((a,b)=>b[1].ts-a[1].ts).slice(0,150).map(([k,l])=>{const c={k,t:l.t,a:l.a,r:l.r||'',it:l.it||CACHE.get('it',k)||null},s=sndOf(c),X=esx(k);return {a:l.a,g:c.it&&c.it.g?fam(c.it.g):'',en:s?s.en:0,sure:!!(s&&!s.est),y:yearOf(c),f:X?X.f:[]}})}
+/* the list in the order of the nights: how deep a song goes, and how far it is from your likes (the five nearest of them); by: the like it is honest to name */
+function t30List(k){const T=t30Taste();return NIGHTS[k].split('\n').map((l,i)=>{const [t,a,y,en,d,f,kin]=l.split('|'),F=f.split(','),K=kin.split(' ').concat(k==='electronic'?'dance':k),o={t,a,y:+y,en:+en,d:+d,f:F,i,by:''};let b=0;
+  const N=T.map(x=>{const sh=x.f.filter(z=>F.includes(z)),v=(x.g&&K.includes(x.g)?1:0)+(x.en?Math.max(0,1-Math.abs(x.en-o.en)/4):0)+Math.min(1,sh.length/2)+(x.y&&Math.abs(x.y-o.y)<=10?.3:0),w=sh.filter(z=>FEADJ[z]);
+   if(w.length&&x.sure&&Math.abs(x.en-o.en)<=1&&v>b){b=v;o.by=x.a;o.w=w}return v}).sort((p,q)=>q-p).slice(0,5);
+  o.v=o.d+(3.3-(N.length?N.reduce((p,q)=>p+q,0)/N.length:1.6))*.9;return o}).filter(o=>!DB.banned[artistKey(o.a)]&&!DB.disliked[keyOf(o.t,o.a)]).sort((p,q)=>p.v-q.v||p.i-q.i)}
+function t30Pick(){const T=DB.t30,L=t30List(T.k),la=T.ask.slice(-3).map(k=>k.split('|')[0]);let b=null,bd=99;
+ L.forEach((o,i)=>{const k=keyOf(o.t,o.a);if(T.ask.includes(k))return;const d=Math.abs(i-T.s)+(la.includes(artistKey(o.a))?6:0)+(i<T.s?.1:0);if(d<bd){bd=d;b=o}});return b}
+function t30Words(o){const N=NKIND[DB.t30.k][0];if(!o.by)return N;const w=o.w.slice(0,2).map(z=>FEADJ[z]);if(w.length<2)w.unshift(o.en<=3?'slow':o.en>=7?'lively':'');return `${N}, ${w.filter(Boolean).join(' and ')} like the ${o.by} you like`}
+function t30Eve(){const h=new Date(nowMs()).getHours();return h>=18||h<4}
+const t30Due=st=>{const T=DB.t30;return !!(T&&T.k&&st&&st.kind!=='playlist'&&st.id!=='live'&&T.day!==dayKey()&&t30Eve()&&!asleep())};
+/* tonight's song waits in place 4 to 8 of the evening's first songs; it goes when the evening is over, and comes back the next one */
+function t30Add(st){const T=DB.t30;if(st.queue.some(q=>q.t30)){const due=t30Due(st);st.queue=st.queue.filter(q=>!q.t30||(due&&q.t30[0]===T.n+1&&q.t30[2]===T.k))}
+ if(!t30Due(st)||curSt()!==st||(st.now&&st.now.t30)||st.queue.some(q=>q.t30)||st.queue.length<4)return;const o=t30Pick();if(!o)return;const dt=dialT(st);if(/^(focus|wind)$/.test(moodId(st))&&dt!=null&&Math.abs(o.en-dt)>2)return;
+ const h=DB.hist.filter(x=>x.ts>+dayAt()+18*36e5).length,i=clamp(4-h+(T.n%4),1,Math.min(7,st.queue.length));
+ st.queue=st.queue.filter(q=>q.k!==keyOf(o.t,o.a));st.queue.splice(i,0,mkTrack(o.t,o.a,{src:'t30',pin:1,t30:[T.n+1,t30Words(o),T.k]}))}
+/* how it went: a like takes a bigger step, hearing it through one, a skip goes one back and tries another artist. A song that never sounded does not count as an evening */
+function t30Done(tr,out){const T=DB.t30;if(!tr.t30||!T||!T.k||T.k!==tr.t30[2]||T.ask.includes(tr.k))return;const lk=!!DB.liked[tr.k];if(lk)out='l';T.n++;T.day=dayKey();T.ask.push(tr.k);T.s=Math.max(0,T.s+(out==='l'?1.5:out==='f'?1:-1));if(out!=='s')T.kept.push({t:tr.t,a:tr.a,l:lk?1:0});save();if(T.n>=30)t30End()}
+function t30End(){const T=DB.t30,N=NKIND[T.k][0],liked=k=>!!DB.liked[keyOf(k.t,k.a)],K=T.kept.filter(liked).concat(T.kept.filter(k=>!liked(k))),seeds=[];for(const o of K.concat(t30List(T.k)))if(seeds.length<Math.max(5,Math.min(12,K.length))&&!seeds.some(s=>s.t===o.t))seeds.push({type:'song',t:o.t,a:o.a});
+ const sk='t30:'+T.k;DB.stations=DB.stations.filter(s=>s.sk!==sk);const st={id:'s'+nowMs().toString(36)+'n',sk,name:`Your ${N.toLowerCase()}`,seeds,mode:'familiar',adv:20,aw:{},energy:3,when:nowMs(),now:null,queue:[],saved:true};DB.stations.push(st);DB.t30={done:Object.assign({},T.done,{[T.k]:nowMs()})};save();
+ toast(`Thirty nights of ${N.toLowerCase()}. Your own ${N.toLowerCase()} station is ready.`,null,{label:'Play it',fn:()=>openStation(st,true)});renderExplore()}
+function t30Dots(n,on){return `<div class="tdots n30" aria-hidden="true">${Array.from({length:30},(_,i)=>`<i${on&&i===n?' class="on"':i<n?' class="was"':''}></i>`).join('')}</div>`}
+function t30Sheet(){const T=DB.t30||{};if(!T.k)return `<p class="sub">Pick a kind of music you never got into. For thirty evenings, one song of it slips into the station you’re playing, starting close to what you already like.</p>${Object.entries(NKIND).map(([k,n])=>`<button class="wrow" data-o="t30go" data-k="${k}"><span class="thumb" aria-hidden="true"><img src="covers/${n[1]}.webp" alt="" loading="lazy"></span><span><b>${n[0]}</b><small>${(T.done||{})[k]?'You finished this one':esc(n[2])}</small></span></button>`).join('')}`;
+ const N=NKIND[T.k][0],w=T.day===dayKey()?'Tonight’s song has played. The next one comes tomorrow after 6 PM.':'Tonight’s song comes after 6 PM, a few songs into any station you play.';
+ return `<section><h3>${T.n?`${T.n} of 30 nights of ${N.toLowerCase()}`:`Thirty nights of ${N.toLowerCase()}`}</h3>${t30Dots(T.n,T.day!==dayKey())}<p class="sub">${w} Miss an evening and nothing is lost.</p>${T.kept.length?`<h4 class="avh">What you’ve heard</h4><ul class="likes">${T.kept.slice().reverse().map(k=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(k.t)}" data-pa="${esc(k.a)}"><span><b>${esc(k.t)}</b><small>${esc(k.a)}${DB.liked[keyOf(k.t,k.a)]?' ♥<span class="vh"> Liked</span>':''}</small></span></button></li>`).join('')}</ul>`:''}<div class="btns" style="margin-top:14px"><button class="btn" data-o="t30stop">Stop</button></div></section>`}
+function t30Act(act,o){const T=DB.t30||{};
+ if(act==='t30go'){const k=o.dataset.k;DB.t30={k,n:0,s:0,day:'',ask:[],kept:[],done:T.done};save();const st=curSt();if(st){fillQueue(st);renderUpNext()}resheet(t30Sheet());renderExplore();return true}
+ if(act==='t30stop'){const drop=()=>{const st=curSt();if(st&&st.kind!=='playlist'){st.queue=(st.queue||[]).filter(q=>!q.t30);fillQueue(st);renderUpNext()}renderExplore()};DB.t30=T.done?{done:T.done}:null;drop();save();closeSheet();toast('Thirty Nights stopped.',()=>{DB.t30=T;save();drop()});return true}}
 /* the Start screen's discovery shelves. Tiles show only when they have something behind them. */
 const DI={wk:MOODI('<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/>'),
  rabbit:MOODI('<path d="M12 12a1 1 0 1 1 1-1 3 3 0 0 1-3 3 5 5 0 0 1-5-5 7 7 0 0 1 7-7 9 9 0 0 1 9 9"/>'),gems:MOODI('<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6z"/>'),
@@ -7177,6 +7424,7 @@ function renderExplore(){
  if(rs)h.push(GT('data-x="rabbit"','Rabbit hole','Starts somewhere you know, then wanders','#c06aa0','#4f1d45',XI('rabbit')));
  for(const d of nextDoor())h.push(GT(`data-x="next:${d.g}"`,FAMN[d.g],`Next door to ${FAMN[d.f]}`,'#3a9fb0','#123f4a',XI('next')));
  if(rs)h.push(GT('data-x="trip"','Artist to artist','A trip from one to another','#5a9a6a','#1c4a2a',XI('trip')));
+ h.push(GT('data-x="nights"','Thirty Nights',(DB.t30||{}).k?`${NKIND[DB.t30.k][0]}, ${DB.t30.n} of 30`:'Learn to love a kind of music','#7f77c8','#2a2466','<img src="covers/r-ambient.webp" alt="" loading="lazy" decoding="async">'));
  if(warm2)h.push(GT('data-x="blend"','Blend with a friend','Your taste plus theirs','#7a6cd0','#2a2466',XI('blend')));
  $('xpl').hidden=!h.length;$('xplTiles').innerHTML=h.join('');
  const R=DB.rise&&DB.rise.list||[];
@@ -7195,6 +7443,7 @@ function renderExplore(){
 const worldTiles=L=>L.map(w=>`<button class="stile mood world" data-world="${w[0]}" style="--m1:${w[2]};--m2:${w[3]}"><span class="cov" aria-hidden="true"><img class="wp" src="covers/w-${w[0]}.webp" alt="" loading="lazy" decoding="async"><i class="flag">${[...w[0].toUpperCase()].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('')}</i><span${w[1].length>9?' class="ln"':''}>${esc(w[1])}</span></span><span class="vh"><b>${esc(w[1])}</b>, top 100 today</span></button>`).join('');
 $('xplTiles').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const v=b.dataset.x;
  if(v==='rabbit'){const s=rabbitSeed();if(s)rabbitStart(s);return}
+ if(v==='nights'){openSheet('Thirty Nights',t30Sheet(),b,'nights');return}
  if(v==='trip'){openSheet('Artist to artist',tripSheet(),b,'trip');return}
  if(v==='blend'){openSheet('Blend with a friend',blendSheet(),b,'blend');return}
  if(v.startsWith('next:'))nextDoorStation(v.slice(5))};
