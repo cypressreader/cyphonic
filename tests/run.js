@@ -625,6 +625,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(!wr.cut && wr.h > 30, 'a name too long for the row wraps and is never cut: ' + JSON.stringify(wr));
     await ctx.close();
   };
+  tests['look1: one picture for each station, mood and playlist, on every page'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } }); await page.waitForSelector('#v-start.on');
+    const r = await S(page, () => { const D = window.__cy.DB, art = n => 'https://is1-ssl.mzstatic.com/image/thumb/' + n + '/100x100bb.jpg', tr = (t, a, n) => ({ k: keyOf(t, a), t, a, it: { art: art(n) } }), sng = (t, n) => ({ t, a: 'X', art: n ? art(n) : '' });
+      const st = (id, x) => Object.assign({ id, name: id, mode: 'familiar', energy: 3, when: Date.now(), queue: [], past: [], seeds: [{ type: 'artist', a: 'Tame Impala' }], saved: false, now: tr('Alright', 'Kendrick Lamar', 'kdot') }, x);
+      D.stations = [st('air', { sk: 'air:S06', air: 'S06' }), st('mood', { sk: 'mood:wind' }), st('tame', { past: [tr('Elephant', 'Tame Impala', 'elephant')] }), st('two', { past: [tr('Elephant', 'Tame Impala', 'elephant'), tr('Solitude', 'Tame Impala', 'solitude')] }), st('song', { seeds: [{ type: 'song', t: 'Dreams', a: 'Fleetwood Mac', it: { art: art('rumours') } }] }), st('new', { seeds: [{ type: 'artist', a: 'Nobody Yet' }] })];
+      D.playlists = [0, 1, 3, 4].map(n => ({ id: 'p' + n, name: 'List ' + n, kind: 'mine', ts: Date.now(), tracks: Array.from({ length: n }, (_, i) => sng('S' + n + i, 'c' + i)) })); D.pins = ['air', 'mood', 'tame', 'song', 'p4', 'p3', 'p0'];
+      /* a list saved before covers were kept with the songs finds them in your history */
+      D.playlists.push({ id: 'old', name: 'Old list', kind: 'mine', ts: 1, tracks: [{ t: 'Hist', a: 'X' }] }); D.hist = [{ k: keyOf('Hist', 'X'), t: 'Hist', a: 'X', art: art('hist'), sid: 'zz', ts: 1 }];
+      const pic = e => e ? [...e.querySelectorAll('img')].map(i => { const s = i.getAttribute('src'); return /covers\//.test(s) ? s.replace('covers/', '') : s.split('/').slice(-2)[0]; }).join() : '-';
+      renderHome(); stAll = true; mixOpen = true; renderStations(); openSheet('Switch station', '', null); const out = {}, sw = id => { const x = libGet(id), d = document.createElement('div'); d.innerHTML = covOf(x); return pic(d); };
+      for (const id of ['air', 'mood', 'tame', 'two', 'song', 'new', 'p0', 'p1', 'p3', 'p4', 'old']) { const L = ['#jbiTiles [data-jbi="' + id + '"] .pa', '#stList [data-st="' + id + '"] .thumb', '#playlists [data-pl="' + id + '"] .thumb', '.pins [data-go="' + id + '"] .pa'].map(s => document.querySelector(s)).filter(Boolean).map(pic).concat(sw(id)); out[id] = [...new Set(L)].join(' / ') + ' x' + L.length; }
+      D.stations.find(s => s.id === 'tame').now = tr('Other', 'Tame Impala', 'other'); out.later = sw('tame'); out.savedNew = D.stations.find(s => s.id === 'new').cov || ''; plOpen = 'p4'; const d = document.createElement('div'); d.innerHTML = playlistSheet(D.playlists[3]); out.page = pic(d.querySelector('.plt')); return out; });
+    ok(/^air-S06\.webp x[34]$/.test(r.air) && /^wind\.webp x[34]$/.test(r.mood), 'On the air and moods keep their drawing everywhere: ' + r.air + ', ' + r.mood);
+    ok(/^elephant x\d$/.test(r.tame) && r.later === 'elephant' && /^rumours x/.test(r.song), 'a station wears the cover it was started from, whatever is playing: ' + r.tame + ', ' + r.song);
+    ok(/^solitude x/.test(r.two), 'a second station by the same artist takes the next cover: ' + r.two); ok(/^kdot x/.test(r.new) && !r.savedNew, 'nothing by its artist yet: what plays, and nothing is written down: ' + r.new);
+    ok(/^ x/.test(r.p0) && /^c0 x/.test(r.p1) && /^c0 x/.test(r.p3) && /^c0,c1,c2,c3 x[23]/.test(r.p4) && r.page === 'c0,c1,c2,c3' && /^hist x/.test(r.old), 'playlists: four covers, or the first one: ' + JSON.stringify([r.p0, r.p1, r.p3, r.p4, r.page, r.old]));
+    await ctx.close();
+  };
+
   tests['21 Dec: covers in Up next and History: never an empty square, and every song gets one'] = async () => {
     const { ctx, page, m } = await open({ mock: { audioSeconds: 300, covers: true, bad: { 'coverartarchive.org': 3000 } } });
     await startSong(page, 'dreams', 'Dreams'); await settled(page);

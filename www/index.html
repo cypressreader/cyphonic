@@ -537,7 +537,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 .lsort .ib{margin-left:auto}#v-stations[data-lf=radio] .lsort{display:none}
 #lkS{flex:none;height:48px;border:0;border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:15px;padding:0 10px}#lkB .solid .pi{color:inherit}.sheet [data-o=lkplay] .pi{color:inherit}
 .lrows .lrow{border-bottom:0}.lrows .row{border-bottom:0;padding:6px 0;min-height:68px}
-.lrows .thumb{position:relative;width:56px;height:56px;border-radius:6px}.lrows .thumb.rnd{border-radius:50%}.lrows .thumb .cov{width:100%;height:100%}
+.lrows .thumb{position:relative;width:56px;height:56px;border-radius:6px}.lrows .thumb.rnd{border-radius:50%}.lrows .thumb .cov{width:100%;height:100%}.plt{display:flex;align-items:center;gap:14px;margin-bottom:14px}.plt .sub{margin:0;flex:1}.plt .thumb{flex:none;width:88px;height:88px;border-radius:14px;overflow:hidden}.plt .thumb .cov{width:100%;height:100%;margin:0;border-radius:0}
 .lrows .thumb .nowb{left:50%;bottom:50%;transform:translate(-50%,50%)}
 .lrows .meta b{font-size:16px}.lrows .meta small{font-size:13px;display:flex;align-items:center;gap:4px}.lrows .lrow.on .meta b{color:var(--acc)}
 .pinI{color:var(--acc);flex:none}
@@ -4179,7 +4179,7 @@ function fitHome(){{const d=new Date(nowMs()),h=d.getHours(),t=d.toLocaleDateStr
  for(const c of g.children){c.classList.toggle('own',on);c.style.height=on?Math.max(240,Math.floor(bt-(c.getBoundingClientRect().top+scrollY)-8))+'px':''}}
 addEventListener('resize',()=>fitHome());
 /* the words follow the music without a redraw */
-const nowL=t=>`<span class="npl">Now playing</span><span class="rsl">Resume${t?' · '+esc(t):''}</span>`;
+const nowL=t=>`<span class="npl">Now playing${t?' · '+esc(t):''}</span><span class="rsl">Resume${t?' · '+esc(t):''}</span>`;
 let HOMEK='';const homeKey=()=>dayKey()+PARTS(new Date(nowMs()).getHours());
 function renderHome(){HOMEK=homeKey();requestAnimationFrame(fitHome);{const s0=curSt();if(!TINT.k&&s0&&s0.tint&&s0.tint[0])setCv(s0.tint[0])}
  const src=shufSrc(),warm=DB.stations.length>0||Object.keys(DB.liked).length>0;$('v-start').classList.toggle('warm',warm);
@@ -4189,11 +4189,8 @@ function renderHome(){HOMEK=homeKey();requestAnimationFrame(fitHome);{const s0=c
    const k=A.slice(0,3).join('|');if($('mycBg').dataset.k!==k){$('mycBg').dataset.k=k;$('mycBg').innerHTML=A.slice(0,3).map(a=>`<img src="${esc(artAt(a,300))}" alt="" data-fx="1">`).join('')}}
   $('mycMoods').innerHTML=mymList().map(([k,l])=>`<button class="chip${mymOf()[0]===k?' on':''}" data-mym="${k}" aria-pressed="${mymOf()[0]===k}">${l}</button>`).join('')}
  const L=libAll().filter(x=>isPl(x)?plTracks(x).length:(x.now||x.saved)&&x.sk!=='shuffle').sort((a,b)=>(b.id===DB.cur)-(a.id===DB.cur)||libWhen(b)-libWhen(a)).slice(0,6);
- /* 5.4 (redesign): one cover per tile, never one another tile already shows */
- const used=new Set(),one=x=>{if(x.kind==='radio')return covOf(x);const arts=[];if(isPl(x))for(const t of plTracks(x))arts.push(t.it&&t.it.art||t.art);else for(const t of [x.now,...(x.past||[]).slice().reverse(),...x.seeds])arts.push(t&&t.it&&t.it.art);const a=arts.find(a=>a&&!used.has(a));if(a)used.add(a);
-  return `<span class="cov">${a?`<img src="${esc(artAt(a,300))}" alt="" loading="lazy" data-fb="${esc(x.name)}">`:tile(x.name)}</span>`};
  $('jbi').hidden=!L.length;
- $('jbiTiles').innerHTML=L.map(x=>{const cur=x.id===DB.cur&&x.now;return `<button class="jt${cur?' on':''}" data-jbi="${esc(x.id)}"${tintOf(x)}><span class="pa">${one(x)}${cur?NOWB:''}</span><span><b>${esc(x.name)}</b>${cur?`<small>${nowL(x.now.t)}</small>`:''}</span></button>`}).join('');
+ $('jbiTiles').innerHTML=L.map(x=>{const cur=x.id===DB.cur&&x.now;return `<button class="jt${cur?' on':''}" data-jbi="${esc(x.id)}"${tintOf(x)}><span class="pa">${covOf(x)}${cur?NOWB:''}</span><span><b>${esc(x.name)}</b>${cur?`<small>${nowL(x.now.t)}</small>`:''}</span></button>`}).join('');
 }
 $('mycPlay').onclick=()=>shuffleStations();
 $('mycMoods').onclick=e=>{const b=e.target.closest('[data-mym]');if(!b)return;DB.mym=b.dataset.mym;DB.mymT=nowMs();save();renderHome();const m=mymOf(),st=DB.stations.find(s=>s.sk==='shuffle');
@@ -4657,7 +4654,7 @@ function playlistSheet(p){
   :`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0" data-o="plat" data-plat="${i}" data-id="${p.id}"><span><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span></button></li>`).join('');
  const R=(o,icon,t,sm,dis,x)=>`<button class="opt" data-o="${o}" data-id="${p.id}"${dis?' disabled':''}${x||''}>${icon}<span><b>${t}</b>${sm?`<small>${sm}</small>`:''}</span></button>`;
  const why=appKey()==='apple'?'Apple only lets apps with a paid developer account add playlists, so Cyren opens each song for you to add':appName()+' only lets registered apps add playlists, so Cyren opens each song for you to add';
- return `<section><p class="sub" style="margin-top:0">${p.kind==='radio'?(n===1?'1 live station':n+' live stations'):n===1?'1 song':n+' songs'}${p.auto?'. Every song you like joins by itself':p.kind==='liked'?' you liked':p.kind==='heard'?' this station played for you':''}${p.auto?'':' · saved '+esc(new Date(p.ts).toLocaleDateString([],{month:'long',day:'numeric'}))}. Tap a song to play from there.</p>
+ return `<section><div class="plt"><span class="thumb">${covOf(p)}</span><p class="sub">${p.kind==='radio'?(n===1?'1 live station':n+' live stations'):n===1?'1 song':n+' songs'}${p.auto?'. Every song you like joins by itself':p.kind==='liked'?' you liked':p.kind==='heard'?' this station played for you':''}${p.auto?'':' · saved '+esc(new Date(p.ts).toLocaleDateString([],{month:'long',day:'numeric'}))}. Tap a song to play from there.</p></div>
  <div class="btns"><button class="btn solid" data-o="plplay" data-id="${p.id}" ${n?'':'disabled'}>${svgPlay}Play</button><button class="btn" data-o="plshuf" data-id="${p.id}" ${n?'':'disabled'}>Shuffle</button></div></section>
  <section class="optlist">${p.kind==='radio'?'':`${R('plstation',icRadio,'Start a station from it','Songs like these, chosen fresh',!n)}
  ${R('plmove',icCopy,'Move it to '+esc(appName()),'Copies the songs and opens TuneMyMusic, a free site that builds the whole playlist in '+esc(appName()))}
@@ -5138,17 +5135,32 @@ const libMatch=x=>!libQ||normHas(x.name+' '+(x.seeds?x.seeds.map(s=>s.t+' '+s.a)
 function libTidy(){const ok=new Set(libAll().map(x=>x.id));DB.pins=DB.pins.filter(id=>ok.has(id));for(const g of DB.groups)g.ids=g.ids.filter(id=>ok.has(id))}
 /* a cover: the last four album covers a station played, or one, or its letter; tinted with its own colors */
 const NOWB='<span class="nowb" aria-hidden="true"><i></i><i></i><i></i></span>';
+/* look1: one picture for each thing, the same on every page. On the air, moods and mixes wear their drawing; a playlist its first four covers (the first one when there are
+   fewer); a station of yours the cover it was started from. What is playing shows as the moving bars and the line of text */
 function covOf(x){
- /* 5.8, the panel: Moods, Hidden gems and the daily mixes all showed whichever cover played first, often the same
-    one. They wear their own symbol and colors in the Library, as on Home and Explore */
- return symCov(x)||covOf0(x);
+ const s=symCov(x);if(s)return s;if(isPl(x)?x.kind==='radio':isAuto(x))return covOf0(x);
+ const A=isPl(x)?plArts(x):[stCover(x)].filter(Boolean),img=a=>`<img src="${esc(artAt(a,A.length>=4?200:300))}" alt="" loading="lazy" data-fb="${esc(x.name)}">`;
+ return A.length?`<span class="cov${A.length>=4?' q':''}">${(A.length>=4?A.slice(0,4):A.slice(0,1)).map(img).join('')}</span>`:covOf0(x);
 }
+/* the cover of a song known only by name: from your likes, what you played, or what Apple already answered */
+let ARTM={k:'',m:null};
+function artFor(k){const l=DB.liked[k],h0=DB.hist[0]||{},key=DB.hist.length+'|'+(h0.ts||0)+(h0.art||'');if(l&&l.art)return l.art;
+ if(ARTM.k!==key){const m=new Map();for(const h of DB.hist)if(h.art&&!m.has(h.k))m.set(h.k,h.art);ARTM={k:key,m}}return ARTM.m.get(k)||(CACHE.get('it',k)||{}).art||''}
+const trArt=t=>t.it&&t.it.art||t.art||artFor(t.k||keyOf(t.t,t.a));
+function plArts(p){const out=[];for(const t of plTracks(p)){const a=trArt(t);if(a&&!out.includes(a)&&out.push(a)>=4)break}return out}
+/* a station's own cover, chosen once and kept: the song it started from, or the first song by its artist; never one another station wears already */
+function stCover(st){if(st.cov)return st.cov;const id=a=>artAt(a,300),used=new Set(DB.stations.filter(s=>s!==st&&s.cov).map(s=>id(s.cov))),C=[],add=a=>{if(a)C.push(a)};
+ for(const sd of st.seeds){if(sd.type==='song'){add(sd.it&&sd.it.art);add(artFor(keyOf(sd.t,sd.a)))}
+  const k=artistKey(sd.a),own=t=>t&&artistKey(t.a)===k;for(let i=DB.hist.length-1;i>=0;i--){const h=DB.hist[i];if(h.sid===st.id&&own(h))add(h.art)}
+  for(const t of [...(st.past||[]),st.now,...(st.queue||[])])if(own(t))add(t.it&&t.it.art);for(const t of CACHE.get('top',k)||[])add(t.art)}
+ let c=C.find(a=>!used.has(id(a)))||C[0];if(!c){const o=covArts(st);c=o.find(a=>!used.has(id(a)))||o[0]||'';if((st.past||[]).length<3)return c}
+ if(c&&DB.stations.includes(st)&&!st.tuning){st.cov=c;save()}return c}
 /* 9.4.2: covers for the mixes (David picked H: a sign for each kind, drawn for Cyren). One picture per kind of mix;
    on Home the name is written over it in the app's own font, in lists the name is already beside it */
 const MIXC={wk:'weekly',gems:'gems',forgot:'forgot',fresh:'fresh','mix:all':'daily'};for(const f of ['rock','pop','hiphop','soul','country','dance','jazz','classical','latin','reggae','gospel'])MIXC['mix:'+f]=f;for(const f of ['wind','chill','focus','happy','drive','workout','deep','new'])MIXC['mood:'+f]=f;
 const mixKey=x=>x.sk==='gems'?'gems':x.id==='forgot'||x.id==='wk'||x.id==='fresh'?x.id:x.sk||'';
 const mixImg=(k,cls,name)=>MIXC[k]?`<span class="${cls||'cov'} mixc" aria-hidden="true"><img src="covers/${MIXC[k]}.webp" alt="" loading="lazy" decoding="async">${name?`<b>${esc(name)}</b>`:''}</span>`:'';
-function symCov(x,cls){{const m=mixImg(mixKey(x),cls);if(m)return m}let sym=null;try{sym=x.sk&&/^mood:/.test(x.sk)?MOODC[x.sk.slice(5)]:x.sk==='gems'?['#d8b43c','#5a4410',DI.gems]:x.id==='forgot'?['#c98a5a','#5a2f14',DI.wk]:/^mix:/.test(x.sk||'')?['#3a9fb0','#123f4a',DI.next]:null}catch(e){}
+function symCov(x,cls){if(x.air)return `<span class="${cls||'cov'} mixc" aria-hidden="true"><img src="covers/air-${esc(x.air)}.webp" alt="" loading="lazy" decoding="async"></span>`;{const m=mixImg(mixKey(x),cls);if(m)return m}let sym=null;try{sym=x.sk&&/^mood:/.test(x.sk)?MOODC[x.sk.slice(5)]:x.sk==='gems'?['#d8b43c','#5a4410',DI.gems]:x.id==='forgot'?['#c98a5a','#5a2f14',DI.wk]:/^mix:/.test(x.sk||'')?['#3a9fb0','#123f4a',DI.next]:null}catch(e){}
  return sym&&sym[2]&&!(/^mix:/.test(x.sk||'')&&covArts(x).length>=4)?`<span class="${cls||'cov'} sym" style="--m1:${sym[0]};--m2:${sym[1]}" aria-hidden="true">${sym[2]}</span>`:''}
 function covArts(x){const seen=new Set(),arts=[];for(const t of [x.now,...(x.past||[]).slice().reverse(),...(x.queue||[])]){const a=t&&t.it&&t.it.art;if(a&&!seen.has(a)){seen.add(a);arts.push(a)}if(arts.length>=4)break}return arts}
 function covOf0(x){
@@ -5320,8 +5332,8 @@ function renderStations(){
  /* 5.4 (redesign): one clean line each: a bigger cover (round for an artist), what it is, a pin when pinned, the ⋯; what's playing has a mint name and a moving bar */
  const pinI='<svg class="pinI" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="Pinned"><path d="M15 3l6 6-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z"/></svg>';
  const lrow=(x,attr,cov,round,sub)=>{const on=x.id===DB.cur&&(!isPl(x)||x.now);return `<li class="lrow${on?' on':''}"><button class="row" ${attr}><span class="thumb${round?' rnd':''}">${cov}${on?NOWB:''}</span><span class="meta"><b>${esc(x.name)}</b><small>${DB.pins.includes(x.id)?pinI:''}${sub}</small></span>${on?'<span class="vh">Playing</span>':''}</button>${moreBtn(x)}</li>`};
- const stRow=s=>{const sd=s.seeds[0],art=sd.it&&sd.it.art||(s.now&&s.now.it&&artistKey(s.now.a)===artistKey(sd.a)?s.now.it.art:'');
-  return lrow(s,`data-st="${esc(s.id)}"`,symCov(s,'thumb')||stCov(s)||thumbOf({a:sd.a,art}),sd.type!=='song'&&s.seeds.length===1,(libF==='st'?'':'Station · ')+esc((A=>{const n=A.length>2?libWide()?2:1:2;return A.slice(0,n).join(', ')+(A.length>n?'\u00a0+'+(A.length-n):'')})(s.seeds.map(x=>x.a).filter((v,i,a)=>a.indexOf(v)===i)))+(s.saved?' · Playlist\u00a0saved':''))};
+ const stRow=s=>{const sd=s.seeds[0];
+  return lrow(s,`data-st="${esc(s.id)}"`,covOf(s),sd.type!=='song'&&s.seeds.length===1,(libF==='st'?'':'Station · ')+esc((A=>{const n=A.length>2?libWide()?2:1:2;return A.slice(0,n).join(', ')+(A.length>n?'\u00a0+'+(A.length-n):'')})(s.seeds.map(x=>x.a).filter((v,i,a)=>a.indexOf(v)===i)))+(s.saved?' · Playlist\u00a0saved':''))};
  const mixOn=mix.find(s=>s.id===DB.cur);
  $('stList').innerHTML=((cap?sts.slice(0,8):sts).map(stRow).join('')+(cap?`<li style="padding-top:10px"><button class="btn" data-stall="1">Show all ${sts.length}</button></li>`:'')||`<li class="empty">${libQ?'No stations match.':'Stations you start are kept here.'}</li>`)
   +(mix.length?`<li class="mixh"><button class="srow nav" data-mixes="1" aria-expanded="${mixOpen}"><span><b>Mixes and On the air</b><small>${mixOn?'Playing '+esc(mixOn.name)+' · ':''}${mix.length} from Cyren</small></span>${svgChev}</button></li>${mixOpen?mix.map(stRow).join(''):''}`:'');
@@ -5334,17 +5346,14 @@ function renderStations(){
  const pls=libSort(DB.playlists.filter(p=>libMatch(p)&&(libF==='radio'?p.kind==='radio':libF!=='pl'||p.kind!=='radio')));
  /* U4 (21 Dec review): under Radio, the saved stations themselves, a tap plays; the list to reorder or remove them comes last */
  const lvR=libF==='radio'&&rp&&!libQ?rp.tracks.map((t,i)=>`<li class="lrow"><button class="row" data-rad="${i}"><span class="thumb">${thumbOf({a:t.t,art:t.art})}</span><span class="meta"><b>${esc(t.t)}</b><small>${esc(liveSub(t))}</small></span>${svgPlay}</button></li>`).join(''):'';
- $('playlists').innerHTML=lvR+pls.map(p=>lrow(p,`data-pl="${esc(p.id)}"`,p.kind==='radio'?covOf(p):thumbOf({a:p.name,art:(plTracks(p).find(t=>t.it&&t.it.art)||{it:{}}).it.art||''}),0,lvR?'Reorder or remove':p.kind==='radio'?'Radio · '+(p.tracks.length===1?'1 live station':p.tracks.length+' live stations'):'Playlist · '+(plTracks(p).length===1?'1 song':plTracks(p).length+' songs')+(p.auto?' · keeps itself up to date':p.kind==='liked'?' you liked':p.kind==='next'?' from what was coming up':p.kind==='heard'?' you heard':''))).join('')||(libQ||libF==='radio'?'':'<li><button class="row dash" data-newpl="1" aria-haspopup="dialog"><span class="thumb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="meta"><b>Create your first playlist</b><small>Add songs from any song’s ⋯ button</small></span></button></li>');
+ $('playlists').innerHTML=lvR+pls.map(p=>lrow(p,`data-pl="${esc(p.id)}"`,covOf(p),0,lvR?'Reorder or remove':p.kind==='radio'?'Radio · '+(p.tracks.length===1?'1 live station':p.tracks.length+' live stations'):'Playlist · '+(plTracks(p).length===1?'1 song':plTracks(p).length+' songs')+(p.auto?' · keeps itself up to date':p.kind==='liked'?' you liked':p.kind==='next'?' from what was coming up':p.kind==='heard'?' you heard':''))).join('')||(libQ||libF==='radio'?'':'<li><button class="row dash" data-newpl="1" aria-haspopup="dialog"><span class="thumb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="meta"><b>Create your first playlist</b><small>Add songs from any song’s ⋯ button</small></span></button></li>');
  let hDay='';$('history').innerHTML=DB.hist.slice(0,libWide()&&libSec==='hist'?30:5).map((h,i)=>{const k=h.k,d=dayLab(h.ts),dh=d===hDay?'':`<li class="hday">${esc(hDay=d)}</li>`;
   const mark=DB.liked[k]?svgUp:DB.disliked[k]?svgDn:DB.tired[k]>nowMs()?'<small class="ico">Hidden for a month</small>':allSk()[k]?'<small class="ico">Skipped</small>':'';
   return dh+`<li><button class="row" data-h="${i}"><span class="thumb">${thumbOf(h)}</span><span class="meta"><b>${esc(h.t)}</b><small>${esc(h.a)}${h.sn?' · '+esc(h.sn):''}</small></span>${mark}<small class="ico tm">${esc(new Date(h.ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</small></button></li>`}).join('')+(DB.hist.length?`<li><button class="row" data-hall="1" aria-haspopup="dialog"><span class="meta"><b>All history</b><small>${DB.hist.length===1?'1 song':DB.hist.length.toLocaleString()+' songs'}</small></span></button></li>`:'')||'<li class="empty">Songs you play show here.</li>';
  libRender();libNavR();
 }
-/* 9.3 (David: 'Library squished on phone, lifeless with side bands on the Fold'). A station's cover is four of its own songs'
-   covers (or its artists' tiles until it has played some). On the open Fold, Library is a list with the chosen station beside it
+/* 9.3 (David: 'Library squished on phone, lifeless with side bands on the Fold'). On the open Fold, Library is a list with the chosen station beside it
    (David picked list + detail, 19 Dec): big art, Play and Tune, and the songs it played and plays next. */
-function stCov(s){const a=covArts(s);if(a.length>=4)return covOf0(s);const t=[...a.map(x=>`<img src="${esc(artAt(x,200))}" alt="" loading="lazy" data-fb="${esc(s.name)}">`),...s.seeds.map(x=>tile(x.type==='song'?x.t:x.a))].slice(0,4);if(t.length<2)return '';
- const q=t.length===2?[t[0],t[1],t[1],t[0]]:t.length===3?[t[0],t[1],t[2],t[0]]:t;return `<span class="cov q">${q.join('')}</span>`}
 const libWide=()=>innerWidth>=680&&!ROOT.classList.contains('seg');
 /* 9.4 (David picked 'sections on the left' for the open Fold, 20 Dec): a short list of what the Library holds on the left,
    the one picked on the right (the same blocks the phone shows, one at a time); a station opens as it does on the phone */
