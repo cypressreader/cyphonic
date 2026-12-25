@@ -1324,7 +1324,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForSelector('#v-start.on');
     const fb = await S(page, () => { const D = window.__cy.DB; for (let i = 0; i < 19; i++) window.fullNote(0); const before = !!D.ytBad; window.fullNote(0); return { before, bad: D.ytBad, paused: D.ytPause > Date.now(), kept: D.fullLog.length }; });
     eq(JSON.stringify(fb), '{"before":false,"bad":true,"paused":true,"kept":16}', 'twenty songs with none in full: Cyren notices, and stops asking YouTube for an hour');
-    await gear(page); eq(await text(page, '#ytBad'), 'Full songs aren’t coming through. Check for an update.', 'Settings says so in one line');
+    await gear(page); eq(await text(page, '#ytBad'), 'Full songs are away for now. Cyren tries again every 10 minutes.', 'Settings says so in one line');
     ok(await S(page, async () => (await window.ytFind({ k: 'x|y', t: 'X', a: 'Y' }, null)).length === 0), 'meanwhile songs play as previews without a lookup each');
     await S(page, () => { window.__cy.DB.ytPause = 0; window.fullNote(1); });
     ok(await S(page, () => !window.__cy.DB.ytBad) && await page.locator('#ytBad').count() === 0, 'the first full song after that clears the line');
@@ -3452,7 +3452,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { Object.defineProperty(navigator, 'onLine', { get: () => window.__off ? false : true, configurable: true }); window.__off = true; window.__cy.au.dispatchEvent(new Event('error')); });
     await sleep(300);
     eq(await S(page, () => window.__cy.curSt().now.k), k, 'offline, a failing song is held, not skipped');
-    ok(/Offline/.test(await toastText(page)), 'and Cyren says it is waiting: ' + await toastText(page));
+    await page.waitForFunction(() => /holding/.test(document.getElementById('why').textContent), null, { timeout: 5000 }).catch(() => {}); eq(await text(page, '#why'), 'No signal. Your song is holding.', 'and Cyren says it is waiting, under the artist');
     await S(page, () => { window.__off = false; dispatchEvent(new Event('online')); });
     await page.waitForFunction(() => !window.__cy.NET.wait && !window.__cy.au.paused, null, { timeout: 6000 });
     eq(await S(page, () => window.__cy.curSt().now.k), k, 'back online, the same song carries on');
@@ -4861,6 +4861,43 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* History waits for sound */
     const r3 = await spOpen(false), p3 = r3.page; await S(p3, () => { window.__yt.stuck = true; window.__yt.blocked.add('*'); }); await r3.ctx.route(/audio\.test\//, x => x.abort()); await startSong(p3, 'dreams', 'Dreams').catch(() => {}); await sleep(1500);
     eq(await S(p3, () => window.__cy.DB.hist.length), 0, 'speed3: a song nobody heard is not in History'); await r3.ctx.close();
+  };
+  tests['speed6: a song that holds says so under the artist, in the small player and in car mode'] = async () => {
+    const r = await spOpen(false, { ytStall: 2500, netMs: 200, holdMs: 700 }), { ctx, page } = r; await startSong(page, 'dreams', 'Dreams'); await spSing(page); await S(page, () => { window.__cy.au.held = () => false; window.__cy.au.currentTime = 56; Object.defineProperty(navigator, 'onLine', { get: () => !window.__off, configurable: true }); });
+    const why = await text(page, '#why'), look = () => S(page, () => ({ why: document.getElementById('why').innerText.trim(), held: document.getElementById('why').classList.contains('held'), pp: document.getElementById('pp').getAttribute('aria-label'), ring: document.getElementById('pp').classList.contains('held'), busy: document.getElementById('pp').classList.contains('busy'), say: document.getElementById('holdSay').textContent, toast: document.getElementById('toast').classList.contains('show') }));
+    await S(page, () => { hideToast && hideToast(); }).catch(() => {}); await S(page, () => document.getElementById('toast').classList.remove('show'));
+    /* the signal goes, loaded music still plays */
+    await S(page, () => { window.__off = true; dispatchEvent(new Event('offline')); }); await sleep(900); const a = await look(); ok(!a.held && a.why === why && !a.toast, 'speed6: nothing is said while the loaded music plays: ' + JSON.stringify(a));
+    await S(page, () => { window.__yt.stuck = true; window.__yt.buffer(); }); await sleep(300); ok(!(await look()).held, 'speed6: nor in the first moments of silence'); await page.waitForFunction(() => HOLD.s === 'none', null, { timeout: 4000 }); await sleep(100); const b = await look();
+    eq(JSON.stringify(b), JSON.stringify({ why: 'No signal. Your song is holding.', held: true, pp: 'Pause. No signal. Your song is holding.', ring: true, busy: false, say: 'No signal. Your song is holding.', toast: false }), 'speed6: then the line, a still button that pauses, one quiet announcement, and no pop-up');
+    ok(await S(page, () => getComputedStyle(document.getElementById('why')).display === 'flex'), 'speed6: the line is on screen'); await noOverflow(page, 'a song that holds'); await shot(page, 'speed6');
+    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mini:not([hidden])'); await sleep(200); eq(await text(page, '#miniA'), 'No signal, holding', 'speed6: the small player says it in short'); await shot(page, 'speed6m');
+    await S(page, () => { window.__off = false; window.__yt.stuck = false; dispatchEvent(new Event('online')); }); await page.waitForFunction(() => HOLD.s === '' && !window.__cy.au.paused && window.__cy.au.currentTime > 50, null, { timeout: 5000 }); eq(await text(page, '#miniA'), 'Fleetwood Mac', 'speed6: and the artist again when sound returns');
+    await page.goto(page.url().split('#')[0] + '#playing'); await sleep(200); eq((await look()).why, why, 'speed6: the line goes back to why this song plays');
+    /* online, but nothing arrives */
+    await S(page, () => { window.__yt.stuck = true; window.__yt.buffer(); }); await page.waitForFunction(() => HOLD.s === 'weak', null, { timeout: 4000 }); eq((await look()).why, 'Weak signal. Your song is holding.', 'speed6: online but silent is a weak signal');
+    await page.click('#pp'); await sleep(400); ok(!(await look()).held, 'speed6: a pause ends it'); await S(page, () => { window.__yt.stuck = false; }); await page.click('#pp'); await spSing(page);
+    /* a song that has not started yet cannot hold */
+    await S(page, () => { TEST.itMs = 9000; window.__yt.stuck = true; const st = window.__cy.curSt(); st.queue.unshift(mkTrack('Slow Start', 'New Act', {})); window.__ytAnswer = () => ({}); }); await r.ctx.route(/^https:\/\/itunes\.apple\.com\//, () => {}); await page.click('#next'); await page.waitForFunction(() => HOLD.s === 'find', null, { timeout: 6000 }); eq((await look()).why, 'Finding the song…', 'speed6: before the first sound it says so');
+    await ctx.close();
+  };
+  tests['survival2: YouTube closed to Cyren: a strip after five songs, live radio on offer, and the way back'] = async () => {
+    const r = await spOpen(false, { ytStall: 1200, awayMs: 1500 }), { ctx, page } = r; await ctx.route(/radio-browser\.info\//, x => x.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([1, 2, 3].map(i => ({ stationuuid: 'u' + i, name: 'Radio ' + i, url_resolved: 'https://audio.test/' + i + '.wav', url: 'https://audio.test/' + i + '.wav', homepage: '', favicon: '', country: 'USA', countrycode: 'US', tags: 'rock', codec: 'MP3', bitrate: 128, votes: 9, clickcount: 9, lastcheckok: 1 }))) }));
+    await startSong(page, 'dreams', 'Dreams'); await spSing(page); await waitQueue(page, 6);
+    /* songs with no upload, however many, are not trouble */
+    const o = await S(page, async () => { const c = window.__cy, keep = window.__ytAnswer, tick = () => new Promise(r => setTimeout(r, 30)); const out = {}; for (let i = 0; i < 6; i++) { window.__ytAnswer = () => ({ x: [window.__v('zz00000000' + i, 'Else - Other', '3:00', 'Else')] }); await c.ytFind({ k: 'rare' + i, t: 'Rare ' + i, a: 'Act ' + i }, { ms: 1e5 }); } out.rare = FSA.n.length; window.__ytAnswer = keep;
+      for (let i = 0; i < 6; i++) awayMiss({ a: 'Same Act' }); await tick(); out.one = !!c.DB.ytBad; TEST.probe = () => false; for (let i = 0; i < 9; i++) awayMiss({ a: 'Act ' + i }); await tick(); out.weak = FSA.n.length; TEST.probe = null; FSA.n = []; return out; });
+    eq(JSON.stringify(o), '{"rare":0,"one":false,"weak":6}', 'survival2: songs nobody uploaded, one artist alone and a dead connection do not count');
+    await S(page, () => { window.__yt.searchStatus = 500; for (const q of window.__cy.curSt().queue) { delete window.__cy.CACHE.ns('yt')[q.k]; } window.__cy.au.prep = () => {}; });
+    let n = 0; for (; n < 9 && !(await S(page, () => window.__cy.DB.ytBad)); n++) { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t); await page.waitForFunction(() => !loadingNow && !window.__cy.au.paused, null, { timeout: 8000 }); await sleep(150); }
+    ok(n >= 5 && n <= 7, 'survival2: noticed after five songs in a row: ' + n); eq(await S(page, () => [...document.querySelectorAll('#why.away span,#why.away button')].map(e => e.textContent).join('|')), 'Full songs are away for now|Try live radio', 'survival2: the line under the artist says so, with a way on');
+    ok(await S(page, () => { const b = document.querySelector('#why button'), r = b.getBoundingClientRect(), hit = y => document.elementFromPoint(r.left + 20, y) === b; return hit(r.top - 5) && hit(r.bottom + 5) && r.height >= 32; }), 'survival2: the button takes a tap 44 points tall'); await noOverflow(page, 'full songs away'); await S(page, () => document.getElementById('toast').classList.remove('show')); await sleep(300); await shot(page, 'survival2');
+    const st = await S(page, () => window.__cy.curSt().id), s0 = await S(page, () => window.__yt.search.length); { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t); await sleep(400); } eq(await S(page, () => window.__yt.search.length), s0, 'survival2: meanwhile YouTube is left alone');
+    await page.click('#why [data-aw=live]'); await page.waitForFunction(() => window.__cy.curSt().id === 'live', null, { timeout: 5000 }); await sleep(200); ok(/^Live (?!news)\w+/.test(await S(page, () => window.__cy.curSt().name)), 'survival2: live radio of the nearest kind plays: ' + await S(page, () => window.__cy.curSt().name)); eq(await text(page, '#why button'), 'Back to my station', 'survival2: with the way back');
+    await S(page, () => { delete window.__cy.au.prep; window.__yt.searchStatus = 200; }); await S(page, () => { const A = window.__cy.au; A.prep = () => {}; Object.defineProperty(A, 'prepped', { get: () => { const s = window.__cy.DB.stations.find(x => x.id === FSA.from), h = s && s.now && (CACHE.get('yt', ytK(s.now)) || []); return h && h[0]; }, configurable: true }); });
+    await page.waitForFunction(() => !window.__cy.DB.ytBad, null, { timeout: 9000 }).catch(() => {}); eq(await text(page, '#why span'), 'Full songs are back.', 'survival2: when a full song loads again the line says so, and nothing switches by itself'); eq(await S(page, () => window.__cy.curSt().id), 'live', 'survival2: the radio plays on');
+    await page.click('#why [data-aw=back]'); await page.waitForFunction(s => window.__cy.curSt().id === s, st, { timeout: 5000 }); await spSing(page); ok(await S(page, () => !document.getElementById('why').classList.contains('away')), 'survival2: back at the station, in full, the strip is gone');
+    await ctx.close();
   };
   tests['recording7: the shared list on the server: two votes, or one and the exact record company upload'] = async () => {
     const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map(), CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' || t && t.type === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) };
