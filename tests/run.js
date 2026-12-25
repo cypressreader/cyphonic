@@ -1057,6 +1057,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const T = []; for (let i = 0; i < 9; i++) T.push((await R.call('acct', { op: 'wipe', p: 'no' + i }, R.own)).d.error); ok(T[0] !== undefined && T.filter(e => e === 'wrong').length <= 8 && (await R.call('acct', { op: 'wipe', p: 'longenough' }, await R.tok('d1'))).s === 429 && R.srv().stations.length === 1, 'wrong passwords are counted');
     } finally { await R.close(); }
   };
+  tests['library3: a month counts every artist, both devices and only the likes you keep'] = async () => {
+    const R = await acctRig(), D = 864e5, ym = await (async () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })(), prev = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d; })(), pk = prev.getFullYear() + '-' + String(prev.getMonth() + 1).padStart(2, '0');
+    /* one song heard: the same steps the player takes */
+    const hear = (p, list) => S(p, L => { for (const [t, a] of L) { LS.tr = { k: a.toLowerCase() + '|' + t.toLowerCase(), t, a }; LS.counted = 0; LS.heard = 0; LS.ms = 210000; LS.at = 0; lsCommit(); LS.tr = null; } }, list), sum = (p, k) => S(p, k => { const x = statSum([k]); return { n: x.n, up: x.up, q: x.q, m: Math.round(x.m), top: Object.entries(x.a).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e.join(' ')).join() }; }, k);
+    const L = []; for (let i = 0; i < 260; i++) L.push(['Early ' + i, 'Early band ' + i]); for (let i = 0; i < 16; i++) L.push(['Thief ' + i % 4, 'Big Thief']); for (let i = 0; i < 63; i++) L.push(['New ' + i % 9, 'The Newcomers']);
+    try {
+      /* last month, as the old lists left it: the late favorite was thrown out, but the history has it */
+      const t0 = +prev + 3 * D, hist = Array.from({ length: 40 }, (_, i) => ({ k: 'late love|l' + i % 5, t: 'L' + i % 5, a: 'Late Love', ts: t0 + i * 240000 })).concat({ k: 'skip|s', t: 'S', a: 'Skipped', ts: t0 - 5000 }).reverse().sort((a, b) => b.ts - a.ts);
+      const A = await R.dev('d0', { stations: [STN('s1')], hist, stats: { [pk]: { m: 200, n: 57, up: 9, a: { Old: 17 }, t: { 'old|o': ['O', 'Old', 17] }, s: {} } } }); await A.waitForFunction(() => DB.sd0 && DB.stats[Object.keys(DB.stats)[0]].a['Late Love'], null, { timeout: 8000 });
+      let x = await sum(A, pk); ok(x.top === 'Late Love 40,Old 17' && x.n === 57, 'last month is repaired from the history: ' + JSON.stringify(x)); ok(await S(A, k => { statFix(); statFix(); return DB.stats[k].a['Late Love'] === 40 && !DB.stats[k].a.Skipped; }, pk), 'once only, and a song skipped at once does not count');
+      await hear(A, L); x = await sum(A, ym); ok(x.top === 'The Newcomers 63,Big Thief 16' && x.n === 339 && x.q === 273, 'an artist found late in the month is on top: ' + JSON.stringify(x));
+      const B = await R.dev('d1'); await R.sync(A, B); await hear(B, L.slice(260)); await hear(A, L.slice(-3)); await R.sync(B, A, B); for (const p of [A, B]) { x = await sum(p, ym); ok(x.n === 339 + 79 + 3 && x.top === 'The Newcomers 129,Big Thief 32', 'both devices show the sum: ' + JSON.stringify(x)); } await R.sync(A, B, A, B); eq((await sum(A, ym)).n, 421, 'syncing again counts nothing twice');
+      await S(A, () => { for (const [t, src, ts] of [['a', '', Date.now()], ['b', '', Date.now()], ['p', 'pandora', Date.now()], ['o', '', 5]]) DB.liked['x|' + t] = { t, a: 'X', ts, src }; delete DB.liked['x|b']; DB.liked['x|b'] = { t: 'b', a: 'X', ts: Date.now() }; save(); }); eq((await sum(A, ym)).up, 2, 'likes: the songs liked now, not the ones added as a list, and a like taken back and given again is one');
+      await S(A, () => { location.hash = 'stations'; }); await A.waitForSelector('#statsBtn'); await A.click('#statsBtn'); await A.waitForSelector('#sheet.show .big3'); const tx = await text(A, '#sheetBody'); ok(/421\s+plays/.test(tx) && /2\s+likes/.test(tx) && /421 plays of 273 songs/.test(tx), 'the page says plays: ' + tx.replace(/\s+/g, ' ').slice(0, 160)); await sleep(300); await shot(A, 'library3'); ok(/421 plays/.test(await text(A, '#statsBtn')), 'and so does the row in Library'); await S(A, () => closeSheet());
+      /* a very long month, then the month is over */
+      const big = await S(A, () => { for (let i = 0; i < 700; i++) { LS.tr = { k: 'b' + i + '|x', t: 'X', a: 'Many ' + i }; LS.counted = 0; LS.ms = 21000; LS.at = 0; lsCommit(); } LS.tr = null; const M = lsMonth(); return [Object.keys(M.t).length, Object.keys(M.a).length, M.a['The Newcomers'], M.a['Many 699'] || 0, JSON.stringify(M).length].join(); }); ok(/^400,300,66,1,\d{5}$/.test(big), 'a very long month stays within its limits, and the newest is kept: ' + big);
+      ok(await S(A, () => { window.__CYTEST.clockSkew = 32 * 864e5; statTidy(); const M = Object.entries(DB.sd).find(([k]) => k.endsWith('|' + DB.sdk))[1]; window.__CYTEST.clockSkew = 0; return Object.keys(M.t).length === 80 && Object.keys(M.a).length === 60 && M.a['The Newcomers'] === 66 && M.n === 1042; }), 'once it is over the lists get short, the count stays'); await R.sync(A, B, A); ok(await S(B, () => Object.values(DB.sd).some(M => M.z && Object.keys(M.t).length === 80)), 'on the other device too');
+    } finally { await R.close(); }
+  };
   tests['21 Dec: sign-in on the server is sturdier, and a day without saves is said plainly'] = async () => {
     const W = await worker(), K = kv(), env = { CY: K.CY }, acct = (b, tok, h, e) => wCall(W, e || env, 'acct', b, tok, h);
     eq((await acct({ op: 'setup', u: 'Ann', p: 'seven77', dev: 'd1' })).d.error, 'short', 'a new password needs 8 characters');
@@ -4205,10 +4224,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* pretend the song played 3 minutes */
     await S(page, () => { window.__cy.LS.ms = 180000; window.__cy.lsCommit(); });
     await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
-    ok(/This month: 3 min, 1 song/.test(await text(page, '#statsBtn')), 'the library shows this month: ' + await text(page, '#statsBtn'));
+    ok(/This month: 3 min, 1 play/.test(await text(page, '#statsBtn')), 'the library shows this month: ' + await text(page, '#statsBtn'));
     await page.click('#statsBtn'); await page.waitForSelector('#sheet.show .big3');
     const b = await text(page, '#sheetBody');
-    ok(/3\s*minutes/.test(b) && /1\s*song/.test(b) && /1\s*like/.test(b), 'minutes, songs and likes: ' + b.slice(0, 160).replace(/\n/g, ' '));
+    ok(/3\s*minutes/.test(b) && /1\s*play/.test(b) && /1\s*like/.test(b), 'minutes, plays and likes: ' + b.slice(0, 160).replace(/\n/g, ' '));
     ok(/Top artists[\s\S]*Fleetwood Mac/.test(b) && /Top songs[\s\S]*Dreams/.test(b) && /Top stations[\s\S]*Dreams radio/.test(b), 'top artists, songs and stations');
     await shot(page, 'listening');
     await ctx.close();
