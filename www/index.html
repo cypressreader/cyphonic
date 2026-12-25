@@ -415,6 +415,9 @@ html{overflow-x:clip}
 .lyv{position:absolute;z-index:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;text-align:left;padding:24px 6px 40px;cursor:pointer;touch-action:pan-y;
  -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent)}
 .lyv[hidden]{display:none}.lyv p{margin:0;padding:5px 0;font-size:28px;line-height:1.22;font-weight:700;color:color-mix(in srgb,var(--ink) 72%,transparent);transition:color .25s}
+.lyv.lytm p:not(.fine),#pLy .lytm p:not(.fine){width:fit-content;max-width:100%;cursor:pointer}.lyin{display:block;text-align:center;font-size:15px;padding:min(28%,120px) 0}.lyin b{display:block;font-size:22px;color:var(--ink);margin-bottom:6px}
+.lyv p.hit,#pLy .lyrics p.hit{animation:lyHit 1s ease-out}@keyframes lyHit{0%,30%{text-shadow:0 0 18px rgb(255 255 255/.75)}}
+.lyback{position:absolute;z-index:2;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 18px;border:1px solid rgb(255 255 255/.16);border-radius:99px;background:#3a3d3c;color:#fff;font-size:15px;font-weight:600;white-space:nowrap;box-shadow:0 6px 18px -8px #000}.lyback.dn svg{transform:rotate(180deg)}#pLy>section{position:relative}#pLy .lyback{bottom:16px}
 .lyv p.on{color:var(--ink)}.lyv .fine{font-size:15px;font-weight:400;line-height:1.45;color:var(--soft);margin-top:14px}
 .ly1{height:36px;display:flex;align-items:center;gap:8px;max-width:360px;margin:6px auto 0;font-size:17px;font-weight:600;line-height:1.15;overflow:hidden}
 .ly1[hidden]{display:none}.ly1 svg{flex:none;color:var(--soft)}
@@ -1174,7 +1177,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
     <button class="npx" id="npClose" aria-label="Close the player"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <button class="stbtn" id="stBtn" aria-haspopup="dialog"><span>Playing from</span><b><span id="stName"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b><span class="mode" id="stMode"></span></button>
     <div class="art" id="art"></div>
-    <div class="lyv" id="lyv" hidden></div>
+    <div class="lyv" id="lyv" hidden></div><button class="lyback" id="lyBack" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg><span>Back to the song</span></button>
     <div class="info"><div><h1 id="title"></h1><p id="artist" role="button" tabindex="0"></p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
     <p class="why" id="why"></p>
     <p class="ly1" id="ly1" hidden aria-live="off"></p>
@@ -1369,10 +1372,10 @@ function saveNow(){clearTimeout(saveT);
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
 /* small caches of what the free services answered, so a station restarts fast and they are asked less */
-const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,lrc2:80,lrc3:80,vis:400,lrc:80,wiki:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
+const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,ly4:80,lrc3:80,vis:400,lrc:80,wiki2:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
  /* H1: until 21 Dec a 'busy' answer was written down as 'there is nothing' (0): in these kinds of notes every such answer is
     forgotten once and asked again. '~1' marks a note book already cleaned (its date keeps it from ever being the oldest) */
- zero:['cred3','lab','roots','facts','wiki','lrc2','ver'],
+ zero:['cred3','lab','roots','ver'],
  ns(n){if(!this.mem[n]){try{this.mem[n]=JSON.parse(localStorage.getItem('cyphonic.c.'+n)||'{}')}catch(e){this.mem[n]={}}
    const m=this.mem[n];if(this.zero.includes(n)&&!m['~1']){for(const k in m)if(m[k][1]===0)delete m[k];m['~1']=[9e15,1]}}
   return this.mem[n]},
@@ -1385,7 +1388,7 @@ const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:5
   this.dirty.clear()},
  names(){const L=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('cyphonic.c.'))L.push(k.slice(11))}return L},
  /* lists and texts any service gives again at once go first; what took listening or many questions to learn (how songs sound, which video is right) goes last */
- cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag3','chart3','live2','lbpl','lrc2','lrc3','wiki','facts','roots','lab','cred3','ver'],
+ cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag3','chart3','live2','lbpl','lrc2','ly4','lrc3','wiki2','facts2','roots','lab','cred3','ver'],
  /* makes room for `want` characters: the oldest half of the biggest cheap note book, and again; false when there is nothing left to let go of */
  free(want){let got=0;const S=new Map(this.names().map(n=>[n,(localStorage.getItem('cyphonic.c.'+n)||'').length])),big=L=>L.sort((a,b)=>S.get(b)-S.get(a))[0];
   while(got<want&&S.size){const A=[...S.keys()],n=big(A.filter(x=>S.get(x)>2e4&&this.cheap.includes(x)))||big(A.filter(x=>S.get(x)>2e4))||big(A),m=this.ns(n),ks=Object.keys(m).sort((a,b)=>m[a][0]-m[b][0]);
@@ -1431,6 +1434,7 @@ async function cached(ns,key,ttl,fn){
  cached.live.set(k,p);return p;
 }
 cached.live=new Map();
+for(const n of ['lrc','lrc2','wiki','facts'])try{localStorage.removeItem('cyphonic.c.'+n)}catch(e){}/* note books no longer read: some of the words in them were another recording's */
 
 /* ---------- Apple's public iTunes Search API (no key). About 20 calls a minute are allowed, so calls queue up:
    the song you are about to hear goes first, background work (new releases) waits its turn. ---------- */
@@ -1806,7 +1810,7 @@ function briefUse(st,b){const S=x=>String(x||'').replace(/[<>]/g,'').trim(),L=(x
  L(b.essentials,12).forEach((e,i)=>{if(!e||!e.t||!e.a)return;itSearch(S(e.a)+' '+S(e.t),4,false).then(l=>{const s=l.find(x=>artistKey(x.a)===artistKey(S(e.a))&&baseT(x.t)===baseT(S(e.t))&&x.prev);if(!s)return;
    const c=addCand(st,mkTrack(s.t,s.a,{it:s,src:artistKey(s.a)===sa?'own':'fans',by:st.seeds[0].t||st.seeds[0].a,rank:i}));vote(c,'brief',i);if(!c.sa)c.sa=sa}).catch(()=>{})})}
 /* C1: the brief works from facts, not memory: what the app already knows about the artist (where from, years, labels, influences) and Wikipedia's opening lines */
-async function briefFacts(a){const ak=artistKey(a),out=[],f=CACHE.get('facts',ak),r=CACHE.get('roots',ak);
+async function briefFacts(a){const ak=artistKey(a),out=[],f=CACHE.get('facts2',ak),r=CACHE.get('roots',ak);
  if(f)for(const [k,v] of f)out.push(k+': '+v);if(r&&r.inf&&r.inf.length)out.push('Influenced by: '+r.inf.join(', '));
  if(!TEST.fast)try{const j=await Promise.race([getJSON('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(a.replace(/ /g,'_')),{tries:1,timeout:5000}),sleep(5000)]);
   if(j&&j.type==='standard'&&/band|singer|musician|rapper|group|duo|composer|DJ|songwriter|producer/i.test((j.description||'')+' '+String(j.extract||'').slice(0,200)))out.push('Wikipedia: '+String(j.extract||'').slice(0,900))}catch(e){}
@@ -2667,7 +2671,7 @@ function blendFor(a,b){if(!xfAuto()||!a||!b)return blendLen();
    takes what is left; under 1.5 seconds there is none and the next song simply follows. A next song that sings within 2 seconds gets a short blend */
 function blendSung(xf,end,nx){if(!xf||!xfAuto()||LY.k!==((curSt()||{}).now||{}).k)return xf;
  if(lyrTimed()){const L=lrcParse(LY.d.s),o=lyrShift();let i=L.length-1;while(i>=0&&!L[i][1].trim())i--;if(i>=0)xf=Math.min(xf,Math.max(0,end-o-(L[i+1]?Math.min(L[i+1][0],L[i][0]+8):L[i][0]+4)))}
- const n=nx&&CACHE.get('lrc2',nx.k,30*DAY),f=n&&n.s&&!(n.du&&nx.it&&nx.it.ms&&Math.abs(n.du-nx.it.ms/1000)>3)&&lrcParse(n.s).find(x=>x[1].trim());if(f&&f[0]<=2)xf=Math.min(xf,3);
+ const n=nx&&CACHE.get('ly4',nx.k,30*DAY),f=n&&n.s&&!(n.du&&nx.it&&nx.it.ms&&Math.abs(n.du-nx.it.ms/1000)>3)&&lrcParse(n.s).find(x=>x[1].trim());if(f&&f[0]<=2)xf=Math.min(xf,3);
  return xf<1.5?0:xf}
 const lyAsked=new Set();
 const albumNext=(a,b)=>!!(a&&b&&a.it&&b.it&&a.it.alb&&a.it.alb===b.it.alb&&artistKey(a.a)===artistKey(b.a)&&a.it.n&&b.it.n===a.it.n+1);
@@ -3015,7 +3019,7 @@ function whyText(st,tr){
  {const sdA=st.seeds[0]&&st.seeds[0].a,ak=artistKey(a),B=st.br,y=yearOf(tr),alb=tr.it&&tr.it.alb?tr.it.alb.replace(/\s*[\(\[].*$/,'').replace(/\s+-\s+(single|ep)$/i,''):'';
   if(tr.rl&&sdA)return tr.rl==='root'?`An influence on ${sdA}`:`Influenced by ${sdA}`;
   if(B&&B.peers[ak]&&B.peers[ak][1]&&tr.src!=='own')return B.peers[ak][1];
-  {const q=st.queue||[],i=q.findIndex(x=>x.k===tr.k),pv=i>0?q[i-1]:i===0?st.now:null,fa=CACHE.get('facts',ak),fb=pv&&artistKey(pv.a)!==ak&&CACHE.get('facts',artistKey(pv.a)),pl=f=>((f||[]).find(x=>x[0]==='From')||[])[1],py=pv&&yearOf(pv);
+  {const q=st.queue||[],i=q.findIndex(x=>x.k===tr.k),pv=i>0?q[i-1]:i===0?st.now:null,fa=CACHE.get('facts2',ak),fb=pv&&artistKey(pv.a)!==ak&&CACHE.get('facts2',artistKey(pv.a)),pl=f=>((f||[]).find(x=>x[0]==='From')||[])[1],py=pv&&yearOf(pv);
    if(pl(fa)&&pl(fa)===pl(fb)&&y&&py&&Math.abs(y-py)<=4)return `${pl(fa).split(',')[0]}, ${y}, like the song before`}
   if(tr.src==='own'){if(tr.dc&&alb&&alb.length<=30)return `Deep cut from ${alb}${y?` (${y})`:''}`;if(modeOf(st)==='deep'&&dcOf(tr))return 'Deep cut';
    if(alb&&alb.length<=28&&tr.it.n&&!HITSALB.test(tr.it.alb)&&norm(alb)!==norm(baseT(tr.t)))return `Track ${tr.it.n} of ${alb}${y?` (${y})`:''}`;
@@ -3096,7 +3100,7 @@ function fitTitle(){const e=$('title');if(!e||!e.offsetWidth)return;const mx=sid
 function fitSleep(){const c=$('sleepChip'),p=c.parentNode,l=$('plabel'),t=l.textContent;p.classList.remove('own');if(c.hidden||!p.clientWidth)return;
  l.textContent='Getting the full song…';p.classList.toggle('own',$('ptime').scrollWidth+c.offsetWidth+l.offsetWidth+24>p.clientWidth);l.textContent=t}
 function fitArt1(){npPlace();fitTitle();fitSleep();fitArt0();
-const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`;toastAt()}
+const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`;if(L)$('lyBack').style.top=L.offsetTop+L.offsetHeight-60+'px';toastAt()}
 /* 5.9 (David's 5.9 photos): the lowest thing in the player is the station's settings line when it shows, not the icon row
    (measuring to the row left the line cut off on the phone and under the tab bar on the Fold) */
 const npLow=v=>{if(v.querySelector('.side>.npbar'))return v.querySelector('.controls');const s=$('stSum');return s&&!s.hidden&&s.offsetHeight?s:v.querySelector('.npbar')};
@@ -3968,17 +3972,28 @@ $('sleepChip').onclick=()=>openSheet('Sleep timer',sleepSheet(),$('sleepChip'),'
 const LRC='https://lrclib.net/api';
 const LY={k:'',d:null,lines:[],i:-2,rf:''};
 const lyrClean=t=>String(t||'').replace(/\s*[\(\[][^\)\]]*(remaster|version|edit|mono|stereo|live|feat|with)[^\)\]]*[\)\]]/ig,'').replace(/\s[-–]\s.*(remaster|version|edit).*$/i,'').trim();
+/* one answer of the service as we keep it: timed words, plain words, the length they were made for; 0 when it has none */
+const lyrVal=j=>j&&!j.instrumental&&(j.syncedLyrics||j.plainLyrics)?{s:j.syncedLyrics||'',p:j.plainLyrics||'',du:+j.duration||0}:0;
+/* from a wider search: only this song by this artist, no other version, and of about the same length: 3 seconds for timed words, 10 for words that stand still. i: 'instrumental' */
+const LYVER=/\b(remix|mix|live|acoustic|instrumental|karaoke|cover|demo|sped|slowed|reprise|version|edit|orchestral)\b/ig,lyrVers=t=>(String(t||'').toLowerCase().match(LYVER)||[]);
+function lyrPick(L,tr,d){const nt=norm(lyrClean(tr.t)),ak=artistKey(tr.a),own=new Set(lyrVers(tr.t));
+ const A=(Array.isArray(L)?L:[L]).filter(x=>x&&(x.trackName===undefined||norm(lyrClean(x.trackName))===nt&&artistKey(x.artistName)===ak&&lyrVers(x.trackName).every(v=>own.has(v)))).map(x=>[d&&+x.duration?Math.abs(x.duration-d):0,x]).sort((a,b)=>a[0]-b[0]);
+ const f=(m,ok)=>(A.find(x=>x[0]<=m&&ok(x[1]))||[])[1];
+ return f(3,x=>!x.instrumental&&x.syncedLyrics)||f(10,lyrVal)||f(3,x=>x.instrumental)||null}
 async function lyricsOf(tr){
- const c=CACHE.get('lrc2',tr.k,30*DAY);if(c!==undefined)return c;
+ let c=CACHE.get('ly4',tr.k,30*DAY);if(c===0)c=CACHE.get('ly4',tr.k,3*DAY);if(c!==undefined)return c;/* nothing found: asked again after 3 days, words for new songs may arrive */
  const q='artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t));let j=null;
  /* 7.7: asked with the song's length, so the timing is for this recording, not a radio edit or a video's */
- const ms=tr.it&&tr.it.ms;
+ const ms=tr.it&&tr.it.ms,d=ms?ms/1000:0;
  let bad=null;const get=(p)=>getJSON(LRC+p,{tries:1,timeout:10000}).catch(e=>{if(e.status!==404)bad=e;return null});
- j=await get('/get?'+q+(ms?'&duration='+Math.round(ms/1000):''));
- if(ms&&(!j||!j.syncedLyrics))j=await get('/get?'+q)||j;
- if(!j||!(j.syncedLyrics||j.plainLyrics)){const L=await get('/search?'+q),A=Array.isArray(L)?L:[];j=A.find(x=>x.syncedLyrics)||A.find(x=>x.plainLyrics)||j}
- const v=j&&!j.instrumental&&(j.syncedLyrics||j.plainLyrics)?{s:j.syncedLyrics||'',p:j.plainLyrics||'',du:+j.duration||0}:0;
- if(bad&&!v)throw bad;if(!bad)CACHE.set('lrc2',tr.k,v);return v;
+ j=await get('/get?'+q+(ms?'&duration='+Math.round(d):''));
+ /* the answer for this very recording says nobody sings on it: that is the answer */
+ if(!(ms&&j&&j.instrumental)){
+  if(!ms)j=lyrPick(j,tr,0);/* the words found first are kept, unless a second answer has the timing they lack */
+  else if(!lyrVal(j)||!j.syncedLyrics){const k=lyrPick(await get('/get?'+q),tr,d);if(lyrVal(k)&&(k.syncedLyrics||!lyrVal(j)))j=k}
+  if(!lyrVal(j))j=lyrPick(await get('/search?'+q),tr,d)||j}
+ const v=j&&j.instrumental?{i:1}:lyrVal(j);
+ if(bad&&!v)throw bad;if(!bad)CACHE.set('ly4',tr.k,v);return v;
 }
 function lrcParse(t){const out=[];for(const ln of String(t||'').split('\n')){const m=/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/.exec(ln.trim());if(m)out.push([+m[1]*60+ +m[2],m[3]])}return out}
 /* 7.7 (David: "check why lyrics are not always in sync"): the timed words fit one recording. When what is playing (often
@@ -4002,11 +4017,23 @@ async function lyrRefit(tr){
  LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender();lyrTick()}
 function lyrLines(){return lyrTimed()?lrcParse(LY.d.s).map(x=>x[1]):String(LY.d&&(LY.d.p||LY.d.s.replace(/^\[[^\]]*\]\s*/gm,''))||'').split('\n')}
 const lyrNote=()=>lyrTimed()?'':((curSt()||{}).now||{}).live?'Live radio, so the words don’t move. ':au.yt?'These lyrics have no timing, so they don’t move with the song. ':'A preview starts partway into the song, so the words don’t move with it. ';
-const lyrNone=()=>LY.got==='err'?'Couldn’t look for the words just now. Cyren will try again next time.':'No lyrics were found for this song.';
+const lyrNone=()=>LY.got==='in'?'<span class="lyin"><b>Instrumental</b>Just listen.</span>':LY.got==='err'?'Couldn’t look for the words just now. Cyren will try again next time.':'No lyrics were found for this song.';
 function lyrLoad(tr){
- LY.k=tr.k;LY.d=null;LY.i=-2;LY.got=false;$('lyr').hidden=true;if(DB.lyr===false)return;
- lyricsOf(tr).then(d=>{if(LY.k!==tr.k)return;LY.d=d||null;LY.got=true;LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender();lyrTick()}).catch(()=>{if(LY.k===tr.k){LY.got='err';if(tabOn==='Ly')renderLy();lyvRender()}});
+ lyFree(1);LY.k=tr.k;LY.d=null;LY.i=-2;LY.got=false;$('lyr').hidden=true;if(DB.lyr===false)return;
+ lyricsOf(tr).then(d=>{if(LY.k!==tr.k)return;LY.d=d&&!d.i?d:null;LY.got=d&&d.i?'in':true;LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender();lyrTick()}).catch(()=>{if(LY.k===tr.k){LY.got='err';if(tabOn==='Ly')renderLy();lyvRender()}});
 }
+/* scrolling the words by hand stops them following the song, until 'Back to the song' or 8 seconds without a touch; tapping a line of timed words
+   plays from there. LH.at: held since; LH.u: the last touch, wheel or key on the words, which tells a scroll of yours from one of ours */
+const LH={at:0,u:0,t:0},lyBox=()=>sideWide()?$('pLy').querySelector('.lyrics'):$('lyv');
+function lyPill(){const b=lyBox(),p=b&&b.querySelector('p.on'),dn=!!p&&p.offsetTop-b.offsetTop*(b.id!=='lyv')>b.scrollTop+b.clientHeight/2;for(const x of document.querySelectorAll('.lyback')){const a=document.activeElement===x;x.hidden=!LH.at||!b||!b.offsetWidth||(x.id==='lyBack')===sideWide();x.classList.toggle('dn',dn);if(a&&x.hidden)$(sideWide()?'tabLy':'lyBtn').focus({preventScroll:true})}}
+function lyFree(quiet){clearTimeout(LH.t);LH.u=0;if(!LH.at)return;LH.at=0;lyPill();if(!quiet){LY.vi=-9;LY.i=-2;lyrTick()}}
+document.addEventListener('scroll',e=>{const b=e.target;if(b!==lyBox()||!lyrTimed()||!(LH.at||Date.now()-LH.u<1500))return;LH.at=Date.now();lyPill();clearTimeout(LH.t);LH.t=setTimeout(lyFree,8000)},{capture:true,passive:true});
+for(const v of ['wheel','touchmove','keydown','pointermove'])document.addEventListener(v,e=>{const b=lyBox();if(b&&(v==='keydown'?/^(Arrow|Page|Home|End| )/.test(e.key):v!=='pointermove'||e.buttons)&&(e.target===b||b.contains(e.target)))LH.u=Date.now()},{capture:true,passive:true});
+document.addEventListener('click',e=>{const p=e.target.closest('.lyback');if(p)lyFree()});
+/* a tap on a line of timed words: true when it was one */
+function lyTap(e){const p=e.target.closest('p:not(.fine)'),b=lyBox();if(!p||!b||!lyrTimed()||String(getSelection()||''))return false;const i=[...b.querySelectorAll('p:not(.fine)')].indexOf(p),l=lrcParse(LY.d.s)[i];if(!l||!l[1].trim())return false;
+ cyMedia('seek',l[0]+lyrShift());p.classList.remove('hit');void p.offsetWidth;p.classList.add('hit');setTimeout(()=>p.classList.remove('hit'),1000);lyFree(1);LY.vi=-9;LY.i=-2;lyrTick();return true}
+$('pLy').addEventListener('click',lyTap);
 let lyJump=false;/* L6: the Lyrics tab opens at the line being sung, playing or paused, without a long scroll to it */
 function lyrTick(){
  const tr=songOf((curSt()||{}).now);if(!tr||DB.lyr===false){$('lyr').hidden=true;$('ly1').hidden=true;return}
@@ -4020,28 +4047,28 @@ function lyrTick(){
  else{const P=lyrLines().filter(x=>x.trim());$('lyrNow').textContent=P[0]||'';$('lyrNext').textContent='Tap for all the words'}
  fitLyr();ly1Set(L?(i>=0?L[i][1]:'')||'♪':$('lyrNow').textContent);lyvSync(i);
  $('lyr').setAttribute('aria-label','Lyrics: '+($('lyrNow').textContent==='♪'?'music':$('lyrNow').textContent)+'. Show all the words');
- if(tabOn==='Ly'){if(!$('pLy').querySelector('.lyrics'))renderLy();const bx=$('pLy').querySelector('.lyrics');if(bx&&L){const ps=bx.querySelectorAll('p');ps.forEach((p,j)=>p.classList.toggle('on',j===i));if(ps[i])bx.scrollTo({top:ps[i].offsetTop-bx.offsetTop-bx.clientHeight/2+ps[i].offsetHeight/2,behavior:calm()||lyJump?'auto':'smooth'})}}
+ if(tabOn==='Ly'){if(!$('pLy').querySelector('.lyrics'))renderLy();const bx=$('pLy').querySelector('.lyrics');if(bx&&L){const ps=bx.querySelectorAll('p');ps.forEach((p,j)=>p.classList.toggle('on',j===i));if(ps[i]&&!LH.at)bx.scrollTo({top:ps[i].offsetTop-bx.offsetTop-bx.clientHeight/2+ps[i].offsetHeight/2,behavior:calm()||lyJump?'auto':'smooth'})}}
 }
 function lyrSheet(){
  const timed=lyrTimed(),L=lyrLines();
- return `<section><div class="lyrics">${L.map((x,j)=>`<p${timed&&j===LY.i?' class="on"':''}>${esc(x)||'&nbsp;'}</p>`).join('')}
- <p class="fine">${timed?'The words follow the song. ':lyrNote()}Lyrics from LRCLIB.</p></div></section>`;
+ return `<section><div class="lyrics${timed?' lytm':''}">${L.map((x,j)=>`<p${timed&&j===LY.i?' class="on"':''}>${esc(x)||'&nbsp;'}</p>`).join('')}
+ <p class="fine">${timed?'The words follow the song. ':lyrNote()}Lyrics from LRCLIB.</p></div><button class="lyback" hidden>${$('lyBack').innerHTML}</button></section>`;
 }
 /* 4.3: lyrics in the cover's place (tap the cover or the lyrics icon; tap the words to get the cover back), and the
    optional single line under the song. Neither changes the size of anything on the player. */
-function lyOn(on){const v=$('v-playing');on=!!on;v.classList.toggle('lyon',on);$('lyv').hidden=!on;$('lyBtn').setAttribute('aria-pressed',on);if(on){fitArt();lyvRender()}}
+function lyOn(on){const v=$('v-playing');on=!!on;v.classList.toggle('lyon',on);$('lyv').hidden=!on;$('lyBtn').setAttribute('aria-pressed',on);if(on){fitArt();lyvRender()}else lyFree(1)}
 function lyvRender(){
  const v=$('lyv'),tr=songOf((curSt()||{}).now);if(v.hidden||!tr)return;
  if(DB.lyr===false){v.innerHTML='<p class="fine">Lyrics are turned off. You can turn them on in Settings.</p>';return}
  if(LY.k!==tr.k){lyrLoad(tr)}
  if(!LY.d){v.innerHTML=`<p class="fine">${LY.k===tr.k&&LY.got?lyrNone():'Looking for the words…'}</p>`;return}
- const timed=lyrTimed();
+ const timed=lyrTimed();v.classList.toggle('lytm',timed);
  v.innerHTML=lyrLines().map(x=>`<p>${esc(x)||'&nbsp;'}</p>`).join('')+`<p class="fine">${lyrNote()}Lyrics from LRCLIB.</p>`;
  LY.vi=-9;lyvSync(timed?LY.i:-1);
 }
 function lyvSync(i){
  const v=$('lyv');if(v.hidden||!lyrTimed()||i===LY.vi)return;LY.vi=i;const ps=v.querySelectorAll('p:not(.fine)');ps.forEach((p,j)=>p.classList.toggle('on',j===i));
- const p=ps[i];if(p)v.scrollTo({top:p.offsetTop-v.clientHeight*.35,behavior:calm()?'auto':'smooth'});
+ const p=ps[i];if(p&&!LH.at)v.scrollTo({top:p.offsetTop-v.clientHeight*.35,behavior:calm()?'auto':'smooth'});
 }
 function ly1Set(t){
  const e=$('ly1');if(!DB.ly1||!LY.d){e.hidden=true;return}e.hidden=false;
@@ -4050,7 +4077,7 @@ function ly1Set(t){
  if(sp.scrollWidth>sp.clientWidth+1)sp.style.whiteSpace='normal';
 }
 $('lyBtn').onclick=()=>{if(sideWide()){lyOn(false);tabGo(tabOn==='Ly'?'Up':'Ly');return}lyOn(!$('v-playing').classList.contains('lyon'))};
-$('lyv').onclick=()=>{if(!String(getSelection()||''))lyOn(false)};
+$('lyv').onclick=e=>{if(lyTap(e))return;if(!String(getSelection()||''))lyOn(false)};
 /* 9.2: on a wide screen Up next is always open on the right, so the Lyrics button turns that side to the words and back */
 const sideWide=()=>matchMedia('(min-width:680px)').matches&&!ROOT.classList.contains('seg');
 $('npUp').onclick=()=>tabGo('Up',true);
@@ -4098,12 +4125,14 @@ function renderLy(){
 const loadRowP=t=>`<p class="note" style="margin-top:0">${t}</p>`;
 /* About: the album and year Apple lists, how it sounds, who wrote and produced it (MusicBrainz) and a few lines
    from Wikipedia. Looked up only when the tab is opened, then remembered for three months. */
-function wikiOf(tr){return cached('wiki',tr.k,90*DAY,async()=>{
- const q=u=>getJSON('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&prop=extracts%7Cdescription%7Cinfo&inprop=url&exintro=1&explaintext=1&exsentences=3&gsrsearch='+encodeURIComponent(u),{tries:1,timeout:10000});
+function wikiOf(tr){return cached('wiki2',tr.k,90*DAY,async()=>{
+ const q=u=>getJSON('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=6&prop=extracts%7Cdescription%7Cinfo&inprop=url&exintro=1&explaintext=1&exsentences=3&gsrsearch='+encodeURIComponent(u),{tries:1,timeout:10000});
+ /* the page of this very name, alone or with something in brackets: 'Low (band)', never the song 'Low' for the band Low */
+ const same=(x,n)=>norm(x.title)===n||norm(x.title.replace(/\s*\([^)]*\)$/,''))===n;
  const pick=(j,ok)=>Object.values(j&&j.query&&j.query.pages||{}).sort((a,b)=>a.index-b.index).find(ok);
  const na=artistKey(tr.a),nt=norm(lyrClean(tr.t));let p=null,k='song';
- p=pick(await q(lyrClean(tr.t)+' '+tr.a+' song').catch(none),x=>x.extract&&norm(x.title).includes(nt)&&norm((x.description||'')+' '+x.extract).includes(na));
- if(!p){k='artist';p=pick(await q(tr.a+' music').catch(none),x=>x.extract&&norm(x.title).startsWith(na)&&/sing|band|music|rapper|duo|group|compos|songwriter|DJ|producer|orchestra/i.test((x.description||'')+' '+x.extract))}
+ p=pick(await q(lyrClean(tr.t)+' '+tr.a+' song').catch(none),x=>x.extract&&same(x,nt)&&norm((x.description||'')+' '+x.extract).includes(na));
+ if(!p){k='artist';p=pick(await q(tr.a+' music').catch(none),x=>x.extract&&same(x,na)&&!/\b(song|single|album|EP|film|discography)\b/i.test(x.description||'')&&/sing|band|music|rapper|duo|group|compos|songwriter|DJ|producer|orchestra/i.test((x.description||'')+' '+x.extract))}
  return p?{k,t:p.title,x:p.extract,u:p.fullurl||''}:0})}
 function creditsOf(tr){return cached('cred3',tr.k,90*DAY,async()=>{
  const r=tr.r||await resolveSong(tr.t,tr.a);if(!r)return 0;
@@ -4134,16 +4163,17 @@ async function sceneGo(q,place,y){closeSheet();if(!/^Q\d+$/.test(q))return;toast
  if(!L){toast(`Not enough artists on record for ${place} then.`);return}
  autoOpen('scene:'+q+':'+y,`${place}, ${y-y%10}s`,L.slice(0,6).map(n=>({type:'artist',a:n})),{adv:30})}
 /* ---------- facts about the artist from Wikidata (where from, years, members, labels), found by the MusicBrainz artist id ---------- */
-function factsOf(tr){return cached('facts',artistKey(tr.a),90*DAY,async()=>{
+function factsOf(tr){return cached('facts2',artistKey(tr.a),90*DAY,async()=>{
  const r=tr.r||await resolveSong(tr.t,tr.a);if(!r)return 0;const m=await artistMbid(r);if(!m||!/^[0-9a-f-]{36}$/.test(m))return 0;
- const P={P740:'From',P19:'Born in',P571:'Started',P569:'Born',P576:'Ended',P2031:'Active from',P2032:'Active until',P527:'Members',P264:'Labels'};
+ const P={P740:'From',P19:'Born in',P571:'Started',P569:'Born',P570:'Died',P576:'Ended',P2031:'Active from',P2032:'Active until',P527:'Members',P264:'Labels'};
  const q=`SELECT ?p ?v ?vLabel WHERE{?a wdt:P434 "${m}".VALUES ?p{${Object.keys(P).map(x=>'wdt:'+x).join(' ')}}?a ?p ?v.SERVICE wikibase:label{bd:serviceParam wikibase:language "en".}}LIMIT 60`;
  const j=await wdq(q);
  const got={};for(const b of j&&j.results&&j.results.bindings||[]){const p=b.p.value.split('/').pop(),v=b.v.value,l=b.vLabel&&b.vLabel.value||'';
   const t=/^\d{4}-/.test(v)?v.slice(0,4):/^Q\d+$/.test(l)?'':l;if(t&&!(got[p]=got[p]||[]).includes(t))got[p].push(t)}
- const one=k=>got[k]&&got[k].sort()[0],yr=one('P571')||one('P2031'),end=one('P576')||one('P2032'),out=[];
+ const one=k=>got[k]&&got[k].sort()[0],died=one('P570'),y0=one('P571')||one('P2031'),yr=y0===died?'':y0,end=one('P2032')||one('P576')||died,out=[];/* a start in the year of death is a mistake in the source */
  if(got.P740)out.push(['From',got.P740[0]]);else if(got.P19)out.push(['Born in',got.P19[0]]);
- if(yr)out.push(['Years',yr+(end?'–'+end:'–now')]);else if(one('P569'))out.push(['Born',one('P569')]);
+ if(!got.P527){if(one('P569'))out.push(['Born',one('P569')]);if(died)out.push(['Died',died])}
+ if(yr)out.push(['Years',end?yr===end?yr:yr+'–'+end:'Since '+yr]);
  if(got.P527)out.push(['Members',got.P527.slice(0,8).join(', ')]);
  if(got.P264)out.push(['Labels',got.P264.slice(0,4).join(', ')]);
  return out.length?out:0})}

@@ -65,7 +65,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const finger = async (page, path, ms, o) => { const c = page.__cdp || (page.__cdp = await page.context().newCDPSession(page)), T = (type, p) => c.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1], radiusX: 9, radiusY: 9, force: .5 }] : [] });
     const n = Math.max(3, Math.round((ms || 200) / 16)), at = i => { const f = i / n * (path.length - 1), k = Math.min(path.length - 2, Math.floor(f)), r = f - k; return [0, 1].map(j => path[k][j] + (path[k + 1][j] - path[k][j]) * r); };
     const t = Date.now(); if (!(o && o.go)) await T('touchStart', path[0]); for (let i = 1; i <= n; i++) { const d = t + (ms || 200) * i / n - Date.now(); if (d > 0) await sleep(d); await T('touchMove', at(i)); } if (!(o && o.hold)) await T('touchEnd'); return () => T('touchEnd'); };
-  const tapAt = async (page, x, y, ms) => { const c = page.__cdp || (page.__cdp = await page.context().newCDPSession(page)); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(ms || 90); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+  const tapAt = async (page, x, y, ms) => { const c = page.__cdp || (page.__cdp = await page.context().newCDPSession(page)); const down = c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });/* not waited for: on a busy machine the answer made a tap last as long as a held finger */ await sleep(ms || 90); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await down; };
   const mid = async (page, sel) => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2, b]; };
   const noOverflow = async (page, label) => { const o = await S(page, () => document.scrollingElement.scrollWidth - window.innerWidth); ok(o <= 0, label + ': the page is wider than the screen by ' + o + 'px'); };
 
@@ -97,12 +97,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const put = n => ls.setItem('cyphonic.c.' + n, JSON.stringify(C.ns(n))), count = () => Object.keys(ls).filter(k => k.startsWith('cyphonic.c.')).length;
       const fill = (n, c, size) => { const m = C.ns(n); for (let i = 0; i < c; i++) m[n + i] = [1e12 + i, 'x'.repeat(size)]; put(n); };
       C.ns('es').song = [Date.now(), [5, 100]]; put('es'); C.ns('yt').song = [Date.now(), ['abcdefghijk']]; put('yt');
-      fill('dzrad', 60, 3500); fill('brief', 100, 2500); fill('lrc2', 60, 4000);
+      fill('dzrad', 60, 3500); fill('brief', 100, 2500); fill('ly4', 60, 4000);
       let i = 0; try { for (;; i++) ls.setItem('fill' + i, 'x'.repeat(20000)); } catch (e) {} try { for (;; i++) ls.setItem('fill' + i, 'x'.repeat(500)); } catch (e) {}
       const names = count, before = names();
       C.set('es', 'one more', 'y'.repeat(30000)); C.flush();
       const g = (n, k) => { C.mem = {}; return C.get(n, k) !== undefined; };
-      const out = { before, after: names(), saved: g('es', 'one more'), heard: g('es', 'song'), video: g('yt', 'song'), lyrics: g('lrc2', 'lrc259'), newest: g('brief', 'brief99'), oldest: g('brief', 'brief0') };
+      const out = { before, after: names(), saved: g('es', 'one more'), heard: g('es', 'song'), video: g('yt', 'song'), lyrics: g('ly4', 'ly459'), newest: g('brief', 'brief99'), oldest: g('brief', 'brief0') };
       /* the main save: bigger than what is left; stations, likes and history all fit after a little more is let go of */
       window.__cy.DB.liked.zz = { t: 'z'.repeat(150000), a: 'z', ts: 1 }; document.getElementById('toastMsg').textContent = ''; window.__cy.saveNow();
       const D = JSON.parse(ls.getItem('cyphonic.v1')); out.db = !!D.liked.zz && D.stations.length > 0 && D.hist.length > 0; out.told = /is full/.test(document.getElementById('toastMsg').textContent); out.left = names(); out.heard2 = g('es', 'song');
@@ -125,6 +125,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('#car').isVisible() && (await text(page, '#carSt')) !== a, 'a tap moves to the other station and stays in car mode: ' + await text(page, '#carSt'));
     await ctx.close();
   };
+  tests['review: Info gives years that have ended, and never another band’s or a song’s story'] = async () => {
+    const { ctx, page } = await open({ hash: '#start' }), J = (r, j) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(j) });
+    let F = [], P = [];
+    await ctx.route(/^https:\/\/query\.wikidata\.org\//, r => J(r, { results: { bindings: F.map(([p, v, l]) => ({ p: { value: 'http://www.wikidata.org/prop/direct/' + p }, v: { value: v }, vLabel: { value: l || v } })) } }));
+    await ctx.route(/^https:\/\/en\.wikipedia\.org\//, r => { const song = / song$/.test(new URL(r.request().url()).searchParams.get('gsrsearch')); J(r, { query: { pages: Object.fromEntries((song ? P[0] : P[1]).map(([title, description, extract], i) => [i, { index: i + 1, title, description, extract, fullurl: 'https://en.wikipedia.org/x' }])) } }); });
+    const facts = async (...f) => { F = f; return S(page, async () => { CACHE.mem.facts2 = {}; window.artistMbid = async () => '11111111-1111-1111-1111-111111111111'; const v = await factsOf({ t: 'x', a: 'Someone', r: 'r' }); return v ? v.map(x => x.join(' ')).join('; ') : v; }); };
+    const D = y => y + '-01-01T00:00:00Z';
+    eq(await facts(['P19', 'http://e/Q1', 'Philadelphia'], ['P569', D(1915)], ['P570', D(1959)], ['P2031', D(1933)]), 'Born in Philadelphia; Born 1915; Died 1959; Years 1933–1959', 'someone who has died: born, died, and the years that ended');
+    eq(await facts(['P740', 'http://e/Q2', 'Duluth'], ['P571', D(1993)], ['P527', 'http://e/Q3', 'Mimi Parker']), 'From Duluth; Years Since 1993; Members Mimi Parker', 'a band still going: since the year it began, never “now”');
+    eq(await facts(['P569', D(1925)], ['P570', D(1976)], ['P2031', D(1976)]), 'Born 1925; Died 1976', 'a start in the year of death is a mistake and is left out');
+    eq(await facts(['P571', D(1967)], ['P576', D(1973)]), 'Years 1967–1973', 'a band that ended says when');
+    const story = async (t, a, song, art) => { P = [song, art]; return S(page, async ([t, a]) => { CACHE.mem.wiki2 = {}; const v = await wikiOf({ k: keyOf(t, a), t, a }); return v ? v.k + ':' + v.t : v; }, [t, a]); };
+    const low = [['Low (Flo Rida song)', '2007 single by Flo Rida', 'Low is the debut single by American rapper Flo Rida.'], ['Low (band)', 'American indie rock band', 'Low was an American indie rock band.']];
+    eq(await story('Words', 'Low', [['Words of Low', '', 'Words by Low.']], low), 'artist:Low (band)', 'About Low is the band, not the song Low');
+    eq(await story('Words', 'Low', [], [['Low discography', 'discography', 'The band Low has released'], ['Low', '1977 studio album by David Bowie', 'Low is an album by the singer David Bowie.'], ['Lowell', 'American singer', 'Lowell is a singer.']]), 0, 'when no page fits, nothing is shown');
+    eq(await story('Dreams', 'Fleetwood Mac', [['Dreams of Fleetwood Mac', 'song', 'by Fleetwood Mac'], ['Dreams (Fleetwood Mac song)', '1977 single by Fleetwood Mac', 'Dreams is a song by the band Fleetwood Mac.']], []), 'song:Dreams (Fleetwood Mac song)', 'the song’s page has the song’s own name');
+    await ctx.close();
+  };
   tests['live radio and facts about the artist'] = async () => {
     /* songs a minute long: on a slow machine a one-second song ends before the checks look at it */
     const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
@@ -140,7 +158,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 3);
     await page.click('#tabAb'); await page.waitForSelector('#pAb .facts', { timeout: 8000 });
     const f = await text(page, '#pAb .facts');
-    ok(/From\s*London/.test(f) && /Years\s*1967–now/.test(f) && /Stevie Nicks, Mick Fleetwood/.test(f) && /Warner Records/.test(f), 'This song lists facts about the artist: ' + f.replace(/\s+/g, ' '));
+    ok(/From\s*London/.test(f) && /Years\s*Since 1967/.test(f) && /Stevie Nicks, Mick Fleetwood/.test(f) && /Warner Records/.test(f), 'This song lists facts about the artist: ' + f.replace(/\s+/g, ' '));
     ok(/Facts from Wikidata/.test(await text(page, '#pAb')), 'and says where they came from');
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#liveChips [data-live]');
     ok(await page.locator('#liveChips .gk[data-live]').count() === 5 && await page.locator('#liveChips .gall').count() === 1 && /Near you/.test(await text(page, '#liveChips')), 'Explore offers live radio: near you, five kinds of music and All genres');
@@ -175,26 +193,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => /Ken Caillat/.test(document.getElementById('abMore').textContent), null, { timeout: 8000 }).catch(() => {}); await settledAb();
     ok(y0 !== null && await top() === y0 && /Ken Caillat/.test(await more()), `the credits arrive without moving the story (${y0} then ${await top()})`);
     /* busy, then well again after a restart */
-    await page.evaluate(() => { const C = window.__cy.CACHE; for (const n of ['cred3', 'lab', 'ver', 'wiki', 'facts', 'roots', 'lrc2']) { C.mem[n] = {}; C.dirty.add(n); } C.flush(); cached.live.clear(); });
+    await page.evaluate(() => { const C = window.__cy.CACHE; for (const n of ['cred3', 'lab', 'ver', 'wiki2', 'facts2', 'roots', 'ly4']) { C.mem[n] = {}; C.dirty.add(n); } C.flush(); cached.live.clear(); });
     m.bad = { 'musicbrainz.org': 'busy', 'wikipedia.org': 'busy', 'wikidata.org': 'busy', 'lrclib.net': 'busy' };
     await S(page, () => { LY.k = ''; renderAb(); }); await settledAb();
     ok(/Couldn’t look this up just now/.test(await more()) && !/Nothing more is written/.test(await more()), 'when every service is busy, Info says so: ' + await more());
     await S(page, () => tabGo('Ly')); await page.waitForFunction(() => !/Looking for the words/.test(document.getElementById('pLy').textContent), null, { timeout: 8000 });
     { const w = await S(page, () => document.getElementById('pLy').textContent); ok(/Couldn’t look for the words just now/.test(w), 'and so does Lyrics: ' + w); }
-    eq(JSON.stringify(await S(page, () => { const c = window.__cy, k = c.curSt().now.k; return ['cred3', 'lab', 'wiki', 'facts', 'roots', 'lrc2'].map(n => c.CACHE.get(n, k) ?? c.CACHE.get(n, k.split('|')[0])).filter(x => x !== undefined); })), '[]', 'no busy answer is remembered');
+    eq(JSON.stringify(await S(page, () => { const c = window.__cy, k = c.curSt().now.k; return ['cred3', 'lab', 'wiki2', 'facts2', 'roots', 'ly4'].map(n => c.CACHE.get(n, k) ?? c.CACHE.get(n, k.split('|')[0])).filter(x => x !== undefined); })), '[]', 'no busy answer is remembered');
     m.bad = {}; await page.click('#tabAb'); await settledAb();
     /* the button asks again (the tab itself does too, so make it fail once more first) */
     m.bad = { 'musicbrainz.org': 'busy', 'wikipedia.org': 'busy', 'wikidata.org': 'busy' };
-    await page.evaluate(() => { const C = window.__cy.CACHE; for (const n of ['cred3', 'lab', 'ver', 'wiki', 'facts', 'roots']) C.mem[n] = {}; cached.live.clear(); renderAb(); }); await settledAb();
+    await page.evaluate(() => { const C = window.__cy.CACHE; for (const n of ['cred3', 'lab', 'ver', 'wiki2', 'facts2', 'roots']) C.mem[n] = {}; cached.live.clear(); renderAb(); }); await settledAb();
     m.bad = {}; await page.locator('#abMore [data-ab=again]').click(); await page.waitForFunction(() => /Stevie Nicks/.test(document.getElementById('abMore').textContent), null, { timeout: 8000 }).catch(() => {});
     ok(/Written by\s*Stevie Nicks/.test(await more()), 'Try again fills it in');
     /* a true "nothing" is remembered; an old false one (0, from before this version) is asked again, once */
     await ctx.route(/wikipedia\.org\//, J({ query: { pages: {} } }));
-    await page.evaluate(() => { const C = window.__cy.CACHE, k = window.__cy.curSt().now.k; C.flush(); localStorage.setItem('cyphonic.c.wiki', JSON.stringify({ [k]: [Date.now(), 0], other: [Date.now(), { x: 'kept' }] })); C.mem = {}; C.dirty.clear(); });
-    ok(await S(page, () => window.__cy.CACHE.get('wiki', window.__cy.curSt().now.k) === undefined && !!window.__cy.CACHE.get('wiki', 'other')), 'an old "nothing found" is let go of once, and real answers stay');
+    await page.evaluate(() => { const C = window.__cy.CACHE, k = window.__cy.curSt().now.k; C.flush(); localStorage.removeItem('cyphonic.c.wiki2'); localStorage.setItem('cyphonic.c.lab', JSON.stringify({ [k]: [Date.now(), 0], other: [Date.now(), { x: 'kept' }] })); C.mem = {}; C.dirty.clear(); });
+    ok(await S(page, () => window.__cy.CACHE.get('lab', window.__cy.curSt().now.k) === undefined && !!window.__cy.CACHE.get('lab', 'other')), 'an old "nothing found" is let go of once, and real answers stay');
     await S(page, () => renderAb()); await settledAb();
-    eq(await cache('wiki'), 0, 'a real "nothing" is remembered');
-    ok(await S(page, () => { const C = window.__cy.CACHE; C.flush(); C.mem = {}; return C.get('wiki', window.__cy.curSt().now.k) === 0; }), 'and still is after a restart');
+    eq(await cache('wiki2'), 0, 'a real "nothing" is remembered');
+    ok(await S(page, () => { const C = window.__cy.CACHE; C.flush(); C.mem = {}; return C.get('wiki2', window.__cy.curSt().now.k) === 0; }), 'and still is after a restart');
     await ctx.close();
   };
   tests['Made for you: on the Fold a tile’s name never sits under its cover'] = async () => {
@@ -2863,7 +2881,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const X = '<img src=x onerror="window.__hit=(window.__hit||0)+1">', E = 'Evil' + X, tk = i => ({ k: 'evil' + i + '|x', t: E + i, a: E, ts: Date.now() - i, sid: 's1', sn: E, art: '"><script>window.__hit=1</script>' });
     const { ctx, page } = await open({ store: { v: 1, stations: [{ id: 's1', name: E, sk: 's|x', seeds: [{ type: 'song', t: E, a: E }], when: Date.now(), queue: [1, 2, 3].map(tk), past: [tk(9)], now: tk(0) }], cur: 's1', hist: [1, 2, 3].map(tk), liked: { a: tk(1) }, disliked: {}, artists: {}, playlists: [{ id: 'p1', name: E, ts: 1, tracks: [tk(4)] }], groups: [], pins: ['s1'] } });
     for (const v of ['start', 'explore', 'stations', 'playing']) { await page.goto(page.url().split('#')[0] + '#' + v); await sleep(300); }
-    await S(page, () => { const k = window.__cy.curSt().now.k, C = window.__cy.CACHE, X = '<img src=x onerror="window.__hit=1">', ak = artistKey(window.__cy.curSt().now.a); C.set('wiki', k, { k: 'song', t: X, x: X, u: X }); C.set('cred3', k, { w: [[X, X]], p: [[X, '']], pl: [], wk: '' }); C.set('lab', k, [[X, X]]); C.set('facts', ak, [['From', X]]); C.set('roots', ak, { inf: [X], pl: [X, X], y: 1990 }); });
+    await S(page, () => { const k = window.__cy.curSt().now.k, C = window.__cy.CACHE, X = '<img src=x onerror="window.__hit=1">', ak = artistKey(window.__cy.curSt().now.a); C.set('wiki2', k, { k: 'song', t: X, x: X, u: X }); C.set('cred3', k, { w: [[X, X]], p: [[X, '']], pl: [], wk: '' }); C.set('lab', k, [[X, X]]); C.set('facts2', ak, [['From', X]]); C.set('roots', ak, { inf: [X], pl: [X, X], y: 1990 }); });
     await page.click('#tabAb'); await sleep(500); ok(/Evil<img/.test(await text(page, '#abTop')) && /<img src=x/.test(await text(page, '#abMore')), 'hostile names show as plain words'); await S(page, () => { openSheet('Listening history', histSheet(), null, 'history'); }); await sleep(300);
     eq(await S(page, () => window.__hit || 0), 0, 'and nothing in them runs');
     /* as if one spot forgot to make a name safe: page code put straight in. The browser's rule list stops it (and says so in the console, which is not a fault here) */
@@ -3364,7 +3382,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(4500); const full = await S(page, () => window.__cy.au.volume); await S(page, () => { window.__cy.au.currentTime = 0; }); await sleep(700);
     const after = await S(page, () => window.__cy.au.volume); ok(after > full * .8, 'dragging back to the start keeps its volume: ' + full + ' then ' + after);
     /* Auto, with timed words */
-    const b = await S(page, () => { const c = window.__cy, s = c.curSt(), nx = s.queue[0], f = (last, first, xf) => { c.LY.k = s.now.k; c.LY.d = { s: `[00:10.00] One\n${last}`, p: 'One', du: 241 }; c.CACHE.set('lrc2', nx.k, first ? { s: `[00:0${first}.00] Hey`, p: 'Hey', du: 0 } : 0); return Math.round(blendSung(xf || 6, 241, nx) * 10) / 10; };
+    const b = await S(page, () => { const c = window.__cy, s = c.curSt(), nx = s.queue[0], f = (last, first, xf) => { c.LY.k = s.now.k; c.LY.d = { s: `[00:10.00] One\n${last}`, p: 'One', du: 241 }; c.CACHE.set('ly4', nx.k, first ? { s: `[00:0${first}.00] Hey`, p: 'Hey', du: 0 } : 0); return Math.round(blendSung(xf || 6, 241, nx) * 10) / 10; };
       c.DB.xfade = 'auto'; const o = { early: f('[03:20.00] Two'), late: f('[03:54.00] Two'), atEnd: f('[03:58.00] Two'), marked: f('[03:50.00] Two\n[03:51.50]'), quick: f('[03:20.00] Two', 1), slow: f('[03:20.00] Two', 9) }; c.DB.xfade = 6; o.chosen = f('[03:58.00] Two'); return o; });
     eq(JSON.stringify(b), JSON.stringify({ early: 6, late: 3, atEnd: 0, marked: 6, quick: 3, slow: 6, chosen: 6 }), 'the blend starts after the last line, is short when the next song sings at once, and a length you chose yourself is kept');
     await ctx.close();
@@ -4160,7 +4178,68 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok((await at()).sel === 'Up', 'fully open again: Up next');
     await ctx.close();
   };
-  tests['lyrics'] = async () => {
+  /* a full song playing with these lyrics: body(url) answers the lyrics service */
+  async function lyOpen(o, body) {
+    const r = await ytOpen(Object.assign({ mock: { audioSeconds: 120 } }, o || {})), { ctx, page } = r; r.asked = [];
+    await ctx.route(/^https:\/\/lrclib\.net\//, x => { const u = new URL(x.request().url()); r.asked.push([u.pathname.replace('/api', '') + (u.searchParams.get('duration') ? '+d' : ''), x.request().headers()['lrclib-client']]); const j = body(u); x.fulfill({ status: j ? 200 : 404, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify(j || { code: 404 }) }); });
+    await page.evaluate(() => { window.__v = (id, title, len, ch) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: [] } }); });
+    await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q === x.a + ' ' + x.t) || { t: q, a: q }; return mk(tr.t, tr.a); }; }, ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
+    await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams'); await page.locator('#results .row[data-ty=song]').first().click();
+    await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 15000 }); await S(page, () => hideToast());
+    return r; }
+  const lrc = (n, gap) => Array.from({ length: n }, (_, i) => '[' + String(Math.floor(i * gap / 60)).padStart(2, '0') + ':' + (i * gap % 60).toFixed(2).padStart(5, '0') + '] Song line ' + (i + 1)).join('\n');
+  tests['review: the words wait while you scroll them, a line you tap plays from there, and the words stay open'] = async () => {
+    for (const vp of [{ width: 390, height: 844 }, { width: 884, height: 1000 }]) {
+      const wide = vp.width > 800, at = wide ? 'open Fold: ' : 'phone: ', box = wide ? '#pLy .lyrics' : '#lyv', back = wide ? '#pLy .lyback' : '#lyBack';
+      const { ctx, page } = await lyOpen({ ctx: { viewport: vp, hasTouch: true } }, () => ({ instrumental: false, plainLyrics: 'x', syncedLyrics: lrc(60, 1.5) }));
+      await S(page, w => { window.__cy.au.currentTime = 30; w ? tabGo('Ly') : lyOn(true); }, wide); await page.waitForFunction(b => document.querySelector(b + ' p.on'), box, { timeout: 9000 }); await sleep(900);
+      const st = () => S(page, b => { const e = document.querySelector(b), r = e.getBoundingClientRect(), ps = [...e.querySelectorAll('p:not(.fine)')], on = ps.findIndex(p => p.classList.contains('on')), o = on >= 0 && ps[on].getBoundingClientRect(); return { top: Math.round(e.scrollTop), on, seen: !!o && o.top >= r.top && o.bottom <= r.bottom, t: window.__cy.au.currentTime }; }, box);
+      const a = await st(), [x, y, B] = await mid(page, box); ok(a.seen && await page.locator(back).isHidden(), at + 'the words follow the song: ' + JSON.stringify(a));
+      await finger(page, [[x, B.y + B.height * .75], [x, B.y + B.height * .25]], 260); await page.waitForSelector(back + ':not([hidden])', { timeout: 3000 }); await sleep(700);
+      const b = await st(); await page.waitForFunction(([s, n]) => [...document.querySelectorAll(s + ' p:not(.fine)')].findIndex(p => p.classList.contains('on')) >= n + 2, [box, b.on], { timeout: 15000 }); const c = await st();
+      ok(b.top > a.top + 60 && Math.abs(c.top - b.top) < 2 && c.on > b.on, at + 'scrolled by hand they stay where you put them while the song goes on: ' + JSON.stringify([a, b, c]));
+      { const r = await page.locator(back).boundingBox(); ok(r.height >= 44 && /^Back to the song$/.test((await text(page, back)).trim()) && r.y + r.height <= B.y + B.height + 1, at + 'a button to go back shows at the bottom of the words'); }
+      { const [bx, by] = await mid(page, back); await tapAt(page, bx, by); } await page.waitForFunction(s => document.querySelector(s).hidden, back, { timeout: 3000 }); await sleep(1100);
+      ok((await st()).seen && (wide || await page.locator(box).isVisible()), at + 'a tap on it glides back to the line being sung');
+      await finger(page, [[x, B.y + B.height * .3], [x, B.y + B.height * .8]], 260); await page.waitForSelector(back + ':not([hidden])', { timeout: 3000 }); const t0 = Date.now(); await page.waitForFunction(s => document.querySelector(s).hidden, back, { timeout: 14000 }); const took = Date.now() - t0; await sleep(1100);
+      ok(took > 6500 && took < 11000 && (await st()).seen, at + 'left alone they go back by themselves after 8 seconds: ' + took);
+      /* a tap on a line */
+      const L = await S(page, b => { const e = document.querySelector(b), r = e.getBoundingClientRect(), ps = [...e.querySelectorAll('p:not(.fine)')], on = ps.findIndex(p => p.classList.contains('on')), i = ps.findIndex((p, j) => j > on + 1 && p.getBoundingClientRect().bottom < r.bottom - 40), q = ps[i < 0 ? on - 1 : i].getBoundingClientRect(); return { i: i < 0 ? on - 1 : i, x: q.left + 40, y: q.top + q.height / 2 }; }, box);
+      await S(page, ([s, i]) => { const p = document.querySelectorAll(s + ' p:not(.fine)')[i]; window.__hit = ''; new MutationObserver(() => { if (p.classList.contains('hit')) window.__hit += 'h'; if (p.classList.contains('on')) window.__hit += 'o'; }).observe(p, { attributes: true }); }, [box, L.i]);
+      await tapAt(page, L.x, L.y); await page.waitForFunction(() => /h/.test(window.__hit) && /o/.test(window.__hit), null, { timeout: 5000 }).catch(() => {}); const d = await S(page, () => [window.__hit, window.__yt.seeks[window.__yt.seeks.length - 1]]);
+      ok(/h/.test(d[0]) && /o/.test(d[0]) && Math.abs(d[1] - L.i * 1.5) < .05 && await page.locator(box).isVisible(), at + 'a tap on a line plays from that line and the words stay open: ' + JSON.stringify([L, d]));
+      if (!wide) {
+        /* the empty space to the right of a short line */
+        await tapAt(page, B.x + B.width - 8, y); await sleep(400); ok(await page.locator('#lyv').isHidden() && await S(page, () => location.hash === '#playing'), at + 'a tap on the empty space around the words brings the cover back');
+        await page.click('#lyBtn'); await sleep(500); await page.mouse.move(x, y); await page.mouse.wheel(0, 400); await page.waitForSelector(back + ':not([hidden])', { timeout: 3000 }); ok(true, at + 'a mouse wheel holds them too');
+        await page.click('#lyBtn'); ok(await page.locator('#lyv').isHidden() && await page.locator(back).isHidden(), at + 'closing the words takes the button away');
+      }
+      await ctx.close();
+    }
+  };
+  tests['review: music without singing says so, and another recording’s words are left alone'] = async () => {
+    const r = await lyOpen({}, () => null), { ctx, page } = r; let G, Q, A = [];
+    await ctx.route(/^https:\/\/lrclib\.net\//, x => { const u = new URL(x.request().url()), d = u.searchParams.get('duration'), s = /search/.test(u.pathname), j = s ? Q : d ? G[0] : G[1]; A.push(s ? 's' : d ? 'd' : 'g'); x.fulfill({ status: j ? 200 : 404, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify(j || { code: 404 }) }); });
+    const W = (t, a, du, words, more) => Object.assign({ trackName: t, artistName: a, duration: du, instrumental: words === null, syncedLyrics: words && !/^plain/.test(words) ? '[00:01.00] ' + words : null, plainLyrics: words }, more || {});
+    const ask = async (t, a, sec, g, q) => { G = g; Q = q; A = []; return S(page, async ([t, a, ms]) => { CACHE.mem.ly4 = {}; return lyricsOf({ k: keyOf(t, a), t, a, it: { ms } }); }, [t, a, sec * 1000]); };
+    const said = v => v === 0 ? 'none' : v.i ? 'instrumental' : (v.s || v.p).replace(/^\[.*?\] /, '');
+    eq(said(await ask('Blue In Green', 'Miles Davis', 337, [W('Blue in Green', 'Miles Davis', 337, null), W('Blue in Green', 'Miles Davis', 330, 'Hey everybody')], [W('Blue in Green', 'Miles Davis', 337, 'Hey everybody')])) + A.join(''), 'instrumentald', 'the answer for this very recording says instrumental: that is the end of it');
+    eq(said(await ask('In A Sentimental Mood', 'Duke Ellington', 257, [null, W('In a Sentimental Mood', 'Duke Ellington', 168, 'In a sentimental mood')], [])), 'none', 'a sung recording of another length does not lend its words');
+    eq(said(await ask('Soul Fiesta', 'Cymande', 250, [null, null], [W('Soul Fiesta (Remix)', 'Cymande', 250, 'Remix words'), W('Soul Fiesta', 'Someone Else', 250, 'Their words'), W('Soul Fiesta Forever', 'Cymande', 250, 'Another song')])), 'none', 'nor a remix, another artist, or a song whose name only contains this one');
+    eq(said(await ask('My Song', 'The Band', 200, [null, null], [W('My Song', 'The Band', 206, 'timed 6 off'), W('My Song', 'The Band', 202, 'timed 2 off'), W('My Song (Remastered 2009)', 'The Band', 201, 'timed 1 off')])), 'timed 1 off', 'of the right ones the closest in length wins, and a remaster counts as the song');
+    eq(said(await ask('My Song', 'The Band', 200, [null, null], [W('My Song', 'The Band', 209, 'plain words'), W('My Song', 'The Band', 215, 'timed too long')])), 'plain words', 'without timing, 10 seconds is close enough');
+    eq(said(await ask('My Song', 'The Band', 200, [null, null], [W('My Song', 'The Band', 200, null)])), 'instrumental', 'a wider search can say instrumental too');
+    eq(said(await ask('My Song - Live', 'The Band', 200, [null, null], [W('My Song - Live', 'The Band', 200, 'live words')])), 'live words', 'a live song may have the live words');
+    /* second thoughts */
+    ok(await S(page, () => { const n = nowMs, k = 'x|y'; CACHE.set('ly4', k, 0); let L = CACHE.mem.ly4[k]; L[0] = nowMs() - 4 * DAY; return CACHE.get('ly4', k, 3 * DAY) === undefined; }), 'nothing found is looked for again after 3 days');
+    G = [W('Dreams', 'Fleetwood Mac', 241, null), null]; Q = [];
+    await S(page, () => { CACHE.mem.ly4 = {}; DB.ly1 = true; LY.k = ''; lyOn(true); lyrTick(); }); await page.waitForFunction(() => /Instrumental/.test(document.getElementById('lyv').textContent), null, { timeout: 8000 });
+    ok(/^Instrumental\s*Just listen\.$/.test((await text(page, '#lyv')).trim()) && await page.locator('#ly1').isHidden(), 'the words’ place says Instrumental, just listen, and the single line is away');
+    ok(await S(page, () => { const b = document.querySelector('#lyv .lyin').getBoundingClientRect(), v = document.getElementById('lyv').getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - v.left - v.width / 2) < 2; }), 'in the middle');
+    await page.click('#lyv'); ok(await page.locator('#lyv').isHidden(), 'a tap closes it');
+    await ctx.close();
+  };
+  tests['lyrics in the cover’s place'] = async () => {
     let r = await ytOpen(); let { ctx, page } = r; const asked = [];
     await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => { const u = new URL(x.request().url()); asked.push(u.searchParams.get('track_name'));
       x.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ instrumental: false, plainLyrics: 'First line\nSecond line\nThird line', syncedLyrics: '[00:01.00] First line\n[00:03.00] Second line\n[00:120.00] Third line' }) }); });
@@ -4183,7 +4262,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { window.__cy.au.currentTime = 0.2; }); await sleep(700);
     const during = await box();
     eq(JSON.stringify(during), JSON.stringify(before), 'nothing on the player moves or changes size while lines change');
-    await page.click('#lyv'); await sleep(200);
+    { const b = await page.locator('#lyv').boundingBox(); await page.mouse.click(b.x + b.width - 8, b.y + b.height - 12); } await sleep(200);
     ok(await page.locator('#lyv').isHidden() && await page.locator('#art').isVisible(), 'tapping the words brings the cover back');
     await page.click('#lyBtn'); ok(await page.locator('#lyv').isVisible(), 'so does the lyrics button, both ways'); await page.click('#lyBtn');
     /* the one-line setting */
@@ -4964,7 +5043,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       o.roles = [R(C[0], 'own'), R(peer, 'own'), R(peer, 'peer'), R(C[0], 'peer'), R(C[1], 'deep'), R(C[0], 'deep'), R(root, 'root'), R(peer, 'root'), R(heir, 'heir'), R(wild, 'wild'), R(peer, 'wild')].join();
       /* C6 */
       const W = c => whyText(st, c); o.why = [W(root), W(heir), W(peer), W(C[1]), W(C[0]), W(own('Long One', 1980, { it: { t: 'Long One', a: 'Era Band', d: '1980-01-01', alb: 'An Album With A Very Long Name Indeed, Volume Two', n: 2 }, rank: 3 })), W(own('Hits One', 1981, { it: { t: 'Hits One', a: 'Era Band', d: '1981-01-01', alb: 'Greatest Hits', n: 2 }, rank: 30 }))].join(' | ');
-      CACHE.set('facts', artistKey('Peer Act'), [['From', 'Seattle, Washington']]); CACHE.set('facts', artistKey('Town Mate'), [['From', 'Seattle, Washington']]); delete st.br.peers[artistKey('Peer Act')];
+      CACHE.set('facts2', artistKey('Peer Act'), [['From', 'Seattle, Washington']]); CACHE.set('facts2', artistKey('Town Mate'), [['From', 'Seattle, Washington']]); delete st.br.peers[artistKey('Peer Act')];
       const mate = mkTrack('Mate Song', 'Town Mate', { src: 'fans', rank: 5, it: { t: 'Mate Song', a: 'Town Mate', d: '1991-05-01' } }); peer.it = { t: 'Peer Song', a: 'Peer Act', d: '1992-01-01' }; st.queue = [mate, peer]; o.place = W(peer); st.queue = [peer]; o.noPlace = W(peer);
       Object.assign(st, keep); rt.relN = '';
       /* C4 */
