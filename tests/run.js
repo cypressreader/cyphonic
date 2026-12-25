@@ -479,10 +479,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['live radio names the song on air, and a like saves that song'] = async () => {
-    const nat = () => { const calls = []; let n = 0; const P = (nm, f) => (a) => { calls.push([nm, a]); return Promise.resolve(f ? f(a) : {}); };
+    const nat = () => { const calls = []; const P = (nm, f) => (a) => { calls.push([nm, a]); return Promise.resolve(f ? f(a) : {}); };
       window.__native = { calls };
       window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P('info', () => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app' })), playing: P('playing'), backState: P('backState'), openUrl: P('openUrl'),
-        icy: P('icy', a => ({ title: !/n0\.mp3/.test(a.url) ? '' : ++n < 3 ? 'Hatchie - Lose It Again' : 'Big Thief - Vampire Empire' })) } } }; };
+        icy: P('icy', a => ({ title: !/n0\.mp3/.test(a.url) ? '' : !window.__later ? 'Hatchie - Lose It Again' : 'Big Thief - Vampire Empire' })) } } }; };
     const { ctx, page } = await open({ native: nat, mock: { audioSeconds: 60 } });
     const cors = { 'access-control-allow-origin': '*' };
     const many = Array.from({ length: 150 }, (_, i) => ({ stationuuid: 'n' + i, name: 'News ' + i, url_resolved: 'https://audio.test/n' + i + '.mp3', codec: 'MP3', hls: 0, country: i % 3 ? 'Germany' : 'The United States Of America', countrycode: i % 3 ? 'DE' : 'US', tags: 'news' }));
@@ -510,6 +510,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#up');
     ok(await S(page, () => { const l = Object.values(window.__cy.DB.liked); return l.some(x => x.t === 'Lose It Again' && x.a === 'Hatchie'); }), 'a like saves the song, not the station');
     ok(await page.locator('#up[aria-pressed=true]').count() === 1, 'and the button shows it');
+    await S(page, () => { window.__later = true; });/* the station moves on now, not after a set number of questions, which a busy computer could outrun */
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Vampire Empire', null, { timeout: 8000 });
     ok(await page.locator('#up[aria-pressed=false]').count() === 1, 'the next song on air starts unliked');
     ok(await S(page, () => { const c = window.__native.calls.filter(c => c[0] === 'playing').pop(); return c && c[1].title === 'Vampire Empire' && /Big Thief · News 0/.test(c[1].artist); }), 'the lock screen shows the song and the station');
