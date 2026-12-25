@@ -636,7 +636,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'credit' && s.name === 'Played by Session Drummer' && s.now; }, null, { timeout: 10000 });
     ok(await S(page, () => window.__cy.curSt().queue.length) >= 2, 'tapping a musician plays the records they played on');
     await page.waitForSelector('#pAb [data-cr=l-wb]', { timeout: 8000 }); await page.click('#pAb [data-cr=l-wb]');
-    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'credit' && s.name === 'On Warner Bros. Records' && s.now; }, null, { timeout: 15000 });
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'credit' && s.name === 'Artists from Warner Bros. Records' && s.now; }, null, { timeout: 15000 });
     { const lb = await S(page, () => { const s = window.__cy.curSt(); return [s.now].concat(s.queue).map(x => x.a); });
       ok(lb.length >= 8 && !lb.includes('Various Artists') && lb[0] !== lb[1], 'a label plays its artists, taking turns: ' + lb.join(', ')); }
     eq(await S(page, () => window.__cy.curSt().back), home, 'and it goes back to the station too');
@@ -4378,6 +4378,66 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { window.__cy.curSt().now.live = 1; }); await page.locator('#results .net', { hasText: 'Skinny Love' }).first().locator('[data-srm]').click(); await page.waitForSelector('#sheet.show [data-o=srpl]');
     eq(await page.locator('#sheetBody [data-o=srnext],#sheetBody [data-o=sradd]').count(), 0, 'both are hidden on live radio');
     await ctx.close();
+  };
+  tests['search4: everyday words for kinds of music, and a page to look through them'] = async () => {
+    const { ctx, page } = await open({ mock: { years: true } }); await page.waitForSelector('#v-start.on');
+    const W = await S(page, () => ['hiphop', 'kpop', 'rnb', 'r&b', 'lofi', 'dnb', 'synth pop', 'rock n roll', 'old country', 'big band', 'hip hop music', 'jazz playlist', '80s music', '50s jazz', '90s rap songs', 'oldies', 'dreams', 'air', 'song 2', 'sound of music', 'music'].map(q => q + '=' + tagRows(q).map(t => eraLab(t.era) + t.tag).join('/')));
+    eq(W.join('; '), 'hiphop=Hip hop; kpop=K-pop; rnb=R&B; r&b=R&B; lofi=Lo-fi; dnb=Drum and bass; synth pop=Synthpop; rock n roll=Rock and roll; old country=Classic country; big band=Big band; hip hop music=Hip hop; jazz playlist=Jazz; 80s music=80s Pop/80s Rock/80s Soul; 50s jazz=50s Jazz; 90s rap songs=90s Rap; oldies=Oldies; dreams=; air=; song 2=; sound of music=; music=', 'each word finds its kind, and a title is left alone');
+    await search(page, 'dream'); ok(await page.locator('#results [data-ty=tag]').count() === 1 && await page.locator('#results [data-ty=song]').count() > 0, 'the kind is one row on top; the songs stay below it');
+    /* too few songs from the 50s: the name says 50s and 60s, and older songs count */
+    await S(page, () => { window.__ask = []; const g = getJSON; getJSON = (u, o) => { if (/lb-radio\/tags/.test(u)) return Promise.resolve(Array.from({ length: 40 }, (_, i) => ({ recording_mbid: 'r' + i }))); if (/metadata\/recording/.test(u) && /=r\d/.test(u)) return Promise.resolve(Object.fromEntries(Array.from({ length: 40 }, (_, i) => ['r' + i, { artist: { name: ['Miles Davis', 'Bill Evans', 'Nina Simone', 'Chet Baker', 'Art Blakey'][i % 5] }, recording: { first_release_date: (i % 5 ? 1963 : 1957) + '-01-01' } }]))); return g(u, o); }; tagStation('Jazz', '1950'); });
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && !s.tuning && s.now; }, null, { timeout: 10000 });
+    eq(await S(page, () => { const s = window.__cy.curSt(); return s.name + '|' + s.era + '|' + s.seeds.length; }), '50s and 60s Jazz radio|1960|5', 'a thin decade is named honestly');
+    /* Explore */
+    await page.goto(page.url().split('#')[0] + '#explore'); await page.waitForSelector('#kindTiles [data-kind]');
+    eq(await page.locator('#kindTiles [data-kind]').count(), 12, 'twelve tiles'); eq(await S(page, () => document.querySelector('#kindTiles [data-kind]').dataset.kind), 'Jazz', 'what you play most comes first');
+    ok(await S(page, () => [...document.querySelectorAll('#kindTiles img')].every(i => !i.complete || i.naturalWidth) && new Set([...document.querySelectorAll('#kindTiles img')].map(i => i.src)).size === 12), 'each with its own picture');
+    await page.click('[data-kindall]'); await page.waitForSelector('#kindL [data-kind]'); const all = await S(page, () => [...document.querySelectorAll('#kindL b')].map(b => b.textContent));
+    ok(all.length === await S(page, () => TAGS.length) && all.join() === all.slice().sort((a, b) => a.localeCompare(b)).join(), 'See all is every kind, A to Z');
+    await page.fill('#kindQ', 'metal'); ok((await S(page, () => [...document.querySelectorAll('#kindL b')].map(b => b.textContent))).every(x => /metal/i.test(x)), 'with its own search'); await shot(page, 'kinds');
+    await page.fill('#kindQ', 'shoeg'); await page.click('#kindL [data-kind=Shoegaze]'); ok(await page.evaluate(() => curView === 'playing' || location.hash === '#playing'), 'a tap opens the player');
+    await ctx.close();
+  };
+  tests['search8: a kind opens the player at once, one row a song, albums, recents that play'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4); const was = await S(page, () => window.__cy.curSt().id);
+    /* the answer is slow: the player is there meanwhile, and its buttons do nothing */
+    await S(page, () => { const g = getJSON; window.__go = 0; getJSON = async (u, o) => { if (/lb-radio\/tags/.test(u)) while (!window.__go) await sleep(30); return g(u, o); }; });
+    await page.goto(page.url().split('#')[0] + '#start'); await search(page, 'shoegaze'); await page.click('#results [data-ty=tag]');
+    await page.waitForFunction(() => curView === 'playing' && document.getElementById('title').textContent === 'Tuning in…', null, { timeout: 1500 }); eq(await page.locator('#stName').innerText(), 'Shoegaze radio', 'the player opens before the answer, named'); await shot(page, 'tuning-in');
+    const snap = () => S(page, () => JSON.stringify([Object.keys(window.__cy.DB.liked).length, window.__cy.DB.hist.length, window.__cy.curSt().queue.length, document.getElementById('sheet').classList.contains('show')]));
+    const s0 = await snap(); await S(page, () => { document.getElementById('up').click(); document.getElementById('next').click(); document.getElementById('down').click(); document.getElementById('npSet').click(); }); eq(await snap(), s0, 'Like, Next and Not for me do nothing yet');
+    ok(await S(page, w => { window.__cy.saveNow ? window.__cy.saveNow() : saveNow(); const d = JSON.parse(localStorage.getItem('cyphonic.v1')); return d.cur === w && !d.stations.some(s => s.tuning); }, was), 'closed now, Cyren would come back to the station before');
+    await S(page, () => { window.__go = 1; }); await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.sk === 'tag:shoegaze' && s.now; }, null, { timeout: 10000 });
+    /* nothing found: what was playing comes back */
+    const cur = await S(page, () => window.__cy.curSt().id), t0 = await title(page); await S(page, () => tagStation('Vaporwave', ''));
+    ok(await S(page, id => window.__cy.curSt().id === id && !window.__cy.DB.stations.some(s => /Vaporwave/.test(s.name)), cur) && await title(page) === t0, 'nothing found: the station before is back');
+    await page.waitForFunction(() => wantPlay && !au.paused, null, { timeout: 4000 }).catch(() => {}); ok(await S(page, () => wantPlay && !au.paused), 'and plays on');
+    /* one row a song; karaoke out, live last, no guest list as an artist */
+    await apple(ctx, q => q === 'wonderwall oasis' ? [['Wonderwall (Live at Knebworth)', 'Oasis'], ['Wonderwall', 'Oasis'], ['Wonderwall (Remastered)', 'Oasis'], ['Wonderwall (Karaoke Version)', 'Sing King'], ['Live Forever', 'Oasis'], ['Slide Away (Live)', 'Oasis'], ['Supersonic', 'Oasis'], ['Wonderwall', 'Oasis & Friends']] : q === 'oasis' ? [['One', 'Oasis & Friends'], ['Two', 'Oasis']] : q === 'rainy sunday jazz' ? [['Something Else', 'Nobody']] : null);
+    await page.goto(page.url().split('#')[0] + '#start'); await search(page, 'wonderwall oasis');
+    eq(await S(page, () => sRes.filter(c => c.type === 'song').map(c => c.t + '/' + c.a).join('; ')), 'Wonderwall/Oasis; Live Forever/Oasis; Supersonic/Oasis; Wonderwall/Oasis & Friends; Slide Away (Live)/Oasis', 'each song once, live takes last');
+    await search(page, 'oasis'); eq(await S(page, () => sRes.filter(c => c.type === 'artist').map(c => c.a).join()), 'Oasis', 'a guest list is not an artist');
+    ok(!await S(page, () => sRes.some(c => c.type === 'build')), 'signed out there is no Build row');
+    /* a recent search keeps who sang it, and plays on a tap */
+    ok(/Song, artist or a line you remember/.test(await page.getAttribute('#q', 'placeholder')), 'the hint');
+    ok(await S(page, () => { DB.recent.push('Old words'); renderStart(); return DB.recent.includes('Dreams, Fleetwood Mac'); }), 'recent: Dreams, Fleetwood Mac');
+    await S(page, () => { document.querySelector('#recent [data-r="Old words"]').click(); }); eq(await page.inputValue('#q'), 'Old words', 'words kept by an older version are searched for');
+    await S(page, () => { document.querySelector('#recent [data-r="Dreams, Fleetwood Mac"]').click(); }); await page.waitForFunction(id => curView === 'playing' && window.__cy.curSt().id === id, was);
+    await ctx.close();
+    /* signed in: an album by its exact name, and words that name nothing offer to build a station. An older server knows no album search */
+    const o = await open({ store: { v: 1, stations: [], tok: 't' } }); let old = false; const J = (r, d) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(d) });
+    await o.ctx.route(/\/Cyren\/api\/dz\//, r => { const u = r.request().url(); if (/search\/album/.test(u)) return old ? r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: 'Not found' }) : J(r, { data: /rumours/i.test(u) ? [{ id: 9, title: 'Rumours (Super Deluxe)', artist: { id: 3, name: 'Fleetwood Mac' }, cover_medium: '' }] : /slide/.test(u) ? [{ id: 8, title: 'Slide', artist: { id: 4, name: 'Unknown' } }] : [] });
+      if (/search\/artist/.test(u)) return J(r, { data: [{ id: 3, name: 'Fleetwood Mac', nb_fan: 5e6 }, { id: 4, name: 'Unknown', nb_fan: 12 }] }); if (/album\/9/.test(u)) return J(r, { id: 9, title: 'Rumours', release_date: '1977-02-04', artist: { id: 3, name: 'Fleetwood Mac' }, tracks: { data: ['Second Hand News', 'Dreams', 'Never Going Back Again'].map((t, i) => ({ id: 50 + i, title: t, readable: true, preview: 'x', artist: { id: 3, name: 'Fleetwood Mac' }, track_position: i + 1, duration: 200 })) } }); return J(r, { data: [] }); });
+    await apple(o.ctx, q => /rumours|slide|rainy/i.test(q) ? [['Rumours', 'Someone'], ['Rumours of Glory', 'Bruce Cockburn']] : null);
+    await o.page.waitForSelector('#v-start.on'); await search(o.page, 'rumours'); await o.page.waitForSelector('#results [data-ty=album]');
+    ok(/Album\. Fleetwood Mac, 1977/.test(await o.page.locator('#results [data-ty=album]').innerText()), 'the album row says who and when');
+    await search(o.page, 'slide'); ok(!await o.page.locator('#results [data-ty=album]').count(), 'an album nobody knows is not offered');
+    await search(o.page, 'rainy sunday jazz'); eq(await o.page.locator('#results .net .row').last().locator('b').innerText(), 'Build a station from these words', 'words that name nothing offer to build a station, last'); await shot(o.page, 'search-build');
+    old = true; await search(o.page, 'rumours of glory'); ok(await o.page.locator('#results [data-ty=song]').count() > 0 && !await o.page.locator('#results [data-ty=album]').count(), 'an older server: the songs come all the same');
+    old = false; await search(o.page, 'rumours'); await o.page.click('#results [data-ty=album]'); await o.page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'album' && s.now; }, null, { timeout: 8000 });
+    eq(await S(o.page, () => window.__cy.curSt().now.t + '|' + window.__cy.curSt().name), 'Second Hand News|Rumours (Super Deluxe)', 'a tap plays it from the first song');
+    await o.ctx.close();
   };
   tests['7.3: a like on a station shows under Your taste > This station'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });

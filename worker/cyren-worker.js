@@ -246,7 +246,7 @@ const BSYS = `You build stations for a personal music radio app called Cyren. Th
    Deezer's 30-second previews are signed for about 15 minutes, so a song keeps this address and is sent to a fresh one
    each time it plays. Previews are public, so no sign-in is asked (an <audio> element may not send it everywhere). */
 async function dz(req, env, path, search) {
-  if (!/^(search|search\/artist|artist\/\d{1,15}\/(top|related|radio)|album\/\d{1,15}|track\/\d{1,15})$/.test(path)) return new Response('Not found', { status: 404 });
+  if (!/^(search|search\/artist|search\/album|artist\/\d{1,15}\/(top|related|radio)|album\/\d{1,15}|track\/\d{1,15})$/.test(path)) return new Response('Not found', { status: 404 });
   if (!await who(req, env)) return json({ error: 'signin' }, 401);
   let r;
   try { r = await fetch('https://api.deezer.com/' + path + search, { cf: { cacheTtl: 86400, cacheEverything: true }, signal: AbortSignal.timeout(10000) }); }
