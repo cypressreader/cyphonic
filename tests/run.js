@@ -550,7 +550,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=sleepsheet]'); await page.click('#sheet [data-o=sleepsheet]'); await page.waitForSelector('#sheet [data-o=sleep]');
       ok(await S(page, () => { const L = [...document.querySelectorAll('#sheet [data-o=sleep]')].map(b => b.dataset.m); return L[0] === '5' && !L.includes('end'); }), w + 'the timer offers five minutes and not the end of the song');
       await S(page, () => { closeSheet(); window.__air = 'Buy Now - Big Sale'; });
-      await page.waitForFunction(() => document.getElementById('title').textContent === 'Big Sale' && document.getElementById('npSeed').hidden, null, { timeout: 20000 });
+      await page.waitForFunction(() => document.getElementById('title').textContent === 'Big Sale' && document.getElementById('npSeed').hidden && !curSt().now.song.look, null, { timeout: 20000 });
       ok(await page.locator('#lyBtn').isHidden() && (wide ? /^No song name from this station\.$/.test((await text(page, '#pLy')).trim()) : !await S(page, () => document.getElementById('v-playing').classList.contains('lyon'))), w + 'an ad sent as a song offers no words and no station');
       if (!wide) { const c = await S(page, () => { const b = document.getElementById('npUp').getBoundingClientRect(), p = document.querySelector('#v-playing .npbar').getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - p.left - p.width / 2); }); ok(c <= 1, w + 'Stations alone sits in the middle: ' + c); }
       await S(page, () => { window.__air = 'Fleetwood Mac - Dreams'; }); await page.waitForFunction(() => document.getElementById('title').textContent === 'Dreams' && !document.getElementById('npSeed').hidden, null, { timeout: 20000 });
@@ -560,6 +560,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.waitForFunction(() => document.querySelector('#npUp .nl').textContent === 'Up next' && !document.getElementById('lyBtn').hidden, null, { timeout: 9000 }); ok(true, w + 'and the button is Up next again');
       await ctx.close();
     }
+  };
+  tests['review: a radio station wears the drawing for its kind of music, on the player, in lists and on the lock screen'] = async () => {
+    const nat = () => { const P = f => a => Promise.resolve(f ? f(a) : {}); window.__air = ''; window.__pl = [];
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P(() => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app' })), playing: P(a => { window.__pl.push(a.art); }), backState: P(), openUrl: P(), icy: P(() => ({ title: window.__air })) } } }; };
+    const { ctx, page } = await open({ native: nat, mock: { audioSeconds: 60 } });
+    const R = [['Harbor Jazz 91', 'bebop,jazz'], ['Blue Note Radio', 'jazz'], ['Coast', 'college,indie,rock'], ['City', ''], ['Odd One', 'xyzzy'], ['Rap Now', 'hip-hop'], ['Very Long Radio Station Name FM 101', 'metal'], ['<i>Bold</i> FM', 'soul']];
+    await ctx.route(/radio-browser\.info\//, r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(R.concat(Array.from({ length: 20 }, (_, i) => ['Station ' + i, 'jazz'])).map(([n, t], i) => ({ stationuuid: 'j' + i, name: n, url_resolved: 'https://audio.test/j' + i + '.mp3', codec: 'MP3', hls: 0, country: 'The United States Of America', countrycode: 'US', tags: t, favicon: 'https://art.test/logo/100x100bb.png' }))) }));
+    await S(page, () => playLive('tag=jazz&tagExact=true', 'Live jazz radio'));
+    const pic = () => S(page, () => { const m = document.querySelector('#art>.lvb:last-child'); return m ? m.querySelector('img').getAttribute('src') + '|' + m.querySelector('b').textContent : ''; });
+    await page.waitForFunction(() => document.querySelector('#art .lvb'), null, { timeout: 15000 });
+    ok(await pic() === 'covers/jazz.webp|Harbor Jazz 91', 'a jazz station shows the saxophone with its name: ' + await pic());
+    ok(await S(page, () => { const c = getComputedStyle(document.documentElement), h = /hsl\((\d+)/.exec(c.getPropertyValue('--cv')); return h && +h[1] > 195 && +h[1] < 250 && /covers\/jazz/.test(document.getElementById('blur').style.backgroundImage) && c.getPropertyValue('--pk'); }), 'the glow and the play button take the blue of the drawing');
+    const L = await S(page, () => [...document.querySelectorAll('#upnext li')].slice(0, 7).map(l => l.querySelector('.lvc img').getAttribute('src').replace(/covers\/|\.webp/g, '') + ':' + l.querySelector('.lvc i').textContent));
+    ok(JSON.stringify(L) === JSON.stringify(['jazz:BN', 'r-indie:C', 'r-news:C', 'r-news:OO', 'hiphop:RN', 'r-metal:VL', 'soul:IF']), 'in lists the drawing is small with the two letters in the corner, and the microphone stands in when the kind is not known: ' + L);
+    ok(await S(page, () => [...document.querySelectorAll('#upnext li img')].every(i => i.complete ? i.naturalWidth > 0 : true) && !document.querySelector('#upnext li svg text')), 'every one of those drawings exists, and no letter squares are left');
+    ok(await S(page, () => window.__pl[window.__pl.length - 1]) === 'covers/jazz.webp' && await S(page, () => /covers\/jazz\.webp$/.test(navigator.mediaSession.metadata.artwork[0].src)), 'the lock screen gets the same drawing');
+    ok(await page.locator('#miniUp').getAttribute('hidden') !== null, 'the small player has no Like while no song is named');
+    for (const [n, want] of [['Blue Note Radio', 'jazz'], ['Coast', 'r-indie'], ['City', 'r-news']]) { await page.click('#next'); await page.waitForFunction(([n, w]) => { const m = document.querySelector('#art>.lvb:last-child'); return m && m.querySelector('b').textContent === n && m.querySelector('img').getAttribute('src') === 'covers/' + w + '.webp' && document.getElementById('art').children.length === 1; }, [n, want], { timeout: 9000 }); ok(true, 'Next: ' + n + ' shows ' + want); }
+    await S(page, () => { window.__air = 'Fleetwood Mac - Dreams'; }); await page.waitForFunction(() => { const i = document.querySelector('#art>img:last-child'); return i && /art\.test/.test(i.src); }, null, { timeout: 15000 });
+    ok(true, 'the real cover wins once the station names its song');
+    await S(page, () => { window.__air = ''; }); await page.waitForFunction(() => document.querySelector('#art>.lvb:last-child b'), null, { timeout: 15000 }); ok(true, 'and the drawing is back when it stops naming songs');
+    await S(page, () => { radioToggle(curSt().now); radioToggle(curSt().queue[0]); location.hash = 'stations'; }); await page.waitForSelector('.cov.q .lvc img', { timeout: 9000 });
+    ok(await S(page, () => { const q = [...document.querySelectorAll('.cov.q')].find(c => c.querySelector('.lvc')); return q.querySelectorAll('.lvc img').length === 2 && !q.querySelector('svg text'); }), 'your radio stations in Library are drawings too');
+    await ctx.close();
   };
   tests['saved radio stations say what is on air on Home, without playing'] = async () => {
     /* 5.8 (David): "radio should automatically tell me what's playing if it's a station I favorited" */

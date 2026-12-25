@@ -1091,6 +1091,8 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 #v-stations:not(.secs) #libSecH{display:none}/* L2: the section's name belongs to the open Fold only */
 /* 9.4.2: mix covers */
 .mixc{display:block;position:relative;overflow:hidden;background:#0b0d0c;container-type:inline-size}.mixc>img{display:block;width:100%;height:100%;object-fit:cover}
+.lvc{display:block;position:relative;width:100%;height:100%;overflow:hidden;background:#0b0d0c}.lvc>i{position:absolute;left:0;bottom:0;padding:2px 4px;border-radius:0 6px 0 0;background:rgb(0 0 0/.72);color:#fff;font-style:normal;font-weight:800;font-size:11px;line-height:1.1}.cov.q .lvc>i{display:none}
+.lvb{width:100%;height:100%}.lvb>img{transform:translateY(-5%) scale(1.1)}.lvb::after{content:'';position:absolute;inset:50% 0 0;background:linear-gradient(transparent,rgb(0 0 0/.8) 55%,rgb(0 0 0/.9))}.lvb>b{z-index:1;font-size:11cqw!important;left:7%!important;right:7%!important;overflow-wrap:anywhere}.lvb.long>b{font-size:8cqw!important}
 .mixc>b{position:absolute;left:9%;right:9%;bottom:8%;font-family:var(--display);font-weight:500;font-size:12.5cqw;line-height:1.08;letter-spacing:-.01em;color:#fff;text-shadow:0 1px 10px rgb(0 0 0/.5);-webkit-line-clamp:unset;display:block}
 #moods .stile.mood .cov.mimg{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-height:144px;padding:12px;border-left:0;border-radius:12px;background:#0b0d0c;color:#fff}#moods .cov.mimg>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#moods .cov.mimg::before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 30%,rgb(0 0 0/.8))}#moods .stile.mood .cov.mimg>b,#moods .stile.mood .cov.mimg>small{position:relative;z-index:2;color:#fff;opacity:1}#moods .stile.mood .cov.mimg>small{opacity:.85}
 /* 9.7 (David, 21 Dec: 'this green is too neon'): the player's play button, its glow and the reason's star and dot take the cover's color,
@@ -2802,7 +2804,7 @@ function artLoad(u){let a=ART.get(u);if(a)return a;ART.set(u,a={im:null,t:null,d
  a.p=get(1).then(im=>{a.t=tintRead(im);a.im=im},()=>get(0).then(im=>{a.im=im})).catch(()=>{a.bad=true}).then(()=>{a.done=true});return a}
 addEventListener('online',()=>{for(const [u,a] of ART)if(a.bad)ART.delete(u)});
 /* the cover of the song first in Up next, as soon as it is known */
-function artAhead(){const st=curSt(),q=st&&!hid()&&(st.queue||[])[0];if(!q||q.live)return;const it=q.it||CACHE.get('it',q.k);if(it&&it.art)artLoad(bigArt(it.art))}
+function artAhead(){const st=curSt(),q=st&&!hid()&&(st.queue||[])[0];if(!q)return;if(q.live){artLoad(livePic(q));return}const it=q.it||CACHE.get('it',q.k);if(it&&it.art)artLoad(bigArt(it.art))}
 function artTint(src){
  if(TINT.k===src)return;TINT.k=src;const a=src&&ART.get(src),t=a&&a.t;
  ROOT.style.setProperty('--vd',t?t.vd:'.6');setCv(t?t.cv:'');setPk(t?t.pk:'');tintSet(t?t.c:['#4DE6A6','#00E5D0']);
@@ -2839,7 +2841,7 @@ function eqPaint(cv,k,d,p,still){
  const lt=ROOT.dataset.look==='light'&&!big&&!npmWas,ink=lt?'#121212':'#fff';/* L1: the player's own bar is always the dark one */
  bar(0,w,lt?'rgba(0,0,0,.16)':'rgba(255,255,255,.2)');
  /* 5.4: a stream has no length, so a live station shows one solid line */
- if(!d&&((curSt()||{}).now||{}).live){bar(0,w,lt?'#0a8f5c':'#4DE6A6');return 1}
+ if(!d&&((curSt()||{}).now||{}).live){{const s=curSt().now.song;bar(0,w,lt?'#0a8f5c':s&&s.art?'#4DE6A6':TINT.c[0])};return 1}
  if(d&&xw>0){
   /* the wave from Samsung's media panel (David, 15 Dec): three hills in the cover's colors (its second color, its own, a pale shade of it) slide toward the dot, white shine where they cross; small at the start of a song, growing as it plays, swelling slowly on its own; flat when paused */
   const hs=x=>{const m=/^hsl\(([\d.]+) ([\d.]+)% ([\d.]+)%\)$/.exec(x);return m?[+m[1],+m[2],+m[3]]:null},viv=(x,l)=>{const h=hs(x);return h?`hsl(${h[0]} ${h[1]<20?h[1]:Math.max(h[1],90)}% ${lt?Math.min(l,44):l}%)`:lt?'#0a8f5c':x},[t0,t1]=TINT.c||[ink,ink];
@@ -2892,7 +2894,7 @@ let kaLast='',kaOn='';/* kaOn: the song whose notification is showing, so a paus
    a new song): Android moves the bar along by itself from there. force: send the position even if nothing else changed */
 function keepAlive(force){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{
  /* while the next song loads the player still answers for the last one: its place is 0 and its length what Apple says. 'snd': the music can really be heard (the wake-up alarm waits for it) */
- const d0=au.duration,du=!loadingNow&&d0>0?d0:tr&&tr.it&&tr.it.ms&&(au.yt||ytWanted())?tr.it.ms/1000:0,m={snd:wantPlay&&!au.paused&&!loadingNow&&!NET.wait&&au.readyState>2,dur:du>0&&isFinite(du)?Math.round(du*10)/10:0,on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:wantPlay&&(!au.paused||loadingNow||NET.wait||au.ended),title:tr?shown(tr).t:'',artist:tr?(tr.song?shown(tr).a+' · '+tr.t:tr.a):'',album:tr&&tr.it&&tr.it.alb||'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[shown(tr).k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast&&force!==true)return;kaLast=key;n.playing(Object.assign({pos:loadingNow?0:Math.round((au.currentTime||0)*10)/10},m)).catch(()=>{})}catch(e){}}
+ const d0=au.duration,du=!loadingNow&&d0>0?d0:tr&&tr.it&&tr.it.ms&&(au.yt||ytWanted())?tr.it.ms/1000:0,m={snd:wantPlay&&!au.paused&&!loadingNow&&!NET.wait&&au.readyState>2,dur:du>0&&isFinite(du)?Math.round(du*10)/10:0,on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:wantPlay&&(!au.paused||loadingNow||NET.wait||au.ended),title:tr?shown(tr).t:'',artist:tr?(tr.song?shown(tr).a+' · '+tr.t:tr.a):'',album:tr&&tr.it&&tr.it.alb||'',art:tr&&tr.live?tr.song&&tr.song.art||livePic(tr):tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[shown(tr).k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast&&force!==true)return;kaLast=key;n.playing(Object.assign({pos:loadingNow?0:Math.round((au.currentTime||0)*10)/10},m)).catch(()=>{})}catch(e){}}
 /* buttons on the lock screen, the notification, headphones and the car arrive here */
 window.cyMedia=(cmd,v)=>{const st=curSt();if(!st||!st.now)return;
  if(cmd==='seek'){const d=au.duration;if(d>0&&isFinite(d)&&v>=0){au.currentTime=clamp(+v,0,d-.5);renderPreview();setTimeout(()=>keepAlive(true),300)}return}
@@ -2934,7 +2936,7 @@ function airKick(){const n=N();if(!n||!n.icy||airBusy||hid()||PWR||(navigator.co
 setInterval(airKick,TEST.fast?500:15000);
 function mediaMeta(tr,it){
  if(!('mediaSession' in navigator))return;
- try{navigator.mediaSession.metadata=new MediaMetadata({title:shown(tr).t,artist:tr.song?shown(tr).a+' · '+tr.t:tr.a,album:it.alb||'',artwork:it.art?[{src:bigArt(it.art),sizes:'600x600',type:'image/jpeg'}]:[]});
+ try{navigator.mediaSession.metadata=new MediaMetadata({title:shown(tr).t,artist:tr.song?shown(tr).a+' · '+tr.t:tr.a,album:it.alb||'',artwork:tr.live?[{src:bigArt(tr.song&&tr.song.art||new URL(livePic(tr),location.href).href)}]:it.art?[{src:bigArt(it.art),sizes:'600x600',type:'image/jpeg'}]:[]});
   navigator.mediaSession.setActionHandler('play',()=>cyMedia('play'));navigator.mediaSession.setActionHandler('pause',()=>cyMedia('pause'));
   navigator.mediaSession.setActionHandler('nexttrack',()=>$('next').click());navigator.mediaSession.setActionHandler('previoustrack',()=>$('prev').click())}catch(e){}
 }
@@ -2943,11 +2945,15 @@ function mediaMeta(tr,it){
 /* 5.4 (redesign, 16 Dec): a cover for something with no picture is its initials on one of eight colors picked from its name (the same name always gets the same color) */
 const MONO=[['#3d7bf0','#4b2bb8'],['#16a37a','#0b5a62'],['#e0583b','#8e1f3c'],['#c77dff','#5a189a'],['#f2a541','#a0431a'],['#2bb3c0','#164e7a'],['#e84a8a','#7a1648'],['#7d8b3a','#2f4a1f']];
 const monoOf=n=>{let h=7;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))>>>0;return MONO[h%8]};
-function tile(name){const [a,b]=monoOf(name),ini=esc(String(name||'').replace(/[^\p{L}\p{N} ]/gu,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>[...w][0]).join('').toUpperCase()||'♪');
+const iniOf=name=>esc(String(name||'').replace(/[^\p{L}\p{N} ]/gu,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>[...w][0]).join('').toUpperCase()||'♪');
+/* a radio station with no song cover wears the drawing for its kind of music (news when the kind is not known), with its two letters in the corner in lists */
+function livePic(t){const g=String(t&&t.tags||'').split(',').map(x=>gKey(x.trim())).find(Boolean)||'news';return `covers/${LIVEP[g]||'r-'+g}.webp`}
+const liveCov=t=>`<span class="lvc"><img src="${livePic(t)}" alt="" loading="lazy" decoding="async" data-fb="${esc(t.t)}"><i aria-hidden="true">${iniOf(t.t)}</i></span>`;
+function tile(name){const [a,b]=monoOf(name),ini=iniOf(name);
  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${a}"/><path d="M100 0V100H0Z" fill="${b}" opacity=".75"/><text x="50" y="50" dy=".35em" text-anchor="middle" font-size="${ini.length>1?36:44}" font-weight="700" fill="#fff" font-family="Inter,sans-serif">${ini}</text></svg>`}
 function thumbOf(tr,big){
  /* a radio station: its initials, or the cover of the song it says is on air */
- if(tr.live){const a=tr.song&&tr.song.art;return a?`<img src="${esc(big?bigArt(a):a)}" alt="" loading="lazy" data-fb="${esc(tr.t)}">`:tile(tr.t)}
+ if(tr.live){const a=tr.song&&tr.song.art;return a?`<img src="${esc(big?bigArt(a):a)}" alt="" loading="lazy" data-fb="${esc(tr.t)}">`:liveCov(tr)}
  /* 21 Dec (H3): the initials are there from the start and the picture fades in over them, so there is never an empty square */
  const a=tr.it&&tr.it.art||tr.art||(CACHE.get('it',tr.k)||{}).art||'',u=a?(big?bigArt(a):a):tr.caa?'https://coverartarchive.org/release/'+tr.caa+'-250.jpg':'',ask=!a&&tr.k&&tr.t&&CACHE.get('it',tr.k)!==0;
  if(ask){if(COV.want.size>3000)COV.want.clear();COV.want.set(tr.k,{k:tr.k,t:tr.t,a:tr.a,iid:tr.iid,cc:tr.cc});covKick()}
@@ -3137,10 +3143,10 @@ function renderPlaying(){
  const tr=st.now;
  $('stName').textContent=st.name;
  stSumFill(st);$('stMode').textContent=st.kind==='playlist'?(st.sub||(st.id==='fresh'?'Updated every Friday':st.shuf?'Playlist · shuffled':'Playlist')):`${popTag(st)?popTag(st)+' · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=st.kind==='playlist'?'':`${ENERGY[st.energy-1]} energy`;fitSt();
- const art=tr.live?(tr.song&&tr.song.art?bigArt(tr.song.art):''):tr.it&&tr.it.art?bigArt(tr.it.art):'';
+ const art=tr.live?bigArt(tr.song&&tr.song.art||livePic(tr)):tr.it&&tr.it.art?bigArt(tr.it.art):'';
  if(!npReady(tr,art,tr.live?tr.song&&tr.song.look:loadingNow&&!tr.it)){renderPreview();renderUpNext();keepAlive();return}
- {const a=art?ART.get(art)||artLoad(art):null,im=a&&a.im,ak=tr.k+(im?art:'');NP.k=NP.want;
-  if($('art').dataset.k!==ak){$('art').dataset.k=ak;const d=document.createElement('div');if(!im)d.innerHTML=tile(tr.live?tr.t:tr.a);npPut(im||d.firstChild,tr.live?tr.t:tr.a);npBlur(im?art:'');artTint(im?art:'');if(!im&&tr.live)setCv(monoOf(tr.t)[1])}
+ {const a=art?ART.get(art)||artLoad(art):null,im=a&&a.im,lp=im&&tr.live&&!(tr.song&&tr.song.art),ak=tr.k+(im?art:'');NP.k=NP.want;
+  if($('art').dataset.k!==ak){$('art').dataset.k=ak;const d=document.createElement('div');if(!im)d.innerHTML=tile(tr.live?tr.t:tr.a);if(lp)d.innerHTML=`<div class="mixc lvb${tr.t.length>18?' long':''}" aria-hidden="true"><img src="${art}" alt="" decoding="sync"><b>${esc(tr.t)}</b></div>`;npPut(lp?d.firstChild:im||d.firstChild,tr.live?tr.t:tr.a);npBlur(im?art:'');artTint(im?art:'');if(!im&&tr.live)setCv(monoOf(tr.t)[1])}
   if(NP.cb){const f=NP.cb;NP.cb=null;f()}}
  {const sh=shown(tr);$('title').textContent=sh.t;$('artist').textContent=artLine(sh)}renderTrail();
   {const hw=st.kind!=='playlist'&&!tr.live?heardWhy(st,tr):'';$('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'}$('why').innerHTML+=(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'');
@@ -3237,7 +3243,7 @@ $('v-playing').addEventListener('click',e=>{if(Date.now()-pullAt<400){e.stopProp
   if(d>=60&&$('prev').disabled){back();toast(NOPREV);return}
   if(Math.abs(d)<60||calm()){back();if(Math.abs(d)>=60)$(d<0?'next':'prev').click();return}
   /* the cover slides out only when the next one is ready to slide in; else it springs back and the new one fades in over it when it comes */
-  const st=curSt(),q=d<0?(st.queue||[])[0]:pastOf(st).pop(),it=q&&!q.live&&(q.it||CACHE.get('it',q.k)),art=it&&it.art,r=art&&artLoad(bigArt(art));
+  const st=curSt(),q=d<0?(st.queue||[])[0]:pastOf(st).pop(),it=q&&!q.live&&(q.it||CACHE.get('it',q.k)),art=q&&q.live?livePic(q):it&&it.art,r=art&&artLoad(bigArt(art));
   if(!r||!r.im){back();$(d<0?'next':'prev').click();return}
   a.style.transition='transform .18s ease-in,opacity .18s';a.style.transform=`translateX(${d<0?-130:130}%)`;a.style.opacity='0';NP.gone=true;
   let out=false,drawn=false;const come=()=>{if(!out||!drawn||!NP.gone)return;NP.gone=false;a.style.transition='none';a.style.transform=`translateX(${d<0?50:-50}%)`;
@@ -4226,7 +4232,7 @@ function renderMini(){
 
  const art=(tr.live?tr.song&&tr.song.art:tr.it&&tr.it.art)||'';if($('miniArt').dataset.k!==tr.k+art){$('miniArt').dataset.k=tr.k+art;$('miniArt').innerHTML=thumbOf(tr)}
  $('miniT').textContent=shown(tr).t;$('miniA').textContent=shown(tr).a;$('miniGo').setAttribute('aria-label',`Now playing: ${tr.t} by ${tr.a}. ${up?'Back to the top of the player':'Open the player'}`);
- $('miniUp').setAttribute('aria-pressed',!!DB.liked[tr.k]);
+ $('miniUp').setAttribute('aria-pressed',!!DB.liked[shown(tr).k]);$('miniUp').hidden=!!tr.live&&!tr.song;
  miniDraw();
 }
 /* 21 Dec: the small player's line is drawn whenever it comes on screen or changes size; paused, nothing else redraws it, so it kept an earlier song's place and color */
@@ -5100,8 +5106,8 @@ function covOf0(x){
  const c=x.tint&&x.tint[0]||'';let arts=[];
  if(!isPl(x)){const seen=new Set();for(const t of [x.now,...(x.past||[]).slice().reverse(),...(x.queue||[])]){const a=t&&t.it&&t.it.art;if(a&&!seen.has(a)){seen.add(a);arts.push(a)}if(arts.length>=4)break}
   if(!arts.length){const sd=x.seeds[0];if(sd.it&&sd.it.art)arts=[sd.it.art]}}
- /* 5.6: Your radio stations is a 2x2 of its stations' colored tiles: their own logos are often a stray picture that matches nothing */
- else if(x.kind==='radio'&&x.tracks.length){const n=Math.min(4,x.tracks.length);return n===1?`<span class="cov">${tile(x.tracks[0].t)}</span>`:`<span class="cov q"${n<4?` style="grid-template:1fr/repeat(${n},1fr)"`:''}>${x.tracks.slice(0,n).map(t=>tile(t.t)).join('')}</span>`}
+ /* 5.6: Your radio stations is a 2x2 of its stations' drawings: their own logos are often a stray picture that matches nothing */
+ else if(x.kind==='radio'&&x.tracks.length){const n=Math.min(4,x.tracks.length);return n===1?`<span class="cov">${liveCov(x.tracks[0])}</span>`:`<span class="cov q"${n<4?` style="grid-template:1fr/repeat(${n},1fr)"`:''}>${x.tracks.slice(0,n).map(liveCov).join('')}</span>`}
  const img=a=>`<img src="${esc(artAt(a,arts.length>=4?200:300))}" alt="" loading="lazy" data-fb="${esc(x.name)}">`;
  let hc=c;if(!hc&&!arts.length){let h=0;for(const ch of String(x.name))h=(h*31+ch.charCodeAt(0))%360;hc=`hsl(${h} 32% 18%)`}
  return `<span class="cov${arts.length>=4?' q':''}"${hc?` style="--c:${esc(hc)}"`:''}>${arts.length>=4?arts.slice(0,4).map(img).join(''):arts.length?img(arts[0]):tile(x.name)}</span>`;
@@ -5277,7 +5283,7 @@ function renderStations(){
  $('plBlock').hidden=false;
  const pls=libSort(DB.playlists.filter(p=>libMatch(p)&&(libF==='radio'?p.kind==='radio':libF!=='pl'||p.kind!=='radio')));
  /* U4 (21 Dec review): under Radio, the saved stations themselves, a tap plays; the list to reorder or remove them comes last */
- const lvR=libF==='radio'&&rp&&!libQ?rp.tracks.map((t,i)=>`<li class="lrow"><button class="row" data-rad="${i}"><span class="thumb">${thumbOf({a:t.t,art:t.art})}</span><span class="meta"><b>${esc(t.t)}</b><small>${esc(liveSub(t))}</small></span>${svgPlay}</button></li>`).join(''):'';
+ const lvR=libF==='radio'&&rp&&!libQ?rp.tracks.map((t,i)=>`<li class="lrow"><button class="row" data-rad="${i}"><span class="thumb">${liveCov(t)}</span><span class="meta"><b>${esc(t.t)}</b><small>${esc(liveSub(t))}</small></span>${svgPlay}</button></li>`).join(''):'';
  $('playlists').innerHTML=lvR+pls.map(p=>lrow(p,`data-pl="${esc(p.id)}"`,p.kind==='radio'?covOf(p):thumbOf({a:p.name,art:(plTracks(p).find(t=>t.it&&t.it.art)||{it:{}}).it.art||''}),0,lvR?'Reorder or remove':p.kind==='radio'?'Radio · '+(p.tracks.length===1?'1 live station':p.tracks.length+' live stations'):'Playlist · '+(plTracks(p).length===1?'1 song':plTracks(p).length+' songs')+(p.auto?' · keeps itself up to date':p.kind==='liked'?' you liked':p.kind==='next'?' from what was coming up':p.kind==='heard'?' you heard':''))).join('')||(libQ||libF==='radio'?'':'<li><button class="row dash" data-newpl="1" aria-haspopup="dialog"><span class="thumb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="meta"><b>Create your first playlist</b><small>Add songs from any song’s ⋯ button</small></span></button></li>');
  let hDay='';$('history').innerHTML=DB.hist.slice(0,libWide()&&libSec==='hist'?30:5).map((h,i)=>{const k=h.k,d=dayLab(h.ts),dh=d===hDay?'':`<li class="hday">${esc(hDay=d)}</li>`;
   const mark=DB.liked[k]?svgUp:DB.disliked[k]?svgDn:DB.tired[k]>nowMs()?'<small class="ico">Hidden for a month</small>':allSk()[k]?'<small class="ico">Skipped</small>':'';
@@ -6053,7 +6059,7 @@ $('liveChips').onclick=e=>{const b=e.target.closest('[data-live]');if(b)playLive
 /* 5.6: the line under a saved station says where it is and what it plays ("USA · Indie"), not "Live radio" again */
 const liveSub=t=>{const n=(curSt()||{}).now;if(n&&n.live&&t&&n.k===t.k&&n.song)return 'Now: '+n.song.a+' – '+n.song.t;const ai=t&&AIR[t.k];if(ai&&nowMs()-ai.at<180000)return 'Now: '+ai.a+' – '+ai.t;return liveBase(t)};
 const liveBase=t=>{const T=String(t&&t.tags||'').toLowerCase().split(',').map(x=>x.trim()),g=T.find(x=>LIVEC[x])||'',w=[t&&t.a&&t.a!=='Live radio'?ctry(t.a):'',g?g[0].toUpperCase()+g.slice(1):''].filter(Boolean).join(' · ');return w||'Live radio'};
-const liveTile=(n,attr,t)=>`<button class="stile live" ${attr}><span class="cov" aria-hidden="true">${tile(n)}</span><span><b>${esc(n)}</b><small>${esc(liveSub(t))}</small></span></button>`;
+const liveTile=(n,attr,t)=>`<button class="stile live" ${attr}><span class="cov" aria-hidden="true">${liveCov(t||{t:n})}</span><span><b>${esc(n)}</b><small>${esc(liveSub(t))}</small></span></button>`;
 function radioNear(){const c=cc().toUpperCase(),cn=(()=>{try{return new Intl.DisplayNames(['en'],{type:'region'}).of(c)}catch(e){return c}})();
  return `<button class="near" data-live="countrycode=${esc(c)}" data-n="Live radio from ${esc(cn)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/></svg><span><b>Near you</b><small>Stations from ${esc(ctry(cn))}</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`}
 const LIVEC={jazz:['#e5a23a','#8a3d12'],classical:['#a3334f','#4a0f24'],rock:['#e0483b','#6e1212'],indie:['#3fae83','#12503c'],pop:['#ff5fa2','#7a1a5a'],electronic:['#8b5cf6','#3b1782'],'hip-hop':['#f0b33a','#7a3d0a'],soul:['#d9608f','#6a1a44'],blues:['#3f6fd0','#152a6a'],country:['#c98a4b','#5a3214'],ambient:['#4fb3c9','#14506a'],oldies:['#9c8a6b','#3f3626'],latin:['#f06a3a','#8a1f2a'],reggae:['#d8b43a','#2e6a1e'],metal:['#6b6b78','#1a1a22'],news:['#5f7389','#1f2b38']};
