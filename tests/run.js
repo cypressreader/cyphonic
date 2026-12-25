@@ -3241,6 +3241,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#up');
     eq(await page.getAttribute('#up', 'aria-pressed'), 'true', 'thumb up shows pressed');
     await page.waitForFunction(() => window.__cy.curSt().queue[0] && window.__cy.curSt().queue[0].tag === 'thumb', null, { timeout: 8000 });
+    await page.waitForFunction(() => /is up next/.test(document.getElementById('toastMsg').textContent), null, { timeout: 4000 }).catch(() => {});
     ok(/is up next/.test(await toastText(page)), 'toast names the song that is up next: ' + await toastText(page));
     ok(!/Liked/.test(await page.locator('#upnext .row').first().innerText()), 'the song it brought wears no heart: you have not liked that one');
     eq(await S(page, a => window.__cy.DB.artists[artistKey(a)].w, artist), 1, 'the artist is warmed');
