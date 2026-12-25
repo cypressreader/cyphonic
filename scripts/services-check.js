@@ -7,7 +7,10 @@
 const fs = require('fs'), path = require('path'), http = require('http');
 const APP = fs.readFileSync(path.join(__dirname, '..', 'www', 'index.html'), 'utf8');
 const val = n => (new RegExp("const " + n + "='([^']+)'").exec(APP) || new RegExp("[ ,]" + n + "='([^']+)'").exec(APP) || [])[1];
-const ALG_R = val('ALG_R'), ALG_A = val('ALG_A');
+/* survival5: the repairs file counts too: the one about to go out (REPAIRS=its path), or the one every Cyren is using now */
+const rep = require('./repairs/check.js'); let FIX = {}, ALG_R = val('ALG_R'), ALG_A = val('ALG_A'), RB = [...new Set((/const RB=\[([^\]]+)\]/.exec(APP) || ['', ''])[1].match(/https:[^']+/g) || [])];
+const repairs = async () => { if (process.env.REPAIRS) FIX = rep.fixClean(JSON.parse(fs.readFileSync(process.env.REPAIRS, 'utf8'))) || {}; else { const r = await fetch(rep.URL).catch(() => null); if (r && r.ok) FIX = rep.fixClean(await r.json().catch(() => null)) || {}; }
+  ALG_R = FIX.algR || ALG_R; ALG_A = FIX.algA || ALG_A; };
 const DREAMS = '8a5fa0d1-8b4b-4c4b-9e5a-6ad4f1e2d111', FM = 'bd13909f-1c29-4c27-a874-d4aaf27c5b1a';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const UA = { 'user-agent': 'Cyren-services-check/1.0 (https://github.com/cypressreader/cyphonic)' };
@@ -41,6 +44,8 @@ const checks = [
   ['On the air: last night’s station lists', async () => { const j = await get(val('AIRURL')), h = (Date.now() - Date.parse(j.at)) / 36e5, S = Object.entries(j.st || {});
     need(h <= 36, `the lists are ${Math.round(h)} hours old: the nightly job (On the air) has stopped`); const bad = (j.weak || []).concat(S.filter(([, x]) => (x.s || []).length < 20).map(([id, x]) => `${id}: ${(x.s || []).length} songs`));
     need(S.length >= 21 && !bad.length, S.length < 21 ? `only ${S.length} of 21 stations have a list` : 'weak stations: ' + bad.join('; ')); }],
+  ['Live radio lists', async () => { const bad = [], all = [...new Set((FIX.rb || []).concat(RB))]; for (const h of all) { const l = await get(h + '/json/stations/search?tag=jazz&limit=5&is_https=true').catch(() => null); if (!Array.isArray(l) || !l.some(x => x.name && x.url_resolved)) bad.push(h); }
+    need(!(FIX.rb || []).some(h => bad.includes(h)), 'an address in the repairs file does not answer: ' + bad.join(', ')); need(all.length - bad.length >= 2, 'only ' + (all.length - bad.length) + ' of ' + all.length + ' addresses answer'); if (bad.length) console.log('      (no answer from ' + bad.join(', ') + '; the app moves on to the next)'); }],
   ['Lyrics (LRCLIB)', async () => { const j = await get('https://lrclib.net/api/search?' + new URLSearchParams({ track_name: 'Dreams', artist_name: 'Fleetwood Mac' })); need(Array.isArray(j) && j.some(x => x.syncedLyrics || x.plainLyrics), 'no lyrics for Dreams'); }],
 ];
 /* YouTube: asked the way the app asks, and read by the app's own picker (the function ytPick inside www/index.html) */
@@ -68,6 +73,7 @@ const soft = [['Wikipedia: about a song', async () => { const j = await get('htt
   ['MusicBrainz: who wrote and produced a song', async () => { need(songId, 'needs the song found above'); const j = await get('https://musicbrainz.org/ws/2/recording/' + songId + '?inc=artist-rels+work-rels+work-level-rels&fmt=json'); need(Array.isArray(j.relations), 'no credits list'); }]];
 
 (async () => {
+  await repairs();
   const bad = [], warn = [];
   const run = async ([name, fn], list) => {
     let err;

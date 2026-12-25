@@ -10,7 +10,6 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -54,9 +53,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.Collections;
 
 /**
@@ -72,7 +68,7 @@ final class CyFloat {
     private static final String PREFS = "cyphonic";
     /** After a pause the bubble stays this long, so the song can be started again from it. */
     private static final long PAUSED_FOR = 5 * 60 * 1000L;
-    private static final int MINT = 0xFF4DE6A6;
+    static final int MINT = 0xFF4DE6A6;
 
     private static CyFloat self;
 
@@ -80,10 +76,10 @@ final class CyFloat {
     private final Handler main = new Handler(Looper.getMainLooper());
 
     // what plays
-    private String title = "", artist = "", artUrl = "";
-    private boolean playing, liked, live;
-    private Bitmap art, big;
-    private String bigUrl = "";
+    private String title = "", artist = "";
+    /* heard: the music can really be heard; holding: it has not been for two seconds, and the artist's line says why */
+    private boolean playing, heard, holding, liked, live;
+    private Bitmap art;
     private int tint = MINT;
     private long posMs, posAt, durMs, pausedAt;
 
@@ -132,8 +128,7 @@ final class CyFloat {
 
             @Override
             public void onLowMemory() {
-                big = null;
-                bigUrl = "";
+                // the covers are kept in one place for the whole app (CyArt)
             }
         });
     }
@@ -177,12 +172,14 @@ final class CyFloat {
     }
 
     /** The song or its state changed. */
-    static void state(Context c, String title, String artist, boolean playing, boolean liked, Bitmap art, String artUrl, long posMs, long posAt, long durMs) {
+    static void state(Context c, String title, String artist, boolean playing, boolean heard, boolean holding, boolean liked, Bitmap art, long posMs, long posAt, long durMs) {
         CyFloat f = get(c);
         f.live = true;
         f.title = title.isEmpty() ? "Cyren" : title;
         f.artist = artist;
         f.playing = playing;
+        f.heard = heard;
+        f.holding = holding;
         f.liked = liked;
         f.posMs = posMs;
         f.posAt = posAt;
@@ -191,10 +188,8 @@ final class CyFloat {
             f.pausedAt = 0;
             if (f.away) f.armed = true;
         } else if (f.pausedAt == 0) f.pausedAt = SystemClock.elapsedRealtime();
-        f.main.removeCallbacks(f.noArt);
-        f.artUrl = artUrl;
-        if (art == null) f.main.postDelayed(f.noArt, 1500); // the next cover is on its way: no blink in between
-        else if (art != f.art) f.setArt(art);
+        // the play service waits for the next cover and sends the tile with letters when it takes too long: no blink in between
+        if (art != f.art) f.setArt(art);
         f.check();
     }
 
@@ -221,14 +216,6 @@ final class CyFloat {
         main.removeCallbacks(checkNow);
         main.postDelayed(checkNow, ms);
     }
-
-    private final Runnable noArt = new Runnable() {
-        @Override
-        public void run() {
-            setArt(null);
-            paint();
-        }
-    };
 
     private boolean wanted() {
         if (!live || !away || !armed || putAway || !on(app) || !allowed(app)) return false;
@@ -295,7 +282,7 @@ final class CyFloat {
 
     private float part() {
         if (durMs <= 0) return 0;
-        long p = posMs + (playing && posAt > 0 ? SystemClock.elapsedRealtime() - posAt : 0);
+        long p = posMs + (playing && heard && posAt > 0 ? SystemClock.elapsedRealtime() - posAt : 0);
         return Math.max(0, Math.min(1, p / (float) durMs));
     }
 
@@ -309,9 +296,9 @@ final class CyFloat {
             nameView.setText(title);
             artistView.setText(artist);
             artistView.setVisibility(artist.isEmpty() ? View.GONE : View.VISIBLE);
-            Bitmap b = big != null && bigUrl.equals(artUrl) ? big : art;
-            if (b != null) cover.setImageBitmap(b);
+            if (art != null) cover.setImageBitmap(art);
             else cover.setImageResource(R.mipmap.ic_launcher);
+            cover.setColorFilter(holding ? 0xFF999999 : 0xFFFFFFFF, android.graphics.PorterDuff.Mode.MULTIPLY);
             GradientDrawable g = new GradientDrawable();
             g.setCornerRadius(dp(24));
             g.setColor(mix(tint, 0xFF0B100D, .24f));
@@ -328,7 +315,6 @@ final class CyFloat {
             like.setContentDescription(liked ? "Remove like" : "Like");
             line.setVisibility(durMs > 0 ? View.VISIBLE : View.INVISIBLE);
             line.invalidate();
-            loadBig();
         }
         main.removeCallbacks(tick);
         if (playing && durMs > 0) main.postDelayed(tick, 1000);
@@ -792,6 +778,7 @@ final class CyFloat {
             p.setColor(0x2EFFFFFF);
             c.drawRoundRect(0, 0, w, h, h / 2, h / 2, p);
             p.setColor(tint);
+            if (holding) p.setAlpha(102);
             if (f > 0) c.drawRoundRect(0, 0, Math.max(h, w * f), h, h / 2, h / 2, p);
         }
     }
@@ -813,38 +800,8 @@ final class CyFloat {
         tint = b == null ? MINT : tintOf(b);
     }
 
-    /** The bubble is happy with the small cover; the open player asks for a sharper copy of the same one. */
-    private void loadBig() {
-        final String url = artUrl;
-        if (url.equals(bigUrl) || !url.startsWith("https://") || !url.contains("/300x300bb.")) return;
-        bigUrl = url;
-        big = null;
-        new Thread(() -> {
-            Bitmap b = null;
-            HttpURLConnection c = null;
-            try {
-                c = (HttpURLConnection) new URL(url.replace("/300x300bb.", "/600x600bb.")).openConnection();
-                c.setConnectTimeout(8000);
-                c.setReadTimeout(8000);
-                try (InputStream in = c.getInputStream()) {
-                    b = BitmapFactory.decodeStream(in);
-                }
-            } catch (Throwable t) {
-                // the small one stays
-            } finally {
-                if (c != null) c.disconnect();
-            }
-            final Bitmap got = b;
-            main.post(() -> {
-                if (got == null || !url.equals(bigUrl)) return;
-                big = got;
-                if (cover != null && url.equals(artUrl)) cover.setImageBitmap(got);
-            });
-        }, "cyphonic-float-art").start();
-    }
-
     /** The cover's own color, softened and light enough for a dark button on it, as on the player. A gray cover gives mint. */
-    private static int tintOf(Bitmap b) {
+    static int tintOf(Bitmap b) {
         try {
             Bitmap s = Bitmap.createScaledBitmap(b, 24, 24, true);
             float[] hsv = new float[3];
@@ -869,7 +826,7 @@ final class CyFloat {
         }
     }
 
-    private static int mix(int a, int b, float k) {
+    static int mix(int a, int b, float k) {
         return Color.rgb(Math.round(Color.red(a) * k + Color.red(b) * (1 - k)), Math.round(Color.green(a) * k + Color.green(b) * (1 - k)),
             Math.round(Color.blue(a) * k + Color.blue(b) * (1 - k)));
     }

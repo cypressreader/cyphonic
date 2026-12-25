@@ -11,7 +11,7 @@
  *   4. (6.5) keeps the list of people who may use Cyren (/Cyren/api/acct), in the KV namespace 'cyren-people' (binding CY).
  *      The first account made is the owner; only the owner sees and changes the list. Passwords are checked against
  *      salted PBKDF2 hashes; a copy the owner can read back (David: "their user name and password where I can change them")
- *      is kept encrypted (AES-GCM, key 'pwkey' in the same storage) and is shown only on the owner's People page. Each person may use up to `lim` devices (3 unless the owner changes it); a sign-in from one more is
+ *      is kept encrypted (AES-GCM, key PW_KEY in the server's settings) and is given out one at a time, for the owner's own password. Each person may use up to `lim` devices (3 unless the owner changes it); a sign-in from one more is
  *      refused and noted for the owner. Claude is capped at DAY requests a person a day and MONTH dollars a month in all.
  *   5. (6.6) holds the app itself back until someone signs in (David: "Make the server hold back everything unless they
  *      sign in"): the page is sent only with a valid sign-in cookie (cyt); otherwise a small sign-in page (GATE) is sent,
@@ -36,6 +36,7 @@
  */
 /* 'web' is a marker the build moves to a version only after every test has passed on it (build-apk.yml), so a push
  * that fails its tests never reaches the web version. Until the marker exists, main is served as before. */
+const APK = 'https://github.com/cypressreader/cyphonic/releases/latest/download/cyphonic.apk';
 const RAW = 'https://raw.githubusercontent.com/cypressreader/cyphonic/web/www/', RAW_MAIN = 'https://raw.githubusercontent.com/cypressreader/cyphonic/main/www/';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', webp: 'image/webp',
   webmanifest: 'application/manifest+json', json: 'application/json', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', svg: 'image/svg+xml' };
@@ -84,7 +85,7 @@ A skip or a dislike is often about the moment, not the artist: unless they say s
 
 const DAY = 40, MONTH = 10, LIM = 3, PWMIN = 8;/* new passwords; older, shorter ones still sign in */
 /* sign-in tries this running copy of the server has seen lately */
-const TRY = new Map(), HOUR = 3600e3, TRIES = 8;
+const TRY = new Map(), HOUR = 3600e3, TRIES = 8, SWAPS = 3;
 const recent = (L, now) => (L || []).filter(t => now - t < HOUR);
 /* the free plan allows 1,000 saves a day: a note that cannot be written never spoils an answer that is ready */
 const note = p => p.then(() => true, () => false);
@@ -97,8 +98,14 @@ async function hashPw(pw, salt) {
   const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
   return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: ub64(salt), iterations: 20000 }, k, 256)));
 }
+/* safety7: the two keys live in the server's own settings, SIGN_KEY and PW_KEY (32 random bytes, written as mint() writes them). While a setting is missing or odd, the key in the
+   storage is used, as before. */
+const setKey = v => { try { const k = ub64(String(v || '').trim()); return k.length >= 32 ? k : null; } catch (e) { return null; } };
 async function signKey(env) {
+  const own = setKey(env.SIGN_KEY); if (own) return crypto.subtle.importKey('raw', own, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
   let k = await env.CY.get('signkey');
+  /* only before the first account: a storage that forgets for a moment must never get a new key, which would sign everyone out */
+  if (!k && await env.CY.get('owner')) throw new Error('storage');
   if (!k) { k = b64(crypto.getRandomValues(new Uint8Array(32))); await env.CY.put('signkey', k); }
   return crypto.subtle.importKey('raw', ub64(k), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
@@ -106,33 +113,64 @@ async function mint(env, u, dev, x) {
   const body = b64(enc.encode(JSON.stringify(Object.assign({ u: u.n.toLowerCase(), d: dev, g: u.g || 0 }, x ? { x } : {}))));
   return body + '.' + b64(new Uint8Array(await crypto.subtle.sign('HMAC', await signKey(env), enc.encode(body))));
 }
-/* the person a token belongs to, or null: a bad signature, a changed password, a removed device or a person turned off */
+/* the person a token belongs to, or null: a bad signature, a changed password, a removed device or a person turned off. The reason is kept in WHY for the app.
+   Trouble with the storage is not a no: it goes on as an error, and is answered "busy" */
+const WHY = new WeakMap();
+const sent = req => req.headers.get('x-cyren-token') || ((req.headers.get('cookie') || '').match(/(?:^|;\s*)cyt=([\w.-]+)/) || [])[1] || '';
 async function who(req, env) {
-  const ck = (req.headers.get('cookie') || '').match(/(?:^|;\s*)cyt=([\w.-]+)/);
-  const t = req.headers.get('x-cyren-token') || (ck ? ck[1] : ''), [body, sig] = t.split('.');
-  if (!body || !sig || !env.CY) return null;
-  try {
-    if (!await crypto.subtle.verify('HMAC', await signKey(env), ub64(sig), enc.encode(body))) return null;
-    const c = JSON.parse(new TextDecoder().decode(ub64(body))), u = await env.CY.get(ukey(c.u), 'json');
-    if (!u || u.off || (u.g || 0) !== c.g) return null;
-    /* x: signed in on a day the list of devices could not be saved: good for three days, and written down as soon as it can be */
-    if (!u.dev[c.d]) { if (!(c.x > Date.now()) || (u.gone || []).includes(c.d) || Object.keys(u.dev).length >= (u.lim || LIM)) return null; u.dev[c.d] = { first: Date.now(), dn: 'A device', last: 0 }; }
-    u.cur = c.d; return u;
-  } catch (e) { return null; }
+  const no = w => { WHY.set(req, w); return null; };
+  const [body, sig] = sent(req).split('.');
+  if (!body || !sig || !env.CY) return no('none');
+  const key = await signKey(env);
+  let c; try { if (!await crypto.subtle.verify('HMAC', key, ub64(sig), enc.encode(body))) return no('bad'); c = JSON.parse(new TextDecoder().decode(ub64(body))); } catch (e) { return no('bad'); }
+  const u = await env.CY.get(ukey(c.u), 'json');
+  if (!u) return no('gone');
+  if (u.off) return no('off');
+  if ((u.g || 0) !== c.g) return no('pw');
+  /* x: signed in on a day the list of devices could not be saved: good for three days, and written down as soon as it can be */
+  if (!u.dev[c.d]) { if (!(c.x > Date.now()) || (u.gone || []).includes(c.d) || Object.keys(u.dev).length >= (u.lim || LIM)) return no('device'); u.dev[c.d] = { first: Date.now(), dn: 'A device', last: 0 }; }
+  u.cur = c.d; return u;
 }
+const aes = k => crypto.subtle.importKey('raw', k.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
 async function pwKey(env) {
+  const own = setKey(env.PW_KEY); if (own) return aes(own);
   let k = await env.CY.get('pwkey');
   if (!k) { k = b64(crypto.getRandomValues(new Uint8Array(32))); await env.CY.put('pwkey', k); }
-  return crypto.subtle.importKey('raw', ub64(k), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return aes(ub64(k));
 }
+const open1 = async (key, e) => { const [iv, ct] = e.split('.'); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(iv) }, key, ub64(ct))); };
 async function seal(env, pw) { const iv = crypto.getRandomValues(new Uint8Array(12));
   return b64(iv) + '.' + b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await pwKey(env), enc.encode(pw)))); }
-async function unseal(env, e) { if (!e) return ''; try { const [iv, ct] = e.split('.');
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(iv) }, await pwKey(env), ub64(ct))); } catch (x) { return ''; } }
+/* sealed before the key moved: opened with the old key */
+async function unseal(env, e) { if (!e) return ''; try { return await open1(await pwKey(env), e); } catch (x) {}
+  try { const k = setKey(env.PW_KEY) && await env.CY.get('pwkey'); return k ? await open1(await aes(ub64(k)), e) : ''; } catch (x) { return ''; } }
+/* once both settings are there: every readable copy is sealed again with the new key, each checked before it is saved. A week after the last one the old keys leave the storage.
+   Runs when the owner opens People; 'keys' says how far it is */
+async function moveKeys(env, L) {
+  const st = await env.CY.get('keys'); if (st === 'done' || !setKey(env.PW_KEY) || !setKey(env.SIGN_KEY)) return;
+  const key = await pwKey(env); let left = 0;
+  for (const u of L) { if (!u.e) continue; let ok = true; try { await open1(key, u.e); } catch (x) { ok = false; } if (ok) continue;
+    const pw = await unseal(env, u.e); if (!pw) { left++; continue; } const e = await seal(env, pw); if (await unseal(env, e) !== pw) { left++; continue; } u.e = e; await save(env, u); }
+  if (left) return;
+  if (!st) await env.CY.put('keys', String(Date.now()));
+  else if (Date.now() - st > 7 * 24 * HOUR) { await env.CY.delete('pwkey'); await env.CY.delete('signkey'); await env.CY.put('keys', 'done'); }
+}
 async function setPw(env, u, pw) { u.s = b64(crypto.getRandomValues(new Uint8Array(16))); u.h = await hashPw(pw, u.s); u.e = await seal(env, pw); }
 const save = (env, u) => { const x = Object.assign({}, u); delete x.cur; return env.CY.put(ukey(u.n), JSON.stringify(x)); };
 const pub = u => ({ n: u.n, owner: !!u.owner, off: !!u.off, lim: u.lim || LIM, dev: Object.entries(u.dev || {}).map(([id, d]) => Object.assign({ id }, d)),
-  tries: (u.tries || []).slice(-5), mo: u.use && u.use.m === today().slice(0, 7) ? u.use.mn : 0, last: Math.max(0, ...Object.values(u.dev || {}).map(d => d.last || 0)) });
+  tries: (u.tries || []).slice(-5), sw: (u.sw || []).slice(-5), mo: u.use && u.use.m === today().slice(0, 7) ? u.use.mn : 0, last: Math.max(0, ...Object.values(u.dev || {}).map(d => d.last || 0)) });
+/* the person's own password, asked again before something that matters; max wrong ones an hour. null when it is right, else the answer to send */
+async function askPw(env, u, p, f, max) {
+  const now = Date.now(), tk = f + ukey(u.n), kept = recent(u[f], now), seen = recent(TRY.get(tk), now);
+  if (Math.max(kept.length, seen.length) >= max) return json({ error: 'wait' }, 429);
+  if (TRY.size > 2000) TRY.clear();
+  TRY.set(tk, seen.concat(now));
+  if (await hashPw(String(p || ''), u.s) !== u.h) { u[f] = kept.concat(now); await note(save(env, u)); return json({ error: 'wrong' }, 403); }
+  TRY.delete(tk); if (u[f]) { delete u[f]; await note(save(env, u)); }
+  return null;
+}
+/* safety4: an account emptied by its person. 'er' says when, so a device that saved before then empties itself; 'e:<name>' is for apps from before, see sync and hist */
+const EMPTY = at => JSON.stringify({ v: 1, stations: [], playlists: [], groups: [], pins: [], hist: [], recent: [], liked: {}, disliked: {}, tired: {}, skipped: {}, artists: {}, lastPlay: {}, banned: {}, stats: {}, gp: {}, gone: {}, er: at });
 const okName = n => /^[\w.\- ]{2,30}$/.test(n || '');
 
 async function acct(req, env) {
@@ -140,6 +178,7 @@ async function acct(req, env) {
   let b;
   try { b = JSON.parse((await req.text()).slice(0, 4000)); } catch (e) { return json({ error: 'bad' }, 400); }
   const op = b.op, dev = String(b.dev || '').slice(0, 40), dn = String(b.dn || 'A device').slice(0, 40), now = Date.now();
+  const inn = (t, u) => { const o = { t, n: u.n, owner: !!u.owner }; return b.web ? cook(json({ ...o, ck: 1 }), t) : json(o); };
   if (op === 'status') return json({ owner: !!(await env.CY.get('owner')) });
   if (op === 'setup' || op === 'login') {
     const n = String(b.u || '').trim(), pw = String(b.p || '');
@@ -161,27 +200,44 @@ async function acct(req, env) {
       if (await hashPw(pw, u.s) !== u.h) { u[f] = kept.concat(now); await note(save(env, u)); return json({ error: 'wrong' }, 401); }
       TRY.delete(tk); delete u[f];
       if (u.off) return json({ error: 'off' }, 403);
-      if (!u.dev[dev] && Object.keys(u.dev).length >= (u.lim || LIM)) { u.tries = (u.tries || []).concat({ dn, ts: now }).slice(-10); await note(save(env, u)); return json({ error: 'devices', lim: u.lim || LIM }, 403); }
+      if (!u.dev[dev] && Object.keys(u.dev).length >= (u.lim || LIM)) {
+        /* safety5: the right password and no place left: the devices, the one unused longest first, so the person can sign one out in this one's favor. Three swaps a day */
+        const day = (u.sw || []).filter(x => now - x.ts < 24 * HOUR), id = String(b.swap || ''), out = id && u.dev[id];
+        if (!out || day.length >= SWAPS) { u.tries = (u.tries || []).filter(t => !(t.dn === dn && now - t.ts < HOUR)).concat({ dn, ts: now }).slice(-10); await note(save(env, u));
+          return json({ error: 'devices', lim: u.lim || LIM, dev: day.length >= SWAPS ? [] : Object.entries(u.dev).map(([id, d]) => ({ id, dn: d.dn, last: d.last || 0 })).sort((a, c) => a.last - c.last) }, 403); }
+        delete u.dev[id]; u.gone = (u.gone || []).concat(id).slice(-20); u.gone = u.gone.filter(x => x !== dev);
+        u.sw = (u.sw || []).concat({ dn, out: out.dn || 'A device', ts: now }).slice(-10); u.tries = (u.tries || []).filter(t => !(t.dn === dn && now - t.ts < HOUR));
+        u.dev[dev] = { first: now, dn, last: now }; await save(env, u);
+        return inn(await mint(env, u, dev, 0), u);
+      }
     }
     const known = !!u.dev[dev];
     u.dev[dev] = Object.assign(u.dev[dev] || { first: now }, { dn, last: now });
     const kept = op === 'setup' ? await save(env, u).then(() => true) : await note(save(env, u));
-    if (op === 'setup') await env.CY.put('owner', n.toLowerCase());
-    return json({ t: await mint(env, u, dev, kept || known ? 0 : now + 72 * HOUR), n: u.n, owner: !!u.owner });
+    if (op === 'setup') { await signKey(env); await env.CY.put('owner', n.toLowerCase()); }
+    return inn(await mint(env, u, dev, kept || known ? 0 : now + 72 * HOUR), u);
   }
   const me = await who(req, env);
-  if (!me) return json({ error: 'signin' }, 401);
+  if (!me) return json({ error: 'signin', why: WHY.get(req) }, 401);
   if (op === 'me') {
     const d = me.dev[me.cur];
     if (now - (d.last || 0) > 6 * HOUR) { d.last = now; await note(save(env, me)); }
-    return json({ n: me.n, owner: !!me.owner });
+    const r = json({ n: me.n, owner: !!me.owner }); return b.web ? cook(r, sent(req)) : r;
   }
-  if (op === 'out') { delete me.dev[me.cur]; me.gone = (me.gone || []).concat(me.cur).slice(-20); await save(env, me); return json({ ok: 1 }); }
+  if (op === 'out') { delete me.dev[me.cur]; me.gone = (me.gone || []).concat(me.cur).slice(-20); await save(env, me); const r = json({ ok: 1 }); return b.web ? cook(r) : r; }
+  if (op === 'wipe') {
+    const no = await askPw(env, me, b.p, 'we', TRIES); if (no) return no;
+    const k = ukey(me.n).slice(2), cur = await env.CY.get('s:' + k), at = Math.max(now, cur ? +cur.slice(0, cur.indexOf('|')) + 1 : 0);
+    await env.CY.put('e:' + k, String(at)); await env.CY.put('s:' + k, at + '|' + EMPTY(at)); await env.CY.delete('h:' + k); await env.CY.delete('sx:' + k);
+    return json({ at });
+  }
   if (!me.owner) return json({ error: 'owner' }, 403);
-  const listAll = async () => { const r = await env.CY.list({ prefix: 'u:' }), all = [];
-    for (const k of r.keys) { const u = await env.CY.get(k.name, 'json'); if (u) all.push(Object.assign(pub(u), { pw: await unseal(env, u.e) })); }
+  /* no passwords here: 'show' gives one, and only for the owner's own password */
+  const listAll = async () => { const r = await env.CY.list({ prefix: 'u:' }), all = [], full = [];
+    for (const k of r.keys) { const u = await env.CY.get(k.name, 'json'); if (u) { full.push(u); all.push(Object.assign(pub(u), { kept: !!u.e })); } }
+    if (op === 'list') await note(moveKeys(env, full));
     const m = +(await env.CY.get('m:' + today().slice(0, 7)) || 0);
-    return json({ people: all.sort((a, c) => (c.owner - a.owner) || a.n.localeCompare(c.n)), spent: m, cap: MONTH, day: DAY }); };
+    return json({ people: all.sort((a, c) => (c.owner - a.owner) || a.n.localeCompare(c.n)), spent: m, cap: MONTH, day: DAY, apk: APK }); };
   if (op === 'list') return listAll();
   const n = String(b.name || '').trim(), key = ukey(n);
   if (op === 'add') {
@@ -193,6 +249,7 @@ async function acct(req, env) {
     await env.CY.put(key, JSON.stringify(nu));
     return listAll();
   }
+  if (op === 'show') { const no = await askPw(env, me, b.p, 'wf', 5); if (no) return no; const u = await env.CY.get(key, 'json'); return u ? json({ pw: await unseal(env, u.e) }) : json({ error: 'none' }, 404); }
   const u = await env.CY.get(key, 'json');
   if (!u) return json({ error: 'none' }, 404);
   const self = u.owner;
@@ -206,7 +263,7 @@ async function acct(req, env) {
     if (ukey(nn) !== key && await env.CY.get(ukey(nn))) return json({ error: 'exists' }, 409);
     u.n = nn; if (!self) { u.g = (u.g || 0) + 1; u.dev = {}; }
     await env.CY.delete(key); await save(env, u);
-    if (ukey(nn) !== key) for (const p of ['s:', 'h:']) { const sv = await env.CY.get(p + key.slice(2)); if (sv) { await env.CY.put(p + ukey(nn).slice(2), sv); await env.CY.delete(p + key.slice(2)); } }
+    if (ukey(nn) !== key) for (const p of ['s:', 'h:', 'e:', 'sx:']) { const sv = await env.CY.get(p + key.slice(2)); if (sv) { await env.CY.put(p + ukey(nn).slice(2), sv); await env.CY.delete(p + key.slice(2)); } }
     if (self) await env.CY.put('owner', nn.toLowerCase());
     const res = await listAll(), o = await res.json();
     if (self) o.t = await mint(env, u, me.cur);
@@ -215,7 +272,7 @@ async function acct(req, env) {
   else if (op === 'off' && !self) u.off = !!b.off;
   else if (op === 'lim') u.lim = Math.max(1, Math.min(10, Math.round(+b.lim) || LIM));
   else if (op === 'rmdev') { delete u.dev[String(b.dev || '')]; u.gone = (u.gone || []).concat(String(b.dev || '')).slice(-20); u.tries = []; }
-  else if (op === 'del' && !self) { await env.CY.delete(key); await env.CY.delete('s:' + key.slice(2)); await env.CY.delete('h:' + key.slice(2)); return listAll(); }
+  else if (op === 'del' && !self) { await env.CY.delete(key); await env.CY.delete('s:' + key.slice(2)); await env.CY.delete('h:' + key.slice(2)); await env.CY.delete('sx:' + key.slice(2)); await env.CY.delete('e:' + key.slice(2)); return listAll(); }
   else return json({ error: 'bad' }, 400);
   await save(env, u);
   if (self && op === 'outall') { const o = await (await listAll()).json(); o.t = await mint(env, u, me.cur); return json(o); }
@@ -248,10 +305,14 @@ const BSYS = `You build stations for a personal music radio app called Cyren. Th
 async function dz(req, env, path, search) {
   if (!/^(search|search\/artist|artist\/\d{1,15}\/(top|related|radio)|album\/\d{1,15}|track\/\d{1,15})$/.test(path)) return new Response('Not found', { status: 404 });
   if (!await who(req, env)) return json({ error: 'signin' }, 401);
-  let r;
-  try { r = await fetch('https://api.deezer.com/' + path + search, { cf: { cacheTtl: 86400, cacheEverything: true }, signal: AbortSignal.timeout(10000) }); }
+  /* Deezer says 'too many questions' in a normal-looking (200) answer: only a real answer is kept for a day, and the app hears 'busy' */
+  const url = 'https://api.deezer.com/' + path + search, C = typeof caches === 'undefined' ? null : caches.default;
+  let r = C && await C.match(url).catch(() => null), t;
+  try { if (r) t = await r.text(); else { r = await fetch(url, { signal: AbortSignal.timeout(10000) }); t = await r.text();
+    if (/^\s*\{\s*"error"/.test(t)) return json({ error: 'busy' }, /"code"\s*:\s*800\b/.test(t) ? 404 : 503);
+    if (C && r.status === 200) await C.put(url, new Response(t, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } })).catch(() => {}); } }
   catch (e) { return json({ error: 'busy' }, 502); }
-  return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  return new Response(t, { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 }
 async function dzp(id) {
   try {
@@ -262,21 +323,37 @@ async function dzp(id) {
   } catch (e) { return new Response('Busy', { status: 502 }); }
 }
 /* 6.8: a person's saved stations, kept with their account */
-const SYNCMAX = 3e6;
+const SYNCMAX = 9e6;/* more than a phone can hold (about 5.2 million characters) */
+/* the copy as the app sends it, {"base":B,"n":length of db,"db":{"v":1,...}}: beginning, length and end are checked and it is stored as it came. Reading and rewriting
+   it took more computing than the free plan allows once the copy was large. Anything else is read in full, as before. */
+function syncRaw(t) {
+  const m = /^\{"base":(\d{1,15}),"n":(\d{1,8}),"db":(?=\{"v":1,)/.exec(t.slice(0, 80));
+  if (!m || t.length !== m[0].length + +m[2] + 1 || !t.endsWith('}}')) return null;
+  const db = t.slice(m[0].length, -1);
+  return db.includes('"stations":[') ? { base: +m[1], db } : null;
+}
 async function sync(req, env) {
   const me = await who(req, env);
   if (!me) return json({ error: 'signin' }, 401);
   const k = 's:' + ukey(me.n).slice(2), cur = await env.CY.get(k), at = cur ? +cur.slice(0, cur.indexOf('|')) : 0;
-  const now = () => cur ? new Response('{"at":' + at + ',"db":' + cur.slice(cur.indexOf('|') + 1) + '}', { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ at: 0, db: null });
+  const now = () => cur ? new Response('{"at":' + at + ',"max":' + SYNCMAX + ',"db":' + cur.slice(cur.indexOf('|') + 1) + '}', { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ at: 0, db: null });
   /* ?at=: "has anything changed since this?" is answered without sending the whole copy */
-  if (req.method === 'GET') return at && +new URL(req.url).searchParams.get('at') === at ? json({ at, same: 1 }) : now();
+  const q = new URL(req.url).searchParams;
+  /* the app could not read what it was sent: if that is really so, the copy is set aside (never deleted) and the app starts it again from its own */
+  if (req.method === 'GET' && q.get('chk') && cur) { let ok = 0; try { ok = JSON.parse(cur.slice(cur.indexOf('|') + 1)).stations.length >= 0; } catch (e) {}
+    if (!ok) { await env.CY.put('sx:' + k.slice(2), cur); await env.CY.delete(k); return json({ at: 0, db: null }); } }
+  if (req.method === 'GET') return at && +q.get('at') === at ? json({ at, same: 1, max: SYNCMAX }) : now();
   const t = await req.text();
-  if (t.length > SYNCMAX) return json({ error: 'big' }, 413);
-  let b; try { b = JSON.parse(t); } catch (e) { return json({ error: 'bad' }, 400); }
-  if (!b || !b.db || b.db.v !== 1 || !Array.isArray(b.db.stations)) return json({ error: 'bad' }, 400);
+  if (t.length > SYNCMAX) return json({ error: 'big', max: SYNCMAX }, 413);
+  let b = syncRaw(t);
+  if (!b) { try { b = JSON.parse(t); } catch (e) { return json({ error: 'bad' }, 400); }
+    if (!b || !b.db || b.db.v !== 1 || !Array.isArray(b.db.stations)) return json({ error: 'bad' }, 400);
+    /* an app from before 'er' would bring back songs heard before everything was erased */
+    const er = +await env.CY.get('e:' + k.slice(2)); if (er) { b.db.er = er; if (Array.isArray(b.db.hist)) b.db.hist = b.db.hist.filter(x => x && x.ts >= er); }
+    b.db = JSON.stringify(b.db); }
   if ((+b.base || 0) !== at) { const r = now(); return new Response(r.body, { status: 409, headers: r.headers }); }
   const nat = Math.max(Date.now(), at + 1);
-  await env.CY.put(k, nat + '|' + JSON.stringify(b.db));
+  await env.CY.put(k, nat + '|' + b.db);
   return json({ at: nat });
 }
 /* the whole listening history, apart from the copy above (which carries the newest 300 songs, as every version of the app
@@ -290,9 +367,10 @@ async function hist(req, env, u) {
   if (req.method === 'GET') return at && q === at ? json({ at, same: 1 }) : now(200);
   const t = await req.text();
   if (t.length > SYNCMAX) return json({ error: 'big' }, 413);
-  let h; try { h = JSON.parse(t).h; } catch (e) {}
+  let h, v; try { ({ h, v } = JSON.parse(t)); } catch (e) {}
   if (!Array.isArray(h)) return json({ error: 'bad' }, 400);
   if (q !== at) return now(409);
+  if (!(v >= 2)) { const er = +await env.CY.get('e:' + k.slice(2)); if (er) h = h.filter(x => x && x[0] >= er); }
   const nat = Math.max(Date.now(), at + 1);
   await env.CY.put(k, nat + '|' + JSON.stringify(h));
   return json({ at: nat });
@@ -375,6 +453,9 @@ async function snd(req, env, sub, u) {
 /* 20 Dec review S3: one small shared list of YouTube uploads per song. Listeners report an upload as the wrong recording (two different people retire it
    for everyone) and the upload a song played to the end from is remembered as proven. Only a song key and a video id are kept, plus a short scrambled
    mark of who reported, so one person counts once. GET ?k=<keys, one per line> -> {r:{key:{no:[ids],ok:id}}}; POST {k,id,v:'no'|'ok'}. 30 writes a day each. */
+/* 25 Dec: proven takes two people's votes, or one and an exact match with the record company's upload (x, said by the app); one 'wrong' takes one vote away. Up to 3 uploads
+   a song are weighed. YTV: raise it when the app's choosing rules change a lot, and the list starts fresh. The answer looks the same to every app version */
+const YTV = 2, ytvBest = e => Object.keys(e.o || {}).map(id => [id, e.o[id].length + ((e.x || {})[id] ? 1 : 0) - ((e.n || {})[id] || []).length]).filter(x => x[1] >= 2).sort((a, b) => b[1] - a[1])[0];
 const ytvId = x => typeof x === 'string' && /^[\w-]{11}$/.test(x);
 async function ytv(req, env, u) {
   const me = await who(req, env);
@@ -382,8 +463,8 @@ async function ytv(req, env, u) {
   if (req.method === 'GET') {
     const keys = (u.searchParams.get('k') || '').split('\n').filter(sndOk).slice(0, 40), by = {}, out = {};
     for (const k of keys) (by[sndSh(k)] = by[sndSh(k)] || []).push(k);
-    for (const i of Object.keys(by)) { const yv = (await env.CY.get('yv:' + i, { type: 'json', cacheTtl: 300 })) || {};
-      for (const k of by[i]) { const e = yv[k]; if (e) out[k] = { no: Object.keys(e.n || {}).filter(id => e.n[id].length >= 2), ok: e.o || '' }; } }
+    for (const i of Object.keys(by)) { const yv = (await env.CY.get('yv' + YTV + ':' + i, { type: 'json', cacheTtl: 300 })) || {};
+      for (const k of by[i]) { const e = yv[k]; if (e) out[k] = { no: Object.keys(e.n || {}).filter(id => e.n[id].length >= 2), ok: (ytvBest(e) || [''])[0] }; } }
     return json({ r: out });
   }
   if (req.method !== 'POST') return json({ error: 'no' }, 405);
@@ -392,10 +473,14 @@ async function ytv(req, env, u) {
   const day = 'yw:' + ukey(me.n).slice(2) + ':' + today(), n = +(await env.CY.get(day) || 0);
   if (n >= 30) return json({ error: 'day' }, 429);
   const tag = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ytv|' + ukey(me.n))))).slice(0, 8);
-  const sk = 'yv:' + sndSh(b.k), yv = (await env.CY.get(sk, 'json')) || {}, e = yv[b.k] = yv[b.k] || {};
-  if (b.v === 'no') { e.n = e.n || {}; const L = e.n[b.id] = e.n[b.id] || []; if (L.includes(tag)) return json({ ok: 1 }); L.push(tag); if (e.o === b.id && L.length >= 2) e.o = '';
+  const sk = 'yv' + YTV + ':' + sndSh(b.k), yv = (await env.CY.get(sk, 'json')) || {}, e = yv[b.k] = yv[b.k] || {};
+  if (b.v === 'no') { e.n = e.n || {}; const L = e.n[b.id] = e.n[b.id] || []; if (L.includes(tag)) return json({ ok: 1 }); L.push(tag); if (e.o && e.o[b.id]) { e.o[b.id] = e.o[b.id].filter(x => x !== tag); if (!e.o[b.id].length) delete e.o[b.id]; }
     const ids = Object.keys(e.n); if (ids.length > 8) delete e.n[ids[0]]; }
-  else { if (e.o === b.id || (e.n && e.n[b.id] && e.n[b.id].length >= 2)) return json({ ok: 1 }); e.o = b.id; }
+  else { const N = e.n && e.n[b.id], x = b.x === 1; if (N && N.length >= 2) return json({ ok: 1 }); e.o = e.o || {}; const L = e.o[b.id] || [];
+    if (L.includes(tag) && (!x || e.x && e.x[b.id]) || L.length >= 5) return json({ ok: 1 });
+    if (!e.o[b.id]) { const ids = Object.keys(e.o); if (ids.length >= 3) { const w = ids.sort((p, q) => e.o[p].length - e.o[q].length)[0]; if (e.o[w].length > 1) return json({ ok: 1 }); delete e.o[w]; if (e.x) delete e.x[w]; } }
+    if (N) { e.n[b.id] = N.filter(t => t !== tag); if (!e.n[b.id].length) delete e.n[b.id]; }
+    if (!L.includes(tag)) L.push(tag); e.o[b.id] = L; if (x) (e.x = e.x || {})[b.id] = 1; }
   await env.CY.put(sk, JSON.stringify(yv)); await env.CY.put(day, String(n + 1), { expirationTtl: 172800 });
   return json({ ok: 1 });
 }
@@ -443,6 +528,8 @@ async function feel(req, env, u) {
       d: String(x.desc || '').slice(0, 60), ab: String(x.about || '').slice(0, 50) });
   } catch (e) { return json({ error: 'odd', why: String(e).slice(0, 100) }, 502); }
 }
+/* web2: the web version's sign-in is kept by a cookie the server sets (a page that asks for it says web); the Android app sends its own header */
+const cook = (r, t) => { r.headers.append('set-cookie', 'cyt=' + (t || '') + '; Path=/Cyren; Max-Age=' + (t ? 31536000 : 0) + '; Secure; SameSite=Lax'); return r; };
 function json(o, status) { return new Response(JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }); }
 
 /* 20 Dec review (P5, C1): a written brief for a station, made once per starting artist or song and kept for every listener. The app treats it as a lean,
@@ -544,26 +631,42 @@ const GATE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
 <style>:root{color-scheme:dark}body{margin:0;background:#111315;color:#fff;font:17px/1.5 system-ui,-apple-system,sans-serif}main{max-width:420px;margin:0 auto;padding:calc(48px + env(safe-area-inset-top)) 24px 40px}
 img{width:56px;height:56px}h1{font-size:30px;margin:12px 0 6px}p{color:#a7a7a7;margin:0}label{display:block;margin:18px 0 6px;font-weight:600}
 input{width:100%;height:50px;border-radius:16px;border:1.5px solid #25292b;background:#1b1e20;color:#fff;padding:0 14px;font-size:17px;box-sizing:border-box}input:focus{border-color:#4DE6A6;outline:none}
-button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#i{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#ddd}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}</style></head>
-<body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given.</p><p id="i" hidden>On iPhone, add Cyren to your Home Screen first (tap Share, then Add to Home Screen), then open it there and sign in. Signing in here in Safari would count as a separate device.</p>
+#k{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#fff}
+#w ul{list-style:none;margin:24px 0 0;padding:0;border:1.5px solid #25292b;border-radius:16px;background:#1b1e20}#w li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:10px 14px 10px 16px;box-sizing:border-box}#w li+li{border-top:1px solid #33383a}#w b{display:block;font-weight:600;overflow-wrap:anywhere}#w small{display:block;color:#a7a7a7;font-size:14px}#w small.lg{color:#4DE6A6}#w p{color:#fff}#w p.er{color:#ff8a80;margin-top:14px}
+#w button{margin:0;width:auto;min-height:46px;padding:0 18px;background:#33383a;color:#fff;font-size:16px;flex:none}#w button.can{display:block;margin:12px auto 0;background:none;color:#a7a7a7}
+button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#i{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#ddd}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}#v{font-size:15px;text-align:center}</style></head>
+<body><main><img src="logo-1.webp" alt=""><h1 id="h">Cyren</h1><p id="s">Free radio that learns what you like.</p><p id="k" hidden></p><p id="i" hidden>On iPhone, sign in here first. Then tap Share and Add to Home Screen: on a recent iPhone, Cyren opens there already signed in.</p>
 <form id="f" novalidate><label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
-<label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p></form></main>
+<label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p><p id="v">Cyren is by invitation. Ask the person who sent it to you. Whoever gave you your password can see it.</p></form><div id="w" hidden></div></main>
 <script>
-const K='cyphonic.v1';let db={};try{db=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(x){}
-const dev=db.dev||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));
+const K='cyphonic.v1';let db={};try{const w=localStorage.getItem(K);try{db=JSON.parse(w||'{}')||{}}catch(x){localStorage.setItem(K+'.bad',w);k.textContent='Your saved data on this device couldn’t be read. Sign in to load your account’s copy.';k.hidden=false}}catch(x){}
+/* a link someone sent: only its kind is read, never a name in it; it opens after signing in */
+{const t={'#pl=':'a playlist','#st=':'a station','#bl=':'an invitation to blend tastes'}[location.hash.slice(0,4)];if(t){k.textContent='Someone sent you '+t+'. Sign in to open it.';k.hidden=false}}
+let dk='';try{dk=localStorage.getItem('cyphonic.dev')||''}catch(x){}const dev=db.dev||dk||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));
 const ua=navigator.userAgent,dn=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android phone':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows computer':'A device';
-const post=b=>fetch('api/acct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>({s:r.status,d:await r.json().catch(()=>({}))}),()=>({s:0,d:{}}));
-let mode='login';post({op:'status'}).then(r=>{if(r.s===200&&r.d.owner===false){mode='setup';h.textContent='Set up Cyren';s.textContent='Choose your own username and password. You’ll be the owner.';b.textContent='Create my account';p.autocomplete='new-password'}});
+const post=(b,t)=>fetch('api/acct',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{'X-Cyren-Token':t}:{}),body:JSON.stringify(b)}).then(async r=>({s:r.status,d:await r.json().catch(()=>({}))}),()=>({s:0,d:{}}));
+let mode='login';post({op:'status'}).then(r=>{if(r.s===200&&r.d.owner===false){mode='setup';h.textContent='Set up Cyren';s.textContent='Choose your own username and password. You’ll be the owner.';v.hidden=true;b.textContent='Create my account';p.autocomplete='new-password'}});
 if(/iPhone|iPad/.test(ua)&&!navigator.standalone)i.hidden=false;
+/* web2: a good sign-in still kept on this device is tried first (once), and the form shows only when it is refused or nobody answers */
+{let t0='';try{t0=sessionStorage.getItem('cyt.try')?'':String(db.tok||'')}catch(x){}if(t0.includes('.')){f.hidden=true;const i0=i.hidden;i.hidden=true;const was=s.textContent;s.textContent='Signing you in…';
+ const back=()=>{f.hidden=false;i.hidden=i0;s.textContent=was;u.focus()},tm=setTimeout(back,8000);
+ post({op:'me',web:1},t0).then(r=>{clearTimeout(tm);if(r.s!==200){back();return}try{sessionStorage.setItem('cyt.try','1')}catch(x){}location.reload()})}else try{sessionStorage.removeItem('cyt.try')}catch(x){}}
 setTimeout(()=>{if(!document.activeElement||document.activeElement===document.body)u.focus()},50);
-f.onsubmit=async ev=>{ev.preventDefault();if(!u.value.trim()||!p.value){e.textContent='Type your username and password.';return}
- b.disabled=true;e.textContent='';const r=await post({op:mode,u:u.value.trim(),p:p.value,dev,dn});b.disabled=false;
+const E=(t,x,c)=>{const n=document.createElement(t);if(x)n.textContent=x;if(c)n.className=c;return n},ago=t=>'Last used '+(t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):'never');
+let L=null;function swap(d,er){L=d;f.hidden=!!d;w.hidden=!d;w.replaceChildren();s.hidden=!!d;h.textContent=d?'You’re on '+d.dev.length+(d.dev.length===1?' device':' devices'):'Cyren';if(!d)return;
+ const ul=E('ul');d.dev.forEach((v,n)=>{const li=E('li'),sp=E('span'),bt=E('button','Sign out');sp.append(E('b',v.dn||'A device'),E('small',ago(v.last)));if(!n&&d.dev.length>1)sp.append(E('small','Unused the longest','lg'));bt.setAttribute('aria-label','Sign out '+(v.dn||'A device')+', '+ago(v.last).toLowerCase());bt.onclick=()=>{w.querySelectorAll('button').forEach(x=>x.disabled=true);go(v.id)};li.append(sp,bt);ul.append(li)});
+ const c=E('button','Cancel','can'),m=E('p',er||'','er');m.setAttribute('role','alert');c.onclick=()=>{swap();p.focus()};w.append(E('p','Pick one to sign out, and this device takes its place.'),ul,m,c);ul.querySelector('button').focus()}
+f.onsubmit=ev=>{ev.preventDefault();go('')};
+async function go(sw){if(!u.value.trim()||!p.value){e.textContent='Type your username and password.';return}
+ b.disabled=true;e.textContent='';const r=await post(Object.assign({op:mode,u:u.value.trim(),p:p.value,dev,dn,web:1},sw?{swap:sw}:{}));b.disabled=false;
  if(r.s===200&&r.d.t){let cur={};try{cur=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(x){}
   if(!cur.v)cur.v=1;Object.assign(cur,{tok:r.d.t,me:r.d.n,own:!!r.d.owner,tokAt:Date.now(),dev});localStorage.setItem(K,JSON.stringify(cur));
-  document.cookie='cyt='+r.d.t+'; path=/Cyren; max-age=31536000; secure; samesite=lax';location.reload();return}
- const x=r.d.error;e.textContent=x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':x==='short'?'Use at least 8 characters for the password.':x==='full'?'Cyren is busy until tomorrow. Try again then.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'};
+  location.reload();return}
+ const x=r.d.error;if(x==='devices'&&(r.d.dev||[]).length){swap(r.d);return}if(L&&r.s===0){swap(L,'Can’t reach Cyren. Check your internet.');return}if(L)swap();
+ e.textContent=x==='devices'&&r.d.dev?'This account is already on '+r.d.lim+' devices, and 3 were swapped today. Try again tomorrow, or ask the owner to make room.':x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':x==='short'?'Use at least 8 characters for the password.':x==='full'?'Cyren is busy until tomorrow. Try again then.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'}
 </script></body></html>`;
 
+const BUSY = GATE.replace(/<form[\s\S]*<\/script>/, '</main>').replace(/<p id="[ki]"[\s\S]*?<\/p>/g, '').replace('Cyren</h1>', 'Cyren is busy</h1>').replace('Free radio that learns what you like.', 'Try again in a minute. You are still signed in.');
 /* 6.7's relay did not work: Apple turns away requests from Cloudflare's servers (search 429, lookup 403). The browser asks
    Apple itself, as before 6.7; this only sends a 6.7 page there. */
 async function apple(req, env, path, search) {
@@ -571,18 +674,28 @@ async function apple(req, env, path, search) {
   return new Response(null, { status: 307, headers: { location: 'https://itunes.apple.com/' + path + search, 'cache-control': 'no-store' } });
 }
 
+/* web4: what a browser gets in place of sw.js while the setting SW_OFF is there: it throws the kept pages away and removes itself */
+const SW_END = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))).then(()=>self.registration.unregister())));`;
 async function file(req, rest, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Not found', { status: 404 });
   const p = rest || 'index.html';
-  if (p.endsWith('.html') && !(await who(req, env))) return new Response(GATE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  if (p === 'sw.js' && env.SW_OFF) return new Response(SW_END, { headers: { 'content-type': TYPES.js, 'cache-control': 'no-store' } });
+  let me = null;
+  if (p.endsWith('.html')) try { me = await who(req, env); } catch (e) { return new Response(BUSY, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } }); }
+  if (p.endsWith('.html') && !me) return new Response(GATE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
   /* 9.7: webp added (David: a friend on the web saw no pictures; every cover, tile and Explore picture since 9.4.2 is .webp and was refused) */
   if (!/^[\w-]+(\/[\w-]+)*\.(html|js|css|png|webp|webmanifest|json|woff2?|ttf|svg)$/.test(p)) return new Response('Not found', { status: 404 });
   let r = await fetch(RAW + p, { cf: { cacheTtl: 120, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
   if (r.status === 404) r = await fetch(RAW_MAIN + p, { cf: { cacheTtl: 120, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) return new Response('Not found', { status: 404 });
-  const ext = p.split('.').pop();
-  return new Response(r.body, { headers: { 'content-type': TYPES[ext] || 'application/octet-stream', 'x-content-type-options': 'nosniff',
-    'cache-control': ext === 'html' ? 'private, no-store' : ext === 'webmanifest' ? 'no-cache' : 'public, max-age=3600' } });
+  const ext = p.split('.').pop(), tag = (r.headers.get('etag') || '').replace(/^W\//, ''), html = ext === 'html';
+  /* web4: the page is asked for each time, and sent again only when it changed (never without the sign-in above). Lettering and pictures stay 30 days: one that changes gets a
+     new name (scripts/csp.js checks that) */
+  const h = { 'content-type': TYPES[ext] || 'application/octet-stream', 'x-content-type-options': 'nosniff',
+    'cache-control': html ? 'private, no-cache' : ext === 'webmanifest' || p === 'sw.js' ? 'no-cache' : /^(fonts|covers)\/|^logo-\d/.test(p) ? 'public, max-age=2592000' : 'public, max-age=3600' };
+  if (html) { h['x-cyren-app'] = '1'; h.vary = 'Cookie'; }
+  if (tag) { h.etag = 'W/' + tag; if ((req.headers.get('if-none-match') || '').split(',').some(x => x.trim().replace(/^W\//, '') === tag)) return new Response(null, { status: 304, headers: h }); }
+  return new Response(r.body, { headers: h });
 }
 
 export default {
