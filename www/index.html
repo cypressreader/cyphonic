@@ -1315,8 +1315,8 @@ try{const raw=localStorage.getItem(DBK);if(raw){let j=null;try{j=JSON.parse(raw)
 /* likes became per station (14 Dec 2026): a station's own thumbs up, from before, count for it */
 for(const st of DB.stations)if(!st.aw&&st.kind!=='playlist'&&!/^(liked$|mood:|mix:|shuffle$)/.test(st.sk||'')){st.aw={};for(const k in DB.liked){const l=DB.liked[k];if(l.sid===st.id){const ak=artistKey(l.a);st.aw[ak]=Math.min(3,(st.aw[ak]||0)+.6)}}}
 try{keyFix(DB)}catch(e){}
-let saveT=0;
-function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,400);syncDirty=true}
+let saveT=0,SAVES=0;
+function save(){SAVES++;clearTimeout(saveT);saveT=setTimeout(saveNow,400);syncDirty=true}
 const HISTMAX=3000;
 function saveNow(){clearTimeout(saveT);
  try{tmpTidy(DB.cur)}catch(e){}try{placeSave()}catch(e){}
@@ -1752,11 +1752,13 @@ const airOn=st=>{const d=AIRD.st[st.air];if(!d.on)Object.defineProperty(d,'on',{
 function airFits(st,ak){const d=airG(st),T=d&&CACHE.get('atag',ak);if(!T||!T.length)return null;if(!d.G)Object.defineProperty(d,'G',{value:Object.fromEntries(d.g)});
  let n=0,f=0;for(const [g,c] of T){n+=c;f+=c*(d.G[g]||0)}return f/n}
 /* the station's own style: its starting artists, and half as much the artists liked on it */
-function tagProf(st){if(st.air){const d=airG(st);return d?Object.fromEntries(d.g):null}const rt=rtOf(st),sig=TAGV+'/'+Object.keys(st.aw||{}).length;if(rt.tpN===sig)return rt.tp;rt.tpN=sig;const P={};let n=0;
+function tagProf(st){if(st.air){const d=airG(st);return d?Object.fromEntries(d.g):null}const rt=rtOf(st),sig=TAGV+'/'+likersOf(st).join('|');if(rt.tpN===sig)return rt.tp;rt.tpN=sig;const P={};let n=0;
  const add=(ak,w)=>{const T=CACHE.get('atag',ak);if(!T||!T.length)return;const s=T.reduce((a,x)=>a+x[1],0);for(const [g,c] of T)P[g]=(P[g]||0)+w*c/s;n+=w};
- for(const s of st.seeds)add(artistKey(s.a),1);for(const ak in st.aw||{})if(st.aw[ak]>0)add(ak,.5);
+ for(const s of st.seeds)add(artistKey(s.a),1);for(const ak of likersOf(st))if(!((st.aw||{})[ak]<0))add(ak,.5);
  if(n)for(const g in P)P[g]/=n;return rt.tp=n?P:null}
 const tagFit=(P,ak)=>{const T=P&&CACHE.get('atag',ak);if(!T||!T.length)return null;const s=T.reduce((a,x)=>a+x[1],0);let f=0;for(const [g,c] of T)f+=Math.min(P[g]||0,c/s);return f};
+/* the same, but only when there is enough to judge by: three style words on both sides */
+const styleOf=(st,ak)=>{const T=CACHE.get('atag',ak);if(!T||T.length<3||st.air)return null;const P=tagProf(st);return P&&Object.keys(P).length>=3?tagFit(P,ak):null};
 const tagTop=st=>{const P=tagProf(st);return P?Object.entries(P).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]):[]};
 /* P4, C3 (20 Dec review): an artist's best-known songs by how much the world plays them (Deezer's top 50, through Cyren's server), not by the order a
    search returns. A deep cut is a studio song from one of their three most-played albums that is not in their top 15 */
@@ -1951,25 +1953,34 @@ const skd=(st,k)=>(st&&keeps(st)?(st.skp||{})[k]:DB.skipped[k])||0;
 const unskip=k=>{delete DB.skipped[k];DB.stations.forEach(s=>{if(s.skp)delete s.skp[k]})};
 const allSk=()=>DB.stations.reduce((o,s)=>{for(const k in s.skp||{})o[k]=(o[k]||0)+s.skp[k];return o},Object.assign({},DB.skipped));
 function stTaste(st,ak,d){if(!st||!d||st.kind==='playlist'||!keeps(st))return;st.aw=st.aw||{};st.aw[ak]=clamp((st.aw[ak]||0)+d*.6,-3,3)}
+/* 25 Dec review: the artists you liked on this station, or kept in Try four songs. Only these add their style to the station: a song that merely played to its
+   end does not (Kendrick Lamar radio had drifted to pop that way). st.kp holds the kept ones; the liked ones are read from your likes, afresh after every save */
+const LKM={v:-1,m:new Map()};
+function likedHere(st,ak){if(st.kp&&st.kp[ak])return true;if(LKM.v!==SAVES){LKM.v=SAVES;LKM.m=new Map();for(const k in DB.liked){const l=DB.liked[k];if(!l||!l.sid)continue;let s=LKM.m.get(l.sid);if(!s)LKM.m.set(l.sid,s=new Set());s.add(artistKey(l.a))}}
+ const s=LKM.m.get(st.id);return !!(s&&s.has(ak))}
+const likersOf=st=>{likedHere(st,'');return [...new Set([...(LKM.m.get(st.id)||[]),...Object.keys(st.kp||{})])]};
 function energyTarget(st){if(st.energy!==3)return ETARGET[st.energy-1];const s=seedSound(st);return s?s.en:null}
 function seedSound(st){const s=st.seeds[0];if(!s)return null;if(s.type==='artist'){const f=st.fp;return f&&f.art&&f.e1?{en:(f.e0+f.e1)/2}:null}const c=rtOf(st).cands.get(s.type==='song'?keyOf(s.t,s.a):'');return sndOf(c)||(s.r?sndOf({r:s.r}):null)}
 /* 6.2 (David: "every station should try to stay on genre or related to its seed"): the artists a station is about. The
-   seed artists, the artists like them, a kind's own artists, the ones you liked here, and any artist the fans' lists keep
-   coming back to (two songs or more). A "fans also play" song by anyone else is a stray: often just popular with those
-   listeners. Also learns the station's kind of music from its seed artists' songs as soon as Apple has them */
+   seed artists, the artists like them, a kind's own artists and the ones you liked here. Two songs in the same fan lists no
+   longer make an artist one of them (25 Dec review: pop hits of the same year came in that way); their style decides. Also learns the station's kind of music from its seed artists' songs as soon as Apple has them */
 function relOf(st){const rt=rtOf(st);if(rt.rel&&rt.relN===rt.cands.size+'/'+rt.sim.length)return rt.rel;
  rt.relN=rt.cands.size+'/'+rt.sim.length;const ls={};let ln=0;const R=new Set([...st.seeds.map(x=>artistKey(x.a)),...(st.tagA||[]),...rt.sim.slice(0,30).map(x=>artistKey(x[0])),...((st.fp&&st.fp.core)||[]),...Object.keys((st.br&&st.br.peers)||{})]),n={},gs={};
  for(const c of rt.cands.values()){const ak=artistKey(c.a);
   if(c.src==='own'||c.src==='seed'||c.src==='sim'||c.src==='air')R.add(ak);else if(c.src==='fans'&&c.rank<80)n[ak]=(n[ak]||0)+1;
   if(c.src==='own'||c.src==='seed'){featsOf(c).forEach(x=>R.add(x));if(c.it){const l=langOf(c);ls[l]=(ls[l]||0)+1;ln++}}
   if((c.src==='own'||c.src==='seed')&&c.it&&c.it.g){const f=fam(c.it.g);gs[f]=(gs[f]||0)+1}}
- for(const k in n)if(n[k]>=2)R.add(k);
+ rt.two=new Set(Object.keys(n).filter(k=>n[k]>=2));
  if(!st.g&&st.kind!=='playlist'&&!isAuto(st)){const b=Object.entries(gs).sort((a,b)=>b[1]-a[1])[0];if(b&&b[1]>=2)st.g=b[0]}
  if(st.lang===undefined&&ln>=3&&st.kind!=='playlist'&&!isAuto(st)){const b=Object.entries(ls).sort((a,b)=>b[1]-a[1])[0];st.lang=b[0]&&b[1]>=ln*.6?b[0]:''}
  return rt.rel=R}
 /* how much a stray, or a song outside the station's kind of music, is held back, by the "how far it roams" dial (1 stay close .. 5 wander) */
 const STRAY=[1,.06,.12,.35,.7,1],OFFK=[1,1,.15,.3,.6,1];
-const stray=(st,c)=>c.src==='fans'&&!c.tag&&!isAuto(st)&&st.kind!=='playlist'&&!relOf(st).has(artistKey(c.a))&&!((st.aw||{})[artistKey(c.a)]>0);
+/* does an artist belong here? Yes when a music service names them as similar or you liked them here; otherwise when they share a fifth of the station's style.
+   With no style known yet, two songs in its fans' lists will do; with only a word or two known nobody is judged */
+const named=(st,ak)=>{const d=rtOf(st).dzK;return relOf(st).has(ak)||!!(d&&d.has(ak))||likedHere(st,ak)};
+const belongs=(st,ak)=>{if(named(st,ak))return true;const f=styleOf(st,ak);if(f!=null)return f>=.2;const T=CACHE.get('atag',ak);return !!(T&&T.length)||rtOf(st).two.has(ak)};
+const stray=(st,c)=>c.src==='fans'&&!c.tag&&!isAuto(st)&&st.kind!=='playlist'&&!belongs(st,artistKey(c.a));
 /* ---------- 6.3: the expert panel (David picked all 27) ---------- */
 /* G1: classical music played properly. A movement ("Symphony No. 5 in C Minor, Op. 67: I. Allegro con brio") belongs
    with the rest of its work, in order, and the composer (named before the colon on the album) is who it's by */
@@ -2051,7 +2062,7 @@ function scoreC(st,c,ctx){
  /* 8.0 (David: thumbs-up songs from one station "appear in the other. I want to make sure they appear there because they belong there not just
     because it has a thumbs up"): a like, and a liking for an artist, earned on another station count here only when the artist is one of this
     station's own (its seeds, artists like them, the heart of what its fans play) or was liked here. Otherwise the song competes as a stranger would */
- const LK=DB.liked[k],bel=!st.aw||!keeps(st)||(LK&&LK.sid===st.id)||st.aw[ak]>0||relOf(st).has(ak);
+ const LK=DB.liked[k],bel=!st.aw||!keeps(st)||(LK&&LK.sid===st.id)||belongs(st,ak);
  const wOf=m=>{let w;switch(c.src){
   case 'seed':w=1.15;break;
   case 'own':w=m==='familiar'?(c.rank<12?.95-c.rank*.03:.12):m==='deep'?(dcOf(c)?1-Math.max(0,c.rank-10)*.006:.1):(c.rank<5?.22:.08);break;
@@ -2071,7 +2082,7 @@ function scoreC(st,c,ctx){
  /* C2: the artist's own songs from the period the station is in now */
  if(ctx.per&&c.src==='own'&&!c.tag){const y=yearOf(c);if(y)w*=y>=ctx.per[1]&&y<=ctx.per[2]?1.5:.55}
  /* C5: this place in the hour's plan */
- if(ctx.want&&!c.tag&&c.src!=='seed'){const own=c.src==='own',W=ctx.want,hit=W==='own'?own&&!c.dc:W==='deep'?own&&dcOf(c):W==='root'||W==='heir'?c.rl===W:W==='peer'?!own&&!c.rl&&relOf(st).has(ak):!own&&!relOf(st).has(ak);
+ if(ctx.want&&!c.tag&&c.src!=='seed'){const own=c.src==='own',W=ctx.want,hit=W==='own'?own&&!c.dc:W==='deep'?own&&dcOf(c):W==='root'||W==='heir'?c.rl===W:W==='peer'?!own&&!c.rl&&belongs(st,ak):!own&&!belongs(st,ak);
   w*=hit?(W==='deep'&&!deep?6:W==='root'||W==='heir'?4:1.6):.75}
  /* C4: a mood's recipe: a tempo range, how happy or sad, and for Focus and Wind down little or no singing and nothing that demands attention */
  if(st.mr&&!c.tag){const M=st.mr,sn=sndOf(c);if(M.bpm&&sn&&!sn.est&&sn.bpm&&(sn.bpm<M.bpm[0]||sn.bpm>M.bpm[1]))w*=.5;if(M.md!=null){const m=moodOf(c);if(m!=null)w*=Math.exp(-Math.abs(m-M.md)/.8)}
@@ -2109,12 +2120,12 @@ function scoreC(st,c,ctx){
   if(!c.tag&&c.src!=='own'&&c.src!=='seed'){const dk=rtOf(st).dzK,n=(c.nv||0)+(dk&&dk.has(ak)?1:0);if(n>=3)w*=1.45+Math.min(.35,.12*(c.v||0));else if(n===2)w*=1.3;else if(c.src==='fans'&&c.rank>40)w*=.8}
   if(!c.tag&&c.src!=='own'&&c.src!=='seed'&&!isAuto(st)){
    /* P2: the artist's style tags set against the station's */
-   const P=tagProf(st),f=tagFit(P,ak);if(f!=null){if(f>0)w*=1+.4*Math.min(1,f/.5);else if(!stray(st,c)&&!((st.aw||{})[ak]>0)&&Object.keys(P).length>=3&&CACHE.get('atag',ak).length>=3)w*=STRAY[r]}
+   const f=tagFit(tagProf(st),ak);if(f>=.2)w*=1+.4*Math.min(1,f/.5);else if(f===0&&!stray(st,c)&&!likedHere(st,ak)&&styleOf(st,ak)===0)w*=STRAY[r]
    /* P5: the brief's "does not belong" list (an artist, or a style named in the song's kind or the artist's tags), and its feel words, gently */
    const B=st.br;if(B&&!LK){if(B.dont.length){const g=((c.it&&c.it.g)||'').toLowerCase()+' '+(CACHE.get('atag',ak)||[]).map(x=>x[0]).join(' ');if(B.dont.some(d=>artistKey(d)===ak||(d.length>3&&g.includes(d))))w*=Math.min(STRAY[r],.35)}
     if(X&&B.feel.length&&!st.fe){let h=0;for(const x of B.feel)if(X.f.includes(x))h++;if(h)w*=1+.1*Math.min(h,3)}}}
   /* On the air: an artist under the station's limit is held back by the range dial, twice as much when well under it. One liked here is not */
-  if(st.air&&!c.tag&&c.src!=='air'&&c.src!=='seed'&&!((st.aw||{})[ak]>0)){const f=airFits(st,ak),d=airG(st);if(d)w*=f==null?1.2/* nobody tagged them yet: as good as a middling fit, so new acts keep their place */:f>=d.f||airOn(st).has(ak)?1+.4*Math.min(1,f/.5):Math.min(1,STRAY[r]*(f>=d.f/2?2:1));
+  if(st.air&&!c.tag&&c.src!=='air'&&c.src!=='seed'&&!likedHere(st,ak)){const f=airFits(st,ak),d=airG(st);if(d)w*=f==null?1.2/* nobody tagged them yet: as good as a middling fit, so new acts keep their place */:f>=d.f||airOn(st).has(ak)?1+.4*Math.min(1,f/.5):Math.min(1,STRAY[r]*(f>=d.f/2?2:1));
    /* a station that sings in one language (Latin, K-pop and J-pop) stays in it; the list's own artists may sing in any */
    const l=(AIRD&&AIRD.st[st.air]||{}).l;if(l&&c.it&&r<5&&!l.split(' ').includes(langOf(c))&&!airOn(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
   if(st.lang&&c.it&&r<5&&!c.tag&&langOf(c)!==st.lang&&!relOf(st).has(ak))w*=[1,.08,.12,.3,.6,1][r]}
@@ -2988,7 +2999,7 @@ const MATCHW=['A step away from this station','Good match for this station','Clo
 function matchOf(st,tr){if(!st||!tr||st.kind==='playlist'||isAuto(st)&&!st.air)return '';const ak=artistKey(tr.a);let v=null;
  if(st.air){const f=airFits(st,ak);if(f!=null){const l=airG(st).f;v=f<l?airOn(st).has(ak)?1:0:f<l*1.7?1:2}}
  else if(tr.src==='seed'||st.seeds.some(x=>artistKey(x.a)===ak))v=2;
- else{const f=tagFit(tagProf(st),ak);if(f!=null)v=f<.1?0:f<.3?1:2}
+ else{const f=styleOf(st,ak);if(f!=null)v=f<.2?0:f<.35?1:2}
  if(v==null)return '';const s=sndOf(tr),te=energyTarget(st),sd=seedSound(st);
  if(s&&!s.est&&te!=null){const d=Math.abs(s.en-te);if(d>=4||(d>=2.5&&s.bpm&&sd&&sd.bpm&&bpmD(s.bpm,sd.bpm)>25))v--}
  return MATCHW[Math.max(0,v)]}
@@ -3232,7 +3243,7 @@ $('up').onclick=async()=>{
  const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
  if(DB.liked[k]){const w0=ar.w;delete DB.liked[k];ar.w=Math.max(ar.w-1,0);stTaste(st,artistKey(a),ar.w-w0);unthink(st,k);save();renderPlaying();toast('Like removed.');return}
  DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];unskip(k);if(DB.hist[0]&&DB.hist[0].k===k&&DB.hist[0].sid===st.id)DB.hist[0].l=1;
- {const w0=ar.w;ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);fpWiden(st,tr);srcLearn(st,tr,1,0);if(tr.nu)newAgain(st,tr)}rethink(st,[[tr,1]]);save();renderPlaying();
+ {const w0=ar.w;ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);SAVES++;fpWiden(st,tr);srcLearn(st,tr,1,0);if(tr.nu)newAgain(st,tr)}rethink(st,[[tr,1]]);save();renderPlaying();
  /* a thumbs up you can feel: a little burst and a buzz */
  {const b=$('up');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');const n=N();if(n&&n.tick)n.tick().catch(()=>{})}
  toast('More like this coming.',null,null,()=>aiWhy(st,tr,'liked'));
@@ -3427,13 +3438,13 @@ function wrongRec(st,tr){
  return true}
 /* Claude's changes, each through what a tap would do; one Undo puts them all back */
 function aiDo(st,d){
- const keys=['energy','adv','mode','r5','era','kw','fe','tp','aw','ban','seeds'],was=JSON.parse(JSON.stringify(keys.reduce((o,k)=>(o[k]=st[k],o),{}))),wasB=Object.assign({},DB.banned),wasW={};
+ const keys=['energy','adv','mode','r5','era','kw','fe','tp','aw','kp','ban','seeds'],was=JSON.parse(JSON.stringify(keys.reduce((o,k)=>(o[k]=st[k],o),{}))),wasB=Object.assign({},DB.banned),wasW={};
  let n=0,adds=[];
  for(const x of (Array.isArray(d.actions)?d.actions:[]).slice(0,8)){
   const nm=String(x.name||'').trim().slice(0,80),ak=nm&&artistKey(nm),lv=Math.round(+x.level||0),seedA=!isAuto(st)&&ak===artistKey(st.seeds[0].a);
   if(x.do==='ban_here'&&ak&&!seedA){st.ban=st.ban||{};st.ban[ak]=nm;n++}
   else if(x.do==='ban_everywhere'&&ak){DB.banned[ak]={n:nm,ts:nowMs()};if(st.ban)delete st.ban[ak];n++}
-  else if((x.do==='more_artist'||x.do==='less_artist')&&ak){const by=x.do==='more_artist'?1.5:-1.5,ar=touchArtist(nm);if(keeps(st)&&st.kind!=='playlist')stTaste(st,ak,by);else{/* a mix has no taste of its own: the whole app's */if(!(ak in wasW))wasW[ak]=ar.w;ar.w=clamp(ar.w+by*.6,-3,3)}n++}
+  else if((x.do==='more_artist'||x.do==='less_artist')&&ak){const by=x.do==='more_artist'?1.5:-1.5,ar=touchArtist(nm);if(keeps(st)&&st.kind!=='playlist'){stTaste(st,ak,by);if(by>0)(st.kp=st.kp||{})[ak]=1;else if(st.kp)delete st.kp[ak]}else{/* a mix has no taste of its own: the whole app's */if(!(ak in wasW))wasW[ak]=ar.w;ar.w=clamp(ar.w+by*.6,-3,3)}n++}
   else if((x.do==='more_genre'||x.do==='less_genre')&&nm){st.kw=st.kw||{};st.kw[nm.toLowerCase()]=x.do==='more_genre'?1:-1;n++}
   else if((x.do==='more_feel'||x.do==='less_feel')&&FEELS.includes(nm.toLowerCase())){st.fe=st.fe||{};st.fe[nm.toLowerCase()]=x.do==='more_feel'?1:-1;n++}
   else if((x.do==='more_topic'||x.do==='less_topic')&&/^[a-z' -]{2,24}$/i.test(nm)){st.tp=st.tp||{};st.tp[nm.toLowerCase()]=x.do==='more_topic'?1:-1;n++}
@@ -6021,7 +6032,7 @@ function tuneAct(act,o){
  tuneStop();const st=T.st;let yes=0,no=0;
  T.picks.forEach((c,i)=>{const v=T.say[i],ar=touchArtist(c.a,c.it);
   const w0=ar.w;
-  if(v===1){yes++;ar.w=Math.max(ar.w,0)+.5;stTaste(st,artistKey(c.a),ar.w-w0);fpWiden(st,c);c.tag='thumb';c.src='thumb';c.by=c.t;st.queue=st.queue.filter(q=>q.k!==c.k);st.queue.unshift(c)}
+  if(v===1){yes++;ar.w=Math.max(ar.w,0)+.5;stTaste(st,artistKey(c.a),ar.w-w0);(st.kp=st.kp||{})[artistKey(c.a)]=1;fpWiden(st,c);c.tag='thumb';c.src='thumb';c.by=c.t;st.queue=st.queue.filter(q=>q.k!==c.k);st.queue.unshift(c)}
   if(v===-1){no++;st.no=st.no||{};st.no[c.k]={t:c.t,a:c.a,ts:nowMs()};stTaste(st,artistKey(c.a),-.3);st.queue=st.queue.filter(q=>artistKey(q.a)!==artistKey(c.a)||q.tag)}});
  TUNE=null;st.tuned=1;{const L=[];T.picks.forEach((c,i)=>{if(T.say[i])L.push([c,T.say[i]])});rethink(st,L)}save();closeSheet();if(curSt()===st){fillQueue(st);renderUpNext()}
  toast(yes+no?`Tuned: ${yes?yes+(yes===1?' song fits':' songs fit'):''}${yes&&no?', ':''}${no?no+(no===1?' doesn’t':' don’t'):''}.`:'Nothing changed.');

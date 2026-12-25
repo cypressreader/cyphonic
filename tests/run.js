@@ -1651,7 +1651,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const w2 = scoreC(s, a, c0);
       const own = [...rtOf(s).cands.values()].find(c => c.src === 'own');
       return { w1, w2, st1, st2: stray(s, a), g, own: own && stray(s, own) }; });
-    ok(r.st1 && !r.st2, 'a fans-also-play song by an artist nothing else ties to the station is a stray; once the fans lists bring that artist up twice, it is not: ' + JSON.stringify(r));
+    ok(r.st1 && !r.st2, 'a fans-also-play song by an artist nothing else ties to the station is a stray; while no style is known, a second song in the fans lists is enough: ' + JSON.stringify(r));
     ok(r.w1 > 0 && r.w1 < r.w2 * .6, 'a stray is held back (Mostly close, the usual range): ' + JSON.stringify(r));
     ok(r.own === false, 'the seed artist’s own songs are never strays');
     ok(!!r.g, 'the station knows its kind of music: ' + r.g);
@@ -1659,6 +1659,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const wd = await S(page, () => { const s = window.__cy.curSt(), c0 = { ex: new Set(), last: '', cnt: {}, relax: true }, a = addCand(s, mkTrack('Lone Song', 'Another Lone Band', { src: 'fans', rank: 3 }));
       TEST.noRandom = true; s.r5 = 3; const near = scoreC(s, a, c0); s.r5 = 5; const wander = scoreC(s, a, c0); s.r5 = 1; const close = scoreC(s, a, c0); delete s.r5; TEST.noRandom = false; return { close, near, wander }; });
     ok(wd.wander > wd.near * 1.8 && wd.near > wd.close * 2, 'the Range dial sets how far a station strays: Stay close least, Wander freely: ' + JSON.stringify(wd));
+    await ctx.close();
+  };
+  tests['25 Dec review: pop hits of the same year stay off a rap station: style decides who belongs, and a song that merely finished adds none'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const r = await S(page, () => { const st = curSt(), rt = rtOf(st), o = {}, sa = artistKey(st.seeds[0].a); TEST.noRandom = true; st.aw = {}; delete st.kp;
+      const T = (a, L) => { CACHE.set('atag', artistKey(a), L); TAGV++; }, mk = (t, a) => addCand(st, mkTrack(t, a, { src: 'fans', rank: 12 }));
+      const sc = a => scoreC(st, rt.cands.get(keyOf('Tune', a)), { ex: new Set(), last: '', cnt: {}, relax: true });
+      const L = ['Pop Star', 'Rap Friend', 'Named Star', 'Two Words', 'Liked Pop']; L.forEach(a => { mk('Tune', a); mk('Tune Two', a); });
+      for (const c of rt.cands.values()) if (c.it) c.it.g = '';
+      T(st.seeds[0].a, [['west coast hip hop', 5], ['conscious hip hop', 4], ['hip hop', 3], ['pop', 1]]); rt.dzK = new Set(); const b = Object.fromEntries(L.map(a => [a, sc(a)]));
+      const pop = [['pop', 3], ['dance pop', 3], ['bedroom pop', 3]]; T('Pop Star', pop); T('Named Star', pop); T('Liked Pop', pop); T('Rap Friend', [['conscious hip hop', 3], ['hip hop', 3], ['jazz rap', 2]]); T('Two Words', [['pop', 2], ['r&b', 1]]);
+      rt.dzK = new Set([artistKey('Named Star')]); const kp = a => { st.kp = a === 'Liked Pop' ? { [artistKey(a)]: 1 } : {}; }; o.w = L.map(a => { kp(a); return +(sc(a) / b[a]).toFixed(3); }); kp(''); o.two = rt.two.has(artistKey('Pop Star')); o.str = STRAY[rng(st)];
+      o.match = L.map(a => { kp(a); return matchOf(st, rt.cands.get(keyOf('Tune', a))); }); delete st.kp;
+      /* thirty finished songs by the pop star add nothing; a Keep and a Like do; taking the like back takes it away */
+      const P = () => +((tagProf(st) || {})['bedroom pop'] || 0).toFixed(2); for (let i = 0; i < 30; i++) nudge('Pop Star', .06, st); o.done = [P(), st.aw[artistKey('Pop Star')] > 0];
+      DB.liked.zz = { t: 'Tune', a: 'Pop Star', ts: 1, lp: 1, sid: st.id }; save(); o.liked = P(); delete DB.liked.zz; save(); o.back = P();
+      aiDo(st, { actions: [{ do: 'more_artist', name: 'Pop Star' }] }); o.more = P(); TEST.noRandom = false; return o; });
+    ok(r.two && Math.abs(r.w[0] - r.str) < 0.01, 'an artist who shares under a fifth of the style, named by no service, is held back to an eighth though two songs are in the fan lists: ' + JSON.stringify(r.w));
+    ok(r.w[1] > 1.3 && r.w[2] >= 0.99 && r.w[3] > 0.5, 'one in the station’s style is lifted; one a music service names, and one with only two style words known, are not judged');
+    ok(r.match[0] === 'A step away from this station' && r.match[1] === 'Close match for this station' && r.match[2] === r.match[0] && !r.match[3], 'Info says a good match only when the style really matches, and nothing when too little is known: ' + r.match.join(' | '));
+    ok(r.done[0] === 0 && r.done[1] && r.liked > 0 && r.back === 0 && r.more > 0, 'finished songs add no style to a station, a Like or a word to Cyren does: ' + JSON.stringify(r));
     await ctx.close();
   };
   tests['6.3: the expert panel: spacing, the clock, tempo, mood, learning, genre rules'] = async () => {
@@ -4303,16 +4325,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['8.0: a thumbs up from another station counts here only where the song belongs'] = async () => {
-    const { ctx, page } = await open({ test: { fast: true } });
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
     await page.waitForFunction(() => [...rtOf(window.__cy.curSt()).cands.values()].filter(c => c.src === 'fans').length > 5, null, { timeout: 10000 });
     const r = await S(page, () => { const DB = window.__cy.DB, st = window.__cy.curSt(), rel = relOf(st), C = [...rtOf(st).cands.values()].filter(c => !c.tag && !DB.liked[c.k] && !DB.lastPlay[c.k]);
-      const out = C.find(c => c.src === 'fans' && !rel.has(artistKey(c.a)) && !DB.artists[artistKey(c.a)]), inn = C.find(c => c.src === 'own' && c.k !== st.now.k);
+      const out = C.find(c => c.src === 'fans' && !belongs(st, artistKey(c.a)) && !DB.artists[artistKey(c.a)]), inn = C.find(c => c.src === 'own' && c.k !== st.now.k);
       if (!out || !inn) return { miss: [!!out, !!inn] };
       const sc = c => { TEST.noRandom = true; const v = scoreC(st, c, { ex: new Set(), last: '', cnt: {}, relax: true, slot: 0 }); TEST.noRandom = false; return v; };
       const like = (c, sid) => { DB.liked[c.k] = { t: c.t, a: c.a, ts: 1, lp: 1, sid }; DB.artists[artistKey(c.a)] = Object.assign(DB.artists[artistKey(c.a)] || { p: 0 }, { w: 2, p: 3 }); };
       const o0 = sc(out), i0 = sc(inn); like(out, 'another'); like(inn, 'another'); const o1 = sc(out), i1 = sc(inn);
-      DB.liked[out.k].sid = st.id; const o2 = sc(out);
+      DB.liked[out.k].sid = st.id; SAVES++; const o2 = sc(out);
       return { o0, o1, o2, i0, i1 }; });
     /* the scorecard's notes: each play remembers what kind of pick it was and how it ended */
     const t0 = await title(page); await page.click('#up'); await page.click('#next'); await waitTitleChange(page, t0);
@@ -4805,7 +4827,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       T('Mist Pop', [['dream pop', 6], ['chillwave', 4]]); T('Heavy Seven', [['alternative metal', 6], ['nu metal', 3], ['alternative rock', 1]]); T('Half In', [['alternative rock', 7], ['shoegaze', 2]]); T('Liked Heavy', [['metal', 5]]);
       /* the night's file has no style words: nothing is held back */
       o.noG = [0, 1].map(i => sc(mk('Tune', ['Mist Pop', 'Heavy Seven'][i])) / no[i]);
-      d.g = [['shoegaze', 1], ['dream pop', 1], ['alternative rock', .05]]; d.f = .3; st.aw = Object.assign(st.aw || {}, { [artistKey('Liked Heavy')]: 1 });
+      d.g = [['shoegaze', 1], ['dream pop', 1], ['alternative rock', .05]]; d.f = .3; st.aw = Object.assign(st.aw || {}, { [artistKey('Liked Heavy')]: 1 }); st.kp = { [artistKey('Liked Heavy')]: 1 };
       const like0 = 1 + .3 * 1; o.w = ['Mist Pop', 'Heavy Seven', 'Half In', 'Blank Act', 'Liked Heavy'].map((a, i) => sc(mk('Tune', a)) / no[i]);
       o.rng = rng(st); o.old = rng({ air: 'S01', near: 3 }); o.set = rng({ air: 'S01', near: 3, r5: 5 }); o.strayW = STRAY[2];
       st.r5 = 5; o.wander = sc(mk('Tune', 'Heavy Seven')) / no[1]; delete st.r5;
