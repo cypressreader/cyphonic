@@ -48,6 +48,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const text = (page, sel) => page.locator(sel).innerText();
   /* "Playing from" opens the switcher; its first row opens this station's settings */
   const openSt = async (page, pg) => { await page.click('#stBtn'); await page.locator('#sheetBody [data-o=station]').click(); await page.waitForSelector('#sheet.show'); await page.evaluate(() => { const d = document.getElementById('stMore'); if (d) d.open = true; }); if (pg) await page.locator('#sheetBody [data-o=stp][data-pg=' + pg + ']').click(); };
+  /* My Cyren shows on Home from the second station on */
+  const second = page => S(page, () => { const D = window.__cy.DB; if (!D.stations.some(s => s.id === 'second')) D.stations.push({ id: 'second', sk: 'a|queen', name: 'Queen radio', seeds: [{ type: 'artist', a: 'Queen' }], mode: 'familiar', energy: 3, when: 1, now: null, queue: [], saved: false }); window.renderHome(); });
   const title = page => page.locator('#title').innerText();
   const toastText = page => page.locator('#toastMsg').innerText();
   const S = (page, fn, arg) => page.evaluate(fn, arg);
@@ -1309,7 +1311,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.id === 'forgot' && s.now; }, null, { timeout: 8000 });
     ok(/^Old Song \d+$/.test(await title(page)) && (await text(page, '#why')).trim() === 'You liked this', 'the tile plays liked songs not heard in months');
     /* the time of day */
-    await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mycMoods [data-mym]');
+    await page.goto(page.url().split('#')[0] + '#start'); await second(page); await page.waitForSelector('#mycMoods [data-mym]');
     eq(await page.locator('#mycMoods [data-mym]').first().innerText(), 'Anything', 'with little history My Cyren offers the usual moods');
     const part = await S(page, () => { const D = window.__cy.DB, id = D.stations.find(s => /^s\|/.test(s.sk)).id; D.stations.find(s => s.id === id).energy = 2; for (let i = 1; i <= 10; i++) D.hist.push({ k: 'h' + i, t: 'H' + i, a: 'B', sid: id, sn: 'x', ts: Date.now() - i * 7 * 864e5 }); window.renderHome(); const h = new Date().getHours(); return h < 5 ? 'Late night' : h < 11 ? 'Morning' : h < 17 ? 'Afternoon' : h < 22 ? 'Evening' : 'Late night'; });
     await shot(page, 'disc-home');
@@ -2174,9 +2176,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(true, 'the playing song shows the tempo CyPhonic heard');
     ok(await S(page, () => { const c = window.__cy, k = c.curSt().now.k; return Array.isArray(c.CACHE.get('snd2', k)); }), 'and it is remembered for next time');
     /* the offer to tune a new station */
-    await page.waitForFunction(() => /New station\./.test(document.getElementById('toastMsg').textContent), null, { timeout: 8000 });
-    eq(await text(page, '#toastAlt'), 'Try four songs', 'a new station offers to be tuned');
-    await page.click('#toastAlt'); await page.waitForSelector('#tuneList li');
+    ok(!(await S(page, () => document.querySelector('[data-tune4]'))), 'nothing during the first song');
+    for (let i = 0; i < 2; i++) { const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0); }
+    await page.waitForSelector('#why [data-tune4]'); eq((await text(page, '#why')).trim(), 'Want it closer to your taste? Judge four short clips.', 'start8: the third song offers it, in the line under the artist'); await shot(page, 'tune-tip');
+    ok(!(await S(page, () => /New station/.test(document.getElementById('toastMsg').textContent))) && await S(page, () => { const b = document.querySelector('[data-tune4]').getBoundingClientRect(), a = document.getElementById('art').getBoundingClientRect(); return b.height >= 40 && b.top > a.bottom - 20; }), 'and never over the cover');
+    await page.click('[data-tune4]'); await page.waitForSelector('#tuneList li');
     eq(await page.locator('#tuneList li').count(), 4, 'four songs are offered');
     const picks = await S(page, () => [...document.querySelectorAll('#tuneList li b')].map(b => b.textContent));
     const artists = await S(page, () => [...document.querySelectorAll('#tuneList li small')].map(b => b.textContent));
@@ -2608,7 +2612,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await b.click(); ok(await S(page, () => { const s = window.__cy.curSt(); return !s.cn && !s.kw && !s.fe; }) && !(await page.locator('#sheetBody .so').count()), 'it clears them');
     await page.click('#toastBtn'); ok(await S(page, () => { const s = window.__cy.curSt(); return s.cn === 'More piano, fewer ballads.' && s.kw.piano === 1 && s.fe.calm === 1; }) && /More piano/.test(await text(page, '#sheetBody .so')), 'and Undo brings them back, on the station and on the sheet');
     await page.click('#sheetClose'); await sleep(300);
-    await S(page, () => { location.hash = 'start'; }); await page.waitForSelector('#mycMoods [data-mym=wind]'); await page.click('#mycMoods [data-mym=wind]');
+    await S(page, () => { location.hash = 'start'; }); await second(page); await page.waitForSelector('#mycMoods [data-mym=wind]'); await page.click('#mycMoods [data-mym=wind]');
     await page.waitForFunction(() => window.__cy.curSt().sk === 'shuffle'); await S(page, () => { location.hash = 'start'; }); await sleep(300);
     ok(/^Wind down: /.test(await text(page, '#mycSub')), 'the card says the mood it is in: ' + await text(page, '#mycSub'));
     const later = h => S(page, h => { window.__CYTEST.clockSkew = h * 3600e3; window.cyAway(true); window.cyAway(false); return [window.__cy.DB.mym, document.getElementById('mycSub').textContent, document.querySelector('#mycMoods [aria-pressed=true]').dataset.mym]; }, h);
@@ -2761,14 +2765,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       D.artists['fleetwood mac'] = { n: 'Fleetwood Mac', w: 1, p: 1 }; set(two); out.liked = moodSeeds()[0]; out.w = (D.artists.eagles || {}).w || 0; delete D.artists['fleetwood mac'];
       /* My Cyren: only On the air, on one day and on two */
       D.stations = [{ id: 'a1', sk: 'air:S05', air: 'S05', name: 'Chrome Heart Club', seeds: [{ type: 'artist', a: 'Robyn' }], when: 1, queue: [] }];
-      set([row('Robyn', 1, t, 'f', 'a1'), row('Robyn', 2, t + 6e4, 'f', 'a1')]); out.air1 = shufSrc().length; set([row('Robyn', 1, t, 'f', 'a1'), row('Robyn', 2, t - 24 * H, 'f', 'a1')]); out.air2 = shufSrc().length; renderHome(); out.myc = !document.getElementById('myc').hidden && document.getElementById('mycSub').textContent;
+      set([row('Robyn', 1, t, 'f', 'a1'), row('Robyn', 2, t + 6e4, 'f', 'a1')]); out.air1 = shufSrc().length; set([row('Robyn', 1, t, 'f', 'a1'), row('Robyn', 2, t - 24 * H, 'f', 'a1')]); out.air2 = shufSrc().length; renderHome(); out.my1 = document.getElementById('myc').hidden; D.stations.push({ id: 'q', name: 'Queen radio', seeds: [{ type: 'artist', a: 'Queen' }], when: 1, queue: [] }); renderHome(); out.myc = !document.getElementById('myc').hidden && document.getElementById('mycSub').textContent;
       return out; });
     ok(!R.oneDay.moods && !R.oneDay.mix && R.oneDay.cold === 8 && /^Play a few songs/.test(R.oneDay.sub), 'one day is not enough: ' + JSON.stringify(R.oneDay));
     ok(!R.night.moods, 'and 2 AM is still that day');
     ok(R.two.moods === 'Eagles,Toto' && R.two.mix === 1 && R.two.cold === 0 && R.two.gem === 2 && R.two.sub === 'Made from what you play. Likes make them closer.', 'two days open moods, mixes and gems: ' + JSON.stringify(R.two));
     ok(R.skips.moods === 'Eagles' && R.no.moods === 'Eagles', 'more skips than finishes, or one song turned down, keeps an artist out');
     ok(R.liked === 'Fleetwood Mac' && R.w === 0, 'liked artists go first, and finishing songs is still no like');
-    ok(R.air1 === 0 && R.air2 === 1 && R.myc === 'An endless mix from Chrome Heart Club', 'My Cyren counts On the air from the second day: ' + R.myc);
+    ok(R.air1 === 0 && R.air2 === 1 && R.my1 && R.myc === 'One endless mix of your 2 stations', 'My Cyren counts On the air from the second day, and shows once there are two stations: ' + R.myc);
     await ctx.close();
   };
 
@@ -2807,6 +2811,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => /New Single/.test(document.getElementById('title').textContent), null, { timeout: 8000 });
     ok(true, 'tapping a new song plays it');
     await ctx.close();
+  };
+
+  tests['start3: eight artists a day, finds are kept, and one slim row on Home'] = async () => {
+    const { ctx, page, m } = await open({ mock: { audioSeconds: 30 } }); await page.waitForSelector('#v-start.on');
+    const D = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    const r = await S(page, async D => { const c = window.__cy, B = c.DB, asked = [], out = {}; const song = (t, a, d) => ({ t, a, d, prev: 'http://audio.test/x', art: '', aid: 1, ms: 2e5 });
+      for (let i = 0; i < 95; i++) B.artists['band ' + i] = { n: 'Band ' + i, w: 100 - i, id: 1000 + i, p: 1 };
+      itRecent = async id => { asked.push(id - 1000); const a = 'Band ' + (id - 1000); if (asked.off) throw 0;
+        return { 0: [song('Zero New', a, D[3])], 1: [song('Old Hit', a, D[2])], 2: [song('Reissued (2026 Mix)', a, D[1]), song('Reissued', a, D[400])], 3: [song('Too Old', a, D[70])], 4: [song('Not Yet', a, D[-3])], 5: [song('Five New', a, D[10])] }[id - 1000] || []; };
+      B.liked[keyOf('Old Hit', 'Band 1')] = { t: 'Old Hit', a: 'Band 1', ts: 1 };
+      const go = async () => { asked.length = 0; delete (B.news || {}).day; await loadNews(); return asked.slice(); };
+      out.d1 = await go(); out.items = B.news.items.map(n => n.t).join(); out.d2 = await go(); out.keep = B.news.items.map(n => n.t).join();
+      const all = new Set([...out.d1, ...out.d2]); let days = 2; while (all.size < 95 && days < 40) { (await go()).forEach(x => all.add(x)); days++; } out.days = days;
+      asked.off = 1; await go(); out.off = B.news.items.length; asked.off = 0; const q = itq.n;
+      B.news.items.push({ t: 'Ancient', a: 'Band 9', d: D[61], it: {} }); await go(); out.pruned = !B.news.items.some(n => n.t === 'Ancient');
+      out.row = document.getElementById('newRow').innerText.replace(/\s+/g, ' '); out.want = 'New from Band 0 Zero New Out ' + new Date(D[3] + 'T12:00:00').toLocaleDateString([], { weekday: 'long' }); return out; }, Object.fromEntries([-3, 1, 2, 3, 10, 61, 70, 400].map(n => [n, D(n)])));
+    ok(r.d1.join() === '0,1,2,3,4,5,6,7' && r.d2.join() === '0,1,2,8,9,10,11,12' && r.days <= 20, 'the top three every day and the next five in turn, everyone inside three weeks: ' + r.days + ' days');
+    ok(r.items === 'Zero New,Five New' && r.keep === r.items && r.off === 2 && r.pruned, 'only songs that are really new, kept from day to day and through a day with no signal, gone after 60 days: ' + r.items);
+    eq(r.row.trim().replace(/^B0 /, ''), r.want, 'one row on Home'); await noOverflow(page, 'Home with a new song'); await shot(page, 'new-row');
+    const g = await S(page, () => { const B = window.__cy.DB, row = () => { newsRow(); return document.getElementById('newRow').hidden ? '' : document.querySelector('#newRow b').textContent; }, out = {}; window.__CYTEST.clockSkew = 8 * 864e5; out.week = row(); window.__CYTEST.clockSkew = 0; for (const k in B.news.sh) if (/five/.test(k)) delete B.news.sh[k]; B.hist.unshift({ k: keyOf('Zero New', 'Band 0'), t: 'Zero New', a: 'Band 0', ts: Date.now() }); out.heard = row(); B.news.items = []; out.none = row();
+      B.fresh = { week: fridayKey(), tracks: [{ k: 'a|b', t: 'b', a: 'a', it: {} }] }; renderMfy(); out.f1 = !!document.querySelector('[data-mfy=fresh]'); B.fresh.week = 'old'; renderMfy(); out.f2 = !!document.querySelector('[data-mfy=fresh]'); return out; });
+    ok(g.week === 'Five New' && g.heard === 'Five New' && g.none === '' && g.f1 && !g.f2, 'it goes after seven days or once heard, and an old Fresh finds is gone from Home: ' + JSON.stringify(g));
+    await ctx.close();
+    /* Home alone does the looking, and the row plays */
+    const c2 = await open({ mock: { audioSeconds: 30 } }); await startSong(c2.page, 'dreams', 'Dreams'); await waitQueue(c2.page, 6); await c2.page.click('#up'); await goTo(c2.page, 'start');
+    await c2.page.waitForSelector('#newRow [data-newk]', { timeout: 15000 }); await c2.page.click('#newRow [data-newk]'); await c2.page.waitForFunction(() => /New Single/.test(document.getElementById('title').textContent), null, { timeout: 8000 });
+    await goTo(c2.page, 'start'); ok(await c2.page.locator('#newRow').isHidden(), 'found from Home, played with a tap, then gone'); await c2.ctx.close();
   };
 
   tests['when the services misbehave'] = async () => {
@@ -3681,7 +3712,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(ratio(c.ink, c.bg) >= 7 && ratio(c.soft, c.bg) >= 4.5 && ratio(c.soft, c.panel) >= 4.5 && ratio(c.acc, c.bg) >= 4.5 && ratio(c.on, c.mint) >= 4.5, m + ': words, quiet words and green words are readable on their backgrounds: ' + [ratio(c.ink, c.bg), ratio(c.soft, c.bg), ratio(c.soft, c.panel), ratio(c.acc, c.bg), ratio(c.on, c.mint)].map(v => v.toFixed(1)).join(' '));
       await shot(page, 'v40-player-' + m);
     }
-    await page.reload(); await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#mycMoods .chip');
+    await page.reload(); await page.goto(page.url().split('#')[0] + '#start'); await second(page); await page.waitForSelector('#mycMoods .chip');
     eq((await look(page))[0], 'dark', 'the choice is remembered after the app restarts');
     /* shapes */
     eq(await S(page, () => getComputedStyle(document.querySelector('#mycMoods .chip')).borderRadius), '8px', 'mood buttons have the small corners of the covers, not a pill');
@@ -3742,6 +3773,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.au.currentTime > 15), 'a car or headset can step 15 seconds forward');
     /* Home */
     await page.goto(page.url().split('#')[0] + '#start'); await page.waitForSelector('#v-start.on');
+    ok(await page.locator('#myc').isHidden(), 'start8: one station does not show twice'); await second(page);
     ok(await page.locator('#v-start .hero').isHidden() && await page.locator('#myc').isVisible(), 'Home now leads with My Cyren and stops explaining itself');
     eq(await page.locator('#jbiTiles .jt').count(), 1, 'Jump back in shows the station you played');
     ok(/Dreams radio/.test(await text(page, '#jbiTiles')) && /Now playing/.test(await text(page, '#jbiTiles')), 'and marks the one that is on');
