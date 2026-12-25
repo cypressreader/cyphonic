@@ -396,6 +396,7 @@ html{overflow-x:clip}
 /* the alarm's page: seven round days, and its buttons one over two */
 .wkd{display:flex;justify-content:space-between;margin-top:12px}.wkd button{width:44px;height:44px;flex:none;margin:0 -2px;padding:0;border:1.5px solid var(--soft);border-radius:50%;background:none;color:var(--ink);font-size:15px;font-weight:600}
 .wkd button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:var(--on);font-weight:700}
+.wkk small{display:block;color:var(--soft);font-size:15px;margin-top:2px}.wind{display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--soft);font-size:13px}.wind svg{width:100%;height:48px;margin-bottom:4px}.wind .l{fill:none;stroke:var(--mint);stroke-width:2.5;stroke-linecap:round}.wind .f{fill:var(--mint);opacity:.16}
 .wks{font-size:14px}.wkk{cursor:pointer;margin-top:8px;border:0}.wkk input{width:26px;height:26px;accent-color:var(--mint);flex:none}#wkNote{margin-top:12px}#wkNote .btn{display:flex;margin-top:8px}.wkb{margin-top:16px}.wkb .btn{flex:1;justify-content:center;white-space:nowrap}.wkb .solid{flex-basis:100%}
 :root[data-look=light] .art,:root[data-look=light] .mini{box-shadow:0 8px 22px rgb(0 0 0/.18)}
 :root[data-look=light] input[role=switch]:checked::before{background:var(--on)}
@@ -1923,7 +1924,7 @@ const SIT={t:0,n:0},ARC15=[0,.5,1,1.8,-.6,0,.5,1,1.4,1.8,2,1.2,.4,-.6,-1.4];
 const sitN=()=>nowMs()-SIT.t>30*60e3?-1:SIT.n;
 function sitTick(){const t=nowMs();SIT.n=t-SIT.t>30*60e3?0:SIT.n+1;SIT.t=t}
 const arcPos=st=>{const n=sitN();return (n<0?0:n+1)+(st.queue||[]).length};
-function arcTarget(st,pos){const b=st.energy!==3?ETARGET[st.energy-1]:(seedSound(st)||{}).en;if(b==null)return null;if(st.energy!==3)return b;
+function arcTarget(st,pos){const wd=windAt(st);if(wd!=null)return wd;const b=st.energy!==3?ETARGET[st.energy-1]:(seedSound(st)||{}).en;if(b==null)return null;if(st.energy!==3)return b;
  return clamp(b+ARC15[(pos==null?arcPos(st):pos)%15]*(b<=4.5||/focus|sleep|wind down|calm|mellow|chill/i.test(st.name||'')?.5:1)+dayLean(st),1,10)}
 /* 6.3 R4: a little calmer late at night, a little brighter on weekday mornings (an energy you set yourself wins) */
 function dayLean(st){if(isAuto(st))return 0;const d=new Date(nowMs()),h=d.getHours(),w=d.getDay();return h>=22||h<5?-1:w>0&&w<6&&h>=6&&h<10?.7:0}
@@ -2120,7 +2121,8 @@ function scoreC(st,c,ctx){
  if(!c.tag&&st.g==='classical'){const mv=mvtOf(c);if(mv&&mv.n!=='I')w*=.3}
  /* the arc: each slot has an energy to aim for (the dial, off center, sets a fixed one); a song nobody has measured is neither favored nor shut out */
  const s=sndOf(c),real=!!(s&&!s.est);
- if(st.energy!==3)w*=s?Math.exp(-Math.abs(s.en-ETARGET[st.energy-1])/1.8):.3;
+ if(ctx.wind!=null){const F=MOODR.wind;w*=s?Math.exp(-Math.abs(s.en-ctx.wind)/1.8):.3;if(real&&s.bpm>F.bpm[1])w*=.6;if(X&&!c.tag)for(const x of X.f)if(F.fe[x])w*=F.fe[x]>0?1.3:.15}
+ else if(st.energy!==3)w*=s?Math.exp(-Math.abs(s.en-ETARGET[st.energy-1])/1.8):.3;
  else if(!c.tag&&ctx.tgt!=null)w*=real?Math.exp(-Math.abs(s.en-ctx.tgt)/(s.own?5:2.5)):.55;/* F6: a reading only the phone made counts half */
  /* flow: close in energy and tempo to the song before, and a key that mixes with it */
  /* G3: tempo and key matter most on dance stations and least on folk, country and classical ones */
@@ -2143,7 +2145,7 @@ function scoreC(st,c,ctx){
  if(!c.tag&&ctx.plong&&c.it&&c.it.ms>420000&&!/^(jazz|classical)$/.test(st.g||'')&&!/ambient|new age|post-rock|drone/i.test(c.it.g||''))w*=.2;
  /* the fingerprint: songs from far outside the seed's years or energy are leaned away from, the fans' core artists leaned toward */
  const fp=ctx.fp;if(fp&&!c.tag){const y=!st.era&&fp.y0&&yearOf(c);if(y){if(TIGHTY.includes(st.g)||fp.y0<1976)w*=Math.exp(-Math.max(0,fp.y0-4-y,y-fp.y1-4)/2.5);else w*=Math.exp(-Math.max(0,fp.y0-y,y-fp.y1)/12)}
-  if(real&&fp.e1&&st.energy===3)w*=Math.exp(-Math.max(0,fp.e0-s.en,s.en-fp.e1)/3);if(st.energy===3&&ctx.core&&(ctx.core.has(ak)||fp.core.includes(ak)))w*=1.2}
+  if(real&&fp.e1&&st.energy===3&&ctx.wind==null)w*=Math.exp(-Math.max(0,fp.e0-s.en,s.en-fp.e1)/3);if(st.energy===3&&ctx.core&&(ctx.core.has(ak)||fp.core.includes(ak)))w*=1.2}
  w*=Math.pow(.5,ctx.cnt[ak]||0);
  if(ctx.div&&ctx.div.n&&!c.tag){const y=yearOf(c),D=ctx.div,p=((y?D.dec[Math.floor(y/10)]||0:0)+(cf?D.fam[cf]||0:0))/(2*D.n);w*=1-DIVL[rng(st)]*p}
  if(st.hits&&!deep&&!c.tag)w*=.3+1.4*hitOf(c);
@@ -2169,7 +2171,7 @@ function pickOne(st,ex,last,cnt){
  for(const relax of ao?['air',false,true]:[false,true]){
   if(relax===true&&rt.loading){rt.refill=true;return null}
   const prev=(st.queue||[])[st.queue.length-1]||st.now,fp=fpOf(st);
- let best=null,bs=0;const ctx={ex,last,cnt,relax:relax===true,flow:sndOf(prev),key:keyIn(prev),tgt:arcTarget(st),pos:arcPos(st),per:periodNow(st),want:planWant(st),fp,core:rt.core,...panelCtx(st,prev),bal:st.blend?(st.now?[st.now]:[]).concat(st.queue||[]).slice(-2).reduce((n,q)=>{const d=bSide(st,q);return n+(d==='t'?1:d==='m'?-1:0)},0):0};
+ let best=null,bs=0;const ctx={ex,last,cnt,relax:relax===true,flow:sndOf(prev),key:keyIn(prev),tgt:arcTarget(st),wind:windAt(st),pos:arcPos(st),per:periodNow(st),want:planWant(st),fp,core:rt.core,...panelCtx(st,prev),bal:st.blend?(st.now?[st.now]:[]).concat(st.queue||[]).slice(-2).reduce((n,q)=>{const d=bSide(st,q);return n+(d==='t'?1:d==='m'?-1:0)},0):0};
   for(const c of rt.cands.values()){if(relax==='air'&&c.src!=='air')continue;const s=scoreC(st,c,ctx);if(s>bs){bs=s;best=c}}
   if(best){best.rx=relax===true?rt.cands.size:0;return best}
  }
@@ -2187,7 +2189,7 @@ function fillQueue(st,want){
  let last=st.queue.length?artistKey(st.queue[st.queue.length-1].a):st.now?artistKey(st.now.a):'';
  while(st.queue.length<want){
   st.rc=(st.rc||0)+1;
-  const c=(st.rc>=12&&(st.rc=0,rediscover(st,ex)))||pickOne(st,ex,last,cnt);if(!c)break;
+  const c=(st.rc>=12&&windAt(st)==null&&(st.rc=0,rediscover(st,ex)))||pickOne(st,ex,last,cnt);if(!c)break;
   st.queue.push(c);ex.add(c.k);last=artistKey(c.a);cnt[last]=(cnt[last]||0)+1;st.ai=(st.ai||0)+1;st.thr=(st.thr||0)+1;st.pn=(st.pn||0)+1;
   if(isClass(c)&&!c.wk&&mvtOf(c))workKeep(st,c);
  }
@@ -2207,7 +2209,7 @@ function rediscover(st,ex){
 }
 /* the energy dial, off center: a song Cyren chose before its energy was known (measured, or guessed from its genre), that turns out far from the dial, is swapped once */
 function dialVet(st){
- if(!st||!st.energy||st.energy===3||st.kind==='playlist')return;const t=ETARGET[st.energy-1];
+ if(!st||!st.energy||st.energy===3||st.kind==='playlist'||windAt(st)!=null)return;const t=ETARGET[st.energy-1];
  const off=(st.queue||[]).filter(q=>{if(q.tag||q.dialed||DB.lastPlay[q.k])return false;const s=sndOf(q);return s&&Math.abs(s.en-t)>=4});
  if(!off.length)return;off.forEach(q=>q.dialed=1);st.queue=st.queue.filter(q=>!off.includes(q));fillQueue(st);if(curSt()===st)renderUpNext()}
 /* era, range and clean lyrics are judged on what Apple says about a song, so songs in line are looked up ahead of time and the ones that don't fit are replaced */
@@ -3758,7 +3760,8 @@ function backState(){const n=N();if(n&&n.backState)try{n.backState({open:!$('car
    One number, worked out a few times a second while a song plays. An iPhone doesn't let a web page change the volume,
    so there these settings are shown as Android only and the sleep timer simply stops the music. ---------- */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const SLEEP={at:0,end:false},WAKE={at:0,ring:false,from:.15,ms:60000,t:0,try:null},SOFT={in:0,out:0};
+/* m: the minutes chosen; t1: the time to stop; wind: calmer and quieter until then; sid, q, drop: the station it calms, with its Up next from before; en: how lively it was */
+const SLEEP={at:0,end:false,m:0,t1:0,wind:false,last:0,sid:'',q:null,drop:null,en:5},WAKE={at:0,ring:false,from:.15,ms:60000,t:0,try:null},SOFT={in:0,out:0};
 /* how loud to play this song so it matches the others: AcousticBrainz measured many songs (replay gain, in dB).
    Only turning down is possible, so loud songs come down toward quiet ones. YouTube already turns its loudest videos
    down to about -4 dB, so a full song is never counted louder than that. A song nobody measured gets a middle setting. */
@@ -3787,7 +3790,8 @@ function volTick(){
   if(au.blendIn)f=Math.sin(bt/au.blendIn*1.5708);else if(!albumNext(pv,tr))f=Math.min(1,t/(au.yt?.25:1.5));
   if(d>0&&isFinite(d)&&!albumNext(tr,st&&st.queue[0])&&!(blendLen()&&au.prepped&&!SLEEP.end))f=Math.min(f,Math.max(0,(songEnd(tr,d)-t)/2.5))}
  if(SOFT.out)f*=Math.max(0,1-(now-SOFT.out)/250);else if(SOFT.in){const r=(now-SOFT.in)/250;if(r>=1)SOFT.in=0;else f*=Math.max(0,r)}
- if(SLEEP.at){if(now>=SLEEP.at){sleepStop();return}f*=Math.min(1,(SLEEP.at-now)/12000)}
+ if(SLEEP.at){if(sleepDue(now))return;if(SLEEP.at)f*=Math.min(1,(SLEEP.at-now)/(SLEEP.wind?60000:12000))}
+ f*=sleepVol(now);
  /* the wake-up alarm starts quietly and reaches full volume over a minute. When Android raises the phone's own volume meanwhile, the page's part is short (or the two would multiply) */
  if(WAKE.at){const r=(now-WAKE.at)/WAKE.ms;if(r>=1)WAKE.at=0;else f*=WAKE.from+(1-WAKE.from)*Math.max(0,r)}
  /* 8.0: a loudness measurement that arrives after a song has started moves the volume there over a few seconds, not in one step */
@@ -3799,11 +3803,11 @@ function volSync(){clearInterval(volT);volT=0;if(!au.paused){volTick();volT=setI
 for(const e of ['play','playing','pause','ended'])au.addEventListener(e,volSync);
 /* the sleep timer: stop after so many minutes, or at the end of this song */
 function sleepSet(m){
- SLEEP.at=m>0?nowMs()+m*60000:0;SLEEP.end=m==='end';sleepShow();volTick();
+ SLEEP.at=SLEEP.t1=m>0?nowMs()+m*60000:0;SLEEP.end=m==='end';SLEEP.m=m;SLEEP.last=0;windSet(m>0&&DB.wind!==false);sleepShow();volTick();
  toast(m==='end'?'The music stops after this song.':m>0?`The music stops in ${m===60?'1 hour':m+' minutes'}.`:'Sleep timer off.');
 }
 function sleepStop(){
- SLEEP.at=0;SLEEP.end=false;sleepShow();wantPlay=false;au.pause();au.volume=levelOf();renderPreview();keepAlive(true);
+ sleepOff();wantPlay=false;au.pause();au.volume=levelOf();renderPreview();keepAlive(true);
  toast('Sleep timer: the music has stopped. Good night.');
 }
 function sleepLeft(){const m=Math.ceil((SLEEP.at-nowMs())/60000);return m>=60?'1 hour':m+' min'}
@@ -3811,11 +3815,34 @@ function sleepShow(){
  const c=$('sleepChip');c.hidden=!SLEEP.at&&!SLEEP.end;if(c.hidden)return;
  c.innerHTML=`${svgMoon}<span>${SLEEP.end?'Stops after this song':'Stops in '+sleepLeft()}</span>`;c.setAttribute('aria-label','Sleep timer: '+c.textContent+'. Change it');
 }
-setInterval(()=>{if(SLEEP.at){if(nowMs()>=SLEEP.at)sleepStop();else sleepShow()}},15000);
+const sleepOff=()=>{SLEEP.at=SLEEP.t1=SLEEP.m=0;SLEEP.end=false;SLEEP.last=0;windSet(false);sleepShow()};
+/* Wind down (moments3): the songs Cyren picks get calmer, down to the calmest two thirds of the way through; over the last third the volume comes down to about half; and a
+   song with four minutes or less to go is let finish. When it ends or is turned off, Up next and the volume are as they were */
+function sleepDue(now){
+ if(SLEEP.at&&SLEEP.wind&&!SLEEP.last&&now>=SLEEP.at-60000){SLEEP.last=1;const st=curSt(),tr=st&&st.now,d=au.duration;
+  if(tr&&!tr.live&&d>0&&isFinite(d)&&!loadingNow&&songEnd(tr,d)-(au.currentTime||0)<=240+Math.max(0,SLEEP.at-now)/1000){SLEEP.at=0;SLEEP.end=true;sleepShow();return false}
+  SLEEP.at=Math.max(SLEEP.at,now+60000)}
+ if(SLEEP.at&&now>=SLEEP.at){sleepStop();return true}return false}
+const sleepVol=now=>{if(!SLEEP.wind||!SLEEP.t1||IOS)return 1;const third=SLEEP.m*20000;return 1-.45*clamp((now-(SLEEP.t1-third))/third,0,1)};
+/* how calm the next pick should be, from when it would start playing (about four minutes a song); null when nothing winds down */
+function windAt(st){if(!SLEEP.wind||!SLEEP.at||!st||st.id!==SLEEP.sid||st.kind==='playlist')return null;
+ const d=au.duration,rest=d>0&&isFinite(d)&&au.yt?d-(au.currentTime||0):120,all=SLEEP.m*60000,t=nowMs()+(rest+(st.queue||[]).length*230)*1000-(SLEEP.t1-all);return SLEEP.en+(1-SLEEP.en)*clamp(t/(all*2/3),0,1)}
+function windSet(on){SLEEP.wind=on;
+ /* back to how it was: the songs that were waiting and have not played since, after what was put in line meanwhile */
+ const old=DB.stations.find(s=>s.id===SLEEP.sid);if(old&&SLEEP.q){const had=new Set(SLEEP.q.map(x=>x.k)),mine=(old.queue||[]).filter(x=>!had.has(x.k)&&(x.pin||x.tag==='thumb')),t0=SLEEP.qAt,gone=x=>(old.now&&old.now.k===x.k)||DB.lastPlay[x.k]>t0||DB.disliked[x.k]||(old.no&&old.no[x.k])||bannedA(old,artistKey(x.a));
+  old.queue=mine.concat(SLEEP.q.filter(x=>!gone(x)));if(SLEEP.drop)old.drop=SLEEP.drop;else delete old.drop;SLEEP.q=null;SLEEP.sid='';fillQueue(old);if(curSt()===old)renderUpNext()}
+ SLEEP.q=null;SLEEP.sid='';const st=curSt();if(!on||!st||st.kind==='playlist'||!(st.queue||[]).length)return;
+ SLEEP.sid=st.id;SLEEP.q=st.queue.slice();SLEEP.qAt=nowMs();SLEEP.drop=st.drop&&st.drop.slice();SLEEP.en=energyTarget(st)??(sndOf(st.now)||{}).en??5;
+ /* the next song stays, and every song you put in line yourself */
+ const n=st.queue[0],p=n.pin;n.pin=1;requeue(st,true);if(p)n.pin=p;else delete n.pin;renderUpNext()}
+/* another station while the timer runs: that one winds down now */
+function sleepTick(){if(!SLEEP.at)return;if(SLEEP.wind&&(curSt()||{}).kind!=='playlist'&&SLEEP.sid!==DB.cur)windSet(true);if(!sleepDue(nowMs()))sleepShow()}
+setInterval(sleepTick,TEST.sleepMs||15000);
 function sleepSheet(){
- const on=SLEEP.end?'end':SLEEP.at?'on':'';
- return `<section><p class="sub">${on==='end'?'The music stops when this song ends.':on?`The music stops in ${sleepLeft()}${IOS?'':', fading out over the last few seconds'}.`:'Stop the music after a while, so you can fall asleep to it.'}</p>
- <div class="chips" role="group" aria-label="Stop the music">${[[15,'15 minutes'],[30,'30 minutes'],[45,'45 minutes'],[60,'1 hour'],['end','End of this song']].map(([v,l])=>`<button class="chip" data-o="sleep" data-m="${v}">${l}</button>`).join('')}</div>
+ const on=SLEEP.end?'end':SLEEP.at?'on':'',w=DB.wind!==false;
+ return `<section><p class="sub">${on==='end'?'The music stops when this song ends.':on?`The music stops in ${sleepLeft()}${IOS||SLEEP.wind?'':', fading out over the last few seconds'}.`:'Stop the music after a while, so you can fall asleep to it.'}</p>
+ <div class="chips" role="group" aria-label="Stop the music">${[[15,'15 minutes'],[30,'30 minutes'],[45,'45 minutes'],[60,'1 hour'],['end','End of this song']].map(([v,l])=>`<button class="chip${(on==='end'?v==='end':on&&v===SLEEP.m)?' on':''}" data-o="sleep" data-m="${v}" aria-pressed="${on==='end'?v==='end':!!on&&v===SLEEP.m}">${l}</button>`).join('')}</div>
+ ${on==='end'?'':`<label class="srow wkk"><span><b>Wind down</b><small>Calmer and quieter songs until it stops.</small></span><input type="checkbox" role="switch" name="wind" ${w?'checked':''}></label>${on&&w?'<div class="wind" aria-hidden="true"><svg viewBox="0 0 300 48" preserveAspectRatio="none"><path class="f" d="M0 5C110 6 190 40 300 43V48H0Z"/><path class="l" d="M0 5C110 6 190 40 300 43" vector-effect="non-scaling-stroke"/></svg><span>Now</span><span>Stops</span></div>':''}`}
  ${on?'<button class="btn" data-o="sleep" data-m="0" style="margin-top:16px">Turn off the sleep timer</button>':''}</section>${N()?`<section><h3>Wake up</h3><p class="sub">${DB.wake&&DB.wake.on?`Alarm set for ${hhmm(DB.wake.h,DB.wake.m)}, ${daysSay(wkDays(DB.wake))}.`:'Have Cyren play a station in the morning.'}</p><button class="btn" data-o="wakesheet">Wake up to a station</button></section>`:''}`;
 }
 /* wake up to a station (Android): Android's alarm clock opens Cyren at that time every day and the station starts quietly */
@@ -3899,7 +3926,7 @@ window.cyShare=async text=>{
 };
 /* rise: Android raises the phone's volume over the same minute */
 window.cyLaunch=(cmd,rise,sid)=>{
- if(cmd==='wake'){/* last night's sleep timer must not stop the alarm */SLEEP.at=0;SLEEP.end=false;sleepShow();
+ if(cmd==='wake'){/* last night's sleep timer must not stop the alarm */sleepOff();
   const w=DB.wake||{},tr=WAKE.try&&nowMs()-WAKE.try.ts<60000?WAKE.try.sid:'',st=DB.stations.find(s=>s.id===(tr||w.sid)&&s.kind!=='playlist')||curSt()||DB.stations[0];WAKE.try=null;if(!st)return;
   WAKE.at=nowMs();WAKE.ring=true;WAKE.from=rise?.5:.15;WAKE.ms=rise?20000:60000;NET.resume=null;au.volume=WAKE.from;if(sheetOpen())closeSheet();toast('Good morning. Tap pause to stop the alarm.');
   const last=st.now;if(!last){openStation(st);return}
@@ -4590,6 +4617,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.dataset.gpick&&gPick){if(e.target.checked)gPick.add(e.target.dataset.gpick);else gPick.delete(e.target.dataset.gpick);return}
  if(e.target.id==='hSt'){$('histList').innerHTML=histRows();return}
  if(e.target.id==='restoreIn'){const f=e.target.files&&e.target.files[0];if(f)restoreRead(f);return}
+ if(e.target.name==='wind'){DB.wind=e.target.checked;save();if(SLEEP.at)windSet(DB.wind);volTick();resheet(sleepSheet());{const w=document.querySelector('[name=wind]');if(w)w.focus({preventScroll:true})}return}
  if(e.target.name==='wkskip'){wakeSkip(e.target.checked);return}
  if(e.target.name==='cc'){DB.cc=e.target.value;save();return}
  if(e.target.name==='app'){DB.app=e.target.value;save();renderApp();reAbout();return}

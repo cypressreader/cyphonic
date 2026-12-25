@@ -4027,6 +4027,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => window.__cy.volTick()); eq(await S(page, () => window.__cy.au.volume), 1, 'off again: full volume');
     /* sleep timer: from the song's options */
     await page.click('#opts'); await page.locator('[data-o=sleepsheet]').click();
+    ok(await page.locator('[name=wind]').isChecked(), 'moments3: Wind down is on until it is turned off'); await page.locator('[name=wind]').uncheck();
     await page.locator('[data-o=sleep][data-m="15"]').click();
     ok(/stops in 15 minutes/i.test(await toastText(page)), 'choosing 15 minutes says so: ' + await toastText(page));
     ok(/Stops in 15 min/.test(await text(page, '#sleepChip')), 'and the player shows the timer: ' + await text(page, '#sleepChip'));
@@ -4044,6 +4045,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => window.__cy.au.dispatchEvent(new Event('ended'))); await sleep(400);
     ok(await S(page, () => window.__cy.au.paused) && (await title(page)) === t0, 'end of this song: it stops instead of going on to the next');
     await ctx.close();
+  };
+  tests['moments3: the sleep timer winds down: calmer and quieter songs, a last song that may finish, and everything back as it was'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 40 }, test: { noRandom: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 10); await sleep(500);
+    /* every song in the pool measured, half of them lively; one put in line by hand */
+    const b0 = await S(page, () => { const c = window.__cy, st = c.curSt(), rt = c.RT[st.id]; let i = 0; for (const x of rt.cands.values()) { x.r = x.r || 'r' + i; c.CACHE.set('snd', x.r, [90, i++ % 10 + 1, -6]); } c.CACHE.set('snd', st.now.r = st.now.r || 'rn', [120, 7, -6]);
+      st.queue = st.queue.filter(q => q.tag !== 'thumb'); c.fillQueue(st); const m = st.queue[4]; m.pin = 1; window.__mine = m.k; return { q: st.queue.map(q => q.k), e: st.energy, drop: JSON.stringify(st.drop || null) }; });
+    await page.click('#opts'); await page.locator('[data-o=sleepsheet]').click(); await page.locator('[data-o=sleep][data-m="30"]').click();
+    const w = await S(page, () => { const c = window.__cy, st = c.curSt(); return { q: st.queue.map(q => q.k), en: st.queue.map(q => (c.sndOf(q) || {}).en), e: st.energy, mine: window.__mine }; });
+    ok(w.q[0] === b0.q[0] && w.q[4] === w.mine, 'the next song stays, and so does a song you put in line');
+    const en = w.en.filter((x, i) => i && i !== 4), av = L => L.reduce((a, x) => a + x, 0) / L.length;
+    ok(av(en.slice(0, 3)) > av(en.slice(-4)) && av(en.slice(-4)) <= 2.5 && w.e === b0.e, 'the songs after it get calmer, down to the calmest, and the station’s own energy is not touched: ' + w.en.join(' '));
+    await page.click('#sleepChip'); ok(/The music stops in 30 min\./.test(await text(page, '#sheetBody')) && await page.locator('.chip.on[data-m="30"]').count() === 1 && await page.locator('.wind svg').isVisible(), 'the panel shows the time chosen and the line going down'); await noOverflow(page, 'sleep timer'); await shot(page, 'sleep-wind');
+    ok(await S(page, () => [...document.querySelectorAll('#sheetBody .chip,#sheetBody .wkk')].every(b => b.offsetHeight >= 44)), 'large enough to tap');
+    /* turned off with one tap: the same Up next as before; and on again */
+    await page.locator('[name=wind]').uncheck(); eq(await S(page, () => window.__cy.curSt().queue.map(q => q.k).join()), b0.q.join(), 'one tap turns it off, and Up next is what it was'); eq(await S(page, () => JSON.stringify(window.__cy.curSt().drop || null)), b0.drop, 'nothing is left behind on the station');
+    await page.locator('[name=wind]').check(); await page.click('#sheetClose');
+    /* the volume in the last third, then a song that may finish */
+    await sleep(1600);
+    const vol = await S(page, () => { const c = window.__cy, L = c.levelOf(), S = c.SLEEP, r = []; for (const left of [20, 11, 5, 1.5]) { S.at = S.t1 = Date.now() + left * 60000; c.volTick(); r.push(Math.round(c.au.volume / L * 100)); } return r; });
+    ok(vol[0] >= 97 && vol[1] >= 97 && vol[2] < 82 && vol[2] > 70 && vol[3] < 64 && vol[3] >= 55, 'the volume comes down to about half over the last third: ' + vol);
+    await S(page, () => { const S = window.__cy.SLEEP; S.at = S.t1 = Date.now() + 5000; window.__cy.volTick(); }); eq(await text(page, '#sleepChip'), 'Stops after this song', 'a song with less than four minutes to go is let finish');
+    await S(page, () => window.__cy.au.dispatchEvent(new Event('ended'))); await sleep(400);
+    ok(await S(page, () => window.__cy.au.paused && document.getElementById('sleepChip').hidden) && /Good night/.test(await toastText(page)), 'then the music stops');
+    ok(await S(page, b => { const c = window.__cy, q = c.curSt().queue.map(q => q.k); c.volTick(); return b.filter(k => q.includes(k)).length >= b.length - 1 && c.au.volume > c.levelOf() * .9; }, b0.q), 'and Up next and the volume are as they were');
+    /* a long song: it fades over a minute instead */
+    await page.click('#pp'); await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 4000 }); await S(page, () => { const d = Object.getOwnPropertyDescriptor(window.__cy.au, 'duration'); window.__d = d; Object.defineProperty(window.__cy.au, 'duration', { configurable: true, get: () => 900 }); sleepSet(30); const S = window.__cy.SLEEP; S.at = S.t1 = Date.now() + 30000; });
+    await sleep(200); ok(await S(page, () => { const S = window.__cy.SLEEP; return S.at > Date.now() + 50000 && !S.end; }), 'a song with much longer to go fades out over a minute'); await ctx.close();
   };
   tests['updates: a slow download finishes, is never started over, and says what went wrong; news of a version is kept (Android)'] = async () => {
     const nativeInit = () => {
