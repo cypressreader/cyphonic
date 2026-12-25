@@ -1706,6 +1706,15 @@ const isAuto=st=>!!(st&&/^(liked$|mood:|mix:|shuffle$|gems$|next:|roots:|scene:|
 const keeps=st=>!isAuto(st)||!!st.air;
 /* seeds after the first are 'added variety' only on your own stations: a blend's or a rabbit hole's are the station itself,
    and so are the artists Cyren picks for a described station (7.8: as 'variety' they skipped the feel, energy and stray rules) */
+/* 25 Dec review: the artist a station is named after ('' when it has none: a song, a mood, a mix, a kind of music, a trip). An act counts under its other names too:
+   'Diana Ross & The Supremes' for The Supremes, 'Miles Davis Quintet' for Miles Davis */
+const ENSEM=/ (?:(?:new|original|second|all stars?) )?(?:trio|quartet|quintet|sextet|septet|octet|orchestra|big band|all stars?|band|group|ensemble)$/;
+const starOf=st=>{const s=st&&st.kind!=='playlist'&&!st.trail&&!st.blend&&!isAuto(st)&&plainSt(st)&&(st.seeds||[])[0];return s&&s.type==='artist'?artistKey(s.a):''};
+const actK=new Map();
+function actsOf(a){let v=actK.get(a);if(v)return v;const k=artistKey(a),p=String(a||'').split(/\s*(?:,|&|\/|\band\b|\bwith\b|\bfeat\.?|\bft\.?|\bx\b)\s*/i),s=new Set([k,shortA(k)]);
+ if(p.length>1)for(const x of p){const y=artistKey(x);if(y)s.add(y).add(shortA(y))}if(actK.size>5000)actK.clear();actK.set(a,s);return s}
+const shortA=k=>k.replace(ENSEM,'')||k;
+const byStar=(sk,c)=>{if(!sk||!c)return false;const s=actsOf(c.a);return s.has(sk)||s.has(shortA(sk))||(/ and the /.test(sk)&&s.has(sk.split(' and the ')[0]))||featsOf(c).includes(sk)};
 const seedTag=(st,i)=>i&&!isAuto(st)&&!st.blend&&!st.trail&&!st.built?'variety':'';
 const curSt=()=>DB.stations.find(s=>s.id===DB.cur)||null;
 const A=k=>DB.artists[k]||(DB.artists[k]={n:'',w:0,p:0});
@@ -2077,9 +2086,10 @@ function scoreC(st,c,ctx){
  if(!c.tag&&c.src!=='seed'&&!LK&&VERT.test(verTail(c.t))&&!VERT.test(verTail(stVer(st))+' '+st.name)){const R=rtOf(st);
   if(!R.stu||R.stuN!==R.cands.size){R.stuN=R.cands.size;R.stu=new Set();for(const x of R.cands.values())if(!VERT.test(verTail(x.t)))R.stu.add(artistKey(x.a)+'|'+baseT(x.t))}
   if(R.stu.has(ak+'|'+baseT(c.t)))return -1;w*=.1}
- /* P6 (20 Dec review): a song rests longer the more you have heard it: about 2 days for a station's essentials, 5 for the rest, half again per extra play
-    this month, half as long for a song you liked. It is pushed down, never shut out, and not at all when the station has few songs to choose from */
- if(!ctx.relax&&ctx.pn&&c.src!=='seed'){const lp=DB.lastPlay[k];if(lp){let rest=((c.src==='own'||c.src==='fans')&&c.rank<10?2:5)*DAY*(1+((ctx.pn.get(k)||1)-1)/2);if(LK)rest/=2;const age=t-lp;if(age<rest)w*=.12+.88*Math.pow(age/rest,2)}}
+ /* P6 (20 and 25 Dec reviews): a song rests longer the more you have heard it: 5 days for a station's essentials, 10 for the rest, doubled per extra play
+    this month, 30 at most; half as long, 10 at most, for a song you liked; 2 days, 10 at most, for the artist's own songs on their own station.
+    It is pushed down, never shut out, and not at all when the station has few songs to choose from */
+ if(!ctx.relax&&ctx.pn&&c.src!=='seed'){const lp=lastAt(k);if(lp){const mine=byStar(starOf(st),c);let rest=Math.min(30,(mine?2:(c.src==='own'||c.src==='fans')&&c.rank<10?5:10)*Math.pow(2,(ctx.pn.get(k)||1)-1));if(LK)rest/=2;if(LK||mine)rest=Math.min(10,rest);const age=(t-lp)/DAY;if(age<rest)w*=.05+.95*Math.pow(age/rest,2)}}
  const X=esx(c.k);
  if(st.kw){const g=((c.it&&c.it.g)||'').toLowerCase()+' '+(X?X.f.join(' ')+' '+X.d:''),T=CACHE.get('atag',ak)||[];for(const x in st.kw){const h=kwHit(g,T,x);if(h)w*=st.kw[x]>0?1+.6*h:1-.8*h}}/* 6.5: Claude's 'more/less of this style' (7.7: and how it sounds) */
  /* 7.7 (Gemini listens): how a song feels and what it is about, for a station built from a description or told by Tell Cyren */
@@ -2146,7 +2156,11 @@ function scoreC(st,c,ctx){
 }
 /* what the panel's rules need to know about the songs just played and already lined up */
 let playN={n:-1,t:0,m:null};
-function plays30(){const h=DB.hist,t0=(h[0]||{}).ts||0;if(playN.m&&playN.n===h.length&&playN.t===t0)return playN.m;const m=new Map(),lim=nowMs()-30*DAY;for(const x of h){if(x.ts<lim)break;m.set(x.k,(m.get(x.k)||0)+1)}playN={n:h.length,t:t0,m};return m}
+function plays30(){const h=DB.hist,t0=(h[0]||{}).ts||0;if(playN.m&&playN.n===h.length&&playN.t===t0)return playN.m;const m=new Map(),lim=nowMs()-30*DAY;m.last=new Map();for(const x of h){if(x.ts<lim)break;m.set(x.k,(m.get(x.k)||0)+1);if(!m.last.has(x.k))m.last.set(x.k,x.ts)}playN={n:h.length,t:t0,m};return m}
+/* when a song was last heard, on any station: DB.lastPlay is only kept two days, the history goes back for months */
+const lastAt=k=>Math.max(DB.lastPlay[k]||0,plays30().last.get(k)||0);
+/* songs waiting in line, or about to open a station, that were heard anywhere in the last two days (six hours on a station with few songs) */
+const justHeard=(st,k)=>nowMs()-lastAt(k)<(rtOf(st).cands.size>=40?2*DAY:2*H3);
 function panelCtx(st,prev){const rt=rtOf(st),q=st.queue||[];
  const seq=[];for(const h of DB.hist){if(h.sid===st.id&&seq.push(h)>=20)break}seq.reverse();if(st.now&&(!seq.length||seq[seq.length-1].k!==st.now.k))seq.push(st.now);seq.push(...q);
  const ra=new Map(),T=new Set();seq.slice(-20).forEach(x=>T.add(baseT(x.t)));
@@ -3108,6 +3122,8 @@ async function openStation(st,fromStart){
  const rt=rtOf(st);
  if(st.kind==='playlist'){if(!st.now&&st.queue.length)playTrack(st,st.queue.shift());else if(st.now&&sw)playTrack(st,st.now);else renderPlaying();return}
  /* a station opened again after a restart gets its pool back from its seeds (mostly from the cache) */
+ /* 25 Dec review: songs waiting here that you have since heard on another station make room; the ones you placed stay */
+ if(sw)st.queue=(st.queue||[]).filter(q=>q.pin||!justHeard(st,q.k));
  const first=st.seeds[0],needLoad=!rt.done.size;
  if(!st.now&&first.type==='song'){playTrack(st,addCand(st,mkTrack(first.t,first.a,{src:'seed',by:first.t,rank:0,it:first.it||null,r:first.r||''})))}
  else if(st.now&&(sw||fromStart))playTrack(st,st.now);
@@ -3117,7 +3133,7 @@ async function openStation(st,fromStart){
   if(!(rt.restored&&rt.cands.size>20))await ps[0];
  }
  if(!st.now&&DB.cur===st.id){
-  const top=[...rt.cands.values()].filter(c=>c.src===(st.air?'air':'own')&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(st.ex&&st.ex[c.k])).sort((a,b)=>a.rank-b.rank)[0];
+  const top=[...rt.cands.values()].filter(c=>c.src===(st.air?'air':'own')&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(st.ex&&st.ex[c.k])).sort((a,b)=>justHeard(st,a.k)-justHeard(st,b.k)||a.rank-b.rank)[0];
   if(top){st.queue=st.queue.filter(q=>q.k!==top.k);st.queue.unshift(top)}
   fillQueue(st);if(!advance(st)){loadingNow=false;renderPlaying();if(!st.queue.length&&!rt.cands.size){toast(`Cyren couldn’t find songs for ${first.a} just now. Check your connection and try again.`);DB.stations=DB.stations.filter(s=>s!==st||s.saved);DB.cur=null;location.hash='start';save()}}}
  else{fillQueue(st);renderUpNext()}

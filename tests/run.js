@@ -4494,6 +4494,32 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(wanted.length > 0 && !wanted.includes('Dreams'), 'songs not yet heard are named for tonight, the heard one is not: ' + wanted.slice(0, 5).join(', '));
     await ctx.close();
   };
+  tests['25 Dec review, resting songs: what you heard is remembered past two days, liked and own songs rest less, a station you come back to swaps out what you heard elsewhere'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const o = await S(page, () => { const st = curSt(), o = {}, D = 864e5, now = Date.now(); TEST.noRandom = true;
+      const ctx = () => Object.assign({ ex: new Set(), last: '', cnt: {}, relax: false, ...panelCtx(st, null), slot: null, ra: null });
+      const mk = (t, a, days, n) => { const c = addCand(st, mkTrack(t, a, { src: 'fans', rank: 20 })); if (!days) return c; for (let i = 0; i < (n || 1); i++) DB.hist.push({ k: c.k, t, a, sid: 'elsewhere', ts: now - (days + i) * D }); DB.hist.sort((x, y) => y.ts - x.ts); DB.lastPlay[c.k] = now - days * D; return c; };
+      mk('Pad', 'Yule Trio'); const fresh = mk('Fresh', 'Yule Trio'), three = mk('Three Days', 'Yule Trio', 3), four = mk('Four Plays', 'Yule Trio', 5, 4), liked = mk('Liked Four Plays', 'Yule Trio', 9, 4), old = mk('Liked Long Ago', 'Yule Trio', 11, 4), lf = mk('Liked Fresh', 'Yule Trio');
+      for (const c of [liked, old, lf]) DB.liked[c.k] = { t: c.t, a: c.a, ts: now, sid: st.id };
+      saveNow(); o.gone = !DB.lastPlay[three.k]; const sc = c => scoreC(st, c, ctx()), f = sc(fresh), l = sc(lf);
+      o.three = sc(three) / f; o.four = sc(four) / f; o.liked = sc(liked) / l; o.old = sc(old) / l; for (const c of [liked, old, lf]) delete DB.liked[c.k];
+      /* the station's own artist */
+      const s2 = Object.assign({}, st, { id: 'own9', sk: 'a|yule trio', seeds: [{ type: 'artist', a: 'Yule Trio' }], aw: {}, queue: [], now: null }); RT.own9 = Object.assign({}, rtOf(st), { cands: new Map(rtOf(st).cands) });
+      const c2 = c => scoreC(s2, c, Object.assign({ ex: new Set(), last: '', cnt: {}, relax: false, ...panelCtx(s2, null), slot: null, ra: null })); o.mine = c2(three) / c2(fresh); delete RT.own9;
+      o.acts = [['Diana Ross & The Supremes', 'supremes'], ['The Miles Davis Quintet', 'miles davis'], ['Bob Marley', 'bob marley and the wailers'], ['Queen Latifah', 'queen'], ['Prince Royce', 'prince'], ['Kendrick Lamar, SZA', 'kendrick lamar']].map(([a, s]) => byStar(s, { a, t: 'x' })).join();
+      TEST.noRandom = false; return o; });
+    ok(o.gone && Math.abs(o.three - (0.05 + 0.95 * 0.09)) < 0.01, 'a song heard three days ago still rests after the app has saved (x' + o.three.toFixed(3) + ')');
+    ok(o.four < 0.1 && Math.abs(o.liked - (0.05 + 0.95 * 0.81)) < 0.02 && Math.abs(o.old - 1) < 0.01, 'four plays rest a month, a liked song ten days at most (' + [o.four, o.liked, o.old].map(x => x.toFixed(3)).join(', ') + ')');
+    ok(Math.abs(o.mine - 1) < 0.01, 'on an artist’s own station three days are enough for their songs (x' + o.mine.toFixed(2) + ')');
+    eq(o.acts, 'true,true,true,false,false,true', 'an act counts under its other names, and nobody else does');
+    /* leave, hear two of its waiting songs elsewhere, come back */
+    const q = await S(page, () => { const Q = curSt().queue; Q[1].tag = 'thumb'; Q[3].pin = 1; return [curSt().id].concat(Q.slice(1, 4).map(x => x.k)); });
+    await startSong(page, 'holocene', 'Holocene'); await waitQueue(page, 4);
+    const back = await S(page, async ([id, ...ks]) => { for (const k of ks) DB.hist.unshift({ k, t: 'x', a: 'y', sid: 'elsewhere', ts: Date.now() - 36e5 * 20 }); const st = DB.stations.find(s => s.id === id); await openStation(st); return ks.map(k => st.queue.some(x => x.k === k)).join() + ' ' + st.queue.length; }, q);
+    eq(back, 'false,false,true 12', 'back on the first station, songs heard elsewhere made room (one a Like had brought too), the one you placed stays, and the line is full');
+    await ctx.close();
+  };
   tests['20 Dec review, song picking: held-back versions, a rest that grows, a home for artist stations, style tags, real deep cuts, the brief'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, noBrief: true, noDzTop: true } });
     await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
@@ -4545,9 +4571,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(Math.abs(o.edit - 1) < 0.005 && Math.abs(o.word - 1) < 0.005, 'P7: a radio edit, and a song that only has the word in its name, are left alone');
     eq(o.dup, -1, 'P7: with the studio song waiting too, the acoustic version is not played');
     ok(Math.abs(o.about - 1) < 0.005, 'P7: a station about live music keeps its live songs');
-    ok(Math.abs(o.day1 - (0.12 + 0.88 / 25)) < 0.01 && Math.abs(o.day6 - 1) < 0.005, 'P6: a song heard yesterday is pushed well down, one heard six days ago is back (' + o.day1.toFixed(3) + ', ' + o.day6.toFixed(3) + ')');
-    ok(Math.abs(o.ess1 - (0.12 + 0.88 / 4)) < 0.01 && Math.abs(o.ess3 - 1) < 0.005, 'P6: an essential rests two days, not five (' + o.ess1.toFixed(3) + ')');
-    ok(Math.abs(o.often6 - (0.12 + 0.88 * 0.36)) < 0.01 && o.count === 2, 'P6: three plays this month doubles the rest (' + o.often6.toFixed(3) + ')');
+    ok(Math.abs(o.day1 - (0.05 + 0.95 / 100)) < 0.01 && Math.abs(o.day6 - (0.05 + 0.95 * 0.36)) < 0.01, 'P6: a song rests ten days: heard yesterday it is pushed well down, six days ago it is on its way back (' + o.day1.toFixed(3) + ', ' + o.day6.toFixed(3) + ')');
+    ok(Math.abs(o.ess1 - (0.05 + 0.95 / 25)) < 0.01 && Math.abs(o.ess3 - (0.05 + 0.95 * 0.36)) < 0.01, 'P6: an essential rests five days, not ten (' + o.ess1.toFixed(3) + ')');
+    ok(Math.abs(o.often6 - (0.05 + 0.95 * 0.04)) < 0.01 && o.count === 2, 'P6: each extra play this month doubles the rest, 30 days at most (' + o.often6.toFixed(3) + ')');
     ok(Math.abs(o.thin - 1) < 0.005 && Math.abs(o.relax - 1) < 0.005, 'P6: a station with few songs, or nothing else to play, does not apply the long rest');
     ok(Math.abs(o.near - 1.4) < 0.07 && o.near > 1.3, 'P2: an artist tagged like the station is lifted (x' + o.near.toFixed(2) + ')');
     ok(Math.abs(o.far - o.strayW) < 0.01 && Math.abs(o.none - 1) < 0.005, 'P2: no tag in common is held back like a stray, no tags at all changes nothing (x' + o.far.toFixed(2) + ', x' + o.none.toFixed(2) + ')');
