@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-v709s1bT48xM4dfH4pSSnkwbVztbuDeMalMJx64uJEQ=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-rNRJ2nqm+kI8ZiZHijU+Oo67f40LQp9DhmQEIn2eaXg=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
-<script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
+<script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
 <!-- on an iPhone: Share, Add to Home Screen opens it full screen with its own icon -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -487,11 +487,11 @@ html{overflow-x:clip}
 @media(min-width:680px){
  :where(:root:not(.seg)) #v-playing .np{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)} /* 5.8: 1.25/.9 left Up next too narrow for its thumbs */
  /* 5.6: while the player is open the page itself cannot move; only the right side scrolls */
- :root:has(#app.playing):where(:not(.seg)){overflow-y:hidden;overscroll-behavior:none}
+ :root:has(#app.playing){overflow-y:hidden;overscroll-behavior:none}
  /* 5.6 report (Fold, build 158): the page still moved under the finger while the tabs, which are pinned, stayed put.
     So the player is pinned to the screen the same way: nothing the page does can move it, only the right side scrolls */
- :where(:root:not(.seg)) #v-playing.on{position:fixed;top:0;left:0;right:0;height:100dvh;margin:0 auto;overflow:hidden;box-sizing:border-box;z-index:1}
- :where(:root:not(.seg)) #v-playing .side{display:flex;flex-direction:column}:where(:root:not(.seg)) #v-playing .side>[role=tabpanel]{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+ #v-playing.on{position:fixed;top:0;left:0;right:0;height:100dvh;margin:0 auto;overflow:hidden;box-sizing:border-box;z-index:1}
+ #v-playing .side{display:flex;flex-direction:column}#v-playing .side>[role=tabpanel]{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
  :where(:root:not(.seg)) #v-playing #art{border-radius:12px;box-shadow:0 30px 70px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.14)}
  :where(:root:not(.seg)) #v-playing .info h1{font-size:22px;line-height:1.2}:where(:root:not(.seg)) #v-playing .info p{font-size:17px;margin-top:2px}:where(:root:not(.seg)) #v-playing .why{font-size:14px;margin-top:6px}
  :where(:root:not(.seg)) #v-playing .controls{margin-top:10px}:where(:root:not(.seg)) #v-playing .npbar{margin-top:6px}
@@ -772,7 +772,7 @@ html.pvt::view-transition-group(cyart){z-index:3;animation-duration:.32s;animati
 #v-playing.tight .peek,.side>.peek,.seg .peek{display:none}
 /* the Fold's right side: one quiet panel, the cover's light showing through */
 @media(min-width:680px){
- :where(:root:not(.seg)) #v-playing .side>[role=tabpanel]{padding-inline:12px 4px}:where(:root:not(.seg)) #v-playing .side{background:color-mix(in srgb,var(--panel) 62%,transparent);border:1px solid var(--line);border-radius:22px;padding:4px 0 8px;overflow:hidden}
+ #v-playing .side>[role=tabpanel]{padding-inline:12px 4px}#v-playing .side{background:color-mix(in srgb,var(--panel) 62%,transparent);border:1px solid var(--line);border-radius:22px;padding:4px 0 8px;overflow:hidden}
  #v-playing .tabs{border-bottom:1px solid var(--line)}
 }
 
@@ -845,9 +845,10 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 
 /* 9.0: the Fold half-open like a laptop (David picked it, 19 Dec). Android says where the hinge is (window.cyFold):
    --hy its top, --hb its bottom, in page pixels. Above it: the cover, the song and why it plays. Below it: the bar,
-   the buttons, the four small buttons with their names, the station's settings line and what plays next. */
+   the buttons and, on a screen wide enough for it, the panel with Up next, Lyrics and Info on the right. */
 .seg #v-playing .np{display:block}
-.seg #v-playing .side,.seg #v-playing #stSum,.seg #v-playing .stbtn,.seg #v-playing .sound,.seg #v-playing .modes{display:none}
+.seg #v-playing #stSum,.seg #v-playing .modes{display:none}
+@media(max-width:679px){.seg #v-playing .side,.seg #v-playing .stbtn{display:none}}
 .seg #v-playing{padding-top:0}
 .seg #v-playing .np>div:first-child{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:calc((var(--hy,50dvh) - var(--st) - 16px)/2) calc((var(--hy,50dvh) - var(--st) - 16px)/2);column-gap:36px;align-content:start;padding:calc(var(--st) + 16px) 16px 0;max-width:none}
 :where(.seg #v-playing .np>div:first-child>*){grid-column:1/-1}
@@ -861,6 +862,21 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 .seg #v-playing .pp{width:84px;height:84px}
 .seg #v-playing .npbar{max-width:560px;margin-top:18px}
 .seg #v-playing .peek{max-width:560px}
+@media(min-width:680px){
+ .seg #v-playing .np>div:first-child{grid-template-rows:minmax(0,1fr) repeat(5,auto) minmax(0,1fr);padding-inline:0}
+ .seg #v-playing .np>div:first-child::before{content:'';grid-area:1/1/8/2;height:calc(var(--hy,50dvh) - var(--st) - 16px)}/* the top half's height, whatever stands in it */
+ .seg #v-playing #art{grid-row:1/8;margin:0 0 0 16px}
+ .seg #v-playing #stBtn{grid-area:2/2;width:fit-content!important;max-width:100%!important;margin:0 0 8px!important;justify-self:start;justify-content:flex-start;text-align:left;padding-left:0}
+ 
+ .seg:root #v-playing #artist{font-size:20px}.seg #v-playing #stName{text-align:left}.seg #v-playing .ly1{justify-self:start}
+ /* very large text and long names: the reason and the sung line step aside, nothing may reach the hinge */
+ .seg #v-playing.tight .ly1{display:none}.seg #v-playing.tight #stName{white-space:nowrap}.seg #v-playing.tight #artist{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+ .seg #v-playing .info{grid-area:3/2;align-self:auto}.seg #v-playing .why{grid-area:4/2}
+ .seg #v-playing .ly1{grid-area:5/2}.seg #v-playing .trail{grid-area:6/2}
+ .seg #v-playing .preview,.seg #v-playing .controls,.seg #v-playing .npbar{width:100%;max-width:calc(50% - 12px);margin-inline:0;justify-self:start}
+ .seg #v-playing .pp{width:76px;height:76px}
+ .seg #v-playing .side{position:absolute;left:calc(50% + 12px);right:20px;top:calc(var(--hb,50dvh) + 16px);bottom:calc(var(--sb) + 16px);margin:0}
+}
 
 /* 9.1 (David: 'the side panel is there sometimes, other times at the bottom, confusing'): the tab bar stays along the bottom everywhere; 9.0's side rail is gone */
 /* 9.2 (David picked YouTube Music's Fold player, 19 Dec): two panes. The cover and the controls on the left, sized first;
@@ -872,15 +888,15 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
  :where(:root:not(.seg)) #v-playing .np>div:first-child>*{width:100%;box-sizing:border-box}
  :where(:root:not(.seg)) #v-playing #art{flex:none;margin:8px auto 0}
  :where(:root:not(.seg)) #v-playing .info{margin-top:16px}
- :where(:root:not(.seg)) #v-playing .side{position:static;height:auto;min-height:0;margin:0 16px 0 4px;padding:6px 0 0;border:0;border-radius:24px;background:color-mix(in srgb,var(--bg) 42%,transparent);box-shadow:none;transform:none;visibility:visible}
- :where(:root:not(.seg)) #v-playing .side .tabs{margin:4px 12px 6px}
+ #v-playing .side{position:static;height:auto;min-height:0;margin:0 16px 0 4px;padding:6px 0 0;border:0;border-radius:24px;background:color-mix(in srgb,var(--bg) 42%,transparent);box-shadow:none;transform:none;visibility:visible}
+ #v-playing .side .tabs{margin:4px 12px 6px}
  :where(:root:not(.seg)) #v-playing #npClose{display:grid;place-items:center;position:absolute;left:12px;top:8px;width:48px;height:48px;border:0;border-radius:50%;background:none;color:var(--ink);z-index:2}
  :where(:root:not(.seg)) .playing #stBtn{position:absolute;top:8px;left:64px;right:64px;width:auto!important;max-width:none!important;margin:0!important;min-height:48px}
  #npUp,.sdx,#v-playing .peek{display:none!important}
  /* L6 (21 Dec review): the words fill what is left of the side, and the note about them is their last line, never cut */
- :where(:root:not(.seg)) #v-playing #pLy>section{height:100%;margin:0;padding:0}:where(:root:not(.seg)) #v-playing #pLy .lyrics{max-height:none;height:100%;box-sizing:border-box;padding-bottom:16px}
- :where(:root:not(.seg)) #v-playing #pLy .lyrics p{font-size:26px;font-weight:700;line-height:1.25;padding:7px 0;color:color-mix(in srgb,var(--ink) 72%,transparent)}
- :where(:root:not(.seg)) #v-playing #pLy .lyrics p.on{color:var(--ink)}:where(:root:not(.seg)) #v-playing #pLy .lyrics p.fine{font-size:15px;font-weight:400;line-height:1.45;color:var(--soft);margin-top:14px}
+ #v-playing #pLy>section{height:100%;margin:0;padding:0}#v-playing #pLy .lyrics{max-height:none;height:100%;box-sizing:border-box;padding-bottom:16px}
+ #v-playing #pLy .lyrics p{font-size:26px;font-weight:700;line-height:1.25;padding:7px 0;color:color-mix(in srgb,var(--ink) 72%,transparent)}
+ #v-playing #pLy .lyrics p.on{color:var(--ink)}#v-playing #pLy .lyrics p.fine{font-size:15px;font-weight:400;line-height:1.45;color:var(--soft);margin-top:14px}
 }
 /* a phone on its side: a small cover with the song beside it, then the bar, the five buttons and New station and Tune, all in view; with large text the left side scrolls */
 @media(min-width:680px) and (max-height:520px){
@@ -907,7 +923,7 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 .tseg{display:flex;flex-wrap:wrap;gap:8px}
 .tseg button{flex:1 1 auto;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:var(--el);color:var(--ink);font:inherit;font-size:15px;font-weight:600}
 .tseg button[aria-checked=true]{background:var(--mint);color:var(--on)}
-@media(max-width:679px){#tabLy{display:none}}.seg #tabLy{display:none}
+@media(max-width:679px){#tabLy{display:none}}
 .seg .playing #npClose{display:grid;place-items:center;position:absolute;left:4px;top:calc(var(--st) + 2px);width:48px;height:48px;border:0;border-radius:50%;background:none;color:var(--ink);z-index:3}
 /* the player owns the screen everywhere: no tab bar and no small player under it */
 body:has(.app.playing) nav{display:none}
@@ -1089,25 +1105,25 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 @media(min-width:680px){
  /* 9.7 (David, 21 Dec: without a division 'it looks odd'; he picked frosted glass): Up next, Lyrics and This song sit in a frosted panel that takes
     the color of the moving background behind it */
- :where(:root:not(.seg)) #v-playing .side{/* 21 Dec: no blur of its own; the background behind it is already soft, and blurring it again on every frame cost a fifth of the drawing */background:rgb(255 255 255/.07);border:1px solid rgb(255 255 255/.12);border-radius:26px;margin:0 18px 18px 6px;padding:6px 16px 8px}
- :where(:root:not(.seg)) #upnext .meta small{color:color-mix(in srgb,var(--ink) 90%,transparent)}
- :where(:root:not(.seg)) #v-playing .side .tabs{margin:4px 0 6px;padding:0}
- :where(:root:not(.seg)) #v-playing .side>[role=tabpanel]{padding-inline:0 4px}
- :where(:root:not(.seg)) #v-playing #pUp{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent);padding-bottom:48px}
- :where(:root:not(.seg)) #upnext>li{position:relative}
+ #v-playing .side{/* 21 Dec: no blur of its own; the background behind it is already soft, and blurring it again on every frame cost a fifth of the drawing */background:rgb(255 255 255/.07);border:1px solid rgb(255 255 255/.12);border-radius:26px;margin:0 18px 18px 6px;padding:6px 16px 8px}
+ #upnext .meta small{color:color-mix(in srgb,var(--ink) 90%,transparent)}
+ #v-playing .side .tabs{margin:4px 0 6px;padding:0}
+ #v-playing .side>[role=tabpanel]{padding-inline:0 4px}
+ #v-playing #pUp{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent);padding-bottom:48px}
+ #upnext>li{position:relative}
  /* L4 (20 Dec review): the list starts at Coming up; a 'Playing' row repeated the big title beside it */
- :where(:root:not(.seg)) #upnext>.tp{display:flex;align-items:center}
- :where(:root:not(.seg)) #upnext>.tp>.row{flex:1;min-width:0}:where(:root:not(.seg)) #upnext>.tp>.row .thumb{opacity:.6}:where(:root:not(.seg)) #upnext>.tp>.row .meta b{font-weight:400}
- :where(:root:not(.seg)) #upnext>.tp:first-child{margin-top:26px}
- :where(:root:not(.seg)) #upnext>.tn+li{margin-top:30px}
- :where(:root:not(.seg)) #upnext>.tp:first-child::before,:where(:root:not(.seg)) #upnext>.tn+li::before{position:absolute;left:0;top:-22px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 62%,transparent)}
- :where(:root:not(.seg)) #upnext>.tp:first-child::before{content:'Just played'}
- :where(:root:not(.seg)) #upnext>.tn+li::before{content:'Coming up'}
+ #upnext>.tp{display:flex;align-items:center}
+ #upnext>.tp>.row{flex:1;min-width:0}#upnext>.tp>.row .thumb{opacity:.6}#upnext>.tp>.row .meta b{font-weight:400}
+ #upnext>.tp:first-child{margin-top:26px}
+ #upnext>.tn+li{margin-top:30px}
+ #upnext>.tp:first-child::before,#upnext>.tn+li::before{position:absolute;left:0;top:-22px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 62%,transparent)}
+ #upnext>.tp:first-child::before{content:'Just played'}
+ #upnext>.tn+li::before{content:'Coming up'}
  /* L4: the Lyrics tab is right there, so its button leaves the row; Station and Tune sit together under the play buttons */
- :where(:root:not(.seg)) #v-playing #lyBtn{display:none}:where(:root:not(.seg)) #v-playing .npbar{justify-content:center;gap:72px}
- :where(:root:not(.seg)) #upnext .unq{display:none}
+ #v-playing #lyBtn{display:none}#v-playing .npbar{justify-content:center;gap:72px}
+ #upnext .unq{display:none}
  /* the handle sits in the row's own end margin, so names keep their one line */
- :where(:root:not(.seg)) #upnext .grip{width:32px;margin-inline:-20px -6px;background-position:calc(100% - 4px) calc(50% - 4px),calc(100% - 4px) calc(50% + 4px);background-size:14px 2px}
+ #upnext .grip{width:32px;margin-inline:-20px -6px;background-position:calc(100% - 4px) calc(50% - 4px),calc(100% - 4px) calc(50% + 4px);background-size:14px 2px}
  /* Library: sections on the left */
  #v-stations.on.secs{max-width:1100px;display:grid;grid-template-columns:240px minmax(0,1fr);column-gap:32px;align-items:start}
  #v-stations.secs>*{grid-column:2;min-width:0}
@@ -2591,7 +2607,7 @@ if(IOSWEB){const wake=()=>{removeEventListener('touchend',wake,true);removeEvent
 let AWAY=false;/* the app is out of sight (Android says so: the web view itself is kept "visible", so the music is not paused) */
 const hid=()=>document.hidden||AWAY;
 /* 9.0: Android tells the page about the hinge: {top,bottom} in page pixels while the Fold is half-open and level, null otherwise */
-window.cyFold=h=>{const on=!!(h&&h.top>0&&h.bottom>=h.top);ROOT.classList.toggle('seg',on);if(on){ROOT.style.setProperty('--hy',h.top+'px');ROOT.style.setProperty('--hb',h.bottom+'px')}barTint();requestAnimationFrame(()=>{fitArt1();fitHome();sideFit()})};
+window.cyFold=h=>{const on=!!(h&&h.top>0&&h.bottom>=h.top);ROOT.classList.toggle('seg',on);if(on){ROOT.style.setProperty('--hy',h.top+'px');ROOT.style.setProperty('--hb',h.bottom+'px')}barTint();requestAnimationFrame(()=>{fitSt();fitArt();fitHome();sideFit();libFit()})};
 window.cyAway=a=>{AWAY=!!a;if(AWAY){saveNow();wgSend()}else{pwrCheck();fltFill();acctCheck();homeBack()}sySee();beatGo();bgGo()};
 /* Cyren left open: when the day or the part of the day has changed (or a mood picked last night has run out), Home is drawn again; a nightly list over six hours old is
    fetched again. The place on the page stays */
@@ -3582,7 +3598,7 @@ function renderUpNext(){
   return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)}${DB.liked[s.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}${st.id==='live'?'':'<span class="grip" aria-hidden="true"></span>'}</li>`}).join('');
  /* 9.4 (David picked 'a line through time' for the Fold): the two songs just played and the one playing sit above Up next on one
     list (the open Fold only); no buttons on the open Fold, hold a song for its menu, so names keep one line */
- const tl=st.id==='live'||!st.now||!sideWide()?'':pastOf(st).slice(-2).map(t=>`<li class="tp"><button class="row" data-pk="${esc(t.k)}"><span class="thumb">${thumbOf(t)}</span><span class="meta"><span class="vh">Played: </span><b>${esc(t.t)}</b><small>${esc(t.a)}${DB.liked[t.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small></span></button></li>`).join('')
+ const tl=st.id==='live'||!st.now||!sideWide()?'':(ROOT.classList.contains('seg')?[]:pastOf(st).slice(-2)).map(t=>`<li class="tp"><button class="row" data-pk="${esc(t.k)}"><span class="thumb">${thumbOf(t)}</span><span class="meta"><span class="vh">Played: </span><b>${esc(t.t)}</b><small>${esc(t.a)}${DB.liked[t.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small></span></button></li>`).join('')
   +`<li class="tn" aria-current="true"><span class="row"><span class="thumb">${thumbOf(st.now)}${NOWB}</span><span class="meta"><small>Playing</small><b>${esc(st.now.t)}</b></span></span></li>`;
  $('upHint').hidden=!!DB.uph||st.id==='live'||!rows;
  /* drawn again while a song in it has the keyboard's focus: the focus stays on that song */
@@ -3604,8 +3620,8 @@ function lyHead(v){const a=$('art'),L=$('lyv'),p=v.querySelector('.preview'),i=v
 function npPlace(){const v=$('v-playing'),b=v.querySelector('.npbar'),s=$('stSum'),m=$('modes'),w=false,p=w?v.querySelector('.side'):m.parentNode,r=w?$('tabs'):m;
  if(b.parentNode!==p||b.nextElementSibling!==s){p.insertBefore(b,r);p.insertBefore(s,r)}
 }
-function fitTitle(){const e=$('title');if(!e||!e.offsetWidth)return;const mx=sideWide()?30:26,v=$('v-playing');let f=mx;v.style.setProperty('--tf',f+'px');
- while(f>18&&e.offsetHeight>Math.ceil(f*1.18*2)+2)v.style.setProperty('--tf',--f+'px')}
+function fitTitle(){const e=$('title');if(!e||!e.offsetWidth)return;const half=sideWide()&&ROOT.classList.contains('seg'),mx=half?40:sideWide()?30:26,v=$('v-playing'),pv=v.querySelector('.preview'),hb=half&&parseFloat(ROOT.style.getPropertyValue('--hb'))+42,low=()=>hb&&pv.getBoundingClientRect().top>hb;let f=mx;if(half)v.classList.remove('tight');v.style.setProperty('--tf',f+'px');
+ while(f>18&&(e.offsetHeight>Math.ceil(f*1.18*2)+2||low()))v.style.setProperty('--tf',--f+'px');if(low())v.classList.add('tight')}
 /* room for the sleep timer between the times? Measured with the longest words that can stand there, so nothing moves while a song loads */
 function fitSleep(){const c=$('sleepChip'),p=c.parentNode,l=$('plabel'),t=l.textContent;p.classList.remove('own');if(c.hidden||!p.clientWidth)return;
  l.textContent='Getting the full song…';p.classList.toggle('own',$('ptime').scrollWidth+c.offsetWidth+l.offsetWidth+24>p.clientWidth);l.textContent=t}
@@ -3644,9 +3660,9 @@ const fitSt=()=>{const m=$('stMode');if(m.dataset.f)m.textContent=m.dataset.f;fo
  /* 21 Dec: with large phone text the words 'Playing from' give way to the station's name, and a name still too tall moves the cover down */
  {const b=$('stBtn'),w=b.firstElementChild;w.classList.remove('vh');if(b.offsetHeight>50)w.classList.add('vh');$('v-playing').style.setProperty('--sth',Math.max(0,b.offsetHeight-48)+'px')}};
 /* 21 Dec (David's recording): the words live in one place, a tab on the open Fold and the cover's place everywhere else. Closing the Fold on the
-   Lyrics tab left them under the player with no tab to leave by, and the Lyrics button then showed them twice */
-let upW=null;function sideFit(){const w=sideWide(),ly=$('v-playing').classList.contains('lyon');if(w===upW)return;upW=w;
- if(w&&ly){lyOn(false);tabGo('Ly')}else if(!w){if(tabOn==='Ly')tabGo('Up');$('lyBtn').setAttribute('aria-pressed',ly)}renderUpNext()}
+   Lyrics tab moves them to the cover's place, and opening it moves them back; half-open has the tabs too */
+let upW=null;function sideFit(){const w=sideWide(),ly=$('v-playing').classList.contains('lyon'),k=w+' '+ROOT.classList.contains('seg');if(k===upW)return;upW=k;
+ if(w&&ly){lyOn(false);tabGo('Ly')}else if(!w){const g=tabOn==='Ly'&&!$('lyBtn').hidden;if(tabOn==='Ly')tabGo('Up');$('lyBtn').setAttribute('aria-pressed',ly);if(g)lyOn(true)}else if(tabOn==='Ly')lyHere();renderUpNext()}
 addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitSt();fitArt();sideFit()});if(window.ResizeObserver)new ResizeObserver(()=>fitArt()).observe(document.querySelector('#npOn>div'));
 /* look8: where the cover is drawn larger than its usual 600 dots, a sharper copy fades in over it when it arrives. Colors, the blurred background and the lock screen stay on
    the usual one. Never on Data Saver, power saving or a slow connection */
@@ -4894,6 +4910,7 @@ document.addEventListener('click',e=>{const p=e.target.closest('.lyback');if(p)l
 function lyTap(e){const p=e.target.closest('p:not(.fine)'),b=lyBox();if(!p||!b||!lyrTimed()||String(getSelection()||''))return false;const i=[...b.querySelectorAll('p:not(.fine)')].indexOf(p),l=lyrRows()[i];if(!l||!l[1].trim())return false;
  cyMedia('seek',l[0]+lyrShift());p.classList.remove('hit');void p.offsetWidth;p.classList.add('hit');setTimeout(()=>p.classList.remove('hit'),1000);lyFree(1);LY.vi=-9;LY.i=-2;lyrTick();return true}
 $('pLy').addEventListener('click',lyTap);
+const lyHere=()=>{if(LY.d){LY.i=-2;lyJump=true;lyrTick();lyJump=false}};
 let lyJump=false;/* L6: the Lyrics tab opens at the line being sung, playing or paused, without a long scroll to it */
 function lyrTick(){
  const tr=songOf((curSt()||{}).now);if(!tr||DB.lyr===false){$('lyr').hidden=true;$('ly1').hidden=true;return}
@@ -4940,7 +4957,7 @@ function ly1Set(t){
 $('lyBtn').onclick=()=>{if(sideWide()){lyOn(false);tabGo(tabOn==='Ly'?'Up':'Ly');return}lyOn(!$('v-playing').classList.contains('lyon'))};
 $('lyv').onclick=e=>{if(lyTap(e))return;if(!String(getSelection()||''))lyOn(false)};
 /* 9.2: on a wide screen Up next is always open on the right, so the Lyrics button turns that side to the words and back */
-const sideWide=()=>matchMedia('(min-width:680px)').matches&&!ROOT.classList.contains('seg');
+const sideWide=()=>matchMedia('(min-width:680px)').matches;
 $('npUp').onclick=()=>tabGo('Up',true);
 /* 5.6 (David: car mode doesn't need a spot under the player; it stays at the top and in the menu): a station from the song playing */
 $('npSeed').onclick=()=>{const st=curSt(),tr=songOf(st&&st.now);if(!tr)return;if(st.id==='disc'){startStation({type:'song',t:tr.t,a:tr.a,r:tr.r||'',it:tr.it||null});return}openSheet('Start a station',seedSheet(),$('npSeed'),'options')};
@@ -4973,7 +4990,7 @@ const pmClick=$('modes').onclick=e=>{
 let tabOn='Up',TABK='';
 function tabGo(k,show){
  tabOn=k;if(sideWide())$('lyBtn').setAttribute('aria-pressed',k==='Ly');for(const t of ['Up','Ly','Ab']){const b=$('tab'+t),on=t===k;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$('p'+t).hidden=!on}
- if(k==='Ly'){renderLy();if(LY.d){LY.i=-2;lyJump=true;lyrTick();lyJump=false}}if(k==='Ab')renderAb();
+ if(k==='Ly'){renderLy();lyHere()}if(k==='Ab')renderAb();
  if(show){const e=$('side');e.scrollIntoView({block:'start',behavior:calm()||e.getBoundingClientRect().top<9?'auto':'smooth'})}/* from further down the new tab simply starts at its top */
 }
 addEventListener('scroll',()=>{if(curView==='playing'){const t=$('tabs');t.classList.toggle('stuck',!sideWide()&&t.getBoundingClientRect().top-$('side').getBoundingClientRect().top>1)}},{passive:true});
@@ -6632,7 +6649,7 @@ $('lkB').onclick=e=>{const p=e.target.closest('[data-play]'),b=e.target.closest(
 /* the next fifty come by themselves as the end of the list comes near */
 addEventListener('scroll',()=>{if(!lkOn()||curView!=='stations')return;const b=$('lkB').querySelector('[data-lk=more]');if(b&&b.getBoundingClientRect().top<innerHeight*1.5){lkN+=50;lkRows()}},{passive:true});
 const libSecF=()=>{if(!libWide())return;const nl=Object.keys(DB.liked).length;if(!libSec)libSec=DB.lsec||'st';if(libSec==='radio'&&!radioPl()||libSec==='liked'&&!nl||libSec==='hist'&&!DB.hist.length)libSec='st';libF=libQ?'all':{st:'st',pl:'pl',radio:'radio'}[libSec]||'all'};
-addEventListener('resize',()=>{if($('v-stations').classList.contains('on')&&libWide()!==$('v-stations').classList.contains('secs'))renderStations()});
+const libFit=()=>{if($('v-stations').classList.contains('on')&&libWide()!==$('v-stations').classList.contains('secs'))renderStations()};addEventListener('resize',libFit);
 $('libNav').onclick=e=>{const b=e.target.closest('[data-sec]');if(!b)return;if(b.dataset.sec==='stats'){lsCommit();statM='';openSheet('Your listening',statsSheet(),b,'stats');statArt();return}
  libSec=DB.lsec=b.dataset.sec;save();renderStations();scrollTo(0,0)};
 $('stList').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;const st=DB.stations.find(s=>s.id===b.dataset.st);if(!st)return;if(st.id===DB.cur&&st.now){location.hash='playing';return}openStation(st)};

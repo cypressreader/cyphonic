@@ -5291,18 +5291,41 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const at = () => S(page, () => { const v = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }; return { tab: v('#pLy'), cover: v('#lyv'), up: v('#pUp'), sel: [...document.querySelectorAll('#tabs [aria-selected=true]')].filter(b => b.offsetParent).map(b => b.dataset.tab).join(), btn: document.getElementById('lyBtn').getAttribute('aria-pressed') }; });
     const size = async (w, h) => { await page.setViewportSize({ width: w, height: h }); await sleep(300); };
     await page.click('#tabLy'); await size(384, 896);
-    eq(JSON.stringify(await at()), JSON.stringify({ tab: false, cover: false, up: true, sel: 'Up', btn: 'false' }), 'closing the Fold on the Lyrics tab: the cover, with Up next below it');
+    eq(JSON.stringify(await at()), JSON.stringify({ tab: false, cover: true, up: true, sel: 'Up', btn: 'true' }), 'closing the Fold on the Lyrics tab: the words once, in the cover’s place, with Up next below');
     await page.click('#lyBtn');
-    eq(JSON.stringify(await at()), JSON.stringify({ tab: false, cover: true, up: true, sel: 'Up', btn: 'true' }), 'the Lyrics button shows the words once, in the cover’s place');
+    eq(JSON.stringify(await at()), JSON.stringify({ tab: false, cover: false, up: true, sel: 'Up', btn: 'false' }), 'the Lyrics button brings the cover back');
+    await size(884, 904); eq((await at()).sel, 'Up', 'opened with the cover showing: Up next'); await size(384, 896); eq((await at()).cover, false, 'closing on Up next: the cover, as before'); await page.click('#lyBtn');
     await size(884, 904);
     eq(JSON.stringify(await at()), JSON.stringify({ tab: true, cover: false, up: false, sel: 'Ly', btn: 'true' }), 'opening the Fold with the words showing: they move to the Lyrics tab');
     await page.click('#tabAb'); await size(384, 896);
     eq((await at()).sel, 'Ab', 'Info stays chosen when the Fold closes');
     await size(884, 904); await page.click('#tabLy');
     await S(page, () => cyFold({ top: 440, bottom: 464 })); await sleep(300);
-    const half = await at(); ok(!half.tab && !half.cover && half.btn === 'false', 'half-open: the cover, with the Lyrics button off: ' + JSON.stringify(half));
+    const half = await at(); ok(half.tab && !half.cover && !half.up && half.sel === 'Ly' && await S(page, () => !document.getElementById('lyBtn').offsetWidth), 'half-open: the Lyrics tab is kept, the words once: ' + JSON.stringify(half));
     await S(page, () => cyFold(null)); await sleep(300);
-    ok((await at()).sel === 'Up', 'fully open again: Up next');
+    const flat = await at(); ok(flat.sel === 'Ly' && flat.tab && !flat.cover, 'fully open again: still the Lyrics tab, words once: ' + JSON.stringify(flat));
+    await ctx.close();
+  };
+  tests['fold1: half open, the player shows the station and its panel, and nothing touches the hinge'] = async () => {
+    for (const [z, long] of [[1, 0], [1, 1], [1.3, 1], [2, 1]]) {
+      const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 884, height: 904 } }), L = 'text ' + z + (long ? ', long names' : '');
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8); if (z > 1) await bigText(page, z); await S(page, () => cyFold({ top: 440, bottom: 464 }));
+      if (long) await S(page, () => { const st = curSt(); st.name = 'The Extraordinarily Long Named Orchestra radio'; st.now.t = 'A Rather Long Song Title That Needs Two Lines (Live in Santiago, 1973)'; st.now.a = 'The Extraordinarily Long Named Orchestra of Chile'; renderPlaying(); DB.ly1 = 1; LY.d = LY.d || { p: 'One' }; ly1Set('A line of words that is being sung right now'); fitSt(); fitArt(); });
+      await sleep(400); await shot(page, 'half-' + z + long);
+      const r = await S(page, () => { const see = [...document.querySelectorAll('#v-playing button,#v-playing canvas,#title,#artist,#art,#v-playing .why,#ly1,#side')].filter(e => e.checkVisibility() && e.offsetWidth && !e.closest('[role=tabpanel],.lyback')), box = e => e.getBoundingClientRect(), id = e => e.id || e.textContent.slice(0, 12);
+        const own = see.filter(e => !e.closest('#side') || e.id === 'side'), hit = []; for (let i = 0; i < own.length; i++) for (let j = i + 1; j < own.length; j++) { const a = box(own[i]), b = box(own[j]); if (id(own[i]) !== 'npClose' && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) hit.push(id(own[i]) + '/' + id(own[j])); }
+        return { hinge: see.filter(e => { const b = box(e); return b.bottom > 440 && b.top < 464; }).map(id), out: see.filter(e => { const b = box(e); return b.bottom > innerHeight - 15 || b.right > innerWidth || b.left < 0; }).map(id), hit, st: box(document.getElementById('stBtn')).bottom < 440 && document.getElementById('stBtn').checkVisibility(), low: ['eq', 'down', 'prev', 'pp', 'next', 'up', 'npSeed', 'npSet'].every(i => box(document.getElementById(i)).top > 464), ly: document.getElementById('lyBtn').offsetWidth, tabs: [...document.querySelectorAll('#tabs [role=tab]')].filter(b => b.offsetWidth).map(b => b.textContent).join(), rows: [...document.querySelectorAll('#upnext [data-k]')].filter(e => box(e).top < innerHeight - 40).length, move: document.scrollingElement.scrollHeight - innerHeight }; });
+      ok(!r.hinge.length && !r.out.length && !r.hit.length, L + ': nothing on the hinge, off the screen or over another: ' + JSON.stringify([r.hinge, r.out, r.hit]));
+      ok(r.st && r.low && !r.ly && r.tabs === 'Up next,Lyrics,Info' && r.rows >= (z > 1.5 ? 1 : 3) && r.move <= 0, L + ': the station above, the buttons and the panel below: ' + JSON.stringify(r));
+      if (z === 1 && !long) { await page.click('#tabAb'); await sleep(200); ok(await S(page, () => document.getElementById('pAb').checkVisibility() && document.getElementById('abTop').textContent.length > 3), 'Info opens there'); await page.click('#stBtn'); await page.waitForSelector('#sheet.show'); ok(true, 'the station button opens the switcher'); }
+      await ctx.close();
+    }
+    ok(!/device-posture/.test(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').split('<style')[0]), 'on the web the laptop layout asks for a fold line from left to right');
+  };
+  tests['fold4: Library gets its two columns back when the phone is flattened'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 884, height: 904 }, hash: '#start' }); await startSong(page, 'dreams', 'Dreams');
+    const go = async h => { await S(page, h => { location.hash = h; }, h); await sleep(300); }, secs = () => S(page, () => document.getElementById('v-stations').classList.contains('secs'));
+    await go('stations'); ok(await secs(), 'flat: two columns'); await S(page, () => cyFold({ top: 440, bottom: 464 })); await sleep(200); ok(!await secs(), 'half open: one'); await go('start'); await go('stations'); await S(page, () => cyFold(null)); await sleep(200); ok(await secs(), 'flat again: two columns at once');
     await ctx.close();
   };
   /* a full song playing with these lyrics: body(url) answers the lyrics service */
