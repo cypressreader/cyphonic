@@ -175,6 +175,8 @@ async function install(context, o) {
   Object.assign(opts, { noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), searchMiss: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [], bad: {}, badCalls: [], covers: false }, o || {});
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   const send = (route, r) => route.fulfill({ status: r.status || 200, headers: cors, contentType: 'application/json', body: r.body != null ? r.body : JSON.stringify(r.json) });
+  /* no test ever talks to the real server: what a test has not stood in for is simply not there */
+  await route(/^https:\/\/cypressreader\.com\//, r => send(r, { status: 404, json: { error: 'none' } }));
   await route(/^https:\/\/itunes\.apple\.com\//, r => send(r, itunes(new URL(r.request().url()))));
   await route(/^https:\/\/rss\.marketingtools\.apple\.com\//, r => {
     const c = (/\/v2\/([a-z]{2})\//.exec(r.request().url()) || [])[1];
