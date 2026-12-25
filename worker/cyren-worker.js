@@ -675,8 +675,7 @@ async function apple(req, env, path, search) {
 }
 
 /* web4: what a browser gets in place of sw.js while the setting SW_OFF is there: it throws the kept pages away and removes itself */
-/* twice: the copy it replaces may still be putting the newest page away */
-const SW_END = `const d=()=>caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x))));self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(d().then(()=>self.registration.unregister()).then(()=>new Promise(r=>setTimeout(r,2000))).then(d)));`;
+const SW_END = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))).then(()=>self.registration.unregister())));`;
 async function file(req, rest, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Not found', { status: 404 });
   const p = rest || 'index.html';
