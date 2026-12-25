@@ -4286,7 +4286,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const names = [...new Set(f.map(x => x[1]))]; ok(names[names.length - 1] === await S(page, () => window.__cy.curSt().now.t), at + 'and the last song is the one that stays: ' + names + ' / ' + await S(page, () => window.__cy.curSt().now.t));
       if (late > 900) { const j = f.findIndex(x => x[1] === names[names.length - 1]); ok(/^https/.test(f[f.length - 1][3]) && !/^https/.test(f[j][3]), at + 'after 0.9 seconds the initials stand in, then the cover fades in: ' + f[j][3]); }
       /* 3: a song nobody has a cover for */
-      await S(page, () => { const q = window.__cy.curSt().queue[0]; q.it = Object.assign({}, q.it || { prev: au.src, ms: 0 }, { art: '' }); }); slow = 0;
+      await S(page, () => { const q = window.__cy.curSt().queue[0]; q.it = Object.assign({}, q.it || { prev: au.src, ms: 0 }, { art: '' }); q.pin = 1; QS.n = 0;/* and it is the one that comes: no third quick skip that changes the line */ }); slow = 0;
       const t2 = await title(page); await page.click('#next'); await waitTitleChange(page, t2); await sleep(500); f = await F();
       ok(f.every(x => x[2]) && await S(page, () => !!document.querySelector('#art svg') && !document.documentElement.style.getPropertyValue('--pk')), at + 'a song with no cover: the initials, with Cyren’s own green');
       await ctx.close();
