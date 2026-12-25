@@ -3908,6 +3908,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* the small player */
     ok(await page.locator('#mini').isVisible() && await text(page, '#miniT') === await S(page, () => window.__cy.curSt().now.t), 'the small player shows the song on Home');
     ok(await page.locator('#miniDown').isVisible() && await page.locator('#miniUp').isVisible() && await page.locator('#miniPP').isVisible(), 'with thumbs down, thumbs up and Play');
+    await page.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect.target && a.effect.target.closest('#mini,nav') && a.effect.getTiming().iterations !== Infinity), null, { timeout: 5000 });/* it glides in */
     ok(await S(page, () => { const g = document.querySelector('nav').getBoundingClientRect().top - document.getElementById('mini').getBoundingClientRect().bottom; return g >= 0 && g <= 10; }), 'it sits right on top of the tab bar');
     await page.setViewportSize({ width: 374, height: 700 }); await sleep(200);
     ok(await S(page, () => { const g = document.querySelector('nav').getBoundingClientRect().top - document.getElementById('mini').getBoundingClientRect().bottom; return g >= 0 && g <= 10; }), 'and stays there when the screen changes size');
@@ -5332,7 +5333,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await startSong(page, 'dreams', 'Dreams'); await settled(page);
     /* colors: the dark look's own color is Cyren mint; the play button takes a cover's color, softened; gold stays gold; a gray cover gives warm silver */
     const col = await S(page, async () => {
-      const o = {}, pp = () => getComputedStyle(document.getElementById('pp')).backgroundColor, wait = () => new Promise(r => setTimeout(r, 400));
+      const o = {}, pp = () => getComputedStyle(document.getElementById('pp')).backgroundColor, wait = async () => { await new Promise(r => setTimeout(r, 400)); for (let n = 0; n < 60 && ['#pp', '#why svg'].some(s => document.querySelector(s).getAnimations().length); n++) await new Promise(r => setTimeout(r, 50)); };/* the color glides over: measured once it has arrived */
       o.mint = getComputedStyle(document.documentElement).getPropertyValue('--mint').trim();
       const put = async u => { await artLoad(u).p; artTint(u); }; await put(location.origin + '/covers/classical.webp'); await wait(); o.gold = TINT.c[0]; o.pk = getComputedStyle(document.documentElement).getPropertyValue('--pk'); o.ppGold = pp();
       const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.fillStyle = '#777'; x.fillRect(0, 0, 8, 8);
