@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-EoH27ElUP9/xZduHHX/RHFJCiMyL3cDgJ8TDmJOg2l8=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-xabU3O1dseOfZyOee8vRq1xOu6MlpKWwVfGdEFwfZgg=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -59,7 +59,7 @@ img{display:block}
 .art{position:relative}.art>.xin{position:absolute;inset:0;animation:artIn .32s ease-out}@keyframes artIn{from{opacity:0}}
 .art img,.art svg,.thumb img,.thumb svg{display:block;width:100%;height:100%;object-fit:cover}
 .info{text-align:center;margin-top:20px}
-.info h1{font-size:28px;overflow-wrap:anywhere}
+.info h1{font-size:28px;overflow-wrap:break-word}
 .info p{color:var(--soft);font-size:20px;margin-top:4px}
 .why{display:flex;align-items:flex-start;justify-content:center;gap:7px;margin:10px auto 0;font-size:15px;color:var(--soft);max-width:36ch;text-align:left}
 .why svg{flex:none;color:var(--acc);margin-top:3px}.why button{border:0;background:none;padding:12px 0;margin:-12px 0;font:inherit;font-weight:600;color:var(--acc);cursor:pointer;text-align:left}
@@ -184,7 +184,7 @@ button.row:active{background:rgb(77 230 166/.08)}
 .meta small{display:block;font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{font-size:13px;color:var(--bg);background:var(--mint);border-radius:99px;padding:2px 9px;flex:none;font-weight:600}
 /* in Up next the label is plain text under the artist (it says why the song is here; it isn't a button) */
-#v-playing.tight .why,#v-playing.tight .nu{display:none}#v-playing.tight .stbtn{margin-bottom:4px}#v-playing.tight .info{margin-top:10px}#v-playing.tight .preview,#v-playing.tight .controls{margin-top:12px}
+#v-playing.tight #stSum,#v-playing.two #stSum,#v-playing.tight .nu{display:none}/* the line saying why a song was picked always stays */#v-playing.tight .stbtn{margin-bottom:4px}#v-playing.tight .info{margin-top:10px}#v-playing.tight .preview,#v-playing.tight .controls{margin-top:12px}
 #upnext .meta .pill{display:block;margin-top:3px;padding:0;background:none;border-radius:0;color:var(--acc);font-size:13px;font-weight:600}#upnext .meta .pill.cool{color:var(--cool)}
 .pill.cool{background:var(--panel);color:var(--ink)}
 .stile.world{position:relative}
@@ -218,7 +218,7 @@ button.row:active{background:rgb(77 230 166/.08)}
 .sheet.show{transform:none}
 .sheet .grab{height:28px;margin:-8px -20px 0;padding-top:12px;box-sizing:border-box}.sheet .grab::before{content:'';display:block;width:40px;height:4px;border-radius:8px;background:var(--line2);margin:0 auto}
 .sheet header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
-.sheet header h2{font-size:20px;flex:1;overflow-wrap:anywhere}
+.sheet header h2{font-size:20px;flex:1;min-width:0;overflow-wrap:break-word}
 .x{width:44px;height:44px;border-radius:50%;border:0;background:var(--panel);display:grid;place-items:center;flex:none}
 .sheet section{padding:16px 0;border-top:1px solid var(--line)}
 .sheet section:first-of-type{border-top:0}
@@ -501,7 +501,7 @@ html{overflow-x:clip}
 .jgrid>:only-child{grid-column:1/-1}
 /* Settings rows */
 .sheet .rows{padding:4px 16px}.srow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit}
-.rows>.srow:last-child,.rows>:last-child.srow{border-bottom:0}.srow b{font-weight:600;display:block}.srow.nav b{flex:1}.srow em{font-style:normal;color:var(--soft);font-size:15px}.srow svg{color:var(--soft);flex:none}.srow>span{flex:1;min-width:0}
+.rows>.srow:last-child,.rows>:last-child.srow{border-bottom:0}.srow[disabled]{opacity:.4}.srow b{font-weight:600;display:block}.srow.nav b{flex:1}.srow em{font-style:normal;color:var(--soft);font-size:15px}.srow svg{color:var(--soft);flex:none}.srow>span{flex:1;min-width:0}
 details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-marker{display:none}details[open]>summary svg{transform:rotate(90deg)}
 .sback{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 8px 0 0;border:0;background:none;color:var(--acc);font:inherit;font-weight:600}
 .btn.danger{color:#ff6b6b}[data-look=light] .btn.danger{color:#c62828}
@@ -762,6 +762,14 @@ html.pvt::view-transition-group(cyart){z-index:3;animation-duration:.32s;animati
 .npbar{padding:0;gap:4px}
 .npbar button{width:auto;min-width:64px;height:auto;min-height:54px;padding:4px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;font-size:13px;line-height:1.1}
 .npbar .nl{white-space:nowrap}
+/* access2 (25 Dec review), very large phone text, only when things stop fitting (fitArt, fitMini, fitLib and fitRows measure): the four buttons in two rows, picture beside word; one line each on the small player; one Library
+   card in a row, its title on a line of its own; in Settings the choice made goes under its note */
+#v-playing.two .npbar{display:grid;justify-content:stretch;grid-template-columns:auto auto;gap:10px}#v-playing.two .npbar button{flex-direction:row;gap:10px;min-width:0;min-height:56px;padding:6px 10px;background:var(--veil);color:var(--ink)}#v-playing.two .npbar .nl{white-space:normal;min-width:0;text-align:left}#v-playing.two .npbar svg{flex:none}
+.ptime.tw{grid-template-columns:auto minmax(0,1fr)}.ptime.tw>#plabel{grid-column:2;white-space:normal;text-align:right}
+.mini.one :is(.mgo b,.mgo small){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lhead.own{flex-wrap:wrap;row-gap:8px}.lhead.own h1{flex:1 0 100%}
+:is(.ltiles,.ltiles.big).col1,.col1>.pins{grid-template-columns:minmax(0,1fr)}
+.srow.own{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:12px;row-gap:0}.srow.own>span:nth-of-type(2){grid-column:2}.srow.nav.own>em{grid-column:2;grid-row:2;max-width:none;text-align:left;color:var(--ink)}.srow.own>svg{grid-column:3;grid-row:1/3;align-self:center}.srow.own>.sic{grid-row:1/3}
 #v-playing .stsum{margin-top:8px;text-align:center;justify-content:center}
 .peek{display:flex;align-items:center;gap:12px;width:100%;max-width:var(--aw,360px);margin:18px auto 0;padding:10px 14px 10px 10px;border-radius:16px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 72%,transparent);color:var(--ink);text-align:left;min-height:64px}
 .peek[hidden]{display:none}
@@ -912,11 +920,11 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 /* the player owns the screen everywhere: no tab bar and no small player under it */
 body:has(.app.playing) nav{display:none}
 /* except on the phone, further down the player (Up next, Info), when the big Play button has gone off the top: the small player comes in at the bottom, with Next in place of Dislike */
-:root.npm body:has(.app.playing) nav{display:block;border:0}.npm nav .in,#miniNext,.npm #miniDown{display:none}.npm #miniNext{display:grid}
+:root.npm body:has(.app.playing) nav{display:block;border:0}.npm nav .in,#miniPrev,.npm #miniDown{display:none}/* access7: on a phone Next stands on the bar only while a keyboard or a screen reader is on it; everyone else swipes */@media(max-width:679px){:root:not(.npm) #miniNext:not(:focus-visible){position:absolute;right:0;top:50%;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}}@media(min-width:680px){#miniPrev{display:grid}.mb[disabled]{opacity:.35}}
 .npm .mini{animation:npmIn .24s cubic-bezier(.2,.8,.2,1)}@keyframes npmIn{from{transform:translateY(calc(100% + 24px))}}
 @media(max-width:679px){#v-playing .side{padding-bottom:88px}}
 /* 9.2 (David: 'the text is not right'): the song's name in the plain bold face, two lines at most; a long name gets smaller instead of taller */
-:root #v-playing #title{font-family:inherit;font-weight:700;font-variation-settings:normal;letter-spacing:-.015em;line-height:1.18;font-size:var(--tf,26px);overflow-wrap:anywhere}
+:root #v-playing #title{font-family:inherit;font-weight:700;font-variation-settings:normal;letter-spacing:-.015em;line-height:1.18;font-size:var(--tf,26px);overflow-wrap:break-word}
 :root #v-playing #artist{font-size:17px}
 /* 9.1 (David: 'Library looks very busy with a lot of different styles of icons'): one column on every screen, and every
    small icon the same quiet outline in the soft gray; the green stays on the one Play button */
@@ -1080,7 +1088,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 /* L2 (20 Dec review): the phone's rows follow the Fold's rule: no like and dislike buttons in the row (they are in the menu, by press and hold
    or the one quiet button), so a name has the row's width, wraps when it truly must and is never cut; no half-width dividing line */
 #upHint:not([hidden]){display:block;margin:2px 0 8px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--ink);font-size:13.5px}
-#upnext .row{border-bottom:0}#upnext .meta b,#results .meta b{white-space:normal;overflow-wrap:anywhere}#upnext .unq,#results .unq{opacity:.7}#results .thumb .cov{width:100%;height:100%;margin:0;border-radius:0}#results .shd{margin:12px 0 0;border:0}#results .shd h3{font-family:inherit;font-size:13px;font-weight:600;line-height:1.3;color:var(--soft);margin:0}#results .net{transition:opacity .15s}#results .net[inert]{opacity:.45}#results .pi{color:var(--acc);margin-right:6px}#results .thumb.rnd,.trsg .thumb{border-radius:50%}#results .bld{display:grid;place-items:center;background:var(--el);color:var(--acc)}#results .bld svg{width:22px;height:22px}.trsg{background:var(--el);border-radius:12px;padding:0 12px;margin-top:8px}.trsg li:last-child .row{border-bottom:0}.trsg .thumb{width:40px;height:40px}[data-o=tripgo][aria-busy=true]{opacity:.5;pointer-events:none}
+#upnext .row{border-bottom:0}#upnext .meta b,#results .meta b{white-space:normal;overflow-wrap:break-word}#upnext .unq,#results .unq{opacity:.7}#results .thumb .cov{width:100%;height:100%;margin:0;border-radius:0}#results .shd{margin:12px 0 0;border:0}#results .shd h3{font-family:inherit;font-size:13px;font-weight:600;line-height:1.3;color:var(--soft);margin:0}#results .net{transition:opacity .15s}#results .net[inert]{opacity:.45}#results .pi{color:var(--acc);margin-right:6px}#results .thumb.rnd,.trsg .thumb{border-radius:50%}#results .bld{display:grid;place-items:center;background:var(--el);color:var(--acc)}#results .bld svg{width:22px;height:22px}.trsg{background:var(--el);border-radius:12px;padding:0 12px;margin-top:8px}.trsg li:last-child .row{border-bottom:0}.trsg .thumb{width:40px;height:40px}[data-o=tripgo][aria-busy=true]{opacity:.5;pointer-events:none}
 /* the Up next menu: an icon for each choice */
  .sheet .srow.mi>svg{color:var(--soft)}.sheet .srow.mi.on>svg{color:var(--acc)}.sheet .srow.mi>span{flex:1}.sheet .srow.mi small{display:block;color:var(--soft);font-size:13px} .sheet .rows.quiet .srow.mi b{color:var(--soft)}.sheet .rows.quiet:first-child .srow.mi b{color:inherit}.sthd{display:flex;align-items:center;gap:12px;min-width:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}.sthd .thumb{width:48px;height:48px}.sthd>span:last-child{min-width:0}.sthd b{display:block;font-size:18px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}.sthd small{display:block;font-size:14px;color:var(--soft);font-weight:400;margin-top:2px;letter-spacing:0}.sthd.ap{align-items:center;gap:16px;padding:4px 0}.sthd.ap .thumb{width:88px;height:88px;border-radius:50%;font-size:26px}.sthd.ap .thumb .tile{font-size:28px}.sthd.ap b{font-family:var(--display);font-weight:500;font-size:24px;line-height:1.15}.sthd.ap small{margin-top:6px;line-height:1.4}.sheet[data-k=artist] header{align-items:flex-start}
 .sthd .thumb,.apc .thumb,.apn .thumb{position:relative}.sthd .thumb>*,.apc .thumb>*,.apn .thumb>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -1229,7 +1237,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
     <div class="preview">
      <div class="pbar"><canvas class="eq" id="eq" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas><div class="ptime"><span id="ptime">0:00</span><button class="sleepchip" id="sleepChip" hidden aria-haspopup="dialog"></button><span id="plabel">30-second preview</span></div></div>
     </div>
-    <p class="vh" id="openHint">Plays the full song in the Apple Music app</p>
+    <p id="openHint" hidden>Plays the full song in the Apple Music app</p>
     <div class="controls">
      <button class="ctl" id="down" aria-pressed="false"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/></svg></span><span class="vh">Dislike</span></button>
      <button class="ctl flat" id="prev" disabled><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 9 12l10 7V5Z"/><path d="M5 5v14" stroke-linecap="round"/></svg></span><span class="vh">Back</span></button>
@@ -1290,6 +1298,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
  <button class="mgo" id="miniGo"><span class="thumb" id="miniArt"></span><span class="meta"><b id="miniT"></b><small id="miniA"></small></span></button>
  <button class="mb" id="miniDown" aria-label="Dislike"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/></svg></button>
  <button class="mb" id="miniUp" aria-label="Like" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/></svg></button>
+ <button class="mb" id="miniPrev" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 9 12l10 7V5Z"/><path d="M5 5v14" stroke-linecap="round"/></svg></button>
  <button class="mb" id="miniPP" aria-label="Play"></button>
  <button class="mb" id="miniNext" aria-label="Next"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 7-10 7V5Z"/><path d="M19 5v14" stroke-linecap="round"/></svg></button>
  <canvas id="miniBar" aria-hidden="true"></canvas>
@@ -1311,7 +1320,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
  <div class="grab"></div>
- <header><button class="x" id="sheetBack" aria-label="Back" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="sheetTitle"></h2><button class="x" id="sheetMore" aria-label="More for this playlist" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><button class="x" id="sheetClose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+ <header><button class="x" id="sheetBack" aria-label="Back" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="sheetTitle" tabindex="-1"></h2><button class="x" id="sheetMore" aria-label="More for this playlist" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><button class="x" id="sheetClose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
  <div id="sheetBody"></div>
 </div>
 
@@ -2987,6 +2996,9 @@ function holdWhat(tr){
  if(HOLD.k!==tr.k||!HOLD.t){HOLD.k=tr.k;HOLD.t=Date.now()}
  const left=(TEST.holdMs||3000)-(Date.now()-HOLD.t);if(left>0){clearTimeout(HOLD.to);HOLD.to=setTimeout(renderPreview,left+20);return ''}
  return HOLD.h!==tr.k?'find':navigator.onLine===false||NET.gone?'none':'weak'}
+/* access6 (25 Dec review): a screen reader hears once which song began and why, a second and a half into it; not when Cyren is out of sight, not over a message, and not with the switch off */
+let SAID='';au.addEventListener('timeupdate',()=>{const st=curSt(),tr=st&&st.now;if(!tr||au.paused||loadingNow||au.song!==tr.k||!(au.currentTime>=1.5)||Date.now()-SHN.at<1500)return;const s=shown(tr),k=st.id+tr.k+s.k;if(k===SAID)return;SAID=k;
+ if(DB.saysong===false||hid()||HOLD.s||$('toast').classList.contains('show'))return;const w=whyText(st,tr);sayIt(`${s.t}${s.a?' by '+s.a:''}.${w?' '+w.replace(/[.]$/,'')+'.':''}`)});
 function holdDraw(tr){const s=holdWhat(tr);if(s===HOLD.s)return;HOLD.s=s;whyDraw();renderMini();$('holdSay').textContent=holding()?SAYS[s][0]:''}
 /* the artist's line where room is short */
 const artShort=tr=>HOLD.s?SAYS[HOLD.s][1]:shown(tr).a;
@@ -3595,7 +3607,11 @@ function renderUpNext(){
 /* 5.9 (David's Fold photo: no "Since you liked" line, no settings line): the short-screen mode used to stick until the
    screen turned, even after the room came back; each fit now starts without it and steps aside again only if it must */
 let fitIn=false;
-function fitArt(){if(fitIn)return fitArt1();fitIn=true;const v=$('v-playing');try{v.classList.remove('tight','lyhd');fitArt1();if(v.classList.contains('lyon')&&!sideWide()&&!ROOT.classList.contains('seg')&&!IOS)lyHead(v)}finally{fitIn=false}}
+/* where the words of an element really lie */
+const wordsAt=e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect()};
+/* do the names under the player's small buttons touch each other or the edge of the screen? */
+function fitBar(v){v.classList.remove('two');if(matchMedia('(max-height:520px)').matches)return;let x=0;for(const e of v.querySelectorAll('.npbar .nl')){if(!e.offsetWidth)continue;const r=wordsAt(e);if(r.left<x+8||r.right>innerWidth-8){v.classList.add('two');return}x=r.right}}
+function fitArt(){if(fitIn)return fitArt1();fitIn=true;const v=$('v-playing');try{v.classList.remove('tight','lyhd');fitBar(v);fitArt1();if(v.classList.contains('lyon')&&!sideWide()&&!ROOT.classList.contains('seg')&&!IOS)lyHead(v)}finally{fitIn=false}}
 /* measured with the big cover in place, then put back so: the words' layout never moves the bar or a button (on an iPhone the video lies on the cover, so the cover keeps its place there) */
 function lyHead(v){const a=$('art'),L=$('lyv'),p=v.querySelector('.preview'),i=v.querySelector('.info'),y=p.getBoundingClientRect().top;if(!a.offsetWidth)return;const w=a.parentNode.clientWidth;
  v.style.setProperty('--lyt',a.offsetTop+'px');v.style.setProperty('--lyg','0px');v.classList.add('lyhd');v.style.setProperty('--lya',i.offsetTop+$('artist').offsetTop+'px');v.style.setProperty('--lyg',y-p.getBoundingClientRect().top+'px');
@@ -3608,8 +3624,8 @@ function npPlace(){const v=$('v-playing'),b=v.querySelector('.npbar'),s=$('stSum
 function fitTitle(){const e=$('title');if(!e||!e.offsetWidth)return;const mx=sideWide()?30:26,v=$('v-playing');let f=mx;v.style.setProperty('--tf',f+'px');
  while(f>18&&e.offsetHeight>Math.ceil(f*1.18*2)+2)v.style.setProperty('--tf',--f+'px')}
 /* room for the sleep timer between the times? Measured with the longest words that can stand there, so nothing moves while a song loads */
-function fitSleep(){const c=$('sleepChip'),p=c.parentNode,l=$('plabel'),t=l.textContent;p.classList.remove('own');if(c.hidden||!p.clientWidth)return;
- l.textContent='Getting the full song…';p.classList.toggle('own',$('ptime').scrollWidth+c.offsetWidth+l.offsetWidth+24>p.clientWidth);l.textContent=t}
+function fitSleep(){const c=$('sleepChip'),p=c.parentNode,l=$('plabel'),t=l.textContent;p.classList.remove('own','tw');if(!p.clientWidth)return;
+ l.textContent='Getting the full song…';const n=$('ptime').scrollWidth+l.offsetWidth+8,tw=n>p.clientWidth;p.classList.toggle('own',tw||!c.hidden&&n+c.offsetWidth+16>p.clientWidth);p.classList.toggle('tw',tw);l.textContent=t}
 function fitArt1(){npPlace();fitTitle();fitSleep();fitArt0();artSharp();
 const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:${a.offsetLeft}px;width:${a.offsetWidth}px;height:${a.offsetHeight}px`;if(L)$('lyBack').style.top=L.offsetTop+L.offsetHeight-60+'px';toastAt()}
 /* 5.9 (David's 5.9 photos): the lowest thing in the player is the station's settings line when it shows, not the icon row
@@ -3648,7 +3664,7 @@ const fitSt=()=>{const m=$('stMode');if(m.dataset.f)m.textContent=m.dataset.f;fo
    Lyrics tab left them under the player with no tab to leave by, and the Lyrics button then showed them twice */
 let upW=null;function sideFit(){const w=sideWide(),ly=$('v-playing').classList.contains('lyon');if(w===upW)return;upW=w;
  if(w&&ly){lyOn(false);tabGo('Ly')}else if(!w){if(tabOn==='Ly')tabGo('Up');$('lyBtn').setAttribute('aria-pressed',ly)}renderUpNext()}
-addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitSt();fitArt();sideFit()});if(window.ResizeObserver)new ResizeObserver(()=>fitArt()).observe(document.querySelector('#npOn>div'));
+addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitSt();fitArt();sideFit()});if(window.ResizeObserver){const o=new ResizeObserver(()=>fitArt());o.observe(document.querySelector('#npOn>div'));o.observe($('why'))/* the line that says why comes a moment after the song */}
 /* look8: where the cover is drawn larger than its usual 600 dots, a sharper copy fades in over it when it arrives. Colors, the blurred background and the lock screen stay on
    the usual one. Never on Data Saver, power saving or a slow connection */
 const sharpUrl=u=>{const c=navigator.connection,w=$('art').offsetWidth;return u&&/\/600x600bb\./.test(u)&&w*(devicePixelRatio||1)>700&&!PWR&&!(c&&(c.saveData||/(^|-)[23]g$/.test(c.effectiveType||'')))?u.replace('/600x600bb.','/1000x1000bb.'):''};
@@ -3921,8 +3937,9 @@ $('up').onclick=async()=>{
  {likeW(st,ar,artistKey(a),1,st.solo);SAVES++;fpWiden(st,tr);srcLearn(st,tr,1,0);if(tr.nu)newAgain(st,tr)}rethink(st,[[tr,1]]);save();renderPlaying();
  /* a thumbs up you can feel: a little burst and a buzz */
  {const b=$('up');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');const n=N();if(n&&n.tick)n.tick().catch(()=>{})}
- toast('More like this coming.',null,null,()=>aiWhy(st,tr,'liked'));
- if(st.kind==='playlist')return;
+ /* access7: the message is written once: with the next song's name when it is known within .3 seconds */
+ let told=0;const tell=p=>{if(told)return;told=1;clearTimeout(tt0);if(curSt()===st&&(st.now===tr||!p))toast(p?`More like this coming. ${p.t} is up next.`:'More like this coming.',null,null,sheetKind==='ai'?null:()=>aiWhy(st,tr,'liked'))},tt0=setTimeout(tell,TEST.likeMs??300);
+ if(st.kind==='playlist'){tell();return}
  /* what fans of the song you just liked also play goes into the pool, and the best of it comes up next */
  try{
   const r=tr.r||await resolveSong(tr.t,a,tr.it);if(!r)return;tr.r=r;DB.liked[k].r=r;
@@ -3930,7 +3947,7 @@ $('up').onclick=async()=>{
   const ex=new Set(st.queue.map(q=>q.k));ex.add(st.now?st.now.k:'');
   let pick=null,ps=0;for(const c of got)if(c.tag==='thumb'){const s=scoreC(st,c,{ex,last:st.now?artistKey(st.now.a):'',cnt:{},relax:false});if(s>ps){ps=s;pick=c}}
   if(pick&&curSt()===st){st.queue=st.queue.filter(q=>q.k!==pick.k);st.queue.unshift(pick);renderUpNext();save();
-   if(st.now===tr)toast(`More like this coming. ${pick.t} is up next.`,null,null,sheetKind==='ai'?null:()=>aiWhy(st,tr,'liked'));ensureIT(pick,false).catch(()=>{})}
+   if(st.now===tr)tell(pick);ensureIT(pick,false).catch(()=>{})}
  }catch(e){}
 };
 let downT=0;const UNDO={fn:null,at:0,sid:''};/* the last dislike; 'at' only when it came from outside Cyren. Another rating, another station or a change in Tune ends it */
@@ -4050,9 +4067,9 @@ $('upnext').onclick=e=>{if(Date.now()-upJust<400)return;const st=curSt(),x=e.tar
  {const p=e.target.closest('[data-pk]');if(p&&st){pastPlay(st,p.dataset.pk);return}}
  if(x&&st){upMenu(st,x.dataset.uqm,x);return}
  const b=e.target.closest('[data-k]');if(!b||!st)return;const tr=st.queue.find(q=>q.k===b.dataset.k);if(tr){wantPlay=true;playTrack(st,tr)}};
-function upMenu(st,k,from){const tr=st.queue.find(q=>q.k===k);if(!tr)return;upK=tr.k;const pl=st.kind==='playlist',lk=!!DB.liked[tr.k];
+function upMenu(st,k,from,again){const tr=st.queue.find(q=>q.k===k);if(!tr)return;upK=tr.k;const pl=st.kind==='playlist',lk=!!DB.liked[tr.k],at=st.queue.indexOf(tr),mv=n=>{const x=st.queue[at+n];return x&&at+n<12&&!x.go&&!tr.go?'':' disabled'};
   /* 9.4 (David: 'how do I like an upcoming song? I don't see it'): each choice has its icon; a liked song says so, filled */
-  openSheet(tr.t,`<section class="rows">${pl?'':`<button class="srow nav mi${lk?' on':''}" data-o="uplike">${ic(`<path${lk?' fill="currentColor"':''} d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/>`)}<span><b>${lk?'Liked':'Like'}</b>${lk?'<small>Tap to remove the like</small>':''}</span></button><button class="srow nav mi" data-o="updis">${ic('<path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/>')}<b>Not for me</b></button>`}<button class="srow nav mi" data-o="upfirst">${ic('<path d="M4 6h12M4 12h8M4 18h8M17 11v8M13 15l4 4 4-4"/>')}<b>Play next</b></button><button class="srow nav mi" data-o="upabout">${icArt}<b>About ${esc(mainA(tr.a))}</b></button><button class="srow nav mi" data-o="upout">${ic('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>')}<b>Remove from Up next</b></button>${pl?'':`<button class="srow nav mi" data-o="upban">${ic('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')}<b>Don’t play ${esc(tr.a)} on this station</b></button>`}<button class="srow nav mi" data-o="upbanall">${ic('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')}<span><b>Never play ${esc(tr.a)}</b><small>On any station</small></span></button></section>`,from,'upmore')}
+  (again?(t,h)=>resheet(h):openSheet)(tr.t,`<section class="rows">${pl?'':`<button class="srow nav mi${lk?' on':''}" data-o="uplike">${ic(`<path${lk?' fill="currentColor"':''} d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/>`)}<span><b>${lk?'Liked':'Like'}</b>${lk?'<small>Tap to remove the like</small>':''}</span></button><button class="srow nav mi" data-o="updis">${ic('<path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/>')}<b>Not for me</b></button>`}<button class="srow nav mi" data-o="upfirst">${ic('<path d="M4 6h12M4 12h8M4 18h8M17 11v8M13 15l4 4 4-4"/>')}<b>Play next</b></button><button class="srow nav mi" data-o="upup"${mv(-1)}>${ic('<path d="M12 20V5M6 11l6-6 6 6"/>')}<b>Move up</b></button><button class="srow nav mi" data-o="updown"${mv(1)}>${ic('<path d="M12 4v15M6 13l6 6 6-6"/>')}<b>Move down</b></button><button class="srow nav mi" data-o="upabout">${icArt}<b>About ${esc(mainA(tr.a))}</b></button><button class="srow nav mi" data-o="upout">${ic('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>')}<b>Remove from Up next</b></button>${pl?'':`<button class="srow nav mi" data-o="upban">${ic('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')}<b>Don’t play ${esc(tr.a)} on this station</b></button>`}<button class="srow nav mi" data-o="upbanall">${ic('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')}<span><b>Never play ${esc(tr.a)}</b><small>On any station</small></span></button></section>`,from,'upmore')}
 /* 5.8 (David: "many songs I know without having to hear them"): thumbs up or down on a song in Up next, without playing it.
    Up: liked, its artist comes up more, it stays in line. Down: it and its artist's other songs leave Up next, the same
    as a thumbs down while it plays; Undo puts them back */
@@ -4568,7 +4585,23 @@ function toastGo(){clearTimeout(tt);const ms=+$('toast').dataset.ms;if(ms)tt=set
 {const el=$('toast');el.addEventListener('focusin',e=>{if(!el.contains(e.relatedTarget))tFrom=e.relatedTarget});for(const e of ['pointerdown','focusin'])el.addEventListener(e,()=>clearTimeout(tt));for(const e of ['pointerup','pointercancel','focusout'])el.addEventListener(e,()=>{if(el.classList.contains('show')&&!el.contains(document.activeElement))toastGo()});
  document.addEventListener('pointerdown',e=>{if(el.classList.contains('show')&&el.dataset.ms==='0'&&!el.contains(e.target))setTimeout(hideToast,0)},true)}
 function hideToast(){const el=$('toast'),f=el.contains(document.activeElement)&&tFrom;el.classList.remove('show');if(f&&f.isConnected&&!f.closest('[inert],[hidden]'))f.focus({preventScroll:true})}
-let opener=null,sheetKind='';
+/* access3 (25 Dec review): the place of a keyboard or a screen reader. A part drawn again after a press (or when a song changes) took the pressed button with it, and the next step began at the top.
+   PLC remembers the last button reached: itself, what it stands for (id, data-*), its group and its number there. When it goes away while it was the one, the same button in the new drawing gets the
+   place back, else the one now standing there, else the panel's title. Nothing scrolls, no typing box is entered, and a place that is somewhere else is left alone */
+let PLC=null;const PLG='li,[role=group],[role=radiogroup],[role=tablist],.chips,.rows,.ghead,.gsh,section,ul,ol',PLF='button,a[href],select,summary,input[type=checkbox],input[type=range],input[type=radio],[tabindex="0"]';
+const plcOk=e=>!!e&&e.isConnected&&!e.disabled&&!e.closest('[inert]')&&!!e.getClientRects().length&&(e.checkVisibility?e.checkVisibility({visibilityProperty:true}):getComputedStyle(e).visibility!=='hidden');
+const plcOf=e=>{const B=e&&e.closest&&e.closest('#sheetBody,#upnext,.view,.car,nav');if(!B)return null;const ds=JSON.stringify(Object.assign({},e.dataset)),same=ds==='{}'?[]:[...B.querySelectorAll(e.tagName)].filter(x=>JSON.stringify(Object.assign({},x.dataset))===ds),g=e.closest(PLG);
+ return {e,b:B,id:e.id,tag:e.tagName,typ:e.matches('textarea,input:not([type=checkbox],[type=range],[type=radio])'),ds,n:same.indexOf(e),g:g&&B.contains(g)?[...B.querySelectorAll(PLG)].indexOf(g):-1,i:g?[...g.querySelectorAll(PLF)].indexOf(e):-1}};
+function plcFind(p){if(!p||!p.b.isConnected)return null;let x=p.id&&$(p.id);if(plcOk(x))return x;
+ if(p.ds!=='{}'){const L=[...p.b.querySelectorAll(p.tag)].filter(x=>JSON.stringify(Object.assign({},x.dataset))===p.ds&&plcOk(x));if(L.length)return L[p.n]||L[0]}
+ const G=p.g>=0&&[...p.b.querySelectorAll(PLG)],g=G&&(G[p.g]||G[G.length-1]),L=g?[...g.querySelectorAll(PLF)].filter(plcOk):[];if(L.length)return L[Math.min(Math.max(0,p.i),L.length-1)];
+ return p.b.id==='sheetBody'?$('sheetTitle'):p.b.id==='upnext'&&plcOk($('tabUp'))?$('tabUp'):null}
+function plcBack(){const a=document.activeElement;if(!PLC||a&&a!==document.body||plcOk(PLC.e)||PLC.typ||PLC.b.closest('[inert]'))return;const x=plcFind(PLC);if(x)x.focus({preventScroll:true})}
+document.addEventListener('focusin',e=>{PLC=plcOf(e.target)});
+document.addEventListener('focusout',e=>{const t=e.target;if(document.hasFocus())queueMicrotask(()=>{if(PLC&&PLC.e===t&&plcOk(t)&&document.activeElement===document.body)PLC=null})});
+new MutationObserver(plcBack).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',()=>requestAnimationFrame(plcBack),true);
+let opener=null,opPl=null,sheetKind='';
 /* shTok: a sheet closed before its opening frame must not come back when that frame runs */
 let shTok=0;
 /* a sheet opened from another sheet remembers it: the arrow at the top (and the phone's Back) goes back to it (David, 15 Dec) */
@@ -4583,7 +4616,7 @@ function openSheet(title,html,from,kind){
  if(!shPop){if(!sheetOpen())shStack=[];else{const deep=/^(artist|srmore)$/.test(kind),i=deep?-1:shStack.findIndex(x=>x.kind===kind);if(i>=0)shStack.length=i;else if(deep||kind!==sheetKind)shStack.push({title:sheetKind==='artist'?AP.a:$('sheetTitle').textContent,x:shX,kind:sheetKind,html:$('sheetBody').innerHTML,from:opener,y:$('sheet').scrollTop})}}
  if(shPop||sheetOpen())from=from||opener;
  $('sheetBack').hidden=!shStack.length;$('sheetMore').hidden=kind!=='playlist';
- opener=from||document.activeElement;sheetKind=kind||'';const my=++shTok;
+ {const o=from||document.activeElement;if(o!==opener||plcOk(o))opPl=plcOf(o);opener=o}sheetKind=kind||'';const my=++shTok;
  $('sheet').dataset.k=kind||'';$('sheet').classList.toggle('page',PAGEK.includes(kind));$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;shX=kind==='srmore'?srC:kind==='artist'?AP:null;if(kind==='srmore')srHead();else if(kind==='artist')apHead();fitNm();$('sheet').scrollTop=0;
  $('sheet').hidden=false;
  requestAnimationFrame(()=>{if(my!==shTok)return;$('sheet').classList.add('show');$('scrim').classList.add('show')});
@@ -4596,7 +4629,7 @@ function closeSheet(){PINV=null;PShow='';
  sheetKind='';shTok++;shStack=[];
  $('sheet').classList.remove('show');$('scrim').classList.remove('show');document.body.style.overflow='';
  setTimeout(()=>{if(!sheetOpen())$('sheet').hidden=true},260);/* not if another sheet opened meanwhile */
- behind();/* before the focus goes back */if(opener&&opener.focus&&document.contains(opener))opener.focus({preventScroll:true});backState();
+ behind();/* before the focus goes back */{const o=plcOk(opener)||!opPl?opener:plcFind(opPl);if(o&&o.focus&&document.contains(o))o.focus({preventScroll:true})}backState();
 }
 const resheet=html=>{const y=$('sheet').scrollTop;$('sheetBody').innerHTML=html;fitNm();$('sheet').scrollTop=y};
 /* L4 (21 Dec review): an artist's name breaks between words only; one long word gets smaller (to 10px at least) */
@@ -5149,11 +5182,18 @@ function renderMini(){
  const art=(tr.live?tr.song&&tr.song.art:tr.it&&tr.it.art)||'';if($('miniArt').dataset.k!==tr.k+art){$('miniArt').dataset.k=tr.k+art;$('miniArt').innerHTML=thumbOf(tr)}
  $('miniT').textContent=shown(tr).t;$('miniA').textContent=artShort(tr);$('miniGo').setAttribute('aria-label',`Now playing: ${tr.t} by ${tr.a}. ${up?'Back to the top of the player':'Open the player'}`);
  $('miniUp').setAttribute('aria-pressed',!!DB.liked[shown(tr).k]);$('miniUp').hidden=!!tr.live&&!tr.song;
- miniDraw();
+ $('miniPrev').disabled=$('prev').disabled;miniOrder();fitMini();miniDraw();
 }
 /* 21 Dec: the small player's line is drawn whenever it comes on screen or changes size; paused, nothing else redraws it, so it kept an earlier song's place and color */
+/* the small player with very large text or a very long name: one line for the song, one for the artist */
+/* wide screens: Dislike, Back, Play, Next, Like, as on the player; a phone keeps Dislike, Like, Play */
+function miniOrder(){const w=innerWidth>=680,u=$('miniUp'),at=w?$('miniNext'):$('miniDown');if(u.previousElementSibling!==at)at.after(u)}
+function fitMini(){const m=$('mini');m.classList.remove('one');if(m.offsetHeight>110)m.classList.add('one')}
 function miniDraw(){requestAnimationFrame(()=>{if(!BEAT.raf)eqDraw()})}
-addEventListener('resize',miniDraw);
+addEventListener('resize',()=>{miniOrder();fitMini();miniDraw()});
+/* access7: the button a keyboard reaches is always scrolled clear of the small player and the tabs */
+function padFit(){const m=$('mini'),i=document.querySelector('nav .in'),t=m.offsetHeight?m.offsetParent.getBoundingClientRect().top+m.offsetTop:i.offsetHeight?i.getBoundingClientRect().top:innerHeight;ROOT.style.scrollPaddingBottom=t<innerHeight?innerHeight-t+16+'px':''}
+if(window.ResizeObserver){const o=new ResizeObserver(padFit);o.observe($('mini'));o.observe(document.querySelector('nav .in'))}
 const npTop=()=>scrollTo({top:0,behavior:calm()?'auto':'smooth'});
 {const m=$('mini');let x0=null,y0=0,dx=0,side=false,swiped=0;
  const back=()=>{m.style.transition='transform .2s,opacity .2s';m.style.transform='';m.style.opacity=''};
@@ -5166,7 +5206,7 @@ const npTop=()=>scrollTo({top:0,behavior:calm()?'auto':'smooth'});
  m.addEventListener('pointercancel',()=>{x0=null;back()});
  m.addEventListener('click',e=>{if(Date.now()-swiped<250){e.stopPropagation();e.preventDefault();return}
   const b=e.target.closest('button');if(!b)return;
-  if(b.id==='miniGo'){if(curView==='playing')npTop();else location.hash='playing'}else if(b.id==='miniNext')$('next').click();else if(b.id==='miniPP')togglePlay();else if(b.id==='miniUp'){$('up').click();renderMini()}else if(b.id==='miniDown')$('down').click()},true)}
+  if(b.id==='miniGo'){if(curView==='playing')npTop();else location.hash='playing'}else if(b.id==='miniNext')$('next').click();else if(b.id==='miniPrev')$('prev').click();else if(b.id==='miniPP')togglePlay();else if(b.id==='miniUp'){$('up').click();renderMini()}else if(b.id==='miniDown')$('down').click()},true)}
 /* car mode: five big buttons and nothing to aim at. The screen stays on while it is open. */
 let carFrom=null,carLock=null;
 /* who wants the screen kept on: car mode while it is open, and timed words while they show and the music plays, for 20 minutes after the last touch */
@@ -5592,6 +5632,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='srlike'||act==='srno'){srShut();if(srC)srThumb(srC,act==='srlike');return}
  if(act==='upban'||act==='upbanall'){const tr=st&&(st.queue||[]).find(q=>q.k===upK);if(tr)banArtist(tr.a,act==='upbanall');return}
  if(act==='uplike'||act==='updis'){closeSheet();if(st)upThumb(st,upK,act==='uplike');return}
+ if(act==='upup'||act==='updown'){const i=st.queue.findIndex(q=>q.k===upK);if(i<0){closeSheet();return}upMove(st,i,act==='upup'?i-1:i+1);upMenu(st,upK,null,1);sayIt(`Number ${st.queue.findIndex(q=>q.k===upK)+1} in Up next.`);return}
  if(act==='upfirst'||act==='upout'){closeSheet();(act==='upfirst'?upFirst:upOut)(st,upK);return}
  if(act==='stp'){stPg=o.dataset.pg||'';$('sheetBody').innerHTML=stationSheet();fitNm();$('sheet').scrollTop=0;const f=$('sheetBody').querySelector('.sback,button');if(f)f.focus({preventScroll:true});return}
  if(act==='lbopen'){openUrl('https://listenbrainz.org/settings/');return}
@@ -5661,6 +5702,7 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.name==='ytI'){DB.ytI=e.target.checked;save();reAbout();if(DB.ytI)toast('The next song plays in full. Tap its video on the cover to start it.');return}
  if(e.target.name==='goOn'){DB.goOn=e.target.checked;if(!DB.goOn){const s=curSt();GO={id:''};if(s&&s.kind==='playlist'){s.queue=(s.queue||[]).filter(q=>!q.go);renderUpNext()}}save();return}
  if(e.target.name==='clean'){DB.clean=e.target.checked;save();if(st&&st.kind!=='playlist'){misfit=0;requeue(st);renderUpNext()}return}
+ if(e.target.name==='saysong'){DB.saysong=e.target.checked;save();return}
  if(e.target.name==='hol'){DB.hol=e.target.checked;save();if(st&&st.kind!=='playlist'){misfit=0;requeue(st);renderUpNext()}return}
  if(!st)return;
  if(e.target.id==='deep'){st.deep=e.target.checked;if(typeof st.adv!=='number')st.adv=Math.round(advOf(st)*100);st.mode=modeOf(st);requeue(st);renderPlaying();return}
@@ -6090,7 +6132,7 @@ function teach(){
  DB.pandora+=n;pandora=[];save();closeSheet();renderStart();
  toast(`${n} song${n>1?'s':''} added.`);
 }
-{const q=$('q'),v=$('findB'),f=()=>v.classList.toggle('sfoc',document.activeElement===q&&!q.value.trim());let t=0;
+{const q=$('q'),v=$('findB'),f=()=>v.classList.toggle('sfoc',(document.activeElement===q||$('recentBlock').contains(document.activeElement))&&!q.value.trim());let t=0;$('recentBlock').addEventListener('focusin',()=>clearTimeout(t));$('recentBlock').addEventListener('focusout',()=>{t=setTimeout(f,250)});
  q.addEventListener('focus',()=>{clearTimeout(t);f()});q.addEventListener('input',f);q.addEventListener('blur',()=>{t=setTimeout(f,250)})}
 $('pandoraBtn').onclick=()=>{psug=[];openSheet('Add songs you like',pandoraSheet(),$('pandoraBtn'),'pandora')};
 
@@ -6461,7 +6503,17 @@ function libRender(){
  $('libHits').innerHTML=S.length?`<h2 class="sec">Songs</h2><ul class="list lrows">${S.slice(0,libAllS.sg||5).map(e=>songRow(Object.assign({k:e.k},e.x),`<small>${esc(e.x.a+', '+libWhere(e))}</small>`)).join('')}</ul>${S.length>(libAllS.sg||5)?`<button class="btn" id="libMoreS" data-sgall="1">${libAllS.sg?'Show more':'See all '+S.length.toLocaleString()}</button>`:''}`:'';
  $('libNone').hidden=!q;$('libNone').className=none?'empty':'fmore';$('libNone').innerHTML=!q?'':none?`Nothing in your Library matches “${esc(libQ)}”.<br><button class="btn solid" data-libfind="1" style="margin-top:14px">Find “${esc(libQ)}” in all music</button>`:`<button class="srow nav" data-libfind="1">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}<span>Find “${esc(libQ)}” in all music</span></button>`;
  $('libSay').textContent=!q?'':none?`Nothing in your Library matches ${libQ}.`:[[S.length,'song'],[nS,'station'],[nP,'playlist']].filter(x=>x[0]).map(([n,w])=>n.toLocaleString()+' '+w+(n===1?'':'s')).join(', ');
+ fitLib();
 }
+/* Library with very large text: the title alone on its line, cards one in a row when a word would break or a card grows past four lines */
+function fitLib(){const v=$('v-stations');if(!v.classList.contains('on'))return;const h=v.querySelector('.lhead'),t=h.firstElementChild,g=$('ltiles');h.classList.remove('own');g.classList.remove('col1');
+ h.classList.toggle('own',wordsAt(t).right>t.nextElementSibling.getBoundingClientRect().left-6);
+ g.classList.toggle('col1',[...g.querySelectorAll('.row:not([data-likes])')].some(r=>{const e=r.querySelector('.meta');if(!e||!e.offsetWidth)return false;e.style.overflowWrap='normal';const w=[...e.children].some(c=>c.scrollWidth>c.clientWidth+1||(c.style.overflowWrap='normal',c.scrollWidth>c.clientWidth+1));e.style.overflowWrap='';for(const c of e.children)c.style.overflowWrap='';return w||r.offsetHeight>112}))}
+addEventListener('resize',fitLib);
+/* Settings with very large text: the note beside the choice made gets too narrow to read */
+const fitRows=()=>{const L=[...$('sheetBody').querySelectorAll('.srow.nav')].filter(r=>r.querySelector('small')&&r.querySelector('em'));L.forEach(r=>r.classList.remove('own'));
+ if(L.some(r=>{const s=r.querySelector('small');return s.offsetHeight>(parseFloat(getComputedStyle(s).lineHeight)||20)*3.5||wordsAt(s).right>r.querySelector('em').getBoundingClientRect().left-4}))L.forEach(r=>r.classList.add('own'))};
+addEventListener('resize',fitRows);new MutationObserver(fitRows).observe($('sheetBody'),{childList:true});
 let libT=0;$('libQ').addEventListener('input',()=>{clearTimeout(libT);libT=setTimeout(()=>{libQ=$('libQ').value.trim();libAllS={};renderStations()},$('libQ').value.trim()?120:0)});
 $('libHits').onclick=e=>{const p=e.target.closest('[data-play]');if(p){startStation({type:'song',t:p.dataset.play,a:p.dataset.pa},{tmp:1});return}if(e.target.closest('[data-sgall]')){const n=libAllS.sg||5;libAllS.sg=(libAllS.sg||0)+100;renderStations();const r=$('libHits').querySelectorAll('.row')[n];if(r)r.focus({preventScroll:true})}};
 $('playlists').addEventListener('click',e=>{if(e.target.closest('[data-plall]')){libAllS.pl=1;renderStations()}});
@@ -6699,7 +6751,8 @@ function aboutSheet(){
  ${sw('level','Even volume','Plays loud and quiet songs at about the same level.',DB.level!==false)}`}
  ${sw('goOn','Keep playing after a playlist','When a playlist or mix ends, Cyren goes on with songs like it.',DB.goOn!==false)}
  ${sw('clean','Skip explicit songs','Plays clean versions where they exist and skips the rest. Uses Apple’s and Deezer’s labels. A few songs have none.',DB.clean,'id="cleanSw"')}
- ${sw('hol','Holiday songs','Off keeps Christmas and other holiday songs out of every station and chart.',DB.hol,'id="holSw"')}</section>${N()&&N().floating?`<div id="flt">${fltHtml(sw)}</div>`:''}`;
+ ${sw('hol','Holiday songs','Off keeps Christmas and other holiday songs out of every station and chart.',DB.hol,'id="holSw"')}
+ ${sw('saysong','Say each new song','Only if you use a screen reader',DB.saysong!==false)}</section>${N()&&N().floating?`<div id="flt">${fltHtml(sw)}</div>`:''}`;
  if(setPg==='ai')return back+`<section class="rows">${sw('ai','Tell Cyren','“Say why” after you like, dislike or skip a song, and a Tell Cyren box in each station.',DB.ai!==false)}</section>${DB.aim?`<section><h3>Cyren remembers</h3><p class="sub">${esc(DB.aim)}</p><button class="btn" data-o="aimforget">Forget this</button></section>`:''}`;
  if(setPg==='acct'){const no=DB.sno&&(DB.sno.told||nowMs()-DB.sno.t0>=DAY);return back+`<section class="rows"><div class="kv srow"><span><b>Signed in as ${esc(DB.me||'')}</b><small>${DB.own?'Owner':''}</small></span><button class="btn" data-o="signout">Sign out</button></div>
  <div class="kv srow" id="acSaved">${no?'':DB.sok?`<i class="sic">${ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</i>`:''}<span><b>${no?'Not saving to your account':DB.sok?'Saved to your account':'Not saved to your account yet'}</b><small>${no?'Your newest likes and stations are not being saved.':''}${no&&DB.sok?' Last saved ':''}${DB.sok?agoText(DB.sok)+(no?'.':''):''}</small></span><button class="btn" data-o="savenow">Save now</button></div>${no?'<button class="srow nav" data-o="backup"><b>Save a backup file</b></button>':''}</section>${DB.own?'':'<p class="fine" id="acSees" style="margin:12px 4px 0">The person who runs this Cyren can see your username, password, devices and number of requests.</p>'}${WEB&&(IOS||/Mac/.test(navigator.userAgent)&&!/Chrome|Firefox/.test(navigator.userAgent))?'<p class="fine" id="acBoth" style="margin:12px 4px 0">Safari and the Cyren icon you add from it count as one device. Signing out of one signs out both.</p>':''}`}
@@ -7854,7 +7907,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');i
  if(!a.closest('nav')){PY[v]=0;return}/* "Start a station" leads to the top of Home */
  if(v===curView){e.preventDefault();scrollTo({top:0,behavior:calm()?'auto':'smooth'})}});
 function routeTo(v,st){
- if(curView)PY[curView]=scrollY;
+ const was=curView;if(curView)PY[curView]=scrollY;
  curView=v;if(v!=='playing')lastV=v;
  /* U11: one search box, on Home and on Explore: it moves to the page that is open */
  if(v==='start'&&!$('v-start').contains($('findB')))document.querySelector('#v-start .greet').after($('findB'));if(v==='explore')$('h-ex').parentNode.after($('findB'));
@@ -7865,6 +7918,8 @@ function routeTo(v,st){
  if(v==='start'||v==='explore')renderStart();
  if(v==='playing'){if(st&&!st.now&&loadingNow)showFinding(st);else renderPlaying()}
  renderMini();barTint();window.scrollTo(0,v==='playing'?0:PY[v]||0);backState();requestAnimationFrame(fitHome);
+ /* access3: opening the player goes to its first button, closing it back to the small player; a place that is still there stays */
+ if(was&&was!==v&&!sheetOpen()&&$('car').hidden&&!(document.activeElement!==document.body&&plcOk(document.activeElement))){const x=v==='playing'?[$('npClose'),$('stBtn')].find(plcOk):was==='playing'&&plcOk($('miniGo'))&&$('miniGo');if(x)x.focus({preventScroll:true})}
 }
 addEventListener('hashchange',route);
 /* start-up: the last station comes back paused, ready to play */
