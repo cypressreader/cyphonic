@@ -2472,7 +2472,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       busy: svg('#fff', Array.from({ length: 100 }, (_, i) => `<rect x="${i % 10 * 60}" y="${Math.floor(i / 10) * 60}" width="60" height="60" fill="${['#f7e06a', '#1b1b22', '#ff7a9c', '#fdfdf5', '#2fae7a', '#ffb02e', '#7fd0ff'][i * 5 % 7]}"/>`).join('')) };
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: { reducedMotion: 'reduce' } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
-    await page.addStyleTag({ content: '*,:root{transition:none!important}.backdrop .bloom{opacity:.45!important}.hidew #v-playing *,.hidew .mycard *,.hidew #sheet *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}.hidew #v-playing svg{visibility:hidden!important}' });
+    /* look8: two songs heard, so Just played has rows to read */
+    for (let i = 0; i < 2; i++) { const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0); }
+    await page.addStyleTag({ content: '*,:root{transition:none!important}.backdrop .bloom{opacity:.45!important}.hidew #v-playing *,.hidew .mycard *,.hidew #sheet *,.hidew #gate *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}.hidew #v-playing svg{visibility:hidden!important}' });
     const words = '<p class="on">Help me if you can</p>' + '<p>It is just that this is not the way</p>'.repeat(9);
     const measure = async (root = '#v-playing') => {
       const els = await S(page, root => { const o = [], cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), cc = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; }, w = document.createTreeWalker(document.querySelector(root), 4);
@@ -2506,6 +2508,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(seen >= 8 && !bad.length, `${scr}: every word reads over every cover (${seen} pieces, least ${least}): ${bad.length} too faint, ${bad.slice(0, 40).join('; ')}`);
       ok(bar >= 4.5, `${scr}: white clock and battery signs read over the top of every cover: ${bar.toFixed(2)}`);
     }
+    /* look8: Info in the day look, with its Close match pill, and the message under Sign in */
+    await S(page, () => { cyFold(null); setLook('light'); tabGo('Ab'); matchOf = () => 'Close match for this station'; renderSound(); renderAb(); }); await page.setViewportSize({ width: 884, height: 904 }); await sleep(500);
+    { const r = await measure(), m = r.els.find(e => /Close match/.test(e[0])), low = r.els.filter(([t, c, big]) => c < (big ? 3 : 4.5)); ok(m && !low.length, 'Info by day: every word reads, Close match too: ' + JSON.stringify([m, low])); }
+    for (const look of ['light', 'dark']) { await S(page, look => { setLook(look); document.getElementById('gate').hidden = false; document.getElementById('gateErr').textContent = 'That name and password don’t match.'; }, look); await sleep(300); const r = await measure('#gate'), m = r.els.find(e => /That name/.test(e[0])); ok(m && m[1] >= 4.5, 'the sign-in message reads, ' + look + ': ' + JSON.stringify(m)); if (process.env.CSHOTS) await page.screenshot({ path: `${process.env.CSHOTS}/g-${look}.png` }); }
+    await S(page, () => { document.getElementById('gate').hidden = true; });
     /* R7: the words on Home's My Cyren card, over the same covers */
     await S(page, () => { cyFold(null); location.hash = 'start'; }); await second(page); await page.setViewportSize({ width: 390, height: 844 }); await sleep(400);
     const low = []; for (const [name, u] of Object.entries(COV)) { await S(page, async u => { const m = document.getElementById('mycBg'); m.innerHTML = `<img alt="" src="${u}">`.repeat(3); await Promise.all([...m.children].map(i => i.decode())); document.getElementById('myc').scrollIntoView({ block: 'center' }); }, u); await sleep(60);
@@ -2515,6 +2522,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const pale = []; for (const look of ['dark', 'light']) { await S(page, ([L, look]) => { setLook(look); const T = {}, ym = ymOf(nowMs()); L.forEach((u, i) => { T['c|' + i] = ['Song ' + i, 'Artist', 20 - i]; DB.liked['c|' + i] = { t: 'Song ' + i, a: 'Artist', art: u, ts: i }; }); DB.stats = { [ym]: { m: 900, n: 70, up: 3, a: { Artist: 9 }, t: T, s: {} } }; statM = ym; openSheet('Your listening', statsSheet(), null, 'stats'); }, [[COV.white, COV.busy, COV.yellow, COV.cream, COV.pink, COV.white], look]); await sleep(500);
       const r = await measure('#sheet'); if (r.els.length < 8) pale.push(look + ': words missing'); for (const [t, c, big] of r.els) if (c < (big ? 3 : 4.5)) pale.push(`${look}: "${t}" ${c}`); if (process.env.CSHOTS) await page.screenshot({ path: `${process.env.CSHOTS}/s-${look}.png` }); await page.click('#sheetClose'); await sleep(300); }
     ok(!pale.length, 'Your listening reads over pale covers, day and night: ' + pale.join('; '));
+    await ctx.close();
+  };
+  tests['look8: one scale for likes and dislikes, a green button with a dark triangle, and a sharper cover on a sharp screen'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: { deviceScaleFactor: 3 } }); const asked = []; let hold = null;
+    await ctx.route(/\/1000x1000bb\./, async r => { asked.push(r.request().url()); if (hold) await hold; await r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9" fill="red"/></svg>' }); });
+    await startSong(page, 'dreams', 'Dreams'); await page.waitForSelector('#art .hd.on', { timeout: 8000 });
+    ok(await S(page, () => /600x600bb/.test(document.querySelector('#art img').src) && /600x600bb/.test(document.getElementById('blur').style.backgroundImage) && document.querySelectorAll('#art img').length === 2) && asked.length === 1, 'the usual cover first, then the sharper one over it; the rest stays on the usual one');
+    /* a late picture never lands on the next song */
+    let go; hold = new Promise(r => { go = r; }); let t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0); await sleep(300); hold = null; t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0); go(); await sleep(600);
+    ok(await S(page, () => { const h = document.querySelector('#art .hd'); return document.querySelectorAll('#art .hd').length <= 1 && (!h || h.src.split('/').slice(-2)[0] === document.querySelector('#art img').src.split('/').slice(-2)[0]); }), 'only the playing song’s own picture');
+    const off = await S(page, () => { const c = navigator.connection, out = [!!sharpUrl('x/600x600bb.jpg')]; Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } }); out.push(!!sharpUrl('x/600x600bb.jpg')); Object.defineProperty(navigator, 'connection', { configurable: true, value: { effectiveType: '3g' } }); out.push(!!sharpUrl('x/600x600bb.jpg')); Object.defineProperty(navigator, 'connection', { configurable: true, value: c }); return out.join(); }); eq(off, 'true,false,false', 'not on Data Saver or a slow connection');
+    const b = await S(page, () => { const D = DB; D.artists = { a: { n: 'Loved', w: 9 }, b: { n: 'Liked', w: 2 }, c: { n: 'Turned down', w: -1 } }; const d = document.createElement('div'); d.innerHTML = tasteSheet(); document.body.append(d); const w = [...d.querySelectorAll('.tbar')].map(x => x.className + ' ' + x.firstChild.style.width), c = [...d.querySelectorAll('.tbar i')].map(x => getComputedStyle(x).backgroundColor); d.innerHTML = '<button class="btn solid">' + svgPlay + 'Play</button>'; const e = d.firstChild, tri = getComputedStyle(e.firstChild).color === getComputedStyle(e).color; d.remove(); return { w, gray: c[2] !== c[0], tri }; });
+    ok(b.w.join() === 'tbar 100%,tbar 40%,tbar lo 20%' && b.gray && b.tri, 'bars and the triangle: ' + JSON.stringify(b));
     await ctx.close();
   };
   /* larger phone text, as Android's font size setting does it: every font size in the page times z */
@@ -5013,7 +5033,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.evaluate(() => { location.hash = 'start'; }); await page.waitForSelector('#v-start.on'); await page.fill('#q', '70s soul');
     await page.waitForFunction(() => /70s .*radio/i.test(document.getElementById('results').textContent), null, { timeout: 8000 });
     await page.locator('#results .row', { hasText: /70s .*radio/i }).first().click();
-    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && /^tag:.*:1970$/.test(s.sk || ''); }, null, { timeout: 10000 });
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && !s.tuning && /^tag:.*:1970$/.test(s.sk || ''); }, null, { timeout: 10000 });
     const ts = await S(page, () => { const s = window.__cy.curSt(); return { name: s.name, era: s.era, n: s.seeds.length, desc: s.desc }; });
     ok(/^70s .+ radio$/.test(ts.name) && ts.era === '1970' && ts.n >= 2 && /1970 to 1979/.test(ts.desc), 'C7: the station carries the decade, a lineup and a one-line description: ' + JSON.stringify(ts));
     await ctx.close();
