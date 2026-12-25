@@ -2428,6 +2428,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
 
+  tests['25 Dec review: a heart only on songs you liked, and only artists you added say so'] = async () => {
+    const sts = [{ id: 't1', sk: 'tag:hip hop:1990', name: '90s Hip hop radio', seeds: ['2Pac', 'Mobb Deep', 'Toto'].map(a => ({ type: 'artist', a })), tagA: ['2pac', 'mobb deep', 'x', 'y'], adv: 30, energy: 3, when: 2, aw: {},
+        now: { k: 'x|0', t: 'Playing One', a: 'Tricky Disco', src: 'variety', tag: 'variety', by: 'Mobb Deep', sa: 'mobb deep', rank: 0 },
+        queue: [{ k: 'x|1', t: 'Techno', a: 'Tricky Disco', src: 'variety', tag: 'variety', by: 'Mobb Deep', sa: 'mobb deep', rank: 0 }, { k: 'x|2', t: 'Rosanna', a: 'Toto', src: 'variety', tag: 'variety', by: 'Toto', sa: 'toto', rank: 0 }] },
+      { id: 'p1', sk: 's|x', name: 'Plain', seeds: [{ type: 'song', t: 'Dreams', a: 'Fleetwood Mac' }, { type: 'artist', a: 'Nas' }], adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] },
+      { id: 'w1', sk: 'wd:br1970', name: 'Brazil', seeds: 'abcdefg'.split('').map(a => ({ type: 'artist', a })), adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] },
+      { id: 'b1', sk: 'b|b1', built: 1, name: 'Built', seeds: [{ type: 'artist', a: 'Air' }, { type: 'artist', a: 'Moby' }], adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] }];
+    const { ctx, page } = await open({ test: { fast: true }, store: { v: 1, stations: sts, cur: 't1' }, mock: { audioSeconds: 60 } }); await sleep(500);
+    eq(await S(page, () => DB.stations.map(s => s.seeds.map(x => x.v || 0).join('')).join(' ')), '001 01 0000001 00', 'older stations: only what was added by hand is marked');
+    const r = await S(page, () => { const st = DB.stations[0], o = {}; rtOf(st); o.q = st.queue.map(q => q.t); o.now = st.now.tag; const M = (t, a, x) => mkTrack(t, a, x);
+      o.pick = whyText(st, M('Shook', 'Mobb Deep', { src: 'own', by: 'Mobb Deep', sa: 'mobb deep', rank: 3 })); o.mine = whyText(st, M('Africa', 'Toto', { src: 'variety', tag: 'variety', by: 'Toto', sa: 'toto' })); o.near = whyText(st, M('Hold', 'Asia', { src: 'variety', tag: 'variety', by: 'Rosanna', sa: 'toto' }));
+      const b = DB.stations[3]; b.seeds.push({ type: 'artist', a: 'Nas', v: 1 }); o.bn = whyText(b, M('NY', 'Nas', { src: 'variety', tag: 'variety', by: 'Nas', sa: 'nas' })); o.bp = whyText(b, M('Porcelain', 'Moby', { src: 'own', by: 'Moby', sa: 'moby' }));
+      o.tags = [0, 1, 2].map(i => seedTag(st, i)).join('|');
+      DB.cur = 't1'; st.queue = [M('Liked', 'A', { src: 'fans', tag: 'thumb', by: 'z' }), M('Brought', 'B', { src: 'fans', tag: 'thumb', by: 'z' }), M('Africa', 'Toto', { src: 'variety', tag: 'variety', by: 'Toto', sa: 'toto' })]; DB.liked[st.queue[0].k] = { t: 'Liked', a: 'A', ts: 1 }; TEST.noFill = 1; renderUpNext();
+      const R = [...document.querySelectorAll('#upnext [data-k]')].slice(-3); o.h = R.map(x => +!!x.querySelector('.hrt') + '' + +/Liked$/.test(x.querySelector('small').textContent)).join(' '); o.pill = R[2].querySelector('.pill').textContent.trim();
+      const rt = { ss: { a: { n: 'A', lb: [['One', '', 1], ['Two', '', 1]] }, b: { n: 'B', dz: ['Three', 'One', 'Four'] } } }; simMix(rt); o.sim = rt.sim.map(x => x[0]).join(); o.by = rt.simF.three; return o; });
+    ok(r.q[0] === 'Rosanna' && !r.q.includes('Techno') && !r.now, 'songs wrongly kept as added are dropped, the ones you brought stay: ' + JSON.stringify(r.q));
+    ok(!/added|variety/i.test(r.pick) && r.mine === 'You added Toto' && r.near === 'Since you added Toto' && r.bn === 'You added Nas' && r.bp === 'Picked by Cyren' && r.tags === '||variety', 'the line names the artist you added, and only then: ' + JSON.stringify(r));
+    ok(r.h === '11 00 00' && /You added Toto$/.test(r.pill), 'one heart, for the liked song; the song it brought wears none: ' + r.h + r.pill);
+    ok(r.sim === 'One,Three,Two,Four' && r.by === 'B', 'several starting artists take turns: ' + r.sim);
+    await ctx.close();
+  };
   tests['station settings: modes, energy dial, add variety, what it learned'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, noRandom: true } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await sleep(600);
@@ -2488,7 +2510,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     let q = await queue(page);
     ok(q[0].tag === 'variety' && q[0].a === name, 'the added artist comes up next');
     ok((await page.locator('.chip.seed .nm').allInnerTexts()).some(t => t.trim() === name), 'the added artist shows as part of the station');
-    ok(/Added variety/.test(await page.locator('#upnext .row').first().innerText()), 'Up next marks added variety');
+    ok(/You added /.test(await page.locator('#upnext .row').first().innerText()), 'Up next says which artist you added');
     /* add variety: typed */
     await page.fill('#vIn', 'Radiohead'); await page.locator('[data-o=addvar]').click();
     await page.waitForFunction(() => /Added Radiohead/.test(document.getElementById('toastMsg').textContent), null, { timeout: 10000 });
@@ -2497,8 +2519,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => /couldn’t find songs by/.test(document.getElementById('toastMsg').textContent), null, { timeout: 10000 });
     eq(await page.locator('.chip.seed').count(), 3, 'an artist that cannot be found is not added');
     await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, '');
-    await page.waitForFunction(() => /variety/.test(document.getElementById('why').textContent), null, { timeout: 5000 }).catch(() => {});
-    ok(/^Variety you added$/.test(await text(page, '#why')), 'variety why line: ' + await text(page, '#why'));
+    await page.waitForFunction(() => /ou added/.test(document.getElementById('why').textContent), null, { timeout: 5000 }).catch(() => {});
+    ok(/^You added Radiohead$/.test(await text(page, '#why')), 'the line names the artist you added: ' + await text(page, '#why'));
     /* remove a variety artist */
     await openSt(page); await page.waitForSelector('#sheet.show');
     await page.locator('[data-unseed]').last().click();
@@ -3658,7 +3680,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     for (const [w, h, name] of [[360, 640, 'short phone'], [390, 844, 'phone'], [374, 860, 'Fold cover screen'], [884, 904, 'Fold inner screen']]) {
       const { ctx, page } = await open({ viewport: { width: w, height: h }, mock: { audioSeconds: 30 } });
       await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
-      await S(page, () => { const st = window.__cy.curSt(); st.queue[0].tag = 'thumb'; st.queue[0].by = 'x'; st.queue[1].tag = 'variety'; window.__cy.renderUpNext(); });
+      await S(page, () => { const st = window.__cy.curSt(); st.queue[0].tag = 'thumb'; st.queue[0].by = 'x'; DB.liked[st.queue[0].k] = { t: 'x', a: 'x', ts: 1, sid: 'x' }; st.queue[1].tag = 'variety'; st.queue[1].sa = 'nas'; st.seeds.push({ type: 'artist', a: 'Nas', v: 1 }); window.__cy.renderUpNext(); });
       await page.goto(page.url().split('#')[0] + '#playing'); await page.waitForSelector('#v-playing.on'); await sleep(400);
       const r = await S(page, () => { const c = document.querySelector('#v-playing .controls').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(), nt = n.height && n.width < innerWidth / 2 ? innerHeight : n.height ? n.top : innerHeight; return { gap: Math.round(nt - c.bottom), art: document.getElementById('art').offsetWidth, sy: scrollY }; });
       ok(r.gap >= 0 && r.sy === 0, `${name}: the player buttons sit above the tab bar without scrolling (${r.gap}px to spare, cover ${r.art}px)`);

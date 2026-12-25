@@ -1313,6 +1313,10 @@ let DB=fresh0();
 /* saved data that cannot be read is set aside under another name, never overwritten by an empty start */
 let BADSTART=false;
 try{const raw=localStorage.getItem(DBK);if(raw){let j=null;try{j=JSON.parse(raw)}catch(e){}if(j&&j.v===1)DB=Object.assign(fresh0(),j);else{BADSTART=true;try{localStorage.setItem(DBK+'.bad',raw)}catch(e){}}}}catch(e){}
+/* 25 Dec review: artists you added in Tune carry a mark (v). Once, on stations from before it, by what each kind of station starts with */
+function vMark(){if(DB.vm)return;DB.vm=1;for(const st of DB.stations){const sk=st.sk||'';if(!st.seeds||st.kind==='playlist'||st.blend||st.trail||st.built||/^(liked$|mood:|mix:|shuffle$|gems$|next:|roots:|scene:|air:)/.test(sk))continue;
+ st.seeds.forEach((s,i)=>{if(i&&s.type!=='song'&&(!sk||/^[sal]\||^plst:/.test(sk)||/^tag:/.test(sk)&&(i>=5||(st.tagA||[]).length<30&&!(st.tagA||[]).includes(artistKey(s.a)))||/^wd:/.test(sk)&&i>=6))s.v=1})}}
+vMark();
 /* likes became per station (14 Dec 2026): a station's own thumbs up, from before, count for it */
 for(const st of DB.stations)if(!st.aw&&st.kind!=='playlist'&&!/^(liked$|mood:|mix:|shuffle$)/.test(st.sk||'')){st.aw={};for(const k in DB.liked){const l=DB.liked[k];if(l.sid===st.id){const ak=artistKey(l.a);st.aw[ak]=Math.min(3,(st.aw[ak]||0)+.6)}}}
 try{keyFix(DB)}catch(e){}
@@ -1693,9 +1697,9 @@ const rtOf=st=>RT[st.id]||(RT[st.id]=poolLoad(st,{cands:new Map(),done:new Set()
 /* each station's pool of songs is kept on the phone, so a station opened after a restart plays at once; its seeds refresh it in the background */
 const POOL='cyphonic.pool.';
 function poolLoad(st,rt){
- /* 7.8: a described station built before 7.8 kept its picks as 'added variety': they go, and come back as the station's own */
- if(st.built&&(st.queue||[]).some(q=>q.tag==='variety'))st.queue=st.queue.filter(q=>q.tag!=='variety');
- try{const j=JSON.parse(localStorage.getItem(POOL+st.id)||'null');if(j&&nowMs()-j.ts<7*DAY){for(const c of j.c)if(!(st.built&&c.tag==='variety')){if(!c.file&&c.t&&NOTAZ.test(c.t+c.a)){const k=keyOf(c.t,c.a);if(k!==c.k){c.k=k;delete c.it}}rt.cands.set(c.k,c)}rt.sim=j.sim||[];rt.simBy=j.sb||'';rt.restored=true}}catch(e){}return rt}
+ /* songs kept as 'added variety' that no artist of yours brought (Cyren's own starting artists, before 7.8 and 25 Dec): they go, and come back as the station's own */
+ const vBad=c=>c.tag==='variety'&&!addedBy(st,c);if((st.queue||[]).some(vBad))st.queue=st.queue.filter(q=>!vBad(q));if(st.now&&vBad(st.now)){st.now.tag='';st.now.src='fans'}
+ try{const j=JSON.parse(localStorage.getItem(POOL+st.id)||'null');if(j&&nowMs()-j.ts<7*DAY){for(const c of j.c)if(!vBad(c)){if(!c.file&&c.t&&NOTAZ.test(c.t+c.a)){const k=keyOf(c.t,c.a);if(k!==c.k){c.k=k;delete c.it}}rt.cands.set(c.k,c)}rt.sim=j.sim||[];rt.simBy=j.sb||'';rt.restored=true}}catch(e){}return rt}
 function poolSave(st){const rt=RT[st.id];if(!rt||!rt.cands.size||rt.savedN===rt.cands.size||st.kind==='playlist')return;
  const c=[...rt.cands.values()].filter(x=>!x.dead).sort((a,b)=>(a.rank||0)-(b.rank||0)).slice(0,180).map(lite);
  try{localStorage.setItem(POOL+st.id,JSON.stringify({ts:nowMs(),c,sim:rt.sim.slice(0,30),sb:rt.simBy}));rt.savedN=rt.cands.size}catch(e){}}
@@ -1716,8 +1720,10 @@ function soloSet(st,on){if(!!st.solo===on)return;if(on)st.solo=1;else delete st.
 /* a sleep timer is on and nobody has touched Cyren, its headphone buttons or the lock screen for 15 minutes: songs that end say nothing about you */
 let TOUCH=0;const touched=()=>{TOUCH=nowMs()};const asleep=()=>!!(SLEEP.at||SLEEP.end)&&nowMs()-TOUCH>=15*6e4;
 for(const x of ['pointerdown','keydown'])addEventListener(x,touched,{capture:true,passive:true});
-/* seeds after the first are 'added variety' only on your own stations: a blend's or a rabbit hole's are the station itself,
-   and so are the artists Cyren picks for a described station (7.8: as 'variety' they skipped the feel, energy and stray rules) */
+/* 25 Dec review: only an artist you added yourself in Tune (seed.v) is 'added variety'; one Cyren picked to start a kind of music, a country and
+   decade, a blend or a described station is the station itself, with the normal reason line and the normal style, energy and era checks.
+   addedBy: which artist of yours brought this song */
+const addedBy=(st,tr)=>{if(tr.tag!=='variety')return null;const V=(st.seeds||[]).filter((s,i)=>i&&s.v),k=artistKey(tr.a);return V.find(s=>artistKey(s.a)===k)||V.find(s=>[tr.sa,artistKey(tr.by||'')].includes(artistKey(s.a)))||(plainSt(st)&&V[0])||null};
 /* 25 Dec review: the artist a station is named after ('' when it has none: a song, a mood, a mix, a kind of music, a trip). An act counts under its other names too:
    'Diana Ross & The Supremes' for The Supremes, 'Miles Davis Quintet' for Miles Davis */
 const ENSEM=/ (?:(?:new|original|second|all stars?) )?(?:trio|quartet|quintet|sextet|septet|octet|orchestra|big band|all stars?|band|group|ensemble)$/;
@@ -1727,7 +1733,7 @@ function actsOf(a){let v=actK.get(a);if(v)return v;const k=artistKey(a),p=String
  if(p.length>1)for(const x of p){const y=artistKey(x);if(y)s.add(y).add(shortA(y))}if(actK.size>5000)actK.clear();actK.set(a,s);return s}
 const shortA=k=>k.replace(ENSEM,'')||k;
 const byStar=(sk,c)=>{if(!sk||!c)return false;const s=actsOf(c.a);return s.has(sk)||s.has(shortA(sk))||(/ and the /.test(sk)&&s.has(sk.split(' and the ')[0]))};/* a guest spot on someone else's song is not one of theirs */
-const seedTag=(st,i)=>i&&!isAuto(st)&&!st.blend&&!st.trail&&!st.built?'variety':'';
+const seedTag=(st,i)=>i&&st.seeds[i].v?'variety':'';
 const curSt=()=>DB.stations.find(s=>s.id===DB.cur)||null;
 const A=k=>DB.artists[k]||(DB.artists[k]={n:'',w:0,p:0});
 function touchArtist(name,it){const a=A(artistKey(name));if(!a.n)a.n=name;if(it&&it.aid&&artistKey(it.a)===artistKey(name))a.id=it.aid;return a}
@@ -1737,7 +1743,7 @@ function addCand(st,tr){
  const m=rtOf(st).cands,old=m.get(tr.k);
  if(old){if(!old.r&&tr.r)old.r=tr.r;if(!old.it&&tr.it)old.it=tr.it;if(!old.caa&&tr.caa)old.caa=tr.caa;
   /* a tag from your own thumbs or added variety wins over where the song first came from */
-  if(tr.tag&&!old.tag){old.tag=tr.tag;old.src=tr.src;old.by=tr.by;old.rank=tr.rank;if(tr.tag==='thumb')old.sa=''}
+  if(tr.tag&&!old.tag){old.tag=tr.tag;old.src=tr.src;old.by=tr.by;old.rank=tr.rank;old.sa=tr.sa||''}
   else if(tr.tag==='thumb'&&old.tag==='thumb'&&tr.by!==old.by){old.by=tr.by;old.sa='';delete old.lc}/* two likes brought it: the newest one is named */
   return old}
  m.set(tr.k,tr);return tr;
@@ -1852,9 +1858,9 @@ async function loadSeed(st,seed,tag){
  const jobs=[];
  const fans=async(t,a,r)=>{r=r||await resolveSong(t,a);if(!r)return 0;loadTags([{a,r}]).catch(()=>{});
   const near=await simRec(r);if(gone())return 0;const got=addFans(st,near,t,tag);got.forEach(c=>{if(!c.sa)c.sa=sa});
-  if(!(rt.lbSim||[]).length&&!tag){try{const m=await artistMbid(r);if(m){rt.lbSim=await simArt(m);rt.simBy=rt.simBy||a;simMix(rt)}}catch(e){}}return got.length};
+  if(!tag){const S=rt.ss||(rt.ss={}),o=S[sa]||(Object.keys(S).length<(isAuto(st)?1:5)?S[sa]={n:seed.a}:null);if(o&&!(o.lb||[]).length){try{const m=await artistMbid(r);if(m){o.lb=rt.lbSim=await simArt(m);rt.simBy=rt.simBy||a;simMix(rt)}}catch(e){}}}return got.length};
  /* 7.5: Deezer's related artists for the station's own seed, asked at the same time */
- if(!tag&&DB.tok)jobs.push(dzSim(seed.a).then(l=>{if(l&&l.length){rt.dzSim=l;rt.dzK=new Set(l.map(artistKey));if(!rt.simBy)rt.simBy=seed.a;simMix(rt)}}).catch(()=>{}));
+ if(!tag&&DB.tok)jobs.push(dzSim(seed.a).then(l=>{if(l&&l.length){const S=rt.ss||(rt.ss={}),o=S[sa]||(Object.keys(S).length<(isAuto(st)?1:5)?S[sa]={n:seed.a}:null);if(!o)return;o.dz=rt.dzSim=l;rt.dzK=new Set([...(rt.dzK||[]),...l.map(artistKey)]);if(!rt.simBy)rt.simBy=seed.a;simMix(rt)}}).catch(()=>{}));
  if(!tag&&DB.tok&&st.kind!=='playlist')jobs.push(dzRadio(seed.a).then(L=>{if(L&&L.length&&!gone())addRadio(st,L,seed.a)}).catch(()=>{}));
  try{
   if(seed.type==='song'){
@@ -1898,10 +1904,14 @@ function dzRadio(a){return cached('dzrad',artistKey(a),7*DAY,async()=>{
 function addRadio(st,L,by){const rt=rtOf(st),sa=artistKey(by);rt.dzR=rt.dzR||new Set();
  L.forEach((x,i)=>{if(artistKey(x[1])===sa)return;const k=keyOf(x[0],x[1]),had=rt.cands.has(k);rt.dzR.add(k);
   if(!had){const c=addCand(st,mkTrack(x[0],x[1],{src:'fans',by,rank:25+i}));c.dzo=1;c.sa=sa}vote(rt.cands.get(k),'dz:'+sa,i)})}
-function simMix(rt){const L=rt.lbSim||[],D=rt.dzSim||[];if(!L.length&&!D.length)return;
+/* a station that starts from several artists takes turns between their lists (rt.simF: whose list named an artist) */
+function simMix(rt){const P=Object.values(rt.ss||{}).map(o=>[o.n,simMix1(o.lb||[],o.dz||[])]).filter(x=>x[1].length);if(!P.length)return;
+ const out=[],F=rt.simF={},n=Math.max(...P.map(x=>x[1].length));for(let i=0;i<n;i++)for(const [by,l] of P){const x=l[i],k=x&&artistKey(x[0]);if(x&&!(k in F)){F[k]=by;out.push(x)}}
+ rt.sim=out;rt.relN=''}
+function simMix1(L,D){
  const dk=new Set(D.map(artistKey)),lk=new Set(L.map(x=>artistKey(x[0]))),lo=L.filter(x=>!dk.has(artistKey(x[0]))),dO=D.filter(n=>!lk.has(artistKey(n))).map(n=>[n,'',0]);
  const out=L.filter(x=>dk.has(artistKey(x[0])));for(let i=0;i<Math.max(lo.length,dO.length);i++){if(lo[i])out.push(lo[i]);if(dO[i])out.push(dO[i])}
- rt.sim=out;rt.relN=''}
+ return out}
 /* a few songs from artists that listeners of the seed artist also play (names from ListenBrainz, songs from Apple) */
 async function simExpand(st){
  const rt=rtOf(st);if(st.kind==='playlist')return;
@@ -1922,7 +1932,7 @@ async function simExpand(st){
   rt.simDone.add(modeOf(st)+artistKey(n));
   try{const l=await itq.add(IT+'/search?term='+encodeURIComponent(n)+'&media=music&entity=song&attribute=artistTerm&limit=25&country='+cc(),false).then(itSongs);
    const mine=l.filter(s=>artistKey(s.a)===artistKey(n)&&s.prev&&!BADVER.test(s.t));
-   if(RT[st.id]!==rt)return;if(mine.length>=5)addArtistSongs(st,mine,'sim',rt.simBy);
+   if(RT[st.id]!==rt)return;if(mine.length>=5)addArtistSongs(st,mine,'sim',(rt.simF||{})[artistKey(n)]||rt.simBy);
   }catch(e){break}
  }
  fillQueue(st);if(curSt()===st)renderUpNext();
@@ -3038,8 +3048,8 @@ function whyText(st,tr){
  if(tr.again)return 'An old favorite';
  if(tr.src==='liked')return 'You liked this';
  if(tr.tag==='thumb'&&(tr.lc||((st.lu||{})[tr.by]||0)+1)<=3)return `Since you liked ${tr.by}`;
- if(st.built&&(tr.tag==='variety'||st.seeds.some(x=>artistKey(x.a)===artistKey(a))))return 'Picked by Cyren';
- if(tr.tag==='variety')return 'Variety you added';
+ {const s=addedBy(st,tr);if(s)return `${artistKey(s.a)===artistKey(a)?'You':'Since you'} added ${s.a}`}
+ if(st.built&&st.seeds.some(x=>artistKey(x.a)===artistKey(a)))return 'Picked by Cyren';
  if(tr.src==='seed')return 'Started this station';
  if(tr.src==='air')return tr.why||'On the air';
  const known=ar&&(ar.p>=2||ar.w>0);
@@ -3100,13 +3110,13 @@ function renderPreview(){
 }
 function renderUpNext(){
  const st=curSt();if(!st||upHeld)return;{const n=st.id==='live'?'More stations':'Up next';if($('tabUp').textContent!==n)$('tabUp').textContent=n}const rt=rtOf(st);
- let vSaid=false;/* 5.6: "Added variety" is said once, on the first such song, not on every one */
+ const vSaid={};/* 5.6: said once for each artist you added, on the first such song, not on every one */
  const rows=(st.queue||[]).slice(0,st.id==='live'?120:12).map(s=>{
   const ar=DB.artists[artistKey(s.a)];
   const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
   const sd=sideOf(st,s),deep=modeOf(st)==='deep'&&((s.src==='own'&&dcOf(s))||(s.src==='sim'&&s.rank>=8));
-  const pill=!DB.liked[s.k]&&(ar&&ar.w<0||(st.aw||{})[artistKey(s.a)]<0)?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':s.tag==='variety'?(vSaid?'':(vSaid=true,lab('','✦','Added variety'))):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
-  return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)}${s.tag==='thumb'||DB.liked[s.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}${st.id==='live'?'':'<span class="grip" aria-hidden="true"></span>'}</li>`}).join('');
+  let vs;const pill=!DB.liked[s.k]&&(ar&&ar.w<0||(st.aw||{})[artistKey(s.a)]<0)?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':(vs=addedBy(st,s))?(vSaid[vs.a]?'':(vSaid[vs.a]=1,lab('','✦',artistKey(vs.a)===artistKey(s.a)?'You added '+esc(vs.a):'Since you added '+esc(vs.a)))):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
+  return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)}${DB.liked[s.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}${st.id==='live'?'':'<span class="grip" aria-hidden="true"></span>'}</li>`}).join('');
  /* 9.4 (David picked 'a line through time' for the Fold): the two songs just played and the one playing sit above Up next on one
     list (the open Fold only); no buttons on the open Fold, hold a song for its menu, so names keep one line */
  const tl=st.id==='live'||!st.now||!sideWide()?'':pastOf(st).slice(-2).map(t=>`<li class="tp"><button class="row" data-pk="${esc(t.k)}"><span class="thumb">${thumbOf(t)}</span><span class="meta"><span class="vh">Played: </span><b>${esc(t.t)}</b><small>${esc(t.a)}${DB.liked[t.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small></span></button></li>`).join('')
@@ -4497,7 +4507,7 @@ $('stBtn').onclick=()=>{if(curSt()){swGrp='';swTip=!DB.pinTip;if(swTip&&!DB.pins
 async function addVariety(name,quiet){
  const st=curSt();name=String(name||'').trim();if(!st||!name)return;const toast=quiet?()=>{}:window.toast;
  if(st.seeds.some(s=>artistKey(s.a)===artistKey(name))){toast(`${name} is already part of this station.`);return}
- const seed={type:'artist',a:name};st.seeds.push(seed);save();
+ const seed={type:'artist',a:name,v:1};st.seeds.push(seed);save();
  if(sheetKind==='station')resheet(stationSheet());
  toast(`Adding ${name}…`);
  await loadSeed(st,seed,'variety');
@@ -4613,7 +4623,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='plsend'){sendPlaylist(o.dataset.id);return}
  if(act==='pldel'){const i=DB.playlists.findIndex(p=>p.id===o.dataset.id);if(i>=0){const p=DB.playlists.splice(i,1)[0];save();closeSheet();renderStations();toast(`${p.name} removed.`,()=>{DB.playlists.splice(i,0,p);save();renderStations()})}return}
  const am=e.target.closest('[data-am]');if(am){openUrl(am.dataset.am);return}
- const us=e.target.closest('[data-unseed]');if(us){const s=st.seeds.splice(+us.dataset.unseed,1)[0];const rt=rtOf(st);for(const [k,c] of rt.cands)if(c.tag==='variety'&&artistKey(c.by)===artistKey(s.a)||c.tag==='variety'&&artistKey(c.a)===artistKey(s.a))rt.cands.delete(k);rt.done.delete('a|'+artistKey(s.a));st.queue=st.queue.filter(q=>rt.cands.has(q.k));fillQueue(st);renderUpNext();resheet(stationSheet());toast(`${s.a} removed from this station.`);return}
+ const us=e.target.closest('[data-unseed]');if(us){const s=st.seeds.splice(+us.dataset.unseed,1)[0];const rt=rtOf(st);for(const [k,c] of rt.cands)if(c.tag!=='thumb'&&[c.sa,artistKey(c.by||''),artistKey(c.a)].includes(artistKey(s.a)))rt.cands.delete(k);if(rt.ss){delete rt.ss[artistKey(s.a)];simMix(rt)}rt.done.delete('a|'+artistKey(s.a));st.queue=st.queue.filter(q=>rt.cands.has(q.k));fillQueue(st);renderUpNext();resheet(stationSheet());toast(`${s.a} removed from this station.`);return}
  const rm=e.target.closest('[data-rm]');if(rm){pandora.splice(+rm.dataset.rm,1);resheet(pandoraSheet());return}
  const sg=e.target.closest('[data-sug]');if(sg){const s=psug[+sg.dataset.sug];if(s){pandora.push({t:s.t,a:s.a,it:s});resheet(pandoraSheet());$('pIn').focus()}return}
  const v=e.target.closest('[data-var]');if(v){addVariety(v.dataset.var)}
@@ -6176,7 +6186,7 @@ function restoreRead(file){
 }
 function restoreDo(){
  if(!restorePend)return;au.pause();wantPlay=false;for(const k in RT)delete RT[k];
- {const tok=DB.lbt,usr=DB.lbu,keep={tok:DB.tok,dev:DB.dev,tokAt:DB.tokAt,me:DB.me,own:DB.own,sb:DB.sb,sat:DB.sat,sme:DB.sme};DB=Object.assign(fresh0(),restorePend,keep);if(!DB.lbt){if(tok&&(!DB.lbu||DB.lbu===usr)){DB.lbt=tok;DB.lbu=usr}else DB.lbu=''}}restorePend=null;try{keyFix(DB)}catch(e){}DB.cur=null;BADSTART=false;
+ {const tok=DB.lbt,usr=DB.lbu,keep={tok:DB.tok,dev:DB.dev,tokAt:DB.tokAt,me:DB.me,own:DB.own,sb:DB.sb,sat:DB.sat,sme:DB.sme};DB=Object.assign(fresh0(),restorePend,keep);if(!DB.lbt){if(tok&&(!DB.lbu||DB.lbu===usr)){DB.lbt=tok;DB.lbu=usr}else DB.lbu=''}}restorePend=null;vMark();try{keyFix(DB)}catch(e){}DB.cur=null;BADSTART=false;
  renderApp();saveNow();closeSheet();location.hash='stations';route();renderStations();toast('Your backup is restored.');
 }
 /* the phone gives a page about 5.2 million characters */
