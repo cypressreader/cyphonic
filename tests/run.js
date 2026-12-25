@@ -1070,7 +1070,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   };
   tests['9.4.2: a skip or Not for me counts on its own station only; a liked song never says Playing less'] = async () => {
     /* David: "just because I don't want a rock song on a romance station doesn't mean I don't like that song everywhere unless I specify that" */
-    const { ctx, page } = await open({ test: { fast: true } });
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     const sk = await S(page, () => { const tr = window.__cy.curSt().now; return { k: tr.k, a: tr.a }; });
     await page.click('#next'); await sleep(300);
@@ -1155,6 +1155,35 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.DB.ai === false), 'Tell Cyren can be switched off');
     await ctx.close();
   };
+  tests['25 Dec review: a quick skip changes the line, and Say why in one tap'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const put = `const it = { t: 'x', a: 'x', prev: 'p', art: '', g: 'Rock', ms: 2e5 }, mk = (t, a, p) => { const c = addCand(st, mkTrack(t, a, { src: 'fans', rank: 3, it })); if (p) c.pin = 1; return c; }; const F = st.queue.filter(q => artistKey(q.a) !== 'skip act').slice(0, 6);`;
+    const now = `st.now = mk('Big Song', 'Skip Act'); st.queue = [mk('Big Song (Live)', 'Skip Act'), mk('Second Hit', 'Skip Act'), F[0], mk('Third Hit', 'Skip Act'), F[1], mk('Placed One', 'Skip Act', 1), mk('Big Song', 'Cover Band'), F[2], F[3]];`;
+    const go = extra => S(page, async f => { const st = curSt(); QS.n = 0; QS.hold = 0; QS.a = []; Function('st', f)(st); const tr = st.now; skipNow(); await new Promise(r => setTimeout(r, 80)); NET.wait = false; NET.n = 0; clearTimeout(NET.t); return { all: [st.now].concat(st.queue).map(q => q.t), sk: (st.skp || {})[tr.k] || 0 }; }, put + now + (extra || ''));
+    const a = await go();
+    eq(a.all[0], 'Second Hit', 'the live copy of the song goes at once, so the song after it is next (one skip leaves the next two places to other songs of the artist)');
+    ok(!a.all.includes('Third Hit') && !a.all.some(t => /^Big Song/.test(t)) && a.all.includes('Placed One') && a.all.length >= 12 && a.sk > 0, 'the artist’s later songs and every copy leave, the one you placed stays, the line is full: ' + a.all.join(' | '));
+    const b = await go(`DB.liked[st.now.k] = { t: st.now.t, a: st.now.a, ts: Date.now(), lp: 1, sid: 'other' };`); await S(page, () => { delete DB.liked[keyOf('Big Song', 'Skip Act')]; });
+    ok(b.all.includes('Third Hit'), 'skipping a song you liked changes nothing in the line');
+    const c = await go(`delete (st.skp || {})[st.now.k]; NET.wait = true; NET.n = 2;`);
+    ok(c.all.includes('Third Hit') && !c.sk, 'a skip while the connection is bad does not count');
+    const d = await S(page, async () => { const st = curSt(); st.seeds = [{ type: 'artist', a: st.seeds[0].a }]; const sk0 = st.sk; st.sk = 'a|' + artistKey(st.seeds[0].a); const n = [...rtOf(st).cands.values()].filter(c => byStar(starOf(st), c)); st.now = n[0]; QS.a = []; skipLine(st, n[0]); const was = st.queue.some(q => byStar(starOf(st), q)); st.queue.splice(4, 0, n.find(x => baseT(x.t) !== baseT(n[0].t))); skipLine(st, n[0]); const o = st.queue.some(q => byStar(starOf(st), q)); st.sk = sk0; return o; });
+    ok(d, 'on an artist’s own station their songs stay in the line after a skip');
+    /* Say why */
+    await S(page, () => { const st = curSt(); st.g = 'rock'; st.now.it = Object.assign({}, st.now.it, { g: 'Hip-Hop/Rap' }); aiWhy(st, st.now, 'skipped'); }); await page.waitForSelector('#sheet.show .whyg'); await sleep(200);
+    const w = await S(page, () => ({ b: [...document.querySelectorAll('.whyg button')].map(x => x.textContent), h: Math.min(...[...document.querySelectorAll('.whyg button')].map(x => x.offsetHeight)), focus: document.activeElement.id, send: document.querySelector('[data-o=aisend]').offsetHeight, box: document.getElementById('aiIn').offsetHeight, say: document.querySelector('#sheetBody label').textContent }));
+    eq(w.b.join('|'), 'Not this artist|No hip hop here|Too loud|Heard it too much', 'four answers in one tap'); ok(w.h >= 48 && w.focus !== 'aiIn' && w.send === 0 && w.box < 60 && /Why did you skip it\?/.test(w.say), 'big enough, no keyboard until the box is tapped, Send only after typing: ' + JSON.stringify(w));
+    await page.fill('#aiIn', 'hm'); ok(await page.isVisible('[data-o=aisend]'), 'Send comes with the first word');
+    await page.click('[data-o=wykind]'); eq(await S(page, () => JSON.stringify(curSt().kw) + sheetKind), '{"hip hop":-1}', 'No hip hop here'); await page.click('#toastBtn'); eq(await S(page, () => JSON.stringify(curSt().kw || {})), '{}', 'and undone');
+    const own = await S(page, () => { const st = curSt(); st.g = 'hiphop'; st.now.it = Object.assign({}, st.now.it, { g: 'Hip-Hop/Rap' }); aiWhy(st, st.now, 'skipped'); return [...document.querySelectorAll('.whyg button')].map(x => x.textContent).join('|'); }); eq(own, 'Not this artist|Too loud|Heard it too much', 'the station’s own kind is not offered');
+    await S(page, () => { const st = curSt(); st.queue.forEach((q, i) => { q.r = 'en' + i; CACHE.set('snd', 'en' + i, [i % 2 ? 150 : 80, i % 2 ? 9 : 3]); }); st.now.r = 'enow'; CACHE.set('snd', 'enow', [150, 9]); });
+    await page.click('[data-o=wyloud]'); const l = await S(page, () => { const st = curSt(), en = st.queue.map(q => sndOf(q)).filter(Boolean).map(s => s.en), t = arcTarget(st); SIT.t -= 31 * 6e4; const later = calmOf(st); SIT.t += 31 * 6e4; return { max: Math.max(...en.slice(0, 5)), t, later, saved: st.energy }; });
+    ok(l.t <= 6.5 && l.later === 0 && l.saved === 3, 'Too loud: calmer for this listen, and the station itself is unchanged: ' + JSON.stringify(l)); await page.click('#toastBtn');
+    ok(await S(page, () => { const st = curSt(), k = st.now.k; aiWhy(st, st.now, 'skipped'); document.querySelector('[data-o=wytired]').click(); return DB.tired[k] > Date.now() + 29 * 864e5; }), 'Heard it too much hides the song for a month');
+    const art = await S(page, () => { const st = curSt(), tr = st.queue[2]; aiWhy(st, tr, 'skipped'); document.querySelector('[data-o=wyart]').click(); return !!st.ban[artistKey(tr.a)]; }); ok(art, 'Not this artist blocks them on this station');
+    await ctx.close();
+  };
   tests['6.3: influences, a scene, and classical works kept whole'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
     const cors = { 'access-control-allow-origin': '*' }, asked = [];
@@ -1227,14 +1256,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['forgotten favorites, My Cyren by the time of day, and three quick skips'] = async () => {
-    const { ctx, page } = await open();
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 5);
     /* three quick skips */
     const q0 = (await queue(page)).map(q => q.k).join();
     for (let i = 0; i < 3; i++) { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t, 8000); }
-    ok(/^Lots of skips, so Up next goes back to .+ and songs you liked\.$/.test(await toastText(page)), 'three quick skips in a row pull the station back, and say so plainly: ' + await toastText(page));
-    const top = (await queue(page)).slice(0, 2);
-    ok(top.every(q => q.a === 'Fleetwood Mac'), 'Up next leads with the artist the station began with: ' + top.map(q => q.a).join(', '));
+    ok(/^Lots of skips, so Cyren changed what’s next, starting with .+\.$/.test(await toastText(page)), 'three quick skips in a row change what comes next, and say so plainly: ' + await toastText(page));
+    ok((await toastText(page)).includes('starting with ' + await S(page, () => curSt().now.a) + '.'), 'the artist named is the one now playing');
+    const sk3 = await S(page, () => { const st = curSt(), h = DB.hist.slice(1, 4).map(x => artistKey(x.a)), L = [st.now].concat(st.queue).slice(0, 4).map(q => artistKey(q.a)); return { h, L, two: L.some((a, i) => i && a === L[i - 1]) }; });
+    ok(!sk3.h.includes(sk3.L[0]) && !sk3.two, 'nobody just skipped comes next, and no artist twice in a row: ' + JSON.stringify(sk3));
     const q1 = (await queue(page)).map(q => q.k).join(); await page.click('#toastBtn');
     ok((await queue(page)).map(q => q.k).join() !== q1, 'Undo puts Up next back');
     /* forgotten favorites */

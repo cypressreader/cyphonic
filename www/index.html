@@ -271,6 +271,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .bcard{border-radius:16px;background:var(--panel);padding:16px}.bcard h2{margin:0 0 4px}.bcard .btn{margin-top:12px}.bq{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--el)}
 .pdev{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.pdev small{display:block;color:var(--soft)}
 .aiT{display:block;width:100%;min-height:96px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);padding:12px 14px;font:inherit;font-size:17px;resize:vertical;box-sizing:border-box}.aiT:focus{border-color:var(--emerald);outline:none}
+.aiT.one{min-height:48px;padding:11px 14px;field-sizing:content;max-height:180px}.whyg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}.sheet .whyg .btn{min-height:48px;border-radius:12px;padding:6px 10px;font-size:16px;font-weight:600;justify-content:center;text-align:center;background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .chip .rm{background:none;border:0;padding:0 0 0 4px;min-height:40px;min-width:28px;color:var(--soft);display:grid;place-items:center}
 .sugg{list-style:none;margin:6px 0 0;padding:0}
 .sugg button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 4px;min-height:50px;font-size:17px}
@@ -1934,7 +1935,9 @@ const SIT={t:0,n:0},ARC15=[0,.5,1,1.8,-.6,0,.5,1,1.4,1.8,2,1.2,.4,-.6,-1.4];
 const sitN=()=>nowMs()-SIT.t>30*60e3?-1:SIT.n;
 function sitTick(){const t=nowMs();SIT.n=t-SIT.t>30*60e3?0:SIT.n+1;SIT.t=t}
 const arcPos=st=>{const n=sitN();return (n<0?0:n+1)+(st.queue||[]).length};
-function arcTarget(st,pos){const b=st.energy!==3?ETARGET[st.energy-1]:(seedSound(st)||{}).en;if(b==null)return null;if(st.energy!==3)return b;
+/* 'Too loud', for this listen only: 30 minutes away and it is over */
+const CALM={id:'',d:0,b:5};const calmOf=st=>CALM.id===st.id&&sitN()>=0?CALM.d:0;
+function arcTarget(st,pos){const cd=calmOf(st),b=st.energy!==3?ETARGET[st.energy-1]:(seedSound(st)||{}).en;if(b==null)return cd?clamp(CALM.b-cd,1,10):null;if(cd)return clamp(Math.min(b,CALM.b)-cd,1,10);if(st.energy!==3)return b;
  return clamp(b+ARC15[(pos==null?arcPos(st):pos)%15]*(b<=4.5||/focus|sleep|wind down|calm|mellow|chill/i.test(st.name||'')?.5:1)+dayLean(st),1,10)}
 /* 6.3 R4: a little calmer late at night, a little brighter on weekday mornings (an energy you set yourself wins) */
 function dayLean(st){if(isAuto(st))return 0;const d=new Date(nowMs()),h=d.getHours(),w=d.getDay();return h>=22||h<5?-1:w>0&&w<6&&h>=6&&h<10?.7:0}
@@ -2165,7 +2168,7 @@ function scoreC(st,c,ctx){
  if(!c.tag&&st.g==='classical'){const mv=mvtOf(c);if(mv&&mv.n!=='I')w*=.3}
  /* the arc: each slot has an energy to aim for (the dial, off center, sets a fixed one); a song nobody has measured is neither favored nor shut out */
  const s=sndOf(c),real=!!(s&&!s.est);
- if(st.energy!==3)w*=s?Math.exp(-Math.abs(s.en-ETARGET[st.energy-1])/1.8):.3;
+ if(st.energy!==3||calmOf(st))w*=s?Math.exp(-Math.abs(s.en-(calmOf(st)?arcTarget(st):ETARGET[st.energy-1]))/1.8):.3;
  else if(!c.tag&&ctx.tgt!=null)w*=real?Math.exp(-Math.abs(s.en-ctx.tgt)/(s.own?5:2.5)):.55;/* F6: a reading only the phone made counts half */
  /* flow: close in energy and tempo to the song before, and a key that mixes with it */
  /* G3: tempo and key matter most on dance stations and least on folk, country and classical ones */
@@ -2189,7 +2192,7 @@ function scoreC(st,c,ctx){
  /* the fingerprint: songs from far outside the seed's years or energy are leaned away from, the fans' core artists leaned toward */
  const fp=ctx.fp;if(fp&&!c.tag){const y=!st.era&&fp.y0&&yearOf(c);if(y){if(TIGHTY.includes(st.g)||fp.y0<1976)w*=Math.exp(-Math.max(0,fp.y0-4-y,y-fp.y1-4)/2.5);else w*=Math.exp(-Math.max(0,fp.y0-y,y-fp.y1)/12)}
   if(real&&fp.e1&&st.energy===3)w*=Math.exp(-Math.max(0,fp.e0-s.en,s.en-fp.e1)/3);if(st.energy===3&&ctx.core&&(ctx.core.has(ak)||fp.core.includes(ak)))w*=1.2}
- w*=Math.pow(.5,ctx.cnt[ak]||0);
+ w*=Math.pow(.5,ctx.cnt[ak]||0);if(!mine&&!c.tag&&QS.a.includes(ak)&&QS.id===st.id&&Date.now()-QS.t<20*60e3)w*=.2;/* just skipped */
  if(ctx.div&&ctx.div.n&&!c.tag&&!mine){const y=yearOf(c),D=ctx.div,p=((y?D.dec[Math.floor(y/10)]||0:0)+(cf?D.fam[cf]||0:0))/(2*D.n);w*=1-DIVL[rng(st)]*p}
  if(st.hits&&!deep&&!c.tag)w*=.3+1.4*hitOf(c);
  if(!deep&&!st.hits&&!c.tag&&ctx.pop!=null&&c.r){const v=CACHE.get('pop',c.r);if(v>0)w*=Math.exp(-Math.abs(v-ctx.pop)/2.5)}
@@ -3258,17 +3261,22 @@ function pastGo(st,back){QS.n=0;QS.hold++;
 function pastPlay(st,k){st.past=pastOf(st);const i=st.past.findIndex(t=>t.k===k);if(i<0||!st.now)return;pastGo(st,st.past.splice(i,1)[0])}
 /* how much a skip says "not this": a lot in the first seconds, little once most of the song was heard, nothing near the end */
 /* three quick skips in a row: the station has drifted. Up next goes back to the artist it began with and the songs you liked. */
-const QS={n:0,t:0,id:'',hold:0};
-function basics(st){
- const rt=rtOf(st),seeds=new Set(st.seeds.map(s=>artistKey(s.a))),old=st.queue.slice(),ex=new Set([st.now?st.now.k:'']);(st.past||[]).slice(-10).forEach(p=>ex.add(p.k));
- const here=k=>+!!(DB.liked[k]&&DB.liked[k].sid===st.id);/* liked on this station, not just anywhere */
- const L=[...rt.cands.values()].filter(c=>!ex.has(c.k)&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(skd(st,c.k)>0)&&!bannedA(st,artistKey(c.a))&&(here(c.k)||seeds.has(artistKey(c.a)))).sort((a,b)=>here(b.k)-here(a.k)||(a.rank||0)-(b.rank||0));
- const pick=[],per={};for(const c of L){const ak=artistKey(c.a);if((per[ak]=(per[ak]||0)+1)>3)continue;pick.push(c);if(pick.length>=5)break}
- if(pick.length<2)return;const ks=new Set(pick.map(c=>c.k));
- st.queue=pick.concat(st.queue.filter(q=>!ks.has(q.k)));renderUpNext();save();
- /* 6.3 (David: "What does this even mean?"): say what happened, in plain words */
- toast(`Lots of skips, so Up next goes back to ${st.seeds[0].a} and songs you liked.`,()=>{st.queue=old;renderUpNext();save()});
-}
+const QS={n:0,t:0,id:'',hold:0,a:[]};/* a = the artists skipped lately */
+/* 25 Dec review: three Fleetwood Mac songs in a row, one of them just skipped. The picks go through the same checks as every other song, one per artist, nobody
+   you just skipped; a small station lets go of the artist rule first, and with fewer than two left nothing is said or changed. Gives back the old line */
+function basics(st,tr){
+ const rt=rtOf(st),seeds=new Set(st.seeds.map(s=>artistKey(s.a))),old=st.queue.slice(),ex=new Set([tr.k]);(st.past||[]).slice(-10).forEach(p=>ex.add(p.k));
+ const here=k=>!!(DB.liked[k]&&DB.liked[k].sid===st.id);/* liked on this station, not just anywhere */
+ const was=st.queue;st.queue=[];const px=panelCtx(st,tr),sk=QS.a.slice(-5);st.queue=was;
+ const L=[];for(const c of rt.cands.values()){const ak=artistKey(c.a);if(ex.has(c.k)||skd(st,c.k)>0||!(here(c.k)||seeds.has(ak)||likedHere(st,ak)||named(st,ak)))continue;
+  const s=scoreC(st,c,{ex,last:artistKey(tr.a),cnt:{},relax:false,flow:sndOf(tr),fp:st.fp,core:rt.core,...px,psy:null,must:null});if(s>0)L.push([s*(here(c.k)?2:seeds.has(ak)?1.5:1),c,ak])}
+ L.sort((a,b)=>b[0]-a[0]);const pick=[],S=starOf(st);
+ for(const n of [1,2]){for(const [,c,ak] of L){if(pick.length>=5)break;const p=pick.filter(x=>artistKey(x.a)===ak);if(pick.includes(c)||p.length>=n||(n<2&&sk.includes(ak))||(pick.length&&artistKey(pick[pick.length-1].a)===ak)||(S&&pick.length&&byStar(S,c)&&byStar(S,pick[pick.length-1])))continue;pick.push(c)}if(pick.length>=2)break}
+ if(pick.length<2)return null;const ks=new Set(pick.map(c=>c.k));
+ st.queue=pick.concat(st.queue.filter(q=>!ks.has(q.k)));return old}
+/* a quick skip: other recordings of that song leave the line at once, the artist's other songs from the third place on. Songs you placed stay, and so does the station's own artist */
+function skipLine(st,tr){const b=baseT(tr.t),ak=artistKey(tr.a),S=starOf(st),mine=byStar(S,tr);
+ st.queue=(st.queue||[]).filter((q,i)=>q.pin||!((b&&baseT(q.t)===b)||(i>1&&!mine&&artistKey(q.a)===ak)))}
 /* 8.0 the scorecard: each play remembers how it ended (f finished, s skipped, d thumbs down; l = liked), how far in, what kind of pick it was and
    which version chose it, so a change to the picking can be judged by what happened next (scripts/scorecard.js) */
 function histEnd(st,e){const h=DB.hist[0],tr=st&&st.now;if(!h||!tr||h.k!==tr.k||h.sid!==st.id||h.e)return;h.e=e;h.p=Math.round(au.currentTime||0);h.d=Math.round(au.duration>0&&isFinite(au.duration)?au.duration:0)}
@@ -3284,14 +3292,20 @@ function skipNow(){
  const pos=au.currentTime||0,d=au.duration>0&&isFinite(au.duration)?au.duration:0,ended=au.ended,k=ended?0:skipWeight(pos,d);
  {const y=au.yid;tr.yid=y&&y.k===tr.k?y.id:''}
  histEnd(st,ended?'f':'s');
- if(!advance(st))return;
  /* 7.2 (David: "when skipping a song can it ask a small why?"): every skip offers Say why, not only quick ones */
  const why=()=>aiWhy(st,tr,'skipped'),ask=()=>{if(aiOn())toast(`Skipped ${tr.t}.`,null,null,why)};
+ /* 25 Dec review: what a skip changes is changed before the next song is chosen, so the next song can be another one. A skip because the music will not come says nothing about the song */
+ const bad=NET.wait||NET.n>0;let old=null;
  /* going forward again after Previous is not a skip */
- if(QS.hold>0){QS.hold--;QS.n=0}else{const n=Date.now(),quick=k>=1&&st.kind!=='playlist';QS.n=quick?(QS.id===st.id&&n-QS.t<90000?QS.n+1:1):0;QS.t=n;QS.id=st.id}
- if(!k||st.kind==='playlist'||DB.liked[tr.k]){if(!ended)ask();return}/* moving on from a song you thumbed up is not a 'no' */
- {const M=skM(st);M[tr.k]=(M[tr.k]||0)+k}tr.skw=k;if(!keeps(st)){const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs()}stTaste(st,artistKey(tr.a),-.2*k);srcLearn(st,tr,0,k);save();
- if(QS.n>=3){QS.n=0;basics(st)}else ask();
+ if(QS.hold>0){QS.hold--;QS.n=0}else{const n=Date.now(),quick=k>=1&&st.kind!=='playlist'&&!bad;QS.n=quick?(QS.id===st.id&&n-QS.t<90000?QS.n+1:1):0;if(QS.id!==st.id)QS.a=[];QS.t=n;QS.id=st.id;
+  if(k&&pos<60&&st.kind!=='playlist'&&!bad&&!DB.liked[tr.k]){QS.a=QS.a.concat(artistKey(tr.a)).slice(-5);skipLine(st,tr)}}
+ const no=k&&!bad&&st.kind!=='playlist'&&!DB.liked[tr.k];/* moving on from a song you thumbed up is not a 'no' */
+ if(no){const M=skM(st);M[tr.k]=(M[tr.k]||0)+k;tr.skw=k;if(!keeps(st)){const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs()}stTaste(st,artistKey(tr.a),-.2*k);srcLearn(st,tr,0,k);if(QS.n>=3){QS.n=0;old=basics(st,tr)}}
+ if(!advance(st)){save();return}
+ if(!no){if(!ended)ask();return}
+ save();
+ /* 6.3 (David: "What does this even mean?"): say what happened, in plain words, with the artist who really comes next */
+ if(old)toast(`Lots of skips, so Cyren changed what’s next, starting with ${st.now.a}.`,()=>{st.queue=old.filter(q=>q.k!==st.now.k&&q.k!==tr.k);fillQueue(st);renderUpNext();save()});else ask();
 };
 $('up').onclick=async()=>{
  const st=curSt();if(!st||!st.now)return;
@@ -3469,10 +3483,20 @@ let AIQ=null;
 function aiWhy(st,tr,ev){
  {const y=au.yid;if(y&&y.k===tr.k)tr.yid=y.id}
  AIQ={st,tr,ev};const ask={liked:'What did you like about it?',disliked:'What didn’t you like?',skipped:'Why did you skip it?'}[ev];
- openSheet('Tell Cyren',`<section><label for="aiIn" class="sub" style="display:block;margin:0 0 8px"><b>${esc(tr.t)}</b> · ${esc(tr.a)}<br>${ask}</label><textarea id="aiIn" class="aiT" maxlength="500" enterkeyhint="send" placeholder="Too slow for this station"></textarea>
- <button class="btn solid" data-o="aisend" data-needs="aiIn" disabled style="margin-top:12px">Send</button></section>`,null,'ai');
- setTimeout(()=>{const i=$('aiIn');if(i)i.focus()},60);
+ const pl=st.kind==='playlist',g=tr.it&&tr.it.g?fam(tr.it.g):'',kd=!pl&&g&&g!==st.g&&!(st.kw&&st.kw[KINDW[g]||g]<0)&&(KINDW[g]||(g.length<15?g:'')),B=ev==='liked'?[]:[!pl&&['wyart','Not this artist'],kd&&['wykind',`No ${kd} here`],!pl&&['wyloud','Too loud'],['wytired','Heard it too much']].filter(Boolean);
+ openSheet('Tell Cyren',`<section><label for="aiIn" class="sub" style="display:block;margin:0 0 12px"><b>${esc(tr.t)}</b> · ${esc(tr.a)}<br>${ask}</label>${B.length?`<div class="whyg">${B.map(([o,l])=>`<button class="btn" data-o="${o}">${esc(l)}</button>`).join('')}</div>`:''}<textarea id="aiIn" class="aiT one" rows="1" maxlength="500" enterkeyhint="send" placeholder="Or say it in your own words"></textarea>
+ <button class="btn solid" data-o="aisend" data-needs="aiIn" disabled hidden style="margin-top:12px">Send</button></section>`,null,'ai');
 }
+const KINDW={hiphop:'hip hop',dance:'dance music',soul:'soul',country:'country',jazz:'jazz',classical:'classical',latin:'Latin',reggae:'reggae',gospel:'gospel',metal:'metal',punk:'punk',rock:'rock',pop:'pop'};
+/* 25 Dec review: Say why in one tap */
+function whyTap(o){const {st,tr}=AIQ;
+ if(o==='wyart'){if(curSt()===st)banArtist(tr.a);return}
+ if(o==='wytired'){const k=tr.k,q=st.queue;DB.tired[k]=nowMs()+30*DAY;st.queue=(st.queue||[]).filter(x=>x.k!==k);save();closeSheet();toast(`${tr.t} is hidden for a month.`,()=>{delete DB.tired[k];save()});if(st.kind!=='playlist'&&curSt()===st){fillQueue(st);renderUpNext()}return}
+ closeSheet();
+ if(o==='wykind'){const g=fam(tr.it.g),w=KINDW[g]||g;const undo=aiDo(st,{actions:[{do:'less_genre',name:g==='hiphop'?'hip hop':g==='dance'?'dance':w}]});save();toast(`Much less ${w} on this station.`,undo);return}
+ const c0=Object.assign({},CALM),q0=(st.queue||[]).slice(),s=sndOf(tr);Object.assign(CALM,{id:st.id,b:s?s.en:7,d:2.5});if(sitN()<0)sitTick();
+ st.queue=q0.filter(q=>{const e=sndOf(q);return q.pin||(e&&e.en<=CALM.b-1.5)});fillQueue(st);if(curSt()===st)renderUpNext();save();
+ toast('Calmer songs for the rest of this listen.',()=>{Object.assign(CALM,c0);st.queue=q0.filter(q=>!(st.now&&q.k===st.now.k));fillQueue(st);if(curSt()===st)renderUpNext();save()})}
 async function aiSend(st,tr,ev,say,btn){
  say=String(say||'').trim();if(!say||!st)return;
  if(btn){btn.disabled=true;btn.innerHTML=THINK+'Cyren is thinking…'}
@@ -4529,6 +4553,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='tired'){tiredOf();return}
  /* S11: one tap for 'this is the wrong recording': the upload is retired (here, and reported to the shared list), nothing counts against the song, and the next best upload plays from the start */
  if(act==='wrongver'){const st=curSt(),tr=st&&st.now,y=au.yid;closeSheet();if(tr&&y&&y.k===tr.k){tr.yid=y.id;wrongRec(st,tr);save();toast('Trying another recording of '+tr.t+'.');playTrack(st,tr,{})}return}
+ if(/^wy(art|kind|loud|tired)$/.test(act)&&AIQ){whyTap(act);return}
  if(act==='aisend'&&AIQ){aiSend(AIQ.st,AIQ.tr,AIQ.ev,$('aiIn').value,o);return}
  if(act==='aist'&&st){aiSend(st,null,'',$('aiSt').value,o);return}
  if(act==='aiforget'&&st){/* a mood station's feel is its own recipe, not a note */const K=['cn','cl','kw','tp'].concat(/^mood:/.test(st.sk||'')?[]:'fe'),was={};for(const k of K)if(st[k]!==undefined){was[k]=st[k];delete st[k]}
@@ -4582,7 +4607,7 @@ $('sheetBody').addEventListener('click',e=>{
  const v=e.target.closest('[data-var]');if(v){addVariety(v.dataset.var)}
 });
 /* a button that needs something typed stays gray until it is (so no "type a name first" message is needed) */
-const needs=()=>$('sheetBody').querySelectorAll('[data-needs]').forEach(b=>{const i=$(b.dataset.needs);b.disabled=!i||!String(i.value).trim()});
+const needs=()=>$('sheetBody').querySelectorAll('[data-needs]').forEach(b=>{const i=$(b.dataset.needs);b.disabled=!i||!String(i.value).trim();if(b.dataset.o==='aisend')b.hidden=b.disabled&&document.activeElement!==b});
 new MutationObserver(needs).observe($('sheetBody'),{childList:true,subtree:true});$('sheetBody').addEventListener('input',needs);
 $('sheetBody').addEventListener('input',e=>{
  if(e.target.id==='hQ'){$('histList').innerHTML=histRows();return}
