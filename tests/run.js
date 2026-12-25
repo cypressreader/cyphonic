@@ -3448,6 +3448,53 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await ctx.close();
     }
   };
+  tests['review: further down the player a small bar keeps Like, Pause and Next in reach'] = async () => {
+    for (const calm of [0, 1]) {
+      const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: calm ? { reducedMotion: 'reduce' } : {} }), at = calm ? 'reduced motion: ' : '';
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await page.waitForFunction(() => !au.paused && au.currentTime > .3); await sleep(500);
+      ok(await page.locator('#mini').isHidden(), at + 'at the top of the player there is no small bar');
+      const shown = () => page.locator('#miniNext').waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false);
+      await page.click('#npUp'); ok(await shown() && await page.locator('#miniUp').isVisible() && await page.locator('#miniPP').isVisible() && await page.locator('#miniDown').isHidden() && await page.locator('nav .in').isHidden(), at + 'over Up next the small bar comes in, with Like, Pause and Next'); await sleep(500);
+      const o = await S(page, async () => { scrollTo(0, 99999); await new Promise(r => setTimeout(r, 300)); toast('A message.'); await new Promise(r => setTimeout(r, 300)); const m = document.getElementById('mini').getBoundingClientRect(), l = document.querySelector('#upnext li:last-child').getBoundingClientRect(), t = document.getElementById('toast').getBoundingClientRect(); return [l.bottom, t.bottom, m.top, m.bottom, innerHeight, [...document.querySelectorAll('#mini button')].filter(b => b.offsetWidth).every(b => b.offsetWidth >= 44 && b.offsetHeight >= 44)]; });
+      ok(o[0] <= o[2] && o[1] <= o[2] && o[3] <= o[4] && o[5], at + 'the last song and a message sit above it: ' + o);
+      await S(page, () => hideToast()); await page.click('#miniPP'); await page.waitForFunction(() => au.paused, null, { timeout: 3000 }).catch(() => {}); ok(await S(page, () => au.paused), at + 'Pause works there'); await page.click('#miniPP');
+      const t0 = await title(page); await page.click('#miniNext'); await waitTitleChange(page, t0); await sleep(1000); eq(await S(page, () => document.getElementById('miniT').textContent), await title(page), at + 'and so does Next'); ok(await shown(), at + 'and the bar stays');
+      /* a song pulled by its handle to the bar scrolls the list on, and it lands above the bar */
+      await S(page, () => { document.getElementById('side').scrollIntoView({ block: 'start' }); }); await sleep(400);
+      const [gx, gy] = await mid(page, '#upnext li:nth-child(2) .grip'), k = await page.locator('#upnext li:nth-child(2) [data-k]').getAttribute('data-k'), H = await S(page, () => document.getElementById('mini').getBoundingClientRect().top);
+      await finger(page, [[gx, gy], [gx, H - 30]], 500, { hold: true }); await sleep(1500); const d = await S(page, () => { const r = document.querySelector('#upnext li.drag').getBoundingClientRect(); return [r.top, r.bottom]; }); await page.__cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(500);
+      const i = await S(page, k => [...document.querySelectorAll('#upnext [data-k]')].findIndex(b => b.dataset.k === k), k); ok(i >= 8 && d[0] < H, at + 'a song dragged down to the bar reaches the end of the list: place ' + (i + 1));
+      /* the name goes back up; Back goes up first, then leaves */
+      const up = () => page.waitForFunction(() => scrollY < 5 && document.getElementById('mini').hidden, null, { timeout: 5000 }).then(() => true, () => false);
+      await page.click('#miniGo'); ok(await up() && await S(page, () => curView) === 'playing', at + 'the song’s name goes back to the top, and the bar leaves');
+      await page.click('#npUp'); await shown(); await sleep(400); eq(await S(page, () => cyBack()), true, 'Back is used'); ok(await up() && await S(page, () => curView) === 'playing', at + 'Back goes to the top of the player first');
+      await S(page, () => cyBack()); await page.waitForSelector('#v-start.on'); ok(await page.locator('#miniDown').isVisible() && await page.locator('#miniNext').isHidden() && await page.locator('nav .in').isVisible(), at + 'a second Back leaves it, and the other pages keep Dislike on their bar');
+      await ctx.close();
+    }
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 884, height: 1000 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8); await S(page, () => scrollTo(0, 9999)); await sleep(500); ok(await page.locator('#mini').isHidden(), 'the open Fold has its buttons in view, and no small bar'); await ctx.close();
+  };
+  tests['review: a phone on its side shows every button of the player, with large text too'] = async () => {
+    for (const [w, h, z] of [[844, 390, 1], [960, 411, 1], [915, 412, 1], [844, 390, 1.3], [844, 390, 2], [884, 904, 1]]) {
+      const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: w, height: h } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4); if (z > 1) await bigText(page, z); await S(page, () => dispatchEvent(new Event('resize'))); await sleep(700);
+      const r = await S(page, () => { const col = document.querySelector('#npOn>div'), B = [...col.querySelectorAll('#npClose,#stBtn,.ctl,.pp,.npbar button')].filter(b => b.offsetWidth), box = b => b.getBoundingClientRect(), out = B.filter(b => box(b).bottom > innerHeight || box(b).top < 0).map(b => b.id), a = box(document.getElementById('art')), t = box(document.getElementById('title')); col.scrollTop = 9999; const left = B.filter(b => box(b).bottom > innerHeight).map(b => b.id); col.scrollTop = 0; return { out, left, n: B.length, art: Math.round(a.width), beside: t.left >= a.right, touch: B.every(b => box(b).height >= 44) }; });
+      const at = `${w}x${h}, text ${z}: `; ok(!r.left.length && (z > 1 || !r.out.length) && r.touch, at + 'every button is in view, or a scroll away with large text: ' + JSON.stringify(r)); ok(h > 520 ? r.art > 300 && !r.beside : r.art === 120 && r.beside, at + (h > 520 ? 'the open Fold keeps its large cover' : 'the song sits beside a small cover')); await ctx.close();
+    }
+  };
+  tests['review: the sleep timer sits between the times, the rabbit hole’s artists are whole, and a shared song waits its turn'] = async () => {
+    for (const [w, h, z] of [[390, 844, 1], [411, 960, 1], [884, 904, 1], [390, 844, 1.3], [390, 844, 2]]) {
+      const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: w, height: h } }), at = `${w} wide, text ${z}: `; await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4); if (z > 1) await bigText(page, z); await S(page, () => dispatchEvent(new Event('resize'))); await sleep(500);
+      const look = () => S(page, () => { const b = i => document.getElementById(i).getBoundingClientRect(), c = b('sleepChip'), p = b('ptime'), l = b('plabel'), hit = (a, d) => a.left < d.right - 1 && a.right > d.left + 1 && a.top + 11 < d.bottom - 1 && a.bottom - 11 > d.top + 1; return { txt: document.getElementById('sleepChip').textContent.trim(), h: c.height, over: hit(c, p) || hit(c, l), low: Math.max(...[...document.querySelectorAll('#npOn>div .npbar button')].filter(x => x.offsetWidth).map(x => x.getBoundingClientRect().bottom)), side: c.left >= 0 && c.right <= innerWidth, trail: b('trail').height, art: b('art').width, H: innerHeight }; });
+      const a0 = await look(); for (const m of [30, 'end']) { await S(page, m => { sleepSet(m); hideToast(); }, m); await sleep(150); const a = await look(); ok(a.txt === (m === 30 ? '30 min' : 'After this song') && a.h >= 44 && !a.over && a.side && (z > 1.3 || a.low <= a.H), at + 'the timer is whole, touches nothing and pushes nothing off the screen: ' + JSON.stringify(a)); if (m === 30 && z === 1) ok(Math.abs(a.art - a0.art) < 2, at + 'and the cover keeps its size'); }
+      await S(page, () => { curSt().trail = ['Fleetwood Mac', 'Eagles', 'America']; renderTrail(); }); await sleep(200); const t = await look(); ok(t.trail >= 44 && (z > 1.3 || t.low <= t.H), at + 'the artists of a rabbit hole are whole and every button still fits: ' + JSON.stringify(t));
+      await page.click('#sleepChip'); await page.waitForSelector('#sheet.show'); await ctx.close();
+    }
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4); await page.waitForFunction(() => !au.paused);
+    const share = async x => { await S(page, x => cyShare(x), x); await sleep(300); return S(page, () => { const s = curSt(); return [s.name, s.now.t, s.queue[0].t, s.queue.filter(q => q.t === 'Holocene').length, document.getElementById('toastMsg').textContent, document.getElementById('toastAlt').textContent]; }); };
+    const S1 = 'I used Shazam to discover Holocene by Bon Iver. https://www.shazam.com/track/1'; let r = await share(S1);
+    ok(/^Dreams/.test(r[0]) && r[1] === 'Dreams' && r[2] === 'Holocene' && /is up next/.test(r[4]) && r[5] === 'Start a station', 'a song shared while music plays is next in line, and the station carries on: ' + r); r = await share(S1); eq(r[3], 1, 'shared twice, it waits once');
+    await page.click('#next'); await page.waitForFunction(() => curSt().now.t === 'Holocene' && !au.paused); await sleep(300); ok(/You shared/.test(await text(page, '#why')), 'and it says why it plays'); ok(/playing now/.test((await share(S1))[4]), 'the song already playing says so');
+    await page.click('#toastAlt'); await page.waitForFunction(() => curSt().seeds[0].t === 'Holocene'); await page.waitForFunction(() => !au.paused); await S(page, () => { pauseNow(); }); await page.waitForFunction(() => au.paused); await S(page, () => { pausedAt = Date.now() - 11 * 60000; }); await S(page, () => cyShare('Dreams - song and lyrics by Fleetwood Mac | Spotify')); await page.waitForFunction(() => curSt().seeds[0].t === 'Dreams', null, { timeout: 8000 }); ok(true, 'with nothing playing for ten minutes, a shared song starts its station'); await ctx.close();
+  };
   tests['review: a push up or down from the progress bar scrolls the page and leaves the song alone'] = async () => {
     for (const [w, h] of [[390, 844], [884, 904]]) {
       const { ctx, page } = await open({ mock: { audioSeconds: 200 }, viewport: { width: w, height: h } });
@@ -3567,6 +3614,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(w[2].t + '/' + w[2].a, 'Stand by Me/Ben E. King', 'and "artist - song"');
     eq(w[3].q, 'Holocene', 'a bare name is searched as it is');
     await S(page, () => window.cyShare('I used Shazam to discover Holocene by Bon Iver. https://www.shazam.com/track/1'));
+    await page.waitForFunction(() => /Holocene is up next/.test(document.getElementById('toast').textContent) || window.__cy.curSt().seeds[0].t === 'Holocene', null, { timeout: 8000 });
+    if (await page.locator('#toastAlt').isVisible()) await page.click('#toastAlt');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.seeds[0].t === 'Holocene' && s.now; }, null, { timeout: 8000 });
     ok(true, 'a shared song starts a station from it');
     /* a playlist plays in order, inside Cyren */
@@ -4136,7 +4185,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#opts'); await page.locator('[data-o=sleepsheet]').click();
     await page.locator('[data-o=sleep][data-m="15"]').click();
     ok(/stops in 15 minutes/i.test(await toastText(page)), 'choosing 15 minutes says so: ' + await toastText(page));
-    ok(/Stops in 15 min/.test(await text(page, '#sleepChip')), 'and the player shows the timer: ' + await text(page, '#sleepChip'));
+    ok(/^15 min/.test(await text(page, '#sleepChip')), 'and the player shows the timer: ' + await text(page, '#sleepChip'));
     await S(page, () => { window.__cy.SLEEP.at = Date.now() + 3000; });
     await sleep(1600); const mid = await S(page, () => window.__cy.au.volume);
     ok(mid < .95 && !(await S(page, () => window.__cy.au.paused)), 'near the end it fades out: ' + mid);
