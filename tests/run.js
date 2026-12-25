@@ -52,7 +52,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const toastText = page => page.locator('#toastMsg').innerText();
   const S = (page, fn, arg) => page.evaluate(fn, arg);
   const queue = page => S(page, () => window.__cy.curSt().queue.map(q => ({ k: q.k, t: q.t, a: q.a, tag: q.tag, src: q.src, rank: q.rank })));
-  async function search(page, q) { await page.fill('#q', q); await page.waitForSelector('#results [data-pick], #results .empty', { timeout: 8000 }); }
+  async function search(page, q) { await page.fill('#q', q); await page.waitForSelector('#results:not([aria-busy]) [data-pick], #results:not([aria-busy]) .empty', { timeout: 8000 }); }
+  /* Apple's search answers with these songs, [title, artist] each; fn(term) may answer nothing to leave the usual stand-in in place */
+  const apple = (ctx, fn) => ctx.route(/^https:\/\/itunes\.apple\.com\/search/, r => { const P = new URL(r.request().url()).searchParams, L = !P.get('attribute') && fn(P.get('term') || ''); if (!L) return r.fallback(); const x = L.map(s => mock.itItem(s[0], s[1])); r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ resultCount: x.length, results: x }) }); });
   async function startSong(page, q, name) { await page.goto(page.url().split('#')[0] + '#start'); await search(page, q); await page.locator('#results .row', { hasText: name }).first().click(); await page.waitForFunction(n => document.getElementById('title').textContent === n, name, { timeout: 8000 }); }
   const waitTitleChange = (page, from, ms) => page.waitForFunction(f => { const t = document.getElementById('title').textContent; return t && t !== f && t !== 'Tuning in…'; }, from, { timeout: ms || 8000 });
   /* a new station rebuilds Up next once its last source answers: wait for that before remembering the order */
@@ -1218,6 +1220,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#xplTiles [data-x=trip]'); await page.waitForSelector('#tripB');
     await sleep(350); await shot(page, 'disc-trip');
     ok(await page.locator('[data-o=tripgo]').isDisabled(), 'Start waits for the second artist');
+    /* search3: names are offered while typing, and one that is not found is named, with the panel still open */
+    await page.fill('#tripB', 'tame'); await page.waitForSelector('#tripBs:not([hidden]) [data-trsg]'); await shot(page, 'trip-names'); await page.click('#tripBs [data-trsg]');
+    eq(await page.inputValue('#tripB'), 'Tame Impala', 'a tap on a name fills the box');
+    await page.fill('#tripA', 'Dreems'); await page.click('[data-o=tripgo]');
+    await page.waitForFunction(() => /Couldn’t find Dreems\. Check the spelling\./.test((document.getElementById('tripMsg') || {}).textContent)); ok(await page.inputValue('#tripB') === 'Tame Impala', 'a name that is not found is said, and the panel stays');
+    /* an artist is found under exactly that name: 'Nicks' is not Stevie Nicks */
+    ok(await S(page, async () => (await nameMbid('Nicks')) === 0 && (await nameMbid('Stevie Nicks'))[0] === 'Stevie Nicks'), 'part of a name is not enough');
+    const far = await S(page, async () => { const s = simIds; simIds = async () => []; const p = await tripPath('Fleetwood Mac', 'Tame Impala'); simIds = s; return [p.far, p.join('>')]; });
+    eq(far.join(), '1,Fleetwood Mac>Tame Impala', 'with no real path no stops are made up');
     await page.fill('#tripA', 'Fleetwood Mac'); await page.fill('#tripB', 'Tame Impala'); await page.click('[data-o=tripgo]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.plan && s.now; }, null, { timeout: 12000 });
     const tp = await S(page, () => { const s = window.__cy.curSt(); return { name: s.name, trail: s.trail.slice(), plan: s.plan.slice(), stops: document.querySelectorAll('#trail .tstop').length }; });
@@ -4290,6 +4301,82 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('#results li').count() > 0, 'the results stay open the whole time');
     const btns = await S(page, () => [...document.querySelectorAll('#results button')].every(b => b.getAttribute('aria-label') || b.textContent.trim()) && !document.querySelector('#results button button'));
     ok(btns, 'every button has a name, and none sits inside another');
+    await ctx.close();
+  };
+  tests['search1: a misspelled artist still finds the artist’s station'] = async () => {
+    const { ctx, page } = await open();
+    const said = [['fleetwod mac', 'Fleetwood Mac'], ['taylr swift', 'Taylor Swift'], ['kendrik lamar', 'Kendrick Lamar'], ['the weekend', 'The Weeknd'], ['radiohed', 'Radiohead'], ['led zepplin', 'Led Zeppelin'], ['eminm', 'Eminem'], ['bilie eilish', 'Billie Eilish'], ['beyonse', 'Beyoncé']];
+    await apple(ctx, q => { const x = said.find(s => s[0] === q || s[1].toLowerCase() === q); return x ? [['One', x[1]], ['Two', x[1]], ['Three', 'Somebody Else']] : q === 'air' ? [['Air', 'Aim'], ['Air', 'Men I Trust']] : null; });
+    await page.waitForSelector('#v-start.on');
+    const first = () => S(page, () => { const r = document.querySelector('#results .net .row'); return [r.dataset.ty, r.querySelector('b').textContent, r.querySelector('small').textContent].join('|'); });
+    for (const [q, a] of said) { await search(page, q); eq(await first(), `artist|${a}|Artist station. Showing ${a}`, 'typing ' + q); }
+    await search(page, 'radiohead'); eq(await first(), 'artist|Radiohead|Artist station', 'typed right, the line stays plain');
+    await search(page, 'air'); ok(!await page.locator('#results [data-ty=artist]').count(), 'a short name must match exactly');
+    await ctx.close();
+    /* signed in, an artist whose own songs did not come back is found by name, under the same rule */
+    const o = await open({ store: { v: 1, stations: [], tok: 't' } });
+    await o.ctx.route(/\/api\/dz\/search\/artist/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ data: /q=air/.test(r.request().url()) ? [{ id: 7, name: 'Air', picture_medium: '' }] : [{ id: 8, name: 'Emyn Muil' }] }) }));
+    await apple(o.ctx, q => q === 'air' ? [['Air', 'Men I Trust']] : q === 'eminm' ? [['Air', 'Men I Trust']] : null);
+    await o.page.waitForSelector('#v-start.on'); await search(o.page, 'air');
+    ok(await o.page.locator('#results [data-ty=artist]', { hasText: 'Air' }).count() === 1, 'Air is found by its name');
+    await search(o.page, 'eminm'); ok(!await o.page.locator('#results [data-ty=artist]').count(), 'and a far-off name is not offered');
+    await o.ctx.close();
+  };
+  tests['search2: the search box finds your own stations at once, and old rows wait faded'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4);
+    await S(page, () => { const st = window.__cy.curSt(); st.name = 'Night Drive'; window.__cy.DB.playlists.push({ id: 'p1', name: 'Road trip', ts: 1, tracks: st.queue.slice(0, 3).map(x => ({ k: x.k, t: x.t, a: x.a })) }); });
+    await page.goto(page.url().split('#')[0] + '#start');
+    /* a slow answer: Cyren's own rows do not wait for it */
+    await ctx.route(/^https:\/\/itunes\.apple\.com\/search/, async r => { await sleep(700); r.fallback(); });
+    const rows = () => S(page, () => [...document.querySelectorAll('#results>li')].map(l => (l.querySelector('h3') ? '#' : '') + (l.querySelector('h3,.meta b,.load span') || l).textContent.trim()));
+    await page.fill('#q', 'drive');
+    const now = await rows();
+    ok(now[0] === '#Yours' && now[1] === 'Night Drive' && now.includes('#On Cyren') === await S(page, () => moodSeeds().length >= 2), 'your station is there before any answer: ' + JSON.stringify(now));
+    await page.fill('#q', 'nigt drive'); eq((await rows())[1], 'Night Drive', 'one wrong letter is forgiven');
+    await page.fill('#q', 'mid'); eq((await rows()).slice(0, 2).join(), '#On Cyren,Midnight Silk', 'an On the air station by the start of a word');
+    await page.fill('#q', 'nitn'); ok(!(await rows()).includes('Midnight Silk'), 'two wrong letters are not');
+    await page.fill('#q', 'japa'); ok((await rows()).includes('Japan'), 'a country');
+    await page.fill('#q', 'road'); ok((await rows()).includes('Road trip'), 'a playlist');
+    /* the wider answer goes under All music; typing on keeps it, faded and out of reach */
+    await search(page, 'dream'); const el = await page.evaluateHandle(() => document.querySelector('#results [data-pick]'));
+    await page.fill('#q', 'dreams');
+    const old = await S(page, el => ({ there: el.isConnected, inert: el.closest('li').inert, busy: document.getElementById('results').getAttribute('aria-busy'), wait: /Searching/.test(document.getElementById('results').textContent) }), el);
+    ok(old.there && old.inert && old.busy === 'true' && !old.wait, 'the old rows stay, faded, with no Searching line: ' + JSON.stringify(old));
+    const was = await S(page, () => window.__cy.curSt().id); await S(page, el => el.click(), el); ok(await S(page, () => document.getElementById('q').value) === 'dreams', 'and a tap on one does nothing');
+    await page.waitForSelector('#results:not([aria-busy]) [data-pick]');
+    /* a tap on your own row picks the station up */
+    await page.fill('#q', 'night'); await page.click('#results [data-loc]'); await page.waitForFunction(id => curView === 'playing' && window.__cy.curSt().id === id, was);
+    eq(await S(page, () => document.getElementById('q').value), '', 'the box is empty again');
+    await ctx.close();
+  };
+  tests['search5: play one searched song next, or add it to the station, without leaving it'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    await startSong(page, 'dreams', 'Dreams'); await settled(page); await page.goto(page.url().split('#')[0] + '#start');
+    const id = await S(page, () => window.__cy.curSt().id);
+    const menu = async (q, name) => { await search(page, q); await page.locator('#results .net', { hasText: name }).first().locator('[data-srm]').click(); await page.waitForSelector('#sheet.show [data-o=srnext]'); };
+    await menu('holocene', 'Holocene');
+    const M = await S(page, () => ({ rows: [...document.querySelectorAll('#sheetBody [data-o]')].map(b => b.dataset.o).join(), head: document.querySelector('#sheetTitle .thumb') && document.getElementById('sheetTitle').textContent, sub: document.querySelector('[data-o=sradd] small').textContent, h: Math.min(...[...document.querySelectorAll('#sheetBody [data-o]')].map(b => b.offsetHeight)) }));
+    eq(M.rows, 'srnext,sradd,srpl,srlike,srno,srban', 'the menu, in this order'); ok(/HoloceneBon Iver/.test(M.head) && M.sub === 'Dreams radio will play more like it' && M.h >= 44, 'headed by the song: ' + JSON.stringify(M)); await sleep(300); await shot(page, 'search-menu');
+    await page.click('#sheetBody [data-o=srnext]');
+    ok(/Next up: Holocene/.test(await toastText(page)) && await page.locator('#results [data-pick]').count() > 0, 'it says so, and the search stays open');
+    const q = () => S(page, () => window.__cy.curSt().queue.map(x => x.t));
+    ok((await q())[0] === 'Holocene' && await S(page, id => window.__cy.curSt().id === id && window.__cy.curSt().now.t === 'Dreams', id), 'first in Up next; the same station plays on');
+    /* it stays first when Up next is sorted again, and teaches the station nothing */
+    await S(page, () => { const s = window.__cy.curSt(); requeue(s); rethink(s, [[s.now, 1]]); }); eq((await q())[0], 'Holocene', 'a re-sort keeps it first');
+    const learned = () => S(page, () => { const s = window.__cy.curSt(); return JSON.stringify([s.aw || {}, s.vb || [], s.fp || 0, s.seeds.length]); });
+    await page.goto(page.url().split('#')[0] + '#playing'); await S(page, () => { delete window.__cy.curSt().vb; }); const l0 = await learned();
+    await page.click('#next'); await page.waitForFunction(() => document.getElementById('title').textContent === 'Holocene'); eq(await S(page, () => document.getElementById('why').textContent.trim()), 'You put this one next', 'the reason line says so');
+    const l1 = await learned(); await page.click('#up'); await sleep(200); eq(await learned(), l1, 'a like on it does not steer the station');
+    ok(await S(page, () => !!window.__cy.DB.liked[keyOf('Holocene', 'Bon Iver')]), 'but the like counts'); await page.click('#up'); await S(page, () => { delete window.__cy.curSt().aw; delete window.__cy.curSt().vb; });
+    const l2 = await learned(), sk = await S(page, () => JSON.stringify([window.__cy.DB.skipped, window.__cy.curSt().skp || {}])); await page.click('#next'); await sleep(300); ok(await learned() === l2 && sk === await S(page, () => JSON.stringify([window.__cy.DB.skipped, window.__cy.curSt().skp || {}])), 'nor does a skip');
+    /* Undo, and the one row that does teach */
+    await page.goto(page.url().split('#')[0] + '#start'); const q0 = (await q()).join(); await menu('skinny', 'Skinny Love'); await page.click('#sheetBody [data-o=srnext]'); await page.click('#toastBtn'); eq((await q()).join(), q0, 'Undo puts Up next back');
+    await menu('skinny', 'Skinny Love'); await page.click('#sheetBody [data-o=sradd]'); await page.waitForFunction(() => /will play more like Skinny Love/.test(document.getElementById('toastMsg').textContent), null, { timeout: 12000 });
+    ok(await S(page, () => window.__cy.curSt().seeds.some(s => s.type === 'song' && s.t === 'Skinny Love')), 'Add to this station makes the song part of it');
+    /* live radio has no Up next */
+    await S(page, () => { window.__cy.curSt().now.live = 1; }); await page.locator('#results .net', { hasText: 'Skinny Love' }).first().locator('[data-srm]').click(); await page.waitForSelector('#sheet.show [data-o=srpl]');
+    eq(await page.locator('#sheetBody [data-o=srnext],#sheetBody [data-o=sradd]').count(), 0, 'both are hidden on live radio');
     await ctx.close();
   };
   tests['7.3: a like on a station shows under Your taste > This station'] = async () => {

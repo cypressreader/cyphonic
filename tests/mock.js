@@ -229,4 +229,4 @@ async function install(context, o) {
   }
   return opts;
 }
-module.exports = { install, opts, CAT, norm, DREAMS, LIH, isRising, itunes, wav };
+module.exports = { install, opts, CAT, norm, DREAMS, LIH, isRising, itunes, itItem, wav };

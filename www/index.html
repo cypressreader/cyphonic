@@ -1009,9 +1009,9 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 /* L2 (20 Dec review): the phone's rows follow the Fold's rule: no like and dislike buttons in the row (they are in the menu, by press and hold
    or the one quiet button), so a name has the row's width, wraps when it truly must and is never cut; no half-width dividing line */
 #upHint:not([hidden]){display:block;margin:2px 0 8px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--ink);font-size:13.5px}
-#upnext .row{border-bottom:0}#upnext .meta b,#results .meta b{white-space:normal;overflow-wrap:anywhere}#upnext .unq,#results .unq{opacity:.7}
+#upnext .row{border-bottom:0}#upnext .meta b,#results .meta b{white-space:normal;overflow-wrap:anywhere}#upnext .unq,#results .unq{opacity:.7}#results .thumb .cov{width:100%;height:100%;margin:0;border-radius:0}#results .shd{margin:12px 0 0;border:0}#results .shd h3{font-family:inherit;font-size:13px;font-weight:600;line-height:1.3;color:var(--soft);margin:0}#results .net{transition:opacity .15s}#results .net[inert]{opacity:.45}#results .pi{color:var(--acc);margin-right:6px}#results .thumb.rnd,.trsg .thumb{border-radius:50%}.trsg{background:var(--el);border-radius:12px;padding:0 12px;margin-top:8px}.trsg li:last-child .row{border-bottom:0}.trsg .thumb{width:40px;height:40px}[data-o=tripgo][aria-busy=true]{opacity:.5;pointer-events:none}
 /* the Up next menu: an icon for each choice */
- .sheet .srow.mi>svg{color:var(--soft)}.sheet .srow.mi.on>svg{color:var(--acc)}.sheet .srow.mi>span{flex:1}.sheet .srow.mi small{display:block;color:var(--soft);font-size:13px}
+ .sheet .srow.mi>svg{color:var(--soft)}.sheet .srow.mi.on>svg{color:var(--acc)}.sheet .srow.mi>span{flex:1}.sheet .srow.mi small{display:block;color:var(--soft);font-size:13px} .sheet .rows.quiet .srow.mi b{color:var(--soft)}.sheet .rows.quiet:first-child .srow.mi b{color:inherit}.sthd{display:flex;align-items:center;gap:12px;min-width:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}.sthd .thumb{width:48px;height:48px}.sthd>span:last-child{min-width:0}.sthd b{display:block;font-size:18px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}.sthd small{display:block;font-size:14px;color:var(--soft);font-weight:400;margin-top:2px;letter-spacing:0}
 @media(min-width:680px){
  /* 9.7 (David, 21 Dec: without a division 'it looks odd'; he picked frosted glass): Up next, Lyrics and This song sit in a frosted panel that takes
     the color of the moving background behind it */
@@ -1711,7 +1711,7 @@ const curSt=()=>DB.stations.find(s=>s.id===DB.cur)||null;
 const A=k=>DB.artists[k]||(DB.artists[k]={n:'',w:0,p:0});
 function touchArtist(name,it){const a=A(artistKey(name));if(!a.n)a.n=name;if(it&&it.aid&&artistKey(it.a)===artistKey(name))a.id=it.aid;return a}
 const mkTrack=(t,a,x)=>Object.assign({k:keyOf(t,a),t,a},x||{});
-const lite=tr=>tr&&{k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',src:tr.src,by:tr.by||'',rank:tr.rank||0,caa:tr.caa||'',it:tr.it||null,tag:tr.tag||'',again:tr.again||0,sa:tr.sa||'',...(tr.nv?{v:tr.v,nv:tr.nv,vl:tr.vl}:{}),...(tr.dc!=null?{dc:tr.dc}:{}),...(tr.rl?{rl:tr.rl}:{}),...(tr.src==='air'?{why:tr.why||'',art:tr.art||''}:{}),...(tr.file?{file:tr.file,live:tr.live||0,home:tr.home||'',tags:tr.tags||'',why:tr.why||''}:{})};
+const lite=tr=>tr&&{k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',src:tr.src,by:tr.by||'',rank:tr.rank||0,caa:tr.caa||'',it:tr.it||null,tag:tr.tag||'',again:tr.again||0,sa:tr.sa||'',...(tr.gst?{gst:1,pin:1}:{}),...(tr.nv?{v:tr.v,nv:tr.nv,vl:tr.vl}:{}),...(tr.dc!=null?{dc:tr.dc}:{}),...(tr.rl?{rl:tr.rl}:{}),...(tr.src==='air'?{why:tr.why||'',art:tr.art||''}:{}),...(tr.file?{file:tr.file,live:tr.live||0,home:tr.home||'',tags:tr.tags||'',why:tr.why||''}:{})};
 function addCand(st,tr){
  const m=rtOf(st).cands,old=m.get(tr.k);
  if(old){if(!old.r&&tr.r)old.r=tr.r;if(!old.it&&tr.it)old.it=tr.it;if(!old.caa&&tr.caa)old.caa=tr.caa;
@@ -2223,7 +2223,7 @@ async function expand(st){
 }
 /* what drops out of Up next is remembered for the day, so Make a new one never brings back a song you saw lined up */
 /* mine: the rebuild when a new station finishes loading keeps the songs you placed yourself (Play next, dragged) where you put them */
-function requeue(st,mine){const q=st.queue||[],pin=x=>mine&&x.pin,stay=x=>x.tag==='thumb'||x.tag==='variety'||pin(x),P=q.map((x,i)=>[i,x]).filter(([,x])=>pin(x));
+function requeue(st,mine){const q=st.queue||[],pin=x=>(mine||x.gst)&&x.pin,stay=x=>x.tag==='thumb'||x.tag==='variety'||pin(x),P=q.map((x,i)=>[i,x]).filter(([,x])=>pin(x));
  st.drop=(st.drop||[]).concat(q.filter(x=>!stay(x)).map(x=>x.k)).slice(-80);st.queue=q.filter(stay);fillQueue(st);
  for(const [i,x] of P){const j=st.queue.indexOf(x);if(j>=0&&j!==i){st.queue.splice(j,1);st.queue.splice(i,0,x)}}}
 
@@ -2601,7 +2601,7 @@ async function measureAhead(st,my){
   if(it&&it.prev&&my===tok){await beatLoad(it.prev,q.k,true);dialVet(st)}}}
 /* hearing a song to the end counts a little in its artist's favor. It never does the work of a thumbs up. */
 const nudge=(a,by,st)=>{const ar=A(artistKey(a)),w0=ar.w;if(ar.w<.9)ar.w=Math.min(.9,ar.w+by);stTaste(st,artistKey(a),ar.w-w0)};
-function songDone(st,blend){{const y=au.yid,t=st.now;if(y&&t&&y.k===t.k)ytTell(t.k,y.id,'ok')}if(SLEEP.end){sleepStop();return}if(st.now&&st.kind!=='playlist')nudge(st.now.a,.06,st);histEnd(st,'f');advance(st,{blend})}
+function songDone(st,blend){{const y=au.yid,t=st.now;if(y&&t&&y.k===t.k)ytTell(t.k,y.id,'ok')}if(SLEEP.end){sleepStop();return}if(st.now&&st.kind!=='playlist'&&!st.now.gst)nudge(st.now.a,.06,st);histEnd(st,'f');advance(st,{blend})}
 au.addEventListener('ended',()=>{const st=curSt();if(!st)return;if(leftTok&&leftTok===tok)return;/* a live station never ends: its stream broke off */if(st.now&&st.now.live&&!SLEEP.end){netWait(st);return}songDone(st)});
 au.addEventListener('playing',()=>{leftTok=0});
 /* ---------- song changes like a DJ's ----------
@@ -2934,6 +2934,7 @@ function whenText(ts){const d=new Date(ts),n=new Date(nowMs());const day=x=>new 
 function whyText(st,tr){
  const a=tr.a,ar=DB.artists[artistKey(a)];
  if(tr.live)return tr.song?'Live on '+tr.t:tr.why||'Live';
+ if(tr.gst)return 'You put this one next';
  if(st.kind==='playlist')return tr.why||(st.id==='wk'?`For fans of ${tr.by}`:st.id==='fresh'?'Out this week':/^lb:/.test(st.id)?`From ${st.name}`:`From ${st.name}`);
  if(st.blend&&!tr.tag&&sideOf(st,tr))return sideOf(st,tr);
  if(st.trail&&!tr.tag){const h=st.trail[st.trail.length-1];if(st.plan)return tr.src==='own'&&artistKey(a)===artistKey(h)?`Stop ${st.trail.length} of ${st.trail.length+st.plan.length}`:`Near ${h}`;return tr.src==='own'&&artistKey(a)===artistKey(h)?`Rabbit hole · stop ${st.trail.length}`:tr.src==='own'?'Rabbit hole':`Rabbit hole · via ${tr.by}`}
@@ -3202,7 +3203,7 @@ function skipNow(){
  const why=()=>aiWhy(st,tr,'skipped'),ask=()=>{if(aiOn())toast(`Skipped ${tr.t}.`,null,null,why)};
  /* going forward again after Previous is not a skip */
  if(QS.hold>0){QS.hold--;QS.n=0}else{const n=Date.now(),quick=k>=1&&st.kind!=='playlist';QS.n=quick?(QS.id===st.id&&n-QS.t<90000?QS.n+1:1):0;QS.t=n;QS.id=st.id}
- if(!k||st.kind==='playlist'||DB.liked[tr.k]){if(!ended)ask();return}/* moving on from a song you thumbed up is not a 'no' */
+ if(!k||st.kind==='playlist'||DB.liked[tr.k]||tr.gst){if(!ended)ask();return}/* moving on from a song you thumbed up is not a 'no' */
  {const M=skM(st);M[tr.k]=(M[tr.k]||0)+k}tr.skw=k;if(!keeps(st)){const ar=A(artistKey(tr.a));ar.w-=.2*k;ar.sk=nowMs()}stTaste(st,artistKey(tr.a),-.2*k);srcLearn(st,tr,0,k);save();
  if(QS.n>=3){QS.n=0;basics(st)}else ask();
 };
@@ -3216,6 +3217,8 @@ $('up').onclick=async()=>{
  const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
  if(DB.liked[k]){const w0=ar.w;delete DB.liked[k];ar.w=Math.max(ar.w-1,0);stTaste(st,artistKey(a),ar.w-w0);unthink(st,k);save();renderPlaying();toast('Like removed.');return}
  DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};lsMonth().up++;delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];unskip(k);if(DB.hist[0]&&DB.hist[0].k===k&&DB.hist[0].sid===st.id)DB.hist[0].l=1;
+ /* search5: a song you slipped in with Play next is liked for itself; the station learns nothing from it */
+ if(tr.gst){ar.w=Math.max(ar.w,0)+1;save();renderPlaying();toast(`Liked ${tr.t}. It’s with your liked songs.`);return}
  {const w0=ar.w;ar.w=Math.max(ar.w,0)+1;stTaste(st,artistKey(a),ar.w-w0);fpWiden(st,tr);srcLearn(st,tr,1,0);if(tr.nu)newAgain(st,tr)}rethink(st,[[tr,1]]);save();renderPlaying();
  /* a thumbs up you can feel: a little burst and a buzz */
  {const b=$('up');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');const n=N();if(n&&n.tick)n.tick().catch(()=>{})}
@@ -3701,7 +3704,7 @@ function openSheet(title,html,from,kind){
  if(shPop||sheetOpen())from=from||opener;
  $('sheetBack').hidden=!shStack.length;
  opener=from||document.activeElement;sheetKind=kind||'';const my=++shTok;
- $('sheet').dataset.k=kind||'';$('sheet').classList.toggle('page',PAGEK.includes(kind));$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;fitNm();$('sheet').scrollTop=0;
+ $('sheet').dataset.k=kind||'';$('sheet').classList.toggle('page',PAGEK.includes(kind));$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;if(kind==='srmore')srHead();fitNm();$('sheet').scrollTop=0;
  $('sheet').hidden=false;
  requestAnimationFrame(()=>{if(my!==shTok)return;$('sheet').classList.add('show');$('scrim').classList.add('show')});
  document.body.style.overflow='hidden';behind();
@@ -4468,6 +4471,9 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='setp'){setPg=o.dataset.pg||'';if(setPg==='people')peopleLoad();$('sheetTitle').textContent=SETP[setPg]||'Settings';$('sheetBody').innerHTML=aboutSheet();abkFill();$('sheet').scrollTop=0;const f=$('sheetBody').querySelector(setPg?'.sback':'.srow.nav');if(f)f.focus({preventScroll:true});return}
  if(act==='playon'){closeSheet();$('outBtn').click();return}
  if(act==='srban'){closeSheet();srBan(srA);return}
+ if(act==='srnext'){closeSheet();if(srC)srNext(srC);return}
+ if(act==='sradd'){closeSheet();if(srC)srSeed(srC);return}
+ if(act==='srpl'){if(srC)openAddTo(srC,o);return}
  if(act==='srlike'||act==='srno'){closeSheet();if(srC)srThumb(srC,act==='srlike');return}
  if(act==='upban'||act==='upbanall'){const tr=st&&(st.queue||[]).find(q=>q.k===upK);if(tr)banArtist(tr.a,act==='upbanall');return}
  if(act==='uplike'||act==='updis'){closeSheet();if(st)upThumb(st,upK,act==='uplike');return}
@@ -4830,22 +4836,74 @@ function doSearch(){
  {const b=blParse(v);if(b){$('q').value='';blOffer(b);return}}
  if(/#pl=[zj]/.test(v)){$('q').value='';plParse(v).then(plGot);return}
  {const x=stParse(v);if(x){sRes=[];$('results').innerHTML=`<li><button class="row" data-stlink="1"><span class="thumb">${tile(x.name)}</span><span class="meta"><b>${esc(x.name)}</b><small>A station someone sent you. Tap to play it</small></span>${svgPlay}</button></li>`;stIn=x;return}}
- if(v.length<2){sRes=[];$('results').innerHTML='';return}
- $('results').innerHTML=loadRow('Searching…');
+ if(v.length<2){sRes=[];sLoc=[];sBusy=false;$('results').innerHTML='';$('results').removeAttribute('aria-busy');return}
+ srLoc(v);
+ /* search2: what is already listed stays, faded and out of reach, until the new answer is here */
+ sBusy=true;$('results').setAttribute('aria-busy','true');
+ {const L=$('results').querySelectorAll('.net');if([...L].some(x=>x.querySelector('[data-pick]')))for(const x of L)x.inert=true;else srNet(loadRow('Searching…'))}
  sT=setTimeout(async()=>{
-  let songs=[],failed=false;
+  let songs=[],failed=false;const dz=dzName(v);
   try{songs=await itSearch(v,10,true)}catch(e){failed=true}
   if(failed){/* Apple didn't answer: ListenBrainz can still find the song */
    try{songs=(await lbSearch(v)).slice(0,8).map(x=>({t:x.t,a:x.a,r:x.r,lb:true}));failed=false}catch(e){}}
   if(my!==sN)return;
-  if(failed){$('results').innerHTML='<li class="empty">Search isn’t answering. Check your connection and try again.</li>';return}
+  if(failed){sRes=[];srNet('<li class="empty">Search isn’t answering. Check your connection and try again.</li>');srDone();return}
   const nv=norm(v),arts=[],seen=new Set();
   for(const s of songs){const ak=artistKey(s.a);if(seen.has(ak))continue;seen.add(ak);if(ak&&(ak.includes(nv)||nv.includes(ak)))arts.push({type:'artist',a:s.a,art:s.art||'',aid:s.aid})}
+  /* search1: a name typed with a slip still finds its artist, but only one that is in the answer */
+  {const c=srFix(nv,songs);if(c)arts.unshift(c)}
+  if(!arts.length&&nv.length>2){const n=await Promise.race([dz,sleep(600)]);if(my!==sN)return;if(n)arts.push({type:'artist',a:n[0],art:'',pic:n[1],fix:spKey(n[0])!==nv.replace(/ /g,'')})}
   const te=tagEra(v),tg=te?te.tag:tagHit(v);
   sRes=(tg?[{type:'tag',a:tg,era:te?te.era:''}]:[]).concat(arts.slice(0,2)).concat(songs.slice(0,8).map(s=>({type:'song',t:s.t,a:s.a,r:s.r||'',it:s.lb?null:s,art:s.art||''})));
-  $('results').innerHTML=sRes.length?sRes.map((c,i)=>`<li class="lrow"><button class="row" style="min-width:0" data-pick="${i}" data-ty="${c.type}"><span class="thumb">${thumbOf({a:c.a,art:c.art})}</span><span class="meta"><b>${esc(c.type==='song'?c.t:c.type==='tag'?eraLab(c.era)+c.a+' radio':c.a)}</b><small>${esc(c.type==='song'?c.a:c.type==='tag'?'A kind of music':'Artist station')}</small></span></button>${srBtns(c,i)}</li>`).join(''):`<li class="empty">No match for “${esc(v)}”. Try the song title and the artist together.</li>`;
- },TEST.fast?30:450);
+  srNet(sRes.length?sRes.map(srRow).join(''):sLoc.length?'':`<li class="empty">No match for “${esc(v)}”. Try the song title and the artist together.</li>`);srDone();
+ },TEST.fast?30:Date.now()-(itq.at[itq.at.length-12]||0)<6e4?450:250);
 }
+const srRow=(c,i)=>`<li class="lrow net"><button class="row" style="min-width:0" data-pick="${i}" data-ty="${c.type}"><span class="thumb${c.type==='artist'?' rnd':''}">${thumbOf({a:c.a,art:c.pic||c.art})}</span><span class="meta"><b>${esc(c.type==='song'?c.t:c.type==='tag'?eraLab(c.era)+c.a+' radio':c.a)}</b><small>${esc(c.type==='song'?c.a:c.type==='tag'?'A kind of music':'Artist station'+(c.fix?'. Showing '+c.a:''))}</small></span></button>${srBtns(c,i)}</li>`;
+/* how many letters apart two names are, or more than lim */
+function apart(a,b,lim){if(Math.abs(a.length-b.length)>lim)return lim+1;let p=[...Array(b.length+1).keys()];
+ for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]}
+const spKey=a=>artistKey(a).replace(/ /g,''),slips=q=>q.length>=8?2:q.length>=4?1:0;
+function srFix(nv,songs){const q=nv.replace(/ /g,''),lim=slips(q);let hit=null,d=lim+1;if(!lim)return null;
+ for(const s of songs){const k=spKey(s.a);if(!k)continue;if(k===q)return null;const n=apart(q,k,lim);if(n<d){d=n;hit=s}}
+ return hit?{type:'artist',a:hit.a,art:hit.art||'',aid:hit.aid,fix:1}:null}
+/* signed in: an artist whose songs did not come back by name (Air) is asked for once, under the same rule for slips */
+function dzName(v){const q=norm(v).replace(/ /g,'');if(!DB.tok||q.length<3)return Promise.resolve(null);
+ return dzArts(v).then(L=>{const lim=slips(q);let hit=null,d=lim+1;for(const x of L){const n=apart(q,spKey(x[0]),lim);if(n<d){d=n;hit=x}}return hit},()=>null)}
+const dzArts=q=>cached('dzart',norm(q),7*DAY,async()=>{const s=await apiPost('dz/search/artist?q='+encodeURIComponent(q)+'&limit=8',null,'GET');if(s.status!==200)return undefined;
+ return ((s.data||{}).data||[]).filter(x=>x&&x.name).map(x=>[String(x.name),/^https:\/\//.test(x.picture_medium||'')&&!/\/artist\/\/|\/images\/artist\/\d+x/.test(x.picture_medium)?x.picture_medium:'',+x.id||0])}).then(L=>L||[]);
+/* search2: what is already in Cyren answers at once, above the rest: a name is found by the start of any of its words, with one slip forgiven from the
+   fourth letter on. Three rows at most, and they stay where they are while the wider search runs */
+let sLoc=[],sBusy=false;
+const srNet=h=>{for(const x of $('results').querySelectorAll('.net'))x.remove();const all=h&&sLoc.length?'<li class="shd net"><h3>All music</h3></li>':'';$('results').insertAdjacentHTML('beforeend',all+h.replace(/^<li class="(load|empty)"/,'<li class="$1 net"'))};
+const srDone=()=>{sBusy=false;$('results').removeAttribute('aria-busy')};
+function wordFit(name,q){const n=normFor(q)(name);if(!n||!q)return 9;if(n===q)return 0;if(n.startsWith(q))return 1;if((' '+n).includes(' '+q))return 2;
+ const W=n.split(' '),Q=q.split(' ');if(Q.length>1&&Q.every(x=>W.some(w=>w.startsWith(x))))return 3;
+ if(q.replace(/ /g,'').length<4)return 9;let sp=0;
+ for(const x of Q){if(W.some(w=>w.startsWith(x)))continue;if(x.length<4||!W.some(w=>[x.length-1,x.length,x.length+1].some(l=>w.length>=l&&apart(x,w.slice(0,l),1)<2)))return 9;if(++sp>1)return 9}
+ return 5}
+function srLoc(v){
+ const q=norm(v),C=[];if(q.length<2){sLoc=[]}else{
+  const add=(own,kind,id,name,sub,cov,x,n)=>{const f=wordFit(name,q);if(f<9)C.push({own,kind,id,name,sub,cov,x,f:f*10+n+(own?0:.5)})};
+  for(const s of libSort(DB.stations))if(s.kind!=='playlist'&&ownSt(s))add(1,'st',s.id,s.name,s.id===DB.cur&&wantPlay?'Your station. Playing now':'Your station. Pick up where you were',()=>covOf(s),s,0);
+  for(const p of libSort(DB.playlists)){const rad=p.kind==='radio';if(rad){p.tracks.forEach((t,i)=>add(1,'rad',i,t.t,'Radio you saved',()=>`<span class="cov">${thumbOf({a:t.t,art:t.art})}</span>`,p,3));continue}
+   const n=plTracks(p).length;if(n)add(1,'pl',p.id,p.name,'Your playlist. '+(n===1?'1 song':n+' songs'),()=>covOf(p),p,1)}
+  for(const k in DB.liked){const l=DB.liked[k];add(1,'like',k,l.t,l.a+'. You like it',()=>`<span class="cov">${thumbOf({a:l.a,art:l.art})}</span>`,l,4)}
+  const pic=s=>()=>`<span class="cov"><img src="covers/${s}.webp" alt=""></span>`;
+  for(const r of ONAIR)add(0,'air',r[0],r[1],'On the air. '+r[2],pic('air-'+r[0]),r,1);
+  if(moodSeeds().length>=2)for(const m of MOODS)add(0,'mood',m[0],m[1],'A mood. '+m[3],pic(m[0]),m,1);
+  for(const w of WORLD)add(0,'world',w[0],w[1],'Its top 100 today',pic('w-'+w[0]),w,2);
+  /* a slip is only forgiven when nothing fits as typed */
+  C.sort((a,b)=>a.f-b.f);sLoc=(C.length&&C[0].f<50?C.filter(c=>c.f<50):C).slice(0,3).sort((a,b)=>b.own-a.own)}
+ const h=sLoc.map((c,i)=>(!i||sLoc[i-1].own!==c.own?`<li class="shd loc"><h3>${c.own?'Yours':'On Cyren'}</h3></li>`:'')+`<li class="lrow loc"><button class="row" data-loc="${i}"><span class="thumb">${c.cov()}</span><span class="meta"><b>${esc(c.name)}</b><small>${esc(c.sub)}</small></span>${svgPlay}</button></li>`).join('');
+ const e=$('results');if(srLoc.h!==h||!e.querySelector('.loc')){srLoc.h=h;for(const x of e.querySelectorAll('.loc'))x.remove();e.insertAdjacentHTML('afterbegin',h)}
+ for(const x of e.children)if(!x.classList.contains('loc')&&!x.classList.contains('net'))x.remove();
+ const hd=e.querySelector('.shd.net'),n1=e.querySelector('.net');if(hd&&!sLoc.length)hd.remove();else if(!hd&&n1&&sLoc.length)n1.insertAdjacentHTML('beforebegin','<li class="shd net"><h3>All music</h3></li>');
+}
+function srPlay(c){$('q').value='';doSearch();const x=c.x;
+ if(c.kind==='st'){const s=DB.stations.find(y=>y.id===c.id);if(s)openStation(s)}
+ else if(c.kind==='pl')playPlaylist(x,0);else if(c.kind==='rad')playPlaylist(x,+c.id);
+ else if(c.kind==='like')startStation({type:'song',t:x.t,a:x.a,r:x.r||'',it:x.it||null},{tmp:1});
+ else if(c.kind==='air')playAir(c.id);else if(c.kind==='mood')moodStation(c.id);else playWorld(c.id)}
 $('q').oninput=doSearch;
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('q').blur();doSearch()}});
 /* 7.1 (David: "like songs directly from search as well? Or thumbs down a song or artist from search?"): a song in the
@@ -4854,6 +4912,24 @@ $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('
 let srA='';
 /* L2 (20 Dec review): one quiet button on a result; like and never-play moved into its menu, and the 'Song' label is gone (the line under the name says it) */
 const srBtns=(c,i)=>c.type==='tag'?'':`<button class="unq" data-srm="${i}" aria-haspopup="dialog" aria-label="More for ${esc(c.type==='song'?c.t:c.a)}">${svgMore}</button>`;let srC=null;
+/* search5: one menu for a song or an artist met in a list. Play next and Add to this station show while a station or playlist is on; only the second teaches the station */
+function srMenu(c,from){srA=c.a;srC=c;const sk=c.type!=='artist'&&keyOf(c.t,c.a),lk=sk&&!!DB.liked[sk],no=sk&&!!DB.disliked[sk],st=curSt(),on=sk&&st&&st.now&&!st.now.live,
+  R=(o,icn,t,sm,x)=>`<button class="srow nav mi${x&&x.on?' on':''}" data-o="${o}"${x&&x.on!=null?` aria-pressed="${x.on}"`:''}>${icn}<span><b>${t}</b>${sm?`<small>${sm}</small>`:''}</span></button>`;
+ openSheet(sk?c.t:c.a,`${sk?`<section class="rows">${on?R('srnext',icNext,'Play next'):''}${on&&st.kind!=='playlist'?R('sradd',icRadio,'Add to this station',esc(st.name)+' will play more like it'):''}${R('srpl',icPlAdd,'Add to playlist')}${R('srlike',ic(`<path${lk?' fill="currentColor"':''} d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/>`),lk?'Liked':'Like',lk?'Tap to remove the like':'',{on:lk})}</section>`:''}<section class="rows quiet">${sk?R('srno',icNo,no?'Let this song play again':'Never play this song','On any station',{on:no}):''}${R('srban',icNo,'Never play '+esc(c.a),'On any station')}</section>`,from,'srmore')}
+/* the panel's title carries the song's cover and artist */
+const srHead=()=>{if(srC&&srC.type!=='artist')$('sheetTitle').innerHTML=`<span class="sthd"><span class="thumb">${thumbOf({k:keyOf(srC.t,srC.a),t:srC.t,a:srC.a,art:srC.art,it:srC.it})}</span><span><b>${esc(srC.t)}</b><small>${esc(srC.a)}</small></span></span>`};
+function srNext(c){const st=curSt();if(!st||!st.now)return;const k=keyOf(c.t,c.a),was=st.queue.slice(),tr=mkTrack(c.t,c.a,{src:'you',r:c.r||'',it:c.it||null,pin:1,gst:1});
+ st.queue=st.queue.filter(q=>q.k!==k);st.queue.unshift(tr);save();renderUpNext();ensureIT(tr,true).then(x=>{if(!x)return;save();if(curSt()===st)renderUpNext()}).catch(()=>{});
+ toast('Next up: '+c.t,()=>{if(st.queue.includes(tr)){st.queue=was.filter(q=>!st.now||q.k!==st.now.k);save();if(curSt()===st)renderUpNext()}})}
+async function srSeed(c){const st=curSt();if(!st||st.kind==='playlist')return;const k=keyOf(c.t,c.a);
+ if(st.seeds.some(s=>s.type==='song'&&keyOf(s.t,s.a)===k)){toast(`${c.t} is already part of this station.`);return}
+ const seed={type:'song',t:c.t,a:c.a,r:c.r||'',it:c.it||null},was=st.queue.slice();st.seeds.push(seed);save();toast(`Adding ${c.t}…`);
+ const had=new Set(rtOf(st).cands.keys());await loadSeed(st,seed,'variety');if(!st.seeds.includes(seed))return;
+ const ex=new Set(st.queue.map(q=>q.k));if(st.now)ex.add(st.now.k);
+ const got=[...rtOf(st).cands.values()].filter(x=>!had.has(x.k)&&x.tag==='variety'&&scoreC(st,x,{ex,last:'',cnt:{},relax:true})>0).slice(0,3);
+ got.forEach((x,i)=>{st.queue=st.queue.filter(q=>q.k!==x.k);st.queue.splice(1+i*3,0,x)});save();if(curSt()===st)renderUpNext();
+ toast(`${st.name} will play more like ${c.t}.`,()=>{st.seeds=st.seeds.filter(s=>s!==seed);const rt=rtOf(st);rt.done.delete(k);for(const [x] of rt.cands)if(!had.has(x))rt.cands.delete(x);if(curSt()===st&&st.now){const now=st.now.k;st.queue=was.filter(q=>q.k!==now);fillQueue(st);renderUpNext()}save()})}
+$('results').addEventListener('contextmenu',e=>{const b=e.target.closest('[data-pick]'),c=b&&!sBusy&&sRes[+b.dataset.pick];if(!c||c.type!=='song'&&c.type!=='artist')return;e.preventDefault();if(sheetKind!=='srmore')srMenu(c,b)});
 function srMark(){for(const b of $('results').querySelectorAll('[data-sru],[data-srd]')){const c=sRes[+(b.dataset.sru||b.dataset.srd)];if(c)b.setAttribute('aria-pressed',String(!!(b.dataset.sru?DB.liked:DB.disliked)[keyOf(c.t,c.a)]))}}
 function srThumb(c,up){const k=keyOf(c.t,c.a),a=c.a,ar=touchArtist(a,c.it),w0=ar.w,was={l:DB.liked[k],d:DB.disliked[k],dl:DB.dl[k]};
  const put=(o,v)=>{if(v===undefined)delete DB[o][k];else DB[o][k]=v};
@@ -4870,9 +4946,9 @@ function srBan(n){if(!n)return;const ak=artistKey(n),was=DB.banned[ak];if(was){t
  const st=curSt();if(st){fillQueue(st);renderUpNext()}
  toast(`${n} won’t play on any station.`,()=>{delete DB.banned[ak];save();const s=curSt();if(s){fillQueue(s);renderUpNext()}toast(`${n} is allowed again.`)})}
 $('results').onclick=e=>{
+ {const l=e.target.closest('[data-loc]');if(l){const c=sLoc[+l.dataset.loc];if(c)srPlay(c);return}if(sBusy&&e.target.closest('.net'))return}
  {const t=e.target.closest('[data-sru],[data-srd]');if(t){const c=sRes[+(t.dataset.sru||t.dataset.srd)];if(c)srThumb(c,!!t.dataset.sru);return}}
- {const m=e.target.closest('[data-srm]');if(m){const c=sRes[+m.dataset.srm];if(!c)return;srA=c.a;srC=c;const sk=c.type==='song'&&keyOf(c.t,c.a),lk=sk&&!!DB.liked[sk],no=sk&&!!DB.disliked[sk];
-  openSheet(c.type==='song'?c.t:c.a,`<section class="rows">${sk?`<button class="srow nav mi${lk?' on':''}" data-o="srlike" aria-pressed="${lk}">${ic(`<path${lk?' fill="currentColor"':''} d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/>`)}<span><b>${lk?'Liked':'Like'}</b>${lk?'<small>Tap to remove the like</small>':''}</span></button><button class="srow nav mi" data-o="srno" aria-pressed="${no}">${ic('<path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/>')}<span><b>${no?'Let this song play again':'Never play this song'}</b><small>On any station</small></span></button>`:''}<button class="srow nav" data-o="srban"><span><b>Never play ${esc(c.a)}</b><small>On any station</small></span></button></section>`,m,'srmore');return}}
+ {const m=e.target.closest('[data-srm]');if(m){const c=sRes[+m.dataset.srm];if(!c)return;srMenu(c,m);return}}
  if(e.target.closest('[data-stlink]')&&stIn){$('q').value='';stImport(stIn);return}const b=e.target.closest('[data-pick]');if(!b)return;const c=sRes[+b.dataset.pick];if(!c)return;
  if(c.type==='tag'){$('q').value='';$('results').innerHTML='';sRes=[];tagStation(c.a,c.era);return}
  const label=c.type==='song'?c.t:c.a;DB.recent=[label].concat(DB.recent.filter(r=>r!==label)).slice(0,5);
@@ -5042,6 +5118,7 @@ function libMenu(id,from){const x=libGet(id);if(!x)return;menuId=id;openSheet(x.
 const mi=(o,icon,b,sm,cls)=>`<button class="opt${cls?' '+cls:''}" data-o="${o}">${icon}<span><b>${b}</b>${sm?`<small>${sm}</small>`:''}</span></button>`;
 const ic=d=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const icGear=ic('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'),icAlarm=ic('<circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M5 4L3 6M19 4l2 2"/>');
+const icNo=ic('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),icNext=ic('<path d="M4 6h16M4 12h9M4 18h9M18 11v8M14 15h8"/>'),icPlAdd=ic('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8.5v7M8.5 12h7"/>');
 const icPin=ic('<path d="M15 3l6 6-3 1-4 4 1 5-2 2-4-4-5 5M8 13l-4-4 2-2 5 1 4-4"/>'),icPen=ic('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),icFold=ic('<path d="M3 6h7l2 2h9v11H3z"/>'),icShare=ic('<path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/>'),icTune=ic('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),icBin=ic('<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>'),icList=ic('<path d="M4 6h16M4 12h16M4 18h10"/>'),icRadio=ic('<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>'),icAdd=ic('<path d="M12 5v14M5 12h14"/>'),icCopy=ic('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),icSave=ic('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>');
 function menuSheet(x){
  const pinned=DB.pins.includes(x.id),gs=DB.groups.filter(g=>g.ids.includes(x.id)).map(g=>g.name);
@@ -5586,24 +5663,43 @@ async function worldDecade(c,d){
 function simIds(m){return cached('simid',m,30*DAY,async()=>{
  const l=await getJSON(LABS+'/similar-artists/json?artist_mbids='+m+'&algorithm='+ALG_A,{timeout:20000});
  return (Array.isArray(l)?l:[]).filter(x=>x.name&&x.artist_mbid).slice(0,60).map(x=>[x.name,x.artist_mbid])})}
-async function nameMbid(a){const l=await lbSearch(a),ak=artistKey(a),h=l.find(x=>artistKey(x.a)===ak)||l.find(x=>artistKey(x.a).includes(ak));return h?[h.a,await artistMbid(h.r)]:0}
+/* search3: an artist is found through up to three of their own well-known songs, and only under exactly that name; the plain name is what shows */
+async function nameMbid(a){const ak=artistKey(a),own=await itArtistSongs(a).catch(()=>[]);let n=own.length?own[0].a.split(/\s+(?:feat\.?|ft\.?|featuring)\s+/i)[0]:a,T=own.slice(0,3).map(s=>s.t);
+ if(!T.length)T=((await dzTop(a).catch(()=>0))||[]).slice(0,3).map(x=>x[0]);
+ let up=0;for(const t of T.concat('')){let l=[];try{l=await lbSearch((a+' '+baseT(t)).trim());up=1}catch(e){}const h=l.find(x=>norm(x.a)===ak)||l.find(x=>artistKey(x.a)===ak);if(h){const m=await artistMbid(h.r);if(m)return [n,m]}}
+ if(!up)throw new Error('no answer');return 0}
 async function tripPath(a,b){
- const [A1,B1]=await Promise.all([nameMbid(a),nameMbid(b)]);if(!A1||!B1||!A1[1]||!B1[1])return 0;a=A1[0];b=B1[0];
+ const [A1,B1]=await Promise.all([nameMbid(a),nameMbid(b)]);if(!A1||!B1)return {no:A1?b:a};a=A1[0];b=B1[0];
  const ka=artistKey(a),kb=artistKey(b);if(ka===kb)return 0;
  const [sa,sb]=await Promise.all([simIds(A1[1]),simIds(B1[1])]),nb=new Set(sb.map(x=>artistKey(x[0]))),is=x=>artistKey(x[0])===kb;
  if(sa.some(is)||nb.has(ka))return [a,b];
  const mid=sa.find(x=>nb.has(artistKey(x[0])));if(mid)return [a,mid[0],b];
  for(const x of sa.slice(0,5)){try{const s2=await simIds(x[1]);if(s2.some(is))return [a,x[0],b];const m2=s2.find(z=>nb.has(artistKey(z[0]))&&artistKey(z[0])!==ka);if(m2)return [a,x[0],m2[0],b]}catch(e){}}
- return [a].concat(sa[0]?[sa[0][0]]:[],sb[0]?[sb[0][0]]:[],[b]);
+ /* no real path: no stops are made up in between */
+ const P=[a,b];P.far=1;return P;
 }
 function tripSheet(){const st=curSt(),a=st&&st.now?st.now.a:(warmArtists()[0]||[0,{}])[1].n||'';
  return `<section><p class="sub">Cyren finds a path between two artists and plays a few songs at each stop.</p>
- <label for="tripA" class="sub" style="display:block;margin:0">From</label><div class="field"><input id="tripA" autocomplete="off" maxlength="60" value="${esc(a)}" enterkeyhint="next"></div>
- <label for="tripB" class="sub" style="display:block;margin:12px 0 0">To</label><div class="field"><input id="tripB" autocomplete="off" maxlength="60" placeholder="Another artist" enterkeyhint="go"><button class="btn solid" data-o="tripgo" data-needs="tripB">Start</button></div></section>`}
+ <label for="tripA" class="sub" style="display:block;margin:0">From</label><div class="field"><input id="tripA" autocomplete="off" maxlength="60" value="${esc(a)}" enterkeyhint="next"></div><ul class="list trsg" id="tripAs" hidden></ul>
+ <label for="tripB" class="sub" style="display:block;margin:12px 0 0">To</label><div class="field"><input id="tripB" autocomplete="off" maxlength="60" placeholder="Another artist" enterkeyhint="go"><button class="btn solid" data-o="tripgo" data-needs="tripB">Start</button></div><ul class="list trsg" id="tripBs" hidden></ul><p class="note" id="tripMsg" role="status" hidden></p></section>`}
+/* artists offered while a name is typed: the ones you know first, then the wider search */
+let trT=0,trN=0;
+async function trArts(q){const L=[],seen=new Set(),nq=norm(q),add=(n,p)=>{const k=artistKey(n);if(!k||seen.has(k)||L.length>=4||wordFit(n,nq)>5)return;seen.add(k);L.push([n,p||''])};
+ let l=DB.tok?await dzArts(q).catch(()=>[]):[];
+ if(!l.length)l=(await itSearch(q,12,true).catch(()=>[])).map(s=>[s.a.split(/\s+(?:feat\.?|ft\.?|featuring)\s+/i)[0],s.art]);
+ l.sort((a,b)=>+!norm(a[0]).startsWith(nq)-+!norm(b[0]).startsWith(nq));for(const x of l)add(x[0],x[1]);return L}
+$('sheetBody').addEventListener('input',e=>{const i=e.target.closest('#tripA,#tripB');if(!i)return;const box=$(i.id+'s'),q=i.value.trim(),my=++trN;clearTimeout(trT);tripSay('');if(norm(q).length<2){box.hidden=true;return}
+ trT=setTimeout(async()=>{const L=await trArts(q);if(my!==trN||!box.isConnected)return;box.innerHTML=L.map(x=>`<li><button class="row" data-trsg="${esc(x[0])}"><span class="thumb">${thumbOf({a:x[0],art:x[1]})}</span><span class="meta"><b>${esc(x[0])}</b></span></button></li>`).join('');box.hidden=!L.length||L.length===1&&artistKey(L[0][0])===artistKey(q)&&L[0][0]===q},TEST.fast?30:300)});
+$('sheetBody').addEventListener('click',e=>{const b=e.target.closest('[data-trsg]');if(!b)return;const box=b.closest('.trsg'),i=$(box.id.slice(0,-1));trN++;i.value=b.dataset.trsg;box.hidden=true;needs();if(i.id==='tripA')$('tripB').focus();else document.querySelector('[data-o=tripgo]').focus()});
+$('sheetBody').addEventListener('focusin',e=>{const t=e.target.id;for(const x of ['tripA','tripB'])if(t===(x==='tripA'?'tripB':'tripA')&&$(x+'s'))$(x+'s').hidden=true});
+const tripSay=(t,busy)=>{const m=$('tripMsg'),b=document.querySelector('[data-o=tripgo]');if(m){m.textContent=t;m.hidden=!t}if(b)b.setAttribute('aria-busy',String(!!busy))};let tripGo=0;
 async function tripStart(a,b){
- a=String(a||'').trim();b=String(b||'').trim();if(!a||!b)return;closeSheet();toast(`Finding a path from ${a} to ${b}…`);
- let P=0;try{P=await tripPath(a,b)}catch(e){}
- if(!P){toast('Couldn’t find a path between those two.');return}
+ a=String(a||'').trim();b=String(b||'').trim();if(!a||!b)return;const my=++tripGo,open=()=>sheetKind==='trip'&&$('sheet').classList.contains('show');trN++;clearTimeout(trT);
+ for(const x of ['tripAs','tripBs'])if($(x))$(x).hidden=true;tripSay(`Finding a path from ${a} to ${b}…`,1);
+ let P;try{P=artistKey(a)===artistKey(b)?{same:1}:await tripPath(a,b)}catch(e){}
+ if(my!==tripGo||!open())return;/* the panel was closed: they changed their mind */
+ if(!Array.isArray(P)){tripSay(P&&P.no?`Couldn’t find ${P.no}. Check the spelling.`:P&&P.same||P===0?'Pick two different artists.':'Couldn’t look that up just now. Try again in a moment.');return}
+ closeSheet();toast(P.far?'These two are far apart, so Cyren will jump part of the way.':`From ${P[0]} to ${P[P.length-1]}, a few songs at each stop.`);
  const sk='trip:'+artistKey(P[0])+'>'+artistKey(P[P.length-1]);DB.stations=DB.stations.filter(s=>s.sk!==sk);
  const st={id:'s'+nowMs().toString(36)+'tp',sk,name:P[0]+' to '+P[P.length-1],seeds:[{type:'artist',a:P[0]}],trail:[P[0]],plan:P.slice(1),hop:0,mode:'familiar',adv:30,aw:{},energy:3,near:3,when:nowMs(),now:null,queue:[],saved:false};DB.stations.push(st);
  wantPlay=true;au.pause();openStation(st,true);
