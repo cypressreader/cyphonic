@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-wtIT/vBDMBB+WCslU4aOww9qkvVUotpFEAYzFd4jW8I=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-yU1XWl77yNB7IdN6SNL8eTxxhdljlUyYFG0H9TA2qJ4=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1594,8 +1594,8 @@ function eraY(st,y){if(st.era==='new')return y>=new Date(nowMs()).getFullYear()-
 function fits(st,c){
  if(!c||!st||st.kind==='playlist'||c.t30)return true;
  if(!DB.hol&&holT(c))return false;
- /* a country's decade with a written list: a later year from Apple alone, on a best-of or a remaster, is just a new pressing: its own artists' songs stay until ListenBrainz knows better */
- if(st.era){const y=yearOf(c);if(y&&!eraY(st,y)&&!(st.wl&&y>+st.era+9&&!(c.r&&CACHE.get('yr',c.r))&&/remaster|best|greatest|anniversary|collection|complete|hits|anthology|essential|edition|singles|ultimate|very|years|gold|ベスト|全曲|精選/i.test(c.it&&(c.it.alb+' '+c.it.t))&&st.seeds.some(s=>artistKey(s.a)===artistKey(c.a))))return false}
+ /* a country's decade with a written list: a later year from Apple alone is often just a new pressing, so its own artists' songs stay until ListenBrainz knows better; on anything but a best-of or a remaster, as a last resort (scoreC) */
+ if(st.era){const y=yearOf(c);if(y&&!eraY(st,y)&&!(st.wl&&y>+st.era+9&&!(c.r&&CACHE.get('yr',c.r))&&st.seeds.some(s=>artistKey(s.a)===artistKey(c.a))))return false}
  const it=c.it;if(!it)return true;
  if(it.ov&&!it.ovs&&c.src!=='seed'&&!c.pick)return false;
  if(DB.clean&&expl(c,it)&&it.x!==2&&!(ytWanted()&&(ytHit(c,it)||[1]).length))return false;/* it can still play from an upload marked clean: looked for when its turn comes */
@@ -2121,7 +2121,7 @@ async function simExpand(st){
  if(st.g==='classical'&&!rt.compDone){const sc=[...rt.cands.values()].find(c=>c.src==='seed'||c.src==='own'&&compOf(c)),s0=st.seeds[0],c0=s0&&s0.type==='artist'?compFull(s0.a):'',cp=c0||(sc&&(compFull(compOf(sc))||compOf(sc)));
   if(cp){rt.compDone=1;try{const ln=norm(cp).split(' ').pop();let l=[];try{l=await itq.add(IT+'/search?term='+encodeURIComponent(cp)+'&media=music&entity=song&attribute=composerTerm&limit=200&country='+cc(),false).then(itSongs)}catch(e){}
     /* Apple refuses this question now and then: the plain search stands in. A piece counts when it is filed as classical and names the composer or carries a catalog number */
-    if(l.length<10)l=l.concat(await itSearch(cp,40,false));l=l.filter(x=>/classical|opera/i.test(x.g)&&!/crossover/i.test(x.g)&&x.prev&&(norm(x.t+' '+x.alb+' '+x.a).includes(ln)||CATNO.test(x.t)));if(RT[st.id]!==rt)return;
+    if(l.length<10)l=l.concat(await itSearch(cp,40,false));l=l.filter(x=>/classical|opera/i.test(x.g)&&!/crossover/i.test(x.g)&&x.prev&&byComp(x,ln));if(RT[st.id]!==rt)return;
     const n={};l=l.filter(x=>(n[artistKey(x.a)]=(n[artistKey(x.a)]||0)+1)<=8);l.forEach((x,i)=>{const c=addCand(st,mkTrack(x.t,x.a,{it:x,src:'own',by:cp,rank:Math.min(i,30)+(c0?0:12)}));if(!c.sa)c.sa=artistKey(st.seeds[0].a)})}catch(e){}}}
  if(!rt.sim.length)return;
  const seeds=new Set(st.seeds.map(s=>artistKey(s.a)));
@@ -2231,7 +2231,10 @@ const mvtOf=c=>{const m=c&&MVT.exec(c.t||'');return m?{w:m[1].trim(),n:m[2]}:nul
 /* programs8: composers. A station from one of these finds pieces by the composer, not by who plays them (living ones like Einaudi, Glass and Zimmer stay artists) */
 const COMPS='Johann Sebastian Bach,Ludwig van Beethoven,Wolfgang Amadeus Mozart,Frédéric Chopin,Claude Debussy,Erik Satie,Antonio Vivaldi,George Frideric Handel,Joseph Haydn,Franz Schubert,Robert Schumann,Johannes Brahms,Pyotr Ilyich Tchaikovsky,Sergei Rachmaninoff,Maurice Ravel,Franz Liszt,Felix Mendelssohn,Antonín Dvořák,Edvard Grieg,Gustav Mahler,Giuseppe Verdi,Giacomo Puccini,Richard Wagner,Gioachino Rossini,Georges Bizet,Jean Sibelius,Gustav Holst,Edward Elgar,Gabriel Fauré,Camille Saint-Saëns,Modest Mussorgsky,Dmitri Shostakovich,Sergei Prokofiev,Igor Stravinsky,Béla Bartók,Johann Pachelbel,Henry Purcell,Claudio Monteverdi,Domenico Scarlatti,Georg Philipp Telemann,Arcangelo Corelli'.split(',');
 const compFull=n=>{const k=artistKey(n);return COMPS.find(x=>{const f=artistKey(x),l=f.split(' ').pop();return k===f||k===l||k.endsWith(' '+l)&&f[0]===k[0]&&k.split(' ').slice(0,-1).every(w=>w.length<3)})||''};
-const CATNO=/\b(BWV|KV?|Op|RV|HWV|D|Hob|WoO|TWV|Wq|S|L|B|SV|Z)\.? ?\d+/i;
+/* a catalog number says who wrote it (BWV is Bach, K. 32 is not); without one, the composer is named and no other is */
+const CATNO=/\b(BWV|KV?|Op|RV|HWV|D|Hob|WoO|TWV|Wq|S|L|B|SV|Z)\.? ?\d+/i,CATOF={bach:'bwv',mozart:'k,kv',vivaldi:'rv,op',handel:'hwv,op',haydn:'hob,op',schubert:'d,op',telemann:'twv',scarlatti:'k,kv,l',beethoven:'op,woo',debussy:'l',liszt:'s',purcell:'z',monteverdi:'sv',dvorak:'op,b'};
+function byComp(x,ln){const t=norm(x.t),al=norm(x.alb),m=CATNO.exec(x.t);if(m&&!(CATOF[ln]||'op').split(',').includes(m[1].toLowerCase()))return false;if(m||t.includes(ln))return true;
+ return (al+' '+norm(x.a)).includes(ln)&&!COMPS.some(c=>{const l=norm(c).split(' ').pop();return l!==ln&&(t+' '+al).split(' ').includes(l)})}
 const compOf=c=>{if(!isClass(c))return '';const m=/^([A-Z][^:]{2,40}?):\s/.exec(c.it.alb||'')||/^([A-Z][^:]{2,40}?):\s/.exec(c.t||'');const n=m?m[1].trim():'';return n&&artistKey(n)!==artistKey(c.a)&&!/\d|symphon|concert|sonat|works|complete|best|essential/i.test(n)?n:''};
 const artLine=tr=>{const c=compOf(tr);return c?c+' · '+tr.a:tr.a};
 function albumOf(cid){return cached('alb',String(cid),30*DAY,async()=>{const j=await itq.add(IT+'/lookup?id='+cid+'&entity=song&limit=200&country='+cc(),true);
@@ -2385,6 +2388,7 @@ function scoreC(st,c,ctx){
  if(!ctx.relax&&ctx.pn&&c.src!=='seed'){const lp=Math.max(lastAt(k),sm?sm[0]:0);if(lp){let rest=Math.min(30,(mine?2:(c.src==='own'||c.src==='fans')&&c.rank<10?5:10)*Math.pow(2,Math.max(ctx.pn.get(k)||1,sm?sm[1]:1)-1));if(LK)rest/=2;if(LK||mine)rest=Math.min(10,rest);const age=(t-lp)/DAY;if(age<rest)w*=.05+.95*Math.pow(age/rest,2)}}
  const X=esx(c.k);
  if(st.kw){const g=((c.it&&c.it.g)||'').toLowerCase()+' '+(X?X.f.join(' ')+' '+X.d:''),T=CACHE.get('atag',ak)||[];for(const x in st.kw){const h=kwHit(g,T,x);if(h)w*=st.kw[x]>0?1+.6*h:1-.8*h}}/* 6.5: Claude's 'more/less of this style' (7.7: and how it sounds) */
+ if(st.wl&&c.it&&!eraY(st,yearOf(c)||+st.era)&&!/remaster|best|greatest|anniversary|collection|complete|hits|anthology|essential|edition|singles|ultimate|very|years|gold|ベスト|全曲|精選/i.test(c.it.alb+' '+c.it.t))w*=.05;
  if(st.dk){const y=yearOf(c);if(y&&st.dk[y-y%10])w*=.2}/* wild2: a decade you said to play less of here */
  /* 7.7 (Gemini listens): how a song feels and what it is about, for a station built from a description or told by Tell Cyren */
  if(X&&!c.tag){if(st.fe){let hit=0,pos=0;for(const x in st.fe){if(st.fe[x]>0)pos++;if(X.f.includes(x)){hit++;w*=st.fe[x]>0?1.8:.15}}if(pos&&!hit)w*=.55}
@@ -6811,7 +6815,7 @@ async function loadWeekly(again){
   const near=await smallArts().catch(()=>null);if(ok||near&&near.length>=8){
    /* programs1: 12 by small artists, 12 in the middle, 6 by bigger names, and never a song everybody has heard while there is another */
    const all=[...by.values()].filter(e=>e.S.length).sort((a,b)=>b.v-a.v).slice(0,150),out=[],few=[];await loadPop(all.slice(0,60).flatMap(e=>e.S.map(x=>x.r)));await loadPop(all.slice(60).map(e=>e.S[0].r));
-   const pop=x=>CACHE.get('pop',x.r)||0;for(const e of all){e.S.sort((a,b)=>a.rank-b.rank);e.big=Math.max(...e.S.map(pop))>WIDE||dzFans(artistKey(e.S[0].a))>25e4;e.tr=e.S.find(x=>pop(x)<=WIDE)||e.S.sort((a,b)=>pop(a)-pop(b))[0]}
+   const pop=x=>CACHE.get('pop',x.r)||0;for(const e of all){e.S.sort((a,b)=>a.rank-b.rank);e.big=Math.max(...e.S.map(pop))>WIDE||dzFans(artistKey(e.S[0].a))>25e4;e.tr=e.S.find(x=>pop(x)<=WIDE)||e.S.sort((a,b)=>pop(a)-pop(b))[0];e.big=e.big||pop(e.tr)>4.7}
    const t0=nowMs();for(const x of near||[]){if(few.length>=12||again&&nowMs()-t0>9e3)break;const ak=artistKey(x[0]);if(noA.has(ak)||!isNewA(ak))continue;const c=await smallSong(x[0]).catch(()=>null);if(c)few.push({tr:c,from:x[2]})}
    const fk=new Set(few.map(e=>artistKey(e.tr.a))),rest=all.filter(e=>!fk.has(artistKey(e.tr.a))),mid=rest.filter(e=>!e.big).slice(0,30),big=rest.filter(e=>e.big).sort((a,b)=>+(pop(a.tr)>WIDE)-+(pop(b.tr)>WIDE)||b.v-a.v),B=big.slice(0,6);
    /* too few in the middle among the fans' picks: the next size up near your favorites */
