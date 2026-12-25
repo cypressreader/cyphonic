@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-Od/Szt+D20foAdIBZhgOPmrmWdOPJbpIG6BGO0Hkc1M=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-KzJSDrOSiy7/6dn09SW22g/Xmbb3jTNGkbzvdQYT8KI=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -499,7 +499,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 .sheet section .likes li:last-child{border-bottom:0}
 .sheet .likes li .btn{background:none;min-width:44px!important;padding:0 4px!important}
 #tuneList .btn{flex:none;background:color-mix(in srgb,var(--ink) 9%,transparent);padding:0 16px!important;margin:8px 6px 0 0}#tuneList .btn.solid{background:var(--mint);color:var(--on)}#tuneList .btn.solid.no{background:var(--ink);color:var(--bg)}.sheet .likes li{gap:2px}
-.ogrp{margin:16px 0 0;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}.ogrp:first-child{margin-top:4px}.sheet[data-k=options] .opt small{display:none}.sheet[data-k=options] .opt{min-height:52px;align-items:center;padding:12px 2px}.sheet[data-k=options] .opt svg{margin-top:0}
+.ogrp{margin:16px 0 0;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}.ogrp:first-child{margin-top:4px}.sheet[data-k=options] .opt small{display:none}.sheet[data-k=options] [data-o=ban] small{display:block}.sheet[data-k=options] .opt{min-height:52px;align-items:center;padding:12px 2px}.sheet[data-k=options] .opt svg{margin-top:0}
 @media(min-width:680px){.playing #v-playing{padding-top:calc(var(--st) + 12px)}#v-playing .info,#v-playing .controls,#v-playing .npbar{padding-top:var(--xg,0px)}}
 
 /* ---------- 5.4 redesign (David, 16 Dec: "Library looks messy and like an outdated design. So does the live radio section") ---------- */
@@ -3792,6 +3792,11 @@ $('up').onclick=async()=>{
    if(st.now===tr)toast(`More like this coming. ${pick.t} is up next.`,null,null,sheetKind==='ai'?null:()=>aiWhy(st,tr,'liked'));ensureIT(pick,false).catch(()=>{})}
  }catch(e){}
 };
+/* words2: what a dislike does, said the same way everywhere: the song leaves this station and its artist nearly does too, unless the station is built on them (vbPrep's ns).
+   A long title loses its bracket, and over a small cover (large text) only the short form fits */
+const noSay=(st,t,a,less)=>{const k=artistKey(a),own=!isAuto(st)&&(st.seeds||[]).some(s=>artistKey(s.a)===k);if(t.length>30)t=t.replace(/(.)\s*[([].*$/,'$1');a=mainA(a);
+ const h=$('art').clientHeight;if(h&&h<200)return t+' won’t play here.';
+ return `${t} won’t play here again${own?`. ${a} still will.`:`, and ${a} will come up ${less||'much less'}.`}`};
 const UNDO={fn:null,at:0,sid:''};/* the last dislike; 'at' only when it came from outside Cyren. Another rating, another station or a change in Tune ends it */
 $('down').onclick=()=>{
  const st=curSt();if(!st||!st.now)return;const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
@@ -3815,7 +3820,7 @@ $('down').onclick=()=>{
   advance(st);
   const why=()=>aiWhy(st,tr,'disliked');
   if(wide)toast(`${tr.t} won’t play again, and ${a} will come up less.`,undo,null,why);
-  else toast(`${tr.t} won’t play on this station again.`,undo,{label:'Never play it',fn:()=>{never();save();toast(`${tr.t} won’t play on any station, and ${a} will come up less.`,undo)}},why);
+  else toast(noSay(st,tr.t,a),undo,{label:'Never play it',fn:()=>{never();save();toast(`${tr.t} won’t play on any station, and ${a} will come up less.`,undo)}},why);
  },250);
 };
 /* Never play this artist: on this station first, everywhere with one more tap. Your taste lists every block and can lift it. */
@@ -3907,7 +3912,7 @@ $('upnext').onclick=e=>{if(Date.now()-upJust<400)return;const st=curSt(),x=e.tar
  const b=e.target.closest('[data-k]');if(!b||!st)return;const tr=st.queue.find(q=>q.k===b.dataset.k);if(tr){wantPlay=true;playTrack(st,tr)}};
 function upMenu(st,k,from){const tr=st.queue.find(q=>q.k===k);if(!tr)return;upK=tr.k;const pl=st.kind==='playlist',lk=!!DB.liked[tr.k];
   /* 9.4 (David: 'how do I like an upcoming song? I don't see it'): each choice has its icon; a liked song says so, filled */
-  openSheet(tr.t,`<section class="rows">${pl?'':`<button class="srow nav mi${lk?' on':''}" data-o="uplike">${ic(`<path${lk?' fill="currentColor"':''} d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/>`)}<span><b>${lk?'Liked':'Like'}</b>${lk?'<small>Tap to remove the like</small>':''}</span></button><button class="srow nav mi" data-o="updis">${ic('<path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/>')}<b>Not for me</b></button>`}<button class="srow nav mi" data-o="upfirst">${ic('<path d="M4 6h12M4 12h8M4 18h8M17 11v8M13 15l4 4 4-4"/>')}<b>Play next</b></button><button class="srow nav mi" data-o="upabout">${icArt}<b>About ${esc(mainA(tr.a))}</b></button><button class="srow nav mi" data-o="upout">${ic('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>')}<b>Remove from Up next</b></button>${pl?'':`<button class="srow nav mi" data-o="upban">${ic('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')}<b>Don’t play ${esc(tr.a)} on this station</b></button>`}<button class="srow nav mi" data-o="upbanall">${ic('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')}<span><b>Never play ${esc(tr.a)}</b><small>On any station</small></span></button></section>`,from,'upmore')}
+  openSheet(tr.t,`<section class="rows">${pl?'':`<button class="srow nav mi${lk?' on':''}" data-o="uplike">${ic(`<path${lk?' fill="currentColor"':''} d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/>`)}<span><b>${lk?'Liked':'Like'}</b>${lk?'<small>Tap to remove the like</small>':''}</span></button><button class="srow nav mi" data-o="updis">${ic('<path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/>')}<b>Dislike</b></button>`}<button class="srow nav mi" data-o="upfirst">${ic('<path d="M4 6h12M4 12h8M4 18h8M17 11v8M13 15l4 4 4-4"/>')}<b>Play next</b></button><button class="srow nav mi" data-o="upabout">${icArt}<b>About ${esc(mainA(tr.a))}</b></button><button class="srow nav mi" data-o="upout">${ic('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>')}<b>Remove from Up next</b></button>${pl?'':`<button class="srow nav mi" data-o="upban">${ic('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')}<b>Keep ${esc(tr.a)} off this station</b></button>`}<button class="srow nav mi" data-o="upbanall">${ic('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')}<span><b>Never play ${esc(tr.a)}</b><small>On any station</small></span></button></section>`,from,'upmore')}
 /* 5.8 (David: "many songs I know without having to hear them"): thumbs up or down on a song in Up next, without playing it.
    Up: liked, its artist comes up more, it stays in line. Down: it and its artist's other songs leave Up next, the same
    as a thumbs down while it plays; Undo puts them back */
@@ -3919,7 +3924,7 @@ function upThumb(st,k,up){const tr=st.queue.find(q=>q.k===k);if(!tr)return;const
  const q0=st.queue.slice(),liked=DB.liked[k],sw0=st.aw&&st.aw[artistKey(a)];
  st.no=st.no||{};st.no[k]={ts:nowMs(),t:tr.t,a};stTaste(st,artistKey(a),-.5);delete DB.liked[k];
  st.queue=st.queue.filter(q=>q.k!==k&&(artistKey(q.a)!==artistKey(a)||q.tag));fillQueue(st);save();renderUpNext();
- toast(`${tr.t} won’t play on this station.`,()=>{if(st.no)delete st.no[k];ar.w=w0;if(st.aw){if(sw0===undefined)delete st.aw[artistKey(a)];else st.aw[artistKey(a)]=sw0}if(liked)DB.liked[k]=liked;st.queue=q0;save();renderUpNext()});
+ toast(noSay(st,tr.t,a,'less'),()=>{if(st.no)delete st.no[k];ar.w=w0;if(st.aw){if(sw0===undefined)delete st.aw[artistKey(a)];else st.aw[artistKey(a)]=sw0}if(liked)DB.liked[k]=liked;st.queue=q0;save();renderUpNext()});
 }
 function upFirst(st,k){const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0];tr.rx=0;tr.pin=1;st.queue.unshift(tr);save();renderUpNext();toast(`${tr.t} plays next.`)}
 function upOut(st,k){
@@ -5185,7 +5190,7 @@ function optionsSheet(){
  ${o('sendsong',icShare,'Send this song','')}
  ${au.yid&&au.yid.k===tr.k?o('wrongver',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-4l2 2M20 3v4h-4M20 15a8 8 0 0 1-14 4l-2-2M4 21v-4h4"/></svg>`,'Wrong version','Live, a cover, a different cut? Play another recording of this song.'):ytWanted()&&!tr.live&&!tr.file&&tr.t?o('findfull',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>`,'Find the full song','This is the 30-second preview. Search again for the whole recording.'):''}
  ${o('tired',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>`,'Hide this song for a month',`Hide ${esc(tr.t)} for a month. It isn’t a dislike.`)}
- ${o('ban',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>`,'Never play '+esc(tr.a),`Keep ${esc(tr.a)} off this station, or off every station`)}
+ ${o('ban',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>`,pl?'Never play '+esc(tr.a):`Keep ${esc(tr.a)} off this station`,pl?'On any station':'')}
  ${o('seedthis',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>`,'Start a station from this song',`A new station built around ${esc(tr.t)}`)}
  ${o('carmode',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11M5 11h14a2 2 0 0 1 2 2v4H3v-4a2 2 0 0 1 2-2ZM5 17v2M19 17v2"/></svg>`,'Car mode','Big buttons for the road')}
  ${tr.it&&tr.it.alb&&st.id!=='album'?o('album',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`,'Play the album',esc(tr.it.alb)):''}
@@ -7377,7 +7382,7 @@ function tuneSheet(){
   return `<section><p class="sub load" role="status"><i></i><span>Finding four songs ${esc(T.st.name)} might play…</span></p></section>
  <section aria-hidden="true"><ul class="likes">${[0,1,2,3].map(i=>`<li style="flex-wrap:wrap;padding:8px 0"><span style="flex:1 1 100%;min-width:0">${bar(['58%','44%','66%','50%'][i],17)}${bar(['34%','40%','28%','36%'][i],13)}</span>${bar('92px',44)}${bar('76px',44)}${bar('76px',44)}</li>`).join('')}</ul></section>`}
  const tg=tagTop(T.st),B=T.st.br||(T.st.desc?{say:T.st.desc}:null);
- return `${B||tg.length?`<section>${B?`<p class="sub">${esc(B.say)}</p>`:''}${tg.length?`<p class="sub">This station: ${esc(tg.join(', '))}</p>`:''}</section>`:''}<section><p class="sub">Four songs ${esc(T.st.name)} might play. Hear a little of each and say whether it fits. Skip any you’re not sure about.</p></section>
+ return `${B||tg.length?`<section>${B?`<p class="sub">${esc(B.say)}</p>`:''}${tg.length?`<p class="sub">This station: ${esc(tg.join(', '))}</p>`:''}</section>`:''}<section><p class="sub">Four songs ${esc(T.st.name)} might play. Hear a little of each and say whether it fits. Skip any you’re not sure about. Drop also plays less of that artist here.</p></section>
  <section><ul class="likes" id="tuneList">${T.picks.map((c,i)=>`<li style="flex-wrap:wrap;padding:8px 0"><span style="flex:1 1 100%;min-width:0"><b style="font-weight:600;display:block">${esc(c.t)}</b><small>${esc(c.a)}</small></span>
   <button class="btn" style="min-height:44px;padding:0 14px;font-size:15px" data-o="tclip" data-i="${i}" aria-pressed="${T.playing===i}">${T.playing===i?'Stop':'Hear it'}</button>
   <button class="btn${T.say[i]===1?' solid':''}" style="min-height:44px;padding:0 14px;font-size:15px" data-o="tyes" data-i="${i}" aria-pressed="${T.say[i]===1}">${T.say[i]===1?'Kept':'Keep'}</button>

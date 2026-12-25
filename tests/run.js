@@ -1531,7 +1531,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await S(page, async k => { const tr = window.__cy.DB.hist.find(h => h.k === k); return (await ytFind({ k, t: tr.t, a: tr.a }, {})).join(); }, sk.k), 'bbbbbbbbbbb', 'next time the next best upload plays');
     /* Claude's own word for it works too, on a dislike */
     const dk = await S(page, () => window.__cy.curSt().now.k);
-    await page.click('#down'); await page.waitForFunction(() => /on this station again/.test(document.getElementById('toastMsg').textContent), null, { timeout: 4000 });
+    await page.click('#down'); await page.waitForFunction(() => /won’t play here again/.test(document.getElementById('toastMsg').textContent), null, { timeout: 4000 });
     ok(await S(page, k => !!(window.__cy.curSt().no || {})[k] || !!window.__cy.DB.disliked[k], dk), 'the "Not for me" counts at first');
     await page.$eval('#toastWhy', b => b.click()).catch(() => {}); await page.waitForSelector('#sheet.show #aiIn');
     answer = { reply: 'That was a live take; that recording won’t play again.', note: '', about_me: '', actions: [{ do: 'wrong_recording', name: '', level: 0 }] };
@@ -2586,7 +2586,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const artist = await text(page, '#artist'), cur = await title(page);
     ok(artist !== 'Fleetwood Mac', 'a song by another artist comes up to block: ' + artist);
     await page.click('#opts'); await page.waitForSelector('[data-o=ban]');
-    ok(new RegExp('Never play ' + artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await S(page, () => document.querySelector('[data-o=ban]').textContent)), 'the option names the artist');
+    eq(await text(page, '[data-o=ban]'), 'Keep ' + artist + ' off this station', 'words3: the player’s menu says what the tap does: off this station');
     await page.locator('[data-o=ban]').click(); await waitTitleChange(page, cur, 10000);
     ok(/won’t play on this station/.test(await toastText(page)), 'blocking says it is for this station');
     ok(!(await page.locator('#toastBtn').isHidden()), 'with Undo, in case it was pressed by accident');
@@ -2849,7 +2849,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* 5.9 (David): block a song's artist from its menu in Up next, on this station or everywhere */
     {const ak = s => s.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]/g, '');
      const qa = await queue(page), now = await S(page, () => window.__cy.curSt().now.a), a1 = qa.find(x => ak(x.a) !== ak(now) && ak(x.a) !== ak(qa[0].a));
-     await page.locator(`#upnext [data-uqm="${a1.k}"]`).click(); await page.locator('#sheetBody [data-o=upban]').click(); await sleep(500);
+     await page.locator(`#upnext [data-uqm="${a1.k}"]`).click(); eq((await S(page, () => ['updis', 'upban', 'upbanall'].map(o => document.querySelector(`#sheetBody [data-o=${o}]`).innerText.replace(/\s*\n+\s*/g, ', ')))).join(' | '), `Dislike | Keep ${a1.a} off this station | Never play ${a1.a}, On any station`, 'words3: Up next uses the same words'); await page.locator('#sheetBody [data-o=upban]').click(); await sleep(500);
      ok((await queue(page)).every(x => ak(x.a) !== ak(a1.a)), 'Don’t play on this station takes every song by that artist out of Up next');
      ok(await S(page, n => Object.values(window.__cy.curSt().ban || {}).includes(n), a1.a), 'and the station remembers it');
      eq(await S(page, () => window.__cy.curSt().now.a), now, 'the song playing keeps playing');
@@ -3035,7 +3035,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* thumbs down, then undo */
     const bad = await title(page), badArtist = await text(page, '#artist');
     await page.click('#down'); await waitTitleChange(page, bad);
-    ok(/won’t play on this station again/.test(await toastText(page)), 'thumbs down toast says it is for this station');
+    ok(await toastText(page) === await S(page, ([t, a]) => noSay(curSt(), t, a), [bad, badArtist]) && /won’t play here again(, and .+ will come up much less|\. .+ still will)\.$/.test(await toastText(page)), 'words2: a dislike says it is for this station, and what happens to the artist: ' + await toastText(page));
+    eq(await S(page, () => { const st = { name: 'x', seeds: [{ type: 'artist', a: 'Fleetwood Mac' }] }; return [noSay(st, 'Life on Mars?', 'David Bowie'), noSay(st, 'Little Lies', 'Fleetwood Mac'), noSay(st, 'Wish You Were Here (Live in Pompeii)', 'Pink Floyd feat. Somebody', 'less')].join(' | '); }), 'Life on Mars? won’t play here again, and David Bowie will come up much less. | Little Lies won’t play here again. Fleetwood Mac still will. | Wish You Were Here won’t play here again, and Pink Floyd will come up less.', 'words2: the artist a station is built on stays, and the message says so');
     eq(await text(page, '#toastAlt'), 'Never play it', 'and offers to make it everywhere');
     ok(await S(page, () => Object.keys(window.__cy.curSt().no).length === 1 && Object.keys(window.__cy.DB.disliked).length === 0), 'the song is kept off this station only');
     ok(await S(page, a => (window.__cy.curSt().aw || {})[artistKey(a)] < 0 && !(window.__cy.DB.artists[artistKey(a)].w < 0), badArtist), 'the artist is cooled on this station, not everywhere (9.4.2)');
@@ -3300,7 +3301,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(a.ms === '5000', L + ': it stays five seconds: ' + a.ms);
       const t1 = await title(page); await page.click('#down'); await waitTitleChange(page, t1); await sleep(350);
       const d = await hit(); ok(d.show && d.undo && d.why && d.ms === '10000' && !d.bad.length && d.top >= 0 && d.bottom <= h, L + ': the dislike message covers no button and has Undo for ten seconds: ' + JSON.stringify(d));
-      if (!fold && w < 680 && z > 1) { await S(page, () => { const st = window.__cy.curSt(); st.now.t = 'A Rather Long Song Title That Needs Two Lines (Live in Santiago)'; renderPlaying(); fitArt(); toast('A Rather Long Song Title won’t play on this station again.', () => {}, { label: 'Never play it', fn() {} }, () => {}); }); await sleep(300);
+      if (!fold && w < 680 && z > 1) { await S(page, () => { const st = window.__cy.curSt(); st.now.t = 'A Rather Long Song Title That Needs Two Lines (Live in Santiago)'; renderPlaying(); fitArt(); toast(noSay(st, st.now.t, 'An Artist With A Long Name'), () => {}, { label: 'Never play it', fn() {} }, () => {}); }); await sleep(300);
         const g = await hit(); ok(!g.bad.length, L + ': nor with a long title and a small cover: ' + JSON.stringify(g)); }
       if (process.env.CSHOTS) await page.screenshot({ path: `${process.env.CSHOTS}/t-${w}-${fold}-${z}.png` });
       if (w === 390 && z === 1) { await S(page, () => scrollTo(0, 2000)); await sleep(200); const e = await S(page, () => { const r = document.getElementById('toast').getBoundingClientRect(); return innerHeight - r.bottom; }); ok(e >= 0 && e < 30, L + ': scrolled down to Up next, it sits at the bottom of the screen: ' + e); await S(page, () => scrollTo(0, 0));
