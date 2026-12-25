@@ -746,7 +746,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { const s = window.__cy.curSt(); s.queue.forEach((q, i) => { delete q.it; q.caa = '0a5aa565-8158-4e81-9776-af8044f6cc1e/' + (900 + i); }); window.__cy.CACHE.mem.it = {}; renderUpNext(); });
     const s0 = await st(); ok(s0.length >= 12 && !s0.includes('_'), 'every row has a picture or its initials while waiting: ' + s0);
     ok(/T/.test(s0), 'and some were still waiting when looked at');
-    const same = await S(page, () => { window.__q0 = window.__cy.curSt().queue.map(q => q.k).join(); return window.__q0; });
+    /* the line counts as looked at from here on: order4 may still place songs further down that nobody has seen */
+    const same = await S(page, () => { const s = curSt(); LINE0.set(s.id, new Set(s.queue.map(q => q.k))); window.__q0 = window.__cy.curSt().queue.map(q => q.k).join(); return window.__q0; });
     await page.waitForFunction(() => { const L = [...document.querySelectorAll('#upnext li:not(.tp):not(.tn) .thumb')]; return L.length >= 12 && L.every(t => { const i = t.querySelector('img.on'); return i && /art\.test/.test(i.src); }); }, null, { timeout: 2800 }).catch(() => {});
     const src = await S(page, () => [...document.querySelectorAll('#upnext li:not(.tp):not(.tn) .thumb')].map(t => { const i = t.querySelector('img.on'); return i ? (/art\.test/.test(i.src) ? 'A' : 'c') : '_'; }).join(''));
     ok(/^A{12,}$/.test(src), 'all of them get Apple’s cover before the slow library answers: ' + src);
@@ -2929,8 +2930,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const tn = await S(page, () => { const st = window.__cy.curSt(), was = st.queue.slice(), c = st.queue[3], d = st.queue[5], tag = c.tag, da = d.a, vb = st.vb, dr = st.drop; d.a = c.a; c.tag = 'thumb'; st.queue = [c].concat(st.queue.filter(x => x !== c)); rethink(st, [[c, 1]]);
       const o = [st.queue[0] === c, st.queue[1] === d]; d.a = da; if (tag === undefined) delete c.tag; else c.tag = tag; st.vb = vb; st.drop = dr; st.queue = was; renderUpNext(); return o; });
     eq(tn.join(), 'true,true', 'the song you picked stays first, and one like it moves up right behind it');
-    /* take a song out of Up next */
-    const q0 = await queue(page);
+    /* take a song out of Up next (looked at, so order4 leaves it alone) */
+    await S(page, () => { const s = curSt(); LINE0.set(s.id, new Set(s.queue.map(q => q.k))); }); const q0 = await queue(page);
     const xb = await S(page, () => { const r = document.querySelector('#upnext [data-uqm]').getBoundingClientRect(); return { width: r.width, height: r.height }; }); ok(xb.width >= 44 && xb.height >= 44, 'the More button in Up next is big enough to tap');
     /* Play next, without press-and-hold */
     await page.locator('#upnext [data-uqm]').nth(2).click(); await page.locator('#sheetBody [data-o=upfirst]').click(); await sleep(400);
