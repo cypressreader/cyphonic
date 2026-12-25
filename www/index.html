@@ -99,8 +99,10 @@ img{display:block}
 .lyrics p.on{color:var(--ink);font-weight:600}
 .statcard{display:flex;align-items:center;gap:14px;width:100%;margin:26px 0 0;padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-align:left}
 .statcard b{display:block;font-size:17px}.statcard small{display:block;color:var(--soft);font-size:15px}
-.big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 4px}
-.big3 div{background:var(--panel);border-radius:16px;padding:12px}.big3 b{display:block;font-size:28px;line-height:1.1}.big3 span{font-size:15px;color:var(--soft)}
+.stat0{margin:14px 0 20px}.sheet .stat0 h3{position:relative;margin:0;font-family:var(--display);font-weight:500;font-size:38px;line-height:1.1;letter-spacing:-.02em}.stat0 p{margin:6px 0 0;color:var(--soft);font-size:16px;line-height:1.4}
+.sheet .statch{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:4px -20px 0;padding:4px 20px}.statch .chip{flex:none}
+.stcv{position:relative;display:grid;grid-template-columns:3.8fr;grid-auto-flow:column;grid-auto-columns:1fr;height:148px;border-radius:16px 16px 0 0;overflow:hidden;margin-bottom:-30px}.stcv img{width:100%;height:148px;object-fit:cover;display:block}.stcv:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 25%,color-mix(in srgb,var(--bg) 86%,transparent) 74%,var(--bg) 92%)}
+.tops.cv li{grid-template-columns:48px minmax(0,1fr) auto;gap:0 14px;align-items:start;padding:9px 0}.tops.cv .thumb{grid-row:1/3;width:48px;height:48px;border-radius:8px;overflow:hidden}.tops.cv li span b{display:block;font-weight:600}.tops.cv li i{grid-column:2/-1;margin-top:5px;height:4px}
 .tops{list-style:none;margin:0;padding:0}.tops li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 0;font-size:17px}
 .tops li span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tops li small{color:var(--soft);font-size:15px}
 .tops li i{grid-column:1/-1;height:6px;border-radius:4px;background:linear-gradient(90deg,var(--emerald),var(--cyan))}
@@ -368,7 +370,7 @@ html{overflow-x:clip}
 .playing .stbtn{color:var(--ink)}.playing .stbtn .mode{opacity:.8}
 .art{border-radius:8px}.ptile .cov,.stile .cov,.gcard .cov,.jt{border-radius:8px}.thumb,.mgo .thumb{border-radius:4px}
 .lsearch,.search input,.field input{border-radius:8px;border-color:transparent}.lsearch:focus-within,.search input:focus,.field input:focus{border-color:var(--acc)}
-.card,.statcard,.lyr{border:0;border-radius:8px}.big3 div,.modes label,.toast{border-radius:8px}.sheet{border-radius:16px 16px 0 0}
+.card,.statcard,.lyr{border:0;border-radius:8px}.modes label,.toast{border-radius:8px}.sheet{border-radius:16px 16px 0 0}
 .chip{border:0;border-radius:8px;font-size:15px;font-weight:600}.chip.seed{box-shadow:inset 0 0 0 1px var(--line2)}
 .chip.on{background:var(--mint);color:var(--on);font-weight:600}
 .tstop,.sleepchip,.lsrow select{border:0;border-radius:8px;background:var(--panel)}.tstop[aria-current]{background:var(--mint)}
@@ -4265,26 +4267,33 @@ function statSum(keys){
 }
 const hrs=m=>m>=60?Math.floor(m/60)+' h '+Math.round(m%60)+' min':Math.round(m)+' min';
 const monthName=k=>new Date(+k.slice(0,4),+k.slice(5)-1,15).toLocaleDateString('en-US',{month:'long',year:'numeric'});
+/* look2: the page wears the covers of what you played most. The counts keep names only, so a cover comes from your likes and history, and at most six a visit are looked up
+   and kept */
+const statTop=(S,n)=>Object.entries(S.t).sort((a,b)=>b[1][2]-a[1][2]).slice(0,n);
+async function statArt(){const S=statM==='year'?statSum(Object.keys(DB.stats).filter(k=>k.startsWith(ymOf(nowMs()).slice(0,4)))):statSum([statM]),L=statTop(S,6).filter(([k])=>!artFor(k)&&CACHE.get('it',k)!==0),m=statM;let got=0;if(navigator.onLine===false)return;
+ for(const [k,v] of L){if(sheetKind!=='stats'||statM!==m)return;try{if(await ensureIT({k,t:v[0],a:v[1]},false))got++}catch(e){}}if(got&&sheetKind==='stats'&&statM===m)resheet(statsSheet())}
 function statsSheet(){
  const ks=Object.keys(DB.stats).sort().reverse(),now=ymOf(nowMs()),yr=now.slice(0,4);
  if(!statM)statM=now;
  const yearKeys=ks.filter(k=>k.startsWith(yr));
  const S=statM==='year'?statSum(yearKeys):statSum([statM]);
- const tops=(o,f,lab,n)=>{const e=Object.values(o).sort((a,b)=>f(b)-f(a)).slice(0,n);if(!e.length)return '';const mx=f(e[0])||1;
-  return `<ol class="tops">${e.map(v=>`<li><span>${lab(v)}</span><small>${f(v)===1?'1 play':f(v)+' plays'}</small><i style="width:${Math.max(4,Math.round(f(v)/mx*100))}%"></i></li>`).join('')}</ol>`};
+ const tops=(o,f,lab,n,pic)=>{const e=Object.values(o).sort((a,b)=>f(b)-f(a)).slice(0,n);if(!e.length)return '';const mx=f(e[0])||1;
+  return `<ol class="tops${pic?' cv':''}">${e.map(v=>`<li>${pic?`<span class="thumb">${pic(v)}</span>`:''}<span>${lab(v)}</span><small>${f(v)===1?'1 play':f(v)+' plays'}</small><i style="width:${Math.max(4,Math.round(f(v)/mx*100))}%"></i></li>`).join('')}</ol>`};
  const A=Object.entries(S.a).map(([a,n])=>[a,n]);
  const chips=[...(yearKeys.length>1||new Date().getMonth()===11?[['year','This year']]:[]),...ks.slice(0,6).map(k=>[k,k===now?'This month':new Date(+k.slice(0,4),+k.slice(5)-1,15).toLocaleDateString('en-US',{month:'short'})])];
  if(!ks.length)return `<section><p class="sub">Nothing yet. Once you’ve listened for a while, your minutes, top artists, songs and stations show up here, month by month. It all stays on this phone.</p></section>`;
- return `<section><div class="chips" role="group" aria-label="Which month">${chips.map(([k,l])=>`<button class="chip${statM===k?' on':''}" data-o="statm" data-m="${k}" aria-pressed="${statM===k}">${l}</button>`).join('')}</div></section>
- <section><h3>${statM==='year'?'Your '+yr+' in music':esc(monthName(statM))}</h3><div class="big3"><div><b>${S.m>=60?Math.floor(S.m/60):Math.round(S.m)}</b><span>${S.m>=60?'hours':'minutes'}</span></div><div><b>${S.n}</b><span>${S.n===1?'song':'songs'}</span></div><div><b>${S.up}</b><span>${S.up===1?'like':'likes'}</span></div></div><p class="fine">${hrs(S.m)} of listening.</p></section>
+ const C=[];for(const [k] of statTop(S,24)){const u=artFor(k);if(u&&!C.includes(u)&&C.push(u)>=6)break}
+ const N=(n,w)=>n?[n.toLocaleString()+' '+w+(n===1?'':'s')]:[],nd=discList(S).length,facts=[...(S.m>=60?N(Math.floor(S.m/60),'hour'):N(Math.round(S.m),'minute')),...N(S.n,'song'),...N(S.up,'like'),...N(nd,'new artist')];
+ return `<div class="chips statch" role="group" aria-label="Which month">${chips.map(([k,l])=>`<button class="chip${statM===k?' on':''}" data-o="statm" data-m="${k}" aria-pressed="${statM===k}">${l}</button>`).join('')}</div>
+ <div class="stat0">${C.length>1?`<div class="stcv" aria-hidden="true">${C.map((u,i)=>`<img src="${esc(artAt(u,i?200:400))}" alt="">`).join('')}</div>`:''}<h3>Your ${statM==='year'?yr:esc(new Date(+statM.slice(0,4),+statM.slice(5)-1,15).toLocaleDateString('en-US',{month:'long'}))}</h3><p>${facts.join(', ')||'Nothing played yet.'}</p></div>
  ${(D=>D.length?`<section><h3>Artists you discovered</h3><p class="disc"><b>${D.length}</b><span>${D.length===1?'new artist':'new artists'} ${statM==='year'?'this year':statM===now?'this month':'that month'}</span></p><ul class="likes">${D.slice(0,5).map(v=>`<li><span style="flex:1;min-width:0"><b style="font-weight:600;display:block">${esc(v[0])}</b><small>Found with ${esc(v[1])}</small></span></li>`).join('')}</ul><div class="btns" style="margin-top:10px"><button class="btn solid" data-o="playdisc">Play my discoveries</button></div></section>`:'')(discList(S))}
  ${A.length?`<section><h3>Top artists</h3>${tops(A,v=>v[1],v=>esc(v[0]),5)}</section>`:''}
- ${Object.keys(S.t).length?`<section><h3>Top songs</h3>${tops(S.t,v=>v[2],v=>`${esc(v[0])} <small>· ${esc(v[1])}</small>`,5)}</section>`:''}
+ ${Object.keys(S.t).length?`<section><h3>Top songs</h3>${tops(Object.fromEntries(statTop(S,5).map(([k,v])=>[k,[...v,k]])),v=>v[2],v=>`<b>${esc(v[0])}</b><small>${esc(v[1])}</small>`,5,v=>thumbOf({t:v[0],a:v[1],art:artAt(artFor(v[3]),200)}))}</section>`:''}
  ${Object.keys(S.s).length?`<section><h3>Top stations</h3>${tops(S.s,v=>v[1],v=>esc(v[0]),3)}</section>`:''}
  <p class="fine">Songs played for 20 seconds or more.</p>`;
 }
 function statsCard(){const M=DB.stats[ymOf(nowMs())];$('statsBtn').innerHTML=`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="color:var(--acc);flex:none"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span><b>Your listening</b><small>${M&&M.m>=1?'This month: '+hrs(M.m)+', '+M.n+(M.n===1?' song':' songs')+(M.d&&Object.keys(M.d).length?', '+Object.keys(M.d).length+' new '+(Object.keys(M.d).length===1?'artist':'artists'):''):'Your minutes, top artists and songs, month by month'}</small></span>`}
-$('statsBtn').onclick=()=>{lsCommit();statM='';openSheet('Your listening',statsSheet(),$('statsBtn'),'stats')};
+$('statsBtn').onclick=()=>{lsCommit();statM='';openSheet('Your listening',statsSheet(),$('statsBtn'),'stats');statArt()};
 
 /* ---------- station settings ---------- */
 function varietyIdeas(st){
@@ -4483,7 +4492,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='blsend'){sendBlend();return}
  if(act==='playdisc'){playDisc();return}
  if(act==='sendst'&&st){closeSheet();sendStation(st);return}
- if(act==='statm'){statM=o.dataset.m;resheet(statsSheet());return}
+ if(act==='statm'){statM=o.dataset.m;resheet(statsSheet());statArt();return}
  if(act==='golib'){closeSheet();location.hash='stations';return}
  {const sg=e.target.closest('[data-swg]');if(sg){swGrp=swGrp===sg.dataset.swg?'':sg.dataset.swg;resheet(switchSheet());return}}
  if(libAct(act,o))return;
@@ -5388,7 +5397,7 @@ $('lkB').onclick=e=>{const p=e.target.closest('[data-play]'),b=e.target.closest(
 addEventListener('scroll',()=>{if(!lkOn()||curView!=='stations')return;const b=$('lkB').querySelector('[data-lk=more]');if(b&&b.getBoundingClientRect().top<innerHeight*1.5){lkN+=50;lkRows()}},{passive:true});
 const libSecF=()=>{if(!libWide())return;const nl=Object.keys(DB.liked).length;if(!libSec)libSec=DB.lsec||'st';if(libSec==='radio'&&!radioPl()||libSec==='liked'&&!nl||libSec==='hist'&&!DB.hist.length)libSec='st';libF=libQ?'all':{st:'st',pl:'pl',radio:'radio'}[libSec]||'all'};
 addEventListener('resize',()=>{if($('v-stations').classList.contains('on')&&libWide()!==$('v-stations').classList.contains('secs'))renderStations()});
-$('libNav').onclick=e=>{const b=e.target.closest('[data-sec]');if(!b)return;if(b.dataset.sec==='stats'){lsCommit();statM='';openSheet('Your listening',statsSheet(),b,'stats');return}
+$('libNav').onclick=e=>{const b=e.target.closest('[data-sec]');if(!b)return;if(b.dataset.sec==='stats'){lsCommit();statM='';openSheet('Your listening',statsSheet(),b,'stats');statArt();return}
  libSec=DB.lsec=b.dataset.sec;save();renderStations();scrollTo(0,0)};
 $('stList').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;const st=DB.stations.find(s=>s.id===b.dataset.st);if(!st)return;if(st.id===DB.cur&&st.now){location.hash='playing';return}openStation(st)};
 $('moods').onclick=e=>{const b=e.target.closest('[data-mood]');if(b)moodStation(b.dataset.mood)};

@@ -2472,7 +2472,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       busy: svg('#fff', Array.from({ length: 100 }, (_, i) => `<rect x="${i % 10 * 60}" y="${Math.floor(i / 10) * 60}" width="60" height="60" fill="${['#f7e06a', '#1b1b22', '#ff7a9c', '#fdfdf5', '#2fae7a', '#ffb02e', '#7fd0ff'][i * 5 % 7]}"/>`).join('')) };
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: { reducedMotion: 'reduce' } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
-    await page.addStyleTag({ content: '*,:root{transition:none!important}.backdrop .bloom{opacity:.45!important}.hidew #v-playing *,.hidew .mycard *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}.hidew #v-playing svg{visibility:hidden!important}' });
+    await page.addStyleTag({ content: '*,:root{transition:none!important}.backdrop .bloom{opacity:.45!important}.hidew #v-playing *,.hidew .mycard *,.hidew #sheet *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}.hidew #v-playing svg{visibility:hidden!important}' });
     const words = '<p class="on">Help me if you can</p>' + '<p>It is just that this is not the way</p>'.repeat(9);
     const measure = async (root = '#v-playing') => {
       const els = await S(page, root => { const o = [], cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), cc = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; }, w = document.createTreeWalker(document.querySelector(root), 4);
@@ -2507,10 +2507,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok(bar >= 4.5, `${scr}: white clock and battery signs read over the top of every cover: ${bar.toFixed(2)}`);
     }
     /* R7: the words on Home's My Cyren card, over the same covers */
-    await S(page, () => { cyFold(null); location.hash = 'start'; }); await page.setViewportSize({ width: 390, height: 844 }); await sleep(400);
+    await S(page, () => { cyFold(null); location.hash = 'start'; }); await second(page); await page.setViewportSize({ width: 390, height: 844 }); await sleep(400);
     const low = []; for (const [name, u] of Object.entries(COV)) { await S(page, async u => { const m = document.getElementById('mycBg'); m.innerHTML = `<img alt="" src="${u}">`.repeat(3); await Promise.all([...m.children].map(i => i.decode())); document.getElementById('myc').scrollIntoView({ block: 'center' }); }, u); await sleep(60);
       const r = await measure('.mycard'); if (r.els.length < 3) low.push(name + ': words missing'); for (const [t, c, big] of r.els) if (c < (big ? 3 : 4.5)) low.push(`${name}: "${t}" ${c}`); if (process.env.CSHOTS) await page.screenshot({ path: `${process.env.CSHOTS}/m-${name}.png` }); }
     ok(!low.length, 'My Cyren’s words read over every cover: ' + low.join('; '));
+    /* look2: the words on Your listening, whose heading lies on a row of covers, day and night */
+    const pale = []; for (const look of ['dark', 'light']) { await S(page, ([L, look]) => { setLook(look); const T = {}, ym = ymOf(nowMs()); L.forEach((u, i) => { T['c|' + i] = ['Song ' + i, 'Artist', 20 - i]; DB.liked['c|' + i] = { t: 'Song ' + i, a: 'Artist', art: u, ts: i }; }); DB.stats = { [ym]: { m: 900, n: 70, up: 3, a: { Artist: 9 }, t: T, s: {} } }; statM = ym; openSheet('Your listening', statsSheet(), null, 'stats'); }, [[COV.white, COV.busy, COV.yellow, COV.cream, COV.pink, COV.white], look]); await sleep(500);
+      const r = await measure('#sheet'); if (r.els.length < 8) pale.push(look + ': words missing'); for (const [t, c, big] of r.els) if (c < (big ? 3 : 4.5)) pale.push(`${look}: "${t}" ${c}`); if (process.env.CSHOTS) await page.screenshot({ path: `${process.env.CSHOTS}/s-${look}.png` }); await page.click('#sheetClose'); await sleep(300); }
+    ok(!pale.length, 'Your listening reads over pale covers, day and night: ' + pale.join('; '));
     await ctx.close();
   };
   /* larger phone text, as Android's font size setting does it: every font size in the page times z */
@@ -4131,11 +4135,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { window.__cy.LS.ms = 180000; window.__cy.lsCommit(); });
     await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
     ok(/This month: 3 min, 1 song/.test(await text(page, '#statsBtn')), 'the library shows this month: ' + await text(page, '#statsBtn'));
-    await page.click('#statsBtn'); await page.waitForSelector('#sheet.show .big3');
+    await page.click('#statsBtn'); await page.waitForSelector('#sheet.show .stat0');
     const b = await text(page, '#sheetBody');
     ok(/3\s*minutes/.test(b) && /1\s*song/.test(b) && /1\s*like/.test(b), 'minutes, songs and likes: ' + b.slice(0, 160).replace(/\n/g, ' '));
     ok(/Top artists[\s\S]*Fleetwood Mac/.test(b) && /Top songs[\s\S]*Dreams/.test(b) && /Top stations[\s\S]*Dreams radio/.test(b), 'top artists, songs and stations');
     await shot(page, 'listening');
+    await ctx.close();
+  };
+  tests['look2: Your listening wears the covers of what you played'] = async () => {
+    const { ctx, page, m } = await open({ mock: { audioSeconds: 30 } }); await page.waitForSelector('#v-start.on');
+    const r = await S(page, () => { const D = window.__cy.DB, now = ymOf(nowMs()), T = {}, art = n => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><path d="M0 0h9v' + n + 'z"/></svg>'); [['Dreams', 'Fleetwood Mac'], ['Holocene', 'Bon Iver'], ['Go Your Own Way', 'Fleetwood Mac'], ['Nowhere Song', 'Unknown Band'], ['The Chain', 'Fleetwood Mac']].forEach(([t, a], i) => { T[keyOf(t, a)] = [t, a, 20 - i]; });
+      D.stats = { [now]: { m: 3380, n: 938, up: 1, a: { 'Fleetwood Mac': 9 }, t: T, s: {}, d: { x: ['X', 'Y', 'z', 1] } }, '2020-03': { m: 5, n: 1, up: 0, a: {}, t: { 'q|w': ['W', 'Q', 1] }, s: {} } };
+      D.liked[keyOf('Dreams', 'Fleetwood Mac')] = { t: 'Dreams', a: 'Fleetwood Mac', art: art(8), ts: 1 }; D.hist.unshift({ k: keyOf('Holocene', 'Bon Iver'), t: 'Holocene', a: 'Bon Iver', art: art(7), ts: 1, sid: 'x' }); location.hash = 'stations'; return new Date(nowMs()).toLocaleDateString('en-US', { month: 'long' }); });
+    await page.waitForSelector('#v-stations.on'); const n0 = m.itunesCalls.length; await S(page, () => document.getElementById('statsBtn').click()); await page.waitForSelector('#sheet.show .stat0');
+    ok(await text(page, '.stat0 h3') === 'Your ' + r && await text(page, '.stat0 p') === '56 hours, 938 songs, 1 like, 1 new artist', 'the heading and one line of facts: ' + await text(page, '.stat0'));
+    await page.waitForFunction(() => document.querySelectorAll('.stcv img').length === 4, null, { timeout: 8000 }); await sleep(500);
+    const p = await S(page, () => ({ rows: document.querySelectorAll('.tops.cv .thumb').length, pics: document.querySelectorAll('.tops.cv .thumb img').length, big: getComputedStyle(document.querySelector('.tops.cv .thumb')).width, wrap: getComputedStyle(document.querySelector('.statch')).flexWrap }));
+    ok(p.rows === 5 && p.pics === 4 && p.big === '48px' && p.wrap === 'nowrap' && m.itunesCalls.length - n0 <= 9, 'covers from likes, history and a few lookups; a song with none gets its letters: ' + JSON.stringify(p) + ' ' + (m.itunesCalls.length - n0));
+    await noOverflow(page, 'Your listening'); await shot(page, 'listening-covers');
+    await page.locator('[data-o=statm]').last().click(); await sleep(300); ok(await page.locator('.stcv').count() === 0 && await text(page, '.stat0 h3') === 'Your March', 'a month with no covers is words only');
     await ctx.close();
   };
   tests['sleep timer, smooth song changes, same volume'] = async () => {
