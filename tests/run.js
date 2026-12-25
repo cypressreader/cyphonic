@@ -488,7 +488,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const nat = () => { const calls = []; let n = 0; const P = (nm, f) => (a) => { calls.push([nm, a]); return Promise.resolve(f ? f(a) : {}); };
       window.__native = { calls };
       window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P('info', () => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app' })), playing: P('playing'), backState: P('backState'), openUrl: P('openUrl'),
-        icy: P('icy', a => ({ title: !/n0\.mp3/.test(a.url) ? '' : ++n < 3 ? 'Hatchie - Lose It Again' : 'Big Thief - Vampire Empire' })) } } }; };
+        icy: P('icy', a => ({ title: !/n0\.mp3/.test(a.url) ? '' : !window.__nx ? 'Hatchie - Lose It Again' : 'Big Thief - Vampire Empire' })) } } }; };
     const { ctx, page } = await open({ native: nat, mock: { audioSeconds: 60 } });
     const cors = { 'access-control-allow-origin': '*' };
     const many = Array.from({ length: 150 }, (_, i) => ({ stationuuid: 'n' + i, name: 'News ' + i, url_resolved: 'https://audio.test/n' + i + '.mp3', codec: 'MP3', hls: 0, country: i % 3 ? 'Germany' : 'The United States Of America', countrycode: i % 3 ? 'DE' : 'US', tags: 'news' }));
@@ -516,10 +516,50 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#up');
     ok(await S(page, () => { const l = Object.values(window.__cy.DB.liked); return l.some(x => x.t === 'Lose It Again' && x.a === 'Hatchie'); }), 'a like saves the song, not the station');
     ok(await page.locator('#up[aria-pressed=true]').count() === 1, 'and the button shows it');
-    await page.waitForFunction(() => document.getElementById('title').textContent === 'Vampire Empire', null, { timeout: 8000 });
+    await S(page, () => { window.__nx = 1; }); await page.waitForFunction(() => document.getElementById('title').textContent === 'Vampire Empire', null, { timeout: 8000 });
     ok(await page.locator('#up[aria-pressed=false]').count() === 1, 'the next song on air starts unliked');
     ok(await S(page, () => { const c = window.__native.calls.filter(c => c[0] === 'playing').pop(); return c && c[1].title === 'Vampire Empire' && /Big Thief · News 0/.test(c[1].artist); }), 'the lock screen shows the song and the station');
     await ctx.close();
+  };
+  tests['review: live radio has Play in the middle, the words of the song on air, a station from it, and a sleep timer that works'] = async () => {
+    const nat = () => { const P = f => a => Promise.resolve(f ? f(a) : {}); window.__air = 'Fleetwood Mac - Dreams'; window.__sent = [];
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener: () => ({ remove() {} }) }, CyPhonic: { info: P(() => ({ versionCode: 3, versionName: '1.0', appId: 'com.cyphonic.app' })), playing: P(), backState: P(), openUrl: P(), shareText: P(a => { window.__sent.push(a.text); }), icy: P(() => ({ title: window.__air })) } } }; };
+    for (const vp of [{ width: 390, height: 844 }, { width: 884, height: 1000 }]) {
+      const { ctx, page } = await open({ native: nat, mock: { audioSeconds: 60 }, ctx: { viewport: vp } }), asked = [], wide = vp.width > 800, w = wide ? 'open Fold: ' : 'phone: ';
+      const cors = { 'access-control-allow-origin': '*' };
+      await ctx.route(/radio-browser\.info\//, r => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(Array.from({ length: 30 }, (_, i) => ({ stationuuid: 'j' + i, name: 'Harbor Jazz ' + i, url_resolved: 'https://audio.test/j' + i + '.mp3', codec: 'MP3', hls: 0, country: 'The United States Of America', countrycode: 'US', tags: 'jazz' }))) }));
+      await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => { const u = new URL(x.request().url()), t = u.searchParams.get('track_name'); asked.push(u.searchParams.get('artist_name') + '/' + t); x.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ instrumental: false, plainLyrics: 'Words of ' + t + '\nMore', syncedLyrics: '[00:01.00] Words of ' + t + '\n[00:05.00] More' }) }); });
+      const mid = id => S(page, i => { const b = document.getElementById(i).getBoundingClientRect(), c = document.querySelector('#v-playing .controls').getBoundingClientRect(); return b.width ? Math.round(b.left + b.width / 2 - c.left - c.width / 2) : null; }, id);
+      await S(page, () => { sleepSet('end'); playLive('tag=jazz&tagExact=true', 'Live jazz radio'); });
+      await page.waitForFunction(() => document.getElementById('title').textContent === 'Dreams' && !document.getElementById('npSeed').hidden, null, { timeout: 15000 });
+      ok(await S(page, () => !SLEEP.end && SLEEP.at > nowMs() + 4 * 60000 && SLEEP.at <= nowMs() + 5 * 60000), w + 'a timer set to the end of the song becomes five minutes on live radio');
+      ok(await S(page, () => { const b = document.getElementById('npSeed').getBoundingClientRect(); return b.height >= 44 && b.bottom <= innerHeight; }), w + 'New station is whole on the screen');
+      ok(Math.abs(await mid('pp')) <= 1 && Math.abs(await mid('prev') + await mid('next')) <= 1 && await mid('up') > await mid('next') && await mid('down') === null, w + 'Play is in the middle, Back and Next beside it, Like at the far right');
+      ok(await S(page, () => { const b = document.getElementById('npUp'); return b.textContent.trim() + '|' + b.getAttribute('aria-label'); }) === 'Stations|Stations', w + 'the last button is called Stations');
+      if (wide) await S(page, () => tabGo('Ly')); else await page.click('#lyBtn');
+      const words = wide ? '#pLy' : '#lyv';
+      await page.waitForFunction(s => /Words of Dreams/.test(document.querySelector(s).textContent), words, { timeout: 15000 });
+      ok(asked.every(x => /^Fleetwood Mac\/Dreams$/.test(x)), w + 'the words are asked for by the song on air, not the station: ' + asked.slice(0, 3));
+      ok(await S(page, s => { const t = document.querySelector(s).textContent; return /Live radio, so the words don’t move\./.test(t) && !/preview/.test(t) && !document.querySelector(s + ' p.on'); }, words), w + 'they stand still and say why');
+      await S(page, () => { window.__air = 'Mac DeMarco - Chamber Of Reflection'; });
+      await page.waitForFunction(s => /Words of Chamber/i.test(document.querySelector(s).textContent), words, { timeout: 20000 });
+      ok(true, w + 'a new song on the air brings its own words');
+      await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=seedthis]');
+      ok(await S(page, () => ['seedthis', 'sendsong', 'sleepsheet', 'wakesheet', 'radiofav'].every(k => document.querySelector('#sheet [data-o=' + k + ']'))), w + 'the menu can start a station, send the song, and set the sleep timer and wake up');
+      await page.click('#sheet [data-o=sendsong]'); await page.waitForFunction(() => window.__sent.length); ok(/^Chamber Of Reflection by Mac DeMarco/i.test((await S(page, () => window.__sent))[0]), w + 'the song is sent, not the station');
+      await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=sleepsheet]'); await page.click('#sheet [data-o=sleepsheet]'); await page.waitForSelector('#sheet [data-o=sleep]');
+      ok(await S(page, () => { const L = [...document.querySelectorAll('#sheet [data-o=sleep]')].map(b => b.dataset.m); return L[0] === '5' && !L.includes('end'); }), w + 'the timer offers five minutes and not the end of the song');
+      await S(page, () => { closeSheet(); window.__air = 'Buy Now - Big Sale'; });
+      await page.waitForFunction(() => document.getElementById('title').textContent === 'Big Sale' && document.getElementById('npSeed').hidden, null, { timeout: 20000 });
+      ok(await page.locator('#lyBtn').isHidden() && (wide ? /^No song name from this station\.$/.test((await text(page, '#pLy')).trim()) : !await S(page, () => document.getElementById('v-playing').classList.contains('lyon'))), w + 'an ad sent as a song offers no words and no station');
+      if (!wide) { const c = await S(page, () => { const b = document.getElementById('npUp').getBoundingClientRect(), p = document.querySelector('#v-playing .npbar').getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - p.left - p.width / 2); }); ok(c <= 1, w + 'Stations alone sits in the middle: ' + c); }
+      await S(page, () => { window.__air = 'Fleetwood Mac - Dreams'; }); await page.waitForFunction(() => document.getElementById('title').textContent === 'Dreams' && !document.getElementById('npSeed').hidden, null, { timeout: 20000 });
+      await page.click('#npSeed'); await page.click('#sheet.show [data-o=seedgo]');
+      await page.waitForFunction(() => curSt() && curSt().name === 'Dreams radio' && curSt().now, null, { timeout: 20000 });
+      ok(await S(page, () => { const s = curSt(); return s.seeds[0].t === 'Dreams' && s.seeds[0].a === 'Fleetwood Mac'; }), w + 'New station starts from the song on air');
+      await page.waitForFunction(() => document.querySelector('#npUp .nl').textContent === 'Up next' && !document.getElementById('lyBtn').hidden, null, { timeout: 9000 }); ok(true, w + 'and the button is Up next again');
+      await ctx.close();
+    }
   };
   tests['saved radio stations say what is on air on Home, without playing'] = async () => {
     /* 5.8 (David): "radio should automatically tell me what's playing if it's a station I favorited" */

@@ -317,6 +317,8 @@ html{overflow-x:clip}
 .why{max-width:360px;justify-content:flex-start}
 .preview{margin-top:14px}.out svg{display:block}
 .controls{align-items:center;justify-items:center;margin-top:14px}
+/* each button has its own place, so Play stays in the middle on live radio, where the thumbs may be away */
+.controls>*{grid-row:1}#down{grid-column:1}#prev{grid-column:2}.controls>.pp{grid-column:3}#next{grid-column:4}#up{grid-column:5}.npbar>[hidden]~[hidden]~#npUp{margin:auto}
 .ctl.flat span.c{border-color:transparent}
 .pp{width:68px;height:68px}.pp svg{width:30px;height:30px}
 .modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:360px;margin:14px auto 0}
@@ -2436,6 +2438,7 @@ async function playTrack(st,tr,o){
  /* live radio and concert recordings bring their own sound file: nothing to look up on Apple or YouTube */
  if(tr.file){tr.it=tr.it||{prev:tr.file,art:'',ms:0};loadingNow=false;startedAt=nowMs();if(!tr.live)DB.lastPlay[tr.k]=nowMs();
   if(tr.live&&!o.back){const g=gKey(String(tr.tags||'').split(',')[0].trim());if(g){DB.gp=DB.gp||{};DB.gp[g]=(DB.gp[g]||0)+1}}/* 5.9: which kinds of radio you play, for the genre row */
+  if(tr.live&&SLEEP.end){sleepSet(5);toast('Live radio has no end of song. The music stops in 5 minutes.')}
   au.src=tr.file;au.song=tr.k;volTick();if(wantPlay)au.play().catch(e=>{if(my===tok&&e&&e.name==='NotAllowedError'){wantPlay=false;renderPreview()}});
   renderPlaying();mediaMeta(tr,tr.it);keepAlive();fillQueue(st);renderUpNext();save();if(tr.live)icyPoll(1);return}
  let it=null;try{it=await ensureIT(tr,true)}catch(e){if(my!==tok)return;loadingNow=false;return playFail(st,o)}
@@ -2903,6 +2906,8 @@ window.cyMedia=(cmd,v)=>{const st=curSt();if(!st||!st.now)return;
 /* live radio: most stations slip the song's name into the stream ("Artist - Title"). Only the Android app can read it
    (CyPhonicPlugin.icy hangs up after the first note); every 25 seconds while the station plays */
 const shown=tr=>tr&&tr.live&&tr.song?tr.song:tr;
+/* the song to look words up for and start a station from: on live radio only one Apple has under the same title and artist (a station may send an ad as the song) */
+const songOf=tr=>tr&&tr.live?tr.song&&tr.song.it?tr.song:null:tr;
 const icySplit=x=>{const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(String(x||'').trim());if(!m)return null;const a=m[1].trim(),t=m[2].trim();
  if(a.length>80||t.length>120||/^(unknown|advert|commercial|station id|jingle)\b/i.test(a)||/^(unknown|advert)/i.test(t))return null;return {k:keyOf(t,a),t,a}};
 let icyT=0;
@@ -2911,7 +2916,7 @@ function icyPoll(now){clearTimeout(icyT);const st=curSt(),tr=st&&st.now,n=N();if
  n.icy({url:tr.file}).then(r=>{const s2=curSt();if(!s2||s2.now!==tr)return;const p=icySplit(r&&r.title);
   if((p&&p.k)===(tr.song&&tr.song.k))return;if(p){tr.song=p;p.look=1}else delete tr.song;renderPlaying();if(curView==='start'||curView==='explore')renderExplore();mediaMeta(tr,tr.it);
   /* 5.4: the cover of the song on air, when Apple has it */
-  if(p)itSearch(p.t+' '+p.a,3).then(L=>{const x=(L||[]).find(x=>x.art&&artistKey(x.a)===artistKey(p.a));if(x&&tr.song===p)p.art=x.art}).catch(()=>{}).then(()=>{delete p.look;if(tr.song===p&&(curSt()||{}).now===tr)renderPlaying()})}).catch(()=>{})}
+  if(p)itSearch(p.t+' '+p.a,3).then(L=>{const x=(L||[]).find(x=>x.art&&artistKey(x.a)===artistKey(p.a));if(x&&tr.song===p)p.art=x.art;const nt=x=>norm(lyrClean(x.t)),y=(L||[]).find(x=>artistKey(x.a)===artistKey(p.a)&&nt(x)===nt(p));if(y)p.it=y}).catch(()=>{}).then(()=>{delete p.look;if(tr.song===p&&(curSt()||{}).now===tr)renderPlaying()})}).catch(()=>{})}
 /* 5.8 (David: "radio should automatically tell me what's playing if it's a station I favorited"): your saved stations
    say what is on air on Home and Explore without being played. Once a minute while one of those screens is in view, one
    short read of each stream (the plugin hangs up after the first note); never in the background, on saver or Data Saver */
@@ -3044,7 +3049,7 @@ function renderPreview(){
  const tn=(curSt()||{}).now||{},d=au.duration&&isFinite(au.duration)?au.duration:au.yt||tn.live?0:30,p=EQ.drag??(au.currentTime||0);
  /* 5.7: with full songs on, the first moment before the full song arrives says so, not "30-second preview" */
  /* 21 Dec: the song's length; words only for what is unusual. Before the full song is loaded (after a restart) the album's length */
- const ln=d&&au.yt?d:((tn.it||{}).ms||0)/1000,lb=au.yt||(!au.getAttribute('src')&&ytWanted()&&!tn.live&&!tn.file&&ytLooking!==tn.k)?(ln?fmt(ln):''):tn.live?(NET.wait||(NET.n&&au.readyState<3&&wantPlay)?'Reconnecting…':'Live'):tn.file?'Live recording':ytLooking&&ytLooking===tn.k?'Getting the full song…':'30-second preview';if($('plabel').textContent!==lb){$('plabel').textContent=lb;$('npSeed').hidden=!!tn.live;$('plabel').classList.toggle('onair',lb==='Live')}
+ const ln=d&&au.yt?d:((tn.it||{}).ms||0)/1000,lb=au.yt||(!au.getAttribute('src')&&ytWanted()&&!tn.live&&!tn.file&&ytLooking!==tn.k)?(ln?fmt(ln):''):tn.live?(NET.wait||(NET.n&&au.readyState<3&&wantPlay)?'Reconnecting…':'Live'):tn.file?'Live recording':ytLooking&&ytLooking===tn.k?'Getting the full song…':'30-second preview';if($('plabel').textContent!==lb){$('plabel').textContent=lb;$('plabel').classList.toggle('onair',lb==='Live')}
  if(!BEAT.raf)eqDraw();$('ptime').textContent=fmt(p);
  const busy=wantPlay&&(loadingNow||NET.wait||(!au.paused&&au.readyState<3&&!au.ended));
  const s=busy?'busy':(au.paused||!wantPlay)?'play':'pause';
@@ -3052,7 +3057,7 @@ function renderPreview(){
  if(ps!==ppState){ppState=ps;const b=$('pp');b.classList.toggle('busy',s==='busy');b.innerHTML=s==='busy'?icoBusy:s==='play'?icoPlay:icoPause;b.setAttribute('aria-label',s==='busy'?wt:(s==='play'?'Play':'Pause')+(au.yt?'':' preview'));for(const id of ['miniPP','carPP']){const m=$(id);m.classList.toggle('busy',s==='busy');m.innerHTML=b.innerHTML;m.setAttribute('aria-label',s==='busy'?wt:s==='play'?'Play':'Pause')}}
 }
 function renderUpNext(){
- const st=curSt();if(!st||upHeld)return;artAhead();{const n=st.id==='live'?'More stations':'Up next';if($('tabUp').textContent!==n)$('tabUp').textContent=n}const rt=rtOf(st);
+ const st=curSt();if(!st||upHeld)return;artAhead();{const n=st.id==='live'?'More stations':'Up next';if($('tabUp').textContent!==n){$('tabUp').textContent=n;const u=n==='Up next'?n:'Stations';$('npUp').setAttribute('aria-label',u);$('npUp').querySelector('.nl').textContent=u}}const rt=rtOf(st);
  let vSaid=false;/* 5.6: "Added variety" is said once, on the first such song, not on every one */
  const rows=(st.queue||[]).slice(0,st.id==='live'?120:12).map(s=>{
   const ar=DB.artists[artistKey(s.a)];
@@ -3139,9 +3144,9 @@ function renderPlaying(){
   if(NP.cb){const f=NP.cb;NP.cb=null;f()}}
  {const sh=shown(tr);$('title').textContent=sh.t;$('artist').textContent=artLine(sh)}renderTrail();
   {const hw=st.kind!=='playlist'&&!tr.live?heardWhy(st,tr):'';$('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'}$('why').innerHTML+=(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'');
- $('up').setAttribute('aria-pressed',!!DB.liked[shown(tr).k]);$('down').setAttribute('aria-pressed','false');$('up').hidden=!!tr.live&&!tr.song;$('down').hidden=!!tr.live;
+ $('up').setAttribute('aria-pressed',!!DB.liked[shown(tr).k]);$('down').setAttribute('aria-pressed','false');$('up').hidden=!!tr.live&&!tr.song;$('down').hidden=!!tr.live;{const no=!songOf(tr);if($('npSeed').hidden!==no){$('lyBtn').hidden=$('npSeed').hidden=no;fitArt()}if(no&&$('v-playing').classList.contains('lyon')&&!(tr.song&&tr.song.look))lyOn(false)}
  renderModes();renderSound();renderPreview();renderUpNext();keepAlive();
- {const tk=tr.k+(tr.live&&tr.song?'|'+tr.song.k:'');if(TABK!==tk){TABK=tk;if(tabOn==='Ly')renderLy();if(tabOn==='Ab')renderAb()}}
+ {const tk=tr.k+(tr.live&&tr.song?'|'+tr.song.k+(tr.song.it?1:''):'');if(TABK!==tk){TABK=tk;if(tabOn==='Ly')renderLy();if(tabOn==='Ab')renderAb()}}
 }
 
 /* ---------- starting a station ---------- */
@@ -3888,7 +3893,7 @@ setInterval(()=>{if(SLEEP.at){if(nowMs()>=SLEEP.at)sleepStop();else sleepShow()}
 function sleepSheet(){
  const on=SLEEP.end?'end':SLEEP.at?'on':'';
  return `<section><p class="sub">${on==='end'?'The music stops when this song ends.':on?`The music stops in ${sleepLeft()}${IOS?'':', fading out over the last few seconds'}.`:'Stop the music after a while, so you can fall asleep to it.'}</p>
- <div class="chips" role="group" aria-label="Stop the music">${[[15,'15 minutes'],[30,'30 minutes'],[45,'45 minutes'],[60,'1 hour'],['end','End of this song']].map(([v,l])=>`<button class="chip" data-o="sleep" data-m="${v}">${l}</button>`).join('')}</div>
+ <div class="chips" role="group" aria-label="Stop the music">${(((curSt()||{}).now||{}).live?[[5,'5 minutes']]:[]).concat([[15,'15 minutes'],[30,'30 minutes'],[45,'45 minutes'],[60,'1 hour']],((curSt()||{}).now||{}).live?[]:[['end','End of this song']]).map(([v,l])=>`<button class="chip" data-o="sleep" data-m="${v}">${l}</button>`).join('')}</div>
  ${on?'<button class="btn" data-o="sleep" data-m="0" style="margin-top:16px">Turn off the sleep timer</button>':''}</section>${N()?`<section><h3>Wake up</h3><p class="sub">${DB.wake&&DB.wake.on?`Alarm set for ${hhmm(DB.wake.h,DB.wake.m)}.`:'Have Cyren play a station in the morning.'}</p><button class="btn" data-o="wakesheet">Wake up to a station</button></section>`:''}`;
 }
 /* wake up to a station (Android): Android's alarm clock opens Cyren at that time every day and the station starts quietly */
@@ -3989,6 +3994,7 @@ async function lyrRefit(tr){
  if(s){LY.d=Object.assign({},LY.d,{s:s[0],du:s[1]})}else LY.d=Object.assign({},LY.d,{off:1});
  LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender();lyrTick()}
 function lyrLines(){return lyrTimed()?lrcParse(LY.d.s).map(x=>x[1]):String(LY.d&&(LY.d.p||LY.d.s.replace(/^\[[^\]]*\]\s*/gm,''))||'').split('\n')}
+const lyrNote=()=>lyrTimed()?'':((curSt()||{}).now||{}).live?'Live radio, so the words don’t move. ':au.yt?'These lyrics have no timing, so they don’t move with the song. ':'A preview starts partway into the song, so the words don’t move with it. ';
 const lyrNone=()=>LY.got==='err'?'Couldn’t look for the words just now. Cyren will try again next time.':'No lyrics were found for this song.';
 function lyrLoad(tr){
  LY.k=tr.k;LY.d=null;LY.i=-2;LY.got=false;$('lyr').hidden=true;if(DB.lyr===false)return;
@@ -3996,7 +4002,7 @@ function lyrLoad(tr){
 }
 let lyJump=false;/* L6: the Lyrics tab opens at the line being sung, playing or paused, without a long scroll to it */
 function lyrTick(){
- const st=curSt(),tr=st&&st.now;if(!tr||DB.lyr===false){$('lyr').hidden=true;$('ly1').hidden=true;return}
+ const tr=songOf((curSt()||{}).now);if(!tr||DB.lyr===false){$('lyr').hidden=true;$('ly1').hidden=true;return}
  if(LY.k!==tr.k){lyrLoad(tr);lyvRender();return}
  if(!LY.d){$('lyr').hidden=true;$('ly1').hidden=true;return}
  if(LY.d.s&&au.yt&&!LY.d.off&&!lyrFits()&&LY.rf!==tr.k+'|'+Math.round(lyrDur())){LY.rf=tr.k+'|'+Math.round(lyrDur());lyrRefit(tr)}
@@ -4012,18 +4018,18 @@ function lyrTick(){
 function lyrSheet(){
  const timed=lyrTimed(),L=lyrLines();
  return `<section><div class="lyrics">${L.map((x,j)=>`<p${timed&&j===LY.i?' class="on"':''}>${esc(x)||'&nbsp;'}</p>`).join('')}
- <p class="fine">${timed?'The words follow the song.':au.yt?'These lyrics have no timing, so they don’t move with the song.':'A preview starts partway into the song, so the words don’t move with it.'} Lyrics from LRCLIB.</p></div></section>`;
+ <p class="fine">${timed?'The words follow the song. ':lyrNote()}Lyrics from LRCLIB.</p></div></section>`;
 }
 /* 4.3: lyrics in the cover's place (tap the cover or the lyrics icon; tap the words to get the cover back), and the
    optional single line under the song. Neither changes the size of anything on the player. */
 function lyOn(on){const v=$('v-playing');on=!!on;v.classList.toggle('lyon',on);$('lyv').hidden=!on;$('lyBtn').setAttribute('aria-pressed',on);if(on){fitArt();lyvRender()}}
 function lyvRender(){
- const v=$('lyv'),st=curSt(),tr=st&&st.now;if(v.hidden||!tr)return;
+ const v=$('lyv'),tr=songOf((curSt()||{}).now);if(v.hidden||!tr)return;
  if(DB.lyr===false){v.innerHTML='<p class="fine">Lyrics are turned off. You can turn them on in Settings.</p>';return}
  if(LY.k!==tr.k){lyrLoad(tr)}
  if(!LY.d){v.innerHTML=`<p class="fine">${LY.k===tr.k&&LY.got?lyrNone():'Looking for the words…'}</p>`;return}
  const timed=lyrTimed();
- v.innerHTML=lyrLines().map(x=>`<p>${esc(x)||'&nbsp;'}</p>`).join('')+`<p class="fine">${timed?'':au.yt?'These lyrics have no timing, so they don’t move with the song. ':'A preview starts partway into the song, so the words don’t move with it. '}Lyrics from LRCLIB.</p>`;
+ v.innerHTML=lyrLines().map(x=>`<p>${esc(x)||'&nbsp;'}</p>`).join('')+`<p class="fine">${lyrNote()}Lyrics from LRCLIB.</p>`;
  LY.vi=-9;lyvSync(timed?LY.i:-1);
 }
 function lyvSync(i){
@@ -4042,7 +4048,7 @@ $('lyv').onclick=()=>{if(!String(getSelection()||''))lyOn(false)};
 const sideWide=()=>matchMedia('(min-width:680px)').matches&&!ROOT.classList.contains('seg');
 $('npUp').onclick=()=>tabGo('Up',true);
 /* 5.6 (David: car mode doesn't need a spot under the player; it stays at the top and in the menu): a station from the song playing */
-$('npSeed').onclick=()=>{const st=curSt(),tr=st&&st.now;if(!tr)return;if(st.id==='disc'){startStation({type:'song',t:tr.t,a:tr.a,r:tr.r||'',it:tr.it||null});return}openSheet('Start a station',seedSheet(),$('npSeed'),'options')};
+$('npSeed').onclick=()=>{const st=curSt(),tr=songOf(st&&st.now);if(!tr)return;if(st.id==='disc'){startStation({type:'song',t:tr.t,a:tr.a,r:tr.r||'',it:tr.it||null});return}openSheet('Start a station',seedSheet(),$('npSeed'),'options')};
 $('npSet').onclick=()=>{const st=curSt();if(!st)return;stPg='';openSheet(st.name,stationSheet(),$('npSet'),'station')};
 /* 5.9 (David): under the player's icon row, the station's settings in a few words */
 function stSumFill(st){const e=$('stSum'),b=$('npSet');if(!e)return;const on=!!st&&st.kind!=='playlist'&&st.id!=='live'&&!(st.now&&st.now.live);
@@ -4079,7 +4085,7 @@ addEventListener('scroll',()=>{if(curView==='playing'){const t=$('tabs');t.class
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)tabGo(b.dataset.tab,true)};
 $('tabs').addEventListener('keydown',e=>{const L=['Up','Ly','Ab'].filter(t=>$('tab'+t).offsetWidth),n=L.length,i=Math.max(0,L.indexOf(tabOn)),j=e.key==='ArrowRight'?(i+1)%n:e.key==='ArrowLeft'?(i+n-1)%n:e.key==='Home'?0:e.key==='End'?n-1:-1;if(j<0)return;e.preventDefault();tabGo(L[j]);$('tab'+L[j]).focus()});
 function renderLy(){
- const st=curSt(),tr=st&&st.now,p=$('pLy');if(!tr){p.innerHTML='';return}
+ const tn=(curSt()||{}).now,tr=songOf(tn),p=$('pLy');if(!tr){p.innerHTML=tn?'<p class="note" style="margin-top:0">No song name from this station.</p>':'';return}
  p.innerHTML=DB.lyr===false?'<p class="note" style="margin-top:0">Lyrics are turned off. Turn them on in Settings.</p>':LY.k===tr.k&&LY.d?lyrSheet():LY.k===tr.k&&LY.got?`<p class="note" style="margin-top:0">${lyrNone()}</p>`:loadRowP('Looking for the words…');
 }
 const loadRowP=t=>`<p class="note" style="margin-top:0">${t}</p>`;
@@ -4452,10 +4458,12 @@ function optionsSheet(){
  const spk=()=>N()&&N().outputs?o('playon','<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="10" height="18" rx="2"/><circle cx="10" cy="14.5" r="3"/><circle cx="10" cy="7" r=".8" fill="currentColor"/><path d="M18 9c1.3 1.6 1.3 4.4 0 6M20.5 7c2.4 2.8 2.4 7.2 0 10"/></svg>','Play on a speaker or headphones',''):'';
  const o=(k,ic,t,sub)=>`<button class="opt" data-o="${k}">${ic}<span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span></button>`;
  const fav=tr.live&&radioFav(tr);
- if(tr.live)return `<div><p class="ogrp">This radio station</p>
+ const seedO=s=>o('seedthis',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>`,'Start a station from this song',`A new station built around ${esc(s.t)}`);
+ const sleepO=()=>o('sleepsheet',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>`,'Sleep timer'+(SLEEP.end?' · after this song':SLEEP.at?' · '+sleepLeft()+' left':''),'')+(N()?o('wakesheet',icAlarm,'Wake up'+(DB.wake&&DB.wake.on?' · '+hhmm(DB.wake.h,DB.wake.m):''),''):'');
+ const so=songOf(tr);if(tr.live)return `<div>${so?`<p class="ogrp">This song</p>${seedO(so)}${o('sendsong',icShare,'Send this song','')}`:''}<p class="ogrp">This radio station</p>
  ${o('radiofav',svgPlusBig,fav?'Remove from your radio stations':'Save to your radio stations',fav?`Take ${esc(tr.t)} out of the list`:`Keep ${esc(tr.t)} in Library and on Explore`)}
  ${tr.home?o('radiohome',icList,'The station’s website',''):''}
- <p class="ogrp">Cyren</p>${spk()}${o('settings',icGear,'Settings','')}</div>`;
+ <p class="ogrp">Cyren</p>${sleepO()}${spk()}${o('settings',icGear,'Settings','')}</div>`;
  return `<div><p class="ogrp">This song</p>
  ${o('addpl',svgPlusBig,'Add to a playlist',`Keep ${esc(tr.t)} in a playlist of your own`)}
  ${o('openam',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>`,'Open in '+esc(appName()),esc($('openHint').textContent))}
@@ -4463,7 +4471,7 @@ function optionsSheet(){
  ${au.yid&&au.yid.k===tr.k?o('wrongver',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-4l2 2M20 3v4h-4M20 15a8 8 0 0 1-14 4l-2-2M4 21v-4h4"/></svg>`,'Wrong version','Live, a cover, a different cut? Play another recording of this song.'):''}
  ${o('tired',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>`,'Hide this song for a month',`Hide ${esc(tr.t)} for a month. It isn’t a dislike.`)}
  ${o('ban',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>`,'Never play '+esc(tr.a),`Keep ${esc(tr.a)} off this station, or off every station`)}
- ${o('seedthis',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>`,'Start a station from this song',`A new station built around ${esc(tr.t)}`)}
+ ${seedO(tr)}
  ${o('carmode',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11M5 11h14a2 2 0 0 1 2 2v4H3v-4a2 2 0 0 1 2-2ZM5 17v2M19 17v2"/></svg>`,'Car mode','Big buttons for the road')}
  ${tr.it&&tr.it.alb&&st.id!=='album'?o('album',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`,'Play the album',esc(tr.it.alb)):''}
  ${CACHE.get('ver',tr.k)&&st.id!=='versions'?o('versions',icList,'Other versions','The same song by other artists'):''}
@@ -4473,8 +4481,7 @@ function optionsSheet(){
  ${pl?'':o('sendst',icShare,'Send this station','')}
  <p class="ogrp">Cyren</p>
  ${spk()}
- ${o('sleepsheet',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>`,'Sleep timer'+(SLEEP.end?' · after this song':SLEEP.at?' · '+sleepLeft()+' left':''),'')}
- ${N()?o('wakesheet',icAlarm,'Wake up'+(DB.wake&&DB.wake.on?' · '+hhmm(DB.wake.h,DB.wake.m):''),''):''}
+ ${sleepO()}
  ${o('settings',icGear,'Settings','')}
  </div>`;
 }
@@ -4565,12 +4572,12 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='ban'){banArtist();return}
  if(tasteAct(act,o))return;
  const er=e.target.closest('[data-era]');if(er&&st){st.era=er.dataset.era;misfit=0;requeue(st);resheet(stationSheet());if(st.era)loadYears([...rtOf(st).cands.values()].map(c=>c.r)).then(()=>{if(st.era){requeue(st);if(curSt()===st)renderUpNext()}});toast(st.era?`${ERAS.find(x=>x[0]===st.era)[1]} only. Up next is changing to match.`:'Any year. Up next has changed.');return}
- if(act==='rabbit'){const tr=st.now;closeSheet();rabbitStart({type:'song',t:tr.t,a:tr.a,r:tr.r||'',it:tr.it||null});return}
+ if(act==='rabbit'){const tr=songOf(st.now);closeSheet();if(!tr)return;rabbitStart({type:'song',t:tr.t,a:tr.a,r:tr.r||'',it:tr.it||null});return}
  if(act==='carmode'){closeSheet();setTimeout(()=>$('carBtn').click(),0);return}
  if(act==='seedthis'&&st.id!=='disc'){$('sheetTitle').textContent='Start a station';resheet(seedSheet());const f=$('sheetBody').querySelector('button');if(f)f.focus();return}
- if(act==='sendsong'){const tr=st.now;closeSheet();sendSong(tr);return}
+ if(act==='sendsong'){const tr=shown(st.now);closeSheet();sendSong(tr);return}
  if(act==='artgo'){const a=o.dataset.a;closeSheet();startStation({type:'artist',a});return}
- if(act==='seedthis'||act==='seedgo'){const tr=st.now;closeSheet();startStation({type:'song',t:tr.t,a:tr.a,r:tr.r||'',it:tr.it||null});return}
+ if(act==='seedthis'||act==='seedgo'){const tr=songOf(st.now);closeSheet();if(!tr)return;startStation({type:'song',t:tr.t,a:tr.a,r:tr.r||'',it:tr.it||null});return}
  if(act==='addvar'){const v=$('vIn').value;$('vIn').value='';addVariety(v);return}
  if(act==='avall'){avAll=!avAll;resheet(stationSheet());const b=$('sheetBody').querySelector('[data-o=avall]');if(b)b.focus({preventScroll:true});return}
  if(act==='delst'){closeSheet();const i=DB.stations.indexOf(st);DB.stations.splice(i,1);delete RT[st.id];au.pause();wantPlay=false;DB.cur=null;save();location.hash='stations';
