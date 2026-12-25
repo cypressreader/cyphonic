@@ -45,7 +45,9 @@ const ST = {
   X1: { q: ['reggae classics', 'dancehall', 'roots reggae'], xm: [], ap: ['Reggae'] },
   X3: { q: ['motown', '60s soul', 'classic soul'], xm: ['smokeyssoultown'], y: [1959, 1970, 0, 0] },
 };
-const HOL = /\b(christmas|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad(es)?|candy cane|god rest ye|all ye faithful|joy to the world|nanita|burrito (de )?bel[eé]n|arbolito|feliz natal|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide)\b/i;
+/* the app's own words for a holiday song (HOLT in www/index.html), so both sides always agree */
+const HOL = (() => { const m = /const HOLT=\/(.+)\/i;/.exec(fs.readFileSync(require('path').join(__dirname, '../../www/index.html'), 'utf8')); if (!m) throw new Error('the holiday words were not found in the app'); return new RegExp(m[1] + '|\\bcandy cane\\b', 'i') })();
+const HOLA = /\bjoy to the world\b/i;
 const BAD = /\b(karaoke|tribute|instrumental version|made famous|originally performed|in the style of|cover version|8[- ]?bit|lullaby|nightcore|sped[- ]up|slowed|remix)\b/i;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const norm = s => String(s || '').toLowerCase().replace(/\s*[\(\[].*?[\)\]]/g, '').replace(/\s*-\s.*$/, '').replace(/&/g, 'and').replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ').trim();
@@ -177,7 +179,7 @@ async function main() {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(id)) { if (prev.st[id]) out.st[id] = prev.st[id]; continue }  /* a trial of a few stations */
     const S = new Map(), add = (t, a, w, ty, cv, lg) => {
       t = label(undup(String(t || '').replace(/\s*\(\d\d\)$/, ''))); a = credit(a);  /* radio logs write the year after a title: 'Cars (80)' */
-      if (!t || !a || HOL.test(t) || BAD.test(t) || /live@/i.test(t + a) || /^(various( artists)?|anon(ymous)?|traditional)$/i.test(a) || (id !== 'S17' && /\b(philharmonic|symphony) orchestra\b/i.test(t))) return; const k = key(t, a); if (!k || k.startsWith('|')) return;
+      if (!t || !a || HOL.test(t) || (HOLA.test(t) && !/three dog night/i.test(a)) || BAD.test(t) || /live@/i.test(t + a) || /^(various( artists)?|anon(ymous)?|traditional)$/i.test(a) || (id !== 'S17' && /\b(philharmonic|symphony) orchestra\b/i.test(t))) return; const k = key(t, a); if (!k || k.startsWith('|')) return;
       const c = S.get(k) || { t, a, w: 0, by: {} }; c.w += w; c.by[ty] = (c.by[ty] || 0) + w; c.cv = c.cv || cv; if (lg) { c.lg = c.lg || {}; c.lg[lg] = (c.lg[lg] || 0) + 1 } S.set(k, c);
     };
     let nx = 0, nd = 0; const on = {};  /* on: how many listener playlists each artist is in */

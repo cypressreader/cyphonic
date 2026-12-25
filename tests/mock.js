@@ -181,7 +181,7 @@ async function install(context, o) {
     if (c !== 'jp' && c !== 'ca') return r.fulfill({ status: 404, body: '' });
     opts.charts.push('mt:' + c);
     /* 9.6: Canada in December - holiday songs found by Apple's Holiday tag, by the title alone, and in Japanese */
-    if (c === 'ca') return send(r, { json: { feed: { results: [['Underneath the Tree', 'Kelly Clarkson', 'Holiday'], ['Run Rudolph Run', 'Chuck Berry', 'Rock'], ['クリスマスソング', 'back number', 'J-Pop']].map(([t, a, g], i) => ({ id: String(900 + i), name: t, artistName: a, artworkUrl100: '', genres: [{ name: g }, { name: 'Music' }] }))
+    if (c === 'ca') return send(r, { json: { feed: { results: [['Underneath the Tree', 'Kelly Clarkson', 'Holiday'], ['Run Rudolph Run', 'Chuck Berry', 'Rock'], ['クリスマスソング', 'back number', 'J-Pop'], ['Shelf Song', 'Known Only By Number', 'Kerstmuziek', '8']].map(([t, a, g, n], i) => ({ id: String(900 + i), name: t, artistName: a, artworkUrl100: '', genres: [{ genreId: n || '14', name: g }, { name: 'Music' }] }))
       .concat(CAT.slice(5, 25).map(x => ({ id: String(itItem(x.t, x.a).trackId), name: ascii(x.t), artistName: ascii(x.a), artworkUrl100: '', genres: [{ name: 'Pop' }, { name: 'Music' }] }))) } } });
     send(r, { json: { feed: { results: CAT.slice(5, 25).map(x => ({ id: String(itItem(x.t, x.a).trackId), name: ascii(x.t), artistName: ascii(x.a), artworkUrl100: 'https://art.test/' + hash(x.t) + '/100x100bb.jpg' })) } } });
   });

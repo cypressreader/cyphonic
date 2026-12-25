@@ -1363,7 +1363,7 @@ const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:5
   this.dirty.clear()},
  names(){const L=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('cyphonic.c.'))L.push(k.slice(11))}return L},
  /* lists and texts any service gives again at once go first; what took listening or many questions to learn (how songs sound, which video is right) goes last */
- cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag3','chart3','live2','lbpl','lrc2','lrc3','wiki','facts','roots','lab','cred3','ver'],
+ cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag3','chart4','live2','lbpl','lrc2','lrc3','wiki','facts','roots','lab','cred3','ver'],
  /* makes room for `want` characters: the oldest half of the biggest cheap note book, and again; false when there is nothing left to let go of */
  free(want){let got=0;const S=new Map(this.names().map(n=>[n,(localStorage.getItem('cyphonic.c.'+n)||'').length])),big=L=>L.sort((a,b)=>S.get(b)-S.get(a))[0];
   while(got<want&&S.size){const A=[...S.keys()],n=big(A.filter(x=>S.get(x)>2e4&&this.cheap.includes(x)))||big(A.filter(x=>S.get(x)>2e4))||big(A),m=this.ns(n),ks=Object.keys(m).sort((a,b)=>m[a][0]-m[b][0]);
@@ -1373,7 +1373,7 @@ const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:5
  drop(){for(const n of this.names())localStorage.removeItem('cyphonic.c.'+n);this.mem={};this.dirty.clear()}
 };
 /* the bulky kinds that had only the common limit of 200 */
-Object.assign(CACHE.caps,{brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart3:20});
+Object.assign(CACHE.caps,{brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart4:20});
 /* note books only older versions wrote or read */
 try{for(const n of ['lrc','cred','cred2','tag','tag2','chart','chart2','live'])localStorage.removeItem('cyphonic.c.'+n)}catch(e){}
 /* 'nothing found' is remembered only when the service really said so: a busy or failed answer is an error, and is asked again next time */
@@ -1450,9 +1450,15 @@ function itRecent(aid){return itq.add(IT+'/lookup?id='+aid+'&entity=song&sort=re
 /* 9.6 (David, 20 Dec: the Canada chart was 38 Christmas songs out of 50): a holiday song is one Apple files under Holiday or
    Christmas, or one whose title says so (Rock and Pop copies of Christmas songs carry no Holiday tag). Off unless Settings,
    Playback, 'Holiday songs' is on (DB.hol) */
-const HOLT=/\b(christmas|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad|feliz natal|natale|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide|first noel)\b|クリスマス|크리스마스|圣诞|聖誕/i;
-const holG=g=>/holiday|christmas/i.test(String(g||''));
-const isHol=c=>!!c&&(HOLT.test(String(c.t||''))||holG(c.h)||holG(c.it&&c.it.g));
+const HOLT=/\b(christmas|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad|feliz natal|natale|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide|first noel|baby,? it.?s cold outside|do you hear what i hear|carol of the bells|god rest ye|all ye faithful|nanita|burrito (de )?bel[eé]n|arbolito|navidades)\b|クリスマス|크리스마스|圣诞|聖誕|サンタ|ジングル|白い恋人達|メリクリ|눈사람/i;
+/* world7: the shelf's name in the countries' own words (names of a shelf only, never of a song: Natal is also a city) */
+const holG=g=>/holiday|christmas|ホリデー|クリスマス|홀리데이|크리스마스|節慶|節日|圣诞|聖誕|f[eê]tes|festividades|época festiva|natale?\b|navidad|weihnacht/i.test(String(g||''));
+/* and the album's name: only words that can mean nothing else, so Noel Gallagher, Billie Holiday and 'Happy Holiday' albums that are not about Christmas still play */
+const HOLA=/\b(christmas(?!,? mr)|xmas|x-mas|santa claus|jingle bells?|navidad|navideñ\w*|weihnacht\w*|feliz natal|buon natale|joyeux no[eë]l|merry little|winter wonderland|silent night|holiday (songs|hits|classics|favou?rites|spirit|collection))\b|クリスマス|크리스마스|圣诞|聖誕/i;
+const holT=c=>HOLT.test(String(c.t||''))||(/\bjoy to the world\b/i.test(c.t||'')&&!/three dog night/i.test(c.a||''));
+const holA=it=>!!it&&HOLA.test(String(it.alb||'').replace(/nightmare before christmas/i,''));
+/* gid 8: Apple's holiday shelf on a chart, the same number in every country */
+const isHol=c=>!!c&&(holT(c)||+c.gid===8||holG(c.h)||holG(c.it&&c.it.g)||holA(c.it));
 const BADVER=/\b(karaoke|tribute|instrumental version|made famous|originally performed|in the style of|cover version|8[- ]?bit|lullaby|nightcore|sped[- ]up|slowed)\b/i;
 const LIVEVER=/\b(live|demo|acoustic version|remix)\b/i;
 const REDO=/\b(re-?recorded|re-?recording|remaster(ed)?|\d{4} version)\b/i, HITSALB=/\b(greatest hits|best of|the hits|collection|essentials?|anthology|now that.s what)\b/i;
@@ -1471,11 +1477,11 @@ const yearOf=c=>{const y=c&&c.r?CACHE.get('yr',c.r):0;return y||(c&&c.it&&c.it.d
 function eraY(st,y){if(st.era==='new')return y>=new Date(nowMs()).getFullYear()-2;const e=+st.era;return e===1960?y<1970:y>=e&&y<e+10}
 function fits(st,c){
  if(!c||!st||st.kind==='playlist')return true;
- if(!DB.hol&&HOLT.test(String(c.t||'')))return false;
+ if(!DB.hol&&holT(c))return false;
  if(st.era){const y=yearOf(c);if(y&&!eraY(st,y))return false}
  const it=c.it;if(!it)return true;
  if(DB.clean&&it.x)return false;
- if(!DB.hol&&holG(it.g))return false;
+ if(!DB.hol&&(holG(it.g)||holA(it)))return false;
  if(rng(st)===1&&st.g&&it.g&&fam(it.g)!==st.g)return false;
  return true}
 /* a song in line that can't be judged yet: its year or Apple's details are still unknown */
@@ -2457,7 +2463,7 @@ async function playTrack(st,tr,o){
  fillQueue(st);renderUpNext();save();
  if(st.queue[0]&&st.queue[0].it&&ytWanted())ytFind(st.queue[0],st.queue[0].it).catch(()=>{});
  /* have the next song's preview found before this one ends */
- const nx=st.queue[0];if(nx&&!nx.it)ensureIT(nx,false).then(x=>{if(x&&ytWanted())ytFind(nx,x).catch(()=>{});if(!x&&!ytWanted()){nx.dead=true;st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(curSt()===st)renderUpNext()}).catch(()=>{});
+ const nx=st.queue[0];if(nx&&!nx.it)ensureIT(nx,false).then(x=>{if(x&&ytWanted())ytFind(nx,x).catch(()=>{});if(!x&&!ytWanted()){nx.dead=true;st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(x&&!DB.hol&&!nx.pin&&st.kind!=='playlist'&&(holG(x.g)||holA(x))){/* world7: its album, known only now, is a Christmas one */st.queue=st.queue.filter(q=>q!==nx);fillQueue(st);if(curSt()===st)renderUpNext()}else if(curSt()===st)renderUpNext()}).catch(()=>{});
  /* the song after this one is measured ahead of time, when nothing has measured it yet */
  /* the next 3 songs are measured ahead (tempo, energy, loudness), on Wi-Fi or cellular, unless the phone is saving power */
  setTimeout(()=>{if(my===tok){pwrCheck();measureAhead(st,my)}},TEST.fast?300:6000);
@@ -3151,7 +3157,7 @@ async function openStation(st,fromStart){
   if(!(rt.restored&&rt.cands.size>20))await ps[0];
  }
  if(!st.now&&DB.cur===st.id){
-  const top=[...rt.cands.values()].filter(c=>c.src===(st.air?'air':'own')&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(st.ex&&st.ex[c.k])).sort((a,b)=>a.rank-b.rank)[0];
+  const top=[...rt.cands.values()].filter(c=>c.src===(st.air?'air':'own')&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(st.ex&&st.ex[c.k])&&!c.nw&&fits(st,c)).sort((a,b)=>a.rank-b.rank)[0];
   if(top){st.queue=st.queue.filter(q=>q.k!==top.k);st.queue.unshift(top)}
   fillQueue(st);if(!advance(st)){loadingNow=false;renderPlaying();if(!st.queue.length&&!rt.cands.size){toast(`Cyren couldn’t find songs for ${first.a} just now. Check your connection and try again.`);DB.stations=DB.stations.filter(s=>s!==st||s.saved);DB.cur=null;location.hash='start';save()}}}
  else{fillQueue(st);renderUpNext()}
@@ -5934,10 +5940,10 @@ async function loadRising(){
 
 /* 7. Around the world: what each country is playing most, from Apple's free charts, refreshed daily */
 const WORLD=[['br','Brazil','#2f9e5b','#0f4d2a'],['jp','Japan','#e0566b','#7a1d2e'],['us','USA','#e0566b','#1c3a84'],['kr','South Korea','#4a7fe0','#1c3a84'],['fr','France','#6a78e0','#2a2f7a'],['mx','Mexico','#e0873a','#7a3a12'],['gb','UK','#8a6cc0','#33245a'],['ie','Ireland','#3aa86a','#11502f'],['in','India','#e8a23c','#8a4a12'],['za','South Africa','#d8b43c','#6a4a12'],['es','Spain','#e05a3a','#7a1f12'],['ar','Argentina','#5aa8e0','#1d4f7a'],['ca','Canada','#e04a4a','#7a1616'],['tw','Taiwan','#3ab0a8','#0f4f4a'],['jm','Jamaica','#c8b830','#3a5a14']];
-function chartOf(c){return cached('chart3',c,DAY,async()=>{
+function chartOf(c){return cached('chart4',c,DAY,async()=>{
  let L=[];
- try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/100/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||'',id:x.id||'',h:(x.genres||[]).map(g=>g.name).join(',')}))}catch(e){}
- if(!L.length){const j=await getJSON(IT+'/'+c+'/rss/topsongs/limit=100/json');L=((j&&j.feed&&j.feed.entry)||[]).map(e=>({t:(e['im:name']||{}).label,a:(e['im:artist']||{}).label,art:((e['im:image']||[]).slice(-1)[0]||{}).label||'',id:((e.id||{}).attributes||{})['im:id']||'',h:((e.category||{}).attributes||{}).label||''}))}
+ try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/100/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||'',id:x.id||'',h:(x.genres||[]).map(g=>g.name).join(','),...((x.genres||[]).some(g=>+g.genreId===8)?{gid:8}:{})}))}catch(e){}
+ if(!L.length){const j=await getJSON(IT+'/'+c+'/rss/topsongs/limit=100/json');L=((j&&j.feed&&j.feed.entry)||[]).map(e=>({t:(e['im:name']||{}).label,a:(e['im:artist']||{}).label,art:((e['im:image']||[]).slice(-1)[0]||{}).label||'',id:((e.id||{}).attributes||{})['im:id']||'',h:((e.category||{}).attributes||{}).label||'',...(((e.category||{}).attributes||{})['im:id']==='8'?{gid:8}:{})}))}
  return L.filter(x=>x.t&&x.a).slice(0,100)})}
 /* 5.8, the panel: a chart can be one artist's new album (Argentina: Anuel AA from #1 to #8). Keep the chart's order but
    let at least 3 other songs play before the same lead artist comes back, while there are others to play */
@@ -5945,7 +5951,7 @@ const leadArt=a=>artistKey(String(a).split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b|\b
 function spreadArt(T,gap){gap=gap||3;const left=T.slice(),out=[];
  while(left.length){const near=out.slice(-gap).map(t=>leadArt(t.a));let i=left.findIndex(t=>!near.includes(leadArt(t.a)));if(i<0)i=0;out.push(left.splice(i,1)[0])}
  return out}
-async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(1500);for(const w of WORLD){if(CACHE.get('chart3',w[0],DAY))continue;await sleep(400);try{await chartOf(w[0])}catch(e){}}}
+async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(1500);for(const w of WORLD){if(CACHE.get('chart4',w[0],DAY))continue;await sleep(400);try{await chartOf(w[0])}catch(e){}}}
 async function playWorld(c){
  const w=WORLD.find(x=>x[0]===c);if(!w)return;let L=[];
  try{L=await chartOf(c)}catch(e){}

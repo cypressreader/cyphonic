@@ -4871,15 +4871,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const play = async () => { await page.goto(page.url().split('#')[0] + '#explore'); await page.click('[data-worldall]'); await page.click('#sheetBody [data-world=ca]'); await page.click('#sheetBody [data-o=wnow]');
       await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'world:ca' && s.now; }, null, { timeout: 8000 }); await sleep(300);
       return S(page, () => { const s = window.__cy.curSt(); return [s.now].concat(s.queue, s.past || []).map(x => x.t); }); };
-    const HOL = ['Underneath the Tree', 'Run Rudolph Run', 'クリスマスソング'];
+    const HOL = ['Underneath the Tree', 'Run Rudolph Run', 'クリスマスソング', 'Shelf Song'];
     const off = await play();
-    ok(off.length >= 10 && !off.some(t => HOL.includes(t)), 'with the switch off, no holiday song plays (Apple\'s tag, the title, Japanese): ' + off.slice(0, 5).join(', '));
+    ok(off.length >= 10 && !off.some(t => HOL.includes(t)), 'with the switch off, no holiday song plays (Apple\'s tag, the title, Japanese, and the shelf\'s number alone): ' + off.slice(0, 5).join(', '));
     await gear(page, 'play'); const sw = page.locator('#holSw');
     ok(await sw.count() === 1 && !(await sw.isChecked()), 'Settings, Playback has a Holiday songs switch, off to start');
     await sw.click(); ok(await S(page, () => window.__cy.DB.hol === true), 'the switch is kept');
     await page.click('#sheetClose').catch(() => {});
     const on = await play();
     ok(HOL.every(t => on.includes(t)), 'with it on, the chart plays them too: ' + on.slice(0, 5).join(', '));
+    /* world7: other languages, more titles, and the album's name on every station; songs that only sound like it still play */
+    const w = await S(page, () => { DB.hol = false; const st = { id: 'x', seeds: [] }, out = (t, a, alb, g) => !fits(st, { t, a, it: { t, a, alb: alb || '', g: g || 'Pop' } }), bare = (t, a) => !fits(st, { t, a });
+      return { hol: [out('白い恋人達', 'Keisuke Kuwata'), out('恋人がサンタクロース', 'Yumi'), out('メリクリ', 'BoA'), out('눈사람', 'Zion.T'), bare('ジングル・ベル・ロック', 'Bobby Helms'), bare('Baby, It’s Cold Outside', 'Idina Menzel'), bare('Carol of the Bells', 'Trans'), bare('Do You Hear What I Hear?', 'Bing'), bare('Joy to the World', 'Mariah Carey'),
+          out('Let It Go', 'Idina Menzel', 'Christmas: A Season of Love'), out('River', 'Someone', 'Have Yourself a Merry Little Holiday'), out('Petit Papa', 'Tino', 'Chansons', 'Fêtes'), out('Noche', 'Coro', 'Villancicos', 'Época festiva'), out('Hallelujah', 'P', 'x', 'ホリデー')].map(Number).join(''),
+        play: [out('Ballad of the Mighty I', 'Noel Gallagher', "Noel Gallagher's High Flying Birds", 'Alternative'), out('Strange Fruit', 'Billie Holiday', 'The Best of Billie Holiday', 'Jazz'), bare('Joy to the World', 'Three Dog Night'), out('Holiday', 'Madonna', 'Madonna'), out('Maria', 'Santana', 'Santana'), out('Natal Nights', 'A Band', 'Natal'), out('Forbidden Colours', 'David Sylvian', 'Merry Christmas Mr. Lawrence'), out("What's This?", 'Danny Elfman', 'The Nightmare Before Christmas')].map(Number).join('') }; });
+    eq(w.hol + ' ' + w.play, '11111111111111 00000000', 'world7: holiday songs are known in other languages and by their album; Noel Gallagher, Billie Holiday and Three Dog Night still play');
     await ctx.close();
   };
   tests['9.9: On the air stations: a shelf on Explore, three on Home, one song in two from the night\'s list'] = async () => {
