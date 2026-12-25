@@ -1416,14 +1416,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0, 10000);
     /* from history: a one-off station */
     await S(page, () => { location.hash = 'stations'; }); await page.waitForSelector('#history [data-h]');
-    await page.locator('#history [data-h="' + await S(page, () => window.__cy.DB.hist.findIndex(h => !window.__cy.DB.stations.some(x => x.seeds && x.seeds[0].t === h.t))) + '"]').click(); await page.waitForSelector('#v-playing.on'); await sleep(500);
+    await page.locator('#history [data-h="' + await S(page, () => { const h = window.__cy.DB.hist.find(h => !window.__cy.DB.stations.some(x => x.seeds && x.seeds[0].t === h.t)); return h.ts + ' ' + h.k; }) + '"]').click(); await page.waitForSelector('#v-playing.on'); await sleep(500);
     eq(await S(page, () => window.__cy.DB.stations.length), 2, 'tapping a song in history starts its station');
     ok(await S(page, () => window.__cy.curSt().tmp === 1), 'which is a one-off for now');
     await S(page, () => { const D = window.__cy.DB; openStation(D.stations[0]); }); await sleep(600);
     eq(await S(page, () => window.__cy.DB.stations.length), 1, 'switching away lets it vanish');
     /* this time it earns its place with a like */
     await S(page, () => { location.hash = 'stations'; }); await page.waitForSelector('#history [data-h]');
-    await page.locator('#history [data-h="' + await S(page, () => window.__cy.DB.hist.findIndex(h => !window.__cy.DB.stations.some(x => x.seeds && x.seeds[0].t === h.t))) + '"]').click(); await page.waitForSelector('#v-playing.on'); await page.waitForFunction(() => window.__cy.curSt().tmp === 1 && window.__cy.curSt().now); await sleep(400);
+    await page.locator('#history [data-h="' + await S(page, () => { const h = window.__cy.DB.hist.find(h => !window.__cy.DB.stations.some(x => x.seeds && x.seeds[0].t === h.t)); return h.ts + ' ' + h.k; }) + '"]').click(); await page.waitForSelector('#v-playing.on'); await page.waitForFunction(() => window.__cy.curSt().tmp === 1 && window.__cy.curSt().now); await sleep(400);
     await page.click('#up'); await sleep(200);
     await S(page, () => { const D = window.__cy.DB; openStation(D.stations[0]); }); await sleep(600);
     eq(await S(page, () => window.__cy.DB.stations.length), 2, 'a like keeps it');
@@ -2013,7 +2013,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('#histList li').count() >= 3, 'Listening history lists what was played');
     ok(/Today/.test(await page.locator('#histList li').first().innerText()) && (await page.locator('#histList li:has(button)').first().innerText()).includes(s3), 'grouped by day, newest first');
     await noOverflow(page, 'history'); await shot(page, 'history');
-    await page.locator('#histList [data-o=hadd]').first().click(); await page.waitForSelector('#addList [data-o=addto]'); await page.locator('#addList [data-o=addto]').click();
+    await page.locator('#histList [data-sgm]').first().click(); await page.locator('[data-o=srpl]').click(); await page.waitForSelector('#addList [data-o=addto]'); await page.locator('#addList [data-o=addto]').click();
     eq(JSON.stringify((await pls())[0].t), JSON.stringify([s2, s1, s3]), 'a song from history can be added to a playlist');
     /* sizes: heard, and the next 10 */
     await page.goto(home + '#playing'); await openSt(page, 'save'); await page.waitForSelector('[data-n="10"]'); await page.locator('[data-n="10"]').click();
@@ -2712,7 +2712,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/Playlist\ssaved/.test(await text(page, '#stList')), 'the station is marked as saved');
     await page.locator('#playlists .row').first().click(); await page.waitForSelector('.pl li');
     eq(await page.locator('.pl li').count(), 25, 'saved playlists reopen from the Stations screen');
-    await page.locator('.pl li button').nth(2).click();
+    await page.locator('.pl li .row').nth(2).click();
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.kind === 'playlist' && s.now && s.now.t === window.__cy.DB.playlists[0].tracks[2].t; }, null, { timeout: 8000 });
     ok(true, 'tapping a playlist song plays the playlist from there, inside Cyren');
     await ctx.close();
@@ -3188,6 +3188,67 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await r.ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => { r.apiCalls = (r.apiCalls || 0) + 1; x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }); });
     return r;
   }
+  tests['library6: a playlist opens on its songs; add, slide, swipe, and ideas that would fit'] = async () => {
+    const now = Date.now(), T = [['Dreams', 'Fleetwood Mac'], ['Holocene', 'Bon Iver'], ['Let It Happen', 'Tame Impala'], ['Take It Easy', 'Eagles'], ['Bad Moon Rising', 'Creedence Clearwater Revival'], ['Tiny Dancer', 'Elton John']].map(([t, a]) => ({ t, a, url: '', alb: '' }));
+    const H = [['Creep', 'Radiohead'], ['Dreams', 'Fleetwood Mac'], ['Creep', 'Radiohead']].map(([t, a], i) => ({ k: a.toLowerCase() + '|' + t.toLowerCase(), t, a, sid: 's1', sn: 'x', art: '', ts: now - i * 1e6 }));
+    const store = { v: 1, hist: H, liked: { 'toto|africa': { t: 'Africa', a: 'Toto', ts: now } }, stations: [{ id: 's1', name: 'Evening', seeds: [{ type: 'artist', a: 'Slowdive' }], mode: 'familiar', when: now, queue: [], aw: {} }], playlists: [{ id: 'p1', name: 'Road trip', kind: 'mine', ts: now, tracks: T }, { id: 'p2', name: 'Bare', kind: 'mine', ts: now, tracks: [] }] };
+    const { ctx, page } = await open({ store, mock: { audioSeconds: 60 } }); const names = () => S(page, () => DB.playlists[0].tracks.map(t => t.t).join());
+    const go = async () => { await goTo(page, 'stations'); await page.locator('#playlists .row', { hasText: 'Road trip' }).click(); await page.waitForSelector('#sheet.show #plList .row'); await sleep(300); };
+    await go(); ok(await S(page, () => { const r = document.querySelector('#plList .row').getBoundingClientRect(); return r.top < 480 && document.getElementById('plTools').getBoundingClientRect().top > r.top && document.querySelectorAll('#plList .thumb').length === 6; }), 'the songs come first, each with its cover, and the tools wait under them');
+    await page.click('#sheetMore'); await sleep(200); ok(await S(page, () => document.getElementById('plTools').contains(document.activeElement) && document.getElementById('plTools').getBoundingClientRect().top < 760), 'the three dots on top go to the tools');
+    /* ideas, looked up only down here */
+    await page.waitForSelector('#plFit:not([hidden]) [data-pas]', { timeout: 10000 }); ok(await S(page, () => { const k = new Set(DB.playlists[0].tracks.map(t => keyOf(t.t, t.a))); return FIT.L.length && document.querySelectorAll('#plFit [data-pas]').length <= 5 && !FIT.L.some(x => k.has(x.k)); }), 'Songs that would fit: up to five, none it already has');
+    const idea = await page.locator('#plFit [data-pas] b').first().innerText(); await page.locator('#plFit [data-pas]').first().click(); ok((await names()).endsWith(',' + idea), 'an idea joins the end'); await page.click('#toastBtn'); ok(!(await names()).includes(idea), 'and Undo takes it out');
+    /* sliding: hold a row and move it, like Up next */
+    await S(page, () => { document.getElementById('sheet').scrollTop = 0; }); await sleep(200);
+    const box = async n => await page.locator('#plList .row').nth(n).boundingBox(), slide = async (a, b) => { const x = await box(a), y = await box(b); await page.mouse.move(x.x + 90, x.y + x.height / 2); await page.mouse.down(); await sleep(450); await page.mouse.move(x.x + 90, (x.y + y.y + y.height) / 2, { steps: 4 }); await page.mouse.move(x.x + 90, y.y + y.height / 2 + (b > a ? 6 : -6), { steps: 4 }); await sleep(80); await page.mouse.up(); await sleep(350); };
+    await slide(0, 2); eq((await names()).split(',').slice(0, 3).join(), 'Holocene,Let It Happen,Dreams', 'a held song slides to its new place'); ok(await S(page, () => sheetKind === 'playlist' && !(curSt() && curSt().now)), 'and letting go plays nothing');
+    { const b = await box(1); await page.mouse.move(b.x + 200, b.y + 20); await page.mouse.down(); await page.mouse.move(b.x + 60, b.y + 22, { steps: 6 }); await page.mouse.up(); await sleep(300); ok(!/Let It Happen/.test(await names()), 'swiped sideways it is out'); await page.click('#toastBtn'); eq((await names()).split(',')[1], 'Let It Happen', 'and Undo puts it back'); }
+    await page.locator('#plList .row').nth(0).focus(); await page.keyboard.press('Alt+ArrowDown'); eq((await names()).split(',').slice(0, 2).join() + await S(page, () => document.activeElement.dataset.plat), 'Let It Happen,Holocene1', 'Alt and an arrow move it from the keyboard');
+    await page.locator('[data-plm]').first().click(); await page.click('[data-o=srrm]'); await sleep(200); eq((await names()).split(',')[0], 'Holocene', 'the three dots of a song can take it out'); ok(await S(page, () => sheetKind === 'playlist'), 'and the page is still there'); await page.click('#toastBtn');
+    /* playing it: marked on the page and in Library */
+    await page.locator('#plList .row').nth(2).click(); await page.waitForFunction(() => curSt() && curSt().now); await go(); ok(await S(page, () => { const on = document.querySelectorAll('#plList li.on'); return on.length === 1 && on[0].querySelector('.nowb') && on[0].textContent.includes(curSt().now.t) && !!document.querySelector('#playlists .lrow.on [data-pl=p1]'); }), 'the song playing is marked, and so is the playlist in Library: ' + await S(page, () => JSON.stringify([DB.cur, curSt().now.k, curSt().now.t, document.querySelectorAll('#plList li.on').length, plNow(DB.playlists[0]), [...document.querySelectorAll('#plList [data-pk]')].map(b => b.dataset.pk), document.getElementById('playlists').innerHTML.slice(0, 300)])));
+    const was = await S(page, () => curSt().now.t); await S(page, () => { const s = curSt(); playTrack(s, s.queue[0]); }); await page.waitForFunction(w => curSt().now.t !== w && document.querySelector('#plList li.on') && document.querySelector('#plList li.on').textContent.includes(curSt().now.t), was, { timeout: 8000 }); ok(true, 'the mark follows the music');
+    /* Add songs */
+    await page.click('[data-o=pladd]'); await page.waitForSelector('#paQ'); const q0 = await S(page, () => curSt().queue.length);
+    eq((await page.locator('#paB b').allInnerTexts()).join(), 'Creep,Africa', 'before typing: heard lately and liked, each once, without what is already in');
+    await page.locator('[data-pas]').first().click(); ok(await page.locator('[data-pas]').first().getAttribute('aria-pressed') === 'true' && /1 song added/.test(await text(page, '#paS')), 'the plus becomes a check mark, and the page stays');
+    eq(await S(page, () => curSt().queue.length + ' ' + curSt().queue[curSt().queue.length - 1].t), (q0 + 1) + ' Creep', 'a song added while the playlist plays joins the end of Up next');
+    await page.fill('#paQ', 'barracuda'); await page.waitForFunction(() => /Barracuda/.test(document.getElementById('paB').textContent)); await page.locator('[data-pas]', { hasText: 'Barracuda' }).first().click(); await page.locator('[data-pas]', { hasText: 'Barracuda' }).first().click(); ok(!/Barracuda/.test(await names()) && await S(page, () => !curSt().queue.some(x => x.t === 'Barracuda')), 'a second tap takes it out again');
+    await page.locator('[data-pas]', { hasText: 'Barracuda' }).first().click(); ok(await S(page, () => /^data:|^http/.test(DB.playlists[0].tracks.slice(-1)[0].art)), 'the cover is kept with the song'); await page.click('#sheetBack'); await sleep(200); ok(/Barracuda/.test(await text(page, '#plList')), 'Back shows the list with the new songs');
+    /* a new, empty one */
+    await page.click('#sheetClose'); await sleep(300); await page.locator('#playlists .row', { hasText: 'Bare' }).click(); ok(await page.locator('[data-o=pladd].solid').isVisible() && await page.locator('[data-o=plplay]').count() === 0, 'an empty playlist offers Add songs');
+    await ctx.close();
+  };
+  tests['library4: every history button belongs to its own song, and a new song joins the top without moving the rest'] = async () => {
+    const now = Date.now(), H = 36e5, hist = [], liked = {}; for (let i = 0; i < 700; i++) { const t = 'Heard ' + i, a = 'Someone ' + i % 90; hist.push({ k: a.toLowerCase() + '|' + t.toLowerCase(), t, a, art: '', sid: 's1', sn: i % 2 ? 'Evening' : 'Morning', ts: now - i * 4 * H - 6e4 }); }
+    const store = { v: 1, liked, hist, stations: [{ id: 's1', name: 'Evening', seeds: [{ type: 'artist', a: 'Slowdive' }], mode: 'familiar', when: now, queue: [], aw: {} }], playlists: [{ id: 'pa', name: 'Liked songs', kind: 'liked', auto: true, ts: now, tracks: [] }] };
+    const { ctx, page } = await open({ store }); await goTo(page, 'stations');
+    /* the short history: a song starts while it is on screen, and a tap still starts the song it was on */
+    const plays = () => S(page, () => { startStation = s => { window.__s = s.t; }; }); await plays();
+    const fresh = n => S(page, n => { const h = { k: 'new one|just started ' + n, t: 'Just started ' + n, a: 'New One', art: '', sid: 's1', sn: 'Evening', ts: Date.now() + n }; DB.hist.unshift(h); if (typeof histNew === 'function') histNew(h); }, n);
+    await fresh(1); await page.locator('#history [data-h]').nth(1).click(); eq(await S(page, () => window.__s), 'Heard 1', 'the short history starts the song that was tapped');
+    /* the full list */
+    await page.locator('[data-hall]').click(); await page.waitForSelector('#histList .sgr'); const row = n => page.locator('#histList .sgr').nth(n);
+    ok(/Heard 1\s*Someone 1\s*\d+:\d\d [AP]M, Evening/.test(await row(2).innerText()) && await row(2).locator('.thumb').count() === 1, 'a row has a cover, the song, the artist, the time and the station: ' + (await row(2).innerText()).replace(/\n/g, ' / '));
+    const pos = () => S(page, () => { const e = [...document.querySelectorAll('#histList .sgr')].find(x => /Heard 9S/.test(x.textContent)); return Math.round(e.getBoundingClientRect().top); });
+    await S(page, () => { document.getElementById('sheet').scrollTop = 500; }); await sleep(400); const y0 = await pos(), hrt = await page.locator('#histList .sgr', { hasText: /Heard 9S/ }).first().locator('[data-hrt]').elementHandle();
+    await fresh(2); ok(Math.abs(await pos() - y0) <= 1, 'the rows being read stay where they are: ' + y0 + ' ' + await pos()); eq(await row(0).locator('b').innerText(), 'Just started 2', 'and the new song is on top');
+    ok(/^702 songs/.test(await text(page, '#histC')), 'the count follows');
+    await hrt.click(); eq(await S(page, () => Object.values(DB.liked).map(l => l.t).join()), 'Heard 9', 'the heart likes the song it is on'); ok(await S(page, () => /More like Heard 9/.test(document.getElementById('toastMsg').textContent)), 'and says so');
+    await page.click('#toastBtn'); eq(await S(page, () => Object.keys(DB.liked).length + ' ' + ((DB.artists['someone 9'] || {}).w || 0)), '0 0', 'Undo takes back the like and what it taught');
+    /* the menu, and back to the same place */
+    await page.locator('#histList .sgr', { hasText: /Heard 9S/ }).first().locator('[data-sgm]').click(); const y1 = await S(page, () => shStack[0].y); await page.waitForSelector('[data-o=srpl]'); ok(await page.locator('#sheetBody [data-am]').count() === 1 && /Heard 9/.test(await text(page, '#sheetTitle')), 'the three dots hold Add to a playlist and Open in');
+    await page.click('#sheetBack'); await page.waitForSelector('#histList .sgr'); ok(y1 > 100 && Math.abs(await S(page, () => document.getElementById('sheet').scrollTop) - y1) <= 2, 'Back returns to the same place');
+    /* months */
+    const M = page.locator('#histM [data-hm]'); ok(await M.count() >= 4, 'a button for each month: ' + (await M.allInnerTexts())); await S(page, () => { document.getElementById('sheet').scrollTop = 0; }); const want = await S(page, () => { const i = +document.querySelectorAll('#histM [data-hm]')[3].dataset.hm; return DB.hist[i].t; });
+    await M.nth(3).click(); await sleep(300); ok(await S(page, t => { const e = [...document.querySelectorAll('#histList .sgr')].find(x => x.querySelector('b').textContent === t), r = e && e.getBoundingClientRect(); return !!r && r.top > 60 && r.top < 300 && document.activeElement === e.querySelector('.row'); }, want), 'a month jumps to its first song, older rows and all');
+    ok(await S(page, () => { const T = [...document.querySelectorAll('#histList .sgr b')].map(b => b.textContent); return new Set(T).size === T.length; }), 'no row twice');
+    /* the playlist of liked songs: the list changes behind the open page */
+    await page.click('#sheetClose'); await S(page, () => { playPlaylist = (p, i) => { window.__p = plTracks(p)[i].t; }; const L = (t, d) => { DB.liked[keyOf(t, 'Band')] = { t, a: 'Band', ts: Date.now() - d }; }; L('One', 3e3); L('Two', 2e3); L('Three', 1e3); openSheet('Liked songs', playlistSheet(DB.playlists[0]), null, 'playlist'); L('Four', 0); });
+    await page.locator('#sheetBody [data-plat]').nth(1).click(); eq(await S(page, () => window.__p), 'Two', 'and its rows too');
+    await ctx.close();
+  };
   tests['library5: one search finds every song, station and playlist you own, and Liked songs narrows down'] = async () => {
     const now = Date.now(), D = 864e5, K = (t, a) => a.toLowerCase() + '|' + t.toLowerCase(), liked = {}, hist = [], yr = new Date(now).getFullYear();
     const add = (t, a, x) => { liked[K(t, a)] = Object.assign({ t, a, ts: now - D, lp: now }, x); };
@@ -3669,7 +3730,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('[data-hall]'); await page.waitForSelector('#histList');
     ok(/Today/.test(await text(page, '#histList')), 'history is grouped by day');
     await page.fill('#hQ', 'own way'); await sleep(100);
-    eq(await page.locator('#histList button[data-am]').count(), 1, 'searching history finds the one song');
+    eq(await page.locator('#histList .sgr').count(), 1, 'searching history finds the one song');
     await page.fill('#hQ', 'zzzz'); await sleep(100);
     ok(/Nothing in your history matches/.test(await text(page, '#histList')), 'and says when nothing matches');
     await page.fill('#hQ', 'own way'); await sleep(100); await page.locator('#histList [data-play]').first().click();
