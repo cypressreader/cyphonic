@@ -2154,7 +2154,7 @@ function scoreC(st,c,ctx){
   if(ctx.al&&ctx.al.size&&ctx.al.get(albK(c))>=2&&!c.tag&&!byStar(starOf(st),c))return -1}
  if(bannedA(st,ak)||(st.no&&st.no[k])||(st.ex&&st.ex[k])||!fits(st,c))return -1;
  if(st.sk==='shuffle'&&DB.stations.some(x=>(x.no&&x.no[k])||(x.ban&&x.ban[ak])))return -1;
- if(!ctx.relax&&ctx.n50&&!mine&&!c.tag&&c.src!=='seed'&&(ctx.n50.get(shortA(ak))||0)>=4)return -1;
+ const seen=!ctx.relax&&ctx.n50&&!mine&&!c.tag&&c.src!=='seed'&&ctx.n50.get(shortA(ak))||0;if(ctx.sml&&seen>=4)return -1;
  const ar=DB.artists[ak],known=!!(ar&&(ar.p>=2||ar.w>0)),adv=advOf(st),deep=modeOf(st)==='deep';
  /* 8.0 (David: thumbs-up songs from one station "appear in the other. I want to make sure they appear there because they belong there not just
     because it has a thumbs up"): a like, and a liking for an artist, earned on another station count here only when the artist is one of this
@@ -2257,7 +2257,7 @@ function scoreC(st,c,ctx){
  /* the fingerprint: songs from far outside the seed's years or energy are leaned away from, the fans' core artists leaned toward */
  const fp=ctx.fp;if(fp&&!c.tag){const y=!st.era&&fp.y0&&yearOf(c);if(y){if(TIGHTY.includes(st.g)||fp.y0<1976)w*=Math.exp(-Math.max(0,fp.y0-4-y,y-fp.y1-4)/2.5);else w*=Math.exp(-Math.max(0,fp.y0-y,y-fp.y1)/12)}
   if(real&&fp.e1&&st.energy===3)w*=Math.exp(-Math.max(0,fp.e0-s.en,s.en-fp.e1)/3);if(st.energy===3&&ctx.core&&(ctx.core.has(ak)||fp.core.includes(ak)))w*=1.2}
- w*=Math.pow(.5,ctx.cnt[shortA(ak)]||0);if(!mine&&!c.tag&&QS.a.includes(ak)&&QS.id===st.id&&Date.now()-QS.t<20*60e3)w*=.2;/* just skipped */
+ w*=Math.pow(.5,ctx.cnt[shortA(ak)]||0)*Math.pow(.8,seen);/* the more of the last fifty an artist has had, the longer the next one waits */if(!mine&&!c.tag&&QS.a.includes(ak)&&QS.id===st.id&&Date.now()-QS.t<20*60e3)w*=.2;/* just skipped */
  if(ctx.div&&ctx.div.n&&!c.tag&&!mine){const y=yearOf(c),D=ctx.div,p=((y?D.dec[Math.floor(y/10)]||0:0)+(cf?D.fam[cf]||0:0))/(2*D.n);w*=1-DIVL[rng(st)]*p}
  if(st.hits&&!deep&&!c.tag)w*=.06+2.2*Math.pow(hitOf(c),2.5);
  if(!deep&&!st.hits&&!c.tag&&ctx.pop!=null&&c.r){const v=CACHE.get('pop',c.r);if(v>0)w*=Math.exp(-Math.abs(v-ctx.pop)/2.5)}
@@ -2280,7 +2280,7 @@ function panelCtx(st,prev){const rt=rtOf(st),q=st.queue||[];
  const al=new Map();if(starOf(st))seq.slice(-24).forEach(x=>{const a=albK(x);if(a)al.set(a,(al.get(a)||0)+1)});
  const div={dec:{},fam:{},n:0};for(const x of q.slice(-6)){div.n++;const y=yearOf(x);if(y)div.dec[Math.floor(y/10)]=(div.dec[Math.floor(y/10)]||0)+1;const f=x.it&&x.it.g&&fam(x.it.g);if(f)div.fam[f]=(div.fam[f]||0)+1}
  const pit=prev&&prev.it;
- return {...starCtx(st,seq),ra,rt:T,al,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel(),n50:smallSt(st)?last50(st):null}}
+ return {...starCtx(st,seq),ra,rt:T,al,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel(),n50:last50(st),sml:smallSt(st)}}
 const x0=x=>x||{};
 /* a small station: its fans' lists name fewer than ten songs. No other artist more than four times in fifty there, and more similar artists are asked for */
 function smallSt(st){const rt=rtOf(st);if(rt.smN!==rt.cands.size){rt.smN=rt.cands.size;let n=0;for(const c of rt.cands.values())if(c.src==='fans'&&!c.dzo&&!c.tag&&++n>9)break;rt.sm=n<10}return rt.sm&&!isAuto(st)&&!rt.loading}

@@ -1609,12 +1609,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       o.same = [sameK(a) === sameK(b), sameK(p1) === sameK(p2), baseZ(p3) === baseP('Long One (Part 1)')].join(); o.b0 = sc(b) > 0; DB.hist.unshift({ k: a.k, t: a.t, a: a.a, sid: 'x', ts: N - 36e5 }); o.b1 = sc(b); DB.hist[0].ts = N - 7 * 36e5; playN.n = -1; o.b2 = sc(b) > 0;
       const other = f('Else', 'mid', 1, 'Act E'); o.p2 = sc(p2) > 0; DB.hist.unshift({ k: p1.k, t: p1.t, a: p1.a, sid: 'x', ts: N }); o.p2b = sc(p2) > 0;
       /* a small station */
-      const cs = rt.cands; rt.cands = new Map([...cs].slice(0, 5)); rt.smN = -1; o.small = smallSt(st); rt.cands = cs; rt.smN = -1; o.big = smallSt(st); const g = f('G1', 'mid', 1, 'Act G'), wc = n => scoreC(st, g, Object.assign(cx(), { n50: new Map([[artistKey('Act G'), n]]) })); o.cap = [wc(3) > 0, wc(4)].join(); TEST.noRandom = false; return o; });
+      const cs = rt.cands; rt.cands = new Map([...cs].slice(0, 5)); rt.smN = -1; o.small = smallSt(st); rt.cands = cs; rt.smN = -1; o.big = smallSt(st); const g = f('G1', 'mid', 1, 'Act G'), wc = (n, s = 1) => scoreC(st, g, Object.assign(cx(), { n50: new Map([[artistKey('Act G'), n]]), sml: s })); o.cap = [wc(3) > 0, wc(4)].join(); o.wait = wc(4, 0) / wc(0, 0); TEST.noRandom = false; return o; });
     ok(r.deep === 'false,false,true,null,true,false' && r.deepW && r.fans && r.unk, 'a deep cut is not in the top five and not widely played; one nobody counted needs a known artist: ' + JSON.stringify(r));
     eq(r.lab, '100', 'the words Deep cut mean the same: a song with no count does not wear them');
     ok(r.hits && r.low === .8 && r.top === .95 && r.plan !== 'deep', 'Hits pushes well-known songs much harder: ' + JSON.stringify([r.ratio, r.low, r.top, r.plan]));
     ok(r.same === 'true,false,false' && r.b0 && r.b1 === -1 && r.b2 && r.p2 && r.p2b, 'Take Five by the man and by his quartet rest together; Part 1 and Part 2 are two songs');
-    ok(r.small && !r.big && r.cap === 'true,-1', 'on a small station nobody else plays more than four times in fifty');
+    ok(r.small && !r.big && r.cap === 'true,-1' && r.wait > .3 && r.wait < .5, 'on a small station nobody else plays more than four times in fifty; on any station an artist heard often waits longer');
     await ctx.close();
   };
   tests['25 Dec review: a daily mix really changes, a new day starts at 4 AM, and tapping the station that is on only opens the player'] = async () => {
