@@ -3188,6 +3188,39 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await r.ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => { r.apiCalls = (r.apiCalls || 0) + 1; x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }); });
     return r;
   }
+  tests['library5: one search finds every song, station and playlist you own, and Liked songs narrows down'] = async () => {
+    const now = Date.now(), D = 864e5, K = (t, a) => a.toLowerCase() + '|' + t.toLowerCase(), liked = {}, hist = [], yr = new Date(now).getFullYear();
+    const add = (t, a, x) => { liked[K(t, a)] = Object.assign({ t, a, ts: now - D, lp: now }, x); };
+    add('Freaking Out', 'Mac DeMarco', { ts: new Date(yr, 0, 2, 12).getTime() });
+    for (let i = 0; i < 20; i++) add('Tune ' + i, 'Band ' + i % 5, { y: i % 2 ? 1994 : 1978, gk: i < 9 ? ['Shoegaze'] : ['Jazz', 'Soul'].slice(0, i < 14 ? 2 : 1), ts: now - 100 * D, lp: i < 10 ? now - 70 * D : now - D });
+    for (let i = 0; i < 3000; i++) hist.push({ k: K('Heard ' + i, 'Someone ' + i % 90), t: 'Heard ' + i, a: 'Someone ' + i % 90, sid: 's1', sn: 'Evening', ts: now - i * 36e5 });
+    hist.push({ k: K('Freaking Out', 'Mac DeMarco'), t: 'Freaking Out', a: 'Mac DeMarco', sid: 's1', ts: now - 2 * D });
+    const store = { v: 1, liked, hist, stations: [{ id: 's1', name: 'Evening', seeds: [{ type: 'artist', a: 'Slowdive' }], mode: 'familiar', when: now, queue: [], aw: {} }, { id: 's2', name: 'Mac DeMarco radio', seeds: [{ type: 'artist', a: 'Mac DeMarco' }], mode: 'familiar', when: now, queue: [], aw: {} }],
+      playlists: [{ id: 'p1', name: 'Road trip', kind: 'mine', ts: now, tracks: [{ t: 'Freaking Out', a: 'Mac DeMarco', url: '', alb: '' }, { t: 'Beyoncé Song', a: '<b>Odd</b>', url: '', alb: '' }] }] };
+    const { ctx, page } = await open({ store }); await goTo(page, 'stations'); await page.click('#libFind');
+    eq(await page.getAttribute('#libQ', 'placeholder'), 'Songs, stations, playlists', 'the hint says what it looks through');
+    const rows = () => S(page, () => [...document.querySelectorAll('#libHits .meta')].map(e => e.querySelector('b').textContent + ' / ' + e.querySelector('small').textContent));
+    await page.fill('#libQ', 'demarco freak'); await page.waitForSelector('#libHits .row');
+    eq((await rows()).join(), 'Freaking Out / Mac DeMarco, liked in January, in Road trip', 'a liked song, once, with where it lives, whatever the order of the words');
+    await page.fill('#libQ', 'mac demarco'); await sleep(350); ok(await page.locator('#stH').isVisible() && await page.locator('#stList .row').count() === 1 && await page.locator('.lsort').isHidden(), 'the station is under it, and the sort line is away');
+    await page.fill('#libQ', 'road'); await sleep(350); ok(await page.locator('#plH').isVisible() && await page.locator('#stBox').isHidden(), 'a playlist by its name');
+    await page.fill('#libQ', 'beyonce'); await sleep(350); ok(await S(page, () => !document.querySelector('#libHits .meta b b, #libHits .meta small b') && document.querySelectorAll('#libHits .row').length === 1), 'a song only in a playlist, accents or not, and its names stay plain text');
+    await page.fill('#libQ', 'someone 7'); await sleep(400); eq(await page.locator('#libHits .row').count(), 5, 'five songs at first'); ok(/heard today/.test((await rows())[0]), 'and when it was heard: ' + (await rows())[0]);
+    await page.click('[data-sgall]'); eq(await page.locator('#libHits .row').count(), 100, 'See all shows the rest, a hundred at a time');
+    ok(await S(page, () => { const t = performance.now(); LX = null; libSongs('someone 7'); return performance.now() - t; }) < 250, 'three thousand songs are looked through quickly');
+    await page.fill('#libQ', 'zzzz'); await sleep(350); eq(await S(page, () => [...document.querySelectorAll('#v-stations .empty, #v-stations li')].filter(e => e.offsetHeight && /match/.test(e.textContent)).length), 1, 'nothing found is said once');
+    /* the heart on a row is that song's, and Undo puts everything back */
+    await page.fill('#libQ', 'heard 12'); await sleep(350); const k = await page.locator('#libHits [data-hrt]').first().getAttribute('data-hrt'); await page.locator('#libHits [data-hrt]').first().click();
+    ok(await S(page, k => !!DB.liked[k], k) && await page.locator('#libHits [data-hrt]').first().getAttribute('aria-pressed') === 'true', 'the heart likes that song'); await page.click('#toastBtn'); ok(await S(page, k => !DB.liked[k], k), 'Undo takes it back');
+    await page.fill('#libQ', ''); await sleep(100); await page.click('#libFind');
+    /* Liked songs */
+    await page.click('[data-likes]'); await page.waitForSelector('#sheet.show [data-lkp]');
+    eq((await page.locator('[data-lkp]').allInnerTexts()).join(), '70s,90s,Jazz,Shoegaze,Not played lately', 'two decades, the kinds with eight songs or more, and Not played lately');
+    await page.click('[data-lkp="k:Shoegaze"]'); eq(await text(page, '#likedCount'), '9 of 21 songs', 'a kind narrows the list'); eq(await page.locator('#tList [data-play]').count(), 9, 'to its songs');
+    await page.click('[data-lkp=old]'); eq(await page.locator('#tList [data-play]').count(), 10, 'not heard for 60 days');
+    await S(page, () => { playPlaylist = p => { window.__pl = p.tracks.length; }; }); await page.click('[data-o=lkplay]'); eq(await S(page, () => window.__pl), 10, 'and Play plays only those');
+    await ctx.close();
+  };
   tests['library: pins, groups, sort, search, rename, the switcher'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
     await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
@@ -3205,10 +3238,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.selectOption('#libSort', 'most'); eq((await page.locator('#stList .row b').allInnerTexts())[0], 'Sunday jazz', 'most played puts Sunday jazz first');
     await page.selectOption('#libSort', 'recent');
     /* search and filter */
-    await page.click('#libFind'); await page.fill('#libQ', 'jazz'); eq(await page.locator('#stList .row').count(), 1, 'search finds the one station');
+    await page.click('#libFind'); await page.fill('#libQ', 'jazz'); await sleep(300); eq(await page.locator('#stList .row').count(), 1, 'search finds the one station');
     ok(await page.locator('#plBlock').isHidden() && await page.locator('#fresh').isHidden(), 'and hides what doesn’t match: ' + JSON.stringify(await S(page, () => ['plBlock', 'fresh'].map(i => [document.getElementById(i).hidden, getComputedStyle(document.getElementById(i)).display]))));
-    await page.fill('#libQ', 'zzzz'); ok(/Nothing in your Library matches/.test(await text(page, '#libNone')), 'nothing matches: it says so');
-    await page.fill('#libQ', '');
+    await page.fill('#libQ', 'zzzz'); await sleep(300); ok(/Nothing in your Library matches/.test(await text(page, '#libNone')), 'nothing matches: it says so');
+    await page.fill('#libQ', ''); await sleep(100);
     await page.locator('#libF [data-f=pl]').click(); ok(await page.locator('#stBox').isHidden() && await page.locator('#plBlock').isVisible(), 'Playlists shows only playlists');
     await page.locator('#libF [data-f=all]').click();
     /* pin from the ⋯ menu */
