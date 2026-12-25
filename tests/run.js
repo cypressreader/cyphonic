@@ -4528,6 +4528,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(!/My Cyren/.test(await text(page, '#jbiTiles')), 'My Cyren itself stays out of Jump back in');
     await ctx.close();
   };
+  tests['programs1: the discovery mixes hold small artists near your favorites, not songs everyone knows'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
+    const r = await S(page, async () => { const c = window.__cy, D = c.DB; apiPost = async () => ({ status: 0, data: {} }); DB.tok = 't';
+      for (const [t, a] of [['Let It Happen', 'Tame Impala'], ['Holocene', 'Bon Iver'], ['Dreams', 'Fleetwood Mac']]) D.liked[c.keyOf(t, a)] = { t, a, r: '', ts: Date.now(), lp: Date.now(), sid: 'x' };
+      for (const a of ['Tame Impala', 'Bon Iver', 'Fleetwood Mac']) { D.artists[c.artistKey(a)] = { n: a, w: 2, p: 3 }; await c.itArtistSongs(a); }
+      let n = 0; window.__asked = 0; dzRel = async a => { window.__asked++; const l = [['Huge Act', 9e6], ['Old Act', 9000], ['Tiny Act ' + (n % 40), 20], ...Array.from({ length: 6 }, () => ['Small Act ' + (++n % 40), 4000 + n])]; fansNote(l); return l; };
+      const was = itArtistSongs; itArtistSongs = (a, lo) => a === 'Old Act' ? was(a, lo).then(l => l.map((s, i) => ({ ...s, d: '19' + (63 + i % 30) + '-01-01' }))) : was(a, lo);
+      await loadWeekly(); const w = D.wk, P = w.tracks;
+      return { small: D.small.L.map(x => x[0]), asked: window.__asked, n: P.length, few: P.filter(t => /^Small Act/.test(t.a)).length, huge: P.filter(t => /Huge|Old|Tiny/.test(t.a)).length, one: new Set(P.map(t => t.a)).size, by: P.filter(t => /^Small/.test(t.a)).every(t => ['Tame Impala', 'Bon Iver', 'Fleetwood Mac'].includes(t.by)) }; });
+    ok(r.small.length >= 8 && !r.small.some(a => /Huge|Tiny/.test(a)) && r.asked <= 27, 'one search finds artists with 300 to 50,000 fans, in at most 27 questions: ' + r.small.length + ' with ' + r.asked);
+    ok(r.n === 30 && r.few >= 8 && r.few <= 12 && !r.huge && r.one === 30 && r.by, 'the weekly discovery: up to 12 of 30 by small artists, none by a giant or a veteran, one song an artist: ' + JSON.stringify(r).slice(-90));
+    const odd = await S(page, () => [['Alive', 'X', 'Ten'], ['Detour', 'X', 'Detour'], ['Pool (Stripped)', 'Samia', 'Pool'], ['Hard Candy Christmas', 'spill tab', 'x'], ['Song (Live)', 'X', 'y'], ['2013 Demo', 'The Voidz', 'z'], ['Hit', 'X', 'Hits (20th Anniversary Deluxe)']].map(x => +oddRec({ t: x[0], a: x[1], it: { alb: x[2] } }, 1)).join(''));
+    eq(odd, '0011111', 'live takes, demos, stripped versions, holiday songs and old records sold again stay out; Alive and Detour do not');
+    await S(page, () => renderMfy()); ok(/New Monday/.test(await text(page, '#mfyTiles [data-mfy=wk]')) && /30 songs/.test(await text(page, '#mfyTiles [data-mfy=wk]')), 'new until it is opened');
+    await page.click('#mfyTiles [data-mfy=wk]'); await page.waitForFunction(() => window.__cy.curSt() && window.__cy.curSt().id === 'wk' && window.__cy.curSt().now && !loadingNow); ok(/^Near (Tame Impala|Bon Iver|Fleetwood Mac)/.test(await text(page, '#why')), 'and under a song: ' + await text(page, '#why'));
+    await page.click('#next'); await sleep(500); await page.goto(page.url().split('#')[0] + '#start'); await S(page, () => renderMfy());
+    ok(/2 of 30 heard/.test(await text(page, '#mfyTiles [data-mfy=wk]')) && !/New Monday/.test(await text(page, '#mfyTiles [data-mfy=wk]')) && await S(page, () => document.querySelector('.wkb i').style.width === '7%'), 'then it says how many are heard, with a line: ' + (await text(page, '#mfyTiles [data-mfy=wk]')).replace(/\n/g, ' ')); await shot(page, 'wk-heard');
+    await S(page, () => gemsStation()); await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'gems' && s.now && s.queue.length > 5; }, null, { timeout: 15000 });
+    const g = await S(page, () => { const s = window.__cy.curSt(), c = { t: 'x', a: 'y', r: 'famous-1' }; CACHE.set('pop', c.r, 6.1); const q = s.queue[3]; q.r = q.r || 'gemtest'; CACHE.set('pop', q.r, 6.2); q.src = 'fans'; deepVet(s); return [s.seeds.every(x => /^Small Act/.test(x.a)), s.seeds.length, famousC(c), s.queue.includes(q)].join(); });
+    eq(g, 'true,4,true,false', 'Hidden gems starts from four of them, and a widely played song leaves the line');
+    await S(page, async () => { delete DB.rise; await loadRising(); renderExplore(); }); await page.goto(page.url().split('#')[0] + '#explore');
+    eq(await text(page, '#riseH'), 'Small artists near you', 'nobody new enough: the row says small artists'); ok(await S(page, () => DB.rise.list.length >= 3 && DB.rise.list.every(x => /^Small/.test(x.a))), 'and holds them');
+    await ctx.close();
+  };
   tests['discovery: weekly, ListenBrainz, rabbit hole, gems, next door, rising, world, blend, discoveries'] = async () => {
     const { ctx, page, m } = await open({ mock: { audioSeconds: 30, rising: true }, viewport: { width: 374, height: 860 } });
     await page.waitForSelector('#v-start.on');
@@ -4558,7 +4582,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.setViewportSize({ width: 374, height: 860 }); await sleep(300);
     await page.click('#mfyTiles [data-mfy=wk]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'wk' && s.now; }, null, { timeout: 8000 });
-    ok(/^For fans of /.test(await text(page, '#why')) && !/new to you/i.test(await text(page, '#v-playing')), 'the player says who it is for, and never "new to you": ' + await text(page, '#why'));
+    ok(/^Near /.test(await text(page, '#why')) && !/new to you/i.test(await text(page, '#v-playing')), 'the player says who it is for, and never "new to you": ' + await text(page, '#why'));
     eq(await modeLine(page), 'New every Monday', 'the player says when it changes');
     /* 5.1: Make a new one: a fresh weekly mix, none of the same songs or artists */
     const wk0 = await S(page, () => window.__cy.DB.wk.tracks.map(t => [t.k, t.a.toLowerCase()]));
@@ -4673,6 +4697,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('[data-o=blmake]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.blend && s.now && s.queue.length >= 4; }, null, { timeout: 10000 });
     eq(await S(page, () => window.__cy.curSt().name), 'You + Sam', 'the blend is named for both of you');
+    /* Radiohead's songs come from Apple a moment after the line is first made */
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.queue.some(q => /Sam/.test(window.__cy.sideOf(s, q))); }, null, { timeout: 12000 }).catch(() => {});
     const sides = await S(page, () => { const s = window.__cy.curSt(); return s.queue.map(q => window.__cy.sideOf(s, q)); });
     ok(sides.some(x => /Sam’s side/.test(x)) && sides.some(x => /your side|both like/.test(x)), 'Up next says whose side each song came from: ' + sides.join(' / '));
     ok(!(await S(page, () => window.__cy.curSt().queue.some(q => q.tag === 'variety'))), 'a blend’s songs aren’t called added variety');
