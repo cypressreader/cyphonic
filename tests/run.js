@@ -2988,6 +2988,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(t3 !== t2 && t3 !== t1, 'and again: ' + t3);
     await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
     ok(/^(For fans of .+|A fan favorite|More from them)$/.test(await text(page, '#why')), 'why line for a suggested song: ' + await text(page, '#why'));
+    await page.waitForFunction(() => window.__cy.DB.hist.length > 2, null, { timeout: 5000 }).catch(() => {}); /* written once it sounds */
     const h = await S(page, () => window.__cy.DB.hist.map(x => x.t));
     ok(h.length >= 3 && h[h.length - 1] === 'Dreams', 'history keeps what played: ' + h.join(', '));
     /* pause and resume (on a full-length preview) */
