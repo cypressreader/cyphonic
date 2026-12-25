@@ -1593,6 +1593,35 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await noOverflow(page, 'station sheet'); await shot(page, 'phone-save-choices');
     await ctx.close();
   };
+  tests['25 Dec review: a daily mix really changes, a new day starts at 4 AM, and tapping the station that is on only opens the player'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: { timezoneId: 'America/Los_Angeles' }, test: { fast: true, noBrief: true, noDzTop: true } });
+    const r = await S(page, () => { const o = {}, L = 'abcdefghijkl'.split(''), at = s => { TEST.clockSkew = new Date(s).getTime() - Date.now(); }, sets = [], first = new Set(); let min = 9, two = 9;
+      for (let d = 0; d < 30; d++) { at('2026-03-0' + 1 + 'T12:00:00'); TEST.clockSkew += d * 864e5; const p = dayPick(L, 4, 3), q = dayPick(L, 2, 5); if (sets.length) { min = Math.min(min, p.filter(x => !sets[sets.length - 1].includes(x)).length); two = Math.min(two, q.filter(x => !o.q.includes(x)).length); } o.q = q; sets.push(p); first.add(p[0]); }
+      o.sets = new Set(sets.map(s => s.slice().sort().join(''))).size; o.first = first.size; o.min = min; o.two = two; o.small = dayPick(['x', 'y'], 4, 1).length;
+      const D = s => { at(s); return [dayN(), dayKey(), mondayKey(), fridayKey()].join('|'); };
+      o.pm = D('2026-12-20T15:50:00') === D('2026-12-20T16:02:00') && D('2026-12-20T16:02:00') === D('2026-12-21T03:59:00') && D('2026-12-21T03:59:00') !== D('2026-12-21T04:01:00'); o.mon = [D('2026-12-21T03:59:00'), D('2026-12-21T04:01:00')].map(x => x.split('|')[2]).join(); TEST.clockSkew = 0; return o; });
+    ok(r.sets >= 20 && r.first >= 8 && r.small === 2, '30 days give at least 20 different sets: ' + JSON.stringify(r));
+    ok(r.min >= 2 && r.two >= 1, 'two of the four artists are new each day'); ok(r.pm && r.mon === '2026-12-14,2026-12-21', 'the day turns at 4 AM on this phone, not at 4 PM: ' + r.mon);
+    /* a mix: tile names, tapped again, paused, a new day in the middle of a sitting */
+    await S(page, () => { for (const a of ['Fleetwood Mac', 'Tame Impala', 'Toto', 'Elton John', 'The Weeknd', 'Gorillaz', 'Coldplay', 'Queen']) { DB.artists[artistKey(a)] = { n: a, w: 2, p: 4, g: 'Rock' }; } save(); TEST.noRandom = true; dailyMix('all'); });
+    await page.waitForFunction(() => { const s = curSt(); return s && s.sk === 'mix:all' && s.now && !loadingNow && au.currentTime > .5; }, null, { timeout: 15000 });
+    const a = await S(page, async () => { const st = curSt(), o = {}, k = st.now.k; renderMfy(); o.tile = document.querySelector('[data-mfy="mix:all"] small').textContent === st.seeds.slice(0, 3).map(s => s.a).join(', '); o.op = DB.op[0][0] === k;
+      const t0 = au.currentTime; location.hash = 'start'; dailyMix('all'); await new Promise(r => setTimeout(r, 300)); o.on = st.now.k === k && au.currentTime >= t0 && !au.paused && location.hash === '#playing';
+      pauseNow(); await new Promise(r => setTimeout(r, 700)); const t1 = au.currentTime; dailyMix('all'); await new Promise(r => setTimeout(r, 500)); o.res = !au.paused && st.now.k === k && au.currentTime >= t1 && au.currentTime < t1 + 2;
+      const p = st.past = [mkTrack('Kept', 'Me', {})]; st.day = 1; dailyMix('all'); o.sit = st.past === p && st.now.k === k; DB.hist.forEach(h => { h.ts -= 36e5; }); st.day = 1; dailyMix('all'); o.renew = st.past !== p && st.day === dayN(); return o; });
+    eq(JSON.stringify(a), '{"tile":true,"op":true,"on":true,"res":true,"sit":true,"renew":true}', 'the tile names who it starts from; tapping it again opens the player at the same second; a sitting is not cut off by a new day');
+    /* the opener */
+    const op = await S(page, () => { const st = curSt(), o = {}; DB.op = []; delete DB.lastPlay.zz; o.a = stale(st, 'zz'); DB.lastPlay.zz = Date.now() - 2 * 864e5; o.b = stale(st, 'zz'); DB.lastPlay.zz = Date.now() - 4 * 864e5; o.c = stale(st, 'zz'); DB.op = [['zz', Date.now() - 13 * 864e5]]; o.d = stale(st, 'zz'); DB.op = [['zz', Date.now() - 15 * 864e5]]; o.e = stale(st, 'zz'); return Object.values(o).map(Number).join(''); });
+    eq(op, '01010', 'an opener was not heard in 3 days and did not open a station in 14');
+    const seen = []; for (let i = 0; i < 3; i++) { seen.push(await S(page, async () => { DB.hist.forEach(h => { h.ts -= 9e6; }); const st = DB.stations.find(s => s.sk === 'mix:all'); st.day = 1; DB.cur = null; dailyMix('all'); for (let i = 0; i < 100 && !st.now; i++) await new Promise(r => setTimeout(r, 100)); return st.now && st.now.k; })); }
+    ok(new Set(seen).size === 3 && seen.every(Boolean), 'three openings, three first songs: ' + seen.join(', '));
+    /* My Cyren */
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 5); await S(page, () => { TEST.noRandom = true; shuffleStations(); });
+    await page.waitForFunction(() => { const s = curSt(); return s && s.sk === 'shuffle' && s.now && !loadingNow; }, null, { timeout: 15000 }); await waitQueue(page, 4);
+    const m = await S(page, async () => { const st = curSt(), o = {}, k = st.now.k; shuffleStations(); o.same = st.now.k === k; pauseNow(); DB.hist.forEach(h => { h.ts -= 5 * 36e5; }); shuffleStations(); for (let i = 0; i < 100 && !st.now; i++) await new Promise(r => setTimeout(r, 100)); o.now = st.now && st.now.k !== k; o.back = st.past[st.past.length - 1].k === k; return o; });
+    eq(JSON.stringify(m), '{"same":true,"now":true,"back":true}', 'My Cyren opens with a new song after four hours, and the one you left is one Back press away');
+    await ctx.close();
+  };
   tests['25 Dec review: a mood keeps its own skips, a station can keep to itself, and songs that end while you sleep say nothing'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
     await S(page, () => { for (const [t, a] of [['Tiny Dancer', 'Elton John'], ['Dreams', 'Fleetwood Mac'], ['Africa', 'Toto']]) { DB.liked[keyOf(t, a)] = { t, a, ts: Date.now(), lp: 1, sid: 'x' }; touchArtist(a).w = 1; } save(); moodStation('chill'); });
@@ -5041,7 +5070,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const was = await title(page); await page.click('#next'); await waitTitleChange(page, was);
     const sk = await S(page, b => { const st = curSt(); return { here: st.skp && st.skp[b.k], all: DB.skipped[b.k] || 0, w: (DB.artists[b.a] || {}).w || 0, aw: (st.aw || {})[b.a] || 0 }; }, b);
     ok(sk.here > 0 && !sk.all && sk.w === b.w && sk.aw < b.aw, 'M4: a skip counts on this station, not everywhere: ' + JSON.stringify([b, sk]));
-    const next = await S(page, async b => { const st = curSt(); st.day = 0; await playAir('S01'); return { same: curSt() === st, here: st.skp && st.skp[b.k], aw: (st.aw || {})[b.a] || 0 }; }, b);
+    const next = await S(page, async b => { const st = curSt(); st.day = 0; DB.hist.forEach(h => { h.ts -= 36e5; }); await playAir('S01'); return { same: curSt() === st, here: st.skp && st.skp[b.k], aw: (st.aw || {})[b.a] || 0 }; }, b);
     ok(next.same && next.here > 0 && next.aw === sk.aw, 'M4: the next night\'s list keeps what the station learned');
     /* skips from before 21 Dec move to the station they happened on, once */
     const mv = await S(page, () => { const st = curSt(), k = keyOf('Old Skip', 'Ride'), ak = artistKey('Ride'); delete DB.skv3; DB.skipped[k] = 1; DB.artists[ak] = { n: 'Ride', w: -.2, p: 1 }; DB.hist.push({ k, t: 'Old Skip', a: 'Ride', sid: st.id, ts: 1 }); skAir(); const r = [DB.skipped[k] || 0, st.skp[k], DB.artists[ak].w]; skAir(); return r.concat(st.skp[k]).join(); });

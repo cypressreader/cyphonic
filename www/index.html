@@ -3204,10 +3204,12 @@ function startStation(seed,o){
   /* 7.4 (David: "they all say playing less even though it's the first time I looked them up"): starting a station on an artist wipes an old skip's mark against them */
   const ar=DB.artists[artistKey(seed.a)];if(ar&&ar.w<0)ar.w=0}
  if(seed.it)touchArtist(seed.a,seed.it);
- openStation(st,true);
+ if(onNow(st))return;openStation(st,true);
 }
 /* a station made by tapping an old song (history, news, a liked song) is kept only once it has earned it: a like on it, or three songs heard */
 function tmpTidy(keep){DB.stations=DB.stations.filter(x=>{if(!x.tmp||x.id===keep)return true;if((x.past||[]).length>=3||Object.values(DB.liked).some(l=>l.sid===x.id)){delete x.tmp;return true}delete RT[x.id];try{localStorage.removeItem(POOL+x.id)}catch(e){}return false})}
+/* the last 40 songs that opened a mix, a mood or an On the air station */
+const stale=(st,k)=>nowMs()-lastAt(k)<3*DAY||(DB.op||[]).some(o=>o[0]===k&&nowMs()-o[1]<14*DAY);
 async function openStation(st,fromStart){
  tmpTidy(st.id);
  const sw=DB.cur!==st.id;wantPlay=true;DB.cur=st.id;st.when=nowMs();
@@ -3217,8 +3219,8 @@ async function openStation(st,fromStart){
  /* a station opened again after a restart gets its pool back from its seeds (mostly from the cache) */
  /* 25 Dec review: songs waiting here that you have since heard on another station make room; the ones you placed stay */
  if(sw)st.queue=(st.queue||[]).filter(q=>q.pin||!justHeard(st,q.k));
- const first=st.seeds[0],needLoad=!rt.done.size;
- if(!st.now&&first.type==='song'){playTrack(st,addCand(st,mkTrack(first.t,first.a,{src:'seed',by:first.t,rank:0,it:first.it||null,r:first.r||''})))}
+ const opens=isAuto(st)&&!st.now;const first=opens&&st.seeds[0].type==='song'&&st.seeds.find(s=>s.type==='song'&&!stale(st,keyOf(s.t,s.a)))||st.seeds[0],needLoad=!rt.done.size;
+ if(!st.now&&first.type==='song'&&!(opens&&stale(st,keyOf(first.t,first.a))&&(rt.cands.size>12||st.seeds.some(s=>s.type!=='song')))){playTrack(st,addCand(st,mkTrack(first.t,first.a,{src:'seed',by:first.t,rank:0,it:first.it||null,r:first.r||''})))}
  else if(st.now&&(sw||fromStart))playTrack(st,st.now);
  else if(!st.now){st.now=null;loadingNow=true;wantPlay=true;showFinding(st)}
  if(needLoad){
@@ -3228,10 +3230,14 @@ async function openStation(st,fromStart){
  /* song 1 on an artist's station is theirs: their songs can take a moment more than everyone else's */
  if(!st.now&&starOf(st))for(let i=0;i<40&&DB.cur===st.id&&rtOf(st).loading&&![...rtOf(st).cands.values()].some(c=>c.src==='own'&&!c.dead);i++)await sleep(100);
  if(!st.now&&DB.cur===st.id){
-  const top=[...rt.cands.values()].filter(c=>c.src===(st.air?'air':'own')&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(st.ex&&st.ex[c.k])).sort((a,b)=>justHeard(st,a.k)-justHeard(st,b.k)||a.rank-b.rank)[0];
+  let L=[...rt.cands.values()].filter(c=>c.src===(st.air?'air':'own')&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(st.ex&&st.ex[c.k])).sort((a,b)=>justHeard(st,a.k)-justHeard(st,b.k)||a.rank-b.rank);
+  /* a mix, a mood or an On the air station opens with one of its best twelve: not one that opened a station in the last two weeks, or that you heard in the last three days */
+  if(isAuto(st)){const cx={ex:new Set(),last:'',cnt:{},relax:true},G=L.filter(c=>!bannedA(st,artistKey(c.a))&&fits(st,c)&&scoreC(st,c,cx)>0),F=G.filter(c=>!stale(st,c.k)).slice(0,12);if(F.length)L=[F[Math.floor((TEST.noRandom?0:Math.random())*F.length)]];else if(G.length)L=G}
+  const top=L[0];
   if(top){st.queue=st.queue.filter(q=>q.k!==top.k);st.queue.unshift(top)}
   fillQueue(st);if(!advance(st)){loadingNow=false;renderPlaying();if(!st.queue.length&&!rt.cands.size){toast(`Cyren couldn’t find songs for ${first.a} just now. Check your connection and try again.`);DB.stations=DB.stations.filter(s=>s!==st||s.saved);DB.cur=null;location.hash='start';save()}}}
  else{fillQueue(st);renderUpNext()}
+ if(opens&&st.now)DB.op=[[st.now.k,nowMs()],...(DB.op||[]).filter(o=>o[0]!==st.now.k)].slice(0,40);
  if(sw&&!fromStart)toast(`Playing ${st.name}.`);
  if(fromStart&&st.fresh&&!isAuto(st)&&curSt()===st&&(!TEST.fast||TEST.tuneOffer)){delete st.fresh;setTimeout(()=>{if(curSt()===st&&!sheetOpen()&&!st.tuned&&rtOf(st).cands.size>8&&!$('toast').classList.contains('show'))toast('New station.',null,{label:'Try four songs',fn:()=>tuneAct('tune')})},TEST.fast?600:9000)}
  save();
@@ -5018,8 +5024,12 @@ $('recent').onclick=e=>{const b=e.target.closest('[data-r]');if(b){$('q').value=
 $('liked').onclick=e=>{const b=e.target.closest('[data-like]');if(!b)return;const l=DB.liked[b.dataset.like];if(l)startStation({type:'song',t:l.t,a:l.a,r:l.r||'',it:l.it||null},{tmp:1})};
 
 /* ---------- Stations screen: Fresh finds, saved stations, new from your artists, history ---------- */
-const fridayKey=()=>{const d=new Date(nowMs());d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+2)%7));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
-const dayKey=()=>new Date(nowMs()).toDateString();
+/* 25 Dec review: a new day starts at 4 AM on this phone's clock, everywhere a mix or a list is made new. dayAt: that day, at midnight; dayN: its number;
+   dayKey: its name (also used to tell one day from another) */
+const dayAt=()=>{const d=new Date(nowMs());if(d.getHours()<4)d.setDate(d.getDate()-1);d.setHours(0,0,0,0);return d};
+const dayN=()=>{const d=dayAt();return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)};
+const fridayKey=()=>{const d=dayAt();d.setDate(d.getDate()-((d.getDay()+2)%7));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const dayKey=()=>dayAt().toDateString();
 const warmArtists=()=>Object.entries(DB.artists).filter(([k,a])=>a.w>=1&&a.n).sort((a,b)=>b[1].w-a[1].w);
 let newsBusy=false,freshBusy=false;
 /* New from your artists: Apple's newest songs by the artists you thumbed up (one quiet lookup per artist, once a day) */
@@ -5081,8 +5091,10 @@ function shuffleStations(){
  const seeds=L.map(s=>{const x=s.seeds[0];return x.type==='song'?{type:'song',t:x.t,a:x.a,it:x.it||null,r:x.r||''}:{type:'artist',a:x.a}});
  let st=DB.stations.find(s=>s.sk==='shuffle');
  if(!st){st={id:'s'+nowMs().toString(36)+'sh',sk:'shuffle',name:'My Cyren',seeds,mode:'familiar',adv:20,energy:mymOf()[2],near:3,when:nowMs(),now:null,queue:[],saved:false};DB.stations.push(st)}
- else if(JSON.stringify(st.seeds.map(x=>x.t+x.a))!==JSON.stringify(seeds.map(x=>x.t+x.a))){st.seeds=seeds;st.now=null;st.queue=[];st.past=[];delete st.fp;delete RT[st.id]}
- st.name='My Cyren';if(mymSet(st,mymOf()))st.queue=[];
+ else if(JSON.stringify(st.seeds.map(x=>x.t+x.a))!==JSON.stringify(seeds.map(x=>x.t+x.a))){if(nowMs()-lastOn(st)>30*6e4){st.seeds=seeds;away(st);st.queue=[];delete st.fp;delete RT[st.id]}}
+ st.name='My Cyren';{const m=mymSet(st,mymOf());if(m)st.queue=[];
+  /* after four hours away it opens with a new song; the one you left is one Back press away */
+  if(!playingNow()&&nowMs()-lastOn(st)>4*36e5)away(st);if(onNow(st)){if(m)fillQueue(st);return}}
  au.pause();openStation(st,true);
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-shuffle]');if(!b)return;if(b.id==='libFab'&&lkOn())likedPlay();else shuffleStations()});
@@ -5520,7 +5532,17 @@ function dailyMixes(){
  let out=Object.entries(by).filter(([f,l])=>f!=='all'&&l.length>=2).sort((a,b)=>b[1].length-a[1].length).slice(0,3).map(([f,l])=>({f,name:FAMN[f]+' mix',arts:l}));
  if(out.length<2){const all=warmArtists().map(([k,a])=>a.n||k);if(all.length>=2)out.push({f:'all',name:'Your daily mix',arts:all})}
  return out}
-function dayPick(l,n,salt){const d=Math.floor(nowMs()/DAY);return l.map((a,i)=>[a,((i+1)*2654435761^(d*40503+salt))>>>0]).sort((x,y)=>x[1]-y[1]).slice(0,n).map(x=>x[0])}
+const mx=x=>{x=Math.imul(x^x>>>16,0x45d9f3b);x=Math.imul(x^x>>>16,0x45d9f3b);return(x^x>>>16)>>>0};
+/* the day's picks from a list. At least two of them (one of a pair) differ from yesterday's: every other day is a plain shuffle, the day between
+   takes the first shuffle that is different enough from both its neighbors */
+function dayPick(l,n,salt){const d=dayN(),go=(d,t)=>l.map((a,i)=>[i,mx(mx(d*31+salt+t*7919)+i+1)]).sort((x,y)=>x[1]-y[1]).slice(0,n).map(x=>x[0]);let P=go(d,0);
+ if(d%2&&l.length>n){const A=go(d-1,0),B=go(d+1,0),max=n-Math.min(n>2?2:1,l.length-n),same=(p,q)=>p.filter(i=>q.includes(i)).length;let best=1e9;for(let t=0;t<60&&best>max;t++){const p=go(d,t),s=Math.max(same(p,A),same(p,B));if(s<best){best=s;P=p}}}
+ return P.map(i=>l[i])}
+/* a station of the day starts over on a new day, but not in the middle of a sitting (heard within the last 30 minutes) */
+const lastOn=st=>{const h=DB.hist.find(h=>h.sid===st.id);return h?h.ts:0};
+const newDay=(st,day)=>st.day!==day&&nowMs()-lastOn(st)>30*6e4;
+/* tapping the station that is on opens the player, and carries on from the same second when it is paused */
+function onNow(st){if(!st||DB.cur!==st.id||!st.now)return false;st.when=nowMs();location.hash='playing';if(!wantPlay||(au.paused&&!loadingNow))togglePlay();return true}
 /* ---------- "Make a new one": the weekly discovery, Forgotten favorites, the daily mixes and Hidden gems, again, with none of the same songs ---------- */
 const remixable=st=>!!st&&(st.id==='wk'||st.id==='forgot'||/^mix:/.test(st.sk||'')||st.sk==='gems');
 const heardIn=st=>[st.now,...(st.past||[]),...(st.queue||[])].filter(Boolean).map(t=>t.k).concat(st.drop||[]);
@@ -5541,18 +5563,22 @@ async function remix(st){
  st.now=null;st.queue=[];st.past=[];delete st.fp;delete RT[st.id];wantPlay=true;au.pause();openStation(st,true);toast('Here’s a new mix. None of the same songs.');
 }
 function dailyMix(f){
- const m=dailyMixes().find(x=>x.f===f);if(!m)return;const day=Math.floor(nowMs()/DAY);
+ const m=dailyMixes().find(x=>x.f===f);if(!m)return;const day=dayN();
  let st=DB.stations.find(s=>s.sk==='mix:'+f);const seeds=dayPick(m.arts.slice(0,12),4,f.length).map(a=>({type:'artist',a}));
  if(!st){st={id:'s'+nowMs().toString(36)+'mx',sk:'mix:'+f,name:m.name,seeds,mode:'familiar',adv:25,energy:3,near:3,when:nowMs(),now:null,queue:[],saved:false,day};DB.stations.push(st)}
- else if(st.day!==day){st.seeds=seeds;st.day=day;st.now=null;st.queue=[];st.past=[];delete st.fp;delete st.ex;delete st.drop;st.remix=0;delete RT[st.id]}
- au.pause();openStation(st,true);
+ else if(newDay(st,day)){st.seeds=seeds;st.day=day;st.now=null;st.queue=[];st.past=[];delete st.fp;delete st.ex;delete st.drop;st.remix=0;delete RT[st.id]}
+ if(onNow(st))return;au.pause();openStation(st,true);
 }
+const playingNow=()=>wantPlay&&(!au.paused||loadingNow);
+function away(st){if(st.now&&!(st.past||[]).some(t=>t.k===st.now.k))st.past=(st.past||[]).concat(lite(st.now)).slice(-30);st.now=null}
+/* the names on a mix's tile are the ones it starts from */
+const mixOf=m=>{const s=DB.stations.find(s=>s.sk==='mix:'+m.f&&s.day===dayN());return s?s.seeds.map(x=>x.a):dayPick(m.arts.slice(0,12),4,m.f.length)};
 function renderMfy(){
  renderAir();
  const mx=dailyMixes(),f=DB.fresh,fr=f&&f.tracks&&f.tracks.length;
  const T=(go,name,sub,art)=>MIXC[go]?`<button class="stile" data-mfy="${esc(go)}">${mixImg(go,'cov')}<span><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`:`<button class="stile" data-mfy="${esc(go)}"><span class="cov${art.length>=4?' q':''}">${art.length?art.slice(0,4).map(a=>`<img src="${esc(artAt(a,200))}" alt="" loading="lazy">`).join(''):tile(name)}</span><span><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`;
  const artOf=l=>{const out=[];for(const a of l){const t=CACHE.get('top',artistKey(a));if(t&&t[0]&&t[0].art)out.push(t[0].art);if(out.length>=4)break}return out};
- const h=mx.map(m=>T('mix:'+m.f,m.name,dayPick(m.arts.slice(0,12),3,m.f.length).join(', '),artOf(dayPick(m.arts.slice(0,12),4,m.f.length)))).join('')+(fr?T('fresh','Fresh finds','New releases, every Friday',f.tracks.slice(0,4).map(t=>t.it&&t.it.art).filter(Boolean)):'');
+ const h=mx.map(m=>T('mix:'+m.f,m.name,mixOf(m).slice(0,3).join(', '),artOf(mixOf(m)))).join('')+(fr?T('fresh','Fresh finds','New releases, every Friday',f.tracks.slice(0,4).map(t=>t.it&&t.it.art).filter(Boolean)):'');
  const w=DB.wk&&DB.wk.week===mondayKey()&&DB.wk.tracks,arts=l=>l.map(t=>t.it&&t.it.art||caaUrl(t.caa)).filter(Boolean);
  const wk=w&&w.length?`<button class="stile" data-mfy="wk"><span class="pa">${mixImg('wk','cov')}<span class="newb">New Monday</span></span><span><b>Your weekly discovery</b><small>${w.length===1?'1 song':w.length+' songs'}</small></span></button>`:'';
  const gem=warmArtists().length>=2?T('gems','Hidden gems','Deep cuts and small artists',[]):'';
@@ -5575,6 +5601,7 @@ function moodSongs(R){const want=Object.keys(R.fe).filter(f=>R.fe[f]>0),no=Objec
  return L.sort((a,b)=>b[0]-a[0]).slice(0,12).map(x=>x[1])}
 function moodStation(id){
  const m=MOODS.find(x=>x[0]===id),names=moodSeeds(),R=MOODR[id],songs=R?moodSongs(R):[];if(!m)return;
+ if(onNow(DB.stations.find(s=>s.sk==='mood:'+id)))return;
  if(names.length<2&&songs.length<3){toast('Like songs by 2 artists to open moods.');return}
  const top=names.slice(0,8);for(let i=top.length-1;i>0;i--){const j=Math.floor((TEST.noRandom?0:Math.random())*(i+1));[top[i],top[j]]=[top[j],top[i]]}
  for(let i=songs.length-1;i>0;i--){const j=Math.floor((TEST.noRandom?0:Math.random())*(i+1));[songs[i],songs[j]]=[songs[j],songs[i]]}
@@ -5589,7 +5616,7 @@ function moodStation(id){
    Weekly discovery, ListenBrainz's own playlists, rabbit holes, hidden gems, next door to your taste, rising artists,
    around the world, blends with a friend and the artists you discovered. All free and keyless. Lists are fetched at
    most once a day or week, quietly in the background, and behind the song you're about to hear in Apple's queue. */
-const mondayKey=()=>{const d=new Date(nowMs());d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const mondayKey=()=>{const d=dayAt();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 /* never played on Cyren, never thumbed up or down, not blocked */
 const isNewA=ak=>{const a=DB.artists[ak];return !!ak&&!DB.banned[ak]&&(!a||(!a.p&&!a.w))};
 const caaUrl=c=>c?'https://coverartarchive.org/release/'+c+'-250.jpg':'';
@@ -5768,7 +5795,7 @@ async function tagStation(tag,era){
    au.pause();st.seeds=S.concat(st.seeds.filter(s=>s.v));st.tagA=kindA(got);st.desc=desc;st.tv=4;st.now=null;st.queue=[];delete st.g;delete st.fp;delete st.br;delete RT[st.id];try{localStorage.removeItem(POOL+st.id)}catch(e){}}
   else{st={id:'s'+nowMs().toString(36)+'tg',sk,name:lab+' radio',seeds:S,mode:'familiar',adv:30,aw:{},energy:3,when:nowMs(),now:null,queue:[],saved:false,fresh:1,tagA:kindA(got),tv:4,desc};if(yr)st.era=yr;DB.stations.push(st)}
   if(!got)live.then(g=>{if(g){st.tagA=kindA(g);rtOf(st).relN='';save()}})}
- wantPlay=true;au.pause();openStation(st,true);
+ if(onNow(st))return;wantPlay=true;au.pause();openStation(st,true);
 }
 /* around the world, by decade: the country's artists who began then, the most-played first */
 const worldSheet=c=>`<div><button class="opt" data-o="wnow" data-c="${c}">${icList}<span><b>Top songs now</b><small>Updated every day</small></span></button></div><section><h3>Or pick a decade</h3><div class="chips">${[1950,1960,1970,1980,1990,2000,2010].map(d=>`<button class="chip" data-o="wdec" data-c="${c}" data-d="${d}">${d}s</button>`).join('')}</div></section>`;
@@ -5785,7 +5812,7 @@ async function worldDecade(c,d){
   arts=(arts||[]).filter(a=>!DB.banned[artistKey(a)]).slice(0,6);
   if(arts.length<3){toast(`Couldn’t find ${name} just now.`);return}
   st={id:'s'+nowMs().toString(36)+'wd',sk,name,seeds:arts.map(a=>({type:'artist',a})),mode:'familiar',adv:30,aw:{},energy:3,era:String(yr),when:nowMs(),now:null,queue:[],saved:false,fresh:1};DB.stations.push(st)}
- wantPlay=true;au.pause();openStation(st,true);
+ if(onNow(st))return;wantPlay=true;au.pause();openStation(st,true);
 }
 /* from this artist to that one: a path through artists their listeners share, played a few songs at each stop */
 function simIds(m){return cached('simid',m,30*DAY,async()=>{
@@ -5825,10 +5852,10 @@ function discAct(act,o){
  return false}
 /* an automatic station: made fresh each day from your taste (like the daily mixes) */
 function autoOpen(sk,name,seeds,x){
- const day=Math.floor(nowMs()/DAY);let st=DB.stations.find(s=>s.sk===sk);
+ const day=dayN();let st=DB.stations.find(s=>s.sk===sk);
  if(!st){st=Object.assign({id:'s'+nowMs().toString(36)+Math.random().toString(36).slice(2,5),sk,name,seeds,mode:'familiar',adv:25,energy:3,near:3,when:nowMs(),now:null,queue:[],saved:false,day},x||{});DB.stations.push(st)}
- else if(st.day!==day){st.seeds=seeds;st.day=day;st.now=null;st.queue=[];st.past=[];delete st.fp;delete st.ex;delete st.drop;st.remix=0;delete RT[st.id]}
- au.pause();openStation(st,true);
+ else if(newDay(st,day)){st.seeds=seeds;st.day=day;st.now=null;st.queue=[];st.past=[];delete st.fp;delete st.ex;delete st.drop;st.remix=0;delete RT[st.id]}
+ if(onNow(st))return;au.pause();openStation(st,true);
 }
 
 /* 1. Weekly discovery: every Monday, 30 songs by artists you have never played. Each comes from what fans of your
@@ -5979,9 +6006,9 @@ $('pickB').onclick=e=>{const b=e.target.closest('[data-pk]');
  toast('On the air now starts with music like '+L[0]+', '+L[1]+' and '+L[2]+'.',()=>{L.forEach((n,i)=>touchArtist(n).w=was[i]);delete DB.pk;save();renderStart()})};
 function renderAir(){
  if(!AIRD){airData().then(j=>{if(j)renderAir()});return}
- const L=ONAIR.filter(r=>AIRD.st[r[0]]&&(AIRD.st[r[0]].s||[]).length),day=Math.floor(nowMs()/DAY),fit=new Map(L.map(r=>[r[0],airFit(r[0])])),
+ const L=ONAIR.filter(r=>AIRD.st[r[0]]&&(AIRD.st[r[0]].s||[]).length),day=dayN(),fit=new Map(L.map(r=>[r[0],airFit(r[0])])),
   /* M11 (21 Dec review): until something is known about you, the widest styles go first and the row does not say 'for you' */
-  known=[...fit.values()].some(f=>f>0),F=new Map(L.map((r,i)=>[r[0],fit.get(r[0])+(known||!AIRWIDE.includes(r[0])?0:20-AIRWIDE.indexOf(r[0]))+(((i+1)*2654435761^day*40503)>>>0)/2**33]));
+  known=[...fit.values()].some(f=>f>0),F=new Map(L.map((r,i)=>[r[0],fit.get(r[0])+(known||!AIRWIDE.includes(r[0])?0:20-AIRWIDE.indexOf(r[0]))+mx(mx(day*31+7)+i+1)/2**33]));
  L.sort((a,b)=>F.get(b[0])-F.get(a[0]));AIRL=L;$('airHomeH').textContent=known?'On the air for you':'On the air';renderPick();
  /* L5: whole rows only (two rows of five on the open Fold, one row to swipe on the phone); See all lists every one */
  const n=wide5()?10:6,all=$('airB').querySelector('[data-airall]');all.hidden=L.length<=n;all.textContent='See all '+L.length;
