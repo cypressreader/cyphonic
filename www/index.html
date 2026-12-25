@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-rNRJ2nqm+kI8ZiZHijU+Oo67f40LQp9DhmQEIn2eaXg=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-lDZuEinmVceFL7KJsNg6kdBRvjyMLnU0O7s/9Zr5KRU=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -840,6 +840,16 @@ html.pvt::view-transition-group(cyart){z-index:3;animation-duration:.32s;animati
 .pp:active,.ib:active,.cb:active{transform:scale(.94)}
 /* the player's other buttons: the sign shrinks a little and a soft pale circle appears behind it */
 .ctl span.c,.ctl svg,.npbar svg{transition:transform .22s ease-out,background-color .22s,box-shadow .22s,border-color .2s}.npbar svg{border-radius:50%}
+.mwrap{position:relative}.marr{position:absolute;right:-20px;bottom:0;width:44px;height:44px;border:0;border-radius:50%;background:var(--bg);box-shadow:0 0 10px 10px var(--bg);color:var(--ink);display:grid;place-items:center;cursor:pointer}.marr[hidden]{display:none}.marr[data-mv="-1"]{right:auto;left:-6px}
+/* under a mouse: rows get a light tint, pictures and mood buttons turn slightly brighter, round buttons get a soft circle. Nothing moves, and a touch screen never sees it */
+@media(hover:hover) and (pointer:fine){
+ :root{--hvt:color-mix(in srgb,var(--ink) 6%,transparent)}
+ .list>li:has(>.row):hover,.sheet .srow:not(:disabled):hover{background:var(--hvt);box-shadow:0 0 0 4px var(--hvt);border-radius:10px}.lgrid .list>li:has(>.row):hover{background:none;box-shadow:none}
+ .stile:hover .cov,.lgrid .row:hover .thumb,.jt:hover .pa,.mycard:hover .mybg,.chip:hover,.apn:hover .thumb,.pp:hover,.btn.solid:hover{filter:brightness(1.12)}
+ :root[data-look=light] .chip:hover{filter:brightness(.92)}
+ .ctl:hover span.c,.npbar button:hover svg{background-color:rgb(255 255 255/.09)}.npbar button:hover svg{box-shadow:0 0 0 9px rgb(255 255 255/.09)}
+ .ib:hover,.mb:hover,.more:hover,.marr:hover,#v-playing #npClose:hover{background-color:color-mix(in srgb,var(--ink) 9%,transparent)}.marr:hover{background-color:color-mix(in srgb,var(--ink) 9%,var(--bg))}
+}
 .ctl:active span.c,.npbar button:active svg{background-color:rgb(255 255 255/.14);transition-duration:.09s}.npbar button:active svg{box-shadow:0 0 0 9px rgb(255 255 255/.14)}.ctl:active svg,.npbar button:active svg{transform:scale(.88);transition-duration:.09s}
 nav a[aria-current=page]{color:var(--acc);font-weight:600}
 
@@ -1201,7 +1211,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
      <div class="bex" role="group" aria-label="Ideas"><button data-bex>Rainy Sunday jazz</button><button data-bex>90s road trip</button><button data-bex>Late-night synth</button></div></div></div></div>
     <div class="block" id="myc" hidden>
      <div class="mycard"><span class="mybg" id="mycBg" aria-hidden="true"></span><small class="eyeb">Your Frequency</small><b>My Cyren</b><small id="mycSub">All your stations, one mix</small><button id="mycPlay" aria-label="Play My Cyren"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
-     <div class="chips" role="group" aria-label="Mood for My Cyren" id="mycMoods"></div>
+     <div class="mwrap"><div class="chips" role="group" aria-label="Mood for My Cyren" id="mycMoods"></div><button class="marr" data-mv="-1" tabindex="-1" aria-hidden="true" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button><button class="marr" data-mv="1" tabindex="-1" aria-hidden="true" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button></div>
     </div>
     <div class="block" id="liveB"><div class="ghead"><h2 class="sec">Live radio</h2><button data-radioall="1" aria-haspopup="dialog">See all</button></div><div id="liveMine" hidden></div><div id="liveChips"></div></div>
     <div class="block" id="likedStart">
@@ -3585,7 +3595,9 @@ function renderPreview(){
  const busy=!holding()&&wantPlay&&(loadingNow||NET.wait||(!au.paused&&au.readyState<3&&!au.ended));
  const s=busy?'busy':holding()?'pause':(au.paused||!wantPlay)?'play':'pause';
  const wt=NET.wait?'Waiting for the connection':'Finding the song',ps=s+au.yt+NET.wait+holding();
- if(ps!==ppState){ppState=ps;const b=$('pp');b.classList.toggle('busy',s==='busy');b.innerHTML=s==='busy'?icoBusy:s==='play'?icoPlay:icoPause;b.classList.toggle('held',holding());b.setAttribute('aria-label',s==='busy'?wt:holding()?'Pause. '+SAYS[HOLD.s][0]:(s==='play'?'Play':'Pause')+(au.yt?'':' preview'));for(const id of ['miniPP','carPP']){const m=$(id);m.classList.toggle('busy',s==='busy');m.innerHTML=b.innerHTML;m.classList.toggle('held',holding());m.setAttribute('aria-label',s==='busy'?wt:holding()?'Pause. '+SAYS[HOLD.s][0]:s==='play'?'Play':'Pause')}}
+ if(ps!==ppState){ppState=ps;const b=$('pp');b.classList.toggle('busy',s==='busy');b.innerHTML=s==='busy'?icoBusy:s==='play'?icoPlay:icoPause;b.classList.toggle('held',holding());b.setAttribute('aria-label',s==='busy'?wt:holding()?'Pause. '+SAYS[HOLD.s][0]:(s==='play'?'Play':'Pause')+(au.yt?'':' preview'));for(const id of ['miniPP','carPP']){const m=$(id);m.classList.toggle('busy',s==='busy');m.innerHTML=b.innerHTML;m.classList.toggle('held',holding());m.setAttribute('aria-label',s==='busy'?wt:holding()?'Pause. '+SAYS[HOLD.s][0]:s==='play'?'Play':'Pause')}if(MOUSE.matches)$('pp').title=$('miniPP').title=(s==='play'?'Play':'Pause')+' (Space)'}
+ /* the browser's tab names the song while it plays */
+ const nt=s==='play'||!tn.t?'':shown(tn),tt=nt?nt.t+(nt.a&&nt.a!==nt.t?' · '+nt.a:''):'Cyren';if(document.title!==tt)document.title=tt;
 }
 function renderUpNext(){
  const st=curSt();if(!st||upHeld)return;artAhead();{const n=st.id==='live'?'More stations':'Up next';if($('tabUp').textContent!==n){$('tabUp').textContent=n;const u=n==='Up next'?n:'Stations';$('npUp').setAttribute('aria-label',u);$('npUp').querySelector('.nl').textContent=u}}const rt=rtOf(st);
@@ -3600,7 +3612,7 @@ function renderUpNext(){
     list (the open Fold only); no buttons on the open Fold, hold a song for its menu, so names keep one line */
  const tl=st.id==='live'||!st.now||!sideWide()?'':(ROOT.classList.contains('seg')?[]:pastOf(st).slice(-2)).map(t=>`<li class="tp"><button class="row" data-pk="${esc(t.k)}"><span class="thumb">${thumbOf(t)}</span><span class="meta"><span class="vh">Played: </span><b>${esc(t.t)}</b><small>${esc(t.a)}${DB.liked[t.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small></span></button></li>`).join('')
   +`<li class="tn" aria-current="true"><span class="row"><span class="thumb">${thumbOf(st.now)}${NOWB}</span><span class="meta"><small>Playing</small><b>${esc(st.now.t)}</b></span></span></li>`;
- $('upHint').hidden=!!DB.uph||st.id==='live'||!rows;
+ $('upHint').textContent=(MOUSE.matches?'Right-click':'Hold')+' a song for like, dislike or remove';$('upHint').hidden=!!DB.uph||st.id==='live'||!rows;
  /* drawn again while a song in it has the keyboard's focus: the focus stays on that song */
  const fk=$('upnext').contains(document.activeElement)&&document.activeElement.dataset.k;
  $('upnext').innerHTML=rows?tl+rows:rows||(rt.loading||rt.expanding?loadRow('Finding songs for this station…'):st.kind==='playlist'?`<li class="empty">${st.id==='fresh'?'That’s the whole mix.':'That’s the end of the playlist.'}</li>`:'<li class="empty">Nothing lined up yet.</li>');
@@ -4576,8 +4588,8 @@ function openSheet(title,html,from,kind){
  if(shPop||sheetOpen())from=from||opener;
  $('sheetBack').hidden=!shStack.length;$('sheetMore').hidden=kind!=='playlist';
  opener=from||document.activeElement;sheetKind=kind||'';const my=++shTok;
- $('sheet').dataset.k=kind||'';$('sheet').classList.toggle('page',PAGEK.includes(kind));$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;shX=kind==='srmore'?srC:kind==='artist'?AP:null;if(kind==='srmore')srHead();else if(kind==='artist')apHead();fitNm();$('sheet').scrollTop=0;
- $('sheet').hidden=false;
+ $('sheet').dataset.k=kind||'';$('sheet').classList.toggle('page',PAGEK.includes(kind));$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;shX=kind==='srmore'?srC:kind==='artist'?AP:null;if(kind==='srmore')srHead();else if(kind==='artist')apHead();
+ $('sheet').hidden=false;fitNm();$('sheet').scrollTop=0;/* once it is on screen: a hidden panel forgets this and comes back where the last one was left */
  requestAnimationFrame(()=>{if(my!==shTok)return;$('sheet').classList.add('show');$('scrim').classList.add('show')});
  document.body.style.overflow='hidden';behind();
  setTimeout(()=>{if(sheetOpen())$('sheetClose').focus({preventScroll:true})},40);backState();
@@ -4600,7 +4612,18 @@ $('scrim').onclick=closeSheet;$('sheetClose').onclick=closeSheet;
   start(){},move(y){if(!calm())put(`translateY(${y}px)`,String(1-Math.min(1,y/h.offsetHeight)),'none')},
   end(ok){put('','',calm()?'none':'transform .2s,opacity .2s');if(ok)closeSheet();setTimeout(()=>put('','',''),260)}});
  h.addEventListener('pointerdown',pd.down);h.addEventListener('pointermove',pd.move);h.addEventListener('pointerup',e=>pd.up(e));h.addEventListener('pointercancel',e=>pd.up(e,true))}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeSheet()});
+/* the keyboard, on every page: Space plays or pauses, Shift + right or left arrow is Next or Back, / goes to the search box, Escape closes the open panel, then the words, then the player.
+   Off while you type, with a panel open and in car mode. A button you moved to with the Tab key keeps its Space; one you clicked does not, or Space after a click on Next would skip again */
+let ptrF=false;document.addEventListener('pointerdown',()=>{ptrF=true},true);document.addEventListener('keydown',e=>{if(e.key==='Tab')ptrF=false},true);
+document.addEventListener('keydown',e=>{const k=e.key,t=document.activeElement,on=(q,x=t)=>!!(x&&x.closest&&x.closest(q));
+ if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||!$('car').hidden||!$('gate').hidden)return;
+ if(k==='Escape'){if($('sheet').classList.contains('show'))closeSheet();else if(!sheetOpen()&&curView==='playing'&&!e.repeat&&!on('select')){if($('v-playing').classList.contains('lyon'))lyOn(false);else $('npClose').click()}return}
+ if(sheetOpen()||$('sheet').classList.contains('show')||on('input,textarea,select,[contenteditable]'))return;
+ if(k==='/'){e.preventDefault();const go=()=>{$('q').focus();$('q').select()};if(curView!=='explore')location.hash='start';const at=n=>curView==='start'||curView==='explore'?go():n&&setTimeout(at,50,n-1);at(30);return}
+ const st=curSt();if(!st||!st.now)return;
+ if(k===' '&&!e.shiftKey){if(!ptrF&&on('button,a,summary,[role=button],[role=tab],[role=radio],[role=checkbox]'))return;e.preventDefault();if(e.repeat)return;if(on('button'))t.blur();$('pp').click()}
+ else if(e.shiftKey&&/^Arrow(Left|Right)$/.test(k)&&!on('[role=slider],[role=tab],[role=radiogroup]')&&!String(getSelection()||'')){e.preventDefault();if(!e.repeat)$(k==='ArrowRight'?'next':'prev').click()}});
+const MOUSE=matchMedia('(hover:hover) and (pointer:fine)');if(MOUSE.matches)for(const[i,t]of[['next','Next (Shift + right arrow)'],['miniNext','Next (Shift + right arrow)'],['prev','Back (Shift + left arrow)']])$(i).title=t;
 /* Android's Back button (U7, 21 Dec review): closes a sheet, then the lyrics, then goes to the top of the player, then closes the player (to the page it came from, like the arrow);
    Explore and Library go to Home, and Home leaves the app with the music playing */
 window.cyBack=()=>{if(!$('car').hidden){carOff();return true}if(!$('sheet').hidden&&$('sheet').classList.contains('show')){if(shStack.length||$('sheetBody').querySelector('.sback'))shBack();else closeSheet();return true}if(curView==='playing'){if($('v-playing').classList.contains('lyon'))lyOn(false);else if(scrollY>innerHeight*.3&&!sideWide())npTop();else location.hash=lastV||'start';return true}if(curView&&curView!=='start'){location.hash='start';return true}return false};
@@ -5211,11 +5234,15 @@ function renderHome(){HOMEK=homeKey();requestAnimationFrame(fitHome);{const s0=c
  if(src.length){const md=mymOf(),w=DB.mym&&DB.mym!=='now'?md[1]+': ':'';$('mycSub').textContent=w?w+(src.length===1?'an endless mix from '+src[0].name:'a mix of your '+src.length+' stations'):src.length===1?'An endless mix from '+src[0].name:'One endless mix of your '+src.length+' stations';
   {const A=[];for(const s0 of src)for(const t of [s0.now,...(s0.past||[]).slice(-3),s0.seeds&&s0.seeds[0]]){const a=t&&t.it&&t.it.art;if(a&&!A.includes(a))A.push(a);if(A.length>=3)break}
    const k=A.slice(0,3).join('|');if($('mycBg').dataset.k!==k){$('mycBg').dataset.k=k;$('mycBg').innerHTML=A.slice(0,3).map(a=>`<img src="${esc(artAt(a,300))}" alt="" data-fx="1">`).join('')}}
-  $('mycMoods').innerHTML=mymList().map(([k,l])=>`<button class="chip${mymOf()[0]===k?' on':''}" data-mym="${k}" aria-pressed="${mymOf()[0]===k}">${l}</button>`).join('')}
+  $('mycMoods').innerHTML=mymList().map(([k,l])=>`<button class="chip${mymOf()[0]===k?' on':''}" data-mym="${k}" aria-pressed="${mymOf()[0]===k}">${l}</button>`).join('');requestAnimationFrame(moodArr)}
  const L=libAll().filter(x=>isPl(x)?plTracks(x).length:(x.now||x.saved)&&x.sk!=='shuffle').sort((a,b)=>(b.id===DB.cur)-(a.id===DB.cur)||libWhen(b)-libWhen(a)).slice(0,6);
  $('jbi').hidden=!L.length;
  $('jbiTiles').innerHTML=L.map(x=>{const cur=x.id===DB.cur&&x.now;return `<button class="jt${cur?' on':''}" data-jbi="${esc(x.id)}"${tintOf(x)}><span class="pa">${covOf(x)}${cur?NOWB:''}</span><span><b>${esc(x.name)}</b>${cur?`<small>${nowL(x.now.t)}</small>`:''}</span></button>`}).join('');
 }
+/* with a mouse the mood row has an arrow at each end that has more behind it (for the mouse only: a finger slides the row, the Tab key walks through it) */
+function moodArr(){const m=$('mycMoods'),x=m.scrollLeft,w=m.scrollWidth-m.clientWidth;for(const b of m.parentNode.querySelectorAll('.marr'))b.hidden=!MOUSE.matches||(b.dataset.mv<0?x<=4:w-x<=4)}
+$('mycMoods').addEventListener('scroll',moodArr,{passive:true});addEventListener('resize',moodArr);
+for(const b of document.querySelectorAll('.marr')){b.onpointerdown=b.onmousedown=e=>e.preventDefault();b.onclick=()=>$('mycMoods').scrollBy({left:b.dataset.mv*$('mycMoods').clientWidth*.7,behavior:calm()?'auto':'smooth'})}
 $('mycPlay').onclick=()=>shuffleStations();
 $('mycMoods').onclick=e=>{const b=e.target.closest('[data-mym]');if(!b)return;DB.mym=b.dataset.mym;DB.mymT=nowMs();save();renderHome();const m=mymOf(),st=DB.stations.find(s=>s.sk==='shuffle');
  const f=$('mycMoods').querySelector(`[data-mym="${m[0]}"]`);if(f)f.focus({preventScroll:true});
