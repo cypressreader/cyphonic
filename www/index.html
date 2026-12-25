@@ -1386,7 +1386,7 @@ async function getJSON(url,o){
  for(let i=0;i<tries;i++){
   try{
    const r=await fetchT(url,o.timeout||15000);
-   if(r.status===429||r.status===503){err=Object.assign(new Error('busy'),{status:r.status});await sleep(1200*(i+1));continue}
+   if(r.status===429||r.status===503){err=Object.assign(new Error('busy'),{status:r.status});if(tries>1)await sleep(1200*(i+1));continue}
    if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
    return await r.json();
   }catch(e){err=e;if(e.status&&e.status!==429&&e.status!==503)break;if(i<tries-1)await sleep(500)}
@@ -1403,15 +1403,27 @@ cached.live=new Map();
 
 /* ---------- Apple's public iTunes Search API (no key). About 20 calls a minute are allowed, so calls queue up:
    the song you are about to hear goes first, background work (new releases) waits its turn. ---------- */
-const itq={q:[],busy:false,last:0,cool:0,at:[],
- add(url,hi){return new Promise((ok,no)=>{const j={url,ok,no};if(hi)this.q.unshift(j);else this.q.push(j);this.run()})},
+/* speed1 (25 Dec): Apple is down or turns Cyren away: a song search is answered by Deezer instead, through Cyren's server (signed in only). A question somebody waits for (hi) gives Apple
+   4 seconds, not 12, and does not queue behind a slow background one. Two failures in a row that were Apple's own fault: straight to Deezer for 5 minutes, then Apple again.
+   hi 2: the song about to play. When Apple is known to be down and Deezer cannot be asked, that fails at once, and YouTube is asked with the artist and title alone (playTrack) */
+const itq={q:[],busy:false,last:0,cool:0,at:[],bad:0,down:0,skip:null,
+ miss(){if(++this.bad>=2)this.down=Date.now()+3e5},
+ add(url,hi){if(hi===2&&this.down>Date.now()&&!dzCan(url)&&ytWanted())return Promise.reject(new Error('it down'));
+  return new Promise((ok,no)=>{const j={url,ok,no,hi};if(hi)this.q.unshift(j);else this.q.push(j);if(hi&&this.skip)setTimeout(this.skip,1000);this.run()})},
+ async ask(j,away){
+  if(dzWant(j.url))return dzGet(j.url).then(j.ok,e=>{if(e.status===403||e.status===429)this.cool=Date.now()+(TEST.fast?50:15000);j.no(e)});
+  if(away)try{return j.ok(await dzGet(j.url))}catch(e){}
+  try{const r=await getJSON(j.url,{tries:1,timeout:j.hi?TEST.itMs||4000:12000});this.bad=this.down=0;j.ok(r)}
+  catch(e){const s=e.status||0;if(s===403||s===429)this.cool=Date.now()+(TEST.fast?50:15000);
+   if(navigator.onLine!==false&&(!s||s===403||s===429||s>=500)){let r=null;if(dzCan(j.url)&&!away)try{r=await dzGet(j.url)}catch(x){}
+    if(s||r)this.miss();if(r)return j.ok(r)}/* no answer at all, from either: that may well be this phone's own connection, so it is not held against Apple */
+   j.no(e)}},
  async run(){if(this.busy)return;this.busy=true;
   while(this.q.length){
    const j=this.q.shift();
-   const gap=Math.max(this.cool-Date.now(),this.last+(TEST.fast?0:650)-Date.now());if(gap>0)await sleep(gap);
+   const away=(this.down>Date.now()||this.cool>Date.now())&&dzCan(j.url),gap=Math.max(away?0:this.cool-Date.now(),this.last+(TEST.fast?0:650)-Date.now());if(gap>0)await sleep(gap);
    this.last=Date.now();this.at=this.at.filter(t=>this.last-t<6e4).concat(this.last);
-   try{j.ok(await (dzWant(j.url)?dzGet(j.url):getJSON(j.url,{tries:1,timeout:12000})))}
-   catch(e){if(e.status===403||e.status===429){this.cool=Date.now()+(TEST.fast?50:15000)}j.no(e)}
+   await Promise.race([this.ask(j,away),new Promise(r=>this.skip=r)]);this.skip=null;
   }
   this.busy=false}
 };
@@ -1422,6 +1434,7 @@ const itq={q:[],busy:false,last:0,cool:0,at:[],
    album's too), so later lookups for it go to Deezer on any device; its preview is a fixed address on Cyren's server. */
 const IOSWEB=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const dzWant=u=>{const m=/\/(search|lookup)\?/.exec(u);if(!m||u.indexOf('itunes.apple.com')<0&&u.indexOf(IT)!==0)return false;return m[1]==='lookup'?/[?&]id=dz/.test(u):IOSWEB&&!N()};
+const dzCan=u=>!!DB.tok&&!dzWant(u)&&u.indexOf(IT)===0&&/\/search\?.*entity=song/.test(u);
 const dzIt=(d,al)=>{al=d.album||al||{};return {wrapperType:'track',kind:'song',trackId:'dz'+d.id,trackName:d.title,artistName:(d.artist||{}).name,artistId:'dz'+(d.artist||{}).id,collectionName:al.title||'',collectionId:al.id?'dz'+al.id:0,
  previewUrl:'https://cypressreader.com/Cyren/api/dzp/'+d.id,artworkUrl100:al.cover_big||al.cover_medium||'',trackViewUrl:'',primaryGenreName:al.gn||'',releaseDate:al.release_date||'',trackExplicitness:d.explicit_lyrics?'explicit':'notExplicit',trackTimeMillis:(d.duration||0)*1000,trackNumber:d.track_position||0}};
 async function dzGet(url){const q=new URL(url,location.href).searchParams,id=q.get('id')||'',isA=q.get('attribute')==='artistTerm';
@@ -1536,8 +1549,8 @@ function itMark(tr,it){const M=CACHE.get('itx',it.aid,14*DAY),n=norm(it.t);if(it
  if(it.x!==2)return;cached('itx',it.aid,14*DAY,()=>itq.add(IT+'/lookup?id='+it.aid+'&entity=song&limit=50&country='+cc(),false).then(j=>{const m={};for(const s of itSongs(j))if(s.x===1&&s.prev)m[norm(s.t)]=m[norm(s.t)]||s.prev;return m})).then(()=>itMark(tr,it)).catch(()=>{})}
 /* finds the Apple preview for one song; remembered, "Apple doesn't have it" for 3 days */
 async function ensureIT(tr,hi){
- if(tr.it&&!itOld(tr,tr.it,1))return tr.it;
- const ik=itKey(tr),raw=CACHE.get('it',ik,60*DAY),hit=raw===0?CACHE.get('it',ik,3*DAY):itOld(tr,raw)?undefined:raw;
+ if(tr.it&&!tr.it.tmp&&!itOld(tr,tr.it,1))return tr.it;
+ const ik=itKey(tr),raw=CACHE.get('it',ik,60*DAY),hit=raw===0?CACHE.get('it',ik,3*DAY):itOld(tr,raw)||raw&&!IOSWEB&&/^dz/.test(raw.id)&&CACHE.get('it',ik,3*DAY)===undefined?undefined:raw;/* Deezer's answer stands in for Apple's for 3 days */
  if(hit!==undefined&&(hit||!tr.iid)){if(hit){tr.it=hit;itGot(tr)}return hit||null}
  let found;try{found=await itLook(tr,hi)}catch(e){const old=tr.it||raw;if(old){tr.it=old;return old}throw e}
  if(found)found.rv=RULES;CACHE.set('it',ik,found||0);
@@ -1545,11 +1558,11 @@ async function ensureIT(tr,hi){
  return found}
 async function itLook(tr,hi){
  /* 5.7 report: Apple's search cannot find a chart's newest songs for days, but Apple answers for the song's own number */
- let found=null;
- if(tr.iid)found=await itq.add(IT+'/lookup?id='+tr.iid+'&country='+(tr.cc||cc()),hi!==false).then(j=>itSongs({results:((j&&j.results)||[]).filter(r=>String(r.trackId)===String(tr.iid))})[0]||null).catch(()=>null);
+ if(hi===undefined)hi=true;let found=null;
+ if(tr.iid)found=await itq.add(IT+'/lookup?id='+tr.iid+'&country='+(tr.cc||cc()),hi).then(j=>itSongs({results:((j&&j.results)||[]).filter(r=>String(r.trackId)===String(tr.iid))})[0]||null).catch(()=>null);
  /* ListenBrainz writes curly quotes and long titles; Apple's search likes them plain */
  const plain=x=>String(x).replace(/[’‘]/g,"'").replace(/[‐‑–—]/g,'-');
- const known=!!found,secs=tr.r&&CACHE.get('len',tr.r)||0,look=(q,n,t)=>itSearch(plain(tr.a)+' '+q,n,hi!==false,tr.cc).then(l=>pickIT(l,t,tr.a,tr.t,secs)||null);
+ const known=!!found,secs=tr.r&&CACHE.get('len',tr.r)||0,look=(q,n,t)=>itSearch(plain(tr.a)+' '+q,n,hi,tr.cc).then(l=>pickIT(l,t,tr.a,tr.t,secs)||null);
  if(!found)found=await look(plain(tr.t),8,tr.t);
  const short=plain(tr.t).replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').trim();
  if(!found&&short&&short!==plain(tr.t))found=await look(short,8,short);
@@ -2353,6 +2366,8 @@ const au=(()=>{
    ytApi().then(()=>{if(Z.id!==id)return;const o=other();
     if(o){if(o.loadVideoById)try{o.mute();o.loadVideoById(id)}catch(e){Z.id=''}return}
     if(!Y.p)return;mk(id,p=>{if(Z.id===id&&p!==Y.p){p.mute();p.loadVideoById(id)}})}).catch(()=>{Z.id=''})},
+  /* speed2: YouTube's player, loaded once Home is up and left empty, so the first tap does not wait for it. What an empty player complains about is not a song's fault */
+  warm(){if(IYT()||Y.p)return;ytApi().then(()=>{if(Y.p)return;Y.p=mk('',p=>{if(!me.yt||p!==Y.p)return;const id=Y.ids[Y.i];Y.cued=id;if(Y.want)p.loadVideoById(id);else p.cueVideoById(id)});Y.p.warm=1}).catch(()=>{})},
   get prepped(){return Z.ready?Z.id:''},
   /* 9.4.1: the YouTube upload playing now, and for which song */
   get yid(){return me.yt&&Y.ids[Y.i]?{k:Y.k,id:Y.ids[Y.i]}:null},
@@ -2394,6 +2409,7 @@ const au=(()=>{
     Y.p=mk(id,p=>{if(!me.yt||p!==Y.p)return;const id=Y.ids[Y.i];Y.cued=id;if(Y.want)p.loadVideoById(id);else p.cueVideoById(id)});
     Y.cued='';return}
    if(!Y.p.loadVideoById)return;/* still getting ready: onReady starts it */
+   if(Y.cued===id){if(play||Y.want)Y.p.playVideo();return}/* asked twice in a row (chosen, then played): loaded once */
    Y.cued=id;Y.s=-1;if(play||Y.want)Y.p.loadVideoById(id);else Y.p.cueVideoById(id)
   }).catch(()=>{if(g===Y.gen&&me.yt)giveUp()});
   if(play||Y.want)armStall();
@@ -2401,10 +2417,11 @@ const au=(()=>{
  function mk(id,ready){
   const box=document.createElement('div');box.className='ytbox';box.setAttribute('aria-hidden','true');const el=document.createElement('div');box.appendChild(el);document.body.appendChild(box);
   if(IYT()){box.removeAttribute('aria-hidden');const c=document.createElement('p');c.className='ytcap';c.hidden=true;c.textContent='Tap the video to play the full song';box.appendChild(c)}
-  const p=new YT.Player(el,{width:200,height:200,videoId:id,playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,iv_load_policy:3,origin:location.origin},
+  const p=new YT.Player(el,{width:200,height:200,...(id?{videoId:id}:{}),playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,iv_load_policy:3,origin:location.origin},
    events:{onReady:()=>{const f=box.querySelector('iframe');if(f){f.tabIndex=-1;f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}ready(p)},
     onStateChange:e=>{if(p===Y.p)ytState(e.data);else spare(p,e.data)},
     onError:()=>{/* 8.0: a video that will not play is remembered, so it is not loaded again twice a second while the song before it plays */
+     if(p===Y.p&&p.warm&&!Y.cued)return;
      if(p===Y.p){if(me.yt){me.dead.add(Y.ids[Y.i]);nextVideo()}}else if(!(Z.fade&&Z.fade.p===p)){if(Z.id)me.dead.add(Z.id);Z.id='';Z.ready=false}}}});
   PL.push(p);return p}
  /* the second player, loading ahead: once it has started (muted) it waits, paused, with the start of the song in hand */
@@ -2456,7 +2473,12 @@ async function playTrack(st,tr,o){
   if(tr.live&&!o.back){const g=gKey(String(tr.tags||'').split(',')[0].trim());if(g){DB.gp=DB.gp||{};DB.gp[g]=(DB.gp[g]||0)+1}}/* 5.9: which kinds of radio you play, for the genre row */
   au.src=tr.file;au.song=tr.k;volTick();if(wantPlay)au.play().catch(e=>{if(my===tok&&e&&e.name==='NotAllowedError'){wantPlay=false;renderPreview()}});
   renderPlaying();mediaMeta(tr,tr.it);keepAlive();fillQueue(st);renderUpNext();save();if(tr.live)icyPoll(1);return}
- let it=null;try{it=await ensureIT(tr,true)}catch(e){if(my!==tok)return;loadingNow=false;return playFail(st,o)}
+ ytEarly(tr);
+ let it=null;try{it=await ensureIT(tr,2)}catch(e){if(my!==tok)return;
+  /* speed1: neither Apple nor Deezer answered: YouTube is asked with just the artist and title, and the lettered tile stays as the cover */
+  let y0=[];if(ytWanted()&&navigator.onLine!==false){ytLooking=tr.k;renderPreview();try{y0=ytLive(tr,await ytFind(tr,{ms:0}))||[]}catch(e){}if(ytLooking===tr.k)ytLooking='';if(my!==tok)return}
+  if(!y0.length){loadingNow=false;return playFail(st,o)}
+  if(itq.down<Date.now()&&!(e&&e.status))itq.miss();tr.it=it={art:tr.art||'',ms:0,alb:'',url:'',prev:'',tmp:1}}
  if(my!==tok)return;
  /* 5.7 report: Apple has no preview for it. With full songs on, YouTube may still have it: ask before skipping */
  if(!it||!it.prev){let y0=[];
@@ -2576,8 +2598,14 @@ function ytPick(j,tr,it){
 const ytBusy=new Map();
 /* S3: what every listener's reports say about this song's uploads (Cyren's server: wrong ones, and the one proven by being played to the end). Asked once a
    month per song, only when signed in; no answer changes nothing */
-function ytShared(k){const c=CACHE.get('ytv',k,30*DAY);if(c!==undefined)return Promise.resolve(c);if(!DB.tok)return Promise.resolve(null);
- return apiPost('ytv?k='+encodeURIComponent(k),null,'GET').then(r=>{if(r.status!==200)return null;const e=(r.data.r||{})[k]||{no:[],ok:''};CACHE.set('ytv',k,e);return e}).catch(()=>null)}
+/* speed4: one question for this song and everything in Up next; after two slow or failed answers in a row it is not asked for 5 minutes */
+let ytvQ=null,ytvSlow=0,ytvOff=0;
+function ytShared(k){const c=CACHE.get('ytv',k,30*DAY);if(c!==undefined)return Promise.resolve(c);if(!DB.tok||ytvOff>Date.now())return Promise.resolve(null);
+ if(!ytvQ||!ytvQ.L.includes(k)){const st=curSt(),L=[...new Set([k,...(st&&st.queue||[]).map(q=>q.k)])].filter(x=>x&&x.length<=200&&CACHE.get('ytv',x,30*DAY)===undefined).slice(0,20),t0=Date.now(),me=ytvQ={L};
+  me.p=apiPost('ytv?k='+encodeURIComponent(L.join('\n')),null,'GET').catch(()=>({status:0})).then(r=>{if(ytvQ===me)ytvQ=null;const ok=r.status===200;
+   if(ok&&Date.now()-t0<2*TIPMS)ytvSlow=0;else if(++ytvSlow>=2){ytvSlow=0;ytvOff=Date.now()+3e5}
+   if(!ok)return null;const R=r.data.r||{};for(const x of L)CACHE.set('ytv',x,R[x]||{no:[],ok:''});return 1})}
+ return ytvQ.p.then(ok=>ok?CACHE.get('ytv',k):null)}
 function ytTell(k,id,v){if(!DB.tok||!k||!id)return;const e=CACHE.get('ytv',k,30*DAY)||{no:[],ok:''};if(v==='ok'){if(e.ok===id||CACHE.get('ytok',k+id,30*DAY))return;CACHE.set('ytok',k+id,1)}apiPost('ytv',Object.assign({k,id,v},v==='ok'&&CACHE.get('ytl',id)?{x:1}:{})).catch(()=>{})}
 /* a song's saved uploads: under its own name, a remix or live take apart, and apart again for the clean ones. Beside them, in 'ytq', the rules number and how good the find was:
    e a sure one (kept 60 days), l a music video or a loose match (14), n nothing (4 days; 1 for a song that came out in the last 60 days) */
@@ -2588,14 +2616,21 @@ const ytSave=(k,ids,q)=>{CACHE.set('yt',k,ids);CACHE.set('ytq',k,(ids.length?q:'
 /* YouTube refused three different songs in a row: that is trouble at YouTube, not three bad songs. What was written down in that spell is forgotten, and it is asked again in 10 minutes */
 let ytRun=[];const TIPMS=1200;
 /* again (recording6): 'Wrong version' with no spare left, or 'Find the full song': nothing saved is used, and the album and 'audio' are asked for from the start */
+function ytAsk(q){const H=ytHttp();if(!H)return Promise.reject(new Error('yt off'));
+ return H.request({url:'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',method:'POST',headers:{'Content-Type':'application/json'},
+   data:{context:{client:{clientName:'WEB',clientVersion:'2.'+new Date().toISOString().slice(0,7).replace('-','')+'01.00.00',hl:'en',gl:cc()}},query:q,params:'EgIQAQ%3D%3D'},connectTimeout:8000,readTimeout:10000})
+  .then(r=>{if(!(r.status>=200&&r.status<300))throw new Error('yt '+r.status);return typeof r.data==='string'?JSON.parse(r.data):r.data})}
+/* speed2: a song Cyren has never looked up: YouTube is asked in the same moment as Apple, and the answer waits here (30 seconds at most) until Apple's length can judge it.
+   Not with Skip explicit songs on: which search to make depends on Apple's label */
+const ytQ=new Map();
+function ytEarly(tr){if(tr.it||tr.file||DB.clean||!ytWanted()||DB.ytPause>nowMs()||navigator.onLine===false||CACHE.get('it',itKey(tr))||ytHit(tr)||CACHE.get('ytx',ytK(tr),3*DAY))return;
+ const q=tr.a+' '+tr.t,p=ytAsk(q);p.catch(()=>{});if(ytQ.size>5)ytQ.clear();ytQ.set(q,{t:Date.now(),p})}
 function ytFind(tr,it,again){
  const k=ytK(tr,it);if(!again&&(CACHE.get('ytx',k,3*DAY)||DB.ytPause>nowMs()))return Promise.resolve([]);
  const no=(DB.ytNo||{})[tr.k],c=ytHit(tr,it),was=CACHE.get('yt',k);if(c!==undefined&&!again)return Promise.resolve(no?c.filter(x=>!no.includes(x)):c);
  if(!again&&ytBusy.has(k))return ytBusy.get(k);
- const H=ytHttp();if(!H)return Promise.resolve([]);
- const ask=q=>H.request({url:'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',method:'POST',headers:{'Content-Type':'application/json'},
-   data:{context:{client:{clientName:'WEB',clientVersion:'2.'+new Date().toISOString().slice(0,7).replace('-','')+'01.00.00',hl:'en',gl:cc()}},query:q,params:'EgIQAQ%3D%3D'},connectTimeout:8000,readTimeout:10000})
-  .then(r=>{if(!(r.status>=200&&r.status<300))throw new Error('yt '+r.status);return typeof r.data==='string'?JSON.parse(r.data):r.data});
+ if(!ytHttp())return Promise.resolve([]);
+ const ask=q=>{const e=ytQ.get(q);if(e){ytQ.delete(q);if(Date.now()-e.t<3e4)return e.p}return ytAsk(q)};
  const cl=k.endsWith('~clean'),q=tr.a+' '+tr.t+(cl?' clean':''),more=q+(it&&it.alb&&!it.ov&&norm(it.alb)!==norm(tr.t)?' '+it.alb:'')+' audio';
  /* speed4: the shared list's word is a tip, not something to wait for: 1.2 seconds more at most once YouTube has answered. The list knows songs by name only, so not for a remix or a clean copy */
  let all=null,fresh=null;const sh=k===tr.k?ytShared(k):Promise.resolve(null),tip=()=>Promise.race([sh,sleep(TIPMS).then(()=>undefined)]);
@@ -2606,7 +2641,7 @@ function ytFind(tr,it,again){
    if((ids.weak||again)&&!TEST.noYt2){const j2=await ask(more).catch(()=>null);if(j2)ids=ytPick({a:j,b:j2},tr,it)}
    /* recording5: an answer without a single readable video is a failure, not 'nothing found': nothing is written down */
    if(ids.seen===0)throw new Error('yt unreadable');
-   const q=ids.weak?'l':'e';all=ids.all||[];ids=no?all.filter(x=>!no.includes(x)).slice(0,3):[...ids];fresh=ids;
+   const q=ids.weak||!(it&&it.ms)?'l':'e';all=ids.all||[];ids=no?all.filter(x=>!no.includes(x)).slice(0,3):[...ids];fresh=ids;
    const s=await tip();if(s)ids=use(ids,s);ytSave(k,ids,q);
    /* a tip that comes late is kept for the next time; a song that plays is never switched */
    if(s===undefined)sh.then(s=>{if(s&&CACHE.get('yt',k)===ids)ytSave(k,use(fresh,s),q)});
@@ -3203,7 +3238,9 @@ async function openStation(st,fromStart){
  else if(!st.now){st.now=null;loadingNow=true;wantPlay=true;showFinding(st)}
  if(needLoad){
   const ps=st.seeds.map((s,i)=>loadSeed(st,s,seedTag(st,i)));
-  if(!(rt.restored&&rt.cands.size>20))await ps[0];
+  /* speed2: On the air starts from the nightly list on the phone; it does not wait for the first artist's songs */
+  const list=()=>st.air&&[...rt.cands.values()].filter(c=>c.src==='air').length>=10;
+  if(!(rt.restored&&rt.cands.size>20)&&!list())await (st.air?Promise.race([ps[0],airData().then(()=>list()||ps[0],()=>ps[0])]):ps[0]);
  }
  if(!st.now&&DB.cur===st.id){
   const top=[...rt.cands.values()].filter(c=>c.src===(st.air?'air':'own')&&!c.dead&&!DB.disliked[c.k]&&!(DB.tired[c.k]>nowMs())&&!(st.ex&&st.ex[c.k])).sort((a,b)=>a.rank-b.rank)[0];
@@ -3588,11 +3625,12 @@ function buildStation(sp){
    changes it. The app checks in about once a day (DB.tokAt) and keeps playing up to a week without the internet. */
 const APIB=TEST.api||(location.hostname==='cypressreader.com'?'/Cyren/api/':'https://cypressreader.com/Cyren/api/');
 const GATE=!window.__CYTEST||!!TEST.acct;
+/* speed4: an everyday question gives up after 8 seconds; the slow jobs (saving, sign-in, the AI) keep 45 */
 async function apiPost(p,body,m='POST'){
- const H=natHttp(),hd={'Content-Type':'application/json','X-Cyren-Token':DB.tok||''};
+ const H=natHttp(),ms=/^(dz|ytv|snd)\b/.test(p)?TEST.apiMs||8000:45000,hd={'Content-Type':'application/json','X-Cyren-Token':DB.tok||''};
  try{
-  if(H){const r=await H.request(Object.assign({url:APIB+p,method:m,headers:hd,connectTimeout:15000,readTimeout:45000},m==='GET'?{}:{data:body}));return {status:r.status,data:typeof r.data==='string'?JSON.parse(r.data||'{}'):r.data||{}}}
-  const r=await fetch(APIB+p,Object.assign({method:m,headers:hd,signal:AbortSignal.timeout(45000)},m==='GET'?{}:{body:JSON.stringify(body)}));return {status:r.status,data:await r.json().catch(()=>({}))};
+  if(H){const r=await H.request(Object.assign({url:APIB+p,method:m,headers:hd,connectTimeout:Math.min(ms,15000),readTimeout:ms},m==='GET'?{}:{data:body}));return {status:r.status,data:typeof r.data==='string'?JSON.parse(r.data||'{}'):r.data||{}}}
+  const r=await fetch(APIB+p,Object.assign({method:m,headers:hd,signal:AbortSignal.timeout(ms)},m==='GET'?{}:{body:JSON.stringify(body)}));return {status:r.status,data:await r.json().catch(()=>({}))};
  }catch(e){return {status:0,data:{}}}
 }
 const devId=()=>DB.dev||(DB.dev=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)),save(),DB.dev);
@@ -6256,6 +6294,7 @@ addEventListener('hashchange',route);
  acctCheck();setTimeout(syncNow,TEST.fast?200:1500);
  if(st&&st.now&&st.now.it&&!ytWanted()&&prevOf(st.now,st.now.it)){au.src=prevOf(st.now,st.now.it);au.song=st.now.k}
  placeBack();
+ pwrCheck();setTimeout(()=>{if(ytWanted()&&!PWR&&!(GATE&&!DB.tok)&&navigator.onLine!==false&&!(navigator.connection&&navigator.connection.saveData)&&!(DB.ytPause>nowMs()))au.warm()},500);
  setTimeout(()=>updateCheck(false),4000);
  const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
 })();

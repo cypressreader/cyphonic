@@ -3042,7 +3042,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    me.pauseVideo=()=>{if(s===1){base+=(Date.now()-t0)/1000;set(2)}};
    me.stopVideo=()=>{base=0;set(5)};me.seekTo=v=>{base=v;t0=Date.now();(L.seeks=L.seeks||[]).push(v)};
    me.getCurrentTime=()=>s===1?base+(Date.now()-t0)/1000:base;me.getDuration=()=>s===-1||s===5&&!base?0:241;
-   me.mute=()=>{muted=true};me.unMute=()=>{muted=false};me.setVolume=v=>{vol=v;L.vol=L.vol||new Map();L.vol.set(me,v)};me._s=()=>s;me._m=()=>muted;me._v=()=>vol;me._id=()=>id;me._end=()=>{base=241;set(0)};
+   me.mute=()=>{muted=true};me.unMute=()=>{muted=false};me.setVolume=v=>{vol=v;L.vol=L.vol||new Map();L.vol.set(me,v)};me._s=()=>s;me._m=()=>muted;me._v=()=>vol;me._id=()=>id;me._err=()=>o.events.onError&&o.events.onError({data:2});me._end=()=>{base=241;set(0)};
    const live=()=>L.ps.find(p=>p._s()===1&&!p._m())||L.ps[L.ps.length-1];L.end=()=>live()._end();L.systemPause=()=>live().pauseVideo();
    setTimeout(()=>o.events.onReady&&o.events.onReady({target:me}),20)}};window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()})();`;
   async function ytOpen(o) {
@@ -4775,6 +4775,61 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(o.b2 + ' ' + o.same + ' ' + o.b3, 'true false false false,false,false 10', 'recording5: three different songs refused in a row are trouble at YouTube: their notes go, and it is asked again in 10 minutes');
     eq(o.zero, ',B,', 'recording5: old notes of nothing are cleared once'); eq(o.apple, '0 then true', 'recording5: "not on Apple" is asked again after 3 days');
     await ctx.close();
+  };
+  /* a phone with full songs, signed in: Deezer through Cyren's server, and Apple as the test says (window.__apple: 'ok', 'err', 'silent') */
+  const spOpen = async (tok, extra) => { const r = await ytOpen({ test: Object.assign({ fast: true, ytStall: 1500, api: '/apitest/', itMs: 700, noDzGain: true, noDzTop: true, noBrief: true }, extra || {}), store: { v: 1, stations: [], tok: tok ? 'a.b' : '' } }); r.apple = 'ok'; r.asked = 0;
+    await r.ctx.route(/^https:\/\/itunes\.apple\.com\//, x => { if (r.apple === 'ok') return x.fallback(); if (/\/search\?/.test(x.request().url())) r.asked++; if (r.apple === 'silent') return; x.fulfill({ status: 500, body: '' }); });
+    await r.ctx.route(/\/Cyren\/api\/dzp\//, x => x.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }));
+    await r.page.evaluate(() => { const H = window.Capacitor.Plugins.CapacitorHttp, was = H.request; window.__dz = []; window.__ytv = [];
+      H.request = o => { const m = /apitest\/dz\/search\?q=([^&]*)/.exec(o.url); if (m) { window.__dz.push(decodeURIComponent(m[1])); const q = decodeURIComponent(m[1]); return window.__dzDown ? Promise.resolve({ status: 503, data: {} }) : Promise.resolve({ status: 200, data: { data: window.__cy.curSt() && window.__cy.curSt().now ? [{ id: 77, readable: true, title: window.__cy.curSt().now.t, preview: 'p', duration: 240, artist: { id: 5, name: window.__cy.curSt().now.a }, album: { title: 'Alb', cover_big: '' } }] : [] } }); }
+        if (/apitest\/ytv\?/.test(o.url)) { window.__ytv.push(decodeURIComponent(o.url.split('k=')[1])); if (window.__tip === 'hang') return new Promise(() => {}); if (window.__tip) return new Promise(r => setTimeout(() => r({ status: 200, data: { r: window.__tipR || {} } }), window.__tip)); }
+        return was(o); };
+      const v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); window.__v = v;
+      const h = s => [...s].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 1e9, 7); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q.startsWith(x.a + ' ' + x.t)) || { t: q, a: q }; return { x: ['a', 'b'].map(n => v((n + h(tr.a + tr.t).toString(36) + 'xxxxxxxxxxx').slice(0, 11), tr.a + ' - ' + tr.t + ' (Official Audio)', '4:01', tr.a, 'VERIFIED_ARTIST')) }; }; });
+    await r.page.waitForSelector('#v-start.on'); return r; };
+  const spSing = (page, ms) => page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: ms || 6000 });
+  /* a song nobody has looked up yet, put first in line and started */
+  const spNew = (page, t) => S(page, t => { const c = window.__cy, st = c.curSt(), tr = c.mkTrack ? c.mkTrack(t, 'New Act', {}) : mkTrack(t, 'New Act', {}); st.queue.unshift(tr); window.__t0 = Date.now(); advance(st); }, t);
+  tests['speed1: a day without Apple’s song search: Deezer answers, or YouTube with the name alone'] = async () => {
+    let r = await spOpen(true), { ctx, page } = r; await startSong(page, 'dreams', 'Dreams'); await spSing(page);
+    r.apple = 'err'; await spNew(page, 'Song One'); await page.waitForFunction(() => window.__cy.curSt().now.t === 'Song One'); await spSing(page);
+    ok(/^dz/.test(await S(page, () => window.__cy.curSt().now.it.id)), 'speed1: Apple answers with an error: Deezer is asked, and the song plays');
+    await spNew(page, 'Song Two'); await page.waitForFunction(() => window.__cy.curSt().now.t === 'Song Two'); await spSing(page); await page.waitForFunction(() => itq.down > Date.now(), null, { timeout: 5000 });
+    await sleep(300); r.asked = 0; await spNew(page, 'Song Three'); await page.waitForFunction(() => window.__cy.curSt().now.t === 'Song Three'); await spSing(page);
+    ok(r.asked === 0 && await S(page, () => itq.down - Date.now() > 2.8e5), 'speed1: after two failures Apple is left alone for 5 minutes'); eq(await S(page, () => document.getElementById('toast').classList.contains('show')), false, 'speed1: nothing is said on screen');
+    /* silence instead of an error */
+    r.apple = 'silent'; await S(page, () => { itq.down = 0; itq.bad = 0; }); await spNew(page, 'Song Four'); await page.waitForFunction(() => window.__cy.curSt().now.t === 'Song Four'); await spSing(page); const ms = await S(page, () => Date.now() - window.__t0); ok(ms < 5000, 'speed1: a silent Apple costs its own limit, not 12 seconds: ' + ms + ' ms');
+    /* back again: a stand-in answer is asked again after 3 days */
+    r.apple = 'ok'; await S(page, () => { itq.down = 0; itq.cool = 0; }); eq(await S(page, async () => { const C = window.__cy.CACHE; C.set('it', 'dreams|z', { id: 'dz1', t: 'Dreams', a: 'Fleetwood Mac', rv: RULES, prev: 'p' }); const a = (await ensureIT({ k: 'dreams|z', t: 'Dreams', a: 'Fleetwood Mac' })).id; C.ns('it')['dreams|z'][0] -= 4 * 864e5; const b = (await ensureIT({ k: 'dreams|z', t: 'Dreams', a: 'Fleetwood Mac' })).id; return a + ' ' + /^\d+$/.test(b); }), 'dz1 true', 'speed1: Deezer’s answer stands in for three days, then Apple is asked');
+    await ctx.close();
+    r = await spOpen(false); ({ ctx, page } = r); await startSong(page, 'dreams', 'Dreams'); await spSing(page); r.apple = 'err'; await spNew(page, 'Song Five'); await page.waitForFunction(() => window.__cy.curSt().now.t === 'Song Five'); await spSing(page);
+    const o = await S(page, () => { const tr = window.__cy.curSt().now; return [window.__dz.length, !!tr.it.tmp, tr.it.ms, CACHE.get('it', tr.k) === undefined, !tr.dead]; }); eq(JSON.stringify(o), '[0,true,0,true,true]', 'speed1: not signed in: YouTube plays it by its name, and Apple is asked again another time');
+    await ctx.close();
+  };
+  tests['speed4: Cyren’s server hangs: a song never waits for its tip'] = async () => {
+    const r = await spOpen(true, { apiMs: 3000 }), { ctx, page } = r; await S(page, () => { window.__tip = 'hang'; });
+    const t0 = Date.now(); await startSong(page, 'dreams', 'Dreams'); await spSing(page, 8000); const ms = Date.now() - t0; ok(ms < 7000, 'speed4: the first song starts although the server never answers: ' + ms + ' ms');
+    /* late tip: remembered for next time, the playing song is left alone */
+    const o = await S(page, async () => { const V = window.__v, C = window.__cy.CACHE, it = { ms: 241000, alb: '' }, tr = { k: 'late', t: 'Late', a: 'Act' }, out = {}; ytvQ = null; ytvOff = 0; ytvSlow = 0; window.__ytAnswer = () => ({ x: [V('first000001', 'Act - Late (Official Audio)', '4:01', 'Act', 'VERIFIED_ARTIST'), V('second00001', 'Act - Late (Official Audio)', '4:02', 'Act', 'VERIFIED_ARTIST')] });
+      window.__tip = 2000; window.__tipR = { late: { no: [], ok: 'second00001' } }; const t = Date.now(); out.now = (await window.__cy.ytFind(tr, it)).join(); out.ms = Date.now() - t; await new Promise(r => setTimeout(r, 1200)); out.next = (await window.__cy.ytFind(tr, it)).join();
+      window.__ytv = []; const st = window.__cy.curSt(); for (const q of st.queue) delete C.ns('ytv')[q.k]; await ytShared('one'); out.asks = window.__ytv.length + ' ' + (window.__ytv[0].split('\n').length > 4); await ytShared(st.queue[0].k); out.asks2 = window.__ytv.length;
+      window.__tip = 2600; await ytShared('s1'); await ytShared('s2'); window.__ytv = []; out.off = await ytShared('s3') + ' ' + window.__ytv.length; return out; });
+    eq(o.now + ' then ' + o.next, 'first000001,second00001 then second00001,first000001', 'speed4: a late tip is kept for the next time'); ok(o.ms < 1900, 'speed4: the wait is 1.2 seconds at most: ' + o.ms);
+    eq(o.asks + ' ' + o.asks2, '1 true 1', 'speed4: one question covers everything in Up next'); eq(o.off, 'null 0', 'speed4: after two slow answers the server is not asked for a while');
+    await ctx.close();
+  };
+  tests['speed2: YouTube’s player waits ready, and Apple and YouTube are asked together'] = async () => {
+    const r = await spOpen(true), { ctx, page } = r; await page.waitForFunction(() => window.__yt.ps && window.__yt.ps.length === 1, null, { timeout: 4000 });
+    ok(await S(page, () => !window.__yt.loads.length && !window.__cy.au.yt), 'speed2: after Home one empty player is there, and nothing is loaded in it');
+    await S(page, () => { window.__yt.ps[0]._err && window.__yt.ps[0]._err(); }); await startSong(page, 'dreams', 'Dreams'); await spSing(page);
+    ok(await S(page, () => window.__yt.loads.length === 1 && !window.__cy.au.dead.size), 'speed2: the first song uses it, and an error from the empty player counts against no video');
+    /* Apple slow: YouTube has been asked already, once */
+    await r.ctx.route(/^https:\/\/itunes\.apple\.com\//, async x => { await sleep(400); x.fallback(); });
+    const o = await S(page, async () => { const tr = mkTrack('Go Your Own Way', 'Fleetwood Mac', {}), n = window.__yt.search.length; const p = playTrack(window.__cy.curSt(), tr, {}); await new Promise(r => setTimeout(r, 60)); const early = window.__yt.search.length - n, it = !!tr.it; await p; return [early, it, window.__yt.search.slice(n).filter(q => q === 'Fleetwood Mac Go Your Own Way').length, !!tr.it.ms]; });
+    eq(JSON.stringify(o), '[1,false,1,true]', 'speed2: YouTube is asked while Apple still thinks, and only once');
+    await ctx.close();
+    for (const [n, f] of [['Data Saver', () => { Object.defineProperty(navigator, 'connection', { value: { saveData: true, addEventListener() {} }, configurable: true }); }], ['Battery Saver', () => { window.Capacitor.Plugins.CyPhonic.power = () => Promise.resolve({ saver: true }); }]]) {
+      const c = await ytOpen({ native: `(${ytNative})();(${f})()` }); await c.page.waitForSelector('#v-start.on'); await sleep(900); eq(c.apiCalls || 0, 0, 'speed2: nothing is loaded ahead on ' + n); await c.ctx.close(); }
   };
   tests['recording7: the shared list on the server: two votes, or one and the exact record company upload'] = async () => {
     const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map(), CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' || t && t.type === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) };
