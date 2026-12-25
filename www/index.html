@@ -138,7 +138,7 @@ img{display:block}
 .nowb i{width:3px;background:var(--mint);border-radius:1px;animation:nowb 1s ease-in-out infinite alternate}
 .nowb i:nth-child(1){height:40%}.nowb i:nth-child(2){height:100%;animation-delay:-.4s}.nowb i:nth-child(3){height:65%;animation-delay:-.7s}
 @keyframes nowb{to{transform:scaleY(.35)}}.aupaused .nowb i{animation-play-state:paused}.nowb.inl{position:static;flex:none;height:16px;padding:0 4px;background:none}.nowb i{transform-origin:bottom}
-#artist{position:relative}#artist::after{content:'';position:absolute;inset:-8px 0}
+#artist{position:relative}#artist[data-v]::before{content:attr(data-v) ' · ';font-size:.82em;color:#b3b3b3}#artist::after{content:'';position:absolute;inset:-8px 0}
 .ghead{display:flex;align-items:center;justify-content:space-between;margin:24px 0 8px}.ghead h2{margin:0}
 .ghead button{position:relative;background:var(--panel);border:0;border-radius:8px;color:var(--ink);font-size:15px;font-weight:600;min-height:36px;padding:0 12px}.ghead button::after{content:'';position:absolute;inset:-4px 0}.ghead button{flex:none;white-space:nowrap}.block>.ghead:first-child{margin-top:0}
 .grow{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
@@ -1364,7 +1364,7 @@ const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:5
  drop(){for(const n of this.names())localStorage.removeItem('cyphonic.c.'+n);this.mem={};this.dirty.clear()}
 };
 /* the bulky kinds that had only the common limit of 200 */
-Object.assign(CACHE.caps,{dzg:1500,brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart3:20});
+Object.assign(CACHE.caps,{dzg:1500,len:4000,brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart3:20});
 /* note books only older versions wrote or read */
 try{for(const n of ['lrc','cred','cred2','tag','tag2','chart','chart2','live'])localStorage.removeItem('cyphonic.c.'+n)}catch(e){}
 /* 'nothing found' is remembered only when the service really said so: a busy or failed answer is an error, and is asked again next time */
@@ -1446,6 +1446,21 @@ const holG=g=>/holiday|christmas/i.test(String(g||''));
 const isHol=c=>!!c&&(HOLT.test(String(c.t||''))||holG(c.h)||holG(c.it&&c.it.g));
 const BADVER=/\b(karaoke|tribute|instrumental version|made famous|originally performed|in the style of|cover version|8[- ]?bit|lullaby|nightcore|sped[- ]up|slowed)\b/i;
 const LIVEVER=/\b(live|demo|acoustic version|remix)\b/i;
+/* 25 Dec (recording1): Rick Astley's hit came back as its 5:47 'Cake Mix': the words that tell one recording from another were cleaned away before two titles were
+   compared. They are read from the whole titles now: what stands in brackets or after a dash (Live Forever is only a name), and from an album's name when it says so */
+const VERK=[['remix',/\bremix(ed)?\b/i,'Remix'],['mix',/\b(mix|mixed|mixtape|club|vip)\b/i,'Another mix'],['dub',/\bdub\b/i,'Dub version'],['ext',/\bextended\b|12["”″]|\b12 ?inch\b/i,'Extended version'],['live',/\b(live|unplugged|sessions?)\b/i,'Live version'],['acoustic',/\bacoustic\b/i,'Acoustic version'],
+ ['demo',/\bdemo\b/i,'Demo'],['inst',/\b(instrumental|karaoke)\b/i,'Instrumental version'],['redo',/\bre-?record(ed|ing)\b/i,'New recording'],['tv',/\btaylor.?s version\b/i,'Taylor’s Version'],['long',/\b\d+ minute version\b/i,'Longer version']];
+const verTx=t=>[...String(t||'').matchAll(/[(\[]([^)\]]*)[)\]]?|\s[-–—]\s(.*)$/g)].map(x=>x[1]||x[2]||'').filter(x=>!/^(feat|ft|with|featuring)\b/i.test(x)).join(' ');
+const verA=a=>/\binstrumentals?\b/i.test(a||'')?'inst':/\blive (at|in|from|on)\b|[(\[]live( (version|album|recording))?[)\]]|[-:] live\b|^live$|\bunplugged\b/i.test(a||'')?'live':/\bremixe[sd]\b/i.test(a||'')?'remix':'';
+const verOf=(t,alb)=>{const x=verTx(t).replace(/\b(original|album|radio|single|stereo|mono|\d{4}) (mix|version|edit)\b/ig,' '),s=new Set(VERK.filter(v=>v[1].test(x)).map(v=>v[0])),al=verA(alb);if(al)s.add(al);if(s.has('remix'))s.delete('mix');return s};
+/* how far a found copy is from the title asked for: 0 the same recording by name, 1 a small thing (mono, edit, a live acoustic take for a live one), 2 a different recording */
+function verGap(t,s){const A=verOf(t),B=verOf(s.t,s.alb),mild=x=>/\b(mono|edit)\b/i.test(verTx(x));
+ if((A.size||B.size)&&![...A].some(k=>B.has(k))||['tv','long'].some(k=>A.has(k)!==B.has(k)))return 2;
+ /* two remixes of one song: whose it is must agree */
+ if(A.has('remix')||A.has('mix')){const w=x=>norm(verTx(x).replace(/\b(remix(ed)?|mix|club|version|edit|extended)\b/ig,' ')).split(' ').filter(Boolean),b=w(s.t);if(w(t).some(x=>!b.includes(x)))return 2}
+ return A.size!==B.size||mild(t)!==mild(s.t)?1:0}
+const verCut=t=>String(t||'').replace(/\s*[(\[][^)\]]*[)\]]|\s[-–—]\s.*$/g,'').trim()||t;
+const verName=s=>{const B=verOf(s.t,s.alb),v=VERK.find(v=>B.has(v[0]));return v?v[2]:'Original version'};
 const REDO=/\b(re-?recorded|re-?recording|remaster(ed)?|\d{4} version)\b/i, HITSALB=/\b(greatest hits|best of|the hits|collection|essentials?|anthology|now that.s what)\b/i;
 /* ---------- what a station may play: era, how far it roams, clean lyrics, blocked artists ---------- */
 const GFAM=[[/hip.?hop|rap/i,'hiphop'],[/r&b|soul|funk|motown|disco/i,'soul'],[/country|americana|bluegrass|folk|singer/i,'country'],[/electronic|dance|house|techno|edm|dubstep|trance/i,'dance'],[/jazz|blues/i,'jazz'],[/classical|opera|soundtrack|score/i,'classical'],[/latin|reggaeton|salsa|mexicano|urbano/i,'latin'],[/reggae|ska|dancehall/i,'reggae'],[/christian|gospel/i,'gospel'],[/metal/i,'metal'],[/punk|hardcore|emo\b/i,'punk'],[/rock|alternative|grunge|new wave/i,'rock'],[/pop/i,'pop']];
@@ -1465,6 +1480,7 @@ function fits(st,c){
  if(!DB.hol&&HOLT.test(String(c.t||'')))return false;
  if(st.era){const y=yearOf(c);if(y&&!eraY(st,y))return false}
  const it=c.it;if(!it)return true;
+ if(it.ov&&!it.ovs&&c.src!=='seed'&&!c.pick)return false;
  if(DB.clean&&it.x)return false;
  if(!DB.hol&&holG(it.g))return false;
  if(rng(st)===1&&st.g&&it.g&&fam(it.g)!==st.g)return false;
@@ -1476,21 +1492,25 @@ async function loadYears(ids){
  for(let i=0;i<ids.length;i+=25){
   const part=ids.slice(i,i+25);
   try{const j=await getJSON(LB+'/metadata/recording/?recording_mbids='+part.join(','),{timeout:20000});
-   for(const r of part){const d=j&&j[r]&&j[r].recording&&j[r].recording.first_release_date;CACHE.set('yr',r,d?+String(d).slice(0,4)||0:0)}
+   for(const r of part){const d=j&&j[r]&&j[r].recording&&j[r].recording.first_release_date;CACHE.set('yr',r,d?+String(d).slice(0,4)||0:0);const l=j&&j[r]&&j[r].recording&&j[r].recording.length;if(l>0)CACHE.set('len',r,Math.round(l/1000))}
   }catch(e){break}
  }
 }
 const bannedA=(st,ak)=>!!(DB.banned[ak]||(st&&st.ban&&st.ban[ak]));
 const hasFilter=st=>!!(DB.clean||st.era||rng(st)===1);
-function pickIT(list,t,a){
- const nt=norm(t),na=artistKey(a);let best=null,bs=0;
+/* full: the title as it was asked, when t is a shortened one. secs: the song's length as ListenBrainz has it, when known: of two equal copies the one that agrees with it wins */
+function pickIT(list,t,a,full,secs){
+ const nt=norm(t),na=artistKey(a),has=list.some(s=>s.prev&&norm(verCut(s.t))===norm(verCut(t))&&artistKey(s.a)===na);let best=null,bs=0;
  for(const s of list){
   if(!s.prev)continue;
   const st=norm(s.t),sa=artistKey(s.a);let sc=0;
   if(sa===na)sc+=5;else if(sa.includes(na)||na.includes(sa))sc+=3;else{const A=new Set(na.split(' ')),hit=sa.split(' ').filter(w=>A.has(w)).length;if(hit&&hit>=Math.min(A.size,2))sc+=2;else continue}
-  if(st===nt)sc+=5;else if(st.startsWith(nt+' ')||nt.startsWith(st+' '))sc+=3;else if(st.includes(nt)||nt.includes(st))sc+=1.5;else continue;
+  const gap=verGap(full||t,s),same=st===nt||gap===2&&norm(verCut(s.t))===norm(verCut(t));
+  if(same)sc+=5;else if(st.startsWith(nt+' ')||nt.startsWith(st+' '))sc+=3;else if(st.includes(nt)||nt.includes(st))sc+=1.5;else continue;
+  if(has&&!same)sc-=2.5;/* the right song in another version still beats a different song (Tears Don't Fall, Pt. 2) */
   if(BADVER.test(s.t+' '+s.alb)&&!BADVER.test(t))sc-=6;
-  if(LIVEVER.test(s.t+' '+s.alb)&&!LIVEVER.test(t))sc-=1.5;
+  sc-=[0,1.5,4][gap];
+  if(secs&&s.ms&&Math.abs(s.ms/1000-secs)<=3)sc+=.3;
   if(REDO.test(s.t)&&!REDO.test(t))sc-=.75;
   if(HITSALB.test(s.alb))sc-=.25;
   /* between equal matches the earliest release wins: that is most often the original recording */
@@ -1508,9 +1528,14 @@ async function ensureIT(tr,hi){
  if(tr.iid)found=await itq.add(IT+'/lookup?id='+tr.iid+'&country='+(tr.cc||cc()),hi!==false).then(j=>itSongs({results:((j&&j.results)||[]).filter(r=>String(r.trackId)===String(tr.iid))})[0]||null).catch(()=>null);
  /* ListenBrainz writes curly quotes and long titles; Apple's search likes them plain */
  const plain=x=>String(x).replace(/[’‘]/g,"'").replace(/[‐‑–—]/g,'-');
- if(!found)found=await itSearch(plain(tr.a+' '+tr.t),8,hi!==false,tr.cc).then(l=>pickIT(l,tr.t,tr.a)||null);
+ const known=!!found,secs=tr.r&&CACHE.get('len',tr.r)||0,look=(q,n,t)=>itSearch(plain(tr.a)+' '+q,n,hi!==false,tr.cc).then(l=>pickIT(l,t,tr.a,tr.t,secs)||null);
+ if(!found)found=await look(plain(tr.t),8,tr.t);
  const short=plain(tr.t).replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').trim();
- if(!found&&short&&short!==plain(tr.t))found=await itSearch(plain(tr.a)+' '+short,8,hi!==false,tr.cc).then(l=>pickIT(l,short,tr.a)||null);
+ if(!found&&short&&short!==plain(tr.t))found=await look(short,8,short);
+ /* recording1: only another version among the first 8 (Creep, S&M): Apple is asked once more, for 25. Still another one: 'ov' names it. A station passes it over
+    (fits), a song you chose plays, and its length is never used to judge the full song. An extended copy, or the plain song when a version was asked for, is better than nothing */
+ if(found&&!known&&verGap(tr.t,found)===2){const f2=await look(plain(tr.t),25,tr.t).catch(()=>null);if(f2)found=f2;
+  if(verGap(tr.t,found)===2){const B=verOf(found.t,found.alb);found=Object.assign({},found,{ov:verName(found)},verOf(tr.t).size||[...B].every(k=>k==='ext')?{ovs:1}:{})}}
  CACHE.set('it',tr.k,found||0);
  if(found){tr.it=found;itGot(tr)}
  return found;
@@ -2420,6 +2445,7 @@ async function playTrack(st,tr,o){
   if(!y0.length){tr.dead=true;const c=rtOf(st).cands.get(tr.k);if(c)c.dead=true;return advance(st,{quiet:true,dead:true})}
   it=Object.assign({art:tr.art||'',ms:0,alb:'',url:''},it||{},{prev:''});tr.it=it}
  if(!st.g&&st.kind!=='playlist'&&!isAuto(st)&&it.g&&artistKey(tr.a)===artistKey(st.seeds[0].a))st.g=fam(it.g);
+ if(!o.auto&&it.ov)tr.pick=1;
  if(!o.back&&!fits(st,tr)){
   if(++misfit>15){misfit=0;wantPlay=false;loadingNow=false;renderPlaying();toast('Few songs fit this station’s era and range. Loosen them under Tune.');return}
   return advance(st,{quiet:true})}
@@ -2460,7 +2486,8 @@ const YT_REC=/ (taylors version|re recorded|rerecorded|live|acoustic|demo|mono|i
 const ytRec=p=>[...new Set((p.match(YT_REC)||[]).map(x=>x.trim().replace('re recorded','rerecorded')))].sort().join(',');
 const ytSecs=t=>{const p=String(t||'').split(':').map(Number);if(!p.length||p.some(isNaN))return 0;return p.reduce((a,b)=>a*60+b,0)};
 function ytPick(j,tr,it){
- const want=norm(tr.t),ak=artistKey(tr.a),own=norm(tr.t+' '+tr.a+' '+(it&&it.alb||'')),len=it&&it.ms?it.ms/1000:0,out=[],ownP=ytPlain(tr.t+' '+tr.a+' '+(it&&it.alb||'')),wantRec=ytRec(ytPlain(tr.t));
+ if(it&&it.ov)it=Object.assign({},it,{ms:0,alb:''});/* another version's length and album say nothing about the song itself */
+ const want=norm(tr.t),ak=artistKey(tr.a),len=it&&it.ms?it.ms/1000:0,out=[],ownP=ytPlain(tr.t+' '+tr.a+' '+(it&&it.alb||'')),wantRec=ytRec(ytPlain(tr.t));
  if(!want||!ak)return [];
  /* 8.0: a song credited to two artists ("Calvin Harris & Dua Lipa") is filed on YouTube under the first one, the other named with a comma: the first name alone is enough */
  const a1=ak.split(/ and | x | feat | featuring | with |, /)[0],aks=a1!==ak&&a1.length>=4?[ak,a1]:[ak],bare=x=>x.replace(/ ?(official|vevo|music)$/,'');
@@ -2639,7 +2666,7 @@ function blendSung(xf,end,nx){if(!xf||!xfAuto()||LY.k!==((curSt()||{}).now||{}).
  return xf<1.5?0:xf}
 const lyAsked=new Set();
 const albumNext=(a,b)=>!!(a&&b&&a.it&&b.it&&a.it.alb&&a.it.alb===b.it.alb&&artistKey(a.a)===artistKey(b.a)&&a.it.n&&b.it.n===a.it.n+1);
-function songEnd(tr,d){if(!au.yt||!tr||!(d>0))return d;const id=au.src.slice(-11),e=sbGet(id)[1];if(e>30&&e<d-.5)d=e;if(!tr.it||!tr.it.ms)return d;const ms=tr.it.ms/1000;return d-ms>6&&CACHE.get('yta',id)?ms+1.5:d}
+function songEnd(tr,d){if(!au.yt||!tr||!(d>0))return d;const id=au.src.slice(-11),e=sbGet(id)[1];if(e>30&&e<d-.5)d=e;if(!tr.it||!tr.it.ms||tr.it.ov)return d;const ms=tr.it.ms/1000;return d-ms>6&&CACHE.get('yta',id)?ms+1.5:d}
 function blendTick(){
  const st=curSt();if(!st||!st.now||!au.yt||!wantPlay||au.paused||loadingNow||leftTok===tok)return;
  const t=au.currentTime||0,d=au.duration;if(!(d>0)||!isFinite(d))return;
@@ -2995,6 +3022,8 @@ function renderPreview(){
  /* 5.7: with full songs on, the first moment before the full song arrives says so, not "30-second preview" */
  /* 21 Dec: the song's length; words only for what is unusual. Before the full song is loaded (after a restart) the album's length */
  const ln=d&&au.yt?d:((tn.it||{}).ms||0)/1000,lb=au.yt||(!au.getAttribute('src')&&ytWanted()&&!tn.live&&!tn.file&&ytLooking!==tn.k)?(ln?fmt(ln):''):tn.live?(NET.wait||(NET.n&&au.readyState<3&&wantPlay)?'Reconnecting…':'Live'):tn.file?'Live recording':ytLooking&&ytLooking===tn.k?'Getting the full song…':'30-second preview';if($('plabel').textContent!==lb){$('plabel').textContent=lb;$('npSeed').hidden=!!tn.live;$('plabel').classList.toggle('onair',lb==='Live')}
+ /* recording1: another version than the one asked for says so; the full song, found by its own title, needs no note */
+ {const v=!au.yt&&!ytLooking&&!loadingNow&&(tn.it||{}).ov||'',e=$('artist');if((e.dataset.v||'')!==v){if(v)e.dataset.v=v;else delete e.dataset.v}}
  if(!BEAT.raf)eqDraw();$('ptime').textContent=fmt(p);
  const busy=wantPlay&&(loadingNow||NET.wait||(!au.paused&&au.readyState<3&&!au.ended));
  const s=busy?'busy':(au.paused||!wantPlay)?'play':'pause';
