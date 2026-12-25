@@ -1044,7 +1044,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#next'); await sleep(300);
     /* the mock plays previews; say the song was playing from a YouTube upload, as on the phone */
     const sk = await S(page, () => { const s = window.__cy.curSt(), tr = s.now; return { t: tr.t, a: tr.a, k: tr.k }; });
-    await S(page, () => { const tr = window.__cy.curSt().now; CACHE.set('yt', tr.k, ['aaaaaaaaaaa', 'bbbbbbbbbbb']); });
+    await S(page, () => { const tr = window.__cy.curSt().now; CACHE.set('yt', tr.k, ['aaaaaaaaaaa', 'bbbbbbbbbbb']); CACHE.set('ytq', tr.k, 'e' + RULES); });
     const w0 = await S(page, a => window.__cy.DB.artists[artistKey(a)] ? window.__cy.DB.artists[artistKey(a)].w : 0, sk.a);
     await S(page, () => { const tr = window.__cy.curSt().now; const o = Object.getOwnPropertyDescriptor(au, 'yid'); Object.defineProperty(au, 'yid', { get: () => ({ k: tr.k, id: 'aaaaaaaaaaa' }), configurable: true }); window.__yidO = o; });
     await page.click('#next'); await sleep(300);
@@ -4736,6 +4736,66 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/^70s .+ radio$/.test(ts.name) && ts.era === '1970' && ts.n >= 2 && /1970 to 1979/.test(ts.desc), 'C7: the station carries the decade, a lineup and a one-line description: ' + JSON.stringify(ts));
     await ctx.close();
   };
+  tests['recording5 and recording7: how long an answer about a song is kept, a bad spell at YouTube, and the shared list'] = async () => {
+    const r = await ytOpen({ test: { fast: true, ytStall: 1500, api: '/apitest/' }, store: { v: 1, stations: [], tok: 'a.b' } }); const { ctx, page } = r;
+    await page.evaluate(() => { window.__v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); });
+    await page.waitForSelector('#v-start.on');
+    const o = await S(page, async () => { const c = window.__cy, C = c.CACHE, D = 864e5, out = {}, it = { ms: 200000, alb: 'Alb', d: '2001-01-01' };
+      const age = (k, d) => { for (const n of ['yt', 'ytq', 'it', 'ytx']) if (C.ns(n)[k]) C.ns(n)[k][0] = Date.now() - d * D; };
+      const asks = async (tr, i) => { const n = window.__yt.search.length; const L = await c.ytFind(tr, i || it).catch(() => 'fail'); return (window.__yt.search.length > n ? 'asked ' : 'kept ') + (L.join ? L.length : L); };
+      const V = window.__v, none = () => ({ x: [V('other000001', 'Somebody Else - Other', '3:20', 'Nobody')] }), sure = () => ({ x: [V('sure0000001', 'Act - Song (Official Audio)', '3:20', 'Act', 'VERIFIED_ARTIST')] }), video = () => ({ x: [V('video000001', 'Act - Song (Official Music Video)', '3:30', 'Act', 'VERIFIED_ARTIST')] });
+      const tr = k => ({ k, t: 'Song', a: 'Act' }), run = async (k, ans, days, i) => { window.__ytAnswer = ans; const L = [await asks(tr(k), i)]; for (const d of days) { age(k, d); L.push(d + 'd ' + await asks(tr(k), i)); } return L.join(', '); };
+      out.none = await run('n1', none, [3.9, 4.1]); out.nu = await run('n2', none, [0.9, 1.1], Object.assign({}, it, { d: new Date(Date.now() - 5 * D).toISOString().slice(0, 10) }));
+      out.loose = await run('l1', video, [13, 15]); out.sure = await run('s1', sure, [59, 61]);
+      window.__ytAnswer = () => ({ x: [] }); out.odd = await asks(tr('o1')) + ' ' + String(C.get('yt', 'o1'));
+      /* a choice saved under older rules: asked again, and still used when the search fails */
+      C.set('yt', 'r1', ['older000001']); window.__ytAnswer = () => ({ x: [] }); out.old = (await c.ytFind(tr('r1'), it)).join(); window.__ytAnswer = sure; out.old2 = (await c.ytFind(tr('r1'), it)).join();
+      /* a remix keeps notes of its own */
+      const lv = { k: 'levels|avicii', t: 'Levels', a: 'Avicii' }, rm = { k: 'levels|avicii', t: 'Levels (Skrillex Remix)', a: 'Avicii' }; out.keys = itKey(lv) + ' / ' + itKey(rm);
+      window.__ytAnswer = q => ({ x: [/Skrillex/.test(q) ? V('remix000001', 'Avicii - Levels (Skrillex Remix) (Official Audio)', '3:20', 'Avicii', 'VERIFIED_ARTIST') : V('plain000001', 'Avicii - Levels (Official Audio)', '3:20', 'Avicii', 'VERIFIED_ARTIST')] });
+      out.two = [(await c.ytFind(lv, it)).join(), (await c.ytFind(rm, it)).join(), (await c.ytFind(lv, it)).join()].join(' ');
+      /* recording7: the shared list */
+      window.__ytAnswer = sure; C.set('ytv', 'v1', { no: [], ok: 'ZZZZZZZZZZZ' }); out.made = (await c.ytFind(tr('v1'), it)).join();
+      window.__ytAnswer = () => ({ x: [0, 1, 2, 3].map(i => V('own0000000' + i, 'Act - Song (Official Audio)', '3:2' + i, 'Act', 'VERIFIED_ARTIST')) }); C.set('ytv', 'v2', { no: [], ok: 'own00000003' }); out.fourth = (await c.ytFind(tr('v2'), it)).join();
+      window.__ytAnswer = () => undefined; C.set('ytv', 'v3', { no: [], ok: 'own00000001' }); out.fail = (await c.ytFind(tr('v3'), it)).join();
+      /* three different songs refused in a row */
+      for (const k of ['x1', 'x2']) c.au.onYtFail(k); out.b2 = !!C.get('ytx', 'x2') + ' ' + (c.DB.ytPause > Date.now()); c.au.onYtFail('x2'); out.same = String(c.DB.ytPause > Date.now()); c.au.onYtFail('x3');
+      out.b3 = ['x1', 'x2', 'x3'].map(k => !!C.get('ytx', k)).join() + ' ' + Math.round((c.DB.ytPause - Date.now()) / 6e4); c.DB.ytPause = 0;
+      /* what older versions wrote down once: 'not on Apple' and 'would not play' are forgotten, a real find stays */
+      localStorage.setItem('cyphonic.c.it', JSON.stringify({ a: [Date.now(), 0], b: [Date.now(), { t: 'B', a: 'A' }] })); localStorage.setItem('cyphonic.c.ytx', JSON.stringify({ a: [Date.now(), 1] })); delete C.mem.it; delete C.mem.ytx; out.zero = [C.get('it', 'a'), (C.get('it', 'b') || {}).t, C.get('ytx', 'a')].join();
+      /* "not on Apple" is asked again after 3 days */
+      C.set('it', 'q|a', 0); let looked = 0; const q0 = itq.add; itq.add = u => { looked++; return Promise.resolve({ results: [] }); }; await ensureIT({ k: 'q|a', t: 'Q', a: 'A' }); const l1 = looked; age('q|a', 3.1); await ensureIT({ k: 'q|a', t: 'Q', a: 'A' }); itq.add = q0; out.apple = l1 + ' then ' + (looked > 0);
+      return out; });
+    eq(o.none, 'asked 0, 3.9d kept 0, 4.1d asked 0', 'recording5: "nothing found" is asked again after 4 days'); eq(o.nu, 'asked 0, 0.9d kept 0, 1.1d asked 0', 'recording5: after one day for a new song');
+    eq(o.loose, 'asked 1, 13d kept 1, 15d asked 1', 'recording5: a music video is kept 14 days'); eq(o.sure, 'asked 1, 59d kept 1, 61d asked 1', 'recording5: a sure match 60');
+    eq(o.odd, 'asked fail undefined', 'recording5: an answer that cannot be read is a failure, and nothing is written down');
+    eq(o.old + ' ' + o.old2, 'older000001 sure0000001', 'recording5: a choice made under older rules is looked up again, and used when that fails');
+    eq(o.keys, 'levels|avicii / levels|avicii~skrillex remix', 'recording5: a remix keeps a note of its own'); eq(o.two, 'plain000001 remix000001 plain000001', 'recording5: so the song and the remix each find their own upload');
+    eq(o.made, 'sure0000001', 'recording7: an upload this phone did not find itself is not put first'); eq(o.fourth, 'own00000003,own00000000,own00000001', 'recording7: one it did accept goes first, even from fourth place'); eq(o.fail, 'own00000001', 'recording7: and when the search fails the shared one is still used');
+    eq(o.b2 + ' ' + o.same + ' ' + o.b3, 'true false false false,false,false 10', 'recording5: three different songs refused in a row are trouble at YouTube: their notes go, and it is asked again in 10 minutes');
+    eq(o.zero, ',B,', 'recording5: old notes of nothing are cleared once'); eq(o.apple, '0 then true', 'recording5: "not on Apple" is asked again after 3 days');
+    await ctx.close();
+  };
+  tests['recording2: Skip explicit songs reads the labels there are, and keeps to clean copies'] = async () => {
+    const r = await ytOpen({ mock: { explicit: 'cleaned', audioSeconds: 30 } }); const { ctx, page } = r;
+    await page.evaluate(() => { window.__v = (id, title, len, ch) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_VERIFIED_ARTIST' } }] } }); });
+    await page.waitForSelector('#v-start.on');
+    const o = await S(page, () => { const c = window.__cy, V = window.__v, tr = { k: keyOf('squabble up', 'Kendrick Lamar'), t: 'squabble up', a: 'Kendrick Lamar' }, it = x => ({ ms: 157000, alb: 'GNX', x, prev: 'p' }), out = {};
+      const L = [V('explicit001', 'Kendrick Lamar - squabble up (Explicit)', '2:38', 'Kendrick Lamar'), V('plain000001', 'Kendrick Lamar - squabble up', '2:38', 'Kendrick Lamar'), V('clean000001', 'Kendrick Lamar - squabble up (Clean)', '2:38', 'Kendrick Lamar')], pick = (x, l) => c.ytPick({ x: l || L }, tr, it(x)).join();
+      out.trim = ['explicit', 'cleaned', 'notExplicit'].map(e => itTrim({ trackExplicitness: e }).x).join();
+      c.DB.clean = false; out.off = pick(2); out.off0 = pick(0); c.DB.clean = true; out.on = pick(2); out.on1 = pick(1); out.none = pick(2, L.slice(0, 2)); out.unmarked = pick(0, L.slice(0, 2)); dzMark(tr.t, tr.a); out.dz = pick(0);
+      out.prev = [prevOf(tr, { x: 2, prev: 'c', px: 'e' }), prevOf(tr, { x: 1, prev: 'e' })].join(); c.DB.clean = false; out.prevOff = prevOf(tr, { x: 2, prev: 'c', px: 'e' }); return out; });
+    eq(o.trim, '1,2,0', 'recording2: "cleaned" is a label of its own'); ok(/^(explicit001|plain000001)/.test(o.off) && !/clean/.test(o.off.split(',')[0]) && !/^clean/.test(o.off0), 'recording2: with the switch off the original goes before the bleeped copy: ' + o.off + ' / ' + o.off0);
+    eq([o.on, o.on1, o.dz].join('|'), 'clean000001|clean000001|clean000001', 'recording2: with it on only the clean upload will do, whichever label said so'); eq(o.none, '', 'recording2: and none is better than an explicit one'); eq(o.unmarked, 'plain000001', 'recording2: a song with no label never plays an upload marked Explicit');
+    eq(o.prev + '|' + o.prevOff, 'c,|e', 'recording2: the clean preview with the switch on, the original with it off');
+    /* the running radio: songs only YouTube has uncut copies of, with Apple saying "cleaned" */
+    await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q.startsWith(x.a + ' ' + x.t)) || { t: q, a: q }; return mk(tr.t, tr.a); }; }, ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
+    await S(page, () => { window.__cy.DB.clean = true; }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const seen = []; for (let i = 0; i < 8; i++) { await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.now && s.now.it && !loadingNow; }, null, { timeout: 8000 }); seen.push(await S(page, () => { const c = window.__cy, n = c.curSt().now; return { t: n.t, x: n.it.x, yt: !!c.au.yt }; })); const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0, 10000); }
+    ok(seen.some(s => s.x === 2) && seen.every(s => s.x !== 2 || !s.yt), 'recording2: songs Apple calls cleaned play their clean preview, not an unmarked upload: ' + JSON.stringify(seen)); ok(seen.some(s => !s.x && s.yt), 'recording2: and songs with no label still play in full');
+    await gear(page, 'play'); ok(/Plays clean versions where they exist and skips the rest/.test(await S(page, () => document.getElementById('sheetBody').textContent)), 'recording2: the switch says what it does'); await noOverflow(page, 'Playback settings'); await S(page, () => document.getElementById('cleanSw').scrollIntoView({ block: 'center' })); await sleep(200); await shot(page, 'recording2');
+    await ctx.close();
+  };
   tests['20 Dec review, sound: one-tap Wrong version, a second search when only a music video is found, and the shared list of uploads'] = async () => {
     const r = await ytOpen({ test: { fast: true, ytStall: 1500, api: '/apitest/' }, store: { v: 1, stations: [], tok: 'a.b' } }); const { ctx, page } = r;
     await page.evaluate(() => { window.__v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); });
@@ -4753,6 +4813,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(!a.dis && a.sk === '{}', 'S11: nothing counts against the song: ' + JSON.stringify(a));
     await sleep(300); const told = await S(page, () => window.__yt.told || []);
     ok(told.some(x => x.k === b.k && x.id === b.id && x.v === 'no'), 'S3: the wrong upload is reported to the shared list: ' + JSON.stringify(told));
+    /* recording6: more taps use up the spares; then Cyren searches again with the album and "audio", and only then says there is no other */
+    { let last = a.id, taps = 0; for (; taps < 6; taps++) { const left = await S(page, () => { const tr = window.__cy.curSt().now; return ytHit(tr).filter(x => !(window.__cy.DB.ytNo[tr.k] || []).concat(window.__cy.au.yid.id).includes(x)).length; }); if (!left) break;
+        await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=wrongver]'); await page.click('#sheetBody [data-o=wrongver]'); await page.waitForFunction(id => window.__yt.current !== id && window.__cy.au.yt, last, { timeout: 8000 }); last = await S(page, () => window.__yt.current); await sleep(150); }
+      const n0 = await S(page, () => { const keep = window.__ytAnswer; window.__keepA = keep; window.__ytAnswer = q => / audio$/.test(q) && window.__more ? { x: [window.__v('fresh000001', 'Fleetwood Mac - Dreams (Official Audio)', '4:18', 'Fleetwood Mac', 'VERIFIED_ARTIST')] } : keep(/ audio$/.test(q) ? (tr => tr.a + ' ' + tr.t)(window.__cy.curSt().now) : q); return window.__yt.search.length; });
+      await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=wrongver]'); await page.click('#sheetBody [data-o=wrongver]');
+      await page.waitForFunction(() => !window.__cy.au.yt && /preview/.test(document.getElementById('toastMsg').textContent), null, { timeout: 8000 });
+      const e = await S(page, n0 => { const c = window.__cy, tr = c.curSt().now; return { t: tr.t, msg: document.getElementById('toastMsg').textContent, q: window.__yt.search.slice(n0).filter(q => q.includes(' ' + tr.t)), no: c.DB.ytNo[tr.k].length }; }, n0);
+      eq(e.t + '|' + e.msg, b.t + '|No other full recording found. Playing the preview.', 'recording6: with no spare left the message is the true one, after ' + (taps + 2) + ' taps');
+      ok(e.q.length === 2 && / audio$/.test(e.q[1]), 'recording6: a new search ran first, the second with the word audio: ' + JSON.stringify(e.q));
+      await shot(page, 'recording6'); await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=findfull]'); await shot(page, 'recording6m'); ok(/Find the full song/.test(await text(page, '[data-o=findfull]')) && await page.locator('[data-o=wrongver]').count() === 0, 'recording6: while the preview plays the menu offers Find the full song');
+      ok((await page.locator('[data-o=findfull]').boundingBox()).height >= 44, 'recording6: big enough to tap');
+      await S(page, () => { window.__more = 1; }); await page.click('#sheetBody [data-o=findfull]');
+      await page.waitForFunction(() => window.__yt.current === 'fresh000001' && window.__cy.au.yt, null, { timeout: 8000 });
+      ok(/^Found another recording of Dreams/.test(await toastText(page)), 'recording6: and plays what the new search found: ' + await toastText(page));
+      await S(page, () => { window.__ytAnswer = window.__keepA; }); }
     /* S3: an upload two listeners reported is never chosen; S5: a music video alone asks once more, with the album and "audio" */
     const A = ytAnswer('Dreams', 'Fleetwood Mac').contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents[0].itemSectionRenderer.contents.map(v => v.videoRenderer.videoId);
     const two = await S(page, async ([k, A]) => { const c = window.__cy; c.CACHE.set('ytv', k + '2', { no: [A[3]], ok: '' }); const tr = { k: k + '2', t: 'Dreams', a: 'Fleetwood Mac' };

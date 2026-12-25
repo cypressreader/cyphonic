@@ -1341,9 +1341,9 @@ addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange
 const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,lrc2:80,lrc3:80,vis:400,lrc:80,wiki:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
  /* H1: until 21 Dec a 'busy' answer was written down as 'there is nothing' (0): in these kinds of notes every such answer is
     forgotten once and asked again. '~1' marks a note book already cleaned (its date keeps it from ever being the oldest) */
- zero:['cred3','lab','roots','facts','wiki','lrc2','ver','dzg'],
+ zero:['cred3','lab','roots','facts','wiki','lrc2','ver','dzg','it','ytx'],/* 25 Dec: every old 'not on Apple' and 'nothing would play' note goes once too: some were written while a service was away */
  ns(n){if(!this.mem[n]){try{this.mem[n]=JSON.parse(localStorage.getItem('cyphonic.c.'+n)||'{}')}catch(e){this.mem[n]={}}
-   const m=this.mem[n];if(this.zero.includes(n)&&!m['~1']){for(const k in m)if(m[k][1]===0)delete m[k];m['~1']=[9e15,1]}}
+   const m=this.mem[n];if(this.zero.includes(n)&&!m['~1']){for(const k in m)if(m[k][1]===0||n==='ytx')delete m[k];m['~1']=[9e15,1]}}
   return this.mem[n]},
  get(n,k,ttl){const e=this.ns(n)[k];if(!e)return undefined;if(ttl&&nowMs()-e[0]>ttl)return undefined;return e[1]},
  set(n,k,v){const m=this.ns(n);m[k]=[nowMs(),v];this.dirty.add(n);clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),1500)},
@@ -1364,7 +1364,7 @@ const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:5
  drop(){for(const n of this.names())localStorage.removeItem('cyphonic.c.'+n);this.mem={};this.dirty.clear()}
 };
 /* the bulky kinds that had only the common limit of 200 */
-Object.assign(CACHE.caps,{dzg:1500,len:4000,brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart3:20});
+Object.assign(CACHE.caps,{ytq:900,dzx:3000,itx:200,dzg:1500,len:4000,brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart3:20});
 /* note books only older versions wrote or read */
 try{for(const n of ['lrc','cred','cred2','tag','tag2','chart','chart2','live'])localStorage.removeItem('cyphonic.c.'+n)}catch(e){}
 /* 'nothing found' is remembered only when the service really said so: a busy or failed answer is an error, and is asked again next time */
@@ -1430,7 +1430,7 @@ async function dzGet(url){const q=new URL(url,location.href).searchParams,id=q.g
  const d=r.data,al=d.tracks?Object.assign({},d,{gn:((d.genres||{}).data||[]).map(g=>g.name)[0]||''}):null;
  return {results:((al?d.tracks.data:d.data)||[]).filter(x=>x&&x.readable!==false&&x.preview&&x.artist).map(x=>dzIt(x,al))}}
 function cc(){if(DB.cc)return DB.cc;const m=/-([A-Za-z]{2})\b/.exec(navigator.language||'');return (m?m[1]:'US').toUpperCase()}
-const itTrim=r=>({id:r.trackId,t:r.trackName,a:r.artistName,aid:r.artistId,alb:r.collectionName||'',cid:r.collectionId||0,prev:r.previewUrl||'',art:r.artworkUrl100||'',url:r.trackViewUrl||'',g:r.primaryGenreName||'',d:(r.releaseDate||'').slice(0,10),x:r.trackExplicitness==='explicit'?1:0,ms:r.trackTimeMillis||0,n:r.trackNumber||0});
+const itTrim=r=>({id:r.trackId,t:r.trackName,a:r.artistName,aid:r.artistId,alb:r.collectionName||'',cid:r.collectionId||0,prev:r.previewUrl||'',art:r.artworkUrl100||'',url:r.trackViewUrl||'',g:r.primaryGenreName||'',d:(r.releaseDate||'').slice(0,10),x:r.trackExplicitness==='explicit'?1:r.trackExplicitness==='cleaned'?2:0,ms:r.trackTimeMillis||0,n:r.trackNumber||0});
 const itSongs=j=>((j&&j.results)||[]).filter(r=>r.wrapperType==='track'&&r.kind==='song'&&r.trackName&&r.artistName).map(itTrim);
 function itSearch(q,n,hi,c){return itq.add(IT+'/search?term='+encodeURIComponent(q)+'&media=music&entity=song&limit='+(n||8)+'&country='+(c||cc()),hi).then(itSongs)}
 function itArtistSongs(name,lo){return cached('top',artistKey(name),14*DAY,()=>itq.add(IT+'/search?term='+encodeURIComponent(name)+'&media=music&entity=song&attribute=artistTerm&limit=50&country='+cc(),!lo).then(j=>{
@@ -1481,7 +1481,7 @@ function fits(st,c){
  if(st.era){const y=yearOf(c);if(y&&!eraY(st,y))return false}
  const it=c.it;if(!it)return true;
  if(it.ov&&!it.ovs&&c.src!=='seed'&&!c.pick)return false;
- if(DB.clean&&it.x)return false;
+ if(DB.clean&&expl(c,it)&&it.x!==2&&!(ytWanted()&&(ytHit(c,it)||[1]).length))return false;/* it can still play from an upload marked clean: looked for when its turn comes */
  if(!DB.hol&&holG(it.g))return false;
  if(rng(st)===1&&st.g&&it.g&&fam(it.g)!==st.g)return false;
  return true}
@@ -1518,11 +1518,32 @@ function pickIT(list,t,a,full,secs){
  }
  return bs>=4.5?best:null;
 }
-/* finds the Apple preview for one song; remembered, including "Apple doesn't have it" */
+/* ---------- what is remembered about a song's recording (recording5, 25 Dec) ----------
+   RULES: the number of the choosing rules. A choice saved under older rules is looked up again when its turn comes, and still used when that look-up fails.
+   A remix, a live take or Taylor's Version keeps notes of its own (likes and history stay under the song's name as before) */
+const RULES=1;
+const verTag=t=>{const v=verOf(t);return v.size?'~'+(norm(verTx(t))||[...v].join(' ')):''};
+const itKey=tr=>tr.k+verTag(tr.t);
+/* made under older rules: a later rules number asks everything again; the choices from before there was one only when they are another version, or when explicit marks matter now */
+const itOld=(tr,it,own)=>!!it&&!!it.t&&it.rv!==RULES&&(!!it.rv||!it.ov&&verGap(tr.t,{t:it.t,alb:own?'':it.alb})===2||!own&&!!DB.clean);
+/* recording2: Apple's search never says 'explicit', only 'cleaned' (x 2), which means there is an explicit original; the artist's own list there does say it (x 1, its preview in
+   px). Deezer's marks are kept in 'dzx' where Cyren asked it anyway */
+const expl=(tr,it)=>!!(((it||tr.it||{}).x)||CACHE.get('dzx',tr.k));
+const prevOf=(tr,it)=>DB.clean?expl(tr,it)&&it.x!==2?'':it.prev:it.px||it.prev;
+const dzMark=(t,a)=>CACHE.set('dzx',keyOf(t,a),1);
+function itMark(tr,it){const M=CACHE.get('itx',it.aid,14*DAY),n=norm(it.t);if(it.ov||!it.aid||/^dz/.test(it.aid))return;
+ if(M){if(M[n]&&!it.px){it.px=M[n];it.x=it.x||1;CACHE.set('it',itKey(tr),it)}return}
+ if(it.x!==2)return;cached('itx',it.aid,14*DAY,()=>itq.add(IT+'/lookup?id='+it.aid+'&entity=song&limit=50&country='+cc(),false).then(j=>{const m={};for(const s of itSongs(j))if(s.x===1&&s.prev)m[norm(s.t)]=m[norm(s.t)]||s.prev;return m})).then(()=>itMark(tr,it)).catch(()=>{})}
+/* finds the Apple preview for one song; remembered, "Apple doesn't have it" for 3 days */
 async function ensureIT(tr,hi){
- if(tr.it)return tr.it;
- const hit=CACHE.get('it',tr.k,60*DAY);
+ if(tr.it&&!itOld(tr,tr.it,1))return tr.it;
+ const ik=itKey(tr),raw=CACHE.get('it',ik,60*DAY),hit=raw===0?CACHE.get('it',ik,3*DAY):itOld(tr,raw)?undefined:raw;
  if(hit!==undefined&&(hit||!tr.iid)){if(hit){tr.it=hit;itGot(tr)}return hit||null}
+ let found;try{found=await itLook(tr,hi)}catch(e){const old=tr.it||raw;if(old){tr.it=old;return old}throw e}
+ if(found)found.rv=RULES;CACHE.set('it',ik,found||0);
+ if(found){tr.it=found;itMark(tr,found);itGot(tr)}else delete tr.it;
+ return found}
+async function itLook(tr,hi){
  /* 5.7 report: Apple's search cannot find a chart's newest songs for days, but Apple answers for the song's own number */
  let found=null;
  if(tr.iid)found=await itq.add(IT+'/lookup?id='+tr.iid+'&country='+(tr.cc||cc()),hi!==false).then(j=>itSongs({results:((j&&j.results)||[]).filter(r=>String(r.trackId)===String(tr.iid))})[0]||null).catch(()=>null);
@@ -1536,8 +1557,6 @@ async function ensureIT(tr,hi){
     (fits), a song you chose plays, and its length is never used to judge the full song. An extended copy, or the plain song when a version was asked for, is better than nothing */
  if(found&&!known&&verGap(tr.t,found)===2){const f2=await look(plain(tr.t),25,tr.t).catch(()=>null);if(f2)found=f2;
   if(verGap(tr.t,found)===2){const B=verOf(found.t,found.alb);found=Object.assign({},found,{ov:verName(found)},verOf(tr.t).size||[...B].every(k=>k==='ext')?{ovs:1}:{})}}
- CACHE.set('it',tr.k,found||0);
- if(found){tr.it=found;itGot(tr)}
  return found;
 }
 /* a queued song's genre gives its energy a first estimate: the dial gets another look */
@@ -1780,7 +1799,7 @@ function dzTop(a){return cached('dztop',artistKey(a),14*DAY,async()=>{
  const s=await apiPost('dz/search/artist?q='+encodeURIComponent(a)+'&limit=5',null,'GET');if(s.status!==200)return undefined;
  const hit=((s.data||{}).data||[]).find(x=>x&&artistKey(x.name||'')===artistKey(a));if(!hit)return [];
  const r=await apiPost('dz/artist/'+(+hit.id)+'/top?limit=50',null,'GET');if(r.status!==200)return undefined;
- return ((r.data||{}).data||[]).filter(x=>x&&x.title).map(x=>[x.title,(x.album||{}).title||''])})}
+ return ((r.data||{}).data||[]).filter(x=>x&&x.title).map(x=>{if(x.explicit_lyrics)dzMark(x.title,a);return [x.title,(x.album||{}).title||'']})})}
 async function rankOwn(st,a){if(!DB.tok||TEST.noDzTop)return;const T=await dzTop(a);if(!T||T.length<10)return;
  const ak=artistKey(a),pos=new Map(),alb={};T.forEach((x,i)=>{const b=baseT(x[0]);if(!pos.has(b))pos.set(b,i);const n=baseT(x[1]);if(n&&!HITSALB.test(x[1])&&!LIVEVER.test(x[1]))alb[n]=(alb[n]||0)+50-i});
  const top3=Object.entries(alb).sort((x,y)=>y[1]-x[1]).slice(0,3).map(x=>x[0]),own=[...rtOf(st).cands.values()].filter(c=>c.src==='own'&&artistKey(c.a)===ak).sort((x,y)=>x.rank-y.rank);
@@ -2415,7 +2434,7 @@ const au=(()=>{
  return me;
 })();
 /* 8.0: a song's videos without the ones that refused to play; the saved list forgets them too */
-function ytLive(k,ids){if(!ids||!ids.length||!ids.some(x=>au.dead.has(x)))return ids;const L=ids.filter(x=>!au.dead.has(x));CACHE.set('yt',k,L);return L}
+function ytLive(tr,ids){if(!ids||!ids.length||!ids.some(x=>au.dead.has(x)))return ids;const L=ids.filter(x=>!au.dead.has(x));if(L.length&&!ytRun.length)CACHE.set('yt',ytK(tr),L);return L}
 let ytLooking='',wantPlay=false,tok=0,fails=0,loadingNow=false,startedAt=0,misfit=0;
 function fmt(x){x=Math.max(0,Math.floor(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
 let verT=0;
@@ -2444,20 +2463,26 @@ async function playTrack(st,tr,o){
   if(ytWanted()){ytLooking=tr.k;renderPreview();try{y0=await ytFind(tr,it||{art:tr.art||'',ms:0})}catch(e){}if(ytLooking===tr.k)ytLooking='';if(my!==tok)return}
   if(!y0.length){tr.dead=true;const c=rtOf(st).cands.get(tr.k);if(c)c.dead=true;return advance(st,{quiet:true,dead:true})}
   it=Object.assign({art:tr.art||'',ms:0,alb:'',url:''},it||{},{prev:''});tr.it=it}
+ itMark(tr,it);
  if(!st.g&&st.kind!=='playlist'&&!isAuto(st)&&it.g&&artistKey(tr.a)===artistKey(st.seeds[0].a))st.g=fam(it.g);
  if(!o.auto&&it.ov)tr.pick=1;
  if(!o.back&&!fits(st,tr)){
   if(++misfit>15){misfit=0;wantPlay=false;loadingNow=false;renderPlaying();toast('Few songs fit this station’s era and range. Loosen them under Tune.');return}
   return advance(st,{quiet:true})}
- misfit=0;
  /* the full song from YouTube, when it can be found */
- let yv=[];if(ytWanted()){ytLooking=tr.k;try{yv=ytLive(tr.k,await ytFind(tr,it))||[]}catch(e){}if(ytLooking===tr.k)ytLooking='';if(my!==tok)return}
+ let yv=[];if(ytWanted()){ytLooking=tr.k;try{yv=ytLive(tr,await ytFind(tr,it))||[]}catch(e){}if(ytLooking===tr.k)ytLooking='';if(my!==tok)return}
+ /* recording2: an explicit song with no upload marked clean and no clean preview is passed over */
+ const pv=prevOf(tr,it);
+ if(DB.clean&&!yv.length&&!pv&&expl(tr,it)){
+  if(++misfit>15){misfit=0;wantPlay=false;loadingNow=false;renderPlaying();toast('Most of these songs are explicit. To hear them, turn off Skip explicit songs in Settings, under Playback.');return}
+  return advance(st,{quiet:true})}
+ misfit=0;
  loadingNow=false;fails=0;
  if(DB.liked[tr.k])DB.liked[tr.k].lp=nowMs();
  {const ar=touchArtist(tr.a,it);if(!ar.p&&!(ar.w>0))tr.nu=1;ar.p++}
  DB.lastPlay[tr.k]=nowMs();startedAt=nowMs();
  if(!DB.hist.length||DB.hist[0].k!==tr.k||DB.hist[0].sid!==st.id)DB.hist.unshift({k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',art:it.art,url:it.url||'',alb:it.alb||'',g:it.g||'',sid:st.id,sn:st.name,ts:nowMs(),src:tr.tag||tr.src||'',rk:tr.rank||0,v:APP_LABEL});
- if(yv.length)au.useYt(yv,it.prev,tr.k,o.blend||0);else au.src=it.prev;au.song=tr.k;
+ if(yv.length)au.useYt(yv,pv,tr.k,o.blend||0);else au.src=pv;au.song=tr.k;
  albLevel(st);volTick();dzGain(tr);
  if(it.prev)beatLoad(it.prev,tr.k);
  if(wantPlay)au.play().catch(e=>{if(my===tok&&e&&e.name==='NotAllowedError'){wantPlay=false;renderPreview()}});
@@ -2489,6 +2514,7 @@ const ytRec=p=>[...new Set((p.match(YT_REC)||[]).map(x=>x.trim().replace('re rec
 const ytSecs=t=>{const p=String(t||'').split(':').map(Number);if(!p.length||p.some(isNaN))return 0;return p.reduce((a,b)=>a*60+b,0)};
 function ytPick(j,tr,it){
  if(it&&it.ov)it=Object.assign({},it,{ms:0,alb:''});/* another version's length and album say nothing about the song itself */
+ const wc=!!DB.clean&&expl(tr,it);/* recording2: only an upload marked clean will do */
  const want=norm(tr.t),ak=artistKey(tr.a),len=it&&it.ms?it.ms/1000:0,out=[],ownP=ytPlain(tr.t+' '+tr.a+' '+(it&&it.alb||'')),wantRec=ytRec(ytPlain(tr.t));
  if(!want||!ak)return [];
  /* 8.0: a song credited to two artists ("Calvin Harris & Dua Lipa") is filed on YouTube under the first one, the other named with a comma: the first name alone is enough */
@@ -2515,24 +2541,25 @@ function ytPick(j,tr,it){
   /* a band named Live (or Acoustic Alchemy): its own name in a title is not the kind of recording, and in "Live Forever (Live at Knebworth)" only the second 'live' is */
   const pt=ytPlain(title),has=pt.includes(base);let rest=ytPlain(title.replace(/[(\[](feat|ft|featuring|with)\b[^)\]]*[)\]]/ig,' '));rest=cut(rest,base);for(const p of parts)rest=cut(rest,p);if(albP.trim()&&!chArt)rest=cut(rest,albP);
   {let b=0;for(const m of rest.matchAll(new RegExp(YT_BAD.source,'g')))if(!(!has||chArt?ownP:tail).includes(' '+m[1]+' ')){b=1;break}
-   if(b)continue;const b2=YT_BAD2.exec(rest);if(b2&&!ownP.includes(b2[0]))continue}
+   if(b)continue;const b2=YT_BAD2.exec(wc?rest.replace(' radio edit ',' '):rest);if(b2&&!ownP.includes(b2[0]))continue}
   /* a stranger's own name among what is left: they play it themselves. Any other word nobody can explain makes a stranger's upload the last choice */
   const left=rest.split(' ').filter(w=>w&&!known.has(w)&&!YT_OK.test(w)),chW=ytPlain(((v.ownerText||v.longBylineText||{}).runs||[{}])[0].text).split(' ').filter(w=>w.length>2&&!YT_OK.test(w));
   if(!chArt&&(chW.length&&chW.every(w=>left.includes(w))||/公開/.test(title)))continue;
   /* S4: the explicit song is never answered with a cleaned-up copy; a different recording (Taylor's Version, live, mono...) must be the one asked for */
   const cln=/ (clean|censored|radio edit) /.test(pt)&&!/ (clean|censored) /.test(ownP);
-  if(cln&&it&&it.x)continue;
+  if(wc?!/ (clean|censored|radio edit) /.test(pt):cln&&it&&it.x)continue;
+  if(DB.clean&&/ explicit /.test(pt)&&!/ explicit /.test(ownP))continue;
   if(ytRec(rest)!==(has?ytRec(tail):wantRec))continue;
   /* S2: length is the strict judge, by kind of upload. The artist's own audio may run long (the tail is trimmed at the album length) but not short; anyone
      else's copy may be 3 s short or 2 s long at most, which removes nearly every sped-up or re-cut copy (4% faster on a 3-minute song is 7 s short); a music video that is
      further off, or a stranger's copy a few seconds LONG (silence at the ends), is a last resort (lo) that any exact upload beats */
   const off=len?Math.abs(secs-len):0,d=len?secs-len:0,aud=/ (official )?audio /.test(nt)||ch.endsWith(' topic');
   let lo=!chArt&&left.length||!jc&&YT_LAST.test(rest)&&!YT_LAST.test(ownP)?1:0;
-  if(len){if(chArt){if(aud?(d<-3||d>25):off>25)continue;if(!aud&&off>4||ch.endsWith(' topic')&&d>4)lo=1}else{if(d<-3||d>6)continue;if(d>2)lo=1}}
+  if(len){if(wc&&chArt){if(off>60)continue;if(off>4)lo=1}else if(chArt){if(aud?(d<-3||d>25):off>25)continue;if(!aud&&off>4||ch.endsWith(' topic')&&d>4)lo=1}else{if(d<-3||d>6)continue;if(d>2)lo=1}}
   else if(secs<60||secs>600)continue;
   const badges=JSON.stringify(v.ownerBadges||[]);
   let sc=-off/3-(lo?8:0);
-  if(cln&&it&&it.x===0)sc+=.5;
+  if(cln&&!wc)sc-=1;
   if(/ remaster(ed)? /.test(pt)!==/ remaster(ed)? /.test(ytPlain(tr.t)))sc-=.3;
   if(chArt)sc+=aks.indexOf(aks.find(a=>ch.startsWith(a)))>0?2.5:3;if(/VERIFIED_ARTIST/.test(badges))sc+=2;
   if(/ (official )?audio /.test(nt)||ch.endsWith(' topic'))sc+=2;
@@ -2542,7 +2569,7 @@ function ytPick(j,tr,it){
   {const m=nt.split(' '+want+' ').slice(1).map(x=>x.split(' ')[0]);if(m.length&&m.every(x=>x&&!/^(official|audio|video|lyrics?|lyric|hd|hq|4k|remaster(ed)?|visuali[sz]er|music|feat|ft|featuring|by|from|\d{4}|mv|explicit|clean|version|single|album|original|stereo|mono)$/.test(x)&&!aks.some(a=>a.split(' ')[0]===x)))sc-=3}
   if(ch.endsWith(' topic')||/ (official )?audio /.test(nt))CACHE.set('yta',v.videoId,1);
   if(!ok.some(o=>o.id===v.videoId))ok.push({id:v.videoId,sc,aud,lo,off})}
- ok.sort((a,b)=>b.sc-a.sc);const ids=ok.slice(0,3).map(x=>x.id);
+ ok.sort((a,b)=>b.sc-a.sc);const ids=ok.slice(0,3).map(x=>x.id);ids.all=ok.map(x=>x.id);ids.seen=out.length;
  /* S5: the best find is a music video or a loose match: worth one more search */
  ids.weak=!ok.length||!ok[0].aud||ok[0].lo||ok[0].off>3;return ids;
 }
@@ -2552,25 +2579,44 @@ const ytBusy=new Map();
 function ytShared(k){const c=CACHE.get('ytv',k,30*DAY);if(c!==undefined)return Promise.resolve(c);if(!DB.tok)return Promise.resolve(null);
  return apiPost('ytv?k='+encodeURIComponent(k),null,'GET').then(r=>{if(r.status!==200)return null;const e=(r.data.r||{})[k]||{no:[],ok:''};CACHE.set('ytv',k,e);return e}).catch(()=>null)}
 function ytTell(k,id,v){if(!DB.tok||!k||!id)return;const e=CACHE.get('ytv',k,30*DAY)||{no:[],ok:''};if(v==='ok'){if(e.ok===id||CACHE.get('ytok',k+id,30*DAY))return;CACHE.set('ytok',k+id,1)}apiPost('ytv',{k,id,v}).catch(()=>{})}
-function ytFind(tr,it){
- if(CACHE.get('ytx',tr.k,3*DAY)||DB.ytPause>nowMs())return Promise.resolve([]);
- const no=DB.ytNo&&DB.ytNo[tr.k],c=CACHE.get('yt',tr.k,30*DAY);if(c!==undefined)return Promise.resolve(no?c.filter(x=>!no.includes(x)):c);
- if(ytBusy.has(tr.k))return ytBusy.get(tr.k);
+/* a song's saved uploads: under its own name, a remix or live take apart, and apart again for the clean ones. Beside them, in 'ytq', the rules number and how good the find was:
+   e a sure one (kept 60 days), l a music video or a loose match (14), n nothing (4 days; 1 for a song that came out in the last 60 days) */
+const ytK=(tr,it)=>itKey(tr)+(DB.clean&&expl(tr,it)?'~clean':'');
+function ytHit(tr,it){const k=ytK(tr,it),c=CACHE.get('yt',k),q=CACHE.get('ytq',k);if(!c||!q||q.slice(1)!==String(RULES))return undefined;
+ const d=((it||tr.it||{}).d)||'',days={e:60,l:14}[q[0]]||(d&&nowMs()-Date.parse(d)<60*DAY?1:4);return CACHE.get('ytq',k,days*DAY)?c:undefined}
+const ytSave=(k,ids,q)=>{CACHE.set('yt',k,ids);CACHE.set('ytq',k,(ids.length?q:'n')+RULES)};
+/* YouTube refused three different songs in a row: that is trouble at YouTube, not three bad songs. What was written down in that spell is forgotten, and it is asked again in 10 minutes */
+let ytRun=[];const TIPMS=1200;
+/* again (recording6): 'Wrong version' with no spare left, or 'Find the full song': nothing saved is used, and the album and 'audio' are asked for from the start */
+function ytFind(tr,it,again){
+ const k=ytK(tr,it);if(!again&&(CACHE.get('ytx',k,3*DAY)||DB.ytPause>nowMs()))return Promise.resolve([]);
+ const no=(DB.ytNo||{})[tr.k],c=ytHit(tr,it),was=CACHE.get('yt',k);if(c!==undefined&&!again)return Promise.resolve(no?c.filter(x=>!no.includes(x)):c);
+ if(!again&&ytBusy.has(k))return ytBusy.get(k);
  const H=ytHttp();if(!H)return Promise.resolve([]);
  const ask=q=>H.request({url:'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',method:'POST',headers:{'Content-Type':'application/json'},
    data:{context:{client:{clientName:'WEB',clientVersion:'2.'+new Date().toISOString().slice(0,7).replace('-','')+'01.00.00',hl:'en',gl:cc()}},query:q,params:'EgIQAQ%3D%3D'},connectTimeout:8000,readTimeout:10000})
   .then(r=>{if(!(r.status>=200&&r.status<300))throw new Error('yt '+r.status);return typeof r.data==='string'?JSON.parse(r.data):r.data});
- const sh=ytShared(tr.k);
- const p=ask(tr.a+' '+tr.t).then(async j=>{let ids=ytPick(j,tr,it);
+ const cl=k.endsWith('~clean'),q=tr.a+' '+tr.t+(cl?' clean':''),more=q+(it&&it.alb&&!it.ov&&norm(it.alb)!==norm(tr.t)?' '+it.alb:'')+' audio';
+ /* speed4: the shared list's word is a tip, not something to wait for: 1.2 seconds more at most once YouTube has answered. The list knows songs by name only, so not for a remix or a clean copy */
+ let all=null,fresh=null;const sh=k===tr.k?ytShared(k):Promise.resolve(null),tip=()=>Promise.race([sh,sleep(TIPMS).then(()=>undefined)]);
+ const use=(ids,s)=>{ids=ids.filter(x=>!(s.no||[]).includes(x));/* recording7: the upload others proved goes first only when this phone's own search found and accepted it too */
+  return s.ok&&!(no||[]).includes(s.ok)&&ids[0]!==s.ok&&all&&all.includes(s.ok)?[s.ok,...ids.filter(x=>x!==s.ok)].slice(0,3):ids};
+ const p=ask(q).then(async j=>{let ids=ytPick(j,tr,it);
    /* S5: when the best find is a music video or a loose match, one more search that names the album and asks for the audio; both answers are ranked together */
-   if(ids.weak&&!TEST.noYt2){const j2=await ask(tr.a+' '+tr.t+(it&&it.alb&&norm(it.alb)!==norm(tr.t)?' '+it.alb:'')+' audio').catch(()=>null);if(j2)ids=ytPick({a:j,b:j2},tr,it)}
-   return [...ids]},async e=>{const s=await sh;if(s&&s.ok)return [s.ok];throw e})
-  .then(async ids=>{const s=await sh;if(s){ids=ids.filter(x=>!(s.no||[]).includes(x));if(s.ok&&!(no||[]).includes(s.ok)&&ids[0]!==s.ok)ids=[s.ok,...ids.filter(x=>x!==s.ok)].slice(0,3)}
-   CACHE.set('yt',tr.k,ids);return no?ids.filter(x=>!no.includes(x)):ids})
-  .finally(()=>ytBusy.delete(tr.k));
- ytBusy.set(tr.k,p);return p;
+   if((ids.weak||again)&&!TEST.noYt2){const j2=await ask(more).catch(()=>null);if(j2)ids=ytPick({a:j,b:j2},tr,it)}
+   /* recording5: an answer without a single readable video is a failure, not 'nothing found': nothing is written down */
+   if(ids.seen===0)throw new Error('yt unreadable');
+   const q=ids.weak?'l':'e';all=ids.all||[];ids=no?all.filter(x=>!no.includes(x)).slice(0,3):[...ids];fresh=ids;
+   const s=await tip();if(s)ids=use(ids,s);ytSave(k,ids,q);
+   /* a tip that comes late is kept for the next time; a song that plays is never switched */
+   if(s===undefined)sh.then(s=>{if(s&&CACHE.get('yt',k)===ids)ytSave(k,use(fresh,s),q)});
+   return ids}).catch(async e=>{if(again)throw e;const s=await tip();if(s&&s.ok&&!(no||[]).includes(s.ok))return [s.ok];/* older rules' choice is better than none */if(was&&was.length)return no?was.filter(x=>!no.includes(x)):was;throw e})
+  .finally(()=>{if(ytBusy.get(k)===p)ytBusy.delete(k)});
+ ytBusy.set(k,p);return p;
 }
-au.onYtFail=k=>{if(k)CACHE.set('ytx',k,1)};
+au.onYtFail=k=>{if(!k)return;const st=curSt(),tr=st&&st.now&&st.now.k===k?st.now:{k,t:''},x=ytK(tr);CACHE.set('ytx',x,1);
+ if(!ytRun.includes(x))ytRun.push(x);if(ytRun.length>=3){for(const y of ytRun)delete CACHE.ns('ytx')[y];ytRun=[];au.dead.clear();DB.ytPause=nowMs()+6e5;save()}};
+au.addEventListener('timeupdate',()=>{if(ytRun.length&&au.yt&&au.currentTime>5)ytRun=[]});
 /* ---------- no connection: hold the song, say so, and carry on from the same spot when the phone is back online ---------- */
 /* 21 Dec: one failed lookup in a weak spot used to stop the radio for good. Now it tries again by itself, after 3, 10 and 30 seconds and then less often, for about an
    hour, or at once when the phone says it is back online; pause stops it. A live station that breaks off is asked for again the same way, starting after 1 second.
@@ -2605,7 +2651,7 @@ function placeSave(){placeAt=nowMs();const tr=(curSt()||{}).now,t=au.currentTime
 function placeBack(){try{const r=JSON.parse(localStorage.getItem(PLACE)||'null'),tr=(curSt()||{}).now;if(r&&tr&&r.k===tr.k&&r.at>15)NET.resume=r}catch(e){}}
 au.addEventListener('timeupdate',()=>{if(nowMs()-placeAt>5000)placeSave()});
 /* a song could not be looked up. When the radio chose it (not a tap on that very song), a song in line that is already looked up goes first, once; otherwise the song waits */
-function playFail(st,o){const x=st.now,i=o.auto&&!NET.sw&&wantPlay&&navigator.onLine!==false?st.queue.findIndex(q=>q.it||CACHE.get('it',q.k,60*DAY)):-1;
+function playFail(st,o){const x=st.now,i=o.auto&&!NET.sw&&wantPlay&&navigator.onLine!==false?st.queue.findIndex(q=>q.it||CACHE.get('it',itKey(q),60*DAY)):-1;
  if(i<0){netWait(st);return}
  NET.sw=true;const q=st.queue.splice(i,1)[0];st.queue.unshift(x);st.plays--;st.now=(st.past||[]).pop()||null;playTrack(st,q,{auto:1})}
 /* moves on to the next song. Returns false when there is nothing left to play. */
@@ -2683,7 +2729,7 @@ function songEnd(tr,d){if(!au.yt||!tr||!(d>0))return d;const id=au.src.slice(-11
 function blendTick(){
  const st=curSt();if(!st||!st.now||!au.yt||!wantPlay||au.paused||loadingNow||leftTok===tok)return;
  const t=au.currentTime||0,d=au.duration;if(!(d>0)||!isFinite(d))return;
- const end=songEnd(st.now,d),nx=st.queue[0],ids=nx&&nx.it&&!IOS&&ytLive(nx.k,CACHE.get('yt',nx.k,30*DAY));
+ const end=songEnd(st.now,d),nx=st.queue[0],ids=nx&&nx.it&&!IOS&&ytLive(nx,ytHit(nx));
  /* Up next can change after a song starts: the song now first in line is looked up once */
  if(nx&&!IOS&&!ids&&!nxAsked.has(nx.k)&&ytWanted()){nxAsked.add(nx.k);(nx.it?Promise.resolve(nx.it):ensureIT(nx,false)).then(x=>x&&ytFind(nx,x)).catch(()=>{})}
  if(ids&&ids.length&&(t>15||end-t<35)){au.prep(ids[0]);sbOf(ids[0]);if(DB.lyr!==false&&xfAuto()&&!lyAsked.has(nx.k)){lyAsked.add(nx.k);lyricsOf(nx).catch(()=>{})}}
@@ -2935,7 +2981,7 @@ function thumbOf(tr,big){
  /* a radio station: its initials, or the cover of the song it says is on air */
  if(tr.live){const a=tr.song&&tr.song.art;return a?`<img src="${esc(big?bigArt(a):a)}" alt="" loading="lazy" data-fb="${esc(tr.t)}">`:tile(tr.t)}
  /* 21 Dec (H3): the initials are there from the start and the picture fades in over them, so there is never an empty square */
- const a=tr.it&&tr.it.art||tr.art||(CACHE.get('it',tr.k)||{}).art||'',u=a?(big?bigArt(a):a):tr.caa?'https://coverartarchive.org/release/'+tr.caa+'-250.jpg':'',ask=!a&&tr.k&&tr.t&&CACHE.get('it',tr.k)!==0;
+ const a=tr.it&&tr.it.art||tr.art||(CACHE.get('it',itKey(tr))||{}).art||'',u=a?(big?bigArt(a):a):tr.caa?'https://coverartarchive.org/release/'+tr.caa+'-250.jpg':'',ask=!a&&tr.k&&tr.t&&CACHE.get('it',itKey(tr))!==0;
  if(ask){if(COV.want.size>3000)COV.want.clear();COV.want.set(tr.k,{k:tr.k,t:tr.t,a:tr.a,iid:tr.iid,cc:tr.cc});covKick()}
  return `<span class="tb"${ask?` data-cv="${esc(tr.k)}"`:''}>${tile(tr.a)}${u?covImg(u):''}</span>`;
 }
@@ -3446,6 +3492,18 @@ async function aiSend(st,tr,ev,say,btn){
 /* 9.4.1 (David: a skip for a live take with an interview over it got no mention): the recording was wrong, not the song.
    That YouTube upload is never used for the song again (the next best one is), and the skip is taken back. */
 const WRONGREC=/\b(cover|a cover version|covered by|live (version|recording|take)|interview|talk(ing|s)? over|someone talking|people talking|speaking|spoken|commentary|wrong version|not the (original|real|studio)|different version|crowd noise)\b/i;
+/* recording6: no spare is left (wrong), or only the preview was found: Apple is asked again, since a wrong length may have been the reason, then YouTube with the album and the word
+   'audio'. What plays goes on until there is an answer; nothing saved is lost when a search fails, and nothing happens when another song has started by then */
+async function findFull(st,tr,wrong){
+ if(navigator.onLine===false){toast('Offline. Try this again when you’re back.');return}
+ if(findFull.k===tr.k)return;findFull.k=tr.k;const my=tok;toast('Looking for another recording of '+tr.t+'…');
+ let ids=null;try{const it=await itLook(tr,true).catch(()=>null);
+  if(it){it.rv=RULES;CACHE.set('it',itKey(tr),it);tr.it=it}
+  ids=(await ytFind(tr,tr.it||null,1)).filter(x=>!au.dead.has(x))}catch(e){}finally{findFull.k=''}
+ if(my!==tok||curSt()!==st||st.now!==tr)return;
+ if(ids&&ids.length){delete CACHE.ns('ytx')[ytK(tr)];DB.ytPause=0;save();toast('Found another recording of '+tr.t+'.');playTrack(st,tr,{});return}
+ if(!ids){toast('That search didn’t go through. Try again in a moment.');return}
+ toast('No other full recording found. Playing the preview.');if(wrong)playTrack(st,tr,{})}
 function wrongRec(st,tr){
  if(tr.yid){const L=(DB.ytNo=DB.ytNo||{})[tr.k]||[];if(!L.includes(tr.yid)){DB.ytNo[tr.k]=L.concat(tr.yid).slice(-5);ytTell(tr.k,tr.yid,'no')}}
  if(tr.dis){const ak=artistKey(tr.a);if(tr.dwd)A(ak).w-=tr.dwd;if(tr.sdw)stTaste(st,ak,-tr.sdw);tr.dwd=tr.sdw=tr.dis=0;if(st.no)delete st.no[tr.k];delete DB.disliked[tr.k];if(DB.dl)delete DB.dl[tr.k]}
@@ -3791,6 +3849,7 @@ function albLevel(st){if(st.id==='album'&&st.lvl===undefined){const L=[st.now,..
 function dzGain(tr){const L=dzGain.live=dzGain.live||new Set();if(!DB.tok||TEST.noDzGain||L.has(tr.k)||tr.file||CACHE.get('dzg',tr.k)!==undefined)return;L.add(tr.k);
  (async()=>{const s=await apiPost('dz/search?q='+encodeURIComponent('artist:"'+tr.a+'" track:"'+tr.t.replace(/\s*[\(\[].*$/,'')+'"')+'&limit=5',null,'GET');if(s.status!==200||!s.data||!Array.isArray(s.data.data))return;
   const hit=s.data.data.find(x=>x&&x.artist&&artistKey(x.artist.name||'')===artistKey(tr.a)&&baseT(x.title)===baseT(tr.t));if(!hit){CACHE.set('dzg',tr.k,0);return}
+  if(hit.explicit_lyrics)dzMark(tr.t,tr.a);
   const r=await apiPost('dz/track/'+(+String(hit.id).replace(/\D/g,'')),null,'GET');if(r.status===200&&r.data&&r.data.id)CACHE.set('dzg',tr.k,Math.round((+r.data.gain||0)*10)/10)})().catch(()=>{}).finally(()=>L.delete(tr.k))}
 let volT=0,LV={k:'',v:1,to:1};
 function volTick(){
@@ -4394,7 +4453,7 @@ function optionsSheet(){
  ${o('addpl',svgPlusBig,'Add to a playlist',`Keep ${esc(tr.t)} in a playlist of your own`)}
  ${o('openam',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>`,'Open in '+esc(appName()),esc($('openHint').textContent))}
  ${o('sendsong',icShare,'Send this song','')}
- ${au.yid&&au.yid.k===tr.k?o('wrongver',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-4l2 2M20 3v4h-4M20 15a8 8 0 0 1-14 4l-2-2M4 21v-4h4"/></svg>`,'Wrong version','Live, a cover, a different cut? Play another recording of this song.'):''}
+ ${au.yid&&au.yid.k===tr.k?o('wrongver',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-4l2 2M20 3v4h-4M20 15a8 8 0 0 1-14 4l-2-2M4 21v-4h4"/></svg>`,'Wrong version','Live, a cover, a different cut? Play another recording of this song.'):ytWanted()&&!tr.live&&!tr.file&&tr.t?o('findfull',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>`,'Find the full song','This is the 30-second preview. Search again for the whole recording.'):''}
  ${o('tired',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>`,'Hide this song for a month',`Hide ${esc(tr.t)} for a month. It isn’t a dislike.`)}
  ${o('ban',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>`,'Never play '+esc(tr.a),`Keep ${esc(tr.a)} off this station, or off every station`)}
  ${o('seedthis',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>`,'Start a station from this song',`A new station built around ${esc(tr.t)}`)}
@@ -4488,7 +4547,9 @@ $('sheetBody').addEventListener('click',e=>{
  if(libAct(act,o))return;
  if(act==='tired'){tiredOf();return}
  /* S11: one tap for 'this is the wrong recording': the upload is retired (here, and reported to the shared list), nothing counts against the song, and the next best upload plays from the start */
- if(act==='wrongver'){const st=curSt(),tr=st&&st.now,y=au.yid;closeSheet();if(tr&&y&&y.k===tr.k){tr.yid=y.id;wrongRec(st,tr);save();toast('Trying another recording of '+tr.t+'.');playTrack(st,tr,{})}return}
+ if(act==='wrongver'){const st=curSt(),tr=st&&st.now,y=au.yid;closeSheet();if(tr&&y&&y.k===tr.k){tr.yid=y.id;wrongRec(st,tr);save();
+  if((ytHit(tr)||[]).some(x=>!DB.ytNo[tr.k].includes(x)&&!au.dead.has(x))){toast('Trying another recording of '+tr.t+'.');playTrack(st,tr,{})}else findFull(st,tr,1)}return}
+ if(act==='findfull'){const st=curSt(),tr=st&&st.now;closeSheet();if(tr)findFull(st,tr,0);return}
  if(act==='aisend'&&AIQ){aiSend(AIQ.st,AIQ.tr,AIQ.ev,$('aiIn').value,o);return}
  if(act==='aist'&&st){aiSend(st,null,'',$('aiSt').value,o);return}
  if(act==='aiforget'&&st){/* a mood station's feel is its own recipe, not a note */const K=['cn','cl','kw','tp'].concat(/^mood:/.test(st.sk||'')?[]:'fe'),was={};for(const k of K)if(st[k]!==undefined){was[k]=st[k];delete st[k]}
@@ -5283,7 +5344,7 @@ function aboutSheet(){
  if(setPg==='play')return back+`<section class="rows">${ytHttp()?IYT()?sw('ytI','Full songs','From YouTube, while Cyren is on screen: tap the video once to start. With the screen locked, 30-second previews play.',DB.ytI===true,'id="ytSw"'):sw('yt','Full songs',natHttp()?'From YouTube. Off plays 30-second previews.':'From YouTube. They stop when an iPhone locks.',DB.yt!==false,'id="ytSw"'):''}
  ${IOS?'':`<div class="kv srow"><span><label for="chg"><b>Song changes</b></label></span><select id="chg" name="chg" ${SEL}>${[['off','Off'],['fade','Fade'],['auto','Blend, Cyren chooses'],['3','Blend 3 seconds'],['6','Blend 6 seconds'],['12','Blend 12 seconds']].map(([k,t])=>`<option value="${k}" ${chgOf()===k?'selected':''}>${t}</option>`).join('')}</select></div>
  ${sw('level','Even volume','Plays loud and quiet songs at about the same level.',DB.level!==false)}`}
- ${sw('clean','Skip explicit songs','',DB.clean,'id="cleanSw"')}
+ ${sw('clean','Skip explicit songs','Plays clean versions where they exist and skips the rest. Uses Apple’s and Deezer’s labels. A few songs have none.',DB.clean,'id="cleanSw"')}
  ${sw('hol','Holiday songs','Off keeps Christmas and other holiday songs out of every station and chart.',DB.hol,'id="holSw"')}</section>${N()&&N().floating?`<div id="flt">${fltHtml(sw)}</div>`:''}`;
  if(setPg==='ai')return back+`<section class="rows">${sw('ai','Tell Cyren','“Say why” after you like, dislike or skip a song, and a Tell Cyren box in each station.',DB.ai!==false)}</section>${DB.aim?`<section><h3>Cyren remembers</h3><p class="sub">${esc(DB.aim)}</p><button class="btn" data-o="aimforget">Forget this</button></section>`:''}`;
  if(setPg==='acct')return back+`<section class="rows"><div class="kv srow"><span><b>Signed in as ${esc(DB.me||'')}</b><small>${DB.own?'Owner':''}</small></span><button class="btn" data-o="signout">Sign out</button></div></section>`;
@@ -6192,7 +6253,7 @@ addEventListener('hashchange',route);
  renderApp();
  route();bgGo();
  acctCheck();setTimeout(syncNow,TEST.fast?200:1500);
- if(st&&st.now&&st.now.it&&!ytWanted()&&st.now.it.prev){au.src=st.now.it.prev;au.song=st.now.k}
+ if(st&&st.now&&st.now.it&&!ytWanted()&&prevOf(st.now,st.now.it)){au.src=prevOf(st.now,st.now.it);au.song=st.now.k}
  placeBack();
  setTimeout(()=>updateCheck(false),4000);
  const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
