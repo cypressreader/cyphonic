@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-tWKlTavwyB1fMayysf4C7jwTaesPdJccy6wDPuxN7PQ=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-rdhh9cmo6y0yeHqY1MeNrg7uNVXVRLrGVYvkjEy+mxI=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1393,7 +1393,26 @@ try{for(const n of ['lrc','cred','cred2','tag','tag2','chart','chart2','live'])l
 const none=e=>{if(e&&(e.status===404||e.status===400))return 0;throw e};
 
 /* ---------- asking the web ---------- */
+/* survival5: the repairs file (repairs.json, on its own branch). Four things can be put right for everyone without a new version: the names of ListenBrainz's two lists, the
+   addresses of the live radio lists, a music service switched off, and one short notice in Settings. It holds settings, never code: each value is checked here, and anything
+   odd is left out. The last good one is kept (localStorage cyphonic.fix); an older one (n is lower or the same) is never taken. scripts/repairs/check.js runs this very piece */
+/* repairs:begin */
+const FIXSRC=['yt','apple','dz','lb','ab','mb','wiki','lyrics','radio'],fixClean=j=>{if(!j||typeof j!=='object'||Array.isArray(j)||!Number.isSafeInteger(j.n)||j.n<1||j.n>1e6)return null;const o={n:j.n};
+ for(const k of ['algR','algA'])if(typeof j[k]==='string'&&/^session_based_[A-Za-z0-9_]{20,140}$/.test(j[k]))o[k]=j[k];
+ if(Array.isArray(j.rb)){const l=[...new Set(j.rb.filter(x=>typeof x==='string'&&/^https:\/\/[a-z]{2}\d{1,2}\.api\.radio-browser\.info$/.test(x)))].slice(0,4);if(l.length)o.rb=l}
+ /* songs are found at Apple or at Deezer: the two are never off together */
+ if(Array.isArray(j.off)){let l=FIXSRC.filter(x=>j.off.includes(x));if(l.includes('apple'))l=l.filter(x=>x!=='dz');if(l.length)o.off=l}
+ if(typeof j.say==='string'){const s=j.say.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,' ').replace(/\s+/g,' ').trim();if(s&&s.length<=120&&!/https?:|www\.|[<>]/i.test(s))o.say=s}
+ return o};
+/* repairs:end */
+const FIXURL='https://raw.githubusercontent.com/cypressreader/cyphonic/repairs/repairs.json',FIXK='cyphonic.fix';let FIX={n:0},fixAt=0;
+try{FIX=fixClean(JSON.parse(localStorage.getItem(FIXK)))||FIX}catch(e){}
+const FIXH={apple:/^https:\/\/(itunes\.apple\.com|rss\.marketingtools\.apple\.com)\//,lb:/^https:\/\/([\w-]+\.)*listenbrainz\.org\//,ab:/^https:\/\/([\w-]+\.)*acousticbrainz\.org\//,mb:/^https:\/\/([\w-]+\.)*musicbrainz\.org\//,wiki:/^https:\/\/\w+\.wikipedia\.org\//,lyrics:/^https:\/\/lrclib\.net\//,radio:/^https:\/\/\w+\.api\.radio-browser\.info\//};
+const fixOff=k=>!!FIX.off&&FIX.off.includes(k),fixNo=u=>!!FIX.off&&FIX.off.some(k=>FIXH[k]&&FIXH[k].test(u));
+async function fixLook(){if(TEST.fast&&!TEST.fix||Date.now()-fixAt<6*3600e3||navigator.onLine===false)return;fixAt=Date.now();
+ try{const j=fixClean(await getJSON(FIXURL,{tries:1,timeout:12000}));if(!j||j.n<=FIX.n)return;const say=FIX.say;FIX=j;localStorage.setItem(FIXK,JSON.stringify(j));if(say!==j.say)reAbout()}catch(e){fixAt=Date.now()-5.5*3600e3/* nothing came: again in half an hour */}}
 async function fetchT(url,ms){
+ if(fixNo(String(url)))throw Object.assign(new Error('switched off'),{status:410});
  const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
  /* inside the Android app, a request the page itself could not make (or that was turned away) is tried once more through the phone directly */
  const H=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.CapacitorHttp;
@@ -1443,7 +1462,7 @@ const itq={q:[],busy:false,last:0,cool:0,at:[],
    lookups by Apple's own song number still go to Apple. A Deezer song's number starts with 'dz' (its artist's and
    album's too), so later lookups for it go to Deezer on any device; its preview is a fixed address on Cyren's server. */
 const IOSWEB=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const dzWant=u=>{const m=/\/(search|lookup)\?/.exec(u);if(!m||u.indexOf('itunes.apple.com')<0&&u.indexOf(IT)!==0)return false;return m[1]==='lookup'?/[?&]id=dz/.test(u):IOSWEB&&!N()};
+const dzWant=u=>{const m=/\/(search|lookup)\?/.exec(u);if(!m||u.indexOf('itunes.apple.com')<0&&u.indexOf(IT)!==0)return false;return m[1]==='lookup'?/[?&]id=dz/.test(u):IOSWEB&&!N()&&!fixOff('dz')||fixOff('apple')};
 const dzIt=(d,al)=>{al=d.album||al||{};return {wrapperType:'track',kind:'song',trackId:'dz'+d.id,trackName:d.title,artistName:(d.artist||{}).name,artistId:'dz'+(d.artist||{}).id,collectionName:al.title||'',collectionId:al.id?'dz'+al.id:0,
  previewUrl:'https://cypressreader.com/Cyren/api/dzp/'+d.id,artworkUrl100:al.cover_big||al.cover_medium||'',trackViewUrl:'',primaryGenreName:al.gn||'',releaseDate:al.release_date||'',trackExplicitness:d.explicit_lyrics?'explicit':'notExplicit',trackTimeMillis:(d.duration||0)*1000,trackNumber:d.track_position||0}};
 async function dzGet(url){const q=new URL(url,location.href).searchParams,id=q.get('id')||'',isA=q.get('attribute')==='artistTerm';
@@ -1552,13 +1571,13 @@ function resolveSong(t,a){return cached('rs',keyOf(t,a),90*DAY,async()=>{
   const hit=ok.find(x=>norm(x.t)===nt)||ok.find(x=>norm(x.t).startsWith(nt)||nt.startsWith(norm(x.t)));
   return hit?hit.r:0})}
 function simRec(r){return cached('simrec',r,21*DAY,async()=>{
-  const l=await getJSON(LABS+'/similar-recordings/json?recording_mbids='+r+'&algorithm='+ALG_R,{timeout:20000});
+  const l=await getJSON(LABS+'/similar-recordings/json?recording_mbids='+r+'&algorithm='+(FIX.algR||ALG_R),{timeout:20000});
   return (Array.isArray(l)?l:[]).filter(x=>x.recording_name&&x.artist_credit_name).slice(0,100).map(x=>[x.recording_mbid,x.recording_name,x.artist_credit_name,x.score,x.caa_release_mbid||'',x.caa_id||0])})}
 function artistMbid(r){return cached('am',r,180*DAY,async()=>{
   const j=await getJSON(LB+'/metadata/recording/?recording_mbids='+r+'&inc=artist');
   const a=j&&j[r]&&j[r].artist&&j[r].artist.artists;return a&&a[0]?a[0].artist_mbid:0})}
 function simArt(m){return cached('simart',m,30*DAY,async()=>{
-  const l=await getJSON(LABS+'/similar-artists/json?artist_mbids='+m+'&algorithm='+ALG_A,{timeout:20000});
+  const l=await getJSON(LABS+'/similar-artists/json?artist_mbids='+m+'&algorithm='+(FIX.algA||ALG_A),{timeout:20000});
   return (Array.isArray(l)?l:[]).filter(x=>x.name).slice(0,60).map(x=>[x.name,x.type||'',x.score])})}
 
 /* ---------- tempo and energy, where free data has it (AcousticBrainz, measured from the recording itself) ---------- */
@@ -2278,7 +2297,7 @@ const IYT=()=>IOSWEB&&!natHttp();
 /* 7.1 (David: "How do they hear the full song the way the app does?"): on an iPhone's browser full songs are a switch,
    off unless chosen (DB.ytI). The video shows on the cover, is tapped once to start, then the next ones start by
    themselves on the same player; with the screen locked an iPhone stops web videos, so previews play then */
-const ytWanted=()=>!!ytHttp()&&(IYT()?DB.ytI===true&&!document.hidden:DB.yt!==false);
+const ytWanted=()=>!!ytHttp()&&!fixOff('yt')&&(IYT()?DB.ytI===true&&!document.hidden:DB.yt!==false);
 /* the YouTube player's own page script, loaded the first time a full song is wanted */
 let ytApiP=null;
 function ytApi(){
@@ -4213,10 +4232,10 @@ function factsOf(tr){return cached('facts',artistKey(tr.a),90*DAY,async()=>{
  if(got.P264)out.push(['Labels',got.P264.slice(0,4).join(', ')]);
  return out.length?out:0})}
 /* ---------- live radio: real stations from radio-browser.info, an open list kept by listeners (no key) ---------- */
-const RB=['https://de1.api.radio-browser.info','https://nl1.api.radio-browser.info','https://at1.api.radio-browser.info'];
+const RB=['https://de1.api.radio-browser.info','https://fi1.api.radio-browser.info','https://at1.api.radio-browser.info'],rbs=()=>[...new Set((FIX.rb||[]).concat(RB))];
 const LIVEG=[['jazz','Jazz'],['classical','Classical'],['rock','Rock'],['indie','Indie'],['pop','Pop'],['electronic','Electronic'],['hip-hop','Hip-hop'],['soul','Soul'],['blues','Blues'],['country','Country'],['ambient','Ambient'],['oldies','Oldies'],['latin','Latin'],['reggae','Reggae'],['metal','Metal'],['news','News']];
 function liveList(q){return cached('live2',q,DAY,async()=>{let err;
- for(const h of TEST.radio?[TEST.radio]:RB){try{const j=await getJSON(h+'/json/stations/search?'+q+'&order=clickcount&reverse=true&limit=400&hidebroken=true&is_https=true',{tries:1,timeout:12000}),seen=new Set(),me=cc().toUpperCase();
+ for(const h of TEST.radio?[TEST.radio]:rbs()){try{const j=await getJSON(h+'/json/stations/search?'+q+'&order=clickcount&reverse=true&limit=400&hidebroken=true&is_https=true',{tries:1,timeout:12000}),seen=new Set(),me=cc().toUpperCase();
   /* the most listened-to first, with stations from the listener's own country ahead of the rest */
   return (Array.isArray(j)?j:[]).filter(s=>/^https:/.test(s.url_resolved||'')&&!s.hls&&/mp3|aac/i.test(s.codec||'')&&s.name&&!(/tag=news/.test(q)&&/music|hits|house|dance|club|edm|techno|pop|rock|jazz|chart|dj|oldies|country/i.test(s.tags||''))&&!seen.has(norm(s.name))&&seen.add(norm(s.name))).sort((a,b)=>(b.countrycode===me)-(a.countrycode===me)).slice(0,120)
    .map(s=>({u:s.url_resolved,n:s.name.trim(),c:s.country||'',g:String(s.tags||'').split(',').filter(Boolean).slice(0,3).join(', '),f:/^https:/.test(s.favicon||'')?s.favicon:'',h:/^https?:/.test(s.homepage||'')?s.homepage:'',id:s.stationuuid}))}catch(e){err=e}}
@@ -5483,7 +5502,7 @@ function aboutSheet(){
  :'<section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>'}`;
  if(setPg==='about')return back+`<section><h3>${v}</h3><p class="sub">Free. No account. Everything stays on this phone.</p><p class="fine">No song repeats within 3 hours, and no artist plays twice in a row.</p><p class="fine">Music data: ListenBrainz, MusicBrainz, AcousticBrainz, Apple, YouTube, LRCLIB, Wikipedia</p></section>`;
  const lost=GATE&&DB.tok&&ACT.fail&&nowMs()-(DB.tokAt||0)>7*DAY;
- return `${lost?`<section class="rows" id="srvLost"><div class="srow" style="align-items:flex-start;padding:12px 0 4px"><i class="sic">${ic('<path d="M7 18h10.5M20.4 16.4A4 4 0 0 0 17.5 10h-.6A6 6 0 0 0 9 6.3M6.3 9.4A4.4 4.4 0 0 0 7 18"/><path d="M4 4l16 16"/>')}</i><span><b>Cyren’s server hasn’t answered${DB.tokAt?' since '+when(DB.tokAt):' for a while'}</b><small style="display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px">Music still works. Your stations are safe on this phone.</small><button class="txtb" data-o="backup">Save a backup</button></span></div></section>`:''}${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<h3 class="sgh">Listening</h3><section class="rows">${row('play','Playback',ytHttp()&&(IYT()?DB.ytI===true:DB.yt!==false)?'Full songs':'Previews','','<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>','Full songs or previews, how songs change')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off','','<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>','The words, following the song')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk],'','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>','Dark, light or follow your phone')}${row('app','Music app',esc(appName()),'','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>','Where a song opens in full')}</section>
+ return `${FIX.say?`<section class="rows" id="fixSay"><div class="srow" style="align-items:flex-start;padding:12px 0"><i class="sic">${ic('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.2"/>')}</i><span>${esc(FIX.say)}</span></div></section>`:''}${lost?`<section class="rows" id="srvLost"><div class="srow" style="align-items:flex-start;padding:12px 0 4px"><i class="sic">${ic('<path d="M7 18h10.5M20.4 16.4A4 4 0 0 0 17.5 10h-.6A6 6 0 0 0 9 6.3M6.3 9.4A4.4 4.4 0 0 0 7 18"/><path d="M4 4l16 16"/>')}</i><span><b>Cyren’s server hasn’t answered${DB.tokAt?' since '+when(DB.tokAt):' for a while'}</b><small style="display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px">Music still works. Your stations are safe on this phone.</small><button class="txtb" data-o="backup">Save a backup</button></span></div></section>`:''}${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<h3 class="sgh">Listening</h3><section class="rows">${row('play','Playback',ytHttp()&&(IYT()?DB.ytI===true:DB.yt!==false)?'Full songs':'Previews','','<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>','Full songs or previews, how songs change')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off','','<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>','The words, following the song')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk],'','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>','Dark, light or follow your phone')}${row('app','Music app',esc(appName()),'','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>','Where a song opens in full')}</section>
  <h3 class="sgh">Your stations</h3><section class="rows">${row('','Your taste','','taste','<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>','Artists you like and ones to play less')}${row('lb','Better suggestions',DB.lbu?'On':'Off','','<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>','Learn from your plays on ListenBrainz')}${row('ai','Tell Cyren',aiOn()?'On':'Off','','<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/>','Say why a song was wrong, in a sentence')}</section>
  <h3 class="sgh">Your data</h3><section class="rows">${DB.tok?row('acct','Account',esc(DB.me||''),'','<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',''):''}${DB.own?row('people','People','','','<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/>','Who can use this Cyren'):''}${row('backup','Backup and reset','','','<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 17v3h16v-3"/>','Save everything to a file, or start over')}</section>
  <h3 class="sgh">Cyren</h3>
@@ -5815,7 +5834,7 @@ async function worldDecade(c,d){
 }
 /* from this artist to that one: a path through artists their listeners share, played a few songs at each stop */
 function simIds(m){return cached('simid',m,30*DAY,async()=>{
- const l=await getJSON(LABS+'/similar-artists/json?artist_mbids='+m+'&algorithm='+ALG_A,{timeout:20000});
+ const l=await getJSON(LABS+'/similar-artists/json?artist_mbids='+m+'&algorithm='+(FIX.algA||ALG_A),{timeout:20000});
  return (Array.isArray(l)?l:[]).filter(x=>x.name&&x.artist_mbid).slice(0,60).map(x=>[x.name,x.artist_mbid])})}
 async function nameMbid(a){const l=await lbSearch(a),ak=artistKey(a),h=l.find(x=>artistKey(x.a)===ak)||l.find(x=>artistKey(x.a).includes(ak));return h?[h.a,await artistMbid(h.r)]:0}
 async function tripPath(a,b){
@@ -6442,6 +6461,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it&&!ytWanted()&&st.now.it.prev){au.src=st.now.it.prev;au.song=st.now.k}
  placeBack();
  setTimeout(()=>updateCheck(false),4000);
+ setTimeout(fixLook,TEST.fast?50:2500);setInterval(fixLook,TEST.fast?1e9:9e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fixLook()});
  const n=N();if(n&&n.launchCmd){/* the alarm here and in Android are the same: known here, Android is told (on or off); not known here (saved data that could not be read), Android's is kept and shown */
   if(DB.wake)wakeArm();else if(n.alarmIs)n.alarmIs({}).then(r=>{if(r&&r.on&&!DB.wake){DB.wake={on:true,h:r.h,m:r.m};save()}}).catch(()=>{});n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
 })();
