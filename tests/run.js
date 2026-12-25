@@ -2644,6 +2644,43 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
 
+  tests['library1: a long playlist stays whole through a restart and a look at the account'] = async () => {
+    const R = await acctRig(), N = 120, pl = { id: 'big', name: 'Kitchen Friday', ts: 1, tracks: Array.from({ length: N }, (_, i) => ({ t: 'Tune ' + i, a: 'Band ' + i, alb: 'Album ' + i })) }, info = p => S(p, () => { const s = curSt() || DB.stations.find(x => x.id === 'pl_big'); return { n: s.queue.length, first: s.queue[0].t, last: s.queue[s.queue.length - 1].t, alb: s.queue[s.queue.length - 1].alb, now: s.now.t }; });
+    try {
+      const A = await R.dev('d0', { playlists: [pl] }); await S(A, () => playPlaylist(DB.playlists[0], 0, false)); await A.waitForFunction(() => curSt().now && curSt().queue.length === 119); await S(A, () => saveNow()); await A.reload(); await A.waitForFunction(() => !!window.__cy);
+      let x = await info(A); const i0 = +x.now.slice(5);/* a song the stand-in Apple does not know is passed over */ ok(i0 < 9 && x.n === N - 1 - i0 && x.first === 'Tune ' + (i0 + 1) && x.last === 'Tune 119' && x.alb === 'Album 119', 'after a restart all 119 are still waiting: ' + JSON.stringify(x));
+      await R.sync(A); eq(R.srv().stations.find(s => s.id === 'pl_big').queue.length, 12, 'the account keeps its short copy, as before');
+      /* another device changes something; the phone has moved on to another station */
+      await S(A, () => { DB.cur = null; save(); }); await R.sync(A); const B = await R.dev('d1'); await S(B, () => { const s = DB.stations.find(x => x.id === 'pl_big'); s.saved = false; s.when = Date.now(); s.plays = 1; save(); }); await R.sync(B, A);
+      eq((await info(A)).n, N - 1 - i0, 'the short copy never replaces the longer list');
+      await S(B, () => { const s = DB.stations.find(x => x.id === 'pl_big'); s.past = [s.now]; s.now = s.queue[2]; s.queue = s.queue.slice(3); s.when = Date.now(); save(); }); await R.sync(B, A); x = await info(A);
+      ok(x.now === 'Tune ' + (i0 + 3) && x.n === N - 4 - i0 && x.first === 'Tune ' + (i0 + 4), 'moved on there: the list goes on from that song, still whole: ' + JSON.stringify(x));
+      /* a very long one is kept small */
+      const size = await S(A, () => { const s = DB.stations.find(x => x.id === 'pl_big'), it = { t: 'x', a: 'y', art: 'https://art.test/' + 'z'.repeat(90), prev: 'https://audio.test/' + 'z'.repeat(90), url: 'https://x.test/' + 'z'.repeat(90) }; s.queue = Array.from({ length: 1500 }, (_, i) => ({ k: 'band ' + i + '|a song name ' + i, t: 'A song name ' + i, a: 'Band ' + i, alb: 'An album ' + i, src: 'pl', it })); saveNow(); const o = JSON.parse(localStorage.getItem('cyphonic.v1')).stations.find(x => x.id === 'pl_big'); return [o.queue.length, JSON.stringify(o.queue).length]; });
+      ok(size[0] === 1000 && size[1] < 16e4, '1,000 songs at most, in short rows: ' + size);
+    } finally { await R.close(); }
+  };
+  tests['library1: a playlist ends and goes on with songs like it; the switch, Stop and the sleep timer'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } }), T = [['Dreams', 'Fleetwood Mac'], ['Holocene', 'Bon Iver'], ['Let It Happen', 'Tame Impala'], ['Go Your Own Way', 'Fleetwood Mac'], ['Skinny Love', 'Bon Iver']];
+    const play = (i, id) => S(page, ([T, i, id]) => { DB.playlists = [{ id: 'kf', name: 'Kitchen Friday', ts: 1, tracks: T.map(([t, a]) => ({ t, a })) }]; playPlaylist(DB.playlists[0], 0, false); }, [T.slice(i), i, id]), next = () => S(page, () => advance(curSt()));
+    const lined = () => page.waitForFunction(() => { const s = curSt(); return s && s.queue.some(q => q.go); }, null, { timeout: 12000 });
+    await play(0); await page.waitForFunction(() => curSt().now && curSt().now.t === 'Dreams'); ok(!await S(page, () => curSt().queue.some(q => q.go)), 'with four songs left nothing is added'); await next(); await lined();
+    await next(); await next(); await next(); ok(await S(page, () => curSt().id === 'pl_kf' && curSt().now.t === 'Skinny Love' && curSt().queue.length === 1), 'the last song of the list, and the next one is ready');
+    await S(page, () => songDone(curSt())); await page.waitForFunction(() => curSt() && curSt().go && curSt().now && !au.paused, null, { timeout: 8000 });
+    const m = await S(page, () => ({ toast: document.getElementById('toastMsg').textContent, stop: document.getElementById('toastAlt').textContent, from: document.getElementById('stBtn').innerText.replace(/\s+/g, ' '), why: document.getElementById('why').innerText }));
+    ok(m.toast === 'End of Kitchen Friday.\nNow playing songs like it.' && m.stop === 'Stop' && /^Playing songs like Kitchen Friday/.test(m.from) && /Like the songs in Kitchen Friday/.test(m.why), 'the music goes on and says so: ' + JSON.stringify(m)); await shot(page, 'library1-goon');
+    await page.waitForFunction(() => curSt().queue.length >= 5, null, { timeout: 15000 }); ok(await S(page, T => ![curSt().now].concat(curSt().queue).some(q => T.some(([t, a]) => keyOf(t, a) === q.k)), T), 'no song of the list comes again'); await noOverflow(page, 'playing songs like it');
+    { const b = await page.locator('#toastAlt').boundingBox(); ok(b && b.height >= 44, 'Stop is easy to tap'); } await page.click('#toastAlt'); await sleep(200); ok(await S(page, () => au.paused && !wantPlay), 'Stop stops it');
+    await S(page, () => { saveNow(); DB.cur = null; saveNow(); location.hash = 'start'; }); ok(await S(page, () => !DB.stations.some(s => s.go)), 'and it is not kept in Library');
+    /* the switch, on until turned off */
+    await gear(page, 'play'); ok(await page.locator('#sheetBody [name=goOn]').isChecked(), 'the switch is in Settings, Playback, and starts on'); await page.locator('#sheetBody [name=goOn]').click(); await S(page, () => closeSheet());
+    await play(4); await sleep(900); ok(await S(page, () => !curSt().queue.length), 'off: nothing is lined up'); await S(page, () => songDone(curSt())); await sleep(300); ok(await S(page, () => !wantPlay && /end of Kitchen Friday/.test(document.getElementById('toastMsg').textContent)), 'and the list ends as before');
+    /* the sleep timer wins */
+    await S(page, () => { DB.goOn = true; }); await play(4); await lined(); await S(page, () => { SLEEP.end = true; songDone(curSt()); }); await sleep(200); ok(await S(page, () => au.paused && curSt().id === 'pl_kf'), 'the sleep timer still stops after this song');
+    /* closed and opened again on the last song */
+    await S(page, () => { wantPlay = true; saveNow(); }); await page.reload(); await page.waitForFunction(() => !!window.__cy); await S(page, () => { wantPlay = true; songDone(curSt()); }); await page.waitForFunction(() => curSt() && curSt().go && curSt().now && curSt().queue.length > 2, null, { timeout: 12000 }).catch(() => {}); ok(await S(page, () => !!curSt().go && curSt().queue.length > 2), 'after a restart it goes on just the same');
+    await ctx.close();
+  };
   tests['save as playlist and export'] = async () => {
     const calls = [];
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
