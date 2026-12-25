@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-uDZlo7YFzj7ARwP6lwwvCDEd2EL2s2w62bnzqAKaGuo=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-JZA50E1KVTK1adqYUb/uAIQlAWVy4y7uybHf8enYjsU=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -6730,12 +6730,15 @@ async function loadWeekly(again){
      const e=by.get(ak)||{v:0,tr:null,from:[],S:[]};e.v+=1-i/150;if(!DB.hol&&holT({t:x[1],a:x[2]})||verOf(x[1]).size)return;if(e.S.length<4)e.S.push({t:x[1],a:x[2],r:x[0],caa:x[4]&&x[5]?x[4]+'/'+x[5]:'',rank:i});
      if(!e.from.includes(s.a))e.from.push(s.a);by.set(ak,e)})}catch(e){}
   }
-  if(ok){
+  const near=await smallArts().catch(()=>null);if(ok||near&&near.length>=8){
    /* programs1: 12 by small artists, 12 in the middle, 6 by bigger names, and never a song everybody has heard while there is another */
    const all=[...by.values()].filter(e=>e.S.length).sort((a,b)=>b.v-a.v).slice(0,150),out=[],few=[];await loadPop(all.slice(0,60).flatMap(e=>e.S.map(x=>x.r)));await loadPop(all.slice(60).map(e=>e.S[0].r));
    const pop=x=>CACHE.get('pop',x.r)||0;for(const e of all){e.S.sort((a,b)=>a.rank-b.rank);e.big=Math.max(...e.S.map(pop))>WIDE||dzFans(artistKey(e.S[0].a))>25e4;e.tr=e.S.find(x=>pop(x)<=WIDE)||e.S.sort((a,b)=>pop(a)-pop(b))[0]}
-   const near=await smallArts().catch(()=>null);const t0=nowMs();for(const x of near||[]){if(few.length>=12||again&&nowMs()-t0>9e3)break;const ak=artistKey(x[0]);if(noA.has(ak)||!isNewA(ak))continue;const c=await smallSong(x[0]).catch(()=>null);if(c)few.push({tr:c,from:x[2]})}
-   const fk=new Set(few.map(e=>artistKey(e.tr.a))),rest=all.filter(e=>!fk.has(artistKey(e.tr.a))),mid=rest.filter(e=>!e.big),big=rest.filter(e=>e.big).sort((a,b)=>+(pop(a.tr)>WIDE)-+(pop(b.tr)>WIDE)||b.v-a.v),B=big.slice(0,6),M=mid.slice(0,30-few.length-B.length),L=[];
+   const t0=nowMs();for(const x of near||[]){if(few.length>=12||again&&nowMs()-t0>9e3)break;const ak=artistKey(x[0]);if(noA.has(ak)||!isNewA(ak))continue;const c=await smallSong(x[0]).catch(()=>null);if(c)few.push({tr:c,from:x[2]})}
+   const fk=new Set(few.map(e=>artistKey(e.tr.a))),rest=all.filter(e=>!fk.has(artistKey(e.tr.a))),mid=rest.filter(e=>!e.big).slice(0,30),big=rest.filter(e=>e.big).sort((a,b)=>+(pop(a.tr)>WIDE)-+(pop(b.tr)>WIDE)||b.v-a.v),B=big.slice(0,6);
+   /* too few in the middle among the fans' picks: the next size up near your favorites */
+   for(const x of near&&DB.small.M||[]){if(mid.length>=12||again&&nowMs()-t0>14e3)break;const ak=artistKey(x[0]);if(noA.has(ak)||!isNewA(ak)||fk.has(ak)||mid.some(e=>artistKey(e.tr.a)===ak)||B.some(e=>artistKey(e.tr.a)===ak))continue;const c=await smallSong(x[0]).catch(()=>null);if(c)mid.push({tr:c,from:x[2]})}
+   const M=mid.slice(0,30-few.length-B.length),L=[];
    B.push(...big.slice(6,30-few.length-M.length));for(let i=0;L.length<few.length+M.length+B.length;i++){if(few[i])L.push(few[i]);if(M[i])L.push(M[i]);if(i%2&&B[i>>1])L.push(B[i>>1]);if(i>=30&&B[i-15])L.push(B[i-15])}
    /* take turns between favorites: a song more than one favorite led to is credited to the one that did not just play */
    while(L.length){const pb=out.length?out[out.length-1].by:'';let i=L.findIndex(e=>e.from.some(f=>f!==pb));if(i<0)i=0;const e=L.splice(i,1)[0],by=e.from.find(f=>f!==pb)||e.from[0];
@@ -6841,8 +6844,9 @@ function smallArts(){if(DB.small&&nowMs()-DB.small.t<7*DAY&&DB.small.L.length>=8
   const per={},hop=[...by.values()].filter(e=>e.f>=300&&e.f<5e5).sort((a,b)=>b.from.length-a.from.length||b.s-a.s).filter(e=>(per[e.from[0]]=(per[e.from[0]]||0)+1)<=2).slice(0,15);
   for(let i=0;i<hop.length;i+=4)await Promise.all(hop.slice(i,i+4).map(e=>ask(e.n,e.from.slice(),1)));
   if(!ok)return DB.small?smOk(DB.small.L):null;
-  const used={},L=[...by.values()].filter(e=>e.f>=300&&e.f<=5e4&&isNewA(artistKey(e.n))).sort((a,b)=>b.from.length-a.from.length||b.s-a.s).filter(e=>{const f=e.from.find(x=>(used[x]||0)<3);if(!f)return false;used[f]=(used[f]||0)+1;e.from=[f,...e.from.filter(x=>x!==f)].slice(0,3);return true}).slice(0,36).map(e=>[e.n,e.f,e.from]);
-  DB.small={t:nowMs(),L};save();return smOk(L)})().finally(()=>{smOn=0})}
+  const pick=(lo,hi)=>{const used={};return [...by.values()].filter(e=>e.f>=lo&&e.f<=hi&&isNewA(artistKey(e.n))).sort((a,b)=>b.from.length-a.from.length||b.s-a.s).filter(e=>{const f=e.from.find(x=>(used[x]||0)<3);if(!f)return false;used[f]=(used[f]||0)+1;e.from=[f,...e.from.filter(x=>x!==f)].slice(0,3);return true}).slice(0,36).map(e=>[e.n,e.f,e.from])},L=pick(300,5e4);
+  /* M: the next size up, 50,000 to 700,000 fans, for the middle of the weekly discovery */
+  DB.small={t:nowMs(),L,M:pick(5e4+1,7e5).slice(0,24)};save();return smOk(L)})().finally(()=>{smOn=0})}
 /* a recording these mixes leave out: live takes, remixes, demos and the like, holiday songs, and for Fresh finds an old record sold again */
 const oddRec=(c,fresh)=>{const alb=String(c.it&&c.it.alb||c.alb||'');return verOf(c.t,alb).size>0||BADVER.test(c.t)||/\b(stripped|demos?|medley)\b/i.test(c.t)||(fresh||!DB.hol)&&isHol(c)||!!fresh&&/\b(anniversary|deluxe|tour|remaster(ed)?|greatest hits)\b/i.test(alb+' '+verTx(c.t))};
 /* a small artist's best song. A veteran with few fans on Deezer (The Impressions) is not a small artist */
