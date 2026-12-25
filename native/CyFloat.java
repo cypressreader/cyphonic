@@ -175,6 +175,7 @@ final class CyFloat {
     static void state(Context c, String title, String artist, boolean playing, boolean heard, boolean holding, boolean liked, Bitmap art, long posMs, long posAt, long durMs) {
         CyFloat f = get(c);
         f.live = true;
+        if (!title.equals(f.title) || !artist.equals(f.artist)) f.songAt = SystemClock.elapsedRealtime();
         f.title = title.isEmpty() ? "Cyren" : title;
         f.artist = artist;
         f.playing = playing;
@@ -747,6 +748,32 @@ final class CyFloat {
         return t;
     }
 
+    /** When the song on the player changed, and when Dislike and Next were last pressed. */
+    private long songAt, downAt, nextAt;
+
+    /** As in the app: a second press on Dislike or Next waits until the next song has been up for a moment, or 2 seconds when none comes. */
+    private boolean caught(String cmd) {
+        boolean down = "down".equals(cmd);
+        if (!down && !"next".equals(cmd)) return false;
+        long at = down ? downAt : nextAt, now = SystemClock.elapsedRealtime();
+        return at > 0 && (songAt >= at ? now - songAt < (down ? 900 : 450) : now - at < 2000);
+    }
+
+    /** The button looks pressed for as long as it waits. */
+    private void hold(final ImageButton b, final String cmd) {
+        if ("down".equals(cmd)) downAt = SystemClock.elapsedRealtime();
+        else if ("next".equals(cmd)) nextAt = SystemClock.elapsedRealtime();
+        else return;
+        b.setAlpha(.5f);
+        main.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (caught(cmd)) main.postDelayed(this, 60);
+                else b.setAlpha(1f);
+            }
+        }, 60);
+    }
+
     private ImageButton button(LinearLayout row, int icon, String label, final String cmd) {
         ImageButton b = new ImageButton(wc);
         b.setImageResource(icon);
@@ -757,7 +784,9 @@ final class CyFloat {
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), null, null));
         b.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            if (caught(cmd)) return;
             PlayService.tap(app, cmd);
+            hold(b, cmd);
         });
         row.addView(b, new LinearLayout.LayoutParams(0, dp(48), 1));
         return b;
