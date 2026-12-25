@@ -209,7 +209,7 @@ button.row:active{background:rgb(77 230 166/.08)}
 .scrim.show{opacity:1;pointer-events:auto}
 .sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:88vh;overflow:auto;background:var(--sheet);border-radius:16px 16px 0 0;padding:8px 20px calc(24px + var(--sb));transform:translateY(105%);transition:transform .25s;z-index:8;overscroll-behavior:contain}
 .sheet.show{transform:none}
-.sheet .grab{width:40px;height:4px;border-radius:8px;background:var(--line2);margin:4px auto 12px}
+.sheet .grab{height:28px;margin:-8px -20px 0;padding-top:12px;box-sizing:border-box}.sheet .grab::before{content:'';display:block;width:40px;height:4px;border-radius:8px;background:var(--line2);margin:0 auto}
 .sheet header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
 .sheet header h2{font-size:20px;flex:1;overflow-wrap:anywhere}
 .x{width:44px;height:44px;border-radius:50%;border:0;background:var(--panel);display:grid;place-items:center;flex:none}
@@ -408,7 +408,7 @@ html{overflow-x:clip}
 .npbar button{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:var(--soft)}
 .npbar button[hidden]{display:none}.npbar button[aria-pressed=true]{color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,transparent)}
 #v-playing.lyon #art{visibility:hidden}
-.lyv{position:absolute;z-index:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;text-align:left;padding:24px 6px 40px;cursor:pointer;
+.lyv{position:absolute;z-index:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;text-align:left;padding:24px 6px 40px;cursor:pointer;touch-action:pan-y;
  -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent)}
 .lyv[hidden]{display:none}.lyv p{margin:0;padding:5px 0;font-size:28px;line-height:1.22;font-weight:700;color:color-mix(in srgb,var(--ink) 72%,transparent);transition:color .25s}
 .lyv p.on{color:var(--ink)}.lyv .fine{font-size:15px;font-weight:400;line-height:1.45;color:var(--soft);margin-top:14px}
@@ -655,7 +655,7 @@ body:has(#app.playing)::before{display:none}
 .stile.live small,.lrow small,#moods .stile.mood .cov small,.row .meta small{font-size:13px}
 /* a quick fade between Home, Explore and Library (off for anyone who asked for less motion) */
 .view.on{animation:vin .16s ease-out}
-@keyframes vin{from{opacity:0}}
+@keyframes vin{from{opacity:.4}}
 /* L5 (20 Dec review): the player rises out of the bar that was tapped, about a third of a second with a soft landing, and the small cover grows into
    the big one; closing sends it back down. Tabs keep their quick fade. Nothing moves when the phone asks for less motion (route() skips it). */
 #v-playing.on{animation:none}html.pvt #v-playing.on{view-transition-name:player} /* never the fade-in: it replayed when the slide ended and blanked the player for a moment (David's recording, 20 Dec) */
@@ -795,6 +795,9 @@ html.pvt::view-transition-group(cyart){z-index:3;animation-duration:.32s;animati
 .stile,.gk,.jt,.chip,.mycard,.near,.btn,.pp,.ib,.cb{transition:transform .12s ease-out,opacity .12s ease-out}
 .stile:active,.gk:active,.jt:active,.chip:active,.mycard:active,.near:active,.btn:active{transform:scale(.97);opacity:.88}
 .pp:active,.ib:active,.cb:active{transform:scale(.94)}
+/* the player's other buttons: the sign shrinks a little and a soft pale circle appears behind it */
+.ctl span.c,.ctl svg,.npbar svg{transition:transform .22s ease-out,background-color .22s,box-shadow .22s,border-color .2s}.npbar svg{border-radius:50%}
+.ctl:active span.c,.npbar button:active svg{background-color:rgb(255 255 255/.14);transition-duration:.09s}.npbar button:active svg{box-shadow:0 0 0 9px rgb(255 255 255/.14)}.ctl:active svg,.npbar button:active svg{transform:scale(.88);transition-duration:.09s}
 nav a[aria-current=page]{color:var(--acc);font-weight:600}
 
 /* 9.0: the Fold half-open like a laptop (David picked it, 19 Dec). Android says where the hinge is (window.cyFold):
@@ -2825,13 +2828,14 @@ function eqPaint(cv,k,d,p,still){
   const hs=x=>{const m=/^hsl\(([\d.]+) ([\d.]+)% ([\d.]+)%\)$/.exec(x);return m?[+m[1],+m[2],+m[3]]:null},viv=(x,l)=>{const h=hs(x);return h?`hsl(${h[0]} ${h[1]<20?h[1]:Math.max(h[1],90)}% ${lt?Math.min(l,44):l}%)`:lt?'#0a8f5c':x},[t0,t1]=TINT.c||[ink,ink];
   /* 5.2: Samsung shows the cover's colors at full strength (a dark navy cover gives a bright blue), so do we */
   const c0=viv(t0,60),c1=viv(t1,hs(t1)&&hs(t0)&&Math.abs(((hs(t1)[0]-hs(t0)[0]+540)%360)-180)>150?42:56),pale=viv(t0,lt?70:85);
-  const px=clamp(xw,r+.5,w-r-.5),T=EQ.t||0,A=(big?15:8)*EQ.a*(.2+.8*sm(px/(.55*w)))*(still?1:.62+.38*(.5+.5*Math.sin(T*.55))*(.7+.3*Math.sin(T*.23+1)));
+  const px=big?clamp(xw,r+.5,w-r-.5):Math.max(lw,xw),T=EQ.t||0,A=(big?15:8)*EQ.a*(.2+.8*sm(px/(.55*w)))*(still?1:.62+.38*(.5+.5*Math.sin(T*.55))*(.7+.3*Math.sin(T*.23+1)));
   if(A>.3){const yb=y-lw/2+.5,Y=WAVE.map(l=>{const a=[],lam=(w*.22+px*.5)*l.k*1.2;for(let x=0;x<=px;x+=2){const u=6.2832*x/lam-T*l.s+l.p;a.push(A*l.m*(.28+.72*Math.pow(.5+.5*Math.sin(u),1.3))*(.7+.3*Math.sin(6.2832*x/(lam*1.9)+T*l.s*.45+l.p*2))*sm(x/(.32*px))*sm((px-x)/(.1*px+12*k)))}return a}),
    path=a=>{c.beginPath();c.moveTo(0,yb);a.forEach((v,i)=>c.lineTo(i*2,yb-v));c.lineTo(px,yb);c.closePath()};
    c.save();[c1,c0,pale].forEach((f,i)=>{c.globalAlpha=WAVE[i].a;c.fillStyle=f;path(Y[i]);c.fill()});c.globalAlpha=lt?.5:.78;path(Y[2]);c.clip();c.fillStyle='#fff';path(Y[0]);c.fill();c.restore()}
   bar(0,Math.max(lw,xw),c0);
   /* 9.0 (David, 19 Dec): no glow around the dot: it was wider than the bar and got cut off at the start and end of a song */
-  c.fillStyle=c0;c.beginPath();c.arc(px,y,r,0,6.2832);c.fill();c.lineWidth=big?3:1.6;c.strokeStyle='#fff';c.beginPath();c.arc(px,y,r-(big?1.5:.8),0,6.2832);c.stroke()}
+  /* only the big bar can be dragged, so only it has the dot */
+  if(big){c.fillStyle=c0;c.beginPath();c.arc(px,y,r,0,6.2832);c.fill();c.lineWidth=3;c.strokeStyle='#fff';c.beginPath();c.arc(px,y,r-1.5,0,6.2832);c.stroke()}}
  return 1;
 }
 {const cv=EQ.cv,seek=v=>{const d=au.duration&&isFinite(au.duration)?au.duration:0;if(!d)return;au.currentTime=clamp(v,0,d-.5);renderPreview();clearTimeout(EQ.kt);EQ.kt=setTimeout(()=>keepAlive(true),400)};
@@ -3175,15 +3179,38 @@ if(N()&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())$
 $('outBtn').onclick=()=>{const n=N();if(!n||!n.outputs)return;
  n.outputs().then(r=>{if(r&&r.how==='bluetooth')toast('Choose a speaker in Bluetooth settings, then come back to Cyren.')})
   .catch(()=>toast('Android wouldn’t open the speaker list. Swipe down and use the sound panel instead.'))};
+/* pulling something down to close it: the first 10 px decide (sideways or up is not a pull); let go after `far` px or with a quick flick and it closes */
+function pullDown(el,far,can,go){let x0=null,y0=0,s=[],on=false;const p={
+ down(e){x0=null;if(e.button||!e.isPrimary||!can(e))return;x0=e.clientX;y0=e.clientY;on=false;s=[[e.timeStamp,0]]},
+ move(e){if(x0===null)return false;const dx=Math.abs(e.clientX-x0),dy=e.clientY-y0;
+  if(!on){if(Math.max(dx,Math.abs(dy))<10)return false;if(dy<=dx){x0=null;return false}on=true;try{el.setPointerCapture(e.pointerId)}catch(x){}go.start()}
+  s.push([e.timeStamp,dy]);while(s.length>1&&e.timeStamp-s[0][0]>100)s.shift();go.move(Math.max(0,dy));return true},
+ up(e,cancel){if(x0===null)return;const dy=e.clientY-y0,[t,y]=s[0],n=s[s.length-1],v=e.timeStamp-n[0]>100?0:(n[1]-y)/Math.max(1,n[0]-t);x0=null;if(!on)return;on=false;pullAt=Date.now();go.end(!cancel&&(dy>far||(dy>24&&v>.5)))}};
+ /* without this the browser takes the finger for a scroll */
+ el.addEventListener('touchmove',e=>{const t=e.touches[0];if(x0!==null&&e.cancelable&&e.touches.length===1&&(on||(t.clientY>y0&&t.clientY-y0>=Math.abs(t.clientX-x0))))e.preventDefault()},{passive:false});return p}
+let pullAt=0;
+/* the player on the phone: a pull runs the closing movement by hand, as far as the finger is down the screen */
+function plPull(el){let P=null;return pullDown(el,110,()=>scrollY<=0&&!matchMedia('(min-width:680px)').matches,{
+ start(){const p=P={y:0,v:lastV||'start'};p.t=pvGo(p.v,curSt());if(!p.t)return;
+  p.show=y=>{const t=pvInv(clamp(y/innerHeight,0,1));for(const a of p.an)a.currentTime=Math.min(t,a.effect.getComputedTiming().endTime-.01);return t};
+  p.t.ready.then(()=>{p.an=document.getAnimations().filter(a=>/view-tr/.test(a.effect&&a.effect.pseudoElement||''));for(const a of p.an)a.pause();p.show(p.y);if(p.end)p.end()}).catch(()=>{p.t=null;if(p.end)p.end()})},
+ move(y){if(P){P.y=y;if(P.an)P.show(y)}},
+ end(ok){const p=P;P=null;if(!p)return;p.end=()=>{
+   if(!p.t||!p.an){if(ok||curView!=='playing')location.hash=p.v;return}
+   if(ok){const t=p.show(p.y);for(const a of p.an){a.updatePlaybackRate(Math.max(1,(280-t)/200));a.play()}location.hash=p.v;return}
+   const t0=performance.now(),up=()=>{const k=1-Math.min(1,(performance.now()-t0)/200);p.show(p.y*k*k);if(k)requestAnimationFrame(up);else{routeTo('playing',curSt());p.t.skipTransition()}};up()};
+  if(!p.t||p.an)p.end()}})}
+for(const id of ['npClose','stBtn']){const b=$(id),pd=plPull(b);b.addEventListener('pointerdown',pd.down);b.addEventListener('pointermove',pd.move);b.addEventListener('pointerup',e=>pd.up(e));b.addEventListener('pointercancel',e=>pd.up(e,true))}
+$('v-playing').addEventListener('click',e=>{if(Date.now()-pullAt<400){e.stopPropagation();e.preventDefault()}},true);
 /* the cover: swipe it left for the next song, right for the one before; tap it for the lyrics */
-{const a=$('art');let x0=null,y0=0,dx=0,side=false,t0=0,swAt=0;
+{const a=$('art'),pd=plPull(a);let x0=null,y0=0,dx=0,side=false,t0=0,swAt=0;
  a.addEventListener('dragstart',e=>e.preventDefault());
- a.addEventListener('pointerdown',e=>{if(e.button)return;x0=e.clientX;y0=e.clientY;dx=0;side=false;t0=e.timeStamp});
- a.addEventListener('pointermove',e=>{if(x0===null)return;dx=e.clientX-x0;
+ a.addEventListener('pointerdown',e=>{if(e.button)return;x0=e.clientX;y0=e.clientY;dx=0;side=false;t0=e.timeStamp;pd.down(e)});
+ a.addEventListener('pointermove',e=>{if(!side&&pd.move(e)){x0=null;return}if(x0===null)return;dx=e.clientX-x0;
   if(!side){if(Math.abs(dx)<10)return;if(Math.abs(e.clientY-y0)>Math.abs(dx)){x0=null;return}side=true;try{a.setPointerCapture(e.pointerId)}catch(x){}}
-  a.style.transition='none';a.style.transform=`translateX(${dx}px) rotate(${dx/45}deg)`;a.style.opacity=String(1-Math.min(.5,Math.abs(dx)/500))});
+  a.style.transition='none';a.style.transform=`translateX(${dx}px)${calm()?'':` rotate(${dx/45}deg)`}`;a.style.opacity=String(1-Math.min(.5,Math.abs(dx)/500))});
  const back=()=>{a.style.transition='transform .2s,opacity .2s';a.style.transform='';a.style.opacity=''};
- a.addEventListener('pointerup',e=>{if(x0===null)return;/* where the finger let go counts, not the last movement a busy phone passed on */const d=e.clientX-x0;x0=null;if(!side&&(Math.abs(d)<10||Math.abs(e.clientY-y0)>Math.abs(d)))return;swAt=Date.now();
+ a.addEventListener('pointerup',e=>{pd.up(e);if(x0===null)return;/* where the finger let go counts, not the last movement a busy phone passed on */const d=e.clientX-x0;x0=null;if(!side&&(Math.abs(d)<10||Math.abs(e.clientY-y0)>Math.abs(d)))return;swAt=Date.now();
   if(d>=60&&$('prev').disabled){back();toast(NOPREV);return}
   if(Math.abs(d)<60||calm()){back();if(Math.abs(d)>=60)$(d<0?'next':'prev').click();return}
   /* the cover slides out only when the next one is ready to slide in; else it springs back and the new one fades in over it when it comes */
@@ -3193,9 +3220,15 @@ $('outBtn').onclick=()=>{const n=N();if(!n||!n.outputs)return;
   let out=false,drawn=false;const come=()=>{if(!out||!drawn||!NP.gone)return;NP.gone=false;a.style.transition='none';a.style.transform=`translateX(${d<0?50:-50}%)`;
    requestAnimationFrame(()=>requestAnimationFrame(()=>{a.style.transition='transform .28s cubic-bezier(.2,.8,.3,1),opacity .28s';a.style.transform='';a.style.opacity=''}))};
   NP.cb=()=>{drawn=true;come()};$(d<0?'next':'prev').click();setTimeout(()=>{out=true;come()},180);setTimeout(()=>{drawn=true;come()},1200)});
- a.addEventListener('pointercancel',()=>{x0=null;back()});
+ a.addEventListener('pointercancel',e=>{pd.up(e,true);x0=null;back()});
  /* a tap shows the words. On 'click', not on letting go: the same tap's click then landed on the words and closed them again */
  a.addEventListener('click',e=>{const held=t0&&e.timeStamp-t0>700;t0=0;if(held||Date.now()-swAt<400)return;if(sideWide())tabGo('Ly');else lyOn(true)})}
+/* the same swipe while the words are open: one song, and the words stay */
+{const a=$('lyv');let x0=null,y0=0,side=false,at=0;const end=()=>{a.style.transition='transform .2s';a.style.transform='';x0=null};
+ a.addEventListener('pointerdown',e=>{if(!e.button){x0=e.clientX;y0=e.clientY;side=false}});
+ a.addEventListener('pointermove',e=>{if(x0===null)return;const d=e.clientX-x0;if(!side){if(Math.abs(d)<10)return;if(Math.abs(e.clientY-y0)>Math.abs(d)||e.pointerType==='mouse'){x0=null;return}side=true;try{a.setPointerCapture(e.pointerId)}catch(x){}}a.style.transition='none';a.style.transform=`translateX(${d*.4}px)`});
+ a.addEventListener('pointerup',e=>{if(x0===null)return;const d=e.clientX-x0;if(!side&&(e.pointerType==='mouse'||Math.abs(d)<10||Math.abs(e.clientY-y0)>Math.abs(d))){x0=null;return}end();at=Date.now();if(Math.abs(d)>=60){if(d>0&&$('prev').disabled)toast(NOPREV);else $(d<0?'next':'prev').click()}});
+ a.addEventListener('pointercancel',end);a.addEventListener('click',e=>{if(Date.now()-at<400)e.stopImmediatePropagation()},true)}
 const NOPREV='There’s no earlier song on this station yet.';
 $('prev').onclick=()=>{
  const st=curSt();if(!st||!st.now)return;
@@ -3339,6 +3372,10 @@ function upMove(st,from,to){if(from===to||from<0||to<0||to>=Math.min(12,st.queue
    and cancelled the drag. The touchmove listener keeps the finger once a song is held; the other songs make room as it passes,
    and the list scrolls when the finger nears its top or bottom edge. */
 let upHeld=false;
+/* a change in Up next glides: where every song was, and then each from there to its new place. Drawing the list again for another reason ends it at the true list */
+const upWas=()=>calm()?null:new Map([...$('upnext').querySelectorAll('[data-k]')].map(b=>[b.dataset.k,b.closest('li').getBoundingClientRect().top]));
+function upGlide(was,back,side){if(!was)return;for(const b of $('upnext').querySelectorAll('[data-k]')){const li=b.closest('li'),y=was.get(b.dataset.k),d=y===undefined?0:y-li.getBoundingClientRect().top,f=b.dataset.k===back?`translateX(${side||110}%)`:Math.abs(d)>1?`translateY(${d}px)`:'';
+ if(f)li.animate([{transform:f},{transform:'none'}],{duration:200,easing:'cubic-bezier(.2,.8,.2,1)'})}}
 {const U=$('upnext');let g=null;
  const upSc=()=>{for(let e=U.parentElement;e&&e!==document.body;e=e.parentElement)if(/auto|scroll/.test(getComputedStyle(e).overflowY)&&e.scrollHeight>e.clientHeight+1)return e;return document.scrollingElement};
  const lift=()=>{g.mode='drag';upHeld=true;g.rows=[...U.children].filter(x=>x.querySelector('[data-k]'));g.i=g.to=g.rows.indexOf(g.li);g.h=g.li.offsetHeight;g.sc=upSc();g.s0=g.sc.scrollTop;g.y=g.y0+g.dy;
@@ -3356,13 +3393,15 @@ let upHeld=false;
   if(!g.mode){if(Math.abs(g.dy)>10){clearTimeout(g.t);g=null;return}if(Math.abs(g.dx)>12){clearTimeout(g.t);g.mode='swipe';try{g.li.setPointerCapture(g.id)}catch(x){}}else return}
   e.preventDefault();if(g.mode==='drag'){g.y=e.clientY;place();return}
   g.li.style.transition='none';g.li.style.transform=`translateX(${g.dx}px)`;g.li.style.opacity=String(1-Math.min(.7,Math.abs(g.dx)/250))});
- const end=ok=>{if(!g)return;clearTimeout(g.t);const {li,mode,dx,rows,to,mv,raf}=g,late=upHeld;g=null;upHeld=false;cancelAnimationFrame(raf);if(rows)rows.forEach(x=>{x.style.transform=''});li.classList.remove('drag');li.style.transition='';li.style.transform='';li.style.opacity='';if(!mode)return;
+ const end=ok=>{if(!g)return;clearTimeout(g.t);const {li,mode,dx,rows,to,mv,raf}=g,late=upHeld,was=ok&&mode==='drag'&&mv&&upWas();g=null;upHeld=false;cancelAnimationFrame(raf);const x=ok&&mode==='swipe'&&Math.abs(dx)>90&&li.querySelector('.unq');
+  if(x&&!calm()){/* it slides off the edge first, then the list closes the gap */upJust=Date.now();const st=curSt(),k=x.dataset.uqm,s=dx<0?-110:110;li.style.transition='transform .14s ease-in,opacity .14s';li.style.transform=`translateX(${s}%)`;li.style.opacity='0';setTimeout(()=>upOut(st,k,s),140);return}
+  if(rows)rows.forEach(x=>{x.style.transform=''});li.classList.remove('drag');li.style.transition='';li.style.transform='';li.style.opacity='';if(!mode)return;
   upJust=Date.now();const st=curSt();if(!st||!ok){if(late)renderUpNext();return}
   /* the menu is for a song held still from start to finish. mv: it was slid, even if it came back, or taken by its handle, which only moves it (David's recording, 22 Dec) */
   if(mode==='drag'&&!mv){const b=li.querySelector('[data-k]');/* after the click that letting go makes, or it lands on the menu's backdrop and closes it */setTimeout(()=>{if(sheetKind!=='upmore'){DB.uph=1;save();upMenu(st,b.dataset.k,b)}},60);return}
-  if(mode==='swipe'){if(Math.abs(dx)>90){const x=li.querySelector('.unq');if(x)upOut(curSt(),x.dataset.uqm);upJust=Date.now()}return}
+  if(mode==='swipe'){if(x)upOut(st,x.dataset.uqm);return}
   /* by song, not by row number: the list may have moved on while the song was held */
-  const at=x=>st.queue.findIndex(q=>q.k===x.querySelector('[data-k]').dataset.k),a=at(li),b=at(rows[to]);if(a>=0&&b>=0&&a!==b)upMove(st,a,b);else renderUpNext()};
+  const at=x=>st.queue.findIndex(q=>q.k===x.querySelector('[data-k]').dataset.k),a=at(li),b=at(rows[to]);if(a>=0&&b>=0&&a!==b)upMove(st,a,b);else renderUpNext();upGlide(was)};
  U.addEventListener('pointerup',()=>end(true));
  /* a right click, the menu key, or a long press the browser reports itself opens the same menu */
  U.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-k]');if(!b)return;e.preventDefault();const st=curSt();if(g&&g.mode||!st||sheetKind==='upmore')return;upMenu(st,b.dataset.k,b)});U.addEventListener('pointercancel',()=>end(false));
@@ -3391,11 +3430,11 @@ function upThumb(st,k,up){const tr=st.queue.find(q=>q.k===k);if(!tr)return;const
  toast(`${tr.t} won’t play on this station.`,()=>{if(st.no)delete st.no[k];ar.w=w0;if(st.aw){if(sw0===undefined)delete st.aw[artistKey(a)];else st.aw[artistKey(a)]=sw0}if(liked)DB.liked[k]=liked;st.queue=q0;save();renderUpNext()});
 }
 function upFirst(st,k){const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0];tr.rx=0;tr.pin=1;st.queue.unshift(tr);save();renderUpNext();toast(`${tr.t} plays next.`)}
-function upOut(st,k){
+function upOut(st,k,side){
  {if(!st)return;const i=st.queue.findIndex(q=>q.k===k);if(i<0)return;const tr=st.queue.splice(i,1)[0],M=skM(st),was=M[k];
   /* taking a song out before it plays is a soft no, the same as half a skip, and it won't be lined up again today */
-  M[k]=(was||0)+.5;DB.lastPlay[k]=nowMs();fillQueue(st);renderUpNext();
-  toast(`${tr.t} is out of Up next.`,()=>{if(was)M[k]=was;else delete M[k];delete DB.lastPlay[k];st.queue=st.queue.filter(q=>q.k!==k);tr.pin=1;st.queue.splice(i,0,tr);save();renderUpNext()});return}
+  M[k]=(was||0)+.5;DB.lastPlay[k]=nowMs();fillQueue(st);const w=upWas();renderUpNext();upGlide(w);
+  toast(`${tr.t} is out of Up next.`,()=>{if(was)M[k]=was;else delete M[k];delete DB.lastPlay[k];st.queue=st.queue.filter(q=>q.k!==k);tr.pin=1;st.queue.splice(i,0,tr);save();const w=upWas();renderUpNext();upGlide(w,k,side)});return}
 }
 
 /* ---------- 6.5: Tell Cyren ----------
@@ -3757,6 +3796,12 @@ const resheet=html=>{const y=$('sheet').scrollTop;$('sheetBody').innerHTML=html;
 /* L4 (21 Dec review): an artist's name breaks between words only; one long word gets smaller (to 10px at least) */
 const fitNm=()=>{for(const e of $('sheetBody').querySelectorAll('.chip.av .nm')){e.style.cssText='overflow-wrap:normal;width:min-content;max-width:none';let f=13;while(e.getBoundingClientRect().width>e.parentNode.clientWidth&&f>10)e.style.fontSize=--f+'px';e.style.overflowWrap=e.style.width=e.style.maxWidth=''}};
 $('scrim').onclick=closeSheet;$('sheetClose').onclick=closeSheet;
+/* a panel on the phone: pull its top strip down to close it */
+{const h=$('sheet'),c=$('scrim'),put=(t,o,tr)=>{h.style.transition=c.style.transition=tr;h.style.transform=t;c.style.opacity=o},
+ pd=pullDown(h,90,e=>sheetOpen()&&h.scrollTop<=0&&h.querySelector('.grab').offsetHeight&&e.clientY-h.getBoundingClientRect().top<60&&!e.target.closest('button'),{
+  start(){},move(y){if(!calm())put(`translateY(${y}px)`,String(1-Math.min(1,y/h.offsetHeight)),'none')},
+  end(ok){put('','',calm()?'none':'transform .2s,opacity .2s');if(ok)closeSheet();setTimeout(()=>put('','',''),260)}});
+ h.addEventListener('pointerdown',pd.down);h.addEventListener('pointermove',pd.move);h.addEventListener('pointerup',e=>pd.up(e));h.addEventListener('pointercancel',e=>pd.up(e,true))}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeSheet()});
 /* Android's Back button (U7, 21 Dec review): closes a sheet, then the lyrics, then the player (to the page it came from, like the arrow);
    Explore and Library go to Home, and Home leaves the app with the music playing */
@@ -6143,21 +6188,24 @@ async function updateTap(){
 
 /* ---------- moving between the three screens ---------- */
 const VIEWS=['start','explore','playing','stations'];let curView='';
+/* the cover's path while the card moves: down from y0 with the card (whose curve is x1 y1 x2 y2) until it is over the small bar's picture at y1, and the same way back up */
+const pvB=(p,q,t)=>3*p*t*(1-t)*(1-t)+3*q*t*t*(1-t)+t*t*t,pvAt=(f,x)=>{let lo=0,hi=1;for(let n=0;n<20;n++){const m=(lo+hi)/2;if(f(m)<x)lo=m;else hi=m}return lo};
+/* the moment (ms) at which the closing card is down by part p of the screen */
+const pvInv=p=>280*pvB(.4,.9,pvAt(t=>pvB(0,.6,t),p));
+function cgEase(up,big,small){const [a,b,c,d]=up?[.2,.8,.2,1]:[.4,0,.9,.6],way=(small-big)/innerHeight,o=[];if(!(way>0))return 'ease';
+ for(let i=0;i<=24;i++){const e=pvB(b,d,pvAt(t=>pvB(a,c,t),i/24));o.push((up?1-Math.min(1,(1-e)/way):Math.min(1,e/way)).toFixed(3))}return `linear(${o})`}
+/* opening or closing the player is one movement (the browser photographs before and after and animates between them); null when it cannot be */
+function pvGo(v,st){const H=ROOT;if(!document.startViewTransition||calm()||(TEST.fast&&!TEST.vt)||H.classList.contains('pvt'))return null;
+ const up=v==='playing',a=$('art'),m=$('miniArt'),y=e=>e.getBoundingClientRect(),y0=y(up?m:a),done=()=>{H.classList.remove('pvt','up','dn');a.style.viewTransitionName=m.style.viewTransitionName=''};
+ H.classList.add('pvt',up?'up':'dn');if(y0.height)(up?m:a).style.viewTransitionName='cyart';
+ try{const t=document.startViewTransition(()=>{(up?m:a).style.viewTransitionName='';routeTo(v,st);const n=up?a:m,y1=y(n);if(y0.height&&y1.height){n.style.viewTransitionName='cyart';H.style.setProperty('--cg',cgEase(up,up?y1.top:y0.top,up?y0.top:y1.top))}});pvN++;t.finished.then(done,done);t.ready.catch(()=>{});return t}catch(e){done();return null}}
 function route(){
  if(/^#bl=/.test(location.hash)){const x=blParse(location.hash);history.replaceState(null,'',location.pathname+location.search+'#'+(curSt()&&curSt().now?'playing':'start'));setTimeout(()=>x?blOffer(x):toast('That blend link didn’t come through whole. Ask for it again.'),50)}
  if(/^#pl=/.test(location.hash)){const h=location.hash;history.replaceState(null,'',location.pathname+location.search+'#'+(curSt()&&curSt().now?'playing':'start'));plParse(h).then(x=>setTimeout(()=>plGot(x),50))}
  if(/^#st=/.test(location.hash)){const x=stParse(location.hash);history.replaceState(null,'',location.pathname+location.search+'#'+(curSt()&&curSt().now?'playing':'start'));if(x)setTimeout(()=>stOffer(x),50);else setTimeout(()=>toast('That station link didn’t come through whole. Ask for it again.'),50)}
  const st=curSt();
  let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):(st&&(st.now||loadingNow)?'playing':'start');
- /* the cover's path while the card moves: down from y0 with the card (whose curve is x1 y1 x2 y2) until it is over the small bar's picture at y1, and the same way back up */
-function cgEase(up,big,small){const [a,b,c,d]=up?[.2,.8,.2,1]:[.4,0,.9,.6],B=(p,q,t)=>3*p*t*(1-t)*(1-t)+3*q*t*t*(1-t)+t*t*t,way=(small-big)/innerHeight,o=[];if(!(way>0))return 'ease';
- for(let i=0;i<=24;i++){let lo=0,hi=1;for(let n=0;n<20;n++){const m=(lo+hi)/2;if(B(a,c,m)<i/24)lo=m;else hi=m}const e=B(b,d,lo);o.push((up?1-Math.min(1,(1-e)/way):Math.min(1,e/way)).toFixed(3))}return `linear(${o})`}
- /* L5: opening or closing the player is one movement (the browser photographs before and after and animates between them) */
- const was=curView,H=document.documentElement,pv=was&&was!==v&&(was==='playing'||v==='playing')&&document.startViewTransition&&!calm()&&(!TEST.fast||TEST.vt)&&!H.classList.contains('pvt');
- if(pv){const up=v==='playing',a=$('art'),m=$('miniArt'),y=e=>e.getBoundingClientRect(),y0=y(up?m:a),done=()=>{H.classList.remove('pvt','up','dn');a.style.viewTransitionName=m.style.viewTransitionName=''};
-  H.classList.add('pvt',up?'up':'dn');if(y0.height)(up?m:a).style.viewTransitionName='cyart';
-  try{const t=document.startViewTransition(()=>{(up?m:a).style.viewTransitionName='';routeTo(v,st);const n=up?a:m,y1=y(n);if(y0.height&&y1.height){n.style.viewTransitionName='cyart';H.style.setProperty('--cg',cgEase(up,up?y1.top:y0.top,up?y0.top:y1.top))}});pvN++;t.finished.then(done,done);t.ready.catch(()=>{})}catch(e){done();routeTo(v,st)}
-  return}
+ const was=curView;if(was&&was!==v&&(was==='playing'||v==='playing')&&pvGo(v,st))return;
  routeTo(v,st)}
 let pvN=0;
 /* U2 (21 Dec review): each page remembers how far down it was, so closing the player or coming back to a tab returns to the same spot.

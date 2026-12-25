@@ -3408,6 +3408,46 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await ctx.close();
     }
   };
+  tests['review: small touches: pressed buttons, a gliding Up next, a swipe over the words, no tilt, no dot on the small bar'] = async () => {
+    for (const calm of [0, 1]) {
+      const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: calm ? { reducedMotion: 'reduce' } : {} }), at = calm ? 'reduced motion: ' : '';
+      const end = () => page.__cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8); await page.waitForFunction(() => !au.paused && au.currentTime > .3);
+      /* 1: every button of the player answers a finger */
+      if (!calm) for (const id of ['next', 'down', 'up', 'lyBtn']) {
+
+        const [x, y] = await mid(page, '#' + id), look = () => S(page, id => { const b = document.getElementById(id), e = b.querySelector('span.c') || b.querySelector('svg'), s = b.querySelector('svg'); return [getComputedStyle(e).backgroundColor, new DOMMatrix(getComputedStyle(s).transform).a]; }, id), a = await look();
+        await page.mouse.move(x, y); await page.mouse.down(); await sleep(260); const b = await look(); await page.mouse.move(2, 2); await page.mouse.up(); ok(a[0] !== b[0] && a[1] === 1 && b[1] < .95, id + ' shows that it is pressed: ' + a + ' / ' + b);
+      }
+      /* 4: the cover follows the finger, and tilts only when movement is welcome */
+      const [cx, cy] = await mid(page, '#art'); await finger(page, [[cx, cy], [cx - 50, cy]], 200, { hold: true }); await sleep(150); const tr = await S(page, () => document.getElementById('art').style.transform); await end(); await sleep(350);
+      ok(/translateX\(-/.test(tr) && /rotate/.test(tr) === !calm, at + 'the cover follows the finger' + (calm ? ' without tilting' : '') + ': ' + tr);
+      /* 5: sideways over the words is one song, up and down scrolls them */
+      await S(page, () => lyOn(true)); await sleep(300); const now = () => S(page, () => { const s = window.__cy.curSt(); return [s.now.t, (s.past || []).length, !document.getElementById('lyv').hidden]; }), a = await now();
+      await finger(page, [[cx + 90, cy], [cx - 60, cy + 5]], 220); await page.waitForFunction(n => window.__cy.curSt().past.length > n, a[1], { timeout: 6000 }).catch(() => {}); await sleep(700); const b = await now();
+      ok(b[0] !== a[0] && b[1] === a[1] + 1 && b[2], at + 'one swipe over the words is one song, and the words stay open: ' + b);
+      await finger(page, [[cx, cy + 90], [cx + 5, cy - 60]], 220); await sleep(500); const c = await now(); ok(c[0] === b[0] && c[2], at + 'up and down over the words changes nothing: ' + c);
+      await S(page, () => lyOn(false)); await sleep(200);
+      /* 2: Up next */
+      await S(page, () => { scrollTo(0, 0); document.querySelector('#upnext').scrollIntoView({ block: 'start' }); scrollBy(0, -80); }); await sleep(400);
+      const rows = () => S(page, () => [...document.querySelectorAll('#upnext [data-k]')].slice(0, 6).map(b => { const r = b.closest('li').getBoundingClientRect(); return [b.dataset.k, Math.round(r.top), Math.round(r.left)]; })), r0 = await rows();
+      /* every frame after letting go: where the songs are */
+      const film = () => S(page, () => { window.__G = []; const f = () => { __G.push([...document.querySelectorAll('#upnext [data-k]')].slice(0, 6).map(b => { const r = b.closest('li').getBoundingClientRect(); return [b.dataset.k, Math.round(r.top), Math.round(r.left)]; })); if (__G.length < 90) requestAnimationFrame(f); }; f(); });
+      const [gx, gy] = await mid(page, '#upnext li:nth-child(1) .grip'); await finger(page, [[gx, gy], [gx, r0[2][1] + (gy - r0[0][1]) + 14]], 400, { hold: true }); await sleep(120); await film(); await end(); await sleep(500);
+      const g = await S(page, () => __G), r1 = await rows(); eq(r1.map(x => x[0]).slice(0, 3).join(), [r0[1][0], r0[2][0], r0[0][0]].join(), at + 'the dropped song is third');
+      const p = g.map(f => (f.find(x => x[0] === r0[0][0]) || [])[1]).filter(x => x !== undefined), goal = p[p.length - 1];
+      if (!calm) ok(new Set(p).size > 2 && p.every((v, i) => !i || Math.abs(v - goal) <= Math.abs(p[i - 1] - goal) + 1), 'and glides to its place, no snap: ' + [...new Set(p)]);
+      const [sx, sy] = await mid(page, '#upnext li:nth-child(2) .meta'); await finger(page, [[sx, sy], [sx + 140, sy]], 250, { hold: true }); await film(); await end(); await page.waitForFunction(k => !document.querySelector(`#upnext [data-k="${CSS.escape(k)}"]`), r1[1][0], { timeout: 4000 }); await sleep(350);
+      const h = await S(page, () => __G), out = h.map(f => f.find(x => x[0] === r1[1][0])).filter(Boolean), nx = h.map(f => (f.find(x => x[0] === r1[2][0]) || [])[1]).filter(x => x !== undefined);
+      if (!calm) { ok(Math.max(...out.map(x => x[2])) > 250, 'a song swiped away slides off the edge: ' + Math.max(...out.map(x => x[2]))); ok(new Set(nx).size > 2, 'and the list closes the gap in one glide: ' + [...new Set(nx)]); }
+      await page.click('#toastBtn'); await sleep(500); eq((await rows()).map(x => x[0]).slice(0, 3).join(), r1.map(x => x[0]).slice(0, 3).join(), at + 'Undo puts it back where it was'); ok((await rows()).every(x => x[2] === r1[0][2]), at + 'and everything is in line again');
+      /* 3 and 6 */
+      ok(await S(page, () => { for (const s of document.styleSheets) for (const r of s.cssRules) if (r.name === 'vin') return +r.cssRules[0].style.opacity >= .4; }), 'a new tab starts partly visible');
+      const dot = await S(page, () => { const cv = document.getElementById('miniBar'); document.getElementById('mini').hidden = false; location.hash = '#start'; return new Promise(r => setTimeout(() => { let n = 0; const o = CanvasRenderingContext2D.prototype.arc; CanvasRenderingContext2D.prototype.arc = function () { if (this.canvas === cv) n++; return o.apply(this, arguments); }; const w = cv.clientWidth; eqDraw(); CanvasRenderingContext2D.prototype.arc = o; r([n, w > 0]); }, 500)); });
+      eq(dot.join(), '0,true', at + 'the small bar has its line and no dot');
+      await ctx.close();
+    }
+  };
   tests['review: a push up or down from the progress bar scrolls the page and leaves the song alone'] = async () => {
     for (const [w, h] of [[390, 844], [884, 904]]) {
       const { ctx, page } = await open({ mock: { audioSeconds: 200 }, viewport: { width: w, height: h } });
@@ -4367,6 +4407,46 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       }
       await ctx.close();
     }
+  };
+  tests['review: panels and the player can be pulled down to close, and nothing else is disturbed'] = async () => {
+    for (const calm of [0, 1]) {
+      const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, vt: true }, ctx: calm ? { reducedMotion: 'reduce' } : {} }), at = calm ? 'reduced motion: ' : '';
+      /* a flick is over before the page has answered its first movement, so nothing here waits for the page */
+      const flick = async (x, y, by) => { const c = page.__cdp || (page.__cdp = await page.context().newCDPSession(page)), P = [], T = (type, p) => P.push(c.send('Input.dispatchTouchEvent', { type, touchPoints: p })); T('touchStart', [{ x, y }]); for (let i = 1; i <= 5; i++) { await sleep(14); T('touchMove', [{ x, y: y + by * i / 5 }]); } T('touchEnd', []); await Promise.all(P); };
+      const rest = async (path, ms, wait, f) => { await finger(page, path, ms, { hold: true }); await sleep(wait); if (f) await f(); await page.__cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await sleep(400);
+      const panel = async () => { await S(page, () => document.getElementById('stBtn').click()); await page.waitForSelector('#sheet.show'); await sleep(500); return S(page, () => { const r = document.getElementById('sheet').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 14, r.top, r.height]; }); };
+      const top = () => S(page, () => [document.getElementById('sheet').getBoundingClientRect().top, +getComputedStyle(document.getElementById('scrim')).opacity, sheetOpen()]);
+      /* panels */
+      let [x, y, t0] = await panel(), held;
+      await rest([[x, y], [x, y + 60]], 400, 200, async () => { held = await top(); }); await sleep(450); let v = await top();
+      ok(calm ? held[0] === t0 : held[0] > t0 + 45 && held[1] < 1, at + 'the panel ' + (calm ? 'stays put under the finger' : 'follows the finger and the shade lightens') + ': ' + held); ok(v[2] && v[0] === t0 && v[1] === 1, at + 'a small pull springs back: ' + v);
+      await rest([[x, y], [x + 4, y + 130]], 500, 150); await sleep(400); eq((await top())[2], false, at + 'a pull of an inch closes it');
+      ok(await S(page, () => document.activeElement.id === 'stBtn' && document.getElementById('sheet').style.transform === ''), at + 'and the focus goes back where it was');
+      [x, y] = await panel(); await flick(x, y, 70); await sleep(500); eq((await top())[2], false, at + 'a quick flick closes it too');
+      await S(page, () => openSheet('Long', '<p>' + 'word '.repeat(3000) + '</p>', null, 'about')); await page.waitForSelector('#sheet.show'); await sleep(500); const [lx, ly] = await S(page, () => { const r = document.getElementById('sheet').getBoundingClientRect(); return [r.left + 150, r.top]; });
+      if (await S(page, () => !document.getElementById('sheet').classList.contains('page'))) { await finger(page, [[lx, ly + 420], [lx, ly + 200]], 250); await sleep(500); ok(await S(page, () => sheetOpen() && document.getElementById('sheet').scrollTop > 120), at + 'the list inside still scrolls'); await finger(page, [[lx, ly + 200], [lx, ly + 420]], 250); await sleep(500); ok((await top())[2], at + 'and scrolling it back up does not close the panel'); }
+      await S(page, () => closeSheet()); await sleep(400);
+      /* the player */
+      const [ax, ay] = await mid(page, '#art'), now = () => S(page, () => [curView, location.hash, window.__cy.curSt().now.t, document.documentElement.classList.contains('pvt')]), song = (await now())[2];
+      await page.waitForFunction(() => document.getElementById('art').getAnimations({ subtree: true }).length === 0);
+      const card = () => S(page, () => { const t = getComputedStyle(document.documentElement, '::view-transition-old(player)').transform; return t && t !== 'none' ? new DOMMatrix(t).m42 : 0; });
+      await rest([[ax, ay], [ax + 3, ay + 80]], 400, 700, async () => { held = await card(); });
+      await page.waitForFunction(() => curView === 'playing' && !document.documentElement.classList.contains('pvt'), null, { timeout: 5000 }).catch(() => {}); v = await now();
+      ok(calm || Math.abs(held - 80) < 6, at + 'the player follows the finger: ' + held); ok(v[0] === 'playing' && v[1] === '#playing' && v[2] === song && await S(page, () => document.getElementById('lyv').hidden && document.getElementById('v-playing').classList.contains('on')), at + 'a small pull springs back to the player, same song, no words: ' + v);
+      await rest([[ax, ay], [ax + 3, ay + 190]], 500, 500); await page.waitForFunction(() => curView === 'start' && !document.documentElement.classList.contains('pvt'), null, { timeout: 5000 }).catch(() => {}); v = await now();
+      ok(v[0] === 'start' && v[1] === '#start' && v[2] === song && !v[3], at + 'a longer pull closes it, and the song plays on: ' + v);
+      await S(page, () => { location.hash = '#playing'; }); await page.waitForFunction(() => curView === 'playing' && !document.documentElement.classList.contains('pvt')); await sleep(400);
+      const [bx, by] = await mid(page, '#stBtn'); await flick(bx, by, 90); await page.waitForFunction(() => curView === 'start' && !document.documentElement.classList.contains('pvt'), null, { timeout: 5000 }).catch(() => {});
+      ok((await now())[0] === 'start' && !await S(page, () => sheetOpen()), at + 'a flick down from the top line closes it, and does not press the button under it');
+      await S(page, () => { location.hash = '#playing'; }); await page.waitForFunction(() => curView === 'playing' && !document.documentElement.classList.contains('pvt')); await sleep(400);
+      /* the page scrolls as before, up and back down, without closing anything */
+      await finger(page, [[ax, ay + 100], [ax, ay - 60]], 250); await sleep(600); const s1 = await S(page, () => scrollY); await finger(page, [[ax, ay - 60], [ax, ay + 60]], 250); await sleep(600);
+      ok(s1 > 60 && await S(page, () => scrollY) < s1 && (await now())[0] === 'playing', at + 'the page still scrolls from the cover, and scrolling back up is not a pull: ' + s1);
+      eq((await now())[2], song, at + 'and all of this never changed the song'); await ctx.close();
+    }
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 884, height: 904 }, test: { fast: true, vt: true } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const [ax, ay] = await mid(page, '#art'); await finger(page, [[ax, ay], [ax, ay + 200]], 300); await sleep(500); eq(await S(page, () => curView), 'playing', 'on the wide layout a pull does nothing'); await ctx.close();
   };
   tests['7.1: like, thumbs down and block an artist right from search'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
