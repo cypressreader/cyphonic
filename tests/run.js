@@ -5815,12 +5815,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['order4: songs 3 to 12 stand in the smoothest order; the next two, placed songs, the hour’s plan and an open Up next stay put'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { noRandom: true } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await sleep(600);
+    /* the page's own late look-ups stay out of the hand-made line: it is put back before it is sorted */
     const r = await S(page, () => { const st = curSt(), o = {}, E = [5, 5, 9, 1, 8, 2, 9, 1, 8, 2, 7, 3]; st.queue = E.map((e, i) => { const c = mkTrack('Order ' + i, 'Act ' + (i === 6 ? 5 : i), { src: i === 4 || i === 9 ? 'own' : 'fans', r: 'o' + i }); CACHE.set('snd', c.r, [100, e]); CACHE.set('md', c.r, ''); return c; }); CACHE.set('snd', st.now.r, [100, 5]); st.queue[8].pin = 1;
       const jumps = () => st.queue.slice(1).filter((q, i) => Math.abs(sndOf(q).en - sndOf(st.queue[i]).en) >= 3).length, ts = () => st.queue.map(q => q.t); o.j0 = jumps(); const a = ts();
       document.querySelector('#upnext').innerHTML = st.queue.map(q => `<li><button data-k="${q.k}">x</button></li>`).join(''); const los = onScreen(document.querySelectorAll('#upnext [data-k]')[2]); o.seen = los; if (!los) document.getElementById('tabs').scrollIntoView(); o.open = onScreen(document.querySelectorAll('#upnext [data-k]')[2]) && smooth(st) === false && ts().join() === a.join();
-      location.hash = 'start'; return o; });
+      window.__line = st.queue.slice(); location.hash = 'start'; return o; });
     await sleep(300);
-    const q = await S(page, () => { const st = curSt(); smooth(st); const T = st.queue.map(q => q.t), own = st.queue.map((q, i) => q.src === 'own' ? i : -1).filter(i => i >= 0).join(), A = st.queue.map(q => q.a), i = A.indexOf('Act 5'); return { T, own, j: st.queue.slice(1).filter((q, i) => Math.abs(sndOf(q).en - sndOf(st.queue[i]).en) >= 3).length, far: A.lastIndexOf('Act 5') - i, n: new Set(T).size, again: smooth(st) }; });
+    const q = await S(page, () => { const st = curSt(); st.queue = window.__line; smooth(st); const T = st.queue.map(q => q.t), own = st.queue.map((q, i) => q.src === 'own' ? i : -1).filter(i => i >= 0).join(), A = st.queue.map(q => q.a), i = A.indexOf('Act 5'); return { T, own, j: st.queue.slice(1).filter((q, i) => Math.abs(sndOf(q).en - sndOf(st.queue[i]).en) >= 3).length, far: A.lastIndexOf('Act 5') - i, n: new Set(T).size, again: smooth(st) }; });
     ok(r.open, 'while the songs that would move are on screen, nothing moves: ' + JSON.stringify(r));
     ok(q.T[0] === 'Order 0' && q.T[1] === 'Order 1' && q.T[8] === 'Order 8' && q.own === '4,9' && q.n === 12, 'the next two, a song you placed and the plan’s places stay, and no song is lost: ' + q.T.join(', '));
     ok(r.j0 >= 9 && q.j <= 4 && q.far >= 4 && q.again === false, `big jumps in energy ${r.j0} -> ${q.j}, one artist at least four songs apart (${q.far}), and it settles`);
