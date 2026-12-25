@@ -12,8 +12,7 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
         android:scaleType="fitXY"
-        android:src="@drawable/cy_widget_bg"
-        android:tint="#FF1B3329" />
+        android:src="@drawable/cy_widget_bg" />
 
     <ImageView
         android:id="@+id/w_edge"
@@ -21,8 +20,7 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
         android:scaleType="fitXY"
-        android:src="@drawable/cy_widget_edge"
-        android:tint="#FF336C53" />
+        android:src="@drawable/cy_widget_edge" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -106,8 +104,7 @@
                     android:contentDescription="Dislike"
                     android:padding="0dp"
                     android:scaleType="center"
-                    android:src="@drawable/ic_cy_thumb_down"
-                    android:tint="#FFEEF3EE" />
+                    android:src="@drawable/ic_cy_thumb_down" />
 
                 <ImageButton
                     android:id="@+id/w_prev"
@@ -118,8 +115,7 @@
                     android:contentDescription="Back"
                     android:padding="0dp"
                     android:scaleType="center"
-                    android:src="@drawable/ic_cy_prev"
-                    android:tint="#FFEEF3EE" />
+                    android:src="@drawable/ic_cy_prev" />
 
                 <FrameLayout
                     android:layout_width="0dp"
@@ -132,8 +128,7 @@
                         android:layout_height="44dp"
                         android:layout_gravity="center"
                         android:importantForAccessibility="no"
-                        android:src="@drawable/cy_widget_disc"
-                        android:tint="#FF4DE6A6" />
+                        android:src="@drawable/cy_widget_disc" />
 
                     <ImageButton
                         android:id="@+id/w_toggle"
@@ -143,8 +138,7 @@
                         android:contentDescription="Play"
                         android:padding="0dp"
                         android:scaleType="center"
-                        android:src="@drawable/ic_cy_play"
-                        android:tint="#FF08140D" />
+                        android:src="@drawable/ic_cy_play" />
                 </FrameLayout>
 
                 <ImageButton
@@ -156,8 +150,7 @@
                     android:contentDescription="Next"
                     android:padding="0dp"
                     android:scaleType="center"
-                    android:src="@drawable/ic_cy_next"
-                    android:tint="#FFEEF3EE" />
+                    android:src="@drawable/ic_cy_next" />
 
                 <ImageButton
                     android:id="@+id/w_up"
@@ -168,8 +161,7 @@
                     android:contentDescription="Like"
                     android:padding="0dp"
                     android:scaleType="center"
-                    android:src="@drawable/ic_cy_thumb_up"
-                    android:tint="#FFEEF3EE" />
+                    android:src="@drawable/ic_cy_thumb_up" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -186,6 +178,7 @@
 
         <LinearLayout
             android:id="@+id/w_row"
+            android:baselineAligned="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"

@@ -195,6 +195,7 @@ public class CyWidget extends AppWidgetProvider {
         v.setImageViewResource(R.id.w_up, liked ? R.drawable.ic_cy_thumb_up_on : R.drawable.ic_cy_thumb_up);
         v.setInt(R.id.w_up, "setColorFilter", liked ? tint : 0xFFEEF3EE);
         v.setContentDescription(R.id.w_up, liked ? "Remove like" : "Like");
+        for (int i : new int[]{R.id.w_down, R.id.w_prev, R.id.w_next}) v.setInt(i, "setColorFilter", 0xFFEEF3EE);
         v.setViewVisibility(R.id.w_prev, w < 300 ? View.GONE : View.VISIBLE);
         PendingIntent open = CyAlarm.open(c, null);
         v.setOnClickPendingIntent(R.id.w_body, open);
