@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-ijLSWutxkORXhI/WM/y0V4QXD2eRBxd0kQJnzhxFRTg=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-Uq2jhq2izYPuIv5Q1h6YQe/84En41L1eoVDFkwy1ZhA=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -2874,7 +2874,7 @@ const au=(()=>{
    const a=$('art'),r=a&&a.getBoundingClientRect(),on=p===Y.p&&(me.yt||BK)&&curView==='playing'&&r&&r.width>0;
    if(b.classList.contains('ytshow')!==!!on){b.classList.toggle('ytshow',!!on);toastAt()}/* in the page, not on the screen, so it scrolls with the cover by itself */
    if(on)Object.assign(b.style,{left:r.left+scrollX+'px',top:r.top+scrollY+'px',width:r.width+'px',height:r.height+'px'});else b.style.cssText=''}
-  if(tapWas!==me.tapSay){tapWas=me.tapSay;whyDraw()}pvDraw()}
+  if(tapWas!==me.tapSay||$('why').classList.contains('tap')!==(me.needTap||!!TAB.said)){tapWas=me.tapSay;whyDraw()}pvDraw()}
  let tapWas='',plRq=0;if(IOSWEB){setInterval(ytPlace,400);/* the open iPad's own scrolling side */addEventListener('scroll',()=>{if(!plRq)plRq=requestAnimationFrame(()=>{plRq=0;ytPlace()})},{capture:true,passive:true})}
  function ytCue(play){
   const g=Y.gen,id=Y.ids[Y.i];

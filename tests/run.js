@@ -3080,6 +3080,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const a = await title(page);
     await S(page, () => { window.__e = []; for (const t of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointercancel']) document.addEventListener(t, e => window.__e.push(t + ' ' + (e.target.id || e.target.tagName)), true); }); await swipe(-120); await waitTitleChange(page, a, 8000).catch(async e => { throw Error('the swipe changed no song: ' + JSON.stringify(await S(page, () => [window.__e, location.hash, sheetKind, curSt().now.t, !!KEEP, au.paused, loadingNow, scrollY, document.getElementById('toastMsg').textContent]))); }); const b = await title(page);
     ok(b !== a, 'a swipe left goes to the next song');
+    /* the new cover is still sliding in: a finger lands on it once it is there */ await page.waitForFunction(() => { const e = document.getElementById('art'), r = e.getBoundingClientRect(); return !e.style.transform && r.left >= 0 && r.right <= innerWidth; }, null, { timeout: 5000 }).catch(() => {}); await sleep(350);
     await swipe(120); await waitTitleChange(page, b, 8000);
     eq(await title(page), a, 'a swipe right goes back to the one before');
     await swipe(20); await sleep(300); eq(await title(page), a, 'a small nudge does nothing');
