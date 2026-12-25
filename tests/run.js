@@ -4559,6 +4559,35 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await text(page, '#riseH'), 'Small artists near you', 'nobody new enough: the row says small artists'); ok(await S(page, () => DB.rise.list.length >= 3 && DB.rise.list.every(x => /^Small/.test(x.a))), 'and holds them');
     await ctx.close();
   };
+  tests['programs8: blocked artists open nothing, the earlier of two years, composers, and a fair blend for a new friend'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
+    const o = await S(page, () => { const o = {}, Y = (yr, d, a) => { CACHE.set('yr', 'yy', yr); return yearOf({ r: 'yy', a: a || 'Otis Redding', it: { d } }); }; CACHE.set('facts', 'late born', [['Born', '1990']]);
+      o.year = [Y(2023, '1964-01-08'), Y(1999, '1998-01-01'), Y(1970, '2009-01-01'), Y(2010, '1960-01-01', 'Late Born'), Y(0, '1977-01-01'), Y(1990, '1910-01-01')].join();
+      o.comp = ['Bach', 'J.S. Bach', 'Johann Sebastian Bach', 'C.P.E. Bach', 'Ludwig van Beethoven', 'Philip Glass', 'Sebastian Bach'].map(compFull).join('|'); return o; });
+    eq(o.year, '1964,1999,1970,2010,1977,1990', 'the earlier year when two sources are three years or more apart, but never one from before the artist’s time');
+    eq(o.comp, 'Johann Sebastian Bach|Johann Sebastian Bach|Johann Sebastian Bach||Ludwig van Beethoven||', 'composers are known by their names; a rock singer called Bach and living composers are artists');
+    /* a composer's station */
+    const q = await S(page, async () => { const was = itq.add.bind(itq), asked = []; itq.add = (u, h) => { if (/composerTerm/.test(u)) { asked.push(u); const R = (t, a, al, g) => ({ wrapperType: 'track', kind: 'song', trackId: ++window.__n, trackName: t, artistName: a, collectionName: al, primaryGenreName: g, previewUrl: 'https://audio.test/1.wav', artworkUrl100: '', releaseDate: '1990-01-01', trackTimeMillis: 2e5 }); window.__n = 9e5;
+        return Promise.resolve({ results: [R('Cello Suite No. 1, BWV 1007', 'Yo-Yo Ma', 'Suites', 'Classical'), R('Air', 'Some Quartet', 'Bach: Airs', 'Classical'), R('Kiss from a Rose', 'The Piano Guys', 'Covers', 'Classical Crossover'), R('Pop Song', 'Pop Star', 'Bach', 'Pop'), R('Unrelated', 'Someone', 'Else', 'Classical')].concat(Array.from({ length: 12 }, (_, i) => R('Partita ' + i + ', BWV ' + (820 + i), 'Pianist ' + (i % 6), 'Partitas', 'Classical'))) }); } return was(u, h); };
+      startStation({ type: 'artist', a: 'Johann Sebastian Bach' }); const st = curSt(); for (let i = 0; i < 100 && ![...rtOf(st).cands.values()].some(c => c.a === 'Yo-Yo Ma'); i++) await new Promise(r => setTimeout(r, 100)); itq.add = was;
+      const A = [...rtOf(st).cands.values()].filter(c => c.by === 'Johann Sebastian Bach' && c.it && /Classical/.test(c.it.g)).map(c => c.a); return [asked.length, A.includes('Yo-Yo Ma'), A.includes('Some Quartet'), A.includes('The Piano Guys'), A.includes('Pop Star'), A.includes('Someone')].join(); });
+    eq(q, '1,true,true,false,false,false', 'Bach radio finds pieces by the composer, and drops pop covers');
+    /* blocked */
+    const b = await S(page, async () => { DB.banned[artistKey('Radiohead')] = { n: 'Radiohead', ts: 1 }; const n = DB.stations.length; startStation({ type: 'artist', a: 'Radiohead' }); const said = $('toastMsg').textContent; return [DB.stations.length === n, said].join('|'); });
+    eq(b, 'true|Radiohead is blocked.', 'a station from an artist you blocked says so instead');
+    /* a friend new to Cyren opens Maya's link */
+    await S(page, () => { DB.artists = {}; DB.liked = {}; DB.hist = []; DB.stats = {}; blOffer({ n: 'Maya', a: ['Radiohead', 'Bon Iver', 'Tame Impala', 'Eagles'] }); }); await page.waitForSelector('#sheet.show #blA');
+    ok(!/Radiohead/.test(await text(page, '#sheetBody')) && /Pick three artists you love/.test(await text(page, '#sheetBody')) && await page.locator('[data-o=blmake]').isDisabled(), 'nothing liked yet: three artists are asked for on the spot, and nobody blocked is in the blend');
+    for (const [n, i] of [['Fleetwood', 1], ['Stevie Nicks', 2]]) { await page.fill('#blA', n); await page.waitForSelector('#blAs [data-bla]'); await page.locator('#blAs [data-bla]').first().click(); eq(await page.locator('#blP small').count(), i, 'picked ' + i); }
+    await sleep(300); await shot(page, 'blend-new'); await noOverflow(page, 'the blend panel'); await page.click('[data-o=blmake]');
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.blend && s.now && !rtOf(s).loading && s.queue.length >= 10 && s.queue.some(x => bSide(s, x) === 't'); }, null, { timeout: 15000 });
+    const t = await S(page, async () => { const s = curSt(); s.queue = []; fillQueue(s); await new Promise(r => setTimeout(r, 300)); const L = [s.now, ...s.queue].map(x => bSide(s, x)), n = L.filter(x => x === 't').length, m = L.filter(x => x === 'm').length; return { n, m, none: L.filter(x => !x).length, L: L.join(''), id: s.id, name: s.name }; });
+    ok(Math.abs(t.n - t.m) <= 2 && t.n >= 4 && !t.none, 'fair turns: as many songs from one side as the other: ' + JSON.stringify(t));
+    const again = await S(page, async () => { const s = curSt(), k = s.now.k; s.aw = { x: 1 }; blMake({ n: 'maya', a: ['Bon Iver', 'Tame Impala', 'Stevie Nicks'] }); const two = [DB.stations.filter(x => x.blend).length, curSt() === s, s.now.k === k, s.aw.x, s.blend.a.length, s.blend.m.length >= 2].join(); blMake({ n: 'Maya', a: ['Miles Davis', 'Nina Simone'] }); return two + '|' + DB.stations.filter(x => x.blend).length; });
+    eq(again, '1,true,true,1,3,true|2', 'a new link from the same friend refreshes the blend and keeps its likes; another Maya gets her own');
+    eq(await S(page, () => [sideOf({ blend: { n: 'Maya', a: ['mgmt', 'x'], m: ['mgmt'] } }, { a: 'MGMT', sa: 'mgmt' }), sideOf({ blend: { n: 'Maya', a: ['mgmt'], m: ['mgmt'] } }, { a: 'Beirut', sa: 'mgmt' })].join('|')), 'You both like MGMT|Close to you both', '“You both like” only for an artist you both named');
+    await ctx.close();
+  };
   tests['discovery: weekly, ListenBrainz, rabbit hole, gems, next door, rising, world, blend, discoveries'] = async () => {
     const { ctx, page, m } = await open({ mock: { audioSeconds: 30, rising: true }, viewport: { width: 374, height: 860 } });
     await page.waitForSelector('#v-start.on');
@@ -4712,7 +4741,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* Radiohead's songs come from Apple a moment after the line is first made */
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s.queue.some(q => /Sam/.test(window.__cy.sideOf(s, q))); }, null, { timeout: 12000 }).catch(() => {});
     const sides = await S(page, () => { const s = window.__cy.curSt(); return s.queue.map(q => window.__cy.sideOf(s, q)); });
-    ok(sides.some(x => /Sam’s side/.test(x)) && sides.some(x => /your side|both like/.test(x)), 'Up next says whose side each song came from: ' + sides.join(' / '));
+    ok(sides.some(x => /Sam’s side/.test(x)) && sides.some(x => /your side|both like|Close to you both/.test(x)), 'Up next says whose side each song came from: ' + sides.join(' / '));
     ok(!(await S(page, () => window.__cy.curSt().queue.some(q => q.tag === 'variety'))), 'a blend’s songs aren’t called added variety');
     await page.goto(page.url().split('#')[0] + '#start'); await noOverflow(page, 'Start with every discovery shelf');
     await shot(page, 'discovery-start');
