@@ -1879,7 +1879,7 @@ function addFans(st,list,by,tag){
  const mx=list.reduce((m,x)=>Math.max(m,+x[3]||0),0);
  const out=[];list.forEach((x,i)=>{const c=addCand(st,mkTrack(x[1],x[2],{r:x[0],src:tag||'fans',tag:tag||'',by,rank:i,caa:x[4]&&x[5]?x[4]+'/'+x[5]:''}));vote(c,'f:'+(tag||'')+norm(by),i,mx?(+x[3]||0)/mx:0);if(c.dzo){delete c.dzo;c.rank=Math.min(c.rank,i)}else if(c.src==='fans'&&!tag)c.rank=Math.min(c.rank,i);/* 8.0: the fans name a song Deezer's radio had already brought */out.push(c)});
  if(!tag||tag==='thumb')out.tg=loadTags(out).catch(()=>{});
- loadSound(out.map(c=>c.r)).then(()=>{if(curSt()===st){renderSound();dialVet(st)}}).then(()=>loadMood(out.map(c=>c.r))).then(()=>loadPop(out.map(c=>c.r))).catch(()=>{});
+ loadSound(out.map(c=>c.r)).then(()=>{if(curSt()===st){renderSound();dialVet(st)}}).then(()=>loadMood(out.map(c=>c.r))).then(()=>loadPop(out.map(c=>c.r))).then(()=>{if(curSt()===st)deepVet(st)}).catch(()=>{});
  if(st.era)loadYears(out.map(c=>c.r)).then(()=>vet(st));
  return out;
 }
@@ -2121,6 +2121,9 @@ function srcLearn(st,tr,l,k){if(!st||!tr||st.kind==='playlist'||tr.tag==='variet
 async function loadPop(ids){ids=[...new Set(ids.filter(r=>r&&!keepNote('pop',r)))].slice(0,200);
  for(let i=0;i<ids.length;i+=50){const part=ids.slice(i,i+50);let p;try{p=await postJSON(LB+'/popularity/recording',{recording_mbids:part})}catch(e){break}
   const m={};for(const x of Array.isArray(p)?p:[])if(x&&x.recording_mbid)m[x.recording_mbid]=x.total_listen_count||0;for(const r of part)CACHE.set('pop',r,m[r]>0?Math.round(Math.log10(m[r]+1)*10)/10:0)}}
+/* the counts often arrive after the line is chosen: on Deep cuts a waiting song that turns out to be widely played makes room */
+function deepVet(st){if(modeOf(st)!=='deep')return;const q=st.queue||[],L=q.filter(x=>!x.pin&&/^(own|sim|fans)$/.test(x.src)&&!x.tag&&deepOf(x)===false);if(!L.length)return;
+ st.queue=q.filter(x=>!L.includes(x));st.drop=(st.drop||[]).concat(L.map(x=>x.k)).slice(-80);fillQueue(st);if(curSt()===st)renderUpNext()}
 let popMe={t:0,v:null};
 function popLevel(){if(nowMs()-popMe.t<10*60e3)return popMe.v;const L=[];for(const h of DB.hist.slice(0,80)){if(h.so||h.zz)continue;const v=h.r&&CACHE.get('pop',h.r);if(v>0)L.push(v)}
  L.sort((a,b)=>a-b);popMe={t:nowMs(),v:L.length>=8?L[L.length>>1]:null};return popMe.v}
@@ -2163,12 +2166,12 @@ function scoreC(st,c,ctx){
  const dp=deep&&c.src!=='own'?deepOf(c):0;/* on Deep cuts a song nobody has counted gets in only by an artist Cyren knows */
  const wOf=m=>{let w;switch(c.src){
   case 'seed':w=1.15;break;
-  case 'own':w=m==='familiar'?(c.rank<12?.95-c.rank*.03:.12):m==='deep'?(dcOf(c)?1-Math.max(0,c.rank-10)*.006:.06):(c.rank<5?.22:.08);break;
-  case 'sim':w=m==='familiar'?(c.rank<5?.6-c.rank*.05:.08):m==='deep'?(dp?.85:dp==null&&c.rank>=8?.6:.08):(c.rank<4?.85:.3);break;
+  case 'own':w=m==='familiar'?(c.rank<12?.95-c.rank*.03:.12):m==='deep'?(dcOf(c)?1-Math.max(0,c.rank-10)*.006:.02):(c.rank<5?.22:.08);break;
+  case 'sim':w=m==='familiar'?(c.rank<5?.6-c.rank*.05:.08):m==='deep'?(dp?.85:dp==null&&c.rank>=8?.6:.004):(c.rank<4?.85:.3);break;
   case 'thumb':w=1.1-c.rank*.006;break;
   case 'liked':w=.7;break;
   case 'variety':w=1.05-c.rank*.01;break;
-  default:w=m==='familiar'?1-c.rank*.007:m==='deep'?(dp?.85:dp==null&&(known||belongs(st,ak))?.35:.06):.8-c.rank*.002;
+  default:w=m==='familiar'?1-c.rank*.007:m==='deep'?(dp?.85:dp==null&&(known||belongs(st,ak))?.35:.004):.8-c.rank*.002;
  }return w};
  /* the slider blends between the familiar and the discovery ways of weighing a song */
  let w=deep?wOf('deep'):wOf('familiar')*(1-adv)+wOf('discovery')*adv;
@@ -4471,7 +4474,7 @@ const tseg=(id,lab,opts,cur,wd)=>`<div class="tseg" role="radiogroup" id="${id}"
 function dialSet(st,id,v){
  if(id==='energy'){st.energy=v;requeue(st);renderPlaying();toast(`${ENERGY[st.energy-1]} energy. Up next has changed to match.`)}
  else if(id==='near'){st.r5=v;misfit=0;requeue(st);renderPlaying();toast(`${NEAR[st.r5-1][0]}: ${NEAR[st.r5-1][1].toLowerCase()}.`)}
- else if(id==='pop'){st.hits=v===1?1:0;st.deep=v===3?1:0;if(typeof st.adv!=='number')st.adv=Math.round(advOf(st)*100);st.mode=modeOf(st);if(st.hits)loadPop([...rtOf(st).cands.values()].map(c=>c.r)).catch(()=>{});requeue(st);renderPlaying();toast(`${POPS[v-1][0]}: ${POPS[v-1][1].toLowerCase()}. Up next has changed.`)}
+ else if(id==='pop'){st.hits=v===1?1:0;st.deep=v===3?1:0;if(typeof st.adv!=='number')st.adv=Math.round(advOf(st)*100);st.mode=modeOf(st);if(st.hits||st.deep){const I=[...rtOf(st).cands.values()].map(c=>c.r);loadPop(I).then(()=>loadPop(I)).then(()=>{if(curSt()===st)deepVet(st)}).catch(()=>{})}requeue(st);renderPlaying();toast(`${POPS[v-1][0]}: ${POPS[v-1][1].toLowerCase()}. Up next has changed.`)}
  else if(id==='adv'){st.adv=v;st.mode=modeOf(st);requeue(st);renderPlaying();simExpand(st);toast(`${advName(st)}: ${advSub(st)} Up next has changed.`)}
  save();
 }

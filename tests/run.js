@@ -1603,6 +1603,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       st.deep = 1; const E = D.map(sc); o.deepW = E[2] > E[1] * 8 && E[2] > E[0] * 8 && E[4] > E[1] * 8;
       const line = c => { c.it = { t: c.t, a: c.a, alb: 'Some Album', n: 3, d: '1977-01-01', g: 'Rock' }; return whyText(st, c); }; o.lab = [D[2], D[3], D[1]].map(line).map(x => +/Deep cut/.test(x)).join('');
       const f = (t, r, nv, a) => Object.assign(mk(t, a || 'Some Act', { src: 'fans', rank: 10, r, by: 'Dreams', sa: 'fleetwood mac' }), { nv: nv || 1 }); touchArtist('Some Act').p = 5; const F = [f('F1', 'big'), f('F2', 'mid')]; o.fans = sc(F[1]) > sc(F[0]) * 6; const u = [f('F3', '', 1), f('F4', '', 1, 'Never Heard')]; o.unk = sc(u[0]) > sc(u[1]) * 2;
+      { const q0 = st.queue, w = f('Wide', 'big', 1, 'Act W'), n = f('Narrow', 'mid', 1, 'Act N'); st.queue = [w, n]; deepVet(st); o.vet = !st.queue.includes(w) && st.queue.includes(n); st.queue = q0; }
       st.deep = 0; const H = [f('H1', 'big', 1, 'Act H'), f('H2', 'mid', 1, 'Act H'), f('H3', 'low', 3, 'Act H')]; pop('mid', 4.4); const m = sc(H[0]) / sc(H[1]); st.hits = 1; const h = sc(H[0]) / sc(H[1]); o.hits = h > m * 2; o.ratio = [m, h].map(x => +x.toFixed(2)); o.low = hitOf(H[2]); CACHE.set('top', artistKey('Act H'), [{ t: 'H2' }]); o.top = hitOf(H[1]); o.plan = (st.ai = 5, planWant(Object.assign({}, st, { seeds: st.seeds, sk: 'a|x' }))); st.hits = 0;
       /* the same song by two names */
       const N = Date.now(), a = mk('Take Five', 'Dave Brubeck', { src: 'fans', rank: 1 }), b = mk('Take Five (Remastered)', 'The Dave Brubeck Quartet', { src: 'fans', rank: 1 }), p1 = mk('Shine On, Pt. 1', 'Act P', { src: 'fans', rank: 1 }), p2 = mk('Shine On, Pt. 2', 'Act P', { src: 'fans', rank: 1 }), p3 = mk('Long One (Part 2)', 'Act P', { src: 'fans', rank: 1 });
@@ -1610,7 +1611,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const other = f('Else', 'mid', 1, 'Act E'); o.p2 = sc(p2) > 0; DB.hist.unshift({ k: p1.k, t: p1.t, a: p1.a, sid: 'x', ts: N }); o.p2b = sc(p2) > 0;
       /* a small station */
       const cs = rt.cands; rt.cands = new Map([...cs].slice(0, 5)); rt.smN = -1; o.small = smallSt(st); rt.cands = cs; rt.smN = -1; o.big = smallSt(st); const g = f('G1', 'mid', 1, 'Act G'), wc = (n, s = 1) => scoreC(st, g, Object.assign(cx(), { n50: new Map([[artistKey('Act G'), n]]), sml: s })); o.cap = [wc(3) > 0, wc(4)].join(); o.wait = wc(4, 0) / wc(0, 0); TEST.noRandom = false; return o; });
-    ok(r.deep === 'false,false,true,null,true,false' && r.deepW && r.fans && r.unk, 'a deep cut is not in the top five and not widely played; one nobody counted needs a known artist: ' + JSON.stringify(r));
+    ok(r.deep === 'false,false,true,null,true,false' && r.deepW && r.fans && r.unk && r.vet, 'a deep cut is not in the top five and not widely played; one nobody counted needs a known artist: ' + JSON.stringify(r));
     eq(r.lab, '100', 'the words Deep cut mean the same: a song with no count does not wear them');
     ok(r.hits && r.low === .8 && r.top === .95 && r.plan !== 'deep', 'Hits pushes well-known songs much harder: ' + JSON.stringify([r.ratio, r.low, r.top, r.plan]));
     ok(r.same === 'true,false,false' && r.b0 && r.b1 === -1 && r.b2 && r.p2 && r.p2b, 'Take Five by the man and by his quartet rest together; Part 1 and Part 2 are two songs');
