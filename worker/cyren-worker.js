@@ -115,10 +115,10 @@ async function mint(env, u, dev, x) {
 /* the person a token belongs to, or null: a bad signature, a changed password, a removed device or a person turned off. The reason is kept in WHY for the app.
    Trouble with the storage is not a no: it goes on as an error, and is answered "busy" */
 const WHY = new WeakMap();
+const sent = req => req.headers.get('x-cyren-token') || ((req.headers.get('cookie') || '').match(/(?:^|;\s*)cyt=([\w.-]+)/) || [])[1] || '';
 async function who(req, env) {
   const no = w => { WHY.set(req, w); return null; };
-  const ck = (req.headers.get('cookie') || '').match(/(?:^|;\s*)cyt=([\w.-]+)/);
-  const t = req.headers.get('x-cyren-token') || (ck ? ck[1] : ''), [body, sig] = t.split('.');
+  const [body, sig] = sent(req).split('.');
   if (!body || !sig || !env.CY) return no('none');
   const key = await signKey(env);
   let c; try { if (!await crypto.subtle.verify('HMAC', key, ub64(sig), enc.encode(body))) return no('bad'); c = JSON.parse(new TextDecoder().decode(ub64(body))); } catch (e) { return no('bad'); }
@@ -177,6 +177,7 @@ async function acct(req, env) {
   let b;
   try { b = JSON.parse((await req.text()).slice(0, 4000)); } catch (e) { return json({ error: 'bad' }, 400); }
   const op = b.op, dev = String(b.dev || '').slice(0, 40), dn = String(b.dn || 'A device').slice(0, 40), now = Date.now();
+  const inn = (t, u) => { const o = { t, n: u.n, owner: !!u.owner }; return b.web ? cook(json({ ...o, ck: 1 }), t) : json(o); };
   if (op === 'status') return json({ owner: !!(await env.CY.get('owner')) });
   if (op === 'setup' || op === 'login') {
     const n = String(b.u || '').trim(), pw = String(b.p || '');
@@ -206,23 +207,23 @@ async function acct(req, env) {
         delete u.dev[id]; u.gone = (u.gone || []).concat(id).slice(-20); u.gone = u.gone.filter(x => x !== dev);
         u.sw = (u.sw || []).concat({ dn, out: out.dn || 'A device', ts: now }).slice(-10); u.tries = (u.tries || []).filter(t => !(t.dn === dn && now - t.ts < HOUR));
         u.dev[dev] = { first: now, dn, last: now }; await save(env, u);
-        return json({ t: await mint(env, u, dev, 0), n: u.n, owner: !!u.owner });
+        return inn(await mint(env, u, dev, 0), u);
       }
     }
     const known = !!u.dev[dev];
     u.dev[dev] = Object.assign(u.dev[dev] || { first: now }, { dn, last: now });
     const kept = op === 'setup' ? await save(env, u).then(() => true) : await note(save(env, u));
     if (op === 'setup') { await signKey(env); await env.CY.put('owner', n.toLowerCase()); }
-    return json({ t: await mint(env, u, dev, kept || known ? 0 : now + 72 * HOUR), n: u.n, owner: !!u.owner });
+    return inn(await mint(env, u, dev, kept || known ? 0 : now + 72 * HOUR), u);
   }
   const me = await who(req, env);
   if (!me) return json({ error: 'signin', why: WHY.get(req) }, 401);
   if (op === 'me') {
     const d = me.dev[me.cur];
     if (now - (d.last || 0) > 6 * HOUR) { d.last = now; await note(save(env, me)); }
-    return json({ n: me.n, owner: !!me.owner });
+    const r = json({ n: me.n, owner: !!me.owner }); return b.web ? cook(r, sent(req)) : r;
   }
-  if (op === 'out') { delete me.dev[me.cur]; me.gone = (me.gone || []).concat(me.cur).slice(-20); await save(env, me); return json({ ok: 1 }); }
+  if (op === 'out') { delete me.dev[me.cur]; me.gone = (me.gone || []).concat(me.cur).slice(-20); await save(env, me); const r = json({ ok: 1 }); return b.web ? cook(r) : r; }
   if (op === 'wipe') {
     const no = await askPw(env, me, b.p, 'we', TRIES); if (no) return no;
     const k = ukey(me.n).slice(2), cur = await env.CY.get('s:' + k), at = Math.max(now, cur ? +cur.slice(0, cur.indexOf('|')) + 1 : 0);
@@ -515,6 +516,8 @@ async function feel(req, env, u) {
       d: String(x.desc || '').slice(0, 60), ab: String(x.about || '').slice(0, 50) });
   } catch (e) { return json({ error: 'odd', why: String(e).slice(0, 100) }, 502); }
 }
+/* web2: the web version's sign-in is kept by a cookie the server sets (a page that asks for it says web); the Android app sends its own header */
+const cook = (r, t) => { r.headers.append('set-cookie', 'cyt=' + (t || '') + '; Path=/Cyren; Max-Age=' + (t ? 31536000 : 0) + '; Secure; SameSite=Lax'); return r; };
 function json(o, status) { return new Response(JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }); }
 
 /* 20 Dec review (P5, C1): a written brief for a station, made once per starting artist or song and kept for every listener. The app treats it as a lean,
@@ -620,7 +623,7 @@ input{width:100%;height:50px;border-radius:16px;border:1.5px solid #25292b;backg
 #w ul{list-style:none;margin:24px 0 0;padding:0;border:1.5px solid #25292b;border-radius:16px;background:#1b1e20}#w li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:10px 14px 10px 16px;box-sizing:border-box}#w li+li{border-top:1px solid #33383a}#w b{display:block;font-weight:600;overflow-wrap:anywhere}#w small{display:block;color:#a7a7a7;font-size:14px}#w small.lg{color:#4DE6A6}#w p{color:#fff}#w p.er{color:#ff8a80;margin-top:14px}
 #w button{margin:0;width:auto;min-height:46px;padding:0 18px;background:#33383a;color:#fff;font-size:16px;flex:none}#w button.can{display:block;margin:12px auto 0;background:none;color:#a7a7a7}
 button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#i{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#ddd}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}</style></head>
-<body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given. Whoever gave you this password can see it.</p><p id="k" hidden></p><p id="i" hidden>On iPhone, add Cyren to your Home Screen first (tap Share, then Add to Home Screen), then open it there and sign in. Signing in here in Safari would count as a separate device.</p>
+<body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given. Whoever gave you this password can see it.</p><p id="k" hidden></p><p id="i" hidden>On iPhone, sign in here first. Then tap Share and Add to Home Screen: on a recent iPhone, Cyren opens there already signed in.</p>
 <form id="f" novalidate><label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
 <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p></form><div id="w" hidden></div></main>
 <script>
@@ -629,9 +632,13 @@ const K='cyphonic.v1';let db={};try{const w=localStorage.getItem(K);try{db=JSON.
 {const t={'#pl=':'a playlist','#st=':'a station','#bl=':'an invitation to blend tastes'}[location.hash.slice(0,4)];if(t){k.textContent='Someone sent you '+t+'. Sign in to open it.';k.hidden=false}}
 let dk='';try{dk=localStorage.getItem('cyphonic.dev')||''}catch(x){}const dev=db.dev||dk||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));
 const ua=navigator.userAgent,dn=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android phone':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows computer':'A device';
-const post=b=>fetch('api/acct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>({s:r.status,d:await r.json().catch(()=>({}))}),()=>({s:0,d:{}}));
+const post=(b,t)=>fetch('api/acct',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{'X-Cyren-Token':t}:{}),body:JSON.stringify(b)}).then(async r=>({s:r.status,d:await r.json().catch(()=>({}))}),()=>({s:0,d:{}}));
 let mode='login';post({op:'status'}).then(r=>{if(r.s===200&&r.d.owner===false){mode='setup';h.textContent='Set up Cyren';s.textContent='Choose your own username and password. You’ll be the owner.';b.textContent='Create my account';p.autocomplete='new-password'}});
 if(/iPhone|iPad/.test(ua)&&!navigator.standalone)i.hidden=false;
+/* web2: a good sign-in still kept on this device is tried first (once), and the form shows only when it is refused or nobody answers */
+{let t0='';try{t0=sessionStorage.getItem('cyt.try')?'':String(db.tok||'')}catch(x){}if(t0.includes('.')){f.hidden=true;const i0=i.hidden;i.hidden=true;const was=s.textContent;s.textContent='Signing you in…';
+ const back=()=>{f.hidden=false;i.hidden=i0;s.textContent=was;u.focus()},tm=setTimeout(back,8000);
+ post({op:'me',web:1},t0).then(r=>{clearTimeout(tm);if(r.s!==200){back();return}try{sessionStorage.setItem('cyt.try','1')}catch(x){}location.reload()})}else try{sessionStorage.removeItem('cyt.try')}catch(x){}}
 setTimeout(()=>{if(!document.activeElement||document.activeElement===document.body)u.focus()},50);
 const E=(t,x,c)=>{const n=document.createElement(t);if(x)n.textContent=x;if(c)n.className=c;return n},ago=t=>'Last used '+(t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):'never');
 let L=null;function swap(d,er){L=d;f.hidden=!!d;w.hidden=!d;w.replaceChildren();s.hidden=!!d;h.textContent=d?'You’re on '+d.dev.length+(d.dev.length===1?' device':' devices'):'Sign in to Cyren';if(!d)return;
@@ -639,10 +646,10 @@ let L=null;function swap(d,er){L=d;f.hidden=!!d;w.hidden=!d;w.replaceChildren();
  const c=E('button','Cancel','can'),m=E('p',er||'','er');m.setAttribute('role','alert');c.onclick=()=>{swap();p.focus()};w.append(E('p','Pick one to sign out, and this device takes its place.'),ul,m,c);ul.querySelector('button').focus()}
 f.onsubmit=ev=>{ev.preventDefault();go('')};
 async function go(sw){if(!u.value.trim()||!p.value){e.textContent='Type your username and password.';return}
- b.disabled=true;e.textContent='';const r=await post(Object.assign({op:mode,u:u.value.trim(),p:p.value,dev,dn},sw?{swap:sw}:{}));b.disabled=false;
+ b.disabled=true;e.textContent='';const r=await post(Object.assign({op:mode,u:u.value.trim(),p:p.value,dev,dn,web:1},sw?{swap:sw}:{}));b.disabled=false;
  if(r.s===200&&r.d.t){let cur={};try{cur=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(x){}
   if(!cur.v)cur.v=1;Object.assign(cur,{tok:r.d.t,me:r.d.n,own:!!r.d.owner,tokAt:Date.now(),dev});localStorage.setItem(K,JSON.stringify(cur));
-  document.cookie='cyt='+r.d.t+'; path=/Cyren; max-age=31536000; secure; samesite=lax';location.reload();return}
+  location.reload();return}
  const x=r.d.error;if(x==='devices'&&(r.d.dev||[]).length){swap(r.d);return}if(L&&r.s===0){swap(L,'Can’t reach Cyren. Check your internet.');return}if(L)swap();
  e.textContent=x==='devices'&&r.d.dev?'This account is already on '+r.d.lim+' devices, and 3 were swapped today. Try again tomorrow, or ask the owner to make room.':x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':x==='short'?'Use at least 8 characters for the password.':x==='full'?'Cyren is busy until tomorrow. Try again then.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'}
 </script></body></html>`;
