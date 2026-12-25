@@ -4448,6 +4448,53 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* no signal is no signal: YouTube’s search is cut as well */
     const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp, was = H && H.request; if (H) H.request = o => window.__cut ? Promise.reject(new Error('cut')) : was(o); });
   const forget = page => S(page, () => { const c = window.__cy; for (const q of c.curSt().queue) { delete q.it; delete c.CACHE.ns('it')[q.k]; delete c.CACHE.ns('yt')[q.k]; } });
+  tests['wild5: a new station gets ready while the old song plays on quietly, and two songs never both stay on'] = async () => {
+    const { ctx, page } = await ytStation(); await lookups(page);
+    /* every 20 ms: which players can be heard, and how loud */
+    await S(page, () => { window.__log = []; setInterval(() => window.__log.push([Date.now(), KEEP ? 1 : 0, window.__yt.ps.filter(p => p._s() === 1 && !p._m()).map(p => [p._id(), p._v()])]), 20); });
+    const cmd = c => S(page, c => window.cyMedia(c), c), heard = () => S(page, () => window.__yt.ps.filter(p => p._s() === 1 && !p._m()).map(p => p._id())), state = () => S(page, () => ({ st: curSt() && curSt().name, now: curSt() && curSt().now && curSt().now.t, k: !!KEEP, want: wantPlay, load: loadingNow, vol: window.__cy.au.volume / levelOf(), yid: (window.__cy.au.yid || {}).id }));
+    let n = 0; const tap = (t, a) => S(page, ([t, a]) => { window.__log.length = 0; startStation({ type: 'song', t, a }); }, [t, a]);
+    const slow = ms => S(page, ms => { window.__slow = ms; window.__cut = false; }, ms), wipe = () => S(page, () => { const C = window.__cy.CACHE; for (const k of ['Africa', 'Creep', 'Hey Jude', 'Imagine', 'Roxanne', 'Angie', 'Jolene', 'Layla', 'Wonderwall']) for (const x of ['it', 'yt']) for (const y in C.ns(x)) if (y.toLowerCase().includes(k.toLowerCase())) delete C.ns(x)[y]; });
+    /* most songs heard at once, how long two were, and any silence between the first and the last sound */
+    const log = () => S(page, () => { const L = window.__log, two = L.filter(x => x[2].length > 1), i = L.findIndex(x => x[2].length), j = L.length - 1 - [...L].reverse().findIndex(x => x[2].length); return { max: Math.max(...L.map(x => x[2].length)), two: two.length ? two[two.length - 1][0] - two[0][0] : 0, gap: L.slice(i, j).filter(x => !x[2].length).length, low: Math.min(...L.filter(x => x[1] && x[2].length).map(x => x[2][0][1])) }; });
+    const done = () => page.waitForFunction(() => !KEEP && !loadingNow && curSt().now && window.__cy.au.song === curSt().now.k && !window.__cy.au.paused, null, { timeout: 15000 });
+    const old = (await state()).now, s0 = (await state()).st;
+    /* 1: it blends */
+    await wipe(); await slow(700); await tap('Africa', 'Toto'); await sleep(500); let x = await state();
+    ok(x.k && x.load && x.st === 'Africa radio' && !x.now && (await heard()).length === 1, 'the old song is still heard while the station gets ready: ' + JSON.stringify(x));
+    eq([await text(page, '#title'), await text(page, '#artist'), await text(page, '#why')].join(' | '), 'Africa radio | Tuning in… | Still playing until Africa radio is ready', 'and the screen says so'); ok(await page.locator('#up').isDisabled() && await page.locator('#down').isDisabled() && !(await page.locator('.pbar').isVisible()), 'nothing to like, dislike or wind meanwhile');
+    { const k = await S(page, () => { keepAlive(true); return window.__ka.slice(-1)[0]; }); ok(k.title === old && k.station === s0 && k.playing && k.pos > 0, 'the lock screen keeps the song that is heard: ' + JSON.stringify([k.title, k.station, k.pos])); }
+    await done(); x = await state(); ok(x.now === 'Africa' && await text(page, '#title') === 'Africa' && !(await page.locator('#up').isDisabled()), 'then the new station’s song is on'); await sleep(3700); let l = await log();
+    ok(l.max === 2 && l.two > 2000 && l.two < 3700 && l.gap === 0 && l.low < 60 && (await heard()).length === 1, 'quieter while it waits, three seconds of both, no silence, and then the new one alone: ' + JSON.stringify(l)); ok((await state()).vol > .8, 'at full volume');
+    /* 2: two taps, the last one wins */
+    await wipe(); await slow(500); await tap('Creep', 'Radiohead'); await sleep(250); await S(page, () => startStation({ type: 'song', t: 'Hey Jude', a: 'The Beatles' })); await sleep(100); await done(); await sleep(3800); x = await state(); l = await log();
+    ok(x.st === 'Hey Jude radio' && x.now === 'Hey Jude' && l.max <= 2 && l.two < 3700 && (await heard()).length === 1, 'two taps: only the last station starts: ' + JSON.stringify([x, l]));
+    /* 3 to 6: Pause in the app, headphones (twice), pulled out, a call */
+    for (const [w, f, song] of [['Pause', () => page.click('#pp'), 'Creep'], ['headphone Pause, twice', async () => { await cmd('pause'); await cmd('pause'); }, 'Imagine'], ['headphones pulled out', () => cmd('unplug'), 'Roxanne'], ['a call', async () => { await S(page, () => window.__yt.systemPause()); await sleep(60); await S(page, () => { const p = window.__yt.ps.find(p => p._s() === 2 && !p._m()); if (p) p.playVideo(); }); }, 'Angie']]) {
+      await wipe(); await slow(600); await tap(song, 'Some Band'); await sleep(300); const k = (await state()).k; await f(); await sleep(150); const now = await heard(); await sleep(2600); x = await state();
+      ok(k && !now.length && !(await heard()).length && !x.k && !x.want && !x.load && x.st === song + ' radio' && x.now, w + ' while it waits: silent at once, and it stays silent: ' + JSON.stringify([k, now, x]));
+      await cmd('play'); await done(); await sleep(300); ok((await heard()).length === 1 && (await state()).now === x.now && (await state()).vol > .8, 'and Play starts the new station'); await S(page, () => { window.__cy.DB.disliked = {}; }); }
+    /* pause and play again, before anything is found */
+    await wipe(); await slow(900); await tap('Jolene', 'Dolly Parton'); await sleep(200); await page.keyboard.press('Space').catch(() => {}); await S(page, () => { if (wantPlay) togglePlay(); }); await sleep(100); await cmd('play'); ok((await state()).want && !(await heard()).length, 'Play again during the wait: the old song does not come back'); await done(); await sleep(400); ok((await heard()).length === 1 && (await state()).now === 'Jolene', 'the new one starts when it is ready');
+    /* 7: Next: no waiting */
+    await wipe(); await slow(700); await tap('Layla', 'Derek and the Dominos'); await sleep(250); await cmd('next'); await sleep(120); ok(!(await heard()).length && (await state()).want, 'Next while it waits stops the old song at once'); await done(); await sleep(300); ok((await state()).now === 'Layla' && (await heard()).length === 1, 'and the station starts with the song it had chosen');
+    /* 8: Back, and the station you came from: the old song, where it was, up again; it is written into History once */
+    const h0 = await S(page, () => DB.hist.length); await wipe(); await slow(900); await tap('Angie', 'The Rolling Stones'); await sleep(300); const at = await S(page, () => window.__cy.au.currentTime); await cmd('prev'); await sleep(1500); x = await state();
+    ok(x.st === 'Layla radio' && x.now === 'Layla' && !x.k && x.vol > .8 && (await heard()).length === 1 && await S(page, at => window.__cy.au.currentTime > at && DB.hist.length, at) === h0 && await text(page, '#title') === 'Layla', 'Back returns to the old song as it was: ' + JSON.stringify(x)); await sleep(1500); ok((await state()).now === 'Layla' && (await heard()).length === 1, 'and the station that was dropped does not start later');
+    /* 9: nothing found */
+    await wipe(); await S(page, () => { window.__cut = true; window.__log.length = 0; }); await S(page, () => { startStation({ type: 'song', t: 'Qqzzy', a: 'Nobody At All' }); }); await page.waitForFunction(() => !KEEP, null, { timeout: 15000 }); await sleep(1300); x = await state(); ok(x.now === 'Layla' && x.vol > .8 && (await heard()).length === 1 && !x.load && /couldn’t find songs for Qqzzy radio/.test(await page.locator('#toast').innerText()) && await S(page, () => !DB.stations.some(s => /Qqzzy/.test(s.name))), 'a station that finds nothing: the old song comes back up, and it says so: ' + JSON.stringify(x));
+    /* 10: the old song ends during the wait */
+    await S(page, () => { window.__cut = false; }); await wipe(); await slow(1200); await tap('Wonderwall', 'Oasis'); await sleep(300); await S(page, () => window.__yt.end()); await sleep(200); x = await state(); ok(!x.k && x.want && !(await heard()).length, 'the old song ends first: a short silence'); eq(await S(page, () => [DB.hist[0].t, DB.hist[0].e].join()), 'Layla,f', 'and it counts as heard to the end'); await done(); await sleep(300); ok((await heard()).length === 1 && (await state()).st === 'Wonderwall radio', 'then the new station');
+    /* 11: the sleep timer runs out during the wait */
+    await wipe(); await slow(700); await tap('Imagine', 'John Lennon'); await sleep(250); await S(page, () => sleepStop()); await sleep(2200); ok(!(await heard()).length && !(await state()).want, 'the sleep timer during the wait: silent for good');
+    /* 12: a station with a song waiting goes on with that song, and it is not lost when the wait is broken off */
+    await cmd('play'); await sleep(900); await slow(0); await sleep(300); const was = await S(page, () => { const s = DB.stations.find(s => s.name === 'Layla radio'); s.now.it = null; return [s.id, s.now.t, s.plays].join(); }); await wipe(); await slow(700); await S(page, () => openStation(DB.stations.find(s => s.name === 'Layla radio'))); await sleep(250); const k2 = (await state()).k; await cmd('prev'); await sleep(200);
+    ok(k2 && await S(page, () => { const s = DB.stations.find(s => s.name === 'Layla radio'); return [s.id, s.now && s.now.t, s.plays].join(); }) === was, 'a station’s waiting song is put back: ' + was);
+    /* 13: not with previews, blends off, or live radio */
+    ok(await S(page, () => { const st = { id: 'x', kind: 'artist' }, a = keepable(st); DB.xfade = 0; const b = keepable(st); delete DB.xfade; return a && !b && !keepable({ id: 'live', kind: 'playlist' }) && !keepable(curSt()); }), 'only between stations, and only when songs blend');
+    ok(await S(page, () => new Set(DB.hist.map(h => h.sid + h.k + h.ts)).size === DB.hist.length), 'no song is written into History twice');
+    await ctx.close();
+  };
   tests['21 Dec: Pause always pauses, Play always plays, and Android never hears "paused" between two songs'] = async () => {
     const { ctx, page } = await ytStation(); await lookups(page);
     const pd = () => S(page, () => window.__cy.au.paused), cmd = c => S(page, c => window.cyMedia(c), c);
