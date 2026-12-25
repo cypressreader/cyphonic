@@ -4103,12 +4103,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.mouse.up(); await waitTitleChange(page, t0, 6000);
     ok(await text(page, '#title') !== t0, 'swiping the cover left plays the next song');
     /* Up next: Alt+Down moves a song down one place */
-    await page.waitForSelector('#upnext [data-k]');
+    await page.waitForSelector('#upnext [data-k]'); await settled(page);
     const q0 = await S(page, () => window.__cy.curSt().queue.slice(0, 3).map(x => x.k));
     await page.focus('#upnext [data-k]'); await page.keyboard.press('Alt+ArrowDown');
     const q1 = await S(page, () => window.__cy.curSt().queue.slice(0, 3).map(x => x.k));
     eq(q1.join('|'), [q0[1], q0[0], q0[2]].join('|'), 'Alt and the down arrow move the first song to second place');
-    ok(await S(page, () => document.activeElement && document.activeElement.dataset.k) === q0[0], 'and keep it focused');
+    ok(await S(page, () => document.activeElement && document.activeElement.dataset.k) === q0[0], 'and keep it focused'); ok(await S(page, () => { renderUpNext(); return document.activeElement.dataset.k; }) === q0[0], 'also when the list is drawn again');
     /* swipe a song away: it leaves Up next, and Undo is offered */
     await S(page, () => document.querySelectorAll('#upnext li')[1].scrollIntoView({ block: 'center' })); await sleep(200);
     const row = page.locator('#upnext li').nth(1), rb = await row.boundingBox(), ry = rb.y + rb.height / 2;
@@ -4975,14 +4975,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#toastAlt'); await page.waitForFunction(() => window.__native.calls.filter(c => c[0] === 'install').length === 2, null, { timeout: 5000 }); ok(true, 'Install opens it');
     /* survival6: the first start after an update */
     await startSong(page, 'dreams', 'Dreams'); await S(page, () => window.__cy.saveNow());
-    await ctx.route(u => u.pathname === '/' && u.hostname === '127.0.0.1', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace('const NEWS=[];', 'const NEWS=["A <b>calmer</b> Home."];') }); });
+    await ctx.route(u => u.pathname === '/' && u.hostname === '127.0.0.1', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: stamp((await x.text()).replace('const NEWS=[];', 'const NEWS=["A <b>calmer</b> Home."];')) }); });
     await S(page, () => { delete window.__cy.DB.ver; window.__cy.saveNow(); }); latest = 3; await page.reload();
     await page.waitForFunction(() => /^Cyren is now /.test(document.getElementById('toastMsg').textContent), null, { timeout: 5000 }); await page.click('#toastAlt'); await page.waitForSelector('.news li');
     eq(await text(page, '.news li'), 'A <b>calmer</b> Home.', 'survival6: someone with stations hears of the new version once, with What’s new'); await page.click('#sheetClose');
     await S(page, () => window.__cy.saveNow()); await page.reload(); await sleep(700); ok(!/Cyren is now/.test(await toastText(page)), 'and only once');
     await gear(page); await page.locator('[data-pg=news]').click(); eq(await text(page, '#sheetTitle'), 'What’s new', 'survival6: What’s new stays in Settings'); await ctx.close();
     /* a first install says nothing, and the build fills the notes in */
-    const f = await open({ native: nativeInit }); await f.ctx.route(u => u.pathname === '/' && u.hostname === '127.0.0.1', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace('const NEWS=[];', 'const NEWS=["x"];') }); });
+    const f = await open({ native: nativeInit }); await f.ctx.route(u => u.pathname === '/' && u.hostname === '127.0.0.1', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: stamp((await x.text()).replace('const NEWS=[];', 'const NEWS=["x"];')) }); });
     await S(f.page, () => { localStorage.clear(); window.__cy.DB.ver = ''; }); await f.page.goto('about:blank'); await f.page.goto(BASE); await sleep(700); ok(!/Cyren is now/.test(await toastText(f.page)), 'survival6: nothing about updates on a first install'); await f.ctx.close();
     ok(/const NEWS=\[\];/.test(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8')) && /NEWS/.test(fs.readFileSync(path.join(__dirname, '..', 'scripts/prepare_android.py'), 'utf8')), 'the notes are filled in by the Android build');
   };
@@ -5868,7 +5868,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(e.t === d.t && e.wait && e.want, 'speed3: no connection: the song is held, and nothing else is tried: ' + JSON.stringify(e)); await S2(() => { window.__yt.stuck = false; window.__up = true; }); await p2.waitForFunction(() => !window.__cy.NET.wait && window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 80 && window.__yt.ps.some(p => p._s() === 1 && !p._m()), null, { timeout: 5000 }).catch(() => {}); const f = await now2();
     ok(f.t === d.t && f.yt && f.at >= 89 && f.at < 100, 'speed3: the signal returns: the same song, the full one, from the same second: ' + JSON.stringify(f));
     /* the listener pauses while it is held: nothing starts later */
-    await S2(() => { window.__up = false; window.__yt.stuck = true; window.__yt.buffer(); }); await p2.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 4000 }); await S2(() => window.cyMedia('pause')); await S2(() => { window.__up = true; window.__yt.stuck = false; }); await sleep(1200); ok(!(await now2()).want && await S2(() => window.__cy.au.paused), 'speed3: a pause while it is held stays a pause');
+    await S2(() => { window.__up = false; window.__yt.stuck = true; }); await p2.waitForFunction(() => { if (!window.__cy.NET.wait && !window.__yt.ps.some(p => p._s() === 3)) window.__yt.buffer();/* a jump still on its way could set the stand-in player going again */ return window.__cy.NET.wait; }, null, { timeout: 4000, polling: 100 }); await S2(() => window.cyMedia('pause')); await S2(() => { window.__up = true; window.__yt.stuck = false; }); await sleep(1200); ok(!(await now2()).want && await S2(() => window.__cy.au.paused), 'speed3: a pause while it is held stays a pause');
     /* the connection works, this one song keeps stopping: music in dribbles */
     await S2(() => window.cyMedia('play')); await spSing(p2); const g = await now2(); const t0 = Date.now(); for (let i = 0; i < 12 && (await now2()).t === g.t; i++) { await S2(() => { window.__yt.stuck = true; window.__yt.buffer(); }); await sleep(700); await S2(() => { window.__yt.stuck = false; const p = window.__yt.ps.find(p => p._s() === 3 && !p._m()); if (p) p.playVideo(); }); await sleep(150); }
     ok((await now2()).t !== g.t && Date.now() - t0 > 3000, 'speed3: silence in dribbles adds up, and after 45 seconds of it the radio moves on (' + (Date.now() - t0) + ' ms here)');

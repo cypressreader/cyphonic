@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-zI4fwCE+GyAc4YZeSkG34vVbuNkZfWFtDyoQwB959CQ=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-FLesAKR7RdHFtGhlNtTMfWnuRBk77WVRQt6l2rF7ra8=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -3401,8 +3401,10 @@ function renderUpNext(){
  const tl=st.id==='live'||!st.now||!sideWide()?'':pastOf(st).slice(-2).map(t=>`<li class="tp"><button class="row" data-pk="${esc(t.k)}"><span class="thumb">${thumbOf(t)}</span><span class="meta"><span class="vh">Played: </span><b>${esc(t.t)}</b><small>${esc(t.a)}${DB.liked[t.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small></span></button></li>`).join('')
   +`<li class="tn" aria-current="true"><span class="row"><span class="thumb">${thumbOf(st.now)}${NOWB}</span><span class="meta"><small>Playing</small><b>${esc(st.now.t)}</b></span></span></li>`;
  $('upHint').hidden=!!DB.uph||st.id==='live'||!rows;
+ /* drawn again while a song in it has the keyboard's focus: the focus stays on that song */
+ const fk=$('upnext').contains(document.activeElement)&&document.activeElement.dataset.k;
  $('upnext').innerHTML=rows?tl+rows:rows||(rt.loading||rt.expanding?loadRow('Finding songs for this station…'):st.kind==='playlist'?`<li class="empty">${st.id==='fresh'?'That’s the whole mix.':'That’s the end of the playlist.'}</li>`:'<li class="empty">Nothing lined up yet.</li>');
-
+ if(fk){const b=[...$('upnext').querySelectorAll('[data-k]')].find(x=>x.dataset.k===fk);if(b)b.focus({preventScroll:true})}
 }
 /* the player fits one screen: the cover shrinks (never below 140px) until the buttons clear the tab bar */
 /* 5.9 (David's Fold photo: no "Since you liked" line, no settings line): the short-screen mode used to stick until the
