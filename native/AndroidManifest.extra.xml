@@ -32,11 +32,14 @@
         <!-- the wake-up alarm while it goes off: the station, or a chime when the station cannot be heard -->
         <service
             android:name="com.cyphonic.app.CyRing"
+            android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- "directBootAware": the alarm works between a restart and the first unlock too -->
         <!-- the alarm itself, and Play on headphones after Android has stopped the play service -->
         <receiver
             android:name="com.cyphonic.app.CyReceiver"
+            android:directBootAware="true"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
@@ -44,9 +47,13 @@
         </receiver>
         <receiver
             android:name="com.cyphonic.app.CyAlarm"
+            android:directBootAware="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>

@@ -363,6 +363,8 @@ html{overflow-x:clip}
 /* 4.0: one look, led by the cover, in dark or light. Small corners everywhere; no rings, no pills */
 .side h3,.sec,.sheet h3,.hero h1{font-weight:700}
 .top .gear{border:0;color:var(--ink)}
+.gear.dot{position:relative}.gear.dot::after{content:'';position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px var(--bg)}
+.nubar{height:4px;border-radius:2px;background:var(--sw);overflow:hidden;margin:0 0 14px}.nubar i{display:block;height:100%;border-radius:2px;background:var(--mint)}.news{margin:0;padding-left:20px;line-height:1.5}.news li{margin:0 0 10px;overflow-wrap:anywhere}
 .backdrop .blur,.backdrop::after{display:none}
 .playing .backdrop{background:var(--cv);background:linear-gradient(180deg,color-mix(in srgb,var(--cv) 55%,var(--bg)) 0,color-mix(in srgb,var(--cv) 28%,var(--bg)) 38%,var(--bg) 78%)}
 .playing .stbtn{color:var(--ink)}.playing .stbtn .mode{opacity:.8}
@@ -391,6 +393,11 @@ html{overflow-x:clip}
 .cb{border:0;border-radius:16px}
 .seg3{display:flex;gap:6px}.seg3 button{flex:1;min-height:44px;border:0;border-radius:8px;background:var(--panel);font-size:15px;font-weight:600;color:var(--ink)}
 .seg3 button[aria-checked=true]{background:var(--mint);color:var(--on);font-weight:700}
+/* the alarm's page: seven round days, and its buttons one over two */
+.wkd{display:flex;justify-content:space-between;margin-top:12px}.wkd button{width:44px;height:44px;flex:none;margin:0 -2px;padding:0;border:1.5px solid var(--soft);border-radius:50%;background:none;color:var(--ink);font-size:15px;font-weight:600}
+.wkd button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:var(--on);font-weight:700}
+.wkk small{display:block;color:var(--soft);font-size:15px;margin-top:2px}.wind{display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--soft);font-size:13px}.wind svg{width:100%;height:48px;margin-bottom:4px}.wind .l{fill:none;stroke:var(--mint);stroke-width:2.5;stroke-linecap:round}.wind .f{fill:var(--mint);opacity:.16}
+.wks{font-size:14px}label.wkk{cursor:pointer;margin-top:8px;border:0}.wkk input{width:26px;height:26px;accent-color:var(--mint);flex:none}#wkNote{margin-top:12px}#wkNote .btn{display:flex;margin-top:8px}.wkb{margin-top:16px}.wkb .btn{flex:1;justify-content:center;white-space:nowrap}.wkb .solid{flex-basis:100%}
 :root[data-look=light] .art,:root[data-look=light] .mini{box-shadow:0 8px 22px rgb(0 0 0/.18)}
 :root[data-look=light] input[role=switch]:checked::before{background:var(--on)}
 /* 4.2: no text is cut off with "..." (David, 15 Dec); long names wrap onto more lines instead */
@@ -1248,6 +1255,8 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    Everything it learns stays on this phone (localStorage). */
 const APP_LABEL='10.1.1';
+/* what is new in this version, line by line: filled in from whats-new.txt when the Android app is built (scripts/prepare_android.py) */
+const NEWS=[];
 const CP_REPO='';/* the Android build fills this in with owner/repo */
 const LB='https://api.listenbrainz.org/1', LABS='https://labs.api.listenbrainz.org', AB='https://acousticbrainz.org/api/v1', IT='https://itunes.apple.com';/* 6.7 tried asking through Cyren's server for iPhones; Apple turns Cloudflare's servers away, so 6.8 asks Apple directly again */
 const ALG_R='session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30';
@@ -1915,7 +1924,7 @@ const SIT={t:0,n:0},ARC15=[0,.5,1,1.8,-.6,0,.5,1,1.4,1.8,2,1.2,.4,-.6,-1.4];
 const sitN=()=>nowMs()-SIT.t>30*60e3?-1:SIT.n;
 function sitTick(){const t=nowMs();SIT.n=t-SIT.t>30*60e3?0:SIT.n+1;SIT.t=t}
 const arcPos=st=>{const n=sitN();return (n<0?0:n+1)+(st.queue||[]).length};
-function arcTarget(st,pos){const b=st.energy!==3?ETARGET[st.energy-1]:(seedSound(st)||{}).en;if(b==null)return null;if(st.energy!==3)return b;
+function arcTarget(st,pos){const wd=windAt(st);if(wd!=null)return wd;const b=st.energy!==3?ETARGET[st.energy-1]:(seedSound(st)||{}).en;if(b==null)return null;if(st.energy!==3)return b;
  return clamp(b+ARC15[(pos==null?arcPos(st):pos)%15]*(b<=4.5||/focus|sleep|wind down|calm|mellow|chill/i.test(st.name||'')?.5:1)+dayLean(st),1,10)}
 /* 6.3 R4: a little calmer late at night, a little brighter on weekday mornings (an energy you set yourself wins) */
 function dayLean(st){if(isAuto(st))return 0;const d=new Date(nowMs()),h=d.getHours(),w=d.getDay();return h>=22||h<5?-1:w>0&&w<6&&h>=6&&h<10?.7:0}
@@ -2112,7 +2121,8 @@ function scoreC(st,c,ctx){
  if(!c.tag&&st.g==='classical'){const mv=mvtOf(c);if(mv&&mv.n!=='I')w*=.3}
  /* the arc: each slot has an energy to aim for (the dial, off center, sets a fixed one); a song nobody has measured is neither favored nor shut out */
  const s=sndOf(c),real=!!(s&&!s.est);
- if(st.energy!==3)w*=s?Math.exp(-Math.abs(s.en-ETARGET[st.energy-1])/1.8):.3;
+ if(ctx.wind!=null){const F=MOODR.wind;w*=s?Math.exp(-Math.abs(s.en-ctx.wind)/1.8):.3;if(real&&s.bpm>F.bpm[1])w*=.6;if(X&&!c.tag)for(const x of X.f)if(F.fe[x])w*=F.fe[x]>0?1.3:.15}
+ else if(st.energy!==3)w*=s?Math.exp(-Math.abs(s.en-ETARGET[st.energy-1])/1.8):.3;
  else if(!c.tag&&ctx.tgt!=null)w*=real?Math.exp(-Math.abs(s.en-ctx.tgt)/(s.own?5:2.5)):.55;/* F6: a reading only the phone made counts half */
  /* flow: close in energy and tempo to the song before, and a key that mixes with it */
  /* G3: tempo and key matter most on dance stations and least on folk, country and classical ones */
@@ -2135,7 +2145,7 @@ function scoreC(st,c,ctx){
  if(!c.tag&&ctx.plong&&c.it&&c.it.ms>420000&&!/^(jazz|classical)$/.test(st.g||'')&&!/ambient|new age|post-rock|drone/i.test(c.it.g||''))w*=.2;
  /* the fingerprint: songs from far outside the seed's years or energy are leaned away from, the fans' core artists leaned toward */
  const fp=ctx.fp;if(fp&&!c.tag){const y=!st.era&&fp.y0&&yearOf(c);if(y){if(TIGHTY.includes(st.g)||fp.y0<1976)w*=Math.exp(-Math.max(0,fp.y0-4-y,y-fp.y1-4)/2.5);else w*=Math.exp(-Math.max(0,fp.y0-y,y-fp.y1)/12)}
-  if(real&&fp.e1&&st.energy===3)w*=Math.exp(-Math.max(0,fp.e0-s.en,s.en-fp.e1)/3);if(st.energy===3&&ctx.core&&(ctx.core.has(ak)||fp.core.includes(ak)))w*=1.2}
+  if(real&&fp.e1&&st.energy===3&&ctx.wind==null)w*=Math.exp(-Math.max(0,fp.e0-s.en,s.en-fp.e1)/3);if(st.energy===3&&ctx.core&&(ctx.core.has(ak)||fp.core.includes(ak)))w*=1.2}
  w*=Math.pow(.5,ctx.cnt[ak]||0);
  if(ctx.div&&ctx.div.n&&!c.tag){const y=yearOf(c),D=ctx.div,p=((y?D.dec[Math.floor(y/10)]||0:0)+(cf?D.fam[cf]||0:0))/(2*D.n);w*=1-DIVL[rng(st)]*p}
  if(st.hits&&!deep&&!c.tag)w*=.3+1.4*hitOf(c);
@@ -2161,7 +2171,7 @@ function pickOne(st,ex,last,cnt){
  for(const relax of ao?['air',false,true]:[false,true]){
   if(relax===true&&rt.loading){rt.refill=true;return null}
   const prev=(st.queue||[])[st.queue.length-1]||st.now,fp=fpOf(st);
- let best=null,bs=0;const ctx={ex,last,cnt,relax:relax===true,flow:sndOf(prev),key:keyIn(prev),tgt:arcTarget(st),pos:arcPos(st),per:periodNow(st),want:planWant(st),fp,core:rt.core,...panelCtx(st,prev),bal:st.blend?(st.now?[st.now]:[]).concat(st.queue||[]).slice(-2).reduce((n,q)=>{const d=bSide(st,q);return n+(d==='t'?1:d==='m'?-1:0)},0):0};
+ let best=null,bs=0;const ctx={ex,last,cnt,relax:relax===true,flow:sndOf(prev),key:keyIn(prev),tgt:arcTarget(st),wind:windAt(st),pos:arcPos(st),per:periodNow(st),want:planWant(st),fp,core:rt.core,...panelCtx(st,prev),bal:st.blend?(st.now?[st.now]:[]).concat(st.queue||[]).slice(-2).reduce((n,q)=>{const d=bSide(st,q);return n+(d==='t'?1:d==='m'?-1:0)},0):0};
   for(const c of rt.cands.values()){if(relax==='air'&&c.src!=='air')continue;const s=scoreC(st,c,ctx);if(s>bs){bs=s;best=c}}
   if(best){best.rx=relax===true?rt.cands.size:0;return best}
  }
@@ -2179,7 +2189,7 @@ function fillQueue(st,want){
  let last=st.queue.length?artistKey(st.queue[st.queue.length-1].a):st.now?artistKey(st.now.a):'';
  while(st.queue.length<want){
   st.rc=(st.rc||0)+1;
-  const c=(st.rc>=12&&(st.rc=0,rediscover(st,ex)))||pickOne(st,ex,last,cnt);if(!c)break;
+  const c=(st.rc>=12&&windAt(st)==null&&(st.rc=0,rediscover(st,ex)))||pickOne(st,ex,last,cnt);if(!c)break;
   st.queue.push(c);ex.add(c.k);last=artistKey(c.a);cnt[last]=(cnt[last]||0)+1;st.ai=(st.ai||0)+1;st.thr=(st.thr||0)+1;st.pn=(st.pn||0)+1;
   if(isClass(c)&&!c.wk&&mvtOf(c))workKeep(st,c);
  }
@@ -2199,7 +2209,7 @@ function rediscover(st,ex){
 }
 /* the energy dial, off center: a song Cyren chose before its energy was known (measured, or guessed from its genre), that turns out far from the dial, is swapped once */
 function dialVet(st){
- if(!st||!st.energy||st.energy===3||st.kind==='playlist')return;const t=ETARGET[st.energy-1];
+ if(!st||!st.energy||st.energy===3||st.kind==='playlist'||windAt(st)!=null)return;const t=ETARGET[st.energy-1];
  const off=(st.queue||[]).filter(q=>{if(q.tag||q.dialed||DB.lastPlay[q.k])return false;const s=sndOf(q);return s&&Math.abs(s.en-t)>=4});
  if(!off.length)return;off.forEach(q=>q.dialed=1);st.queue=st.queue.filter(q=>!off.includes(q));fillQueue(st);if(curSt()===st)renderUpNext()}
 /* era, range and clean lyrics are judged on what Apple says about a song, so songs in line are looked up ahead of time and the ones that don't fit are replaced */
@@ -2223,7 +2233,7 @@ async function expand(st){
 }
 /* what drops out of Up next is remembered for the day, so Make a new one never brings back a song you saw lined up */
 /* mine: the rebuild when a new station finishes loading keeps the songs you placed yourself (Play next, dragged) where you put them */
-function requeue(st,mine){const q=st.queue||[],pin=x=>mine&&x.pin,stay=x=>x.tag==='thumb'||x.tag==='variety'||pin(x),P=q.map((x,i)=>[i,x]).filter(([,x])=>pin(x));
+function requeue(st,mine){UNDO.at=0;const q=st.queue||[],pin=x=>mine&&x.pin,stay=x=>x.tag==='thumb'||x.tag==='variety'||pin(x),P=q.map((x,i)=>[i,x]).filter(([,x])=>pin(x));
  st.drop=(st.drop||[]).concat(q.filter(x=>!stay(x)).map(x=>x.k)).slice(-80);st.queue=q.filter(stay);fillQueue(st);
  for(const [i,x] of P){const j=st.queue.indexOf(x);if(j>=0&&j!==i){st.queue.splice(j,1);st.queue.splice(i,0,x)}}}
 
@@ -2243,7 +2253,7 @@ let AWAY=false;/* the app is out of sight (Android says so: the web view itself 
 const hid=()=>document.hidden||AWAY;
 /* 9.0: Android tells the page about the hinge: {top,bottom} in page pixels while the Fold is half-open and level, null otherwise */
 window.cyFold=h=>{const on=!!(h&&h.top>0&&h.bottom>=h.top);ROOT.classList.toggle('seg',on);if(on){ROOT.style.setProperty('--hy',h.top+'px');ROOT.style.setProperty('--hb',h.bottom+'px')}barTint();requestAnimationFrame(()=>{fitArt1();fitHome();sideFit()})};
-window.cyAway=a=>{AWAY=!!a;if(AWAY)saveNow();else{fltFill();acctCheck();homeBack()}sySee();beatGo();bgGo()};
+window.cyAway=a=>{AWAY=!!a;if(AWAY){saveNow();wgSend()}else{fltFill();acctCheck();homeBack()}sySee();beatGo();bgGo()};
 /* Cyren left open overnight: Home comes back with the right mood */
 function homeBack(){if(!hid()&&curView==='start'&&mymOld())renderHome()}document.addEventListener('visibilitychange',homeBack);
 const natHttp=()=>{const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.CapacitorHttp||null};
@@ -2658,7 +2668,7 @@ au.addEventListener('error',()=>{if(!au.getAttribute('src'))return;const st=curS
 au.addEventListener('timeupdate',renderPreview);
 au.addEventListener('play',()=>{renderPreview();keepAlive()});
 au.addEventListener('pause',()=>{renderPreview();keepAlive()});
-au.addEventListener('waiting',renderPreview);au.addEventListener('playing',()=>{renderPreview();keepAlive(true)});
+au.addEventListener('waiting',()=>{renderPreview();keepAlive()});au.addEventListener('playing',()=>{renderPreview();keepAlive(true)});
 
 /* ---------- hearing the preview ----------
    The preview is read a second time, apart from playback, and measured: how loud the low, middle and high sounds are every 20 ms,
@@ -2818,7 +2828,7 @@ function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick)
 au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);document.addEventListener('visibilitychange',beatGo);
 for(const e of ['play','pause'])au.addEventListener(e,()=>bgGo());document.addEventListener('visibilitychange',()=>bgGo());
 /* pause always means stop, whatever Cyren is doing: playing, finding the next song, waiting for the connection, or between two songs */
-function pauseNow(){wantPlay=false;if(WAKE.ring){WAKE.ring=false;/* the alarm's chime waits for music that will not come now */const n=N();if(n&&n.wakeOff)n.wakeOff().catch(()=>{})}
+function pauseNow(){wantPlay=false;clearTimeout(WAKE.t);if(WAKE.ring){WAKE.ring=false;/* the alarm's chime waits for music that will not come now */const n=N();if(n&&n.wakeOff)n.wakeOff().catch(()=>{})}
  NET.wait=false;clearTimeout(NET.t);if(skipT){clearTimeout(skipT);skipT=0}
  /* a quarter-second fade on pause and on play, so nothing clicks */
  if(!loadingNow&&!au.paused&&!IOS&&DB.smooth!==false){SOFT.out=nowMs();SOFT.in=0;volTick();setTimeout(()=>{if(!wantPlay)au.pause();SOFT.out=0},260)}else au.pause();
@@ -2835,22 +2845,35 @@ function togglePlay(){
  au.play().catch(()=>{wantPlay=false;renderPreview()});renderPreview();
 }
 /* tells Android what is playing, for the lock screen and the notification. "on" is "there is a song", "playing" is "it is sounding". */
+const sounding=()=>wantPlay&&!au.paused&&!loadingNow&&!NET.wait&&au.readyState>2;
 let kaLast='',kaOn='';/* kaOn: the song whose notification is showing, so a pause at 0:00 keeps it */
 /* what Android shows on the notification and the lock screen. The position goes only with a change (play, pause, a jump,
    a new song): Android moves the bar along by itself from there. force: send the position even if nothing else changed */
-function keepAlive(force){const n=N(),st=curSt(),tr=st&&st.now;if(n&&n.playing)try{
+/* the widget's row of stations: My Cyren and the three you play most */
+let wgLast='',wgCur;
+function wgSend(){const n=N();if(!n||!n.widget)return;wgCur=DB.cur;const c={},S=DB.stations.filter(s=>s.kind!=='playlist'&&!isAuto(s));for(const h of DB.hist)c[h.sid]=(c[h.sid]||0)+1;
+ S.sort((a,b)=>(c[b.id]||0)-(c[a.id]||0)||(b.plays||0)-(a.plays||0));const st=curSt(),list=S.length?[{id:'shuffle',name:'My Cyren',art:'covers/x-ribbon.webp',tile:tileSay('My Cyren')}].concat(S.slice(0,3).map(s=>({id:s.id,name:s.name,art:(((s.seeds[0]||{}).it||{}).art||covArts(s)[0]||'').replace(/\/\d+x\d+bb\./,'/200x200bb.'),tile:tileSay(s.name)}))):[],
+ m={list,cur:st?st.sk==='shuffle'?'shuffle':st.id:''},k=JSON.stringify(m);if(k===wgLast)return;wgLast=k;n.widget(m).catch(()=>{})}
+/* the next song's cover goes to Android ahead of time */
+let naLast='';au.addEventListener('timeupdate',()=>{const n=N();if(!n||!n.nextArt)return;const q=((curSt()||{}).queue||[])[0],u=bigArt(q&&q.it&&q.it.art);if(u&&u!==naLast){naLast=u;n.nextArt({art:u}).catch(()=>{})}});
+function keepAlive(force){const n=N(),st=curSt(),tr=st&&st.now;if(wgCur!==DB.cur)wgSend();if(n&&n.playing)try{
  /* while the next song loads the player still answers for the last one: its place is 0 and its length what Apple says. 'snd': the music can really be heard (the wake-up alarm waits for it) */
- const d0=au.duration,du=!loadingNow&&d0>0?d0:tr&&tr.it&&tr.it.ms&&(au.yt||ytWanted())?tr.it.ms/1000:0,m={snd:wantPlay&&!au.paused&&!loadingNow&&!NET.wait&&au.readyState>2,dur:du>0&&isFinite(du)?Math.round(du*10)/10:0,on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:wantPlay&&(!au.paused||loadingNow||NET.wait||au.ended),title:tr?shown(tr).t:'',artist:tr?(tr.song?shown(tr).a+' · '+tr.t:tr.a):'',album:tr&&tr.it&&tr.it.alb||'',art:tr&&tr.it&&tr.it.art?tr.it.art.replace(/\/\d+x\d+bb\./,'/300x300bb.'):'',liked:!!(tr&&DB.liked[shown(tr).k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast&&force!==true)return;kaLast=key;n.playing(Object.assign({pos:loadingNow?0:Math.round((au.currentTime||0)*10)/10},m)).catch(()=>{})}catch(e){}}
+ const d0=au.duration,du=!loadingNow&&d0>0?d0:tr&&tr.it&&tr.it.ms&&(au.yt||ytWanted())?tr.it.ms/1000:0,m={snd:sounding(),dur:du>0&&isFinite(du)?Math.round(du*10)/10:0,on:!!tr&&(!au.paused||wantPlay||au.currentTime>0||kaOn===tr.k),playing:wantPlay&&(!au.paused||loadingNow||NET.wait||au.ended),title:tr?shown(tr).t:'',artist:tr?(tr.song?shown(tr).a+' · '+tr.t:tr.a):'',album:tr&&tr.it&&tr.it.alb||'',art:tr?bigArt(tr.song&&tr.song.art||tr.it&&tr.it.art):'',tile:tr?tileSay(tr.live?tr.t:tr.a):'',station:st?st.name:'',why:!wantPlay||sounding()?'':loadingNow||!NET.wait&&!(au.currentTime>0)?'Finding the song…':'No signal, holding',liked:!!(tr&&DB.liked[shown(tr).k])},key=JSON.stringify(m);if(m.on)kaOn=tr.k;if(key===kaLast&&force!==true)return;kaLast=key;n.playing(Object.assign({pos:loadingNow?0:Math.round((au.currentTime||0)*10)/10},m)).catch(()=>{})}catch(e){}}
 /* buttons on the lock screen, the notification, headphones and the car arrive here */
-window.cyMedia=(cmd,v)=>{const st=curSt();if(!st||!st.now)return;
+/* Android has already shown its guess (Play turned to Pause): each button is answered with how things really are, also when there is no song */
+window.cyMedia=(cmd,v)=>{mediaDo(cmd,v);setTimeout(()=>keepAlive(true),300)};
+function mediaDo(cmd,v){const st=curSt();if(!st||!st.now)return;
  if(cmd==='seek'){const d=au.duration;if(d>0&&isFinite(d)&&v>=0){au.currentTime=clamp(+v,0,d-.5);renderPreview();setTimeout(()=>keepAlive(true),300)}return}
  if(cmd==='ff'||cmd==='rw'){const d=au.duration;if(d>0&&isFinite(d)){au.currentTime=clamp((au.currentTime||0)+(cmd==='ff'?15:-15),0,d-.5);renderPreview();setTimeout(()=>keepAlive(true),300)}return}
- if(cmd==='down'){$('down').click();return}
+ /* a slip onto Dislike outside Cyren: Back within 15 seconds takes it back */
+ if(cmd==='down'){$('down').click();UNDO.at=nowMs();return}
+ if(cmd==='prev'&&UNDO.fn&&nowMs()-UNDO.at<15000&&UNDO.sid===st.id){UNDO.at=0;UNDO.fn();return}
  if(cmd==='next')$('next').click();else if(cmd==='prev')$('prev').click();
  else if(cmd==='toggle')togglePlay();
  else if(cmd==='play'){if(NET.wait)netTry();else if(!wantPlay||(au.paused&&!loadingNow))togglePlay()}
+ else if(cmd==='unplug'){/* the headphones came out while the alarm goes off: quiet, but nobody has stopped the alarm, so its chime may take over */const r=WAKE.ring;WAKE.ring=false;if(wantPlay||!au.paused)pauseNow();WAKE.ring=r}
  else if(cmd==='pause'){if(wantPlay||(!au.paused&&!SOFT.out))pauseNow()}
- else if(cmd==='like'){$('up').click();keepAlive()}};
+ else if(cmd==='like'){$('up').click();keepAlive()}}
 /* live radio: most stations slip the song's name into the stream ("Artist - Title"). Only the Android app can read it
    (CyPhonicPlugin.icy hangs up after the first note); every 25 seconds while the station plays */
 const shown=tr=>tr&&tr.live&&tr.song?tr.song:tr;
@@ -2889,7 +2912,10 @@ function mediaMeta(tr,it){
 /* 5.4 (redesign, 16 Dec): a cover for something with no picture is its initials on one of eight colors picked from its name (the same name always gets the same color) */
 const MONO=[['#3d7bf0','#4b2bb8'],['#16a37a','#0b5a62'],['#e0583b','#8e1f3c'],['#c77dff','#5a189a'],['#f2a541','#a0431a'],['#2bb3c0','#164e7a'],['#e84a8a','#7a1648'],['#7d8b3a','#2f4a1f']];
 const monoOf=n=>{let h=7;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))>>>0;return MONO[h%8]};
-function tile(name){const [a,b]=monoOf(name),ini=esc(String(name||'').replace(/[^\p{L}\p{N} ]/gu,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>[...w][0]).join('').toUpperCase()||'♪');
+const iniOf=n=>String(n||'').replace(/[^\p{L}\p{N} ]/gu,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>[...w][0]).join('').toUpperCase()||'♪';
+/* the same tile, told to Android in words: its letters and two colors */
+const tileSay=n=>[iniOf(n),...monoOf(n)].join('|');
+function tile(name){const [a,b]=monoOf(name),ini=esc(iniOf(name));
  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${a}"/><path d="M100 0V100H0Z" fill="${b}" opacity=".75"/><text x="50" y="50" dy=".35em" text-anchor="middle" font-size="${ini.length>1?36:44}" font-weight="700" fill="#fff" font-family="Inter,sans-serif">${ini}</text></svg>`}
 function thumbOf(tr,big){
  /* a radio station: its initials, or the cover of the song it says is on air */
@@ -3070,7 +3096,7 @@ addEventListener('resize',()=>{$('v-playing').classList.remove('tight');fitSt();
 function renderPlaying(){
  /* 9.0: the cover's light swells and settles once every eight beats when the song's tempo is known */
  {const b=+(((curSt()||{}).now||{}).bpm)||0,v=b>40&&b<250?clamp(1920/b,20,40).toFixed(1)+'s':'26s';if(ROOT.style.getPropertyValue('--bl')!==v)ROOT.style.setProperty('--bl',v)}
- {const s0=curSt();$('prev').disabled=!pastOf(s0).length}
+ {const s0=curSt();$('prev').disabled=!(s0&&s0.now)}
  
  const st=curSt(),on=!!(st&&st.now);renderMini();
  $('npOn').hidden=!on;$('npOff').hidden=on;
@@ -3159,7 +3185,8 @@ $('outBtn').onclick=()=>{const n=N();if(!n||!n.outputs)return;
 $('prev').onclick=()=>{
  const st=curSt();if(!st||!st.now)return;
  st.past=pastOf(st);const back=st.past.pop();
- if(!back){renderPlaying();toast('There’s no earlier song on this station yet.');return}
+ /* no earlier song: this one again from its beginning (live radio just plays) */
+ if(!back){if(!st.now.live&&!loadingNow&&au.song===st.now.k&&!(au.ended||au.error))au.currentTime=0;if(!wantPlay||au.paused&&!loadingNow)togglePlay();renderPlaying();keepAlive(true);return}
  pastGo(st,back)};
 /* play a song this station played before: the playing one goes back to the front of Up next */
 function pastGo(st,back){QS.n=0;QS.hold++;
@@ -3207,7 +3234,7 @@ function skipNow(){
  if(QS.n>=3){QS.n=0;basics(st)}else ask();
 };
 $('up').onclick=async()=>{
- const st=curSt();if(!st||!st.now)return;
+ const st=curSt();if(!st||!st.now)return;UNDO.at=0;
  /* on live radio the like is for the song on air, not the station */
  if(st.now.live){const s2=st.now.song;if(!s2)return;const ar=touchArtist(s2.a);
   if(DB.liked[s2.k]){delete DB.liked[s2.k];ar.w=Math.max(ar.w-1,0);toast('Like removed.')}
@@ -3231,6 +3258,7 @@ $('up').onclick=async()=>{
    if(st.now===tr)toast(`More like this coming. ${pick.t} is up next.`,null,null,sheetKind==='ai'?null:()=>aiWhy(st,tr,'liked'));ensureIT(pick,false).catch(()=>{})}
  }catch(e){}
 };
+const UNDO={fn:null,at:0,sid:''};/* the last dislike; 'at' only when it came from outside Cyren. Another rating, another station or a change in Tune ends it */
 $('down').onclick=()=>{
  const st=curSt();if(!st||!st.now)return;const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
  const was={w:ar.w,liked:DB.liked[k]},name={t:tr.t,a};
@@ -3241,12 +3269,15 @@ $('down').onclick=()=>{
  const sw0=st.aw&&st.aw[artistKey(a)],dd=wide?ar.w-was.w:-.5;stTaste(st,artistKey(a),dd);tr.dwd=wide?dd||0:0;tr.sdw=dd;tr.dis=1;
  delete DB.liked[k];histEnd(st,'d');
  $('down').setAttribute('aria-pressed','true');save();
+ const gone=st.queue.map((q,i)=>[i,q]).filter(([,q])=>artistKey(q.a)===artistKey(a)&&!q.tag);let off=false;
  st.queue=st.queue.filter(q=>artistKey(q.a)!==artistKey(a)||q.tag);rethink(st,[[tr,-1]]);
- const undo=()=>{
-  unthink(st,k);delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];ar.w=was.w;if(st.aw){if(sw0===undefined)delete st.aw[artistKey(a)];else st.aw[artistKey(a)]=sw0}if(was.liked)DB.liked[k]=was.liked;save();
-  if(curSt()===st){if(st.now&&st.now!==tr)st.queue.unshift(st.now);delete DB.lastPlay[k];playTrack(st,tr)}
+ const undo=()=>{off=true;UNDO.at=0;
+  unthink(st,k);delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];ar.w=was.w;if(st.aw){if(sw0===undefined)delete st.aw[artistKey(a)];else st.aw[artistKey(a)]=sw0}if(was.liked)DB.liked[k]=was.liked;
+  for(const [i,q] of gone)if(!st.queue.some(x=>x.k===q.k))st.queue.splice(Math.min(i,st.queue.length),0,q);save();
+  if(curSt()===st){if(st.now&&st.now!==tr)st.queue.unshift(st.now);delete DB.lastPlay[k];wantPlay=true;playTrack(st,tr)}
  };
- setTimeout(()=>{
+ UNDO.fn=undo;UNDO.at=0;UNDO.sid=st.id;
+ setTimeout(()=>{if(off)return;
   advance(st);
   const why=()=>aiWhy(st,tr,'disliked');
   if(wide)toast(`${tr.t} won’t play again, and ${a} will come up less.`,undo,null,why);
@@ -3279,7 +3310,7 @@ $('pp').onclick=togglePlay;
  el.addEventListener('touchstart',e=>{if(e.touches.length!==1){on=false;return}on=true;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
  el.addEventListener('touchend',e=>{if(!on)return;on=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
   if(Math.abs(dx)<60||Math.abs(dy)>Math.abs(dx)*.6)return;
-  if(dx<0)$('next').click();else if(!$('prev').disabled)$('prev').click();else toast('There’s no earlier song on this station yet.')},{passive:true});}
+  if(dx<0)$('next').click();else $('prev').click()},{passive:true});}
 function openUrl(u){const n=N();if(n&&n.openUrl){n.openUrl({url:u}).catch(()=>{window.open(u,'_blank')})}else window.open(u,'_blank','noopener')}
 $('openAM').onclick=async()=>{
  const st=curSt();if(!st||!st.now)return;const tr=st.now;
@@ -3536,7 +3567,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)acctCheck(
    merges three ways against a fingerprint of what it last saved there (DB.sb), so a change made on either side is kept:
    what changed here wins over what didn't, something new on either side is added, something removed on one side goes.
    Things that belong to the device stay on it: the sign-in, the ListenBrainz key, downloads, the alarm, caches. */
-const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs']);
+const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs','ver','nuSaid']);
 const SYMAP=new Set(['liked','disliked','tired','skipped','artists','lastPlay','banned','stats','gp']),SYID=new Set(['stations','playlists','groups']);
 const fpr=v=>{const s=JSON.stringify(v===undefined?null:v)||'';let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+s.length.toString(36)};
 const syPart=s=>Object.assign({},s,{queue:(s.queue||[]).slice(0,12),past:(s.past||[]).slice(-4)});
@@ -3729,7 +3760,8 @@ function backState(){const n=N();if(n&&n.backState)try{n.backState({open:!$('car
    One number, worked out a few times a second while a song plays. An iPhone doesn't let a web page change the volume,
    so there these settings are shown as Android only and the sleep timer simply stops the music. ---------- */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const SLEEP={at:0,end:false},WAKE={at:0,ring:false},SOFT={in:0,out:0};
+/* m: the minutes chosen; t1: the time to stop; wind: calmer and quieter until then; sid, q, drop: the station it calms, with its Up next from before; en: how lively it was */
+const SLEEP={at:0,end:false,m:0,t1:0,wind:false,last:0,sid:'',q:null,drop:null,en:5},WAKE={at:0,ring:false,from:.15,ms:60000,t:0,try:null},SOFT={in:0,out:0};
 /* how loud to play this song so it matches the others: AcousticBrainz measured many songs (replay gain, in dB).
    Only turning down is possible, so loud songs come down toward quiet ones. YouTube already turns its loudest videos
    down to about -4 dB, so a full song is never counted louder than that. A song nobody measured gets a middle setting. */
@@ -3758,9 +3790,10 @@ function volTick(){
   if(au.blendIn)f=Math.sin(bt/au.blendIn*1.5708);else if(!albumNext(pv,tr))f=Math.min(1,t/(au.yt?.25:1.5));
   if(d>0&&isFinite(d)&&!albumNext(tr,st&&st.queue[0])&&!(blendLen()&&au.prepped&&!SLEEP.end))f=Math.min(f,Math.max(0,(songEnd(tr,d)-t)/2.5))}
  if(SOFT.out)f*=Math.max(0,1-(now-SOFT.out)/250);else if(SOFT.in){const r=(now-SOFT.in)/250;if(r>=1)SOFT.in=0;else f*=Math.max(0,r)}
- if(SLEEP.at){if(now>=SLEEP.at){sleepStop();return}f*=Math.min(1,(SLEEP.at-now)/12000)}
- /* the wake-up alarm starts quietly and reaches full volume over a minute */
- if(WAKE.at){const r=(now-WAKE.at)/60000;if(r>=1)WAKE.at=0;else f*=.15+.85*Math.max(0,r)}
+ if(SLEEP.at){if(sleepDue(now))return;if(SLEEP.at)f*=Math.min(1,(SLEEP.at-now)/(SLEEP.wind?60000:12000))}
+ f*=sleepVol(now);
+ /* the wake-up alarm starts quietly and reaches full volume over a minute. When Android raises the phone's own volume meanwhile, the page's part is short (or the two would multiply) */
+ if(WAKE.at){const r=(now-WAKE.at)/WAKE.ms;if(r>=1)WAKE.at=0;else f*=WAKE.from+(1-WAKE.from)*Math.max(0,r)}
  /* 8.0: a loudness measurement that arrives after a song has started moves the volume there over a few seconds, not in one step */
  /* F5: during a blend the level glides from the old song's to the new one's across the overlap */
  {const k=((curSt()||{}).now||{}).k||'',L=levelOf(),bi=au.blendIn&&bt<au.blendIn,same=LV.on===DB.level;if(bi&&same&&LV.k&&LV.k!==k)LV={k,v:LV.v,on:DB.level,from:LV.v};else if(LV.k!==k||!same||(t<1&&!bi))LV={k,v:L,on:DB.level};else if(bi&&LV.from!=null)LV.v=LV.from+(L-LV.from)*bt/au.blendIn;else{LV.from=null;LV.v+=clamp(L-LV.v,-.015,.015)}}
@@ -3770,11 +3803,11 @@ function volSync(){clearInterval(volT);volT=0;if(!au.paused){volTick();volT=setI
 for(const e of ['play','playing','pause','ended'])au.addEventListener(e,volSync);
 /* the sleep timer: stop after so many minutes, or at the end of this song */
 function sleepSet(m){
- SLEEP.at=m>0?nowMs()+m*60000:0;SLEEP.end=m==='end';sleepShow();volTick();
+ SLEEP.at=SLEEP.t1=m>0?nowMs()+m*60000:0;SLEEP.end=m==='end';SLEEP.m=m;SLEEP.last=0;windSet(m>0&&DB.wind!==false);sleepShow();volTick();
  toast(m==='end'?'The music stops after this song.':m>0?`The music stops in ${m===60?'1 hour':m+' minutes'}.`:'Sleep timer off.');
 }
 function sleepStop(){
- SLEEP.at=0;SLEEP.end=false;sleepShow();wantPlay=false;au.pause();au.volume=levelOf();renderPreview();keepAlive(true);
+ sleepOff();wantPlay=false;au.pause();au.volume=levelOf();renderPreview();keepAlive(true);
  toast('Sleep timer: the music has stopped. Good night.');
 }
 function sleepLeft(){const m=Math.ceil((SLEEP.at-nowMs())/60000);return m>=60?'1 hour':m+' min'}
@@ -3782,33 +3815,89 @@ function sleepShow(){
  const c=$('sleepChip');c.hidden=!SLEEP.at&&!SLEEP.end;if(c.hidden)return;
  c.innerHTML=`${svgMoon}<span>${SLEEP.end?'Stops after this song':'Stops in '+sleepLeft()}</span>`;c.setAttribute('aria-label','Sleep timer: '+c.textContent+'. Change it');
 }
-setInterval(()=>{if(SLEEP.at){if(nowMs()>=SLEEP.at)sleepStop();else sleepShow()}},15000);
+const sleepOff=()=>{SLEEP.at=SLEEP.t1=SLEEP.m=0;SLEEP.end=false;SLEEP.last=0;windSet(false);sleepShow()};
+/* Wind down (moments3): the songs Cyren picks get calmer, down to the calmest two thirds of the way through; over the last third the volume comes down to about half; and a
+   song with four minutes or less to go is let finish. When it ends or is turned off, Up next and the volume are as they were */
+function sleepDue(now){
+ if(SLEEP.at&&SLEEP.wind&&!SLEEP.last&&now>=SLEEP.at-60000){SLEEP.last=1;const st=curSt(),tr=st&&st.now,d=au.duration;
+  if(tr&&!tr.live&&d>0&&isFinite(d)&&!loadingNow&&songEnd(tr,d)-(au.currentTime||0)<=240+Math.max(0,SLEEP.at-now)/1000){SLEEP.at=0;SLEEP.end=true;sleepShow();return false}
+  SLEEP.at=Math.max(SLEEP.at,now+60000)}
+ if(SLEEP.at&&now>=SLEEP.at){sleepStop();return true}return false}
+const sleepVol=now=>{if(!SLEEP.wind||!SLEEP.t1||IOS)return 1;const third=SLEEP.m*20000;return 1-.45*clamp((now-(SLEEP.t1-third))/third,0,1)};
+/* how calm the next pick should be, from when it would start playing (about four minutes a song); null when nothing winds down */
+function windAt(st){if(!SLEEP.wind||!SLEEP.at||!st||st.id!==SLEEP.sid||st.kind==='playlist')return null;
+ const d=au.duration,rest=d>0&&isFinite(d)&&au.yt?d-(au.currentTime||0):120,all=SLEEP.m*60000,t=nowMs()+(rest+(st.queue||[]).length*230)*1000-(SLEEP.t1-all);return SLEEP.en+(1-SLEEP.en)*clamp(t/(all*2/3),0,1)}
+function windSet(on){SLEEP.wind=on;
+ /* back to how it was: the songs that were waiting and have not played since, after what was put in line meanwhile */
+ const old=DB.stations.find(s=>s.id===SLEEP.sid);if(old&&SLEEP.q){const had=new Set(SLEEP.q.map(x=>x.k)),mine=(old.queue||[]).filter(x=>!had.has(x.k)&&(x.pin||x.tag==='thumb')),t0=SLEEP.qAt,gone=x=>(old.now&&old.now.k===x.k)||DB.lastPlay[x.k]>t0||DB.disliked[x.k]||(old.no&&old.no[x.k])||bannedA(old,artistKey(x.a));
+  old.queue=mine.concat(SLEEP.q.filter(x=>!gone(x)));if(SLEEP.drop)old.drop=SLEEP.drop;else delete old.drop;SLEEP.q=null;SLEEP.sid='';fillQueue(old);if(curSt()===old)renderUpNext()}
+ SLEEP.q=null;SLEEP.sid='';const st=curSt();if(!on||!st||st.kind==='playlist'||!(st.queue||[]).length)return;
+ SLEEP.sid=st.id;SLEEP.q=st.queue.slice();SLEEP.qAt=nowMs();SLEEP.drop=st.drop&&st.drop.slice();SLEEP.en=energyTarget(st)??(sndOf(st.now)||{}).en??5;
+ /* the next song stays, and every song you put in line yourself */
+ const n=st.queue[0],p=n.pin;n.pin=1;requeue(st,true);if(p)n.pin=p;else delete n.pin;renderUpNext()}
+/* another station while the timer runs: that one winds down now */
+function sleepTick(){if(!SLEEP.at)return;if(SLEEP.wind&&(curSt()||{}).kind!=='playlist'&&SLEEP.sid!==DB.cur)windSet(true);if(!sleepDue(nowMs()))sleepShow()}
+setInterval(sleepTick,TEST.sleepMs||15000);
 function sleepSheet(){
- const on=SLEEP.end?'end':SLEEP.at?'on':'';
- return `<section><p class="sub">${on==='end'?'The music stops when this song ends.':on?`The music stops in ${sleepLeft()}${IOS?'':', fading out over the last few seconds'}.`:'Stop the music after a while, so you can fall asleep to it.'}</p>
- <div class="chips" role="group" aria-label="Stop the music">${[[15,'15 minutes'],[30,'30 minutes'],[45,'45 minutes'],[60,'1 hour'],['end','End of this song']].map(([v,l])=>`<button class="chip" data-o="sleep" data-m="${v}">${l}</button>`).join('')}</div>
- ${on?'<button class="btn" data-o="sleep" data-m="0" style="margin-top:16px">Turn off the sleep timer</button>':''}</section>${N()?`<section><h3>Wake up</h3><p class="sub">${DB.wake&&DB.wake.on?`Alarm set for ${hhmm(DB.wake.h,DB.wake.m)}.`:'Have Cyren play a station in the morning.'}</p><button class="btn" data-o="wakesheet">Wake up to a station</button></section>`:''}`;
+ const on=SLEEP.end?'end':SLEEP.at?'on':'',w=DB.wind!==false;
+ return `<section><p class="sub">${on==='end'?'The music stops when this song ends.':on?`The music stops in ${sleepLeft()}${IOS||SLEEP.wind?'':', fading out over the last few seconds'}.`:'Stop the music after a while, so you can fall asleep to it.'}</p>
+ <div class="chips" role="group" aria-label="Stop the music">${[[15,'15 minutes'],[30,'30 minutes'],[45,'45 minutes'],[60,'1 hour'],['end','End of this song']].map(([v,l])=>`<button class="chip${(on==='end'?v==='end':on&&v===SLEEP.m)?' on':''}" data-o="sleep" data-m="${v}" aria-pressed="${on==='end'?v==='end':!!on&&v===SLEEP.m}">${l}</button>`).join('')}</div>
+ ${on==='end'?'':`<label class="srow wkk"><span><b>Wind down</b><small>Calmer and quieter songs until it stops.</small></span><input type="checkbox" role="switch" name="wind" ${w?'checked':''}></label>${on&&w?'<div class="wind" aria-hidden="true"><svg viewBox="0 0 300 48" preserveAspectRatio="none"><path class="f" d="M0 5C110 6 190 40 300 43V48H0Z"/><path class="l" d="M0 5C110 6 190 40 300 43" vector-effect="non-scaling-stroke"/></svg><span>Now</span><span>Stops</span></div>':''}`}
+ ${on?'<button class="btn" data-o="sleep" data-m="0" style="margin-top:16px">Turn off the sleep timer</button>':''}</section>${N()?`<section><h3>Wake up</h3><p class="sub">${DB.wake&&DB.wake.on?`Alarm set for ${hhmm(DB.wake.h,DB.wake.m)}, ${daysSay(wkDays(DB.wake))}.`:'Have Cyren play a station in the morning.'}</p><button class="btn" data-o="wakesheet">Wake up to a station</button></section>`:''}`;
 }
 /* wake up to a station (Android): Android's alarm clock opens Cyren at that time every day and the station starts quietly */
 const hhmm=(h,m)=>new Date(2000,0,1,h,m).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+/* its days: Sunday is 1, Monday 2, Tuesday 4 and so on to Saturday 64. An alarm from before there were days rings on all seven (127) */
+const DAYN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],wkDays=w=>w.days??127;
+function daysSay(d){const L=DAYN.filter((x,i)=>d>>i&1);return d===127?'every day':d===62?'Monday to Friday':d===65?'Saturday and Sunday':L.length>1?L.slice(0,-1).join(', ')+' and '+L[L.length-1]:'every '+L[0]}
+const ymd=d=>d.getFullYear()*1e4+(d.getMonth()+1)*100+d.getDate();
+/* when it rings next, by this phone's clock; skip: the one day left out (20261231) */
+function wakeNext(w,skip){const n=new Date(nowMs());for(let i=0;i<9;i++){const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+i,w.h,w.m);if(d>n&&wkDays(w)>>d.getDay()&1&&ymd(d)!==skip)return d}return null}
+const wakeSkips=w=>{const d=wakeNext(w,0);return !!(w.skip&&d&&ymd(d)===w.skip)};
+const dayWord=d=>{const n=new Date(nowMs()),t=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1);return ymd(d)===ymd(n)?'today':ymd(d)===ymd(t)?'tomorrow':'on '+DAYN[d.getDay()]};
+/* days, volume, skip and the trial need the Android app that came with them (its alarmTry); an older one rings every day, as it always did */
 function wakeSheet(){
- const w=DB.wake||{},sts=DB.stations.filter(s=>s.kind!=='playlist'),t=String(w.h??7).padStart(2,'0')+':'+String(w.m??0).padStart(2,'0');
+ const w=DB.wake||{},sts=DB.stations.filter(s=>s.kind!=='playlist'),t=String(w.h??7).padStart(2,'0')+':'+String(w.m??0).padStart(2,'0'),n=N(),nu=!!(n&&n.alarmTry),dy=w.h==null?62:wkDays(w),vol=w.vol||60;
  if(!sts.length)return '<section><p class="sub">Start a station first. Then Cyren can wake you up to it.</p></section>';
- return `<section><p class="sub">${w.on?`Cyren wakes you at <b>${hhmm(w.h,w.m)}</b> every day.`:'Cyren opens and plays a station at this time every day.'} It starts quietly and gets louder over a minute. Keep the phone’s media volume up.</p><p class="sub">If the station can’t be heard, a chime plays instead, at the phone’s alarm volume. If Cyren doesn’t open by itself, tap its notification to start the station. Until you have seen it work on your phone, keep a second alarm set.</p>
- <label class="sub" for="wkTime" style="display:block;margin:12px 0 4px">Time</label><input type="time" id="wkTime" value="${t}" style="height:48px;border-radius:8px;border:0;background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">
- <label class="sub" for="wkSt" style="display:block;margin:12px 0 4px">Station</label><select id="wkSt" style="height:48px;border-radius:8px;border:0;background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%">${sts.map(s=>`<option value="${esc(s.id)}" ${s.id===(w.sid||DB.cur)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
- <div class="btns" style="margin-top:16px"><button class="btn solid" data-o="wkon" data-needs="wkTime">${w.on?'Save the alarm':'Set the alarm'}</button>${w.on?'<button class="btn" data-o="wkoff">Turn off the alarm</button>':''}</div></section>`;
+ const box='style="height:48px;border-radius:8px;border:0;background:var(--panel);color:var(--ink);font:inherit;padding:0 12px;width:100%"',lab='class="sub" style="display:block;margin:12px 0 4px"',nx=wakeNext(w,w.skip);
+ return `<section><p class="sub">${w.on?`Cyren wakes you at <b>${hhmm(w.h,w.m)}</b>${nu&&dy!==127?', ':' '}${nu?daysSay(dy):'every day'}.${nu&&wakeSkips(w)&&nx?` The next one is skipped, so it rings again ${dayWord(nx)}.`:''}`:`Cyren opens and plays a station at this time${nu?'':' every day'}.`} It starts quietly and gets louder over a minute. ${nu?'Cyren sets the volume for you and puts it back afterward.':'Keep the phone’s media volume up.'}</p><p class="sub wks">If the station can’t play, a chime does. If Cyren doesn’t open, tap its notification.</p>
+ <label for="wkTime" ${lab}>Time</label><input type="time" id="wkTime" value="${t}" ${box}>
+ ${nu?`<div class="wkd" role="group" aria-label="Days">${DAYN.map((x,i)=>`<button aria-pressed="${!!(dy>>i&1)}" aria-label="${x}" data-o="wkday" data-m="${i}">${x[0]}</button>`).join('')}</div>`:''}
+ <label for="wkSt" ${lab}>Station</label><select id="wkSt" ${box}>${sts.map(s=>`<option value="${esc(s.id)}" ${s.id===(w.sid||DB.cur)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
+ ${nu?`<div id="wkVolL" ${lab}>Wake-up volume</div><div class="seg3" role="radiogroup" aria-labelledby="wkVolL">${[[40,'Soft'],[60,'Medium'],[80,'Loud']].map(([v,l])=>`<button role="radio" aria-checked="${v===vol}" data-o="wkvol" data-m="${v}">${l}</button>`).join('')}</div>`:''}
+ ${nu&&w.on?`<label class="srow wkk"><span><b>Skip next alarm</b></span><input type="checkbox" role="switch" name="wkskip" ${wakeSkips(w)?'checked':''}></label>`:''}
+ <div id="wkNote" class="sub" hidden></div>
+ <div class="btns wkb"><button class="btn solid" data-o="wkon" data-needs="wkTime">${w.on?'Save the alarm':'Set the alarm'}</button>${nu?'<button class="btn" data-o="wktry">Try it now</button>':''}${w.on?'<button class="btn" data-o="wkoff">Turn off</button>':''}</div></section>`;
 }
-function wakeArm(){const n=N(),w=DB.wake;if(!n||!n.alarm)return Promise.resolve(null);return n.alarm({on:!!(w&&w.on),h:w?w.h:7,m:w?w.m:0}).catch(()=>null)}
-function wakeAct(act){
- if(act==='wakesheet'){openSheet('Wake up to a station',wakeSheet(),null,'wake');return true}
- if(act==='wkoff'){DB.wake=Object.assign({},DB.wake,{on:false});save();wakeArm();closeSheet();toast('Alarm off.');return true}
+/* the alarm's Snooze and Stop are on a notification: said before Android asks, and when notifications are off */
+function wakeNote(o){const n=N();if(!n||!n.alerts)return Promise.resolve();return n.alerts(o||{}).then(r=>{const e=$('wkNote');if(!e||!r)return;e.hidden=!!r.ok;
+ e.innerHTML=r.ok?'':r.asked?'Notifications are off, so Snooze and Stop can’t show. <button class="btn" data-o="wknote">Turn on</button>':'Android will ask to show notifications. Cyren uses them for the alarm’s Snooze and Stop buttons.'}).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(!hid()&&sheetKind==='wake')wakeNote()});
+function wakeArm(){const n=N(),w=DB.wake;if(!n||!n.alarm)return Promise.resolve(null);const s=w&&DB.stations.find(x=>x.id===w.sid);
+ return n.alarm({on:!!(w&&w.on),h:w?w.h:7,m:w?w.m:0,days:w?wkDays(w):127,skip:w&&w.skip||0,vol:w&&w.vol||60,name:s?s.name:''}).catch(()=>null)}
+function wakeAct(act,b){
+ if(act==='wakesheet'){openSheet('Wake up to a station',wakeSheet(),null,'wake');wakeNote();return true}
+ if(act==='wkday'){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');return true}
+ if(act==='wkvol'){for(const x of b.parentNode.children)x.setAttribute('aria-checked',x===b);return true}
+ if(act==='wknote'){wakeNote({on:true});return true}
+ const vb=document.querySelector('[data-o=wkvol][aria-checked=true]'),vol=vb?+vb.dataset.m:60;
+ if(act==='wktry'){const n=N(),s=DB.stations.find(x=>x.id===$('wkSt').value);
+  n.alarmTry({name:s?s.name:'',vol}).then(()=>{WAKE.try={sid:s&&s.id,ts:nowMs()};toast('The alarm rings in 10 seconds. You can lock the phone and watch.');wakeNote({ask:true})}).catch(()=>toast('Couldn’t ring the alarm. Allow alarms for Cyren in Android settings.'));return true}
+ if(act==='wkoff'){DB.wake=Object.assign({},DB.wake,{on:false,skip:0});save();wakeArm();closeSheet();toast('Alarm off.');return true}
  if(act!=='wkon')return false;
  const v=($('wkTime').value||'').match(/^(\d\d):(\d\d)/);if(!v){toast('Choose a time first.');return true}
- DB.wake={on:true,h:+v[1],m:+v[2],sid:$('wkSt').value};save();closeSheet();
- wakeArm().then(r=>toast(r&&r.at?`Cyren wakes you at ${hhmm(DB.wake.h,DB.wake.m)}${new Date(r.at).getDate()===new Date().getDate()?' today':' tomorrow'}, then every day.`:'Couldn’t set the alarm. Allow alarms for Cyren in Android settings.'));
+ const D=[...document.querySelectorAll('[data-o=wkday]')];let days=127;if(D.length){days=D.reduce((a,x,i)=>a+(x.getAttribute('aria-pressed')==='true'?1<<i:0),0);if(!days){toast('Choose at least one day.');return true}}
+ const w=DB.wake={on:true,h:+v[1],m:+v[2],sid:$('wkSt').value,days,vol,skip:0},sk=document.querySelector('[name=wkskip]');if(sk&&sk.checked){const d=wakeNext(w,0);w.skip=d?ymd(d):0}
+ save();closeSheet();
+ wakeArm().then(r=>{toast(r&&r.at?`Cyren wakes you at ${hhmm(w.h,w.m)} ${dayWord(new Date(r.at))}${days===127?', then every day':days===62?', Monday to Friday':''}.`:'Couldn’t set the alarm. Allow alarms for Cyren in Android settings.');if(r&&r.at)wakeNote({ask:true})});
  return true;
 }
+/* one alarm left out: from the switch, at once. It turns itself off again when that day has passed */
+function wakeSkip(on){const w=DB.wake;if(!w)return;const d=on&&wakeNext(w,0);w.skip=d?ymd(d):0;save();wakeArm();const x=wakeNext(w,w.skip);{const p=$('sheetBody').querySelector('p'),t=document.createElement('template');t.innerHTML=wakeSheet();if(p)p.innerHTML=t.content.querySelector('p').innerHTML}
+ toast(d?`No alarm ${dayWord(d)}.${x?` It rings again ${dayWord(x)}.`:''}`:x?`The alarm rings ${dayWord(x)}.`:'The alarm is on.')}
+/* what to wake up to: a calm song you liked that belongs on this station, not one from the last two days */
+function wakePick(st){const R=relOf(st),now=st.now&&st.now.k,L=likedAll().filter(l=>l.t&&l.a&&l.k!==now&&(l.sid===st.id||R.has(artistKey(l.a)))&&!DB.lastPlay[l.k]&&!DB.disliked[l.k]&&!(st.no&&st.no[l.k])&&!bannedA(st,artistKey(l.a)))
+ .map(l=>{const t=mkTrack(l.t,l.a,{src:'own',rank:0,r:l.r||'',it:l.it||null});t.k=l.k;const s=sndOf(t);return [t,s?s.en:5]}).filter(x=>fits(st,x[0])).sort((a,b)=>a[1]-b[1]);return L.length?L[0][0]:null}
 /* the alarm or the widget opened the app */
 /* ---------- a song shared to Cyren from another app (Android's share menu) starts a station ----------
    Shazam, Apple Music, Spotify and YouTube share a line of words and a link. The words usually name the song;
@@ -3835,11 +3924,18 @@ window.cyShare=async text=>{
  if(!pick){toast('Cyren couldn’t find '+(w.t||w.q)+'. Try searching for it.');location.hash='start';$('q').value=w.q;return}
  startStation({type:'song',t:pick.t,a:pick.a,it:pick});
 };
-window.cyLaunch=cmd=>{
- if(cmd==='wake'){const w=DB.wake||{},st=DB.stations.find(s=>s.id===w.sid&&s.kind!=='playlist')||curSt()||DB.stations[0];if(!st)return;
-  WAKE.at=nowMs();WAKE.ring=true;NET.resume=null;au.volume=.15;if(sheetOpen())closeSheet();
-  if(st.id===DB.cur&&st.now){location.hash='playing';cyMedia('play')}else openStation(st);
-  toast('Good morning. Tap pause to stop the alarm.');return}
+/* rise: Android raises the phone's volume over the same minute */
+window.cyLaunch=(cmd,rise,sid)=>{
+ if(cmd==='wake'){/* last night's sleep timer must not stop the alarm */sleepOff();
+  const w=DB.wake||{},tr=WAKE.try&&nowMs()-WAKE.try.ts<60000?WAKE.try.sid:'',st=DB.stations.find(s=>s.id===(tr||w.sid)&&s.kind!=='playlist')||curSt()||DB.stations[0];WAKE.try=null;if(!st)return;
+  WAKE.at=nowMs();WAKE.ring=true;WAKE.from=rise?.5:.15;WAKE.ms=rise?20000:60000;NET.resume=null;au.volume=WAKE.from;if(sheetOpen())closeSheet();toast('Good morning. Tap pause to stop the alarm.');
+  const last=st.now;if(!last){openStation(st);return}
+  if(last.live){if(st.id===DB.cur){location.hash='playing';cyMedia('play')}else openStation(st);return}
+  /* a gentle song you liked, or else a new one, not the song you fell asleep to. That one is for when the new one has not started after ten seconds */
+  const p=wakePick(st);DB.cur=st.id;wantPlay=true;location.hash='playing';if(p){st.queue=(st.queue||[]).filter(q=>q.k!==p.k);st.queue.unshift(p)}
+  const back=()=>{if(curSt()!==st||!WAKE.ring||sounding())return;wantPlay=true;playTrack(st,last,{back:true})};clearTimeout(WAKE.t);WAKE.t=setTimeout(back,TEST.wakeMs||10000);
+  advance(st);openStation(st);return}
+ if(cmd==='station'){const st=DB.stations.find(s=>s.id===sid);if(sid==='shuffle')shuffleStations();else if(st&&st.id===DB.cur&&st.now){location.hash='playing';cyMedia('play')}else if(st)openStation(st);return}
  if(cmd==='play'){const st=curSt();if(!st)return;if(st.now){location.hash='playing';cyMedia('play')}else openStation(st)}
 };
 $('sheetBack').onclick=shBack;
@@ -4399,7 +4495,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='saveheard'){savePlaylist(st,'heard');return}
  const sn=e.target.closest('[data-n]');if(sn&&st){saveN=+sn.dataset.n;resheet(stationSheet());return}
  if(act==='openam'){closeSheet();$('openAM').click();return}
- if(act==='settings'){setPg='';openSheet('Settings',aboutSheet(),$('opts'),'about');if(!NU)updateCheck(false);return}
+ if(act==='settings'){setPg='';openSheet('Settings',aboutSheet(),$('opts'),'about');nuLook();return}
  if(act==='addpl'){openAddTo(st.now,$('opts'));return}
  if(act==='hadd'){const h=DB.hist[+o.dataset.i];if(h)openAddTo(h);return}
  if(act==='hmore'){histN+=150;$('histList').innerHTML=histRows();return}
@@ -4446,7 +4542,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='aist'&&st){aiSend(st,null,'',$('aiSt').value,o);return}
  if(act==='aiforget'&&st){/* a mood station's feel is its own recipe, not a note */const K=['cn','cl','kw','tp'].concat(/^mood:/.test(st.sk||'')?[]:'fe'),was={};for(const k of K)if(st[k]!==undefined){was[k]=st[k];delete st[k]}
   const say=()=>{save();if(sheetKind==='station'&&curSt()===st)resheet(stationSheet())};say();toast('Cyren’s notes for this station are cleared.',()=>{Object.assign(st,was);say()});return}
- if(wakeAct(act))return;
+ if(wakeAct(act,o))return;
  if(act==='sleepsheet'){openSheet('Sleep timer',sleepSheet(),$('opts'),'sleep');return}
  if(act==='sleep'){const m=o.dataset.m;sleepSet(m==='end'?'end':+m);closeSheet();return}
  if(act==='ban'){banArtist();return}
@@ -4521,6 +4617,8 @@ $('sheetBody').addEventListener('change',e=>{
  if(e.target.dataset.gpick&&gPick){if(e.target.checked)gPick.add(e.target.dataset.gpick);else gPick.delete(e.target.dataset.gpick);return}
  if(e.target.id==='hSt'){$('histList').innerHTML=histRows();return}
  if(e.target.id==='restoreIn'){const f=e.target.files&&e.target.files[0];if(f)restoreRead(f);return}
+ if(e.target.name==='wind'){DB.wind=e.target.checked;save();if(SLEEP.at)windSet(DB.wind);volTick();resheet(sleepSheet());{const w=document.querySelector('[name=wind]');if(w)w.focus({preventScroll:true})}return}
+ if(e.target.name==='wkskip'){wakeSkip(e.target.checked);return}
  if(e.target.name==='cc'){DB.cc=e.target.value;save();return}
  if(e.target.name==='app'){DB.app=e.target.value;save();renderApp();reAbout();return}
  if(e.target.name==='ai'){DB.ai=e.target.checked;save();renderApp();return}
@@ -5217,17 +5315,18 @@ $('playlists').onclick=e=>{{const r=e.target.closest('[data-rad]'),p=radioPl();i
 $('history').onclick=e=>{const all=e.target.closest('[data-hall]');if(all){openSheet('Listening history',histSheet(),all,'history');return}const b=e.target.closest('[data-h]');if(!b)return;const h=DB.hist[+b.dataset.h];if(h)startStation({type:'song',t:h.t,a:h.a,r:h.r||''},{tmp:1})};
 
 /* ---------- About and updates ---------- */
-let NU=null,NUBUSY=false,APPINFO=null;
+let NU=null,NUBUSY=false,APPINFO=null,NUP=0,NUSLOW=false,NUDL=null,NUCHK=false;/* NUP: how far the download is, in percent; NUDL: the version it is for; NUCHK: looking for a newer one */
+const nuNew=()=>!!NU&&NU.code>NU.cur,nuOld=()=>!NU||nowMs()-NU.at>6*36e5,nuLook=()=>{if(nuOld()&&!NUBUSY&&!NUCHK)updateCheck(false)};
 /* 4.7 (review): Settings is a short list of rows; each opens its own small page (setPg), with a way back on top */
 let setPg='';
-const SETP={acct:'Account',people:'People',person:'People',ai:'Tell Cyren',play:'Playback',lyrics:'Lyrics',look:'Appearance',app:'Music app',lb:'Better suggestions',backup:'Backup and reset',about:'About Cyren'};
+const SETP={acct:'Account',people:'People',person:'People',ai:'Tell Cyren',play:'Playback',lyrics:'Lyrics',look:'Appearance',app:'Music app',lb:'Better suggestions',backup:'Backup and reset',news:'What’s new',about:'About Cyren'};
 const svgBack='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
 const svgChev='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 const chgOf=()=>DB.smooth===false?'off':xfAuto()?'auto':blendLen()?String(blendLen()):'fade';
 function aboutSheet(){
  const v=APPINFO?`Version ${esc(APPINFO.versionName||APP_LABEL)} (build ${esc(APPINFO.versionCode)})`:`Version ${APP_LABEL}`;
- const av=NU&&NU.code>NU.cur;
- const line=NUBUSY?esc(NUBUSY):av?`Version ${esc(NU.label||NU.code)} is ready to install`:NU?'You have the latest version':v;
+ const av=nuNew();
+ const line=NUBUSY?esc(NUBUSY):av?`Version ${esc(NU.label||NU.code)} is ready to install`:NUCHK?'Checking for updates…':NU&&!nuOld()?'You have the latest version':v;
  const stores=[['US','United States'],['GB','United Kingdom'],['CA','Canada'],['AU','Australia'],['MX','Mexico'],['DE','Germany'],['FR','France'],['ES','Spain'],['JP','Japan']];
  const lk=lookPref(),SW='style="width:26px;height:26px;accent-color:var(--mint);flex:none"',SEL='style="min-height:44px;font-size:17px;border-radius:8px;background:var(--panel);color:var(--ink);border:0;padding:0 8px;flex:none;max-width:60%"';
  const sw=(name,t,sub,on,x)=>`<label class="kv srow" style="cursor:pointer"><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><input type="checkbox" role="switch" name="${name}" ${on?'checked':''} ${x||''} ${SW}></label>`;
@@ -5251,13 +5350,14 @@ function aboutSheet(){
  <div class="btns"><button class="btn" data-o="backup">Save a backup file</button><button class="btn" data-o="restore">Restore from a file</button></div><input type="file" id="restoreIn" accept="application/json,.json,text/plain" hidden>${N()&&N().keepBackup?'<p class="fine" style="margin-top:12px">Cyren also saves a backup by itself every week.</p><div id="abk"></div>':''}</section>
  <section><h3>Storage used: ${stUsed()}%</h3><p class="sub">When it fills up, Cyren lets go of old song notes first (covers, lyrics, facts). Your stations, likes, history and settings always stay.</p></section>
  <section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>`;
+ if(setPg==='news')return back+`<section><h3>Version ${APP_LABEL}</h3><ul class="news">${NEWS.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>`;
  if(setPg==='about')return back+`<section><h3>${v}</h3><p class="sub">Free. No account. Everything stays on this phone.</p><p class="fine">No song repeats within 3 hours, and no artist plays twice in a row.</p><p class="fine">Music data: ListenBrainz, MusicBrainz, AcousticBrainz, Apple, YouTube, LRCLIB, Wikipedia</p></section>`;
  return `${DB.ytBad&&ytWanted()?'<p class="note" id="ytBad" style="margin:0 0 12px">Full songs aren’t coming through. Check for an update.</p>':''}<h3 class="sgh">Listening</h3><section class="rows">${row('play','Playback',ytHttp()&&(IYT()?DB.ytI===true:DB.yt!==false)?'Full songs':'Previews','','<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>','Full songs or previews, how songs change')}${row('lyrics','Lyrics',DB.lyr!==false?'On':'Off','','<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>','The words, following the song')}${row('look','Appearance',{auto:'Auto',light:'Light',dark:'Dark'}[lk],'','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>','Dark, light or follow your phone')}${row('app','Music app',esc(appName()),'','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>','Where a song opens in full')}</section>
  <h3 class="sgh">Your stations</h3><section class="rows">${row('','Your taste','','taste','<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>','Artists you like and ones to play less')}${row('lb','Better suggestions',DB.lbu?'On':'Off','','<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>','Learn from your plays on ListenBrainz')}${row('ai','Tell Cyren',aiOn()?'On':'Off','','<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/>','Say why a song was wrong, in a sentence')}</section>
  <h3 class="sgh">Your data</h3><section class="rows">${DB.tok?row('acct','Account',esc(DB.me||''),'','<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',''):''}${DB.own?row('people','People','','','<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/>','Who can use this Cyren'):''}${row('backup','Backup and reset','','','<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 17v3h16v-3"/>','Save everything to a file, or start over')}</section>
  <h3 class="sgh">Cyren</h3>
- <section class="rows"><div class="kv srow"><span><b id="appv">${line}</b>${NU&&!NUBUSY?`<small>${v}</small>`:''}</span>${N()?`<button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button>`:''}</div>
- ${av&&NU.notes?`<p class="fine" style="white-space:pre-line;margin:0 0 8px">${esc(NU.notes)}</p>`:''}${row('about','About Cyren','','','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>','What Cyren keeps, and where its music data comes from')}</section>`;
+ <section class="rows"><div class="kv srow"><span><b id="appv">${line}</b>${NUBUSY?NUSLOW?'<small>Slow connection. Still downloading, you can keep listening.</small>':'':line!==v?`<small>${v}</small>`:''}</span>${N()?`<button class="btn ${av?'solid':''}" data-o="update" id="appchk" ${NUBUSY?'disabled':''}>${NUBUSY?'Updating…':av?'Update now':'Check for updates'}</button>`:''}</div>
+ ${NUBUSY?`<div class="nubar" id="nuBar" aria-hidden="true"><i style="width:${NUP}%"></i></div>`:av&&NU.notes?`<p class="fine" style="white-space:pre-line;overflow-wrap:anywhere;margin:8px 0">${esc(NU.notes)}</p>`:''}${NEWS.length?row('news','What’s new','','','<path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',`What changed in version ${APP_LABEL}`):''}${row('about','About Cyren','','','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>','What Cyren keeps, and where its music data comes from')}</section>`;
 }
 /* ---------- Your taste: what was learned and what is blocked, all of it changeable ---------- */
 const songName=k=>DB.dl[k]||DB.hist.find(h=>h.k===k)||{t:k.split('|')[1]||k,a:k.split('|')[0]};
@@ -6011,11 +6111,16 @@ function tuneAct(act,o){
  toast(yes+no?`Tuned: ${yes?yes+(yes===1?' song fits':' songs fit'):''}${yes&&no?', ':''}${no?no+(no===1?' doesn’t':' don’t'):''}.`:'Nothing changed.');
  return true;
 }
-$('gear').onclick=()=>{setPg='';openSheet('Settings',aboutSheet(),$('gear'),'about');if(!NU)updateCheck(false)};
+$('gear').onclick=()=>{setPg='';openSheet('Settings',aboutSheet(),$('gear'),'about');nuLook()};
+/* a small dot on the Settings button while a newer version waits */
+const gearDot=()=>{const b=$('gear'),on=nuNew();b.classList.toggle('dot',on);b.setAttribute('aria-label',on?'Settings, update ready':'Settings')};
+/* the first start after an update says so, once: not on a first install, not over an alarm, a shared link or anything else that opened Cyren */
+function verSay(quiet){const was=DB.ver;if(was===APP_LABEL)return;if(quiet&&(was||DB.stations.length))return;/* next time */DB.ver=APP_LABEL;save();
+ if(NEWS.length&&(was||DB.stations.length||DB.hist.length))setTimeout(()=>{if(!WAKE.ring)toast(`Cyren is now ${APP_LABEL}.`,null,{label:'What’s new',fn:()=>{setPg='news';openSheet(SETP.news,aboutSheet(),$('gear'),'about')}})},TEST.fast?100:1200)}
 const reAbout=()=>{if(sheetKind==='about'){resheet(aboutSheet());abkFill()}};
 let forgetArm=0,restorePend=null;
 /* a backup holds everything except the ListenBrainz key, which is a password and stays on this phone */
-const backupData=()=>{const d=Object.assign({},DB);delete d.lbt;delete d.lbq;for(const k of ['tok','dev','tokAt','me','own','sb','sat','sme','sw','hs'])delete d[k];return JSON.stringify({app:'cyphonic',v:1,when:new Date(nowMs()).toISOString(),label:APP_LABEL,db:d})};
+const backupData=()=>{const d=Object.assign({},DB);delete d.lbt;delete d.lbq;for(const k of ['tok','dev','tokAt','me','own','sb','sat','sme','sw','hs','ver','nuSaid'])delete d[k];return JSON.stringify({app:'cyphonic',v:1,when:new Date(nowMs()).toISOString(),label:APP_LABEL,db:d})};
 const dayStr=t=>new Date(t).toLocaleDateString([],{month:'long',day:'numeric'});
 /* in the Android app, a backup by itself once a week, in the app's own folder; the phone keeps the newest three */
 async function autoBackup(){const n=N();if(!n||!n.keepBackup||BADSTART||!DB.stations.length||nowMs()-(DB.abk||0)<7*DAY)return;try{await n.keepBackup({data:backupData()});DB.abk=nowMs();save()}catch(e){}}
@@ -6063,37 +6168,54 @@ function forgetAll(){
 async function updateCheck(manual){
  const n=N();
  if(!n||!CP_REPO){if(manual)toast('Updates are checked inside the Android app.');return null}
- try{APPINFO=await n.info()}catch(e){if(manual)toast('Couldn’t read this app’s version.');return null}
+ NUCHK=true;reAbout();const done=()=>{NUCHK=false;reAbout();gearDot()};
+ try{APPINFO=await n.info()}catch(e){done();if(manual)toast('Couldn’t read this app’s version.');return null}
  try{
   const j=await getJSON('https://api.github.com/repos/'+CP_REPO+'/releases/latest',{tries:1,timeout:15000});
   const code=parseInt(String(j.tag_name||'').replace(/\D/g,''),10)||0;
   const asset=(j.assets||[]).find(a=>/\.apk$/i.test(a.name||''));
-  NU={cur:+APPINFO.versionCode,code,label:((String(j.name||'').match(/v(\d+(?:\.\d+)+)/)||[])[1])||'',notes:String(j.body||'').trim(),
+  NU={cur:+APPINFO.versionCode,code,label:((String(j.name||'').match(/v(\d+(?:\.\d+)+)/)||[])[1])||'',at:nowMs(),notes:String(j.body||'').split(/^.*Check your download/m)[0].trim(),
    url:'https://github.com/'+CP_REPO+'/releases/download/'+j.tag_name+'/'+(asset?asset.name:'cyphonic.apk'),got:NU&&NU.code===code?NU.got:0};
-  reAbout();
-  if(code>NU.cur){if(!manual&&sheetKind!=='about')toast(`Cyren ${NU.label||code} is ready. Open the gear to update.`)}
+  done();
+  if(code>NU.cur){if(!manual&&sheetKind!=='about'&&DB.nuSaid!==code){DB.nuSaid=code;save();toast(`Cyren ${NU.label||code} is ready. Open the gear to update.`)}}
   else if(manual)toast('You have the latest version.');
   return NU;
- }catch(e){reAbout();if(manual)toast(e&&e.status===404?'No update has been published yet.':'Couldn’t check for updates. Try again.');return null}
+ }catch(e){done();if(manual)toast(e&&e.status===404?'No update has been published yet.':'Couldn’t check for updates. Try again.');return null}
 }
 const nuWait=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
+/* the download goes on for as long as bytes arrive; only a minute without any, or the phone's own word that it stopped, ends it. One already under way
+   (a second tap, or the page loaded again) is joined, never started over, and a file that has arrived is used */
+async function updateGet(n,code){
+ const look=async()=>{try{return await n.progress()||{}}catch(e){return null}},there=g=>!!g&&!g.busy&&(g.have!==undefined?g.have===code:!!NUDL&&NUDL.code===code&&g.total>0&&g.received>=g.total),wait=ms=>new Promise(r=>setTimeout(r,ms)),every=TEST.nuMs||400;
+ let g=await look()||{};if(there(g))return;
+ /* another version's file still on its way: let it end first */
+ while(g&&g.busy&&g.code&&g.code!==code){await wait(every);g=await look()}
+ let end='',last=-1,at=nowMs(),idle=0;const t0=at;
+ if(!(g&&g.busy)||!NUDL||NUDL.code!==code){NUDL={code};n.download({url:NU.url,code}).then(()=>{end='ok'},e=>{if(!/already downloading/.test(String(e&&e.message||e)))end='no'})}
+ for(;;){
+  await wait(every);if(end==='ok')return;if(end)throw new Error('NO_FILE');
+  g=await look();if(!g)continue;const now=nowMs();
+  if(g.received!==last){last=g.received;at=now}
+  if(g.busy)idle=0;else if(++idle>7){if(there(g))return;throw new Error('NO_FILE')}/* its answer was lost */
+  if(now-at>60000)throw new Error('NO_FILE');
+  if(g.total>0)NUP=Math.min(99,Math.round(g.received*100/g.total));NUBUSY=`Downloading… ${NUP}%`;const slow=now-t0>60000;
+  const el=$('appv');if(el&&sheetKind==='about'){if(slow!==NUSLOW){NUSLOW=slow;reAbout()}else{el.textContent=NUBUSY;$('nuBar').firstElementChild.style.width=NUP+'%'}}NUSLOW=slow;
+ }}
 async function updateTap(){
  const n=N();if(NUBUSY)return;
  if(!NU||NU.code<=NU.cur){await updateCheck(true);if(!NU||NU.code<=NU.cur)return;reAbout();return}
- NUBUSY='Downloading… 0%';reAbout();
+ const got=NU.got;NUP=0;NUSLOW=false;NUBUSY='Downloading… 0%';reAbout();let in1=!!got;
  try{
-  if(!NU.got){
-   const tick=setInterval(async()=>{try{const g=await n.progress();if(g&&g.total>0){NUBUSY='Downloading… '+Math.min(99,Math.round(g.received*100/g.total))+'%';const el=$('appv');if(el&&sheetKind==='about')el.textContent=NUBUSY}}catch(e){}},400);
-   try{await nuWait(n.download({url:NU.url}),18e4)}finally{clearInterval(tick)}
-   NU.got=1;
-  }
-  NUBUSY='Opening the installer…';reAbout();
+  if(!got){await updateGet(n,NU.code);NU.got=1;
+   /* Settings was closed meanwhile: Android's installer does not open over the music */
+   if(sheetKind!=='about'||hid()){NUBUSY=false;reAbout();toast('The update is ready.',null,{label:'Install',fn:updateTap});return}}
+  in1=true;NUBUSY='Opening the installer…';NUP=100;reAbout();
   await nuWait(n.install(),3e4);
   NUBUSY=false;reAbout();toast('Tap Update when Android asks. Cyren will restart.');
  }catch(e){
   NUBUSY=false;const m=String(e&&e.message||e);reAbout();
   if(/NEEDS_PERMISSION/.test(m))toast('Turn on “Allow from this source”, go back, then tap Update now.');
-  else{NU.got=0;toast('The update didn’t download. Try again.')}
+  else{NU.got=0;toast(in1&&!/NO_FILE/.test(m)?'The update arrived, but your phone couldn’t install it. Tap Update now to download it again.':'The update didn’t download. Try again.')}
  }
 }
 
@@ -6148,7 +6270,7 @@ addEventListener('hashchange',route);
  if(st&&st.now&&st.now.it&&!ytWanted()&&st.now.it.prev){au.src=st.now.it.prev;au.song=st.now.k}
  placeBack();
  setTimeout(()=>updateCheck(false),4000);
- const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
+ const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd,r.rise,r.sid);if(r&&r.share)window.cyShare(r.share);verSay(!!(r&&(r.cmd||r.share)))}).catch(()=>{})}
 })();
 window.__cy={keyFix,keyWas,NET,spreadArt,AIR,rng,fitLyr,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
 </script>

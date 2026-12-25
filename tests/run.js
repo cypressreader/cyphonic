@@ -1593,7 +1593,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page } = await open({ mock: { audioSeconds: 90 } });
     await page.waitForSelector('#v-start.on');
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
-    ok(await page.locator('#prev').isDisabled(), 'on the first song there is nothing to go back to, so Previous is switched off');
+    /* outside7: with no earlier song, Back starts this one again, and that is neither a skip nor a new play */
+    await S(page, () => { window.__cy.au.currentTime = 12; }); const h0 = await S(page, () => JSON.stringify([window.__cy.DB.hist.length, window.__cy.curSt().skp || {}, window.__cy.curSt().plays]));
+    await page.click('#prev'); await sleep(300);
+    ok(await S(page, () => window.__cy.au.currentTime < 5 && !window.__cy.au.paused) && await title(page) === 'Dreams' && await S(page, () => JSON.stringify([window.__cy.DB.hist.length, window.__cy.curSt().skp || {}, window.__cy.curSt().plays])) === h0, 'on the first song Previous plays it again from the beginning');
     const box = await S(page, () => { const r = document.querySelector('#prev .c').getBoundingClientRect(), p = document.querySelector('#next .c').getBoundingClientRect(); return { w: r.width, h: r.height, left: r.right <= p.left && p.left - r.right < 130, row: Math.abs((r.top + r.bottom) / 2 - (p.top + p.bottom) / 2) < 2 }; });
     ok(box.w >= 44 && box.h >= 44 && box.left && box.row, 'Back sits left of Next with Play between them, in the same row, and is big enough to tap: ' + JSON.stringify(box));
     eq((await page.locator('#prev').innerText()).trim(), 'Back', 'it is named Back for screen readers');
@@ -1614,7 +1617,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* back again, to the very first */
     await page.click('#prev'); await waitTitleChange(page, seq[1], 8000);
     eq(await title(page), seq[0], 'Previous again reaches the first song');
-    ok(await page.locator('#prev').isDisabled(), 'and then switches off');
     /* forward returns the way you came */
     await page.click('#next'); await waitTitleChange(page, seq[0], 8000);
     eq(await title(page), seq[1], 'Next goes forward again to the second song');
@@ -2825,7 +2827,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         info: P('info', () => ({ versionCode: log.version, versionName: '1.0', appId: 'com.cyphonic.app', canInstall: true })),
         progress: P('progress', () => ({ received: 50, total: 100, busy: true })),
         download: P('download', () => new Promise(r => setTimeout(() => r({ size: 5e6 }), 500))),
-        install: P('install'), outputs: P('outputs', () => ({ how: log.outHow || 'switcher' })), openUrl: P('openUrl'), shareText: P('shareText'), shareFile: P('shareFile'), playing: P('playing'), backState: P('backState') } } };
+        install: P('install'), outputs: P('outputs', () => ({ how: log.outHow || 'switcher' })), openUrl: P('openUrl'), shareText: P('shareText'), shareFile: P('shareFile'), playing: P('playing'), nextArt: P('nextArt'), widget: P('widget'), backState: P('backState') } } };
     };
     const { ctx, page } = await open({ native: nativeInit, mock: { audioSeconds: 30 } });
     /* Play on: Android's own speaker list */
@@ -2870,7 +2872,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(true, 'the app tells Android it is playing (so it can keep going with the screen off)');
     /* lock-screen and notification controls: what the page tells Android, and what Android's buttons do to the page */
     const last = () => S(page, () => window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1]);
-    await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0]; return c && c[1].playing === true && /300x300bb/.test(c[1].art); }, null, { timeout: 8000 });
+    await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0]; return c && c[1].playing === true && /600x600bb/.test(c[1].art); }, null, { timeout: 8000 });
     let st0 = await last();
     ok(st0.on && st0.playing && st0.artist === 'Fleetwood Mac' && st0.liked === false, 'Android is given the song, artist, album art and that it is playing: ' + JSON.stringify(st0));
     await S(page, () => window.cyMedia('pause')); await page.waitForFunction(() => window.__cy.au.paused);
@@ -2884,6 +2886,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(t => window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1].title === t, second); ok(true, 'Next from the lock screen moves on and the notification follows');
     await S(page, () => window.cyMedia('prev')); await waitTitleChange(page, second, 8000);
     eq(await title(page), 'Dreams', 'Previous from the lock screen goes back');
+    /* outside4: the letters for a missing cover, the next cover ahead of time; outside5: the widget's stations */
+    ok(await S(page, () => { const c = window.__native.calls, p = c.filter(c => c[0] === 'playing').pop()[1]; return /^FM\|#[0-9a-f]{6}\|#[0-9a-f]{6}$/.test(p.tile) && p.station === window.__cy.curSt().name; }), 'outside4: Android gets the tile with letters for a song without its cover, and the station’s name');
+    ok(await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'nextArt').pop(), q = window.__cy.curSt().queue[0]; return c && q.it && c[1].art === q.it.art.replace(/\d+x\d+bb/, '600x600bb'); }, null, { timeout: 5000 }).then(() => true, () => false), 'outside4: the next song’s cover is fetched while this one plays');
+    ok(await S(page, () => { const w = window.__native.calls.filter(c => c[0] === 'widget').pop()[1]; return w.list[0].id === 'shuffle' && w.list.length <= 4 && w.list[1].id === window.__cy.DB.cur && w.cur === window.__cy.DB.cur && w.list.every(s => s.name && /\|#/.test(s.tile)); }), 'outside5: the widget gets My Cyren and your most played stations');
+    /* outside7: Back takes back a slip onto Dislike */
+    const od = await S(page, () => { const c = window.__cy, st = c.curSt(); st.queue.splice(2, 0, Object.assign({}, st.queue[2], { k: window.__fm = 'fleetwood mac|one more', t: 'One More', a: st.now.a, tag: '' })); window.cyMedia('down'); return !!(st.no && st.no[st.now.k]) && !st.queue.some(q => q.k === window.__fm); });
+    await waitTitleChange(page, 'Dreams', 8000); await S(page, () => window.cyMedia('prev')); await page.waitForFunction(() => document.getElementById('title').textContent === 'Dreams', null, { timeout: 8000 });
+    ok(od && await title(page) === 'Dreams' && await S(page, () => { const st = window.__cy.curSt(); return !(st.no && st.no[st.now.k]) && st.queue.some(q => q.k === window.__fm); }), 'outside7: Back within 15 seconds of a Dislike outside Cyren undoes it: the song plays again and that artist is back in Up next');
+    /* no sound: Android hears of it, with the words for it */
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__native.calls.filter(c => c[0] === 'playing').pop()[1].snd, null, { timeout: 5000 });
+    const nw = await S(page, () => { window.__cy.NET.wait = true; window.__cy.au.dispatchEvent(new Event('waiting')); const p = window.__native.calls.filter(c => c[0] === 'playing').pop()[1]; window.__cy.NET.wait = false; return [p.snd, p.playing, p.title, p.why].join(); });
+    eq(nw, 'false,true,Dreams,No signal, holding', 'outside7: when the sound stops Android is told at once, and why'); await S(page, () => window.__cy.au.dispatchEvent(new Event('playing')));
     /* the notification's moving bar: Android is given the song's length and where it is; dragging it moves the song */
     await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1]; return c.dur > 0 && typeof c.pos === 'number'; }, null, { timeout: 4000 }).catch(() => {});
     const pc = await S(page, () => window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1]);
@@ -3670,7 +3684,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(500); await swipe(120); await page.waitForFunction(t => window.__cy.curSt().now.t === t, t0, { timeout: 8000 });
     ok(true, 'swiping it right goes back to the song before');
     await sleep(400); await swipe(120); await sleep(500);
-    ok(/no earlier song/.test(await toastText(page)), 'with nothing before, a right swipe says so');
+    ok(await S(page, t => window.__cy.curSt().now.t === t && window.__cy.au.currentTime < 5, t0), 'with nothing before, a right swipe plays the song again from the beginning');
     await page.click('#miniUp');
     ok(await S(page, () => { const c = window.__cy; return !!c.DB.liked[c.curSt().now.k]; }) && await page.getAttribute('#miniUp', 'aria-pressed') === 'true', 'thumbs up works from the small player');
     await page.click('#miniPP'); await page.waitForFunction(() => window.__cy.au.paused, null, { timeout: 4000 });
@@ -4013,6 +4027,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => window.__cy.volTick()); eq(await S(page, () => window.__cy.au.volume), 1, 'off again: full volume');
     /* sleep timer: from the song's options */
     await page.click('#opts'); await page.locator('[data-o=sleepsheet]').click();
+    ok(await page.locator('[name=wind]').isChecked(), 'moments3: Wind down is on until it is turned off'); await page.locator('[name=wind]').uncheck();
     await page.locator('[data-o=sleep][data-m="15"]').click();
     ok(/stops in 15 minutes/i.test(await toastText(page)), 'choosing 15 minutes says so: ' + await toastText(page));
     ok(/Stops in 15 min/.test(await text(page, '#sleepChip')), 'and the player shows the timer: ' + await text(page, '#sleepChip'));
@@ -4031,9 +4046,94 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => window.__cy.au.paused) && (await title(page)) === t0, 'end of this song: it stops instead of going on to the next');
     await ctx.close();
   };
+  tests['moments3: the sleep timer winds down: calmer and quieter songs, a last song that may finish, and everything back as it was'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 40 }, test: { noRandom: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 10); await sleep(500);
+    /* every song in the pool measured, half of them lively; one put in line by hand */
+    const b0 = await S(page, () => { const c = window.__cy, st = c.curSt(), rt = c.RT[st.id]; let i = 0; for (const x of rt.cands.values()) { x.r = x.r || 'r' + i; c.CACHE.set('snd', x.r, [90, i++ % 10 + 1, -6]); } c.CACHE.set('snd', st.now.r = st.now.r || 'rn', [120, 7, -6]);
+      st.queue = st.queue.filter(q => q.tag !== 'thumb'); c.fillQueue(st); const m = st.queue[4]; m.pin = 1; window.__mine = m.k; return { q: st.queue.map(q => q.k), e: st.energy, drop: JSON.stringify(st.drop || null) }; });
+    await page.click('#opts'); await page.locator('[data-o=sleepsheet]').click(); await page.locator('[data-o=sleep][data-m="30"]').click();
+    const w = await S(page, () => { const c = window.__cy, st = c.curSt(); return { q: st.queue.map(q => q.k), en: st.queue.map(q => (c.sndOf(q) || {}).en), e: st.energy, mine: window.__mine }; });
+    ok(w.q[0] === b0.q[0] && w.q[4] === w.mine, 'the next song stays, and so does a song you put in line');
+    const en = w.en.filter((x, i) => i && i !== 4), av = L => L.reduce((a, x) => a + x, 0) / L.length;
+    ok(av(en.slice(0, 3)) > av(en.slice(-4)) && av(en.slice(-4)) <= 2.5 && w.e === b0.e, 'the songs after it get calmer, down to the calmest, and the station’s own energy is not touched: ' + w.en.join(' '));
+    await page.click('#sleepChip'); ok(/The music stops in 30 min\./.test(await text(page, '#sheetBody')) && await page.locator('.chip.on[data-m="30"]').count() === 1 && await page.locator('.wind svg').isVisible(), 'the panel shows the time chosen and the line going down'); await noOverflow(page, 'sleep timer'); await shot(page, 'sleep-wind');
+    ok(await S(page, () => [...document.querySelectorAll('#sheetBody .chip,#sheetBody .wkk')].every(b => b.offsetHeight >= 44)), 'large enough to tap');
+    /* turned off with one tap: the same Up next as before; and on again */
+    await page.locator('[name=wind]').uncheck(); eq(await S(page, () => window.__cy.curSt().queue.map(q => q.k).join()), b0.q.join(), 'one tap turns it off, and Up next is what it was'); eq(await S(page, () => JSON.stringify(window.__cy.curSt().drop || null)), b0.drop, 'nothing is left behind on the station');
+    await page.locator('[name=wind]').check(); await page.click('#sheetClose');
+    /* the volume in the last third, then a song that may finish */
+    await sleep(1600);
+    const vol = await S(page, () => { const c = window.__cy, L = c.levelOf(), S = c.SLEEP, r = []; for (const left of [20, 11, 5, 1.5]) { S.at = S.t1 = Date.now() + left * 60000; c.volTick(); r.push(Math.round(c.au.volume / L * 100)); } return r; });
+    ok(vol[0] >= 97 && vol[1] >= 97 && vol[2] < 82 && vol[2] > 70 && vol[3] < 64 && vol[3] >= 55, 'the volume comes down to about half over the last third: ' + vol);
+    await S(page, () => { const S = window.__cy.SLEEP; S.at = S.t1 = Date.now() + 5000; window.__cy.volTick(); }); eq(await text(page, '#sleepChip'), 'Stops after this song', 'a song with less than four minutes to go is let finish');
+    await S(page, () => window.__cy.au.dispatchEvent(new Event('ended'))); await sleep(400);
+    ok(await S(page, () => window.__cy.au.paused && document.getElementById('sleepChip').hidden) && /Good night/.test(await toastText(page)), 'then the music stops');
+    ok(await S(page, b => { const c = window.__cy, q = c.curSt().queue.map(q => q.k); c.volTick(); return b.filter(k => q.includes(k)).length >= b.length - 1 && c.au.volume > c.levelOf() * .9; }, b0.q), 'and Up next and the volume are as they were');
+    /* a long song: it fades over a minute instead */
+    await page.click('#pp'); await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 4000 }); await S(page, () => { const d = Object.getOwnPropertyDescriptor(window.__cy.au, 'duration'); window.__d = d; Object.defineProperty(window.__cy.au, 'duration', { configurable: true, get: () => 900 }); sleepSet(30); const S = window.__cy.SLEEP; S.at = S.t1 = Date.now() + 30000; });
+    await sleep(200); ok(await S(page, () => { const S = window.__cy.SLEEP; return S.at > Date.now() + 50000 && !S.end; }), 'a song with much longer to go fades out over a minute'); await ctx.close();
+  };
+  tests['updates: a slow download finishes, is never started over, and says what went wrong; news of a version is kept (Android)'] = async () => {
+    const nativeInit = () => {
+      const log = window.__native = { calls: [], g: { received: 0, total: 1000, busy: false }, dl: null, bad: '' };
+      const P = (name, fn) => (a) => { log.calls.push([name, a]); return Promise.resolve(fn ? fn(a) : undefined); };
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { CyPhonic: {
+        info: P('info', () => ({ versionCode: 3, versionName: '1.0' })), playing: P('playing'), backState: P('backState'), launchCmd: P('launchCmd', () => ({ cmd: log.cmd || '' })),
+        progress: () => Promise.resolve(Object.assign({}, log.g)),
+        download: a => { log.calls.push(['download', a]); if (log.g.busy) return Promise.reject(new Error('already downloading')); Object.assign(log.g, { busy: true, received: 0, code: a.code, have: 0 }); return new Promise((y, n) => { log.dl = { y: () => { Object.assign(log.g, { busy: false, received: 1000, have: a.code }); y({}); }, n: () => { log.g.busy = false; n(new Error('Download failed')); } }; }); },
+        install: a => { log.calls.push(['install', a]); return log.bad ? Promise.reject(new Error(log.bad)) : Promise.resolve(); } } } };
+    };
+    const { ctx, page } = await open({ native: nativeInit, mock: { audioSeconds: 60 }, test: { nuMs: 60 } });
+    let latest = 7, asked = 0, fail = false; const code95 = 'Code: ' + 'a1b2c3d4'.repeat(12).slice(0, 95);
+    await ctx.route(/^https:\/\/api\.github\.com\//, r => { asked++; return fail ? r.abort() : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json',
+      body: JSON.stringify({ tag_name: 'v' + latest, name: 'Cyren v1.1 (build ' + latest + ')', body: '- Calmer Home\n\nCheck your download\n' + code95, assets: [{ name: 'cyphonic.apk' }] }) }); });
+    const body = () => text(page, '#sheetBody'), n = what => S(page, w => window.__native.calls.filter(c => c[0] === w).length, what), skew = ms => S(page, ms => { window.__CYTEST.clockSkew = (window.__CYTEST.clockSkew || 0) + ms; }, ms);
+    await gear(page); await page.waitForFunction(() => /ready to install/.test(document.getElementById('sheetBody').textContent), null, { timeout: 8000 });
+    /* survival6 */
+    ok(/Calmer Home/.test(await body()) && !/Check your download|a1b2c3d4/.test(await body()), 'survival6: the notes stop before the long code');
+    ok(await S(page, () => { const s = document.getElementById('sheet'); return s.scrollWidth <= s.clientWidth; }), 'and Settings does not slide sideways');
+    ok(await S(page, () => { const g = document.getElementById('gear'); return g.classList.contains('dot') && g.getAttribute('aria-label') === 'Settings, update ready'; }), 'survival6: a dot on the Settings button while a version waits');
+    await page.click('#sheetClose'); let a0 = asked; await gear(page); await sleep(200); eq(asked, a0, 'opened again at once, Settings does not ask again');
+    await page.click('#sheetClose'); await skew(7 * 3600e3); fail = true; await gear(page); await page.waitForFunction(() => !/Checking for updates…/.test(document.getElementById('sheetBody').textContent), null, { timeout: 8000 }); ok(asked > a0, 'after more than 6 hours it looks again');
+    ok(!/Couldn’t check/.test(await toastText(page)), 'and when it can not, it keeps quiet'); fail = false; await page.click('#sheetClose'); await gear(page); await page.waitForFunction(() => window.__cy && /ready to install/.test(document.getElementById('sheetBody').textContent), null, { timeout: 8000 }); await sleep(300);
+    /* survival3: three and a half minutes, with bytes coming in */
+    await page.click('#appchk'); await S(page, () => { window.__native.g.received = 410; }); await page.waitForFunction(() => /Downloading… 41%/.test(document.getElementById('sheetBody').textContent), null, { timeout: 5000 });
+    ok(await S(page, () => { const b = document.querySelector('#nuBar i'); return b.style.width === '41%' && document.getElementById('nuBar').offsetHeight === 4; }) && !/Calmer Home/.test(await body()), 'survival3: a line fills as it downloads, and the notes step aside');
+    for (const r of [420, 430, 440, 450, 460]) { await skew(42000); await S(page, r => { window.__native.g.received = r; }, r); await sleep(160); }
+    ok(/Downloading… 46%/.test(await body()) && /Slow connection\. Still downloading, you can keep listening\./.test(await body()), 'survival3: it has no time limit while bytes arrive, and says the connection is slow');
+    await S(page, () => window.__native.dl.y()); await page.waitForFunction(() => window.__native.calls.some(c => c[0] === 'install'), null, { timeout: 5000 });
+    eq([await n('download'), await n('install')].join(), '1,1', 'survival3: one download, one install');
+    /* a file that has arrived is used; Settings closed meanwhile: no installer over the music */
+    await page.reload(); await S(page, () => { Object.assign(window.__native.g, { have: 7, received: 1000, code: 7 }); }); await gear(page); await page.waitForFunction(() => document.getElementById('appchk').textContent === 'Update now', null, { timeout: 8000 });
+    await S(page, () => { window.__native.bad = 'The downloaded file is not signed by the same key as this app'; }); await page.click('#appchk'); await page.waitForFunction(() => /arrived, but your phone couldn’t install it/.test(document.getElementById('toastMsg').textContent), null, { timeout: 5000 });
+    eq(await n('download'), 0, 'survival3: a file that has already arrived is not fetched again, and a refused one is named as that');
+    /* joined after the page was loaded again; no bytes for a minute ends it */
+    await S(page, () => { window.__native.bad = ''; Object.assign(window.__native.g, { busy: true, received: 300, have: 0, code: 7 }); }); await sleep(100); await page.click('#appchk');
+    await page.waitForFunction(() => /Downloading… 30%/.test(document.getElementById('sheetBody').textContent), null, { timeout: 5000 }); ok(true, 'survival3: a tap while the phone downloads shows how far it is');
+    await skew(61000); await page.waitForFunction(() => /didn’t download\. Try again/.test(document.getElementById('toastMsg').textContent), null, { timeout: 5000 }); ok(await S(page, () => !document.getElementById('appchk').disabled), 'survival3: a minute without a byte ends it, and the button works again');
+    await S(page, () => { window.__native.g.busy = false; }); await page.click('#appchk'); await sleep(150); await page.click('#sheetClose'); await S(page, () => window.__native.dl.y());
+    await page.waitForFunction(() => /The update is ready/.test(document.getElementById('toastMsg').textContent), null, { timeout: 5000 }); eq(await n('install'), 1, 'survival3: with Settings closed the installer does not open by itself');
+    await page.click('#toastAlt'); await page.waitForFunction(() => window.__native.calls.filter(c => c[0] === 'install').length === 2, null, { timeout: 5000 }); ok(true, 'Install opens it');
+    /* survival6: the first start after an update */
+    await startSong(page, 'dreams', 'Dreams'); await S(page, () => window.__cy.saveNow());
+    await ctx.route(u => u.pathname === '/' && u.hostname === '127.0.0.1', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace('const NEWS=[];', 'const NEWS=["A <b>calmer</b> Home."];') }); });
+    await S(page, () => { delete window.__cy.DB.ver; window.__cy.saveNow(); }); latest = 3; await page.reload();
+    await page.waitForFunction(() => /^Cyren is now /.test(document.getElementById('toastMsg').textContent), null, { timeout: 5000 }); await page.click('#toastAlt'); await page.waitForSelector('.news li');
+    eq(await text(page, '.news li'), 'A <b>calmer</b> Home.', 'survival6: someone with stations hears of the new version once, with What’s new'); await page.click('#sheetClose');
+    await S(page, () => window.__cy.saveNow()); await page.reload(); await sleep(700); ok(!/Cyren is now/.test(await toastText(page)), 'and only once');
+    await gear(page); await page.locator('[data-pg=news]').click(); eq(await text(page, '#sheetTitle'), 'What’s new', 'survival6: What’s new stays in Settings'); await ctx.close();
+    /* a first install says nothing, and the build fills the notes in */
+    const f = await open({ native: nativeInit }); await f.ctx.route(u => u.pathname === '/' && u.hostname === '127.0.0.1', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace('const NEWS=[];', 'const NEWS=["x"];') }); });
+    await S(f.page, () => { localStorage.clear(); window.__cy.DB.ver = ''; }); await f.page.goto('about:blank'); await f.page.goto(BASE); await sleep(700); ok(!/Cyren is now/.test(await toastText(f.page)), 'survival6: nothing about updates on a first install'); await f.ctx.close();
+    ok(/const NEWS=\[\];/.test(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8')) && /NEWS/.test(fs.readFileSync(path.join(__dirname, '..', 'scripts/prepare_android.py'), 'utf8')), 'the notes are filled in by the Android build');
+  };
   tests['21 Dec: the Android side: no new permission but for the connection, the alarm screen and the floating player, and every part is in the build'] = async () => {
     const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), man = R('native/AndroidManifest.extra.xml'), prep = R('scripts/prepare_android.py');
     eq([...man.matchAll(/<uses-permission android:name="android\.permission\.(\w+)"/g)].map(x => x[1]).sort().join(), 'ACCESS_NETWORK_STATE,FOREGROUND_SERVICE,FOREGROUND_SERVICE_MEDIA_PLAYBACK,POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,REQUEST_INSTALL_PACKAGES,SCHEDULE_EXACT_ALARM,SYSTEM_ALERT_WINDOW,USE_EXACT_ALARM,USE_FULL_SCREEN_INTENT,WAKE_LOCK', 'the permissions Cyren asks Android for');
+    /* outside2: a new time zone, a set clock and a restart set the alarm again, before the first unlock too */
+    for (const a of ['BOOT_COMPLETED', 'LOCKED_BOOT_COMPLETED', 'TIMEZONE_CHANGED', 'TIME_SET']) ok(man.includes(`"android.intent.action.${a}"`), 'the alarm hears of ' + a);
+    for (const c of ['CyRing', 'CyReceiver', 'CyAlarm']) ok(new RegExp(`com\\.cyphonic\\.app\\.${c}"\\s+android:directBootAware="true"`).test(man), c + ' works while the phone is locked after a restart');
     const parts = [...man.matchAll(/android:name="com\.cyphonic\.app\.(\w+)"/g)].map(x => x[1]); ok(parts.includes('CyRing') && parts.includes('CyReceiver'), 'the alarm and the button receiver are declared: ' + parts);
     const miss = fs.readdirSync(path.join(__dirname, '..', 'native')).filter(f => f.endsWith('.java') && !prep.includes(`'${f}'`)); eq(miss.join(), '', 'every Android file is copied into the build');
   };
@@ -4044,30 +4144,57 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       window.Capacitor = { isNativePlatform: () => true, Plugins: { CyPhonic: {
         info: P('info', () => ({ versionCode: 3, versionName: '1.0' })), playing: P('playing'), backState: P('backState'), outputs: P('outputs'),
         alarm: P('alarm', a => ({ at: a.on ? Date.now() + 3600e3 : 0 })), wakeOff: P('wakeOff'), launchCmd: P('launchCmd', () => { const c = log.cmd; log.cmd = ''; return { cmd: c }; }) } } };
+      Object.assign(window.Capacitor.Plugins.CyPhonic, { alarmTry: P('alarmTry', () => ({ at: Date.now() + 10000 })), alerts: P('alerts', a => { if (a.ask) log.asked = 1; if (a.on) log.ok = true; return { ok: !!log.ok, asked: !!log.asked }; }) });
     };
     const { ctx, page } = await open({ native: nativeInit, mock: { audioSeconds: 30 } });
     await startSong(page, 'dreams', 'Dreams');
     await page.click('#opts'); await page.waitForSelector('#sheet.show');
     await page.locator('#sheetBody [data-o=wakesheet]').click();
     await page.waitForSelector('#wkTime');
-    await page.fill('#wkTime', '06:45'); await page.locator('#sheetBody [data-o=wkon]').click();
+    eq(await S(page, () => [...document.querySelectorAll('.wkd button')].map(b => b.getAttribute('aria-label')[0] + (b.getAttribute('aria-pressed') === 'true' ? 1 : 0)).join('')), 'S0M1T1W1T1F1S0', 'outside3: a new alarm starts with Monday to Friday');
+    ok(/Android will ask to show notifications/.test(await text(page, '#wkNote')), 'start8: the alarm says why Android will ask about notifications, before it does');
+    ok(await S(page, () => !window.__native.calls.some(c => c[0] === 'alerts' && c[1].ask)), 'and nothing has asked yet, not even playing a song');
+    await page.fill('#wkTime', '06:45'); await page.locator('.wkd [data-m="5"]').click(); await page.locator('[data-o=wkvol][data-m="80"]').click(); await page.locator('#sheetBody [data-o=wkon]').click();
     await page.waitForFunction(() => /wakes you at/.test(document.getElementById('toastMsg').textContent), null, { timeout: 3000 });
     const al = await S(page, () => window.__native.calls.filter(c => c[0] === 'alarm').pop()[1]);
     ok(al.on && al.h === 6 && al.m === 45, 'setting the alarm hands the time to Android: ' + JSON.stringify(al));
+    eq([al.days, al.vol, al.name].join(), [30, 80, await S(page, () => window.__cy.curSt().name)].join(), 'outside1, outside3: with its days (no Friday now), its volume and the station’s name');
+    ok(await S(page, () => { const c = window.__native.calls.map(c => c[0] + (c[1] && c[1].ask ? '?' : '')); return c.indexOf('alerts?') > c.indexOf('alarm'); }), 'start8: the alarm is set first, then Android asks about notifications');
     ok(await S(page, () => window.__cy.DB.wake.sid === window.__cy.DB.cur), 'for the station that was playing');
-    ok(await S(page, () => { const h = wakeSheet(); return /chime plays instead/.test(h) && /second alarm/.test(h); }), '21 Dec: the alarm’s page says what happens when the station can’t be heard');
+    ok(await S(page, () => { const h = wakeSheet(); return /a chime does/.test(h) && /tap its notification/.test(h) && /sets the volume for you/.test(h); }), '21 Dec: the alarm’s page says what happens when the station can’t be heard');
+    /* outside3: notifications off, the trial, and one alarm skipped */
+    await page.click('#opts'); await page.locator('#sheetBody [data-o=wakesheet]').click(); await page.waitForSelector('#wkNote [data-o=wknote]');
+    ok(/Notifications are off, so Snooze and Stop can’t show/.test(await text(page, '#wkNote')), 'outside3: with notifications off the page says so');
+    ok(await S(page, () => [...document.querySelectorAll('#sheetBody button,#sheetBody select')].every(b => b.offsetHeight >= 44)), 'every button of the alarm is large enough');
+    await page.locator('#wkNote [data-o=wknote]').click(); await page.waitForFunction(() => document.getElementById('wkNote').hidden, null, { timeout: 3000 });
+    const n0 = await S(page, () => window.__native.calls.filter(c => c[0] === 'alarm').length);
+    await page.locator('[data-o=wkvol][data-m="40"]').click(); await page.locator('[data-o=wktry]').click(); await page.waitForFunction(() => /rings in 10 seconds/.test(document.getElementById('toastMsg').textContent), null, { timeout: 3000 });
+    ok(await S(page, n0 => { const c = window.__native.calls; return c.filter(c => c[0] === 'alarmTry').pop()[1].vol === 40 && c.filter(c => c[0] === 'alarm').length === n0 && window.__cy.DB.wake.vol === 80; }, n0), 'outside3: Try it now rings in ten seconds and leaves the real alarm as it was');
+    await page.locator('[name=wkskip]').check(); const sk = await S(page, () => { const w = window.__cy.DB.wake, n = new Date(); let d; for (let i = 0; i < 9; i++) { d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i, 6, 45); if (d > n && 30 >> d.getDay() & 1) break; } return [w.skip, d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(), window.__native.calls.filter(c => c[0] === 'alarm').pop()[1].skip, wakeNext(w, w.skip) > d]; });
+    ok(sk[0] === sk[1] && sk[2] === sk[1] && sk[3], 'outside3: Skip next alarm leaves out that one day only: ' + sk);
+    ok(/skipped/.test(await text(page, '#sheetBody p:first-child')), 'and the page says it');
+    ok(await S(page, () => { const w = window.__cy.DB.wake; return !wakeSkips(Object.assign({}, w, { skip: 20200101 })); }), 'and the switch is off again once that day is past');
+    await page.locator('[name=wkskip]').uncheck(); ok(await S(page, () => window.__cy.DB.wake.skip === 0), 'Skip off again'); await page.click('#sheetClose');
+    ok(await S(page, () => { const w = window.__cy.DB.wake, k = w.days; delete w.days; const x = wkDays(w); w.days = k; return x === 127; }), 'an alarm from before there were days keeps all seven');
+    /* outside2: last night's sleep timer; outside3: a song you liked and not last night's */
+    await S(page, () => { const c = window.__cy, st = c.curSt(); const q = st.queue.find(x => x.k !== st.now.k); window.__gentle = q.k; c.DB.liked[q.k] = { t: q.t, a: q.a, ts: 1, sid: st.id }; window.__was = st.now.k; c.DB.lastPlay[st.now.k] = Date.now(); delete c.DB.lastPlay[q.k]; });
+    ok(await S(page, () => window.__cy.DB.hist.every(h => h.e !== 's')), 'no skip so far');
     /* the alarm opens the app */
     await page.click('#pp'); await page.waitForFunction(() => window.__cy.au.paused, null, { timeout: 3000 });
-    await S(page, () => window.cyLaunch('wake'));
+    await S(page, () => { window.__cy.SLEEP.end = true; window.__cy.SLEEP.at = Date.now() - 5000; window.cyLaunch('wake'); });
     await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
     const v = await S(page, () => window.__cy.au.volume);
     ok(v < .4, 'the station plays, starting quietly: ' + v);
+    eq(await S(page, () => [window.__cy.SLEEP.at, window.__cy.SLEEP.end, window.__cy.curSt().now.k === window.__gentle, window.__cy.DB.hist.some(h => h.e === 's')].join()), '0,false,true,false', 'outside2, outside3: the old sleep timer is gone, and a liked song plays that is not last night’s (and last night’s is not counted as skipped)');
     ok(/Good morning/.test(await toastText(page)), 'with a good-morning message');
     /* 21 Dec: Android's chime waits for the page to say the music can be heard, and never comes in after a pause */
-    ok(await S(page, () => { const c = window.__native.calls.filter(c => c[0] === 'playing').pop()[1]; return c.snd === true && c.playing === true; }), 'Android is told the music can really be heard');
+    ok(await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'playing').pop()[1]; return c.snd === true && c.playing === true; }, null, { timeout: 3000 }).then(() => true, () => false), 'Android is told the music can really be heard');
     await S(page, () => window.cyMedia('pause')); await sleep(500);
     ok(await S(page, () => window.__native.calls.some(c => c[0] === 'wakeOff') && window.__native.calls.filter(c => c[0] === 'playing').pop()[1].snd === false), 'pausing the alarm’s station stops the alarm too');
-    await S(page, () => window.cyLaunch('wake')); await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
+    await S(page, () => window.cyLaunch('wake', true)); ok(await S(page, () => window.__cy.WAKE.from === .5 && window.__cy.WAKE.ms === 20000), 'outside1: while Android raises the phone’s volume the page’s own rise is short'); await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
+    /* headphones out while it rings: quiet, but the alarm is not stopped */
+    const w0 = await S(page, () => window.__native.calls.filter(c => c[0] === 'wakeOff').length); await S(page, () => window.cyMedia('unplug')); await page.waitForFunction(() => window.__cy.au.paused, null, { timeout: 3000 });
+    ok(await S(page, w0 => window.__native.calls.filter(c => c[0] === 'wakeOff').length === w0 && window.__cy.WAKE.ring, w0), 'outside1: headphones that come out do not stop the alarm'); await S(page, () => window.cyLaunch('wake')); await page.waitForFunction(() => !window.__cy.au.paused, null, { timeout: 5000 });
     await S(page, () => { window.__cy.WAKE.at = Date.now() - 61000; window.__cy.volTick(); });
     await page.waitForFunction(() => window.__cy.au.volume > window.__cy.levelOf() - .02, null, { timeout: 4000 }).catch(() => {});
     const v2 = await S(page, () => [window.__cy.au.volume, window.__cy.WAKE.at, window.__cy.levelOf(), window.__cy.au.currentTime]);
@@ -4085,6 +4212,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('#sheetBody [data-o=wkoff]').click();
     ok(await S(page, () => window.__native.calls.filter(c => c[0] === 'alarm').pop()[1].on === false && !window.__cy.DB.wake.on), 'Turn off clears it with Android');
     await ctx.close();
+    /* an older Android app: no days, volume or trial, and the page still sets its alarm */
+    const o = await open({ native: nativeInit, mock: { audioSeconds: 30 } }); await startSong(o.page, 'dreams', 'Dreams'); await S(o.page, () => { delete window.Capacitor.Plugins.CyPhonic.alarmTry; delete window.Capacitor.Plugins.CyPhonic.alerts; });
+    await o.page.click('#opts'); await o.page.locator('#sheetBody [data-o=wakesheet]').click(); eq(await S(o.page, () => document.querySelectorAll('.wkd,[data-o=wkvol],[data-o=wktry]').length + (/media volume up/.test(document.getElementById('sheetBody').textContent) ? 0 : 9)), 0, 'an older Android app is not offered what it cannot do');
+    await o.page.locator('#sheetBody [data-o=wkon]').click(); await o.page.waitForFunction(() => /wakes you at.*every day/.test(document.getElementById('toastMsg').textContent), null, { timeout: 3000 });
+    ok(await S(o.page, () => window.__native.calls.some(c => c[0] === 'alarm' && c[1].on && c[1].days === 127)), 'and its alarm rings every day, as it says'); await o.ctx.close();
   };
   /* 21 Dec (David: "make sure the web version works just as well"): the web version whole, at its own address, every file and answer
      through its own server's code: sign in, search, play, move a song, lyrics, Back, and back again after closing. Only what lies beyond
