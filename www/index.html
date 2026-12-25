@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-5/jqT2ammqUqmQPt4GO7S2UdXllPQ+zEAfTv6lrgHbo=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-g/vP4JIv6wniD5b1h7LSK+N3aAbvT8i4vJAdfw3wFKc=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -879,7 +879,7 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 body:has(.app.playing) nav{display:none}
 /* 9.2 (David: 'the text is not right'): the song's name in the plain bold face, two lines at most; a long name gets smaller instead of taller */
 :root #v-playing #title{font-family:inherit;font-weight:700;font-variation-settings:normal;letter-spacing:-.015em;line-height:1.18;font-size:var(--tf,26px);overflow-wrap:anywhere}
-:root #v-playing #artist{font-size:17px}
+:root #v-playing #artist{font-size:17px}:root #v-playing #title2{font-size:15px;line-height:1.3;margin-top:2px}
 /* 9.1 (David: 'Library looks very busy with a lot of different styles of icons'): one column on every screen, and every
    small icon the same quiet outline in the soft gray; the green stays on the one Play button */
 @media(min-width:680px){#v-stations.on{max-width:640px;margin-inline:auto}#v-stations .cols{grid-template-columns:minmax(0,1fr)}}
@@ -1175,7 +1175,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
     <button class="stbtn" id="stBtn" aria-haspopup="dialog"><span id="stFrom">Playing from</span><b><span id="stName"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b><span class="mode" id="stMode"></span></button>
     <div class="art" id="art"></div>
     <div class="lyv" id="lyv" hidden></div>
-    <div class="info"><div><h1 id="title"></h1><p id="artist" role="button" tabindex="0"></p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
+    <div class="info"><div><h1 id="title"></h1><p id="title2" hidden></p><p id="artist" role="button" tabindex="0"></p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
     <p class="why" id="why"></p><span class="vh" id="holdSay" role="status"></span>
     <p class="ly1" id="ly1" hidden aria-live="off"></p>
     <div class="trail" id="trail" role="group" aria-label="Rabbit hole trail" hidden></div>
@@ -1376,7 +1376,7 @@ function saveSong(){syncDirty=true;if(!allT)allT=setTimeout(saveNow,TEST.allMs||
  try{localStorage.setItem(NOWK,JSON.stringify({ts:nowMs(),st:Object.assign({},st,{queue:qSave(st)}),h:DB.hist.slice(0,40).filter(h=>h.ts>(DB.sv||0)),a:[ak,DB.artists[ak]]}))}catch(e){saveNow()}},400)}
 const HISTMAX=3000;
 /* library1: a station refills itself, so 12 waiting songs are enough; a playlist, a mix or an album cannot, so its whole list is kept (up to 1,000), short rows past the 12th */
-const QROW=['k','t','a','r','src','by','alb','why','iid','cc','file','live','home','tags','art','rank','tag','tp','hop'];
+const QROW=['k','t','a','r','src','by','alb','why','iid','cc','file','live','home','tags','art','rank','tag','tp','hop','t2','a2'];
 const qSave=s=>{const q=s.queue||[];if(s.kind!=='playlist'||q.length<=12)return q.slice(0,12);
  return q.slice(0,12).concat(q.slice(12,1000).map(x=>{const r={};for(const f of QROW)if(x[f])r[f]=x[f];if(x.it&&q.length<=60)r.it=x.it;return r}))};
 function saveNow(){clearTimeout(saveT);clearTimeout(songT);clearTimeout(allT);saveT=allT=0;const sv0=DB.sv;DB.sv=nowMs();
@@ -1909,7 +1909,7 @@ const curSt=()=>DB.stations.find(s=>s.id===DB.cur)||null;
 const A=k=>DB.artists[k]||(DB.artists[k]={n:'',w:0,p:0});
 function touchArtist(name,it){const a=A(artistKey(name));if(!a.n)a.n=name;if(it&&it.aid&&artistKey(it.a)===artistKey(name))a.id=it.aid;return a}
 const mkTrack=(t,a,x)=>Object.assign({k:keyOf(t,a),t,a},x||{});
-const lite=tr=>tr&&{k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',src:tr.src,by:tr.by||'',rank:tr.rank||0,caa:tr.caa||'',it:tr.it||null,tag:tr.tag||'',again:tr.again||0,sa:tr.sa||'',...(tr.lc?{lc:tr.lc}:{}),...(tr.tp?{tp:tr.tp}:{}),...(tr.hop?{hop:tr.hop}:{}),...(tr.nv?{v:tr.v,nv:tr.nv,vl:tr.vl}:{}),...(tr.dc!=null?{dc:tr.dc}:{}),...(tr.rl?{rl:tr.rl}:{}),...(tr.src==='air'?{why:tr.why||'',art:tr.art||''}:{}),...(tr.file?{file:tr.file,live:tr.live||0,home:tr.home||'',tags:tr.tags||'',why:tr.why||''}:{})};
+const lite=tr=>tr&&{k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',src:tr.src,by:tr.by||'',rank:tr.rank||0,caa:tr.caa||'',it:tr.it||null,tag:tr.tag||'',again:tr.again||0,sa:tr.sa||'',...(tr.lc?{lc:tr.lc}:{}),...(tr.tp?{tp:tr.tp}:{}),...(tr.hop?{hop:tr.hop}:{}),...(tr.t2?{t2:tr.t2}:{}),...(tr.a2?{a2:tr.a2}:{}),...(tr.nv?{v:tr.v,nv:tr.nv,vl:tr.vl}:{}),...(tr.dc!=null?{dc:tr.dc}:{}),...(tr.rl?{rl:tr.rl}:{}),...(tr.src==='air'?{why:tr.why||'',art:tr.art||''}:{}),...(tr.file?{file:tr.file,live:tr.live||0,home:tr.home||'',tags:tr.tags||'',why:tr.why||''}:{})};
 function addCand(st,tr){
  const m=rtOf(st).cands,old=m.get(tr.k);
  if(old){if(!old.r&&tr.r)old.r=tr.r;if(!old.it&&tr.it)old.it=tr.it;if(!old.caa&&tr.caa)old.caa=tr.caa;
@@ -2982,6 +2982,8 @@ function ytFind(tr,it,again){
   return s.ok&&!(no||[]).includes(s.ok)&&ids[0]!==s.ok&&all&&all.includes(s.ok)?[s.ok,...ids.filter(x=>x!==s.ok)].slice(0,3):ids};
  const p=ask(q).then(async j=>{let ids=ytPick(j,tr,it);
    /* S5: when the best find is a music video or a loose match, one more search that names the album and asks for the audio; both answers are ranked together */
+   /* world2: a chart song under its English name, not surely found: its own name is tried too */
+   {const o=(!ids.length||ids.weak)&&origOf(tr),jo=o&&await ask(o.a+' '+o.t).catch(()=>null);if(jo){const i2=ytPick(jo,o,it);if(i2.length&&(!ids.length||!i2.weak)){i2.seen=ids.seen||i2.seen;ids=i2}}}
    if((ids.weak||again)&&!TEST.noYt2){const j2=await ask(more).catch(()=>null);if(j2)ids=ytPick({a:j,b:j2},tr,it)}
    /* recording5: an answer without a single readable video is a failure, not 'nothing found': nothing is written down */
    if(ids.seen===0)throw new Error('yt unreadable');
@@ -3580,7 +3582,7 @@ function renderUpNext(){
   const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
   const sd=sideOf(st,s),deep=modeOf(st)==='deep'&&/^(own|sim|fans)$/.test(s.src)&&deepOf(s);
   let vs;const pill=!DB.liked[s.k]&&(ar&&ar.w<0||(st.aw||{})[artistKey(s.a)]<0)?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':(vs=addedBy(st,s))?(vSaid[vs.a]?'':(vSaid[vs.a]=1,lab('','✦',artistKey(vs.a)===artistKey(s.a)?'You added '+esc(vs.a):'Since you added '+esc(vs.a)))):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
-  return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)}${DB.liked[s.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}${st.id==='live'?'':'<span class="grip" aria-hidden="true"></span>'}</li>`}).join('');
+  return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)+(s.t2?' · '+esc(s.t2):'')}${DB.liked[s.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}${st.id==='live'?'':'<span class="grip" aria-hidden="true"></span>'}</li>`}).join('');
  /* 9.4 (David picked 'a line through time' for the Fold): the two songs just played and the one playing sit above Up next on one
     list (the open Fold only); no buttons on the open Fold, hold a song for its menu, so names keep one line */
  const tl=st.id==='live'||!st.now||!sideWide()?'':pastOf(st).slice(-2).map(t=>`<li class="tp"><button class="row" data-pk="${esc(t.k)}"><span class="thumb">${thumbOf(t)}</span><span class="meta"><span class="vh">Played: </span><b>${esc(t.t)}</b><small>${esc(t.a)}${DB.liked[t.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small></span></button></li>`).join('')
@@ -3652,7 +3654,7 @@ function renderPlaying(){
  stSumFill(st);$('stMode').textContent=st.kind==='playlist'?(st.sub||(st.id==='fresh'?'Updated every Friday':st.shuf?'Playlist · shuffled':'Playlist')):`${popTag(st)?popTag(st)+' · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=st.kind==='playlist'?'':`${ENERGY[st.energy-1]} energy`;fitSt();
  const art=tr.live?(tr.song&&tr.song.art?bigArt(tr.song.art):''):tr.it&&tr.it.art?bigArt(tr.it.art):'';
  if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.live?tr.t:tr.a)}">`:tile(tr.live?tr.t:tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';{const u=$('blur');u.classList.remove('xf');void u.offsetWidth;u.classList.add('xf')}artTint(art);if(!art&&tr.live)setCv(monoOf(tr.t)[1])}
- {const sh=shown(tr);$('title').textContent=sh.t;$('artist').textContent=artLine(sh)}renderTrail();
+ {const sh=shown(tr),t2=$('title2');$('title').textContent=sh.t;$('artist').textContent=artLine(sh);t2.hidden=!sh.t2;t2.textContent=sh.t2||'';t2.lang=WLANG[(tr.cc||'').toLowerCase()]||''}renderTrail();
  whyDraw();
  $('up').setAttribute('aria-pressed',!!DB.liked[shown(tr).k]);$('down').setAttribute('aria-pressed','false');$('up').hidden=!!tr.live&&!tr.song;$('down').hidden=!!tr.live;
  renderModes();renderSound();renderPreview();renderUpNext();keepAlive();
@@ -3748,7 +3750,7 @@ function showFinding(st){
  $('npOn').hidden=false;$('npOff').hidden=true;$('app').classList.toggle('playing',curView==='playing');
  stSumFill(st);stTop(st);$('stMode').textContent=`${popTag(st)?popTag(st)+' · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=`${ENERGY[st.energy-1]} energy`;fitSt();
  $('art').dataset.k='';$('art').innerHTML=tile(st.seeds[0].a);$('blur').style.backgroundImage='none';
- $('title').textContent='Tuning in…';$('artist').textContent=st.seeds[0].a;renderTrail();$('why').innerHTML='';$('sound').innerHTML='';
+ $('title2').hidden=true;$('title').textContent='Tuning in…';$('artist').textContent=st.seeds[0].a;renderTrail();$('why').innerHTML='';$('sound').innerHTML='';
  $('upnext').innerHTML=loadRow('Finding songs for this station…');renderPreview();
 }
 
@@ -4724,7 +4726,11 @@ const LRC='https://lrclib.net/api';
 const LY={k:'',d:null,lines:[],i:-2,rf:''};
 const lyrClean=t=>String(t||'').replace(/\s*[\(\[][^\)\]]*(remaster|version|edit|mono|stereo|live|feat|with)[^\)\]]*[\)\]]/ig,'').replace(/\s[-–]\s.*(remaster|version|edit).*$/i,'').trim();
 async function lyricsOf(tr){
- const c=CACHE.get('lrc2',tr.k,30*DAY);if(c!==undefined)return c;
+ const o=origOf(tr),c=CACHE.get('lrc2',tr.k,30*DAY);if(o)o.k=tr.k+'~o';if(c!==undefined&&(c||!o||CACHE.get('lrc2',o.k,30*DAY)!==undefined))return c;
+ /* world2: under the song's own name when the English one has no words */
+ if(o){const v=c===undefined&&await lyricsAsk(tr);if(v)return v;const w=await lyricsAsk(o);if(w)CACHE.set('lrc2',tr.k,w);return w}
+ return lyricsAsk(tr)}
+async function lyricsAsk(tr){
  const q='artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t));let j=null;
  /* 7.7: asked with the song's length, so the timing is for this recording, not a radio edit or a video's */
  const ms=tr.it&&tr.it.ms;
@@ -7000,7 +7006,7 @@ async function loadRising(){
 const WORLD=[['br','Brazil','#2f9e5b','#0f4d2a'],['jp','Japan','#e0566b','#7a1d2e'],['us','USA','#e0566b','#1c3a84'],['kr','South Korea','#4a7fe0','#1c3a84'],['fr','France','#6a78e0','#2a2f7a'],['mx','Mexico','#e0873a','#7a3a12'],['gb','UK','#8a6cc0','#33245a'],['ie','Ireland','#3aa86a','#11502f'],['in','India','#e8a23c','#8a4a12'],['za','South Africa','#d8b43c','#6a4a12'],['es','Spain','#e05a3a','#7a1f12'],['ar','Argentina','#5aa8e0','#1d4f7a'],['ca','Canada','#e04a4a','#7a1616'],['tw','Taiwan','#3ab0a8','#0f4f4a'],['jm','Jamaica','#c8b830','#3a5a14']];
 function chartOf(c){return cached('chart4',c,DAY,async()=>{
  let L=[];
- try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/100/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||'',id:x.id||'',h:(x.genres||[]).map(g=>g.name).join(','),...((x.genres||[]).some(g=>+g.genreId===8)?{gid:8}:{})}))}catch(e){}
+ try{const j=await getJSON('https://rss.marketingtools.apple.com/api/v2/'+c+'/music/most-played/100/songs.json',{tries:1});L=((j&&j.feed&&j.feed.results)||[]).map(x=>({t:x.name,a:x.artistName,art:x.artworkUrl100||'',id:x.id||'',ai:x.artistId||'',h:(x.genres||[]).map(g=>g.name).join(','),...((x.genres||[]).some(g=>+g.genreId===8)?{gid:8}:{})}))}catch(e){}
  if(!L.length){const j=await getJSON(IT+'/'+c+'/rss/topsongs/limit=100/json');L=((j&&j.feed&&j.feed.entry)||[]).map(e=>({t:(e['im:name']||{}).label,a:(e['im:artist']||{}).label,art:((e['im:image']||[]).slice(-1)[0]||{}).label||'',id:((e.id||{}).attributes||{})['im:id']||'',h:((e.category||{}).attributes||{}).label||'',...(((e.category||{}).attributes||{})['im:id']==='8'?{gid:8}:{})}))}
  return L.filter(x=>x.t&&x.a).slice(0,100)})}
 /* 5.8, the panel: a chart can be one artist's new album (Argentina: Anuel AA from #1 to #8). Keep the chart's order but
@@ -7009,11 +7015,39 @@ const leadArt=a=>artistKey(String(a).split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b|\b
 function spreadArt(T,gap){gap=gap||3;const left=T.slice(),out=[];
  while(left.length){const near=out.slice(-gap).map(t=>leadArt(t.a));let i=left.findIndex(t=>!near.includes(leadArt(t.a)));if(i<0)i=0;out.push(left.splice(i,1)[0])}
  return out}
-async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(1500);for(const w of WORLD){if(CACHE.get('chart4',w[0],DAY))continue;await sleep(400);try{await chartOf(w[0])}catch(e){}}}
+/* world2: a chart in letters you can read. Apple's US store knows most of Japan's, South Korea's and Taiwan's songs by an English name: it is asked once a day for all of them together
+   (and for the songs you liked from that chart), then for the artists of the songs it does not sell. Not on a phone that speaks the country's own language */
+const NLAT=/[^\P{L}\p{Script=Latin}]/u,WLANG={jp:'ja',kr:'ko',tw:'zh',in:'hi'},wOwn=c=>!!WLANG[c]&&String(navigator.language).startsWith(WLANG[c]);
+async function usNames(c,L,hi){
+ const m={...CACHE.get('chus',c,DAY)},liked=Object.values(DB.liked).filter(l=>l.sid==='world:'+c&&NLAT.test(l.t+l.a)).map(l=>({id:(/[?&]i=(\d+)/.exec(l.url)||[])[1]})),X=L.filter(x=>NLAT.test(x.t+x.a)).concat(liked).filter(x=>x.id);if(wOwn(c))return {};
+ const ask=(ids,f)=>itq.add(IT+'/lookup?country=us&id='+ids.join(','),hi).then(j=>((j&&j.results)||[]).forEach(f)),ids=[...new Set(X.map(x=>String(x.id)))].filter(i=>m[i]===undefined).slice(0,150);
+ if(ids.length){await ask(ids,r=>{if(r.trackId&&r.trackName)m[r.trackId]=[r.trackName,r.artistName]});ids.forEach(i=>{if(!m[i])m[i]=0});CACHE.set('chus',c,m)}
+ const as=[...new Set(X.filter(x=>x.ai&&!m[x.id]&&NLAT.test(x.a)&&!/[,&、]|feat/i.test(x.a)).map(x=>String(x.ai)))].filter(i=>m['a'+i]===undefined).slice(0,100);
+ if(as.length){await ask(as,r=>{if(r.wrapperType==='artist')m['a'+r.artistId]=r.artistName});as.forEach(i=>{if(!m['a'+i])m['a'+i]=0});CACHE.set('chus',c,m)}
+ return m}
+/* one chart song's readable names, the ones it had kept as t2 and a2; no readable title: the title stays, the artist changes when it can */
+function usName(x,m){const u=m[x.id]||0,t=u&&NLAT.test(x.t)&&!NLAT.test(u[0])?u[0]:x.t,b=u?u[1]:x.ai&&m['a'+x.ai]||'',a=b&&NLAT.test(x.a)&&!NLAT.test(b)?b:x.a;return {t,a,...(t!==x.t?{t2:x.t}:{}),...(a!==x.a?{a2:x.a}:{})}}
+/* what was saved under the old name moves to the new one: the like, the dislike, History, and the artist's own weight and block. The stronger one of two stays; the old ones are kept aside */
+function usMove(t2,a2,t,a){
+ const o=keyOf(t2,a2),n=keyOf(t,a),oa=artistKey(a2),na=artistKey(a),old={};if(o===n)return;
+ for(const w of ['liked','disliked','dl']){const M=DB[w];if(M[o]===undefined)continue;old[w]=[o,M[o]];if(M[n]===undefined)M[n]=w==='liked'?{...M[o],t,a}:M[o]&&M[o].t?{...M[o],t,a}:M[o];delete M[o]}
+ if(DB.disliked[n]&&DB.liked[n])delete DB.liked[n];
+ for(const h of DB.hist)if(h.k===o){h.k=n;h.t=t;h.a=a}
+ if(oa!==na&&!/[,&、]|feat/i.test(a2)){const A=DB.artists[oa],B=DB.artists[na];
+  if(A){old.artist=[oa,A];DB.artists[na]=B?{...A,...B,w:Math.abs(A.w||0)>Math.abs(B.w||0)?A.w:B.w,p:(A.p||0)+(B.p||0)}:{...A,n:a};delete DB.artists[oa]}
+  if(DB.banned[oa]){old.ban=[oa,DB.banned[oa]];DB.banned[na]=DB.banned[na]||{...DB.banned[oa],n:a};delete DB.banned[oa]}
+  for(const s of DB.stations){if(s.aw&&s.aw[oa]!==undefined){const x=s.aw[oa],y=s.aw[na]||0;s.aw[na]=Math.abs(x)>Math.abs(y)?x:y;delete s.aw[oa]}if(s.ban&&s.ban[oa]){s.ban[na]=s.ban[oa];delete s.ban[oa]}}}
+ if(Object.keys(old).length)try{const B=JSON.parse(localStorage.getItem('cyphonic.names0')||'[]');B.push(old);localStorage.setItem('cyphonic.names0',JSON.stringify(B.slice(-200)))}catch(e){}}
+const origOf=tr=>tr.t2||tr.a2?Object.assign({},tr,{t:tr.t2||tr.t,a:tr.a2||tr.a}):null;
+async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(1500);for(const w of WORLD){if(CACHE.get('chart4',w[0],DAY))continue;await sleep(400);try{await usNames(w[0],await chartOf(w[0]),false)}catch(e){}}}
 async function playWorld(c){
  const w=WORLD.find(x=>x[0]===c);if(!w)return;let L=[];
  try{L=await chartOf(c)}catch(e){}
- const T=L.map((x,i)=>({...x,r:i+1})).filter(x=>DB.hol||!isHol(x)).map(x=>mkTrack(x.t,x.a,{art:x.art,iid:x.id||'',cc:c.toUpperCase(),src:'world',why:`#${x.r} in ${w[1]}`})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]&&!BADVER.test(t.t));
+ const m=await Promise.race([usNames(c,L,true),sleep(4500)]).catch(()=>0)||{};
+ for(const x of L)if(m[x.id]||m['a'+x.ai]){const u=usName(x,m);if(u.t2||u.a2)usMove(x.t,x.a,u.t,u.a)}
+ for(const k in DB.liked){const l=DB.liked[k],i=l.sid==='world:'+c&&NLAT.test(l.t+l.a)&&(/[?&]i=(\d+)/.exec(l.url)||[])[1];if(i&&m[i]){const u=usName({t:l.t,a:l.a,id:i},m);if(u.t2||u.a2)usMove(l.t,l.a,u.t,u.a)}}
+ const noA=new Set(Object.keys(DB.banned).map(k=>(DB.artists[k]||{}).id).filter(Boolean).map(String));/* a blocked artist under any spelling: Apple's number for them */
+ const T=L.map((x,i)=>({...x,r:i+1,o:x.t,oa:x.a})).filter(x=>(DB.hol||!isHol(x))&&!noA.has(String(x.ai))).map(x=>({...x,...usName(x,m)})).map(x=>mkTrack(x.t,x.a,{...(x.t2?{t2:x.t2}:{}),...(x.a2?{a2:x.a2}:{}),art:x.art,iid:x.id||'',cc:c.toUpperCase(),src:'world',why:`#${x.r} in ${w[1]}`})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]&&!BADVER.test(t.t));
  if(!T.length){toast(`Apple didn’t send the ${w[1]} chart just now. Try again in a moment.`);return}
  playMix('world:'+c,'Top songs in '+w[1],spreadArt(T),'','Updated every day');
 }
