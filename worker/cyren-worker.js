@@ -248,10 +248,14 @@ const BSYS = `You build stations for a personal music radio app called Cyren. Th
 async function dz(req, env, path, search) {
   if (!/^(search|search\/artist|artist\/\d{1,15}\/(top|related|radio)|album\/\d{1,15}|track\/\d{1,15})$/.test(path)) return new Response('Not found', { status: 404 });
   if (!await who(req, env)) return json({ error: 'signin' }, 401);
-  let r;
-  try { r = await fetch('https://api.deezer.com/' + path + search, { cf: { cacheTtl: 86400, cacheEverything: true }, signal: AbortSignal.timeout(10000) }); }
+  /* Deezer says 'too many questions' in a normal-looking (200) answer: only a real answer is kept for a day, and the app hears 'busy' */
+  const url = 'https://api.deezer.com/' + path + search, C = typeof caches === 'undefined' ? null : caches.default;
+  let r = C && await C.match(url).catch(() => null), t;
+  try { if (r) t = await r.text(); else { r = await fetch(url, { signal: AbortSignal.timeout(10000) }); t = await r.text();
+    if (/^\s*\{\s*"error"/.test(t)) return json({ error: 'busy' }, /"code"\s*:\s*800\b/.test(t) ? 404 : 503);
+    if (C && r.status === 200) await C.put(url, new Response(t, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } })).catch(() => {}); } }
   catch (e) { return json({ error: 'busy' }, 502); }
-  return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  return new Response(t, { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 }
 async function dzp(id) {
   try {

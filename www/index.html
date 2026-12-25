@@ -1341,7 +1341,7 @@ addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange
 const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs:600,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,lrc2:80,lrc3:80,vis:400,lrc:80,wiki:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
  /* H1: until 21 Dec a 'busy' answer was written down as 'there is nothing' (0): in these kinds of notes every such answer is
     forgotten once and asked again. '~1' marks a note book already cleaned (its date keeps it from ever being the oldest) */
- zero:['cred3','lab','roots','facts','wiki','lrc2','ver'],
+ zero:['cred3','lab','roots','facts','wiki','lrc2','ver','dzg'],
  ns(n){if(!this.mem[n]){try{this.mem[n]=JSON.parse(localStorage.getItem('cyphonic.c.'+n)||'{}')}catch(e){this.mem[n]={}}
    const m=this.mem[n];if(this.zero.includes(n)&&!m['~1']){for(const k in m)if(m[k][1]===0)delete m[k];m['~1']=[9e15,1]}}
   return this.mem[n]},
@@ -1364,7 +1364,7 @@ const CACHE={caps:{atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:5
  drop(){for(const n of this.names())localStorage.removeItem('cyphonic.c.'+n);this.mem={};this.dirty.clear()}
 };
 /* the bulky kinds that had only the common limit of 200 */
-Object.assign(CACHE.caps,{brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart3:20});
+Object.assign(CACHE.caps,{dzg:1500,brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart3:20});
 /* note books only older versions wrote or read */
 try{for(const n of ['lrc','cred','cred2','tag','tag2','chart','chart2','live'])localStorage.removeItem('cyphonic.c.'+n)}catch(e){}
 /* 'nothing found' is remembered only when the service really said so: a busy or failed answer is an error, and is asked again next time */
@@ -2432,7 +2432,7 @@ async function playTrack(st,tr,o){
  DB.lastPlay[tr.k]=nowMs();startedAt=nowMs();
  if(!DB.hist.length||DB.hist[0].k!==tr.k||DB.hist[0].sid!==st.id)DB.hist.unshift({k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',art:it.art,url:it.url||'',alb:it.alb||'',g:it.g||'',sid:st.id,sn:st.name,ts:nowMs(),src:tr.tag||tr.src||'',rk:tr.rank||0,v:APP_LABEL});
  if(yv.length)au.useYt(yv,it.prev,tr.k,o.blend||0);else au.src=it.prev;au.song=tr.k;
- volTick();
+ albLevel(st);volTick();dzGain(tr);
  if(it.prev)beatLoad(it.prev,tr.k);
  if(wantPlay)au.play().catch(e=>{if(my===tok&&e&&e.name==='NotAllowedError'){wantPlay=false;renderPreview()}});
  renderPlaying();mediaMeta(tr,it);keepAlive();
@@ -2596,7 +2596,7 @@ function bgGo(){
  else if(!rest){C.remove('bgrest');if(BGA.n<10)glide(10)}
  else if(!C.contains('bgrest'))BGA.t=setTimeout(()=>glide(0),3000)}
 async function measureAhead(st,my){
- for(const q of (st.queue||[]).slice(0,3)){if(my!==tok||PWR)return;if(q.file||sndReal(q))continue;
+ for(const q of (st.queue||[]).slice(0,3)){if(my!==tok||PWR)return;dzGain(q);if(q.file||sndReal(q))continue;
   let it=q.it;if(!it){try{it=await ensureIT(q,false)}catch(e){return}}
   if(it&&it.prev&&my===tok){await beatLoad(it.prev,q.k,true);dialVet(st)}}}
 /* hearing a song to the end counts a little in its artist's favor. It never does the work of a thumbs up. */
@@ -3732,22 +3732,25 @@ const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='Mac
 const SLEEP={at:0,end:false},WAKE={at:0,ring:false},SOFT={in:0,out:0};
 /* how loud to play this song so it matches the others: AcousticBrainz measured many songs (replay gain, in dB).
    Only turning down is possible, so loud songs come down toward quiet ones. YouTube already turns its loudest videos
-   down to about -4 dB, so a full song is never counted louder than that. A song nobody measured gets a middle setting. */
+   down to about -14, so a full song is never counted louder than that. A song nobody measured gets a middle setting.
+   25 Dec (order1): every source is turned into one number, L, how loud the song is (-8 loud, -25 quiet), because they count in opposite directions: Deezer's
+   'gain' IS the loudness (.8 too high), a replay gain (AcousticBrainz, the nightly listen) says how far to turn UP to -18, and the phone's own reading of the
+   clip comes out 4 too high. Everything is then turned down to -18, 14 decibels at most. A full song trusts the whole-song figures first, a preview its own clip */
+function songL(tr,yt){if(!tr)return null;const n=x=>typeof x==='number',g=CACHE.get('dzg',tr.k),d=tr.r&&CACHE.get('snd',tr.r),e=essOf(tr.k),c=CACHE.get('snd2',tr.k),clip=c&&n(c[2])?-22-c[2]:null;
+ if(!yt&&clip!==null)return clip;return g?g-.8:d&&n(d[2])?-18-d[2]:e&&n(e[2])?-18-e[2]:clip}
 function levelOf(){
  if(DB.level===false)return 1;
- /* measured by AcousticBrainz, or else heard from Apple's preview when Cyren measured its tempo */
- /* F5 (20 Dec review): a wider range. A modern, loud song plays about 6 decibels down (near half the slider), so a quiet recording has room to come up
-    to it: 6 to 9 decibels of matching, not 4. The number comes first from Deezer's whole-song figure, then AcousticBrainz, then the clip */
- const st=curSt(),tr=st&&st.now,g=tr?CACHE.get('dzg',tr.k):0,d=tr&&tr.r&&CACHE.get('snd',tr.r),d2=tr&&(essOf(tr.k)||CACHE.get('snd2',tr.k)),rg=g?g:d&&typeof d[2]==='number'?d[2]:d2&&typeof d2[2]==='number'?d2[2]:null;
- if(tr&&g===undefined)dzGain(tr);
- if(rg===null)return .6;
- return Math.pow(10,clamp((au.yt?Math.max(rg,-4):rg)-2.5,-9,0)/20);
+ const st=curSt(),yt=au.yt,L=(st&&st.id==='album'&&st.lvl!==undefined?st.lvl:songL(st&&st.now,yt))??(yt?-14:-10);
+ return Math.pow(10,clamp(-18-(yt?Math.min(L,-14):L),-14,0)/20);
 }
-function dzGain(tr){const L=dzGain.live=dzGain.live||new Set();if(!DB.tok||TEST.noDzGain||L.has(tr.k)||tr.file)return;L.add(tr.k);
- (async()=>{const s=await apiPost('dz/search?q='+encodeURIComponent('artist:"'+tr.a+'" track:"'+tr.t.replace(/\s*[\(\[].*$/,'')+'"')+'&limit=5',null,'GET');if(s.status!==200)return;
-  const hit=((s.data||{}).data||[]).find(x=>x&&x.artist&&artistKey(x.artist.name||'')===artistKey(tr.a)&&baseT(x.title)===baseT(tr.t));if(!hit){CACHE.set('dzg',tr.k,0);return}
-  const r=await apiPost('dz/track/'+(+String(hit.id).replace(/\D/g,'')),null,'GET');if(r.status===200)CACHE.set('dzg',tr.k,Math.round((+(r.data||{}).gain||0)*10)/10)})().catch(()=>{}).finally(()=>L.delete(tr.k))}
-let volT=0,LV={k:'',v:1};
+/* a whole album keeps one volume, set by the loudest of its songs known when it starts, so its soft songs stay soft */
+function albLevel(st){if(st.id==='album'&&st.lvl===undefined){const L=[st.now,...(st.queue||[])].map(t=>songL(t,true)).filter(x=>x!==null);st.lvl=L.length?Math.max(...L):null}}
+/* looked up before a song starts (its number is then there from the first note); a busy answer is not written down, so it is asked again */
+function dzGain(tr){const L=dzGain.live=dzGain.live||new Set();if(!DB.tok||TEST.noDzGain||L.has(tr.k)||tr.file||CACHE.get('dzg',tr.k)!==undefined)return;L.add(tr.k);
+ (async()=>{const s=await apiPost('dz/search?q='+encodeURIComponent('artist:"'+tr.a+'" track:"'+tr.t.replace(/\s*[\(\[].*$/,'')+'"')+'&limit=5',null,'GET');if(s.status!==200||!s.data||!Array.isArray(s.data.data))return;
+  const hit=s.data.data.find(x=>x&&x.artist&&artistKey(x.artist.name||'')===artistKey(tr.a)&&baseT(x.title)===baseT(tr.t));if(!hit){CACHE.set('dzg',tr.k,0);return}
+  const r=await apiPost('dz/track/'+(+String(hit.id).replace(/\D/g,'')),null,'GET');if(r.status===200&&r.data&&r.data.id)CACHE.set('dzg',tr.k,Math.round((+r.data.gain||0)*10)/10)})().catch(()=>{}).finally(()=>L.delete(tr.k))}
+let volT=0,LV={k:'',v:1,to:1};
 function volTick(){
  const t=au.currentTime||0,d=au.duration,now=nowMs(),bt=(Date.now()-au.blendT)/1000;let f=1;
  if(DB.smooth!==false){const st=curSt(),tr=st&&st.now,pv=st&&st.past&&st.past[st.past.length-1];
@@ -3761,9 +3764,11 @@ function volTick(){
  if(SLEEP.at){if(now>=SLEEP.at){sleepStop();return}f*=Math.min(1,(SLEEP.at-now)/12000)}
  /* the wake-up alarm starts quietly and reaches full volume over a minute */
  if(WAKE.at){const r=(now-WAKE.at)/60000;if(r>=1)WAKE.at=0;else f*=.15+.85*Math.max(0,r)}
- /* 8.0: a loudness measurement that arrives after a song has started moves the volume there over a few seconds, not in one step */
+ /* a loudness number that arrives after a song has started waits for its next play; only when it is far off (more than 4 decibels) does the volume move there, over 15 seconds */
  /* F5: during a blend the level glides from the old song's to the new one's across the overlap */
- {const k=((curSt()||{}).now||{}).k||'',L=levelOf(),bi=au.blendIn&&bt<au.blendIn,same=LV.on===DB.level;if(bi&&same&&LV.k&&LV.k!==k)LV={k,v:LV.v,on:DB.level,from:LV.v};else if(LV.k!==k||!same||(t<1&&!bi))LV={k,v:L,on:DB.level};else if(bi&&LV.from!=null)LV.v=LV.from+(L-LV.from)*bt/au.blendIn;else{LV.from=null;LV.v+=clamp(L-LV.v,-.015,.015)}}
+ {const k=((curSt()||{}).now||{}).k||'',L=levelOf(),bi=au.blendIn&&bt<au.blendIn,same=LV.on===DB.level;if(bi&&same&&LV.k&&LV.k!==k)LV={k,v:LV.v,on:DB.level,from:LV.v,to:L,st:0};else if(LV.k!==k||!same||!LV.st&&!bi&&t<1)LV={k,v:L,on:DB.level,to:L,st:0};
+  else if(LV.to!==L&&Math.abs(20*Math.log10(L/LV.to))>4.1){LV.to=L;LV.by=Math.abs(L-LV.v)/125}
+  if(t>=1)LV.st=1;if(bi&&LV.from!=null)LV.v=LV.from+(LV.to-LV.from)*bt/au.blendIn;else{LV.from=null;LV.v+=clamp(LV.to-LV.v,-(LV.by||.015),LV.by||.015)}}
  const v=Math.round(LV.v*f*100)/100;if(Math.abs((au.volume??1)-v)>.005)au.volume=v;/* 20 Dec: .34 against .35 is one whole step, though it computes as a hair under .01 */
 }
 function volSync(){clearInterval(volT);volT=0;if(!au.paused){volTick();volT=setInterval(volTick,120)}}
@@ -5235,7 +5240,7 @@ function aboutSheet(){
  const back=`<button class="sback" data-o="setp" data-pg=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Settings</button>`;
  if(setPg==='play')return back+`<section class="rows">${ytHttp()?IYT()?sw('ytI','Full songs','From YouTube, while Cyren is on screen: tap the video once to start. With the screen locked, 30-second previews play.',DB.ytI===true,'id="ytSw"'):sw('yt','Full songs',natHttp()?'From YouTube. Off plays 30-second previews.':'From YouTube. They stop when an iPhone locks.',DB.yt!==false,'id="ytSw"'):''}
  ${IOS?'':`<div class="kv srow"><span><label for="chg"><b>Song changes</b></label></span><select id="chg" name="chg" ${SEL}>${[['off','Off'],['fade','Fade'],['auto','Blend, Cyren chooses'],['3','Blend 3 seconds'],['6','Blend 6 seconds'],['12','Blend 12 seconds']].map(([k,t])=>`<option value="${k}" ${chgOf()===k?'selected':''}>${t}</option>`).join('')}</select></div>
- ${sw('level','Even volume','',DB.level!==false)}`}
+ ${sw('level','Even volume','Plays loud and quiet songs at about the same level.',DB.level!==false)}`}
  ${sw('clean','Skip explicit songs','',DB.clean,'id="cleanSw"')}
  ${sw('hol','Holiday songs','Off keeps Christmas and other holiday songs out of every station and chart.',DB.hol,'id="holSw"')}</section>${N()&&N().floating?`<div id="flt">${fltHtml(sw)}</div>`:''}`;
  if(setPg==='ai')return back+`<section class="rows">${sw('ai','Tell Cyren','“Say why” after you like, dislike or skip a song, and a Tell Cyren box in each station.',DB.ai!==false)}</section>${DB.aim?`<section><h3>Cyren remembers</h3><p class="sub">${esc(DB.aim)}</p><button class="btn" data-o="aimforget">Forget this</button></section>`:''}`;
@@ -5462,7 +5467,7 @@ function playMix(id,name,tracks,k,sub){
  if(!tracks||!tracks.length)return;wantPlay=true;
  let st=DB.stations.find(s=>s.id===id);
  if(!st){st={id,sk:id,kind:'playlist',name,seeds:[{type:'artist',a:name}],mode:'familiar',energy:3,when:nowMs(),now:null,queue:[],saved:false};DB.stations.push(st)}
- st.name=name;st.sub=sub||'';const i=Math.max(0,tracks.findIndex(t=>t.k===k));
+ st.name=name;st.sub=sub||'';delete st.lvl;const i=Math.max(0,tracks.findIndex(t=>t.k===k));
  st.queue=tracks.slice(i+1).map(t=>Object.assign({},t));st.past=[];DB.cur=st.id;location.hash='playing';
  playTrack(st,Object.assign({},tracks[i]));
 }
@@ -6150,7 +6155,7 @@ addEventListener('hashchange',route);
  setTimeout(()=>updateCheck(false),4000);
  const n=N();if(n&&n.launchCmd){if(DB.wake&&DB.wake.on)wakeArm();n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd);if(r&&r.share)window.cyShare(r.share)}).catch(()=>{})}
 })();
-window.__cy={keyFix,keyWas,NET,spreadArt,AIR,rng,fitLyr,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
+window.__cy={keyFix,keyWas,NET,spreadArt,AIR,rng,fitLyr,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,songL,dzGain,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
 </script>
 </body>
 </html>

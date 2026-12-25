@@ -663,6 +663,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       /* Deezer, made from the same stand-in catalog */
       if (u.startsWith('https://api.deezer.com/')) { dzAsked.push(u); const q = new URL(u), tr = q.pathname.match(/^\/track\/(\d+)$/);
         if (tr) return new Response(JSON.stringify({ id: +tr[1], preview: 'https://cdnt-preview.dzcdn.net/api/1/' + tr[1] + '.mp3?hdnea=exp=1' }));
+        if (/busytest/.test(u)) return new Response(JSON.stringify({ error: { type: 'Exception', message: 'Quota limit exceeded', code: 4 } }));
         const am = /^artist:"(.*)"$/.exec(q.searchParams.get('q') || ''), it = new URL('https://itunes.apple.com/search?media=music&entity=song&limit=' + (q.searchParams.get('limit') || 8) + '&term=' + encodeURIComponent(am ? am[1] : q.searchParams.get('q') || '') + (am ? '&attribute=artistTerm' : ''));
         const r = mock.itunes(it), res = ((r.json || JSON.parse(r.body || '{}')).results || []).filter(x => x.kind === 'song');
         return new Response(JSON.stringify({ data: res.map(x => ({ id: x.trackId, readable: true, title: x.trackName, duration: 200, explicit_lyrics: false, preview: 'https://cdnt-preview.dzcdn.net/old.mp3',
@@ -702,6 +703,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.waitForFunction(() => ap.currentTime > 0.2, null, { timeout: 10000 }).catch(() => {});
       ok(await S(page, () => ap.currentTime > 0.2 && /\/dzp\//.test(ap.currentSrc)) && dzpOk > 0, 'and it plays its Deezer preview: ' + await title(page));
       ok(!/Couldn’t reach Apple/.test(await toastText(page)) && (await title(page)).length > 0, 'no “Couldn’t reach Apple” message');
+      /* order1: Deezer's 'too many questions' arrives as an ordinary answer: it is passed on as busy and never kept, a real answer is kept for a day */
+      { const kept = new Map(), tk = await S(page, () => window.__cy.DB.tok), ask = async q => (await W.fetch(new Request('https://cypressreader.com/Cyren/api/dz/search?q=' + q, { headers: { 'X-Cyren-Token': tk } }), { CY })).status, n = q => dzAsked.filter(u => u.includes(q)).length;
+        globalThis.caches = { default: { match: async u => kept.get(u) && kept.get(u).clone(), put: async (u, r) => { kept.set(u, r); } } };
+        try { const st = [await ask('busytest'), await ask('busytest'), await ask('dreams%20kept'), await ask('dreams%20kept')]; eq(st.join() + ' ' + n('busytest') + n('kept'), '503,503,200,200 21', 'a busy answer from Deezer is not kept; a real one is'); } finally { delete globalThis.caches; } }
       await S(page, () => { document.cookie = 'cyt=; path=/Cyren; max-age=0'; }); await page.reload(); await page.waitForSelector('#u');
       ok(await S(page, () => !window.__cy), 'without the sign-in the app is held back again');
     } finally { globalThis.fetch = realFetch; await ctx.close(); }
@@ -4006,9 +4011,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* same volume: on by default, and a loud song comes down */
     ok(await S(page, () => window.__cy.DB.level !== false), 'same volume is on at first');
     await gear(page, 'play'); await page.locator('input[name=level]').check(); await page.click('#sheetClose');
-    await S(page, () => { const tr = window.__cy.curSt().now; tr.r = tr.r || 'rec-test'; window.__cy.CACHE.set('snd', tr.r, [120, 6, -10]); window.__cy.volTick(); });
-    const v = await S(page, () => window.__cy.au.volume);
-    ok(v > .33 && v < .37, 'with same volume on, a song measured 10 dB loud plays at about a third (9 dB down, the most the wider range turns a song down): ' + v);
+    /* order1: the number may come late: close to what was playing it waits for the song's next play; far off it moves there slowly */
+    const lt = await S(page, async () => { const c = window.__cy, tr = c.curSt().now, w = n => new Promise(r => setTimeout(r, n)); c.CACHE.set('snd', tr.r, 0); c.CACHE.set('es', tr.k, 0); tr.r = ''; CACHE.set('snd2', tr.k, 0);
+      c.volTick(); while (!(c.au.currentTime > 1.6)) await w(50); const a = c.au.volume; CACHE.set('snd2', tr.k, [120, 6, a > .5 ? -11 : -8, 1]); await w(1500); const near = c.au.volume; CACHE.set('snd2', tr.k, [120, 6, 6, 1]); await w(1200); const far = c.au.volume; const target = c.levelOf(); LV.k = ''; c.volTick(); return { a, near, far, target, next: c.au.volume }; });
+    ok(lt.near === lt.a, 'a loudness number that arrives late and is close leaves this song alone: ' + JSON.stringify(lt));
+    ok(lt.target === 1 && lt.far > lt.near && lt.far < .6 && lt.next === 1, 'one far off moves there over seconds, and the next play starts at it: ' + JSON.stringify(lt));
+    /* order1: 'busy' from the music service is not written down as 'no number' */
+    const dz = await S(page, async () => { const o = {}, ap0 = apiPost, tk = DB.tok, nd = TEST.noDzGain; DB.tok = 'x'; TEST.noDzGain = false; const w = () => new Promise(r => setTimeout(r, 30)), ask = async (k, f) => { apiPost = async p => ({ status: 200, data: f(p) }); dzGain({ k, t: 'Song', a: 'Band' }); await w(); return CACHE.get('dzg', k); };
+      const hit = { data: [{ id: 5, title: 'Song', artist: { name: 'Band' } }] }, busy = { error: { code: 4 } };
+      o.busy = [await ask('z1', () => busy), await ask('z2', p => /search/.test(p) ? hit : busy)].map(String).join(); o.none = await ask('z3', () => ({ data: [] })); o.yes = await ask('z1', p => /search/.test(p) ? hit : { id: 5, gain: -8.84 }); apiPost = ap0; if (tk) DB.tok = tk; else delete DB.tok; TEST.noDzGain = nd; return o; });
+    eq(JSON.stringify(dz), '{"busy":"undefined,undefined","none":0,"yes":-8.8}', 'a busy answer is asked again later; a real "nothing" is remembered');
     await gear(page, 'play'); await page.locator('input[name=level]').uncheck(); await page.click('#sheetClose');
     await S(page, () => window.__cy.volTick()); eq(await S(page, () => window.__cy.au.volume), 1, 'off again: full volume');
     /* sleep timer: from the song's options */
@@ -4621,8 +4633,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       o.open = sc(own, { pos: 0, psy: null }) / sc(own, { pos: 3, psy: null }); o.open2 = sc(deepc, { pos: 0, psy: null }) / sc(deepc, { pos: 3, psy: null });
       st.seeds = seeds; st.fp = fp; st.queue = q; SIT.t = S0.t; SIT.n = S0.n;
       /* F5 */
-      const k = st.now.k, lv = g => { CACHE.set('dzg', k, g); return Math.round(levelOf() * 100) / 100; }; const yt = au.yt; o.lv = [lv(-10), lv(-4), lv(-1), lv(2.5), lv(6)].join(); o.yt = yt;
-      CACHE.set('dzg', k, 0); const r0 = st.now.r; st.now.r = 'lvl'; CACHE.set('snd', 'lvl', [100, 5, -6]); o.ab = Math.round(levelOf() * 100) / 100; CACHE.set('snd', 'lvl', [100, 5]); const e = CACHE.get('es', k), s2 = CACHE.get('snd2', k); CACHE.set('es', k, 0); CACHE.set('snd2', k, 0); o.unknown = levelOf(); CACHE.set('es', k, e || 0); CACHE.set('snd2', k, s2 || 0); st.now.r = r0;
+      const k = st.now.k, lv = g => { CACHE.set('dzg', k, g); return Math.round(levelOf() * 100) / 100; }; const yt = au.yt; o.lv = [lv(-3.9), lv(-8.8), lv(-14.8), lv(-25.5)].join(); o.yt = yt;
+      CACHE.set('dzg', k, 0); const r0 = st.now.r; st.now.r = 'lvl'; CACHE.set('snd', 'lvl', [100, 5, 2]); o.ab = Math.round(levelOf() * 100) / 100; CACHE.set('snd', 'lvl', [100, 5]); const e = CACHE.get('es', k), s2 = CACHE.get('snd2', k); CACHE.set('es', k, 0); CACHE.set('snd2', k, 0); o.unknown = Math.round(levelOf() * 100) / 100; o.src = [songL({ k: 'q1' }, true)]; CACHE.set('snd2', 'q1', [100, 5, -6, 1]); CACHE.set('es', 'q1', [100, 5, -9]); o.src.push(songL({ k: 'q1' }, true), songL({ k: 'q1' }, false)); CACHE.set('dzg', 'q1', -20); o.src.push(songL({ k: 'q1' }, true), songL({ k: 'q1' }, false));
+      { const a = { id: 'album', now: { k: 'q1' }, queue: [{ k: 'q2' }, { k: 'q3' }] }; CACHE.set('dzg', 'q2', -14.6); albLevel(a); o.alb = a.lvl; CACHE.set('dzg', 'q3', -5); albLevel(a); o.alb2 = a.lvl; }
+      CACHE.set('es', k, e || 0); CACHE.set('snd2', k, s2 || 0); st.now.r = r0;
       /* F6 */
       const cal = DB.cal; DB.cal = []; const ph = mkTrack('Phone Only', 'Meter Act', {}); CACHE.set('snd2', ph.k, [120, 5, null, 0.3]); o.raw = JSON.stringify(sndOf(ph));
       for (let i = 0; i < 49; i++) DB.cal.push([1 + i % 9, 2 + i % 9]); calFit.n = -1; o.at49 = sndOf(ph).en; DB.cal.push([3, 4]); calFit.n = -1; o.at50 = sndOf(ph).en; CACHE.set('snd2', ph.k, [120, 5, null, 0.05]); o.unsure = sndOf(ph).bpm;
@@ -4634,7 +4648,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(o.mellow === 7 && o.dial === (await S(page, () => ETARGET[4])), 'F4: half size on a mellow station, flat when the Energy dial is set by hand (' + o.mellow + ', ' + o.dial + ')');
     eq(o.pos + ' ' + o.away + ' ' + o.fresh + ' ' + o.second, '7 -1,2 0 1', 'F4: the place in the wave counts songs heard this sitting, and 30 minutes away starts over');
     ok(Math.abs(o.open - 2.5) < 0.01 && Math.abs(o.open2 - 1) < 0.01, 'F4: a sitting opens with a well-known song by the station’s own artist');
-    eq(o.lv + ' ' + o.ab + ' ' + o.unknown, (o.yt ? '0.47,0.47,0.67,1,1 0.47' : '0.35,0.47,0.67,1,1 0.38') + ' 0.6', 'F5: loud songs play about half way down so quiet ones can meet them; Deezer first, then the measured number, a middle setting when unknown');
+    eq(o.lv + ' ' + o.ab + ' ' + o.unknown, (o.yt ? '0.63,0.63,0.76,1 1 0.63' : '0.22,0.38,0.76,1 1 0.4'), 'order1: a loud song comes down and a quiet one stays up; Deezer first, then the measured number, a middle setting when unknown');
+    eq(JSON.stringify(o.src) + ' ' + o.alb + ' ' + o.alb2, '[null,-9,-16,-20.8,-16] -15.4 -15.4', 'order1: each source is read its own way, a preview by its own clip; an album is set by the loudest song known at its start and not changed after');
     eq(o.raw + ' ' + o.at49 + ' ' + o.at50 + ' ' + o.unsure + ' ' + o.pair, '{"bpm":120,"en":5,"own":true} 5 6 0 1:4,6', 'F6: from 50 pairs on the phone’s readings are moved onto the library’s scale; an unsure tempo is ignored');
     await ctx.close();
   };
