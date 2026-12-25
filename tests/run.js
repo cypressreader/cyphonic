@@ -2626,6 +2626,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const n = await S(page, () => { const h = v => [...document.querySelectorAll(v + ' h1')].filter(e => e.checkVisibility()).map(e => e.id); return { home: h('#v-start'), title: document.getElementById('title').tagName, main: document.getElementById('app').getAttribute('role'), hint: getComputedStyle(document.getElementById('q'), '::placeholder').color, soft: getComputedStyle(document.getElementById('greetT')).color, blank: getComputedStyle(document.getElementById('libSecH')).display, t: document.getElementById('libSecH').textContent }; });
     ok(n.home.join() === 'greetH' && n.title === 'H1' && n.main === 'main', 'Home’s greeting and the song’s title are main headings, inside the main area: ' + JSON.stringify(n));
     eq(n.hint, n.soft, 'the hint words in the search box wear the app’s soft gray');
+    /* My Cyren and its moods come with the second station of your own */
+    await S(page, () => { DB.stations.push({ id: 's2', name: 'Second', seeds: [{ type: 'artist', a: 'Radiohead' }], mode: 'familiar', when: 1, queue: [], past: [], aw: {} }); renderHome(); });
     const ax = await ctx.newCDPSession(page), tree = await ax.send('Accessibility.getFullAXTree'), names = tree.nodes.filter(x => x.role && x.role.value === 'button').map(x => x.name && x.name.value);
     ok(names.includes('Anything') && names.includes('Wind down') && !names.some(x => /[✦☾◎➜ϟ◷≈☀◇✧]/.test(x || '')), 'mood buttons are read without their little signs: ' + names.filter(x => /Anything|Wind/.test(x || '')));
     await ctx.close();
