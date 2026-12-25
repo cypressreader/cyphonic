@@ -3227,8 +3227,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const nextReady = page => page.waitForFunction(() => { const s = window.__cy.curSt(), q = s.queue[0]; return q && q.it && (window.__cy.CACHE.get('yt', q.k) || []).length; }, null, { timeout: 10000 });
   const sounding = page => S(page, () => window.__yt.ps.some(p => p._s() === 1 && !p._m()));
   /* the next songs are not looked up yet, and a lookup takes a while or fails: window.__slow in ms, window.__cut true */
-  const lookups = page => S(page, () => { const it = window.fetch; window.fetch = async (u, o) => { if (/itunes\.apple\.com/.test(String(u && u.url || u))) { if (window.__slow) await new Promise(r => setTimeout(r, window.__slow)); if (window.__cut) throw new TypeError('Failed to fetch'); } return it(u, o); }; });
-  const forget = page => S(page, () => { const c = window.__cy; for (const q of c.curSt().queue) { delete q.it; delete c.CACHE.ns('it')[q.k]; } });
+  const lookups = page => S(page, () => { const it = window.fetch; window.fetch = async (u, o) => { if (/itunes\.apple\.com/.test(String(u && u.url || u))) { if (window.__slow) await new Promise(r => setTimeout(r, window.__slow)); if (window.__cut) throw new TypeError('Failed to fetch'); } return it(u, o); };
+    /* no signal is no signal: YouTube’s search is cut as well */
+    const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp, was = H && H.request; if (H) H.request = o => window.__cut ? Promise.reject(new Error('cut')) : was(o); });
+  const forget = page => S(page, () => { const c = window.__cy; for (const q of c.curSt().queue) { delete q.it; delete c.CACHE.ns('it')[q.k]; delete c.CACHE.ns('yt')[q.k]; } });
   tests['21 Dec: Pause always pauses, Play always plays, and Android never hears "paused" between two songs'] = async () => {
     const { ctx, page } = await ytStation(); await lookups(page);
     const pd = () => S(page, () => window.__cy.au.paused), cmd = c => S(page, c => window.cyMedia(c), c);
@@ -3268,10 +3270,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     let { ctx, page } = await ytStation({ test: { fast: true, ytStall: 1500, netMs: 150 } }); await lookups(page);
     const T = () => S(page, () => window.__cy.curSt().now.t), ka = () => S(page, () => window.__ka.slice(-1)[0].playing);
     /* a song in line that is already looked up goes first */
-    const L = await S(page, () => { const c = window.__cy, s = c.curSt(); const [a, b] = s.queue; delete a.it; delete c.CACHE.ns('it')[a.k]; window.__cut = true; return { a: a.t, b: b.t, hasB: !!(b.it || c.CACHE.get('it', b.k)), n: s.plays }; });
+    const L = await S(page, () => { const c = window.__cy, s = c.curSt(); const [a, b] = s.queue; delete a.it; delete c.CACHE.ns('it')[a.k]; delete c.CACHE.ns('yt')[a.k]; window.__cut = true; return { a: a.t, b: b.t, hasB: !!(b.it || c.CACHE.get('it', b.k)), n: s.plays }; });
     if (!L.hasB) await S(page, () => { window.__cut = false; }), await S(page, () => { const c = window.__cy; return c.ensureIT(c.curSt().queue[1]); }), await S(page, () => { window.__cut = true; });
     await page.click('#next'); await page.waitForFunction(b => window.__cy.curSt().now.t === b, L.b, { timeout: 3000 }).catch(() => {}); await sleep(400);
-    ok(await T() === L.b && await sounding(page) && await S(page, a => window.__cy.curSt().queue[0].t === a, L.a), 'a song that cannot be looked up waits in line, and one already looked up plays');
+    ok(await T() === L.b && await S(page, () => !window.__cy.au.paused) && await S(page, a => window.__cy.curSt().queue[0].t === a, L.a), 'a song that cannot be looked up waits in line, and one already looked up plays');
     eq(await S(page, () => window.__cy.curSt().plays), L.n + 1, 'and only the song that played is counted');
     /* nothing is looked up: it tries again by itself, the phone having said nothing about being offline */
     await forget(page); await S(page, () => { window.__cy.au.currentTime = 200; }); await page.click('#next'); await page.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 5000 }).catch(() => {});
@@ -4830,6 +4832,35 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
     for (const [n, f] of [['Data Saver', () => { Object.defineProperty(navigator, 'connection', { value: { saveData: true, addEventListener() {} }, configurable: true }); }], ['Battery Saver', () => { window.Capacitor.Plugins.CyPhonic.power = () => Promise.resolve({ saver: true }); }]]) {
       const c = await ytOpen({ native: `(${ytNative})();(${f})()` }); await c.page.waitForSelector('#v-start.on'); await sleep(900); eq(c.apiCalls || 0, 0, 'speed2: nothing is loaded ahead on ' + n); await c.ctx.close(); }
+  };
+  tests['speed3: a song stuck on a weak signal: the next one if it is here, or held with its place, and never taken for a pause'] = async () => {
+    const r = await spOpen(false, { ytStall: 1200, netMs: 100 }), { ctx, page } = r; await startSong(page, 'dreams', 'Dreams'); await spSing(page); await waitQueue(page, 4);
+    const now = () => S(page, () => { const c = window.__cy, s = c.curSt(); return { t: s.now.t, at: c.au.currentTime, yt: !!c.au.yt, wait: c.NET.wait, want: wantPlay, plays: s.plays, q: s.queue.slice(0, 2).map(q => q.t), h: c.DB.hist.map(h => h.t), run: !c.au.paused }; });
+    const ready = () => page.waitForFunction(() => { const s = window.__cy.curSt(), q = s.queue[0], h = q && q.it && ytHit(q); if (h && h.length) window.__cy.au.prep(h[0]); return h && window.__cy.au.held(h[0]); }, null, { timeout: 8000 });
+    /* the next song is really here */
+    await ready(); await S(page, () => { window.__cy.au.currentTime = 60; }); await sleep(200); const a = await now(); await S(page, () => { window.__yt.stuck = true; window.__yt.buffer(); }); await sleep(800); eq((await now()).t, a.t, 'speed3: a short silence is waited out');
+    await S(page, () => { window.__yt.stuck = false; const o = window.__yt.ps.find(p => p._s() === 3); o.playVideo = () => {}; }); await page.waitForFunction(t => window.__cy.curSt().now.t !== t, a.t, { timeout: 3000 }); await spSing(page); const b = await now();
+    ok(b.t === a.q[0] && b.q[0] === a.t && b.plays === a.plays, 'speed3: 15 seconds of silence: the loaded song plays, the stuck one is right behind it: ' + JSON.stringify(b));
+    await S(page, () => { for (const p of window.__yt.ps) if (p.playVideo.toString() === '() => {}') { const id = p._id(); p.playVideo = () => p.seekTo(p.getCurrentTime()) || p.loadVideoById(p._id()); } }); await page.click('#next'); await page.waitForFunction(t => window.__cy.curSt().now.t === t && window.__cy.au.currentTime > 55, a.t, { timeout: 8000 }).catch(() => {}); const c = await now();
+    ok(c.t === a.t && c.at >= 59 && c.at < 70, 'speed3: and it goes on at the second it stopped: ' + c.at); eq(c.h.filter(t => t === a.t).length, 1, 'speed3: one line in History, not two');
+    await ctx.close();
+    /* the connection is gone, nothing is loaded */
+    const r2 = await spOpen(false, { ytStall: 1200, netMs: 100 }), p2 = r2.page; await startSong(p2, 'dreams', 'Dreams'); await spSing(p2); const S2 = f => S(p2, f), now2 = () => S2(() => { const c = window.__cy, s = c.curSt(); return { t: s.now.t, at: c.au.currentTime, yt: !!c.au.yt, wait: c.NET.wait, want: wantPlay }; });
+    await S2(() => { window.__cy.au.held = () => false; window.__up = false; TEST.probe = () => window.__up; window.__cy.au.currentTime = 90; }); await sleep(150); const d = await now2(); await S2(() => { window.__yt.stuck = true; window.__yt.buffer(); }); await p2.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 4000 }); await sleep(2500); const e = await now2();
+    ok(e.t === d.t && e.wait && e.want, 'speed3: no connection: the song is held, and nothing else is tried: ' + JSON.stringify(e)); await S2(() => { window.__yt.stuck = false; window.__up = true; }); await p2.waitForFunction(() => !window.__cy.NET.wait && window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 80, null, { timeout: 5000 }).catch(() => {}); const f = await now2();
+    ok(f.t === d.t && f.yt && f.at >= 89 && f.at < 100, 'speed3: the signal returns: the same song, the full one, from the same second: ' + JSON.stringify(f));
+    /* the listener pauses while it is held: nothing starts later */
+    await S2(() => { window.__up = false; window.__yt.stuck = true; window.__yt.buffer(); }); await p2.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 4000 }); await S2(() => window.cyMedia('pause')); await S2(() => { window.__up = true; window.__yt.stuck = false; }); await sleep(1200); ok(!(await now2()).want && await S2(() => window.__cy.au.paused), 'speed3: a pause while it is held stays a pause');
+    /* the connection works, this one song keeps stopping: music in dribbles */
+    await S2(() => window.cyMedia('play')); await spSing(p2); const g = await now2(); const t0 = Date.now(); for (let i = 0; i < 12 && (await now2()).t === g.t; i++) { await S2(() => { window.__yt.stuck = true; window.__yt.buffer(); }); await sleep(700); await S2(() => { window.__yt.stuck = false; const p = window.__yt.ps.find(p => p._s() === 3 && !p._m()); if (p) p.playVideo(); }); await sleep(150); }
+    ok((await now2()).t !== g.t && Date.now() - t0 > 3000, 'speed3: silence in dribbles adds up, and after 45 seconds of it the radio moves on (' + (Date.now() - t0) + ' ms here)');
+    /* Cyren's own stop, reported late, is not a pause; a call still is */
+    await S2(() => { window.__yt.stuck = false; }); await p2.click('#next'); await spSing(p2); await S2(() => { const A = window.__cy.au; A.pause(); A.play(); }); await sleep(400); ok(await S2(() => !window.__cy.au.paused && window.__cy.au.readyState === 4) , 'speed3: a stop of its own, told late, does not show as paused');
+    await sleep(2100); await S2(() => window.__yt.systemPause()); await sleep(200); ok(await S2(() => window.__cy.au.paused), 'speed3: a phone call still pauses the music');
+    await r2.ctx.close();
+    /* History waits for sound */
+    const r3 = await spOpen(false), p3 = r3.page; await S(p3, () => { window.__yt.stuck = true; window.__yt.blocked.add('*'); }); await r3.ctx.route(/audio\.test\//, x => x.abort()); await startSong(p3, 'dreams', 'Dreams').catch(() => {}); await sleep(1500);
+    eq(await S(p3, () => window.__cy.DB.hist.length), 0, 'speed3: a song nobody heard is not in History'); await r3.ctx.close();
   };
   tests['recording7: the shared list on the server: two votes, or one and the exact record company upload'] = async () => {
     const W = (await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js'))).default, store = new Map(), CY = { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' || t && t.type === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) }) };

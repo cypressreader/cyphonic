@@ -2348,13 +2348,13 @@ const au=(()=>{
   set currentTime(v){if(!me.yt){ap.currentTime=v;return}if(Y.p&&Y.p.seekTo){Y.to=v;Y.toAt=Date.now();Y.p.seekTo(v,true)}},
   addEventListener(n,f){(L[n]=L[n]||[]).push(f)},
   dispatchEvent(e){if(!me.yt)return ap.dispatchEvent(e);fire(e.type);return true},
-  play(){me.ext=0;if(!me.yt){Y.mine=true;Y.own=false;return ap.play()}Y.want=true;Y.end=false;Y.err=null;if(Y.p&&Y.p.playVideo){if(Y.cued!==Y.ids[Y.i])ytCue(true);else Y.p.playVideo()}armStall();fire('play');return Promise.resolve()},
-  pause(){fadeEnd();me.ext=0;if(!me.yt){Y.mine=false;Y.own=!ap.paused;return ap.pause()}if(!Y.want)return;Y.want=false;clearTimeout(Y.stall);if(Y.p&&Y.p.pauseVideo)try{if(Y.s===1)Y.self=true;Y.p.pauseVideo()}catch(e){}fire('pause')},
+  play(){me.ext=0;if(!me.yt){Y.mine=true;Y.own=false;return ap.play()}Y.want=true;Y.end=false;Y.err=null;if(Y.p&&Y.p.playVideo){if(Y.cued!==Y.ids[Y.i])ytCue(true);else{Y.ask=1;Y.p.playVideo()}}armStall();fire('play');return Promise.resolve()},
+  pause(){fadeEnd();me.ext=0;if(!me.yt){Y.mine=false;Y.own=!ap.paused;return ap.pause()}if(!Y.want)return;Y.want=false;clearTimeout(Y.stall);Y.wait0=Y.ask=0;if(Y.p&&Y.p.pauseVideo)try{if(Y.s===1||Y.s===3)Y.self=Date.now();Y.p.pauseVideo()}catch(e){}fire('pause')},
   /* plays a song from YouTube: the videos to try, best first, and the preview to use if none of them plays */
   /* blend: seconds the last song keeps playing, fading out, under this one (only when this one was loaded ahead) */
   useYt(ids,fb,k,blend){ap.pause();ap.removeAttribute('src');try{ap.load()}catch(e){}
    const o=other(),old=Y.p,was=me.yt&&Y.s===1&&Y.want,swap=!!(o&&Z.id&&Z.id===ids[0]&&o.playVideo&&!(Z.fade&&Z.fade.p===o));
-   me.yt=true;Y.to=-1;Y.ids=ids.slice();Y.i=0;Y.fb=fb||'';Y.k=k||'';Y.end=false;Y.err=null;Y.s=-1;Y.mid=false;Y.nudge=0;Y.cued='';Y.gen++;
+   me.yt=true;Y.to=-1;Y.ids=ids.slice();Y.i=0;Y.fb=fb||'';Y.k=k||'';Y.end=false;Y.err=null;Y.s=-1;Y.mid=false;Y.nudge=0;Y.sil=0;Y.wait0=Y.ask=0;Y.cued='';Y.gen++;
    clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;me.blendIn=0;me.ext=0;
    if(!swap){if(Z.id===ids[0]){Z.id='';Z.ready=false}ytCue(false);return}
    Y.p=o;Y.cued=ids[0];Y.s=Z.ready?2:3;Z.id='';Z.ready=false;
@@ -2369,6 +2369,8 @@ const au=(()=>{
   /* speed2: YouTube's player, loaded once Home is up and left empty, so the first tap does not wait for it. What an empty player complains about is not a song's fault */
   warm(){if(IYT()||Y.p)return;ytApi().then(()=>{if(Y.p)return;Y.p=mk('',p=>{if(!me.yt||p!==Y.p)return;const id=Y.ids[Y.i];Y.cued=id;if(Y.want)p.loadVideoById(id);else p.cueVideoById(id)});Y.p.warm=1}).catch(()=>{})},
   get prepped(){return Z.ready?Z.id:''},
+  /* speed3: the next song's video is really here: at least 15 seconds of it, as far as the player will say */
+  held(id){const o=other();if(!id||!o||!Z.ready||Z.id!==id)return false;const f=o.getVideoLoadedFraction?o.getVideoLoadedFraction():1,d=o.getDuration?o.getDuration():0;return !(d>0)||f>.95||f*d>=15},
   /* 9.4.1: the YouTube upload playing now, and for which song */
   get yid(){return me.yt&&Y.ids[Y.i]?{k:Y.k,id:Y.ids[Y.i]}:null},
   blendIn:0,blendT:0,tapped:false,
@@ -2384,15 +2386,25 @@ const au=(()=>{
   fire(n)});
  function ytOff(){fadeEnd();if(!me.yt)return;me.yt=false;Y.to=-1;Y.want=false;Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;Y.cued='';if(Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
  /* a video that never starts (it is blocked here, or the network is gone) counts as one that won't play */
- function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen,wait=IYT()&&!me.tapped;
+ /* it plays, or it is paused; a paused video that was asked to play and says nothing counts as silent */
+ const still=()=>Y.s===1||Y.s===2&&!Y.ask;
+ function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen,wait=IYT()&&!me.tapped,U=TEST.ytStall||15000;
+  /* speed3 (25 Dec): a song that stops part-way. All the silence in it is added up (Y.sil) and forgotten after 10 seconds of steady music, so music in dribbles counts too. Halfway to 15
+     seconds the player is nudged once, to the same second. From 15 seconds on, au.onStuck decides: the next song if it is really here, or holding this one when the connection is gone.
+     45 seconds with a working connection: this song is the trouble, and the radio moves on */
+  if(Y.mid&&!wait){if(!Y.wait0)Y.wait0=Date.now();const sil=()=>Y.sil+(Y.wait0?Date.now()-Y.wait0:0),n=sil();
+   Y.stall=setTimeout(()=>{if(g!==Y.gen||!me.yt||!Y.want||still())return;const n=sil();
+    if(!Y.nudge){Y.nudge=1;try{Y.p.seekTo(Y.p.getCurrentTime(),true);Y.p.playVideo()}catch(e){}}
+    if(n>=U-50&&me.onStuck&&me.onStuck())return;
+    if(n>=3*U-50&&navigator.onLine!==false){Y.err={code:2};fire('error')}else armStall()},Y.nudge?n<U?U-n:U/3:Math.max(U/2-n,U/6));return}
   /* 8.0: a video that has not started in 15 s (a weak signal, mostly) gives way to the preview at once, instead of two more videos at 25 s each;
      the song is marked as having no playable video only when that happens to it twice, or YouTube itself refuses it. A song stuck loading
      half way through moves on to the next one */
-  Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&Y.s!==1&&Y.s!==2){if(navigator.onLine===false)armStall();else if(wait)toPreview();
-    /* S6 (20 Dec review): a song that stops to load part-way (a tunnel, a weak spot) is waited for, about 45 s in all, and nudged once to the same second; only then does the radio move on. A song that never starts keeps the fast rule */
-    else if(Y.mid){if((Y.nudge=(Y.nudge||0)+1)<3){if(Y.nudge===1)try{Y.p.seekTo(Y.p.getCurrentTime(),true);Y.p.playVideo()}catch(e){}armStall()}else{Y.err={code:2};fire('error')}}
-    else if(!Y.fb)nextVideo();
-    else{const k=Y.k,n=me.stalls[k]=(me.stalls[k]||0)+1;if(n>=2&&me.onYtFail)try{me.onYtFail(k)}catch(e){}toPreview()}}},wait?(TEST.ytTap||20000):TEST.ytStall||15000)}
+  Y.stall=setTimeout(()=>{if(g===Y.gen&&me.yt&&Y.want&&!still()){if(navigator.onLine===false)armStall();else if(wait)toPreview();
+    /* it never started. No connection at all: the song is held, neither its other videos nor the preview would come through */
+    else netOk().then(ok=>{if(g!==Y.gen||!me.yt||!Y.want||still())return;if(!ok&&me.onLost&&me.onLost())return;
+     if(!Y.fb){nextVideo();return}
+     const k=Y.k,n=me.stalls[k]=(me.stalls[k]||0)+1;if(n>=2&&me.onYtFail)try{me.onYtFail(k)}catch(e){}toPreview()})}},wait?(TEST.ytTap||20000):U)}
  /* an iPhone: nobody tapped the video in time, or the screen locked. The preview plays; the video was not at fault */
  function toPreview(){const want=Y.want||Y.s===1,fb=Y.fb;ytOff();ytPlace();if(fb){ap.src=fb;if(want)me.play().catch(()=>{})}}
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&IYT()&&me.yt&&(Y.want||Y.s===1))toPreview()});
@@ -2432,14 +2444,15 @@ const au=(()=>{
    if(f<=0){fadeEnd();return}try{p.setVolume(Math.round(v0*Math.sin(f*1.5708)*100))}catch(e){}Z.fade.t=setTimeout(tick,100)};tick()}
  function fadeEnd(){const f=Z.fade;if(!f)return;Z.fade=null;clearTimeout(f.t);try{f.p.stopVideo()}catch(e){}if(Z.want){const w=Z.want;Z.want='';me.prep(w)}}
  function ytState(s){
-  if(!me.yt)return;Y.s=s;
-  if(s===1){clearTimeout(Y.stall);if(!Y.mid){const s0=sbGet(Y.ids[Y.i])[0];if(s0>0)try{if((Y.p.getCurrentTime()||0)<s0-.5)Y.p.seekTo(s0,true)}catch(e){}}Y.mid=true;Y.nudge=0;Y.end=false;Y.self=false;if(!me.tapped&&IYT()){me.tapped=true;ytPlace()}try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){if(mayReturn()){Y.want=true;me.ext=0;fire('play')}else{try{Y.self=true;Y.p.pauseVideo()}catch(e){}return}}
-   if(!Y.tick)Y.tick=setInterval(()=>{if(me.yt&&Y.s===1)fire('timeupdate')},500);fire('playing');fire('timeupdate');return}
+  if(!me.yt)return;Y.s=s;Y.ask=0;
+  if(s===1){clearTimeout(Y.stall);if(!Y.mid){const s0=sbGet(Y.ids[Y.i])[0];if(s0>0)try{if((Y.p.getCurrentTime()||0)<s0-.5)Y.p.seekTo(s0,true)}catch(e){}}Y.mid=true;if(Y.wait0){Y.sil+=Date.now()-Y.wait0;Y.wait0=0}Y.on=Date.now();Y.end=false;Y.self=0;if(!me.tapped&&IYT()){me.tapped=true;ytPlace()}try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){if(mayReturn()){Y.want=true;me.ext=0;fire('play')}else{try{Y.self=Date.now();Y.p.pauseVideo()}catch(e){}return}}
+   if(!Y.tick)Y.tick=setInterval(()=>{if(me.yt&&Y.s===1){if(Date.now()-Y.on>=(TEST.ytStall?TEST.ytStall/1.5:10000)){Y.sil=0;Y.nudge=0}fire('timeupdate')}},500);fire('playing');fire('timeupdate');return}
   clearInterval(Y.tick);Y.tick=0;
   if(s===0){if(Y.end)return;Y.end=true;Y.want=false;fire('timeupdate');fire('ended');return}
   if(s===3){fire('waiting');if(Y.want)armStall();return}
   /* paused by something other than Cyren (Android, a phone call): show it as paused. A pause Cyren asked for can arrive late, after the next song has started: that one is ignored */
-  if(s===2&&Y.self){Y.self=false;return}
+  /* speed3: Cyren's own stop, told late (within 2 seconds, and once): never taken for the listener's pause or a call. If music is wanted by now, the player is asked again */
+  if(s===2&&Y.self){const own=Date.now()-Y.self<2000;Y.self=0;if(own){if(Y.want){Y.s=3;try{Y.p.playVideo()}catch(e){}armStall()}return}}
   if(s===2&&Y.want){Y.want=false;me.ext=nowMs();clearTimeout(Y.stall);fire('pause')}
  }
  function nextVideo(){if(!me.yt)return;if(++Y.i<Y.ids.length){Y.s=-1;ytCue(Y.want);return}giveUp()}
@@ -2457,7 +2470,7 @@ function fmt(x){x=Math.max(0,Math.floor(x||0));return Math.floor(x/60)+':'+Strin
 let verT=0;
 async function playTrack(st,tr,o){
  o=o||{};const my=++tok;
- if(NET.wait){NET.wait=false;clearTimeout(NET.t)}if(!o.auto&&NET.k!==tr.k)NET.n=0;
+ if(NET.wait){NET.wait=false;clearTimeout(NET.t)}if(!o.auto&&NET.k!==tr.k)NET.n=NET.g0=0;
  /* remember what was playing, so Previous can go back to it */
  if(st.now&&st.now.k!==tr.k&&!o.back){st.past=st.past||[];st.past.push(st.now);if(st.past.length>20)st.past.shift()}
  if(!st.now||st.now.k!==tr.k){sitTick();st.plays=(st.plays||0)+1;lsStart(st,tr);if(st.trail&&st.plays-(st.hop||0)>HOP)rabbitStep(st)}
@@ -2501,9 +2514,11 @@ async function playTrack(st,tr,o){
  misfit=0;
  loadingNow=false;fails=0;
  if(DB.liked[tr.k])DB.liked[tr.k].lp=nowMs();
- {const ar=touchArtist(tr.a,it);if(!ar.p&&!(ar.w>0))tr.nu=1;ar.p++}
+ {const ar=touchArtist(tr.a,it);if(!ar.p&&!(ar.w>0))tr.nu=1}
  DB.lastPlay[tr.k]=nowMs();startedAt=nowMs();
- if(!DB.hist.length||DB.hist[0].k!==tr.k||DB.hist[0].sid!==st.id)DB.hist.unshift({k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',art:it.art,url:it.url||'',alb:it.alb||'',g:it.g||'',sid:st.id,sn:st.name,ts:nowMs(),src:tr.tag||tr.src||'',rk:tr.rank||0,v:APP_LABEL});
+ /* speed3: a song that was stuck goes on at the second it stopped, and is not written into History twice */
+ const back=NET.back&&NET.back.k===tr.k?NET.back:null;if(back){NET.back=null;NET.resume={k:tr.k,at:back.at}}
+ if(!back)unheard={tr,go:()=>{A(artistKey(tr.a)).p++;if(!DB.hist.length||DB.hist[0].k!==tr.k||DB.hist[0].sid!==st.id)DB.hist.unshift({k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',art:it.art,url:it.url||'',alb:it.alb||'',g:it.g||'',sid:st.id,sn:st.name,ts:nowMs(),src:tr.tag||tr.src||'',rk:tr.rank||0,v:APP_LABEL});save()}};
  if(yv.length)au.useYt(yv,pv,tr.k,o.blend||0);else au.src=pv;au.song=tr.k;
  albLevel(st);volTick();dzGain(tr);
  if(it.prev)beatLoad(it.prev,tr.k);
@@ -2656,22 +2671,41 @@ au.addEventListener('timeupdate',()=>{if(ytRun.length&&au.yt&&au.currentTime>5)y
 /* 21 Dec: one failed lookup in a weak spot used to stop the radio for good. Now it tries again by itself, after 3, 10 and 30 seconds and then less often, for about an
    hour, or at once when the phone says it is back online; pause stops it. A live station that breaks off is asked for again the same way, starting after 1 second.
    k, at: the song held and the place in it (0 when it had not started). n: how many tries. skip: the song itself would not play, so the next try takes another */
-const NET={wait:false,at:0,k:'',n:0,t:0,skip:false,sw:false,resume:null};
+const NET={wait:false,at:0,k:'',n:0,t:0,skip:false,sw:false,resume:null,gone:false,g0:0,back:null};
+/* speed3: History and an artist's count of plays wait until the song is heard */
+let unheard=null;
+au.addEventListener('playing',()=>{const h=unheard;unheard=null;if(h&&(curSt()||{}).now===h.tr)h.go()});
+/* speed3: does anything come through? Asked of the music's own service; no answer within 4 seconds is a no */
+function netOk(){if(navigator.onLine===false)return Promise.resolve(false);if(TEST.fast)return Promise.resolve(TEST.probe?!!TEST.probe():true);
+ return fetch('https://www.youtube.com/generate_204',{mode:'no-cors',cache:'no-store',signal:AbortSignal.timeout(4000)}).then(()=>true,()=>false)}
 const NETW=[3,10,30,60,120,300,300,300,300,300,300,300,300,300,300];
 function netWait(st,skip){const tr=st&&st.now;loadingNow=false;if(!tr||!wantPlay){renderPlaying();return}
  if(au.song===tr.k){if(NET.k!==tr.k||au.currentTime>0)NET.at=au.currentTime||0}else NET.at=0;NET.k=tr.k;
  const n=NET.n++,W=tr.live?[1].concat(NETW):NETW,off=navigator.onLine===false;clearTimeout(NET.t);
  if(n>=W.length){NET.n=0;NET.wait=false;wantPlay=false;renderPlaying();toast('Cyren still can’t reach the music. Check your connection, then tap play.');return}
+ if(skip&&unheard)delete DB.lastPlay[tr.k];
  NET.wait=true;NET.skip=!!skip;NET.t=setTimeout(netTry,W[n]*(TEST.netMs||1000));
+ if(!tr.live){const g=NET.g0=NET.g0||Date.now();netOk().then(ok=>{if(!ok&&NET.wait&&NET.k===tr.k&&NET.g0===g)netPing()})}
  if(!n)toast(off?'Offline. Music resumes when you’re back.':tr.live?`Reconnecting to ${tr.t}…`:'Can’t reach the music just now. Cyren keeps trying.');
  if(n===3&&tr.live&&!off&&st.queue.length)toast(`${tr.t} isn’t coming through. Cyren keeps trying.`,null,{label:'Try another station',fn:()=>{if(st.now===tr&&curSt()===st)advance(st)}});
  renderPlaying()}
-function netTry(){clearTimeout(NET.t);if(!NET.wait)return;NET.wait=false;const st=curSt();if(!wantPlay||!st||!st.now)return;
+/* speed3: nothing comes through at all: no more tries, just a small question every 5 seconds for 10 minutes, then every minute for an hour. The first answer starts the music where it stopped */
+function netPing(){NET.gone=true;clearTimeout(NET.t);const u=TEST.netMs||1000,d=Date.now()-NET.g0;
+ if(d>4200*u){NET.gone=NET.wait=false;NET.n=NET.g0=0;wantPlay=false;renderPlaying();toast('Cyren still can’t reach the music. Check your connection, then tap play.');return}
+ NET.t=setTimeout(()=>{if(NET.wait)netOk().then(ok=>{if(NET.wait&&NET.gone)ok?netTry():netPing()})},(d<600*u?5:60)*u)}
+/* the song stopped and the connection is gone: it is held, with its place. Other songs would not come through either */
+function netHold(){const st=curSt();if(!st||!st.now||!wantPlay)return false;if(!NET.wait){au.pause();NET.g0=Date.now();netWait(st)}return true}
+au.onLost=netHold;
+/* 15 seconds of silence in the middle of a song. The next song is really here: it plays, and the stuck one comes right after it, from the second it stopped (twice at most) */
+au.onStuck=()=>{const st=curSt(),tr=st&&st.now;if(!tr||!wantPlay)return false;const nx=st.queue[0],ids=nx&&nx.it&&ytLive(nx,ytHit(nx));
+ if(ids&&au.held(ids[0])&&!SLEEP.end){const at=au.currentTime||0;tr.stk=(tr.stk||0)+1;if(tr.stk<=2){NET.back={k:tr.k,at};st.queue.splice(1,0,tr);st.plays--}advance(st,{quiet:true});if(tr.stk<=2&&st.past&&st.past[st.past.length-1]===tr)st.past.pop();return true}
+ const my=tok;netOk().then(ok=>{if(!ok&&my===tok&&wantPlay&&au.yt&&!au.paused&&au.readyState<3)netHold()});return false};
+function netTry(){clearTimeout(NET.t);if(!NET.wait)return;NET.wait=NET.gone=false;const st=curSt();if(!wantPlay||!st||!st.now)return;
  if(NET.skip){advance(st,{quiet:true});return}
  if(NET.k===st.now.k)NET.resume={k:NET.k,at:NET.at};playTrack(st,st.now,{back:true})}
 addEventListener('online',netTry);
 addEventListener('offline',()=>{const st=curSt();if(st&&st.now&&wantPlay&&!au.paused)toast('Offline. Music resumes when you’re back.')});
-au.addEventListener('playing',()=>{errs=0;NET.sw=false;clearTimeout(liveT);clearTimeout(NET.ok);NET.ok=setTimeout(()=>{if(!au.paused&&!NET.wait)NET.n=0},TEST.netMs?TEST.netMs*10:10000);
+au.addEventListener('playing',()=>{errs=0;NET.sw=false;clearTimeout(liveT);clearTimeout(NET.ok);NET.ok=setTimeout(()=>{if(!au.paused&&!NET.wait)NET.n=NET.g0=0},TEST.netMs?TEST.netMs*10:10000);
  const r=NET.resume,tr=(curSt()||{}).now,d=au.duration;NET.resume=null;
  if(r&&tr&&!tr.live&&r.k===tr.k&&r.at>2&&(r.yt===undefined||r.yt===!!au.yt&&nowMs()-r.ts<4*36e5)&&!(d>0&&r.at>d-5))au.currentTime=r.at});
 let errs=0,liveT=0,pausedAt=0;
@@ -2941,7 +2975,7 @@ au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);documen
 for(const e of ['play','pause'])au.addEventListener(e,()=>bgGo());document.addEventListener('visibilitychange',()=>bgGo());
 /* pause always means stop, whatever Cyren is doing: playing, finding the next song, waiting for the connection, or between two songs */
 function pauseNow(){wantPlay=false;if(WAKE.ring){WAKE.ring=false;/* the alarm's chime waits for music that will not come now */const n=N();if(n&&n.wakeOff)n.wakeOff().catch(()=>{})}
- NET.wait=false;clearTimeout(NET.t);if(skipT){clearTimeout(skipT);skipT=0}
+ NET.wait=false;NET.g0=0;clearTimeout(NET.t);if(skipT){clearTimeout(skipT);skipT=0}
  /* a quarter-second fade on pause and on play, so nothing clicks */
  if(!loadingNow&&!au.paused&&!IOS&&DB.smooth!==false){SOFT.out=nowMs();SOFT.in=0;volTick();setTimeout(()=>{if(!wantPlay)au.pause();SOFT.out=0},260)}else au.pause();
  renderPreview();keepAlive()}
