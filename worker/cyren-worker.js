@@ -221,7 +221,7 @@ async function acct(req, env) {
   else if (op === 'off' && !self) u.off = !!b.off;
   else if (op === 'lim') u.lim = Math.max(1, Math.min(10, Math.round(+b.lim) || LIM));
   else if (op === 'rmdev') { delete u.dev[String(b.dev || '')]; u.gone = (u.gone || []).concat(String(b.dev || '')).slice(-20); u.tries = []; }
-  else if (op === 'del' && !self) { await env.CY.delete(key); await env.CY.delete('s:' + key.slice(2)); await env.CY.delete('h:' + key.slice(2)); return listAll(); }
+  else if (op === 'del' && !self) { await env.CY.delete(key); await env.CY.delete('s:' + key.slice(2)); await env.CY.delete('h:' + key.slice(2)); await env.CY.delete('sx:' + key.slice(2)); return listAll(); }
   else return json({ error: 'bad' }, 400);
   await save(env, u);
   if (self && op === 'outall') { const o = await (await listAll()).json(); o.t = await mint(env, u, me.cur); return json(o); }
@@ -268,21 +268,35 @@ async function dzp(id) {
   } catch (e) { return new Response('Busy', { status: 502 }); }
 }
 /* 6.8: a person's saved stations, kept with their account */
-const SYNCMAX = 3e6;
+const SYNCMAX = 9e6;/* more than a phone can hold (about 5.2 million characters) */
+/* the copy as the app sends it, {"base":B,"n":length of db,"db":{"v":1,...}}: beginning, length and end are checked and it is stored as it came. Reading and rewriting
+   it took more computing than the free plan allows once the copy was large. Anything else is read in full, as before. */
+function syncRaw(t) {
+  const m = /^\{"base":(\d{1,15}),"n":(\d{1,8}),"db":(?=\{"v":1,)/.exec(t.slice(0, 80));
+  if (!m || t.length !== m[0].length + +m[2] + 1 || !t.endsWith('}}')) return null;
+  const db = t.slice(m[0].length, -1);
+  return db.includes('"stations":[') ? { base: +m[1], db } : null;
+}
 async function sync(req, env) {
   const me = await who(req, env);
   if (!me) return json({ error: 'signin' }, 401);
   const k = 's:' + ukey(me.n).slice(2), cur = await env.CY.get(k), at = cur ? +cur.slice(0, cur.indexOf('|')) : 0;
-  const now = () => cur ? new Response('{"at":' + at + ',"db":' + cur.slice(cur.indexOf('|') + 1) + '}', { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ at: 0, db: null });
+  const now = () => cur ? new Response('{"at":' + at + ',"max":' + SYNCMAX + ',"db":' + cur.slice(cur.indexOf('|') + 1) + '}', { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ at: 0, db: null });
   /* ?at=: "has anything changed since this?" is answered without sending the whole copy */
-  if (req.method === 'GET') return at && +new URL(req.url).searchParams.get('at') === at ? json({ at, same: 1 }) : now();
+  const q = new URL(req.url).searchParams;
+  /* the app could not read what it was sent: if that is really so, the copy is set aside (never deleted) and the app starts it again from its own */
+  if (req.method === 'GET' && q.get('chk') && cur) { let ok = 0; try { ok = JSON.parse(cur.slice(cur.indexOf('|') + 1)).stations.length >= 0; } catch (e) {}
+    if (!ok) { await env.CY.put('sx:' + k.slice(2), cur); await env.CY.delete(k); return json({ at: 0, db: null }); } }
+  if (req.method === 'GET') return at && +q.get('at') === at ? json({ at, same: 1, max: SYNCMAX }) : now();
   const t = await req.text();
-  if (t.length > SYNCMAX) return json({ error: 'big' }, 413);
-  let b; try { b = JSON.parse(t); } catch (e) { return json({ error: 'bad' }, 400); }
-  if (!b || !b.db || b.db.v !== 1 || !Array.isArray(b.db.stations)) return json({ error: 'bad' }, 400);
+  if (t.length > SYNCMAX) return json({ error: 'big', max: SYNCMAX }, 413);
+  let b = syncRaw(t);
+  if (!b) { try { b = JSON.parse(t); } catch (e) { return json({ error: 'bad' }, 400); }
+    if (!b || !b.db || b.db.v !== 1 || !Array.isArray(b.db.stations)) return json({ error: 'bad' }, 400);
+    b.db = JSON.stringify(b.db); }
   if ((+b.base || 0) !== at) { const r = now(); return new Response(r.body, { status: 409, headers: r.headers }); }
   const nat = Math.max(Date.now(), at + 1);
-  await env.CY.put(k, nat + '|' + JSON.stringify(b.db));
+  await env.CY.put(k, nat + '|' + b.db);
   return json({ at: nat });
 }
 /* the whole listening history, apart from the copy above (which carries the newest 300 songs, as every version of the app

@@ -837,6 +837,7 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 .sheet .sgh{font-family:inherit;font-size:14px;font-weight:600!important;letter-spacing:.02em;color:var(--soft);margin:26px 4px 8px}.sheet .sgh:first-child{margin-top:10px}
 .sheet .sgh+section{margin-top:0}
 .srow .sic{width:38px;height:38px;border-radius:11px;background:var(--el);display:grid;place-items:center;color:var(--ink);flex:none}.srow .sic svg{color:inherit;width:20px;height:20px}
+#acSaved{gap:10px}#acSaved .sic{width:22px;height:22px;background:none;color:var(--mint)}#acSaved b{font-size:16px}#acSaved .btn{padding:0 14px;font-size:16px;background:var(--el);flex:none}
 .srow.nav small{display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px;font-weight:400}
 .srow.nav em{flex:none;max-width:40%;text-align:right}
 .txtb{background:none;border:0;padding:0;min-height:44px;color:var(--mint);font:inherit;font-weight:600;text-align:left}
@@ -2405,7 +2406,7 @@ async function playTrack(st,tr,o){
  /* remember what was playing, so Previous can go back to it */
  if(st.now&&st.now.k!==tr.k&&!o.back){st.past=st.past||[];st.past.push(st.now);if(st.past.length>20)st.past.shift()}
  if(!st.now||st.now.k!==tr.k){sitTick();st.plays=(st.plays||0)+1;lsStart(st,tr);if(st.trail&&st.plays-(st.hop||0)>HOP)rabbitStep(st)}
- st.now=tr;st.when=nowMs();DB.cur=st.id;
+ st.now=tr;st.when=nowMs();DB.cur=st.id;delete st.cov;
  /* a little into the song, find out quietly whether other artists recorded it too (the More menu offers them) */
  clearTimeout(verT);if(st.kind!=='playlist')verT=setTimeout(()=>{if(st.now===tr&&curSt()===st&&!PWR&&navigator.onLine!==false)versionsOf(tr).catch(()=>{})},TEST.fast?300:8000);
  st.queue=(st.queue||[]).filter(q=>q.k!==tr.k);
@@ -3521,8 +3522,9 @@ const GATE=!window.__CYTEST||!!TEST.acct;
 async function apiPost(p,body,m='POST'){
  const H=natHttp(),hd={'Content-Type':'application/json','X-Cyren-Token':DB.tok||''};
  try{
-  if(H){const r=await H.request(Object.assign({url:APIB+p,method:m,headers:hd,connectTimeout:15000,readTimeout:45000},m==='GET'?{}:{data:body}));return {status:r.status,data:typeof r.data==='string'?JSON.parse(r.data||'{}'):r.data||{}}}
-  const r=await fetch(APIB+p,Object.assign({method:m,headers:hd,signal:AbortSignal.timeout(45000)},m==='GET'?{}:{body:JSON.stringify(body)}));return {status:r.status,data:await r.json().catch(()=>({}))};
+  /* bad: an answer came, but it cannot be read */
+  if(H){const r=await H.request(Object.assign({url:APIB+p,method:m,headers:hd,connectTimeout:15000,readTimeout:45000},m==='GET'?{}:{data:body}));let d=r.data||{},bad=0;if(typeof d==='string')try{d=JSON.parse(d)}catch(e){d={};bad=1}return {status:r.status,data:d,bad}}
+  const r=await fetch(APIB+p,Object.assign({method:m,headers:hd,signal:AbortSignal.timeout(45000)},m==='GET'?{}:{body:typeof body==='string'?body:JSON.stringify(body)}));const t=await r.text();let d={},bad=0;try{d=JSON.parse(t)||{}}catch(e){bad=1}return {status:r.status,data:d,bad};
  }catch(e){return {status:0,data:{}}}
 }
 const devId=()=>DB.dev||(DB.dev=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)),save(),DB.dev);
@@ -3575,21 +3577,27 @@ au.addEventListener('pause',()=>{if(ACT.out)setTimeout(()=>{if(ACT.out&&au.pause
    merges three ways against a fingerprint of what it last saved there (DB.sb), so a change made on either side is kept:
    what changed here wins over what didn't, something new on either side is added, something removed on one side goes.
    Things that belong to the device stay on it: the sign-in, the ListenBrainz key, downloads, the alarm, caches. */
-const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs']);
+const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs','sno','sok']);
 const SYMAP=new Set(['liked','disliked','tired','skipped','artists','lastPlay','banned','stats','gp','gone']),SYID=new Set(['stations','playlists','groups']);
 const fpr=v=>{const s=JSON.stringify(v===undefined?null:v)||'';let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+s.length.toString(36)};
-const syPart=s=>Object.assign({},s,{queue:(s.queue||[]).slice(0,12),past:(s.past||[]).slice(-4)});
+/* safety3: a station not played for 14 days goes to the account without its songs: its name, starting artists, settings, what it learned and 4 covers (cov). Opened again it
+   finds fresh songs. Playlists, the station playing and Cyren's own mixes go as they are */
+const syIdle=s=>s.kind!=='playlist'&&s.id!==DB.cur&&!isAuto(s)&&nowMs()-(s.when||0)>14*DAY;
+const syPart=s=>{if(!syIdle(s))return Object.assign({},s,{queue:(s.queue||[]).slice(0,12),past:(s.past||[]).slice(-4)});
+ const x=Object.assign({},s,{now:null,queue:[],past:[]}),c=covArts(s);for(const f of ['br','fp','ex','drop','vb','used','tint'])delete x[f];if(c.length)x.cov=c;return x};
 const syFp=(k,v)=>k==='stations'?fpr(syPart(v)):fpr(v);
 /* safety1: a station is joined piece by piece. SYPLAY is what listening alone changes (what plays, what is next, counters, things worked out from the songs): never a
    change to the station, it stays with the device that has the station open, else goes with the device that played it last. SYSET are the lessons, joined one by one.
    Everything else (name, energy, years, mix) follows the device where it was changed. */
-const SYPLAY=new Set(['now','queue','past','when','plays','day','hop','trail','plan','used','remix','sl','vb','shuf','back','sub','drop','ex','ai','thr','rc','pn','hwK','feH','tint','g','lang','fp','br','fresh']),SYSET=new Set(['aw','no','ban','skp','kw','fe','tp']);
+const SYPLAY=new Set(['now','queue','past','when','plays','day','hop','trail','plan','used','remix','sl','vb','shuf','back','sub','drop','ex','ai','thr','rc','pn','hwK','feH','tint','g','lang','fp','br','fresh','cov']),SYSET=new Set(['aw','no','ban','skp','kw','fe','tp']);
 const syMark=s=>{const m={w:s.when||0};for(const f in s)if(!SYPLAY.has(f)&&f!=='id'){if(SYSET.has(f)&&isObj(s[f])){m[f]={};for(const i in s[f])m[f][i]=fpr(s[f][i])}else m[f]=syFv(f,s[f])}return m};
 /* a starting song also carries notes Cyren looked up: they are not a change */
 const seedK=x=>[x&&x.type,x&&x.t||'',x&&x.a].join('|'),syFv=(f,v)=>f==='seeds'&&Array.isArray(v)?fpr(v.map(seedK)):fpr(v);
 const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 function syLocal(){const o={};for(const k in DB)if(!SYNCOFF.has(k))o[k]=DB[k];o.stations=DB.stations.filter(s=>!s.tmp);return o}
-function syWire(o){return Object.assign({},o,{v:1,stations:o.stations.map(syPart),hist:(o.hist||[]).slice(0,300)})}
+function syWire(o){return Object.assign({v:1},o,{v:1,stations:o.stations.map(syPart),hist:(o.hist||[]).slice(0,300)})}
+/* the mark of a whole copy: the same things in another order are the same copy (two devices would otherwise send it back and forth) */
+const syOrd=v=>Array.isArray(v)?v.map(syOrd):isObj(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,k==='it'?v[k]:syOrd(v[k])])):v,syFw=w=>fpr(syOrd(w));
 function syBase(o){const b={};for(const k in o){if(k==='hist')continue;const v=o[k];
  if(SYID.has(k)&&Array.isArray(v)){b[k]={};for(const x of v)if(x&&x.id!=null)b[k][x.id]=k==='stations'?syMark(x):syFp(k,x)}
  else if(SYMAP.has(k)&&isObj(v)){b[k]={};for(const i in v)b[k][i]=fpr(v[i])}
@@ -3649,26 +3657,40 @@ function syMerge(L,R,B,moved){const out={},keep=!!moved&&!!R.syn&&fpr(R.syn)===B
   const v=b===undefined?(r!==undefined?r:l):syPick(k,l,r,b);if(v!==undefined)out[k]=v}
  return out}
 var syncing=null,syncDirty=true,syncAt=0;
-function syncNow(){if(!GATE||!DB.tok||!DB.me)return Promise.resolve();return syncing||(syncing=syncRun().then(ok=>ok&&histSync()).finally(()=>{syncing=null}))}
-async function syncRun(){
+function syncNow(force){if(!GATE||!DB.tok||!DB.me)return Promise.resolve();return syncing||(syncing=syncRun(force).then(async ok=>{if(ok||SYN.st)await histSync();return ok}).finally(()=>{syncing=null;if(sheetKind==='about'&&setPg==='acct')reAbout()}))}
+/* safety3: DB.sno keeps when the server first refused to save (never for being offline), how often, and when to try again: 5 minutes, then twice as long each time, 6 hours at
+   most. A copy it called too big (big) waits a day, unless it got smaller, the limit grew or another device saved. After a day of refusals one message says so. */
+const SYN={st:0};
+function syNo(st,len,d){const o=DB.sno||{t0:nowMs(),n:0};o.n++;o.next=nowMs()+(st===413?DAY:Math.min(6*36e5,5*6e4*2**(o.n-1)));if(st===413){o.big=len;o.at=d.at||0;o.max=d.max||0}else delete o.big;DB.sno=o;save();
+ if(nowMs()-o.t0>=DAY&&!o.told){o.told=1;toast('Your newest likes and stations are not being saved to your account.',null,{label:'Save a backup file',fn:backupNow})}}
+const syOk=()=>{delete DB.sno;DB.sok=nowMs()};
+const syHold=(len,r)=>{const o=DB.sno;return o&&nowMs()<o.next&&!(o.big&&(len<o.big||(r.data.max||0)!==o.max||(r.data.at||0)!==o.at))};
+async function syncRun(force){
+ if(!force&&DB.sno&&!DB.sno.big&&nowMs()<DB.sno.next){SYN.st=0;return}
  /* 'has anything changed since?' first (DB.sat, and DB.sw: a mark of what this device last saved): the whole copy comes only when another device saved */
  syncAt=Date.now();let r=await apiPost('sync'+(DB.sat&&DB.sw&&DB.sme===DB.me?'?at='+DB.sat:''),null,'GET');
- for(let n=0;n<3&&(r.status===200||r.status===409)&&r.data;n++){
+ /* a copy the server holds that cannot be read: it looks for itself, and sets it aside only if that is so */
+ if(r.status===200&&r.bad)r=await apiPost('sync?chk=1',null,'GET');
+ SYN.st=r.status;if(r.status>=500)syNo(r.status);
+ for(let n=0;n<3&&(r.status===200||r.status===409)&&r.data&&!r.bad;n++){
   const other=DB.sme&&DB.sme.toLowerCase()!==String(DB.me).toLowerCase();
   if(other){DB.sb={};for(const k of Object.keys(syLocal()))if(k!=='v')delete DB[k];Object.assign(DB,fresh0(),{tok:DB.tok,dev:DB.dev,tokAt:DB.tokAt,me:DB.me,own:DB.own})}
   /* 7.3: the server's storage can answer with a copy older than the one this phone last saved (it is copied around the
      world and can lag up to a minute): never merge with that, try again later */
   if(r.status===200&&!other&&r.data.at&&DB.sat&&r.data.at<DB.sat&&DB.sme===DB.me)break;
   syncDirty=false;syGone();
-  const L=syLocal(),R=r.data.db,out=R?syMerge(L,R,DB.sb||{},r.data.at!==DB.sat):L,wire=syWire(out);let fw=fpr(wire);const same=r.data.same?fw===DB.sw:R&&fw===fpr(syWire(R)),before=fpr(syWire(L));
+  const L=syLocal(),R=r.data.db,out=R?syMerge(L,R,DB.sb||{},r.data.at!==DB.sat):L,wire=syWire(out);let fw=syFw(wire);const same=r.data.same?fw===DB.sw:R&&fw===syFw(syWire(R)),before=syFw(syWire(L));
   /* 7.3: what was sent is what is remembered as saved: a like made while it is on its way is not counted as saved */
   const nb=syBase(JSON.parse(JSON.stringify(out)));
-  if(fpr(wire)!==before)syApply(out);
-  if(same){DB.sat=r.data.at;DB.sb=nb;DB.sme=DB.me;DB.sw=fw;saveNow();return 1}
+  if(fw!==before)syApply(out);
+  if(same){DB.sat=r.data.at;DB.sb=nb;DB.sme=DB.me;DB.sw=fw;syOk();saveNow();return 1}
   /* syn: a new mark with every save. An older version hands back the mark it found, which is how its saves are known (see syMap) */
-  wire.syn=nowMs().toString(36)+Math.random().toString(36).slice(2,6);nb.syn=fpr(wire.syn);const fs=fpr(wire);
-  const p=await apiPost('sync',{base:r.data.at||0,db:wire});
-  if(p.status===200){DB.syn=wire.syn;fw=fs;DB.sat=p.data.at;DB.sb=nb;DB.sme=DB.me;DB.sw=fw;saveNow();return 1}
+  wire.syn=nowMs().toString(36)+Math.random().toString(36).slice(2,6);nb.syn=fpr(wire.syn);const fs=syFw(wire);
+  /* sent as text, its length first, so the server can store it as it came */
+  const txt=JSON.stringify(wire);if(!force&&syHold(txt.length,r))break;
+  const p=await apiPost('sync',`{"base":${+r.data.at||0},"n":${txt.length},"db":${txt}}`);SYN.st=p.status;
+  if(p.status>=400&&p.status!==409&&p.status!==401)syNo(p.status,txt.length,r.data);
+  if(p.status===200){DB.syn=wire.syn;fw=fs;DB.sat=p.data.at;DB.sb=nb;DB.sme=DB.me;DB.sw=fw;syOk();saveNow();return 1}
   r=p}
  syncDirty=true}
 /* 21 Dec (H10): the saved copy above carries the newest 300 songs of history, as every version of Cyren expects; the whole history
@@ -3715,6 +3737,7 @@ async function peopleLoad(op,extra){
  if(r.status!==200){toast(r.data.error==='exists'?'That username is taken.':r.data.error==='name'?'Use 2 to 30 letters or numbers for the username.':r.data.error==='short'?'Use at least 8 characters for the password.':r.data.error==='full'?'Cyren is busy until tomorrow. Try again then.':r.status===0?'Can’t reach Cyren. Check your internet.':'That didn’t work. Try again.');return false}
  if(r.data.t){tokSet(r.data.t);DB.tokAt=nowMs();save()}PEO=r.data;reAbout();return true;
 }
+const agoText=t=>{const m=Math.floor((nowMs()-t)/6e4);return m<1?'just now':m<60?(m===1?'1 minute ago':m+' minutes ago'):m<1440?(m<120?'1 hour ago':Math.floor(m/60)+' hours ago'):'on '+when(t)};
 const when=t=>t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):'never';
 function peopleHtml(back){
  if(!PEO)return back+'<section><p class="sub">Loading…</p></section>';
@@ -3748,6 +3771,7 @@ function peopleAct(act,o){
  if(act==='poff'){const p=PEO.people.find(x=>x.n===PSel);peopleLoad('off',{name:PSel,off:!p.off}).then(ok=>{if(ok)toast(p.off?`${PSel} is back on.`:`${PSel} is turned off.`)});return true}
  if(act==='prmdev'){peopleLoad('rmdev',{name:PSel,dev:o.dataset.dev}).then(ok=>{if(ok)toast('Device removed.')});return true}
  if(act==='pdel'){toast(`Remove ${PSel}? They won’t be able to sign in.`,null,{label:'Remove',fn:()=>{const n=PSel;peopleLoad('del',{name:n}).then(ok=>{if(ok){setPg='people';reAbout();toast(`${n} removed.`)}})}});return true}
+ if(act==='savenow'){o.disabled=true;o.textContent='Saving…';(syncing||Promise.resolve()).then(()=>{syncDirty=true;return syncNow(true)}).then(ok=>{reAbout();toast(ok?'Saved to your account.':SYN.st?'Cyren’s server didn’t take it just now. Try again later.':'Can’t reach Cyren. Check your internet.')});return true}
  if(act==='signout'){apiPost('acct',{op:'out'});closeSheet();acctLock('Signed out.');return true}
  return false;
 }
@@ -5042,7 +5066,7 @@ function shuffleStations(){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-shuffle]');if(!b)return;if(b.id==='libFab'&&lkOn())likedPlay();else shuffleStations()});
 function playFresh(k){const f=DB.fresh;if(f&&f.tracks.length)playMix('fresh','Fresh finds',f.tracks,k,'Updated every Friday')}
 /* ---------- the library: pins, your own groups, sort, filter and search over stations and playlists ---------- */
-let libF='all',libQ='',swGrp='',swTip=false,stAll=false,mixOpen=false;const ownSt=s=>!isAuto(s)||!!s.keep;
+let libF='all',libQ='',swGrp='',swTip=false,stAll=false,mixOpen=false,oldOpen=false;const ownSt=s=>!isAuto(s)||!!s.keep;
 const libGet=id=>DB.stations.find(s=>s.id===id&&s.kind!=='playlist')||DB.playlists.find(p=>p.id===id)||null;
 const isPl=x=>!!x&&!x.seeds;
 const libName=x=>x.name;
@@ -5065,7 +5089,7 @@ const mixKey=x=>x.sk==='gems'?'gems':x.id==='forgot'||x.id==='wk'||x.id==='fresh
 const mixImg=(k,cls,name)=>MIXC[k]?`<span class="${cls||'cov'} mixc" aria-hidden="true"><img src="covers/${MIXC[k]}.webp" alt="" loading="lazy" decoding="async">${name?`<b>${esc(name)}</b>`:''}</span>`:'';
 function symCov(x,cls){{const m=mixImg(mixKey(x),cls);if(m)return m}let sym=null;try{sym=x.sk&&/^mood:/.test(x.sk)?MOODC[x.sk.slice(5)]:x.sk==='gems'?['#d8b43c','#5a4410',DI.gems]:x.id==='forgot'?['#c98a5a','#5a2f14',DI.wk]:/^mix:/.test(x.sk||'')?['#3a9fb0','#123f4a',DI.next]:null}catch(e){}
  return sym&&sym[2]&&!(/^mix:/.test(x.sk||'')&&covArts(x).length>=4)?`<span class="${cls||'cov'} sym" style="--m1:${sym[0]};--m2:${sym[1]}" aria-hidden="true">${sym[2]}</span>`:''}
-function covArts(x){const seen=new Set(),arts=[];for(const t of [x.now,...(x.past||[]).slice().reverse(),...(x.queue||[])]){const a=t&&t.it&&t.it.art;if(a&&!seen.has(a)){seen.add(a);arts.push(a)}if(arts.length>=4)break}return arts}
+function covArts(x){const seen=new Set(),arts=[];for(const t of [x.now,...(x.past||[]).slice().reverse(),...(x.queue||[])]){const a=t&&t.it&&t.it.art;if(a&&!seen.has(a)){seen.add(a);arts.push(a)}if(arts.length>=4)break}return arts.length||!Array.isArray(x.cov)?arts:x.cov.slice(0,4)}
 function covOf0(x){
  const c=x.tint&&x.tint[0]||'';let arts=[];
  if(!isPl(x)){const seen=new Set();for(const t of [x.now,...(x.past||[]).slice().reverse(),...(x.queue||[])]){const a=t&&t.it&&t.it.art;if(a&&!seen.has(a)){seen.add(a);arts.push(a)}if(arts.length>=4)break}
@@ -5119,6 +5143,7 @@ function libGo(id,from){
 document.addEventListener('click',e=>{
  if(!e.target.closest('#v-stations,#sheetBody'))return;
  if(e.target.closest('[data-stall]')){stAll=true;renderStations();return}
+ if(e.target.closest('[data-olds]')){oldOpen=!oldOpen;renderStations();const b=$('stList').querySelector('[data-olds]');if(b)b.focus({preventScroll:true});return}
  if(e.target.closest('[data-mixes]')){mixOpen=!mixOpen;renderStations();const b=$('stList').querySelector('[data-mixes]');if(b)b.focus({preventScroll:true});return}
  const g=e.target.closest('[data-go]');if(g){libGo(g.dataset.go,g);return}
  const m=e.target.closest('[data-more]');if(m){libMenu(m.dataset.more,m);return}
@@ -5174,7 +5199,7 @@ function libAct(act,o){
  if(act==='mkeep'&&x){if(x.keep)delete x.keep;else x.keep=1;save();closeSheet();renderStations();toast(x.keep?`${x.name} is with your stations.`:`${x.name} is back with the mixes.`);return true}
  if(act==='mpin'&&x){if(DB.pins.includes(x.id)){DB.pins=DB.pins.filter(i=>i!==x.id);toast(`${x.name} unpinned.`)}else if(DB.pins.length>=8){toast('Only 8 can be pinned. Unpin one first.');return true}else{DB.pins.push(x.id);toast(`${x.name} pinned to the top.`)}save();closeSheet();renderStations();return true}
  if(act==='mren'&&x){openSheet('Rename',renameSheet(x),null,'rename');setTimeout(()=>{const i=$('mrIn');if(i){i.focus();i.select()}},60);return true}
- if(act==='mrsave'&&x){const v=String($('mrIn').value||'').trim();if(!v){toast('It needs a name.');return true}x.name=v;save();closeSheet();renderStations();renderPlaying();toast('Renamed to '+v+'.');return true}
+ if(act==='mrsave'&&x){const v=String($('mrIn').value||'').trim();if(!v){toast('It needs a name.');return true}x.name=v;x.rn=1;save();closeSheet();renderStations();renderPlaying();toast('Renamed to '+v+'.');return true}
  if(act==='mgrp'&&x){gPick=new Set(DB.groups.filter(g=>g.ids.includes(x.id)).map(g=>g.id));openSheet('Add to a group',groupPickSheet(x),null,'gpick');return true}
  if(act==='gnew'&&x){const v=String($('ngIn').value||'').trim();if(!v){$('ngIn').focus();return true}let g=DB.groups.find(g=>g.name.toLowerCase()===v.toLowerCase());if(!g){g={id:'g'+nowMs().toString(36),name:v,ids:[]};DB.groups.push(g)}gPick.add(g.id);save();resheet(groupPickSheet(x));return true}
  if(act==='gsave'&&x){for(const g of DB.groups){const has=g.ids.includes(x.id);if(gPick.has(g.id)&&!has)g.ids.push(x.id);if(!gPick.has(g.id)&&has)g.ids=g.ids.filter(i=>i!==x.id)}save();closeSheet();renderStations();const n=DB.groups.filter(g=>g.ids.includes(x.id)).map(g=>g.name);toast(n.length?`${x.name} is in ${n.join(', ')}.`:`${x.name} is in no group.`);return true}
@@ -5230,15 +5255,19 @@ function renderStations(){
  $('news').innerHTML=newsBusy&&!news.length?loadRow('Checking for new songs…'):news.map((n,i)=>`<li><button class="row" data-news="${i}"><span class="thumb">${thumbOf(n)}</span><span class="meta"><b>New song: ${esc(n.t)}</b><small>${esc(n.a)} · ${esc(new Date(n.d+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric'}))}</small></span>${svgPlay}</button></li>`).join('')||`<li class="empty">${warm?'No new songs from your artists lately.':'Like a song and Cyren watches for new music from that artist.'}</li>`;
  /* U9 (21 Dec review): your own stations first; what Cyren made (moods, mixes, On the air) waits on one line under them. A search looks through both */
  const allS=libSort(DB.stations.filter(s=>s.kind!=='playlist'&&libMatch(s))),sts=libQ?allS:allS.filter(ownSt),mix=libQ?[]:allS.filter(s=>!ownSt(s));
- const cap=!stAll&&!libQ&&!libWide()&&sts.length>8;
+ /* safety3: stations not played for 60 days wait in one closed row. A pinned, grouped or renamed one stays with the others, and a search finds them all */
+ const idle=s=>s.id!==DB.cur&&nowMs()-(s.when||0)>60*DAY&&!DB.pins.includes(s.id)&&!DB.groups.some(g=>g.ids.includes(s.id))&&!s.rn&&!(/^[as]\|/.test(s.sk||'')&&s.seeds[0]&&s.name!==(s.seeds[0].type==='song'?s.seeds[0].t:s.seeds[0].a)+' radio');
+ const cap=!stAll&&!libQ&&!libWide()&&sts.length>8,old=libQ||cap?[]:sts.filter(idle);
+ const lastP=s=>{const d=new Date(s.when||0);return s.when?'Last played in '+d.toLocaleDateString('en-US',d.getFullYear()===new Date(nowMs()).getFullYear()?{month:'long'}:{month:'long',year:'numeric'}):'Not played yet'};
  /* 5.4 (redesign): one clean line each: a bigger cover (round for an artist), what it is, a pin when pinned, the ⋯; what's playing has a mint name and a moving bar */
  const pinI='<svg class="pinI" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="Pinned"><path d="M15 3l6 6-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z"/></svg>';
  const lrow=(x,attr,cov,round,sub)=>{const on=x.id===DB.cur&&(!isPl(x)||x.now);return `<li class="lrow${on?' on':''}"><button class="row" ${attr}><span class="thumb${round?' rnd':''}">${cov}${on?NOWB:''}</span><span class="meta"><b>${esc(x.name)}</b><small>${DB.pins.includes(x.id)?pinI:''}${sub}</small></span>${on?'<span class="vh">Playing</span>':''}</button>${moreBtn(x)}</li>`};
- const stRow=s=>{const sd=s.seeds[0],art=sd.it&&sd.it.art||(s.now&&s.now.it&&artistKey(s.now.a)===artistKey(sd.a)?s.now.it.art:'');
-  return lrow(s,`data-st="${esc(s.id)}"`,symCov(s,'thumb')||stCov(s)||thumbOf({a:sd.a,art}),sd.type!=='song'&&s.seeds.length===1,(libF==='st'?'':'Station · ')+esc((A=>{const n=A.length>2?libWide()?2:1:2;return A.slice(0,n).join(', ')+(A.length>n?'\u00a0+'+(A.length-n):'')})(s.seeds.map(x=>x.a).filter((v,i,a)=>a.indexOf(v)===i)))+(s.saved?' · Playlist\u00a0saved':''))};
+ const stRow=(s,late)=>{const sd=s.seeds[0],art=sd.it&&sd.it.art||(s.now&&s.now.it&&artistKey(s.now.a)===artistKey(sd.a)?s.now.it.art:'');
+  return lrow(s,`data-st="${esc(s.id)}"`,symCov(s,'thumb')||stCov(s)||thumbOf({a:sd.a,art}),sd.type!=='song'&&s.seeds.length===1,late===true?lastP(s):(libF==='st'?'':'Station · ')+esc((A=>{const n=A.length>2?libWide()?2:1:2;return A.slice(0,n).join(', ')+(A.length>n?'\u00a0+'+(A.length-n):'')})(s.seeds.map(x=>x.a).filter((v,i,a)=>a.indexOf(v)===i)))+(s.saved?' · Playlist\u00a0saved':''))};
  const mixOn=mix.find(s=>s.id===DB.cur);
- $('stList').innerHTML=((cap?sts.slice(0,8):sts).map(stRow).join('')+(cap?`<li style="padding-top:10px"><button class="btn" data-stall="1">Show all ${sts.length}</button></li>`:'')||`<li class="empty">${libQ?'No stations match.':'Stations you start are kept here.'}</li>`)
-  +(mix.length?`<li class="mixh"><button class="srow nav" data-mixes="1" aria-expanded="${mixOpen}"><span><b>Mixes and On the air</b><small>${mixOn?'Playing '+esc(mixOn.name)+' · ':''}${mix.length} from Cyren</small></span>${svgChev}</button></li>${mixOpen?mix.map(stRow).join(''):''}`:'');
+ $('stList').innerHTML=((cap?sts.slice(0,8):old.length?sts.filter(s=>!old.includes(s)):sts).map(s=>stRow(s)).join('')+(cap?`<li style="padding-top:10px"><button class="btn" data-stall="1">Show all ${sts.length}</button></li>`:'')||`<li class="empty">${libQ?'No stations match.':'Stations you start are kept here.'}</li>`)
+  +(old.length?`<li class="mixh"><button class="srow nav" data-olds="1" aria-expanded="${oldOpen}"><span><b>Not played lately (${old.length.toLocaleString()})</b></span>${svgChev}</button></li>${oldOpen?old.map(s=>stRow(s,true)).join(''):''}`:'')
+  +(mix.length?`<li class="mixh"><button class="srow nav" data-mixes="1" aria-expanded="${mixOpen}"><span><b>Mixes and On the air</b><small>${mixOn?'Playing '+esc(mixOn.name)+' · ':''}${mix.length} from Cyren</small></span>${svgChev}</button></li>${mixOpen?mix.map(s=>stRow(s)).join(''):''}`:'');
  const nLiked=Object.keys(DB.liked).length;
  const rp=radioPl();
  /* 5.6: four of your latest liked covers, so the card reads as a playlist and not as one song blown up */
@@ -5330,7 +5359,8 @@ function aboutSheet(){
  ${sw('clean','Skip explicit songs','',DB.clean,'id="cleanSw"')}
  ${sw('hol','Holiday songs','Off keeps Christmas and other holiday songs out of every station and chart.',DB.hol,'id="holSw"')}</section>${N()&&N().floating?`<div id="flt">${fltHtml(sw)}</div>`:''}`;
  if(setPg==='ai')return back+`<section class="rows">${sw('ai','Tell Cyren','“Say why” after you like, dislike or skip a song, and a Tell Cyren box in each station.',DB.ai!==false)}</section>${DB.aim?`<section><h3>Cyren remembers</h3><p class="sub">${esc(DB.aim)}</p><button class="btn" data-o="aimforget">Forget this</button></section>`:''}`;
- if(setPg==='acct')return back+`<section class="rows"><div class="kv srow"><span><b>Signed in as ${esc(DB.me||'')}</b><small>${DB.own?'Owner':''}</small></span><button class="btn" data-o="signout">Sign out</button></div></section>`;
+ if(setPg==='acct'){const no=DB.sno&&(DB.sno.told||nowMs()-DB.sno.t0>=DAY);return back+`<section class="rows"><div class="kv srow"><span><b>Signed in as ${esc(DB.me||'')}</b><small>${DB.own?'Owner':''}</small></span><button class="btn" data-o="signout">Sign out</button></div>
+ <div class="kv srow" id="acSaved">${no?'':DB.sok?`<i class="sic">${ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</i>`:''}<span><b>${no?'Not saving to your account':DB.sok?'Saved to your account':'Not saved to your account yet'}</b><small>${no?'Your newest likes and stations are not being saved.':''}${no&&DB.sok?' Last saved ':''}${DB.sok?agoText(DB.sok)+(no?'.':''):''}</small></span><button class="btn" data-o="savenow">Save now</button></div>${no?'<button class="srow nav" data-o="backup"><b>Save a backup file</b></button>':''}</section>`}
  if(setPg==='people'||setPg==='person')return peopleHtml(back);
  if(setPg==='lyrics')return back+`<section class="rows">${sw('lyr','Lyrics','Tap the cover to read along.',DB.lyr!==false)}${sw('ly1','Show the current lyric','',DB.ly1)}</section>`;
  if(setPg==='look')return back+`<section><p class="sub" id="lookSub">Auto follows your phone.</p><div class="seg3" role="radiogroup" aria-labelledby="lookSub">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>`<button role="radio" aria-checked="${lk===k}" data-o="look" data-m="${k}">${t}</button>`).join('')}</div></section>`;
@@ -6107,7 +6137,7 @@ $('gear').onclick=()=>{setPg='';openSheet('Settings',aboutSheet(),$('gear'),'abo
 const reAbout=()=>{if(sheetKind==='about'){resheet(aboutSheet());abkFill()}};
 let forgetArm=0,restorePend=null;
 /* a backup holds everything except the ListenBrainz key, which is a password and stays on this phone */
-const backupData=()=>{const d=Object.assign({},DB);delete d.lbt;delete d.lbq;for(const k of ['tok','dev','tokAt','me','own','sb','sat','sme','sw','hs'])delete d[k];return JSON.stringify({app:'cyphonic',v:1,when:new Date(nowMs()).toISOString(),label:APP_LABEL,db:d})};
+const backupData=()=>{const d=Object.assign({},DB);delete d.lbt;delete d.lbq;for(const k of ['tok','dev','tokAt','me','own','sb','sat','sme','sw','hs','sno','sok'])delete d[k];return JSON.stringify({app:'cyphonic',v:1,when:new Date(nowMs()).toISOString(),label:APP_LABEL,db:d})};
 const dayStr=t=>new Date(t).toLocaleDateString([],{month:'long',day:'numeric'});
 /* in the Android app, a backup by itself once a week, in the app's own folder; the phone keeps the newest three */
 async function autoBackup(){const n=N();if(!n||!n.keepBackup||BADSTART||!DB.stations.length||nowMs()-(DB.abk||0)<7*DAY)return;try{await n.keepBackup({data:backupData()});DB.abk=nowMs();save()}catch(e){}}
