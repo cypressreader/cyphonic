@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-cLIkyuQqZ0vuy9ygIK713hWHSJSpkcM03RIsQhbJ6/k=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-lilYKGJQ66pgVtODXPgc3rWyVPROfRu3L/P/q0ULr08=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -3076,7 +3076,7 @@ au.addEventListener('playing',()=>{errs=0;NET.sw=false;clearTimeout(liveT);clear
  if(r&&tr&&!tr.live&&r.k===tr.k&&r.at>2&&(r.yt===undefined||r.yt===!!au.yt&&nowMs()-r.ts<4*36e5)&&!(d>0&&r.at>d-5))au.currentTime=r.at});
 let errs=0,liveT=0,pausedAt=0;
 /* wild5: whoever paused the old song ended the wait; when it was not Cyren (a call), the new song does not start by itself either */
-au.addEventListener('pause',()=>{if(KEEP){if(au.ext)wantPlay=false;keepEnd()}});
+au.addEventListener('pause',()=>{if(KEEP){const x=au.ext;keepEnd();if(x){wantPlay=false;au.pause()/* also the end of a blend that is still fading */}}});
 au.addEventListener('pause',()=>{pausedAt=nowMs();placeSave()});
 /* a live stream that stops sending without saying so (the phone left Wi-Fi): asked for again after 12 seconds of silence */
 au.addEventListener('waiting',()=>{clearTimeout(liveT);const tr=(curSt()||{}).now;if(tr&&tr.live)liveT=setTimeout(()=>{const st=curSt();if(st&&st.now===tr&&wantPlay&&!NET.wait&&!au.paused&&au.readyState<3)netWait(st)},12*(TEST.netMs||1000))});
