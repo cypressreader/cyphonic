@@ -8,6 +8,8 @@ const mock = require('./mock'), { stamp } = require('../scripts/csp.js');
 const WWW = path.join(__dirname, '..', 'www');
 const LIVE = process.argv.includes('--live'), SHOTS = process.argv.includes('--shots');
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
+/* --part=2/6: every sixth test, starting with the second, so the whole set can run side by side on several machines */
+const [PART, PARTSN] = ((process.argv.find(a => a.startsWith('--part=')) || '--part=1/1').slice(7)).split('/').map(Number);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.json': 'application/json' };
 let native = false;
 const server = http.createServer((q, s) => {
@@ -8050,8 +8052,8 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     await ctx.close();
   };
 
-  for (const [name, fn] of Object.entries(tests)) {
-    if (ONLY && !name.toLowerCase().includes(ONLY.toLowerCase())) continue;
+  for (const [i, [name, fn]] of Object.entries(tests).entries()) {
+    if (ONLY ? !name.toLowerCase().includes(ONLY.toLowerCase()) : i % PARTSN !== PART - 1) continue;
     console.log('\n• ' + name);
     const before = failed.length, t0 = Date.now();
     try { await fn(); } catch (e) { failed.push(name + ': ' + (e.message || e).split('\n')[0]); console.log('   CRASH: ' + (e.stack || e).split('\n').slice(0, 40).join('\n   ')); }
