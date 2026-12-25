@@ -2258,7 +2258,7 @@ function fillQueue(st,want){
  if(st.queue.length<want)expand(st);
  essWant(st.queue.concat([...rtOf(st).cands.values()].slice(0,150)));
  vet(st);
- save();
+ saveSong();
 }
 /* now and then a station brings back a song you gave a thumbs up more than a month ago and haven't heard since */
 function rediscover(st,ex){
@@ -2385,6 +2385,7 @@ const au=(()=>{
   /* back online with a video still waiting for its data: it is asked to go on */
   poke(){if(me.yt&&Y.want&&Y.s===3&&Y.p&&Y.p.playVideo)try{Y.p.playVideo()}catch(e){}},
   get prepped(){return Z.ready?Z.id:''},
+  preLen(id){const o=other();return Z.ready&&Z.id===id&&o&&o.getDuration?o.getDuration()||0:0},
   /* speed3: the next song's video is really here: at least 15 seconds of it, as far as the player will say */
   held(id){const o=other();if(!id||!o||!Z.ready||Z.id!==id)return false;const f=o.getVideoLoadedFraction?o.getVideoLoadedFraction():1,d=o.getDuration?o.getDuration():0;return !(d>0)||f>.95||f*d>=15},
   /* 9.4.1: the YouTube upload playing now, and for which song */
@@ -2815,21 +2816,35 @@ const sbGet=id=>CACHE.get('sb',id,30*DAY)||[0,0];
 const blendLen=()=>IOS?0:DB.xfade===undefined||DB.xfade==='auto'?6:+DB.xfade||0;
 /* F2 (20 Dec review): Auto (the default) chooses the blend for each pair of songs. None for classical, jazz, solo acoustic and live recordings; short
    when either is hip-hop, when the keys clash, the tempos are more than 12 beats apart or the energy drops by 2 or more; long for dance and electronic
-   pairs that match in key and tempo; 6 seconds otherwise, 3 more when the song ending is pop, soul or rock from before 1990, which fades out on the record */
+   pairs that match in key and tempo; 6 seconds otherwise, 3 more when the song ending is pop, soul or rock from before 1990, which fades out on the record
+   (25 Dec, order5: and the energy is close). These are the rules when the words of either song are not known in time; with them, joinLen lets the words decide */
+const DANCE=/dance|electronic|electro\b|house|techno|trance|ambient|\bedm\b|dubstep|drum (and|&|n) bass/i;
+/* dance music by the store's label, or by what the artist is known for (at least half of the style words) */
+const danceOf=tr=>{if(DANCE.test(tr.it&&tr.it.g||''))return true;const T=CACHE.get('atag',artistKey(tr.a));if(!T||!T.length)return false;let n=0,h=0;for(const [g,c] of T){n+=c;if(DANCE.test(g))h+=c}return h>=n/2};
+/* how well two songs go together: 2 close energy, fitting keys and nearly the same speed (within 4%), 1 without the speed, 0 otherwise or not measured */
+function pairFit(a,b){const x=sndOf(a),y=sndOf(b),ka=keyIn(a),kb=keyIn(b);if(!x||x.est||!y||y.est||!(Math.abs(x.en-y.en)<2)||!ka||!kb||keyFit(ka,kb)<1)return 0;return x.bpm&&y.bpm&&bpmD(x.bpm,y.bpm)<=Math.min(x.bpm,y.bpm)*.04?2:1}
 const xfAuto=()=>!IOS&&DB.smooth!==false&&(DB.xfade===undefined||DB.xfade==='auto');
 function blendFor(a,b){if(!xfAuto()||!a||!b)return blendLen();
  const ga=a.it&&a.it.g||'',gb=b.it&&b.it.g||'',fa=ga?fam(ga):'',fb=gb?fam(gb):'',two=ga+' '+gb;
  if(fa==='classical'||fb==='classical'||fa==='jazz'||fb==='jazz'||/singer|acoustic|ambient.*classical|new age/i.test(two)&&!/pop|rock/i.test(two)||/\blive\b/i.test(verTail(a.t)+verTail(b.t)))return 0;
  const x=sndOf(a),y=sndOf(b),rx=x&&!x.est,ry=y&&!y.est,clash=keyFit(keyIn(a),keyIn(b))<1,far=!!(rx&&ry&&x.bpm&&y.bpm&&bpmD(x.bpm,y.bpm)>12),drop=!!(rx&&ry&&x.en-y.en>=2);
  if(fa==='hiphop'||fb==='hiphop'||clash||far||drop)return 3;
- if(/dance|electronic|house|techno|trance|ambient/i.test(ga)&&/dance|electronic|house|techno|trance|ambient/i.test(gb)&&rx&&ry&&x.bpm&&y.bpm&&keyIn(a)&&keyIn(b))return 11;
- const ya=yearOf(a);return ya&&ya<1990&&/^(pop|soul|rock)$/.test(fa)?9:6}
+ if(pairFit(a,b)===2&&danceOf(a)&&danceOf(b))return 10;
+ const ya=yearOf(a);return ya&&ya<1990&&/^(pop|soul|rock)$/.test(fa)&&rx&&ry&&Math.abs(x.en-y.en)<2?9:6}
 /* 21 Dec: Auto never blends over the last sung line. With timed words for this song, the line is let finish (about 4 seconds, or up to the mark where the words end) and the blend
    takes what is left; under 1.5 seconds there is none and the next song simply follows. A next song that sings within 2 seconds gets a short blend */
 function blendSung(xf,end,nx){if(!xf||!xfAuto()||LY.k!==((curSt()||{}).now||{}).k)return xf;
- if(lyrTimed()){const L=lrcParse(LY.d.s),o=lyrShift();let i=L.length-1;while(i>=0&&!L[i][1].trim())i--;if(i>=0)xf=Math.min(xf,Math.max(0,end-o-(L[i+1]?Math.min(L[i+1][0],L[i][0]+8):L[i][0]+4)))}
- const n=nx&&CACHE.get('lrc2',nx.k,30*DAY),f=n&&n.s&&!(n.du&&nx.it&&nx.it.ms&&Math.abs(n.du-nx.it.ms/1000)>3)&&lrcParse(n.s).find(x=>x[1].trim());if(f&&f[0]<=2)xf=Math.min(xf,3);
- return xf<1.5?0:xf}
+ const e=endRoom(end),s=startRoom(nx);if(e!==null)xf=Math.min(xf,e);if(s!==null&&s<=2)xf=Math.min(xf,3);return xf<1.5?0:xf}
+/* the seconds of music after the last sung line of the song that plays (the words must fit the video's length), up to `end`; null when not known */
+function endRoom(end){if(LY.k!==((curSt()||{}).now||{}).k||!lyrTimed())return null;const L=lrcParse(LY.d.s),o=lyrShift();let i=L.length-1;while(i>=0&&!L[i][1].trim())i--;
+ return i<0?null:Math.max(0,end-o-(L[i+1]?Math.min(L[i+1][0],L[i][0]+8):L[i][0]+4))}
+/* the seconds before the next song sings. Its video may start past a spoken opening: when the words are timed for the whole video, that part is not heard */
+function startRoom(nx,id){const n=nx&&CACHE.get('lrc2',nx.k,30*DAY);if(!n||!n.s)return null;const ms=nx.it&&nx.it.ms?nx.it.ms/1000:0,v=id?au.preLen(id):0,near=d=>d>0&&n.du>0&&Math.abs(n.du-d)<=3,o=id?sbGet(id)[0]:0;
+ if(n.du&&(ms||v)&&!near(ms)&&!near(v))return null;const f=lrcParse(n.s).find(x=>x[1].trim());return f?Math.max(0,f[0]-(o&&near(v)&&!near(v-o)?o:0)):null}
+/* order5 (25 Dec): how long this pair blends. The new voice comes in as the old song ends: the smaller of the two rooms, at least 3 seconds (less only to let the last line finish, none under 1.5),
+   at most 6, 8 when energy and keys fit, 10 when the speed fits too; hip-hop 6. Without timed words for both, the rules of blendFor */
+function joinLen(a,nx,end,id){if(albumNext(a,nx))return 0;const x0=blendFor(a,nx);if(!x0||!xfAuto())return x0;const e=endRoom(end),s=startRoom(nx,id);if(e===null||s===null)return blendSung(x0,end,nx);
+ const hip=[a,nx].some(t=>t.it&&t.it.g&&fam(t.it.g)==='hiphop'),x=Math.min(e,Math.max(3,s),hip?6:[6,8,10][pairFit(a,nx)]);return x<1.5?0:x}
 const lyAsked=new Set();
 const albumNext=(a,b)=>!!(a&&b&&a.it&&b.it&&a.it.alb&&a.it.alb===b.it.alb&&artistKey(a.a)===artistKey(b.a)&&a.it.n&&b.it.n===a.it.n+1);
 function songEnd(tr,d){if(!au.yt||!tr||!(d>0))return d;const id=au.src.slice(-11),e=sbGet(id)[1];if(e>30&&e<d-.5)d=e;if(!tr.it||!tr.it.ms||tr.it.ov)return d;const ms=tr.it.ms/1000;return d-ms>6&&CACHE.get('yta',id)?ms+1.5:d}
@@ -2840,7 +2855,7 @@ function blendTick(){
  /* Up next can change after a song starts: the song now first in line is looked up once */
  if(nx&&!IOS&&!ids&&!nxAsked.has(nx.k)&&ytWanted()){nxAsked.add(nx.k);(nx.it?Promise.resolve(nx.it):ensureIT(nx,false)).then(x=>x&&ytFind(nx,x)).catch(()=>{})}
  if(ids&&ids.length&&(t>15||end-t<35)){au.prep(ids[0]);sbOf(ids[0]);if(DB.lyr!==false&&xfAuto()&&!lyAsked.has(nx.k)){lyAsked.add(nx.k);lyricsOf(nx).catch(()=>{})}}
- const x0=albumNext(st.now,nx)?0:blendFor(st.now,nx),xf=x0&&end-t<=x0?blendSung(x0,end,nx):x0,ready=!!(ids&&ids.length&&au.prepped===ids[0]);
+ const xf=end-t<=14?joinLen(st.now,nx,end,ids&&ids[0]):0,ready=!!(ids&&ids.length&&au.prepped===ids[0]);
  if(xf&&ready&&end-t<=xf&&!SLEEP.end){leftTok=tok;songDone(st,xf);return}/* 8.0: the last song before the sleep timer plays to its end and fades */
  if(end<d-.5&&t>=end){leftTok=tok;songDone(st,0)}
 }
@@ -3015,9 +3030,9 @@ au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);documen
 for(const e of ['play','pause'])au.addEventListener(e,()=>bgGo());document.addEventListener('visibilitychange',()=>bgGo());
 /* pause always means stop, whatever Cyren is doing: playing, finding the next song, waiting for the connection, or between two songs */
 function pauseNow(){wantPlay=false;if(WAKE.ring){WAKE.ring=false;/* the alarm's chime waits for music that will not come now */const n=N();if(n&&n.wakeOff)n.wakeOff().catch(()=>{})}
- NET.wait=false;NET.g0=0;clearTimeout(NET.t);if(skipT){clearTimeout(skipT);skipT=0}
+ NET.wait=false;NET.g0=0;clearTimeout(NET.t);const sk=SOFT.skip;if(skipT){clearInterval(skipT);skipT=SOFT.skip=0}
  /* a quarter-second fade on pause and on play, so nothing clicks */
- if(!loadingNow&&!au.paused&&!IOS&&DB.smooth!==false){SOFT.out=nowMs();SOFT.in=0;volTick();setTimeout(()=>{if(!wantPlay)au.pause();SOFT.out=0},260)}else au.pause();
+ if(!sk&&!loadingNow&&!au.paused&&!IOS&&DB.smooth!==false){SOFT.out=nowMs();SOFT.in=0;volTick();setTimeout(()=>{if(!wantPlay)au.pause();SOFT.out=0},260)}else au.pause();
  renderPreview();keepAlive()}
 function togglePlay(){
  const st=curSt();if(!st||!st.now)return;
@@ -3424,7 +3439,8 @@ function skipWeight(pos,d){if(pos<=0)return 1;/* skipped before it began: a plai
 let skipT=0;
 $('next').onclick=()=>{
  if(skipT)return;
- if(!TEST.fast&&!IOS&&DB.smooth!==false&&!au.paused&&!au.ended&&!loadingNow&&curSt()&&curSt().now){SOFT.out=nowMs();SOFT.in=0;volTick();skipT=setTimeout(()=>{skipT=0;SOFT.out=0;skipNow()},170);return}
+ if(!TEST.fast&&!IOS&&DB.smooth!==false&&!au.paused&&!au.ended&&!loadingNow&&curSt()&&curSt().now){/* order8: silent in 0.15 seconds, on a clock of its own, and only then the change */
+  const t0=performance.now(),v=au.volume,my=tok;SOFT.in=0;SOFT.skip=1;skipT=setInterval(()=>{const r=Math.min(1,(performance.now()-t0)/150);au.volume=v*(1-r)*(1-r);if(r<1)return;clearInterval(skipT);skipT=SOFT.skip=0;if(my===tok)skipNow()},20);return}
  skipNow()};
 function skipNow(){
  const st=curSt();if(!st||!st.now)return;const tr=st.now;wantPlay=true;st.thr=0;
@@ -3987,6 +4003,8 @@ function songL(tr,yt){if(!tr)return null;const n=x=>typeof x==='number',g=CACHE.
  if(!yt&&clip!==null)return clip;return g?g-.8:d&&n(d[2])?-18-d[2]:e&&n(e[2])?-18-e[2]:clip}
 function levelOf(){
  if(DB.level===false)return 1;
+ /* order8: a radio station's loudness is not known; six measured -8 to -22, most of them loud: 6 dB down, so a loud one does not jump out */
+ if(((curSt()||{}).now||{}).live)return .5;
  const st=curSt(),yt=au.yt,L=(st&&st.id==='album'&&st.lvl!==undefined?st.lvl:songL(st&&st.now,yt))??(yt?-14:-10);
  return Math.pow(10,clamp(-18-(yt?Math.min(L,-14):L),-14,0)/20);
 }
@@ -4000,6 +4018,7 @@ function dzGain(tr){const L=dzGain.live=dzGain.live||new Set();if(!DB.tok||TEST.
   const r=await apiPost('dz/track/'+(+String(hit.id).replace(/\D/g,'')),null,'GET');if(r.status===200&&r.data&&r.data.id)CACHE.set('dzg',tr.k,Math.round((+r.data.gain||0)*10)/10)})().catch(()=>{}).finally(()=>L.delete(tr.k))}
 let volT=0,LV={k:'',v:1,to:1};
 function volTick(){
+ if(SOFT.skip)return;
  const t=au.currentTime||0,d=au.duration,now=nowMs(),bt=(Date.now()-au.blendT)/1000;let f=1;
  if(DB.smooth!==false){const st=curSt(),tr=st&&st.now,pv=st&&st.past&&st.past[st.past.length-1];
   /* 8.0: a blend keeps its loudness through the middle (a sine curve in, a cosine out; a straight line dipped by 3 dB), and a full song starts
@@ -4007,7 +4026,11 @@ function volTick(){
   /* 21 Dec: measured from the moment the blend began, not from the place in the song (a skipped opening starts it at 0:20, at full volume), and over once it is done */
   if(au.blendIn&&bt>=au.blendIn)au.blendIn=0;
   if(au.blendIn)f=Math.sin(bt/au.blendIn*1.5708);else if(!albumNext(pv,tr))f=Math.min(1,t/(au.yt?.25:1.5));
-  if(d>0&&isFinite(d)&&!albumNext(tr,st&&st.queue[0])&&!(blendLen()&&au.prepped&&!SLEEP.end))f=Math.min(f,Math.max(0,(songEnd(tr,d)-t)/2.5))}
+  /* order8: when Cyren ends a song before its video does (talk, applause) and no blend comes, the last 1.5 seconds fade, 3 for a live recording; never over a sung line. A song that ends by itself is left as it was */
+  const nx=st&&st.queue[0];if(d>0&&isFinite(d)&&!albumNext(tr,nx)){const e=songEnd(tr,d),cut=au.yt&&e<d-.5;
+   if(e-t<=14){const L=nx&&nx.it&&ytLive(nx,ytHit(nx)),rd=blendLen()&&au.prepped&&!SLEEP.end;
+    if(!rd||cut&&!(L&&L[0]===au.prepped&&joinLen(tr,nx,e,L[0]))){let w=2.5;if(cut){const r=endRoom(e);w=/\blive\b/i.test(verTail(tr.t))?3:1.5;if(r!==null)w=Math.min(w,r)}
+     if(w>.05)f=Math.min(f,Math.max(0,(e-t)/w))}}}}
  if(SOFT.out)f*=Math.max(0,1-(now-SOFT.out)/250);else if(SOFT.in){const r=(now-SOFT.in)/250;if(r>=1)SOFT.in=0;else f*=Math.max(0,r)}
  if(SLEEP.at){if(now>=SLEEP.at){sleepStop();return}f*=Math.min(1,(SLEEP.at-now)/12000)}
  /* the wake-up alarm starts quietly and reaches full volume over a minute */
@@ -5489,7 +5512,7 @@ function aboutSheet(){
  const row=(pg,t,val,o,i,sub)=>`<button class="srow nav" data-o="${o||'setp'}" data-pg="${pg}">${i?`<i class="sic">${ic(i)}</i>`:''}<span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><em>${val||''}</em>${svgChev}</button>`;
  const back=`<button class="sback" data-o="setp" data-pg=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Settings</button>`;
  if(setPg==='play')return back+`<section class="rows">${ytHttp()?IYT()?sw('ytI','Full songs','From YouTube, while Cyren is on screen: tap the video once to start. With the screen locked, 30-second previews play.',DB.ytI===true,'id="ytSw"'):sw('yt','Full songs',natHttp()?'From YouTube. Off plays 30-second previews.':'From YouTube. They stop when an iPhone locks.',DB.yt!==false,'id="ytSw"'):''}
- ${IOS?'':`<div class="kv srow"><span><label for="chg"><b>Song changes</b></label></span><select id="chg" name="chg" ${SEL}>${[['off','Off'],['fade','Fade'],['auto','Blend, Cyren chooses'],['3','Blend 3 seconds'],['6','Blend 6 seconds'],['12','Blend 12 seconds']].map(([k,t])=>`<option value="${k}" ${chgOf()===k?'selected':''}>${t}</option>`).join('')}</select></div>
+ ${IOS?'':`<div class="kv srow"><span><label for="chg"><b>Song changes</b></label></span><select id="chg" name="chg" ${SEL}>${[['off','Off'],['fade','Fade'],['auto','Cyren chooses'],['3','Blend 3 seconds'],['6','Blend 6 seconds'],['12','Blend 12 seconds']].map(([k,t])=>`<option value="${k}" ${chgOf()===k?'selected':''}>${t}</option>`).join('')}</select></div>
  ${sw('level','Even volume','Plays loud and quiet songs at about the same level.',DB.level!==false)}`}
  ${sw('clean','Skip explicit songs','Plays clean versions where they exist and skips the rest. Uses Apple’s and Deezer’s labels. A few songs have none.',DB.clean,'id="cleanSw"')}
  ${sw('hol','Holiday songs','Off keeps Christmas and other holiday songs out of every station and chart.',DB.hol,'id="holSw"')}</section>${N()&&N().floating?`<div id="flt">${fltHtml(sw)}</div>`:''}`;
