@@ -90,6 +90,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/space for Cyren is full/.test(r2), 'when nothing fits, Cyren says so: ' + r2);
     await ctx.close();
   };
+  tests['words1: About, Backup and Your listening say what is kept where, and who gets what'] = async () => {
+    const src = fs.readFileSync(path.join(__dirname, '../www/index.html'), 'utf8');
+    ok(!/No account\.|(stays|lives) on this phone/i.test(src), 'nothing claims that there is no account or that all stays on the phone');
+    const { ctx, page } = await open(); await gear(page, 'about'); const ab = (await text(page, '#sheetBody')).replace(/\n+/g, ' | ');
+    ok(/kept on this device and with your Cyren account/.test(ab) && /Who gets what/.test(ab) && /Your username, password, devices and number of requests/.test(ab), 'About says where things are kept, and that whoever runs this Cyren can see the password: ' + ab); await shot(page, 'words1');
+    /* every outside server the app asks by itself has its name in About; a link that only opens a page elsewhere needs none */
+    const NAME = { 'itunes.apple.com': 'Apple', 'rss.marketingtools.apple.com': 'Apple', 'cdn-images.dzcdn.net': 'Deezer', 'www.youtube.com': 'YouTube', 's.ytimg.com': 'YouTube', 'www.youtube-nocookie.com': 'YouTube', 'api.listenbrainz.org': 'ListenBrainz', 'labs.api.listenbrainz.org': 'ListenBrainz', 'musicbrainz.org': 'MusicBrainz', 'acousticbrainz.org': 'AcousticBrainz', 'coverartarchive.org': 'Cover Art Archive', 'lrclib.net': 'LRCLIB', 'sponsor.ajay.app': 'SponsorBlock', 'radio-browser.info': 'Radio Browser', 'en.wikipedia.org': 'Wikipedia', 'query.wikidata.org': 'Wikidata', 'api.github.com': 'GitHub', 'github.com': 'GitHub', 'raw.githubusercontent.com': 'GitHub' };
+    const LINK = ['music.apple.com', 'music.youtube.com', 'open.spotify.com', 'www.tunemymusic.com', 'listenbrainz.org', 'cypressreader.com'];
+    const hosts = [...new Set([...src.matchAll(/https:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)].map(m => m[1].replace(/^.*\.(radio-browser\.info)$/, '$1')))].filter(h => !LINK.includes(h));
+    const lost = hosts.filter(h => !NAME[h] || !ab.includes(NAME[h])); ok(hosts.length > 12 && !lost.length, 'About names every service Cyren asks; missing: ' + lost);
+    await S(page, () => { setPg = 'backup'; reAbout(); }); ok(/Your account keeps your stations\. A backup file is a second copy/.test(await text(page, '#sheetBody')), 'Backup says the account keeps the stations');
+    await S(page, () => { closeSheet(); DB.stats = {}; DB.sd = {}; statM = ''; openSheet('Your listening', statsSheet(), null, 'stats'); }); ok(/It is kept with your account\./.test(await text(page, '#sheetBody')), 'Your listening says so too');
+    await ctx.close();
+  };
   tests['21 Dec: a nearly full phone lets go of the oldest, cheapest notes first'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 120 } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await sleep(1800);
@@ -1037,7 +1051,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const A = await R.dev('d0', { ...old, stations: [STN('s1', { now: TR('Dreams', 'Fleetwood Mac') })], cur: 's1' });
       for (const bad of [500, 'offline', 503]) { R.bad = bad; await S(A, t => { DB.tokAt = t; ACT.fail = false; }, old.tokAt); await ask(A); ok(!await gate(A) && await S(A, () => !!DB.tok), 'eight days away and the server answers ' + bad + ': still signed in, nothing locked'); }
       await A.reload(); await A.waitForFunction(() => !!window.__cy); await S(A, () => acctCheck()); await gear(A);
-      ok(await A.locator('#srvLost').isVisible() && /^Cyren’s server hasn’t answered since \w+ \d+\s+Music still works\. Your stations are safe on this phone\.\s+Save a backup$/.test(await text(A, '#srvLost')), 'Settings says so: ' + (await text(A, '#srvLost')).replace(/\n+/g, ' | ')); await shot(A, 'survival1');
+      ok(await A.locator('#srvLost').isVisible() && /^Cyren’s server hasn’t answered since \w+ \d+\s+Music still works\. Your stations are safe on this device\.\s+Save a backup$/.test(await text(A, '#srvLost')), 'Settings says so: ' + (await text(A, '#srvLost')).replace(/\n+/g, ' | ')); await shot(A, 'survival1');
       { const b = await A.locator('#srvLost button').boundingBox(); ok(b.height >= 44, 'the button is easy to tap'); }
       await S(A, () => { window.__lastExport = null; }); await A.click('#srvLost button'); await A.waitForFunction(() => !!window.__lastExport); ok(await S(A, () => !/"tok"/.test(window.__lastExport.data)), 'and saves a backup, without the sign-in');
       R.bad = 0; await S(A, () => dispatchEvent(new Event('online'))); await A.waitForFunction(() => !document.getElementById('srvLost'), null, { timeout: 8000 }); ok(true, 'back online it asks again, and the message goes'); await S(A, () => closeSheet());
