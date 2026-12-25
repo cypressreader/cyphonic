@@ -5632,6 +5632,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(o.raw + ' ' + o.at49 + ' ' + o.at50 + ' ' + o.unsure + ' ' + o.pair, '{"bpm":120,"en":5,"own":true} 5 6 0 1:4,6', 'F6: from 50 pairs on the phone’s readings are moved onto the library’s scale; an unsure tempo is ignored');
     await ctx.close();
   };
+  tests['programs7: a mood is one recipe on Home and Explore, Workout keeps ballads out, Focus takes one song in three without words'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } }); await page.waitForSelector('#v-start.on'); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    const o = await S(page, () => { const c = window.__cy, o = {}, s = { id: 'sh', sk: 'shuffle', seeds: [{ type: 'artist', a: 'Tame Impala' }], energy: 3, adv: 20, queue: [], aw: {} }, L = mymList(), g = k => L.find(x => x[0] === k);
+      o.turn = [mymSet(s, g('focus')), s.mid, JSON.stringify(s.fe) === JSON.stringify(MOODR.focus.fe), s.mr.bpm.join('-'), s.mr.vo, mymSet(s, g('focus')), mymSet(s, g('chill')), s.mr.bpm.join('-'), mymSet(s, g('')), s.fe, s.mr, s.mid].join();
+      const cur = c.curSt(), w = { id: 'wo', sk: 'mood:workout', name: 'Workout', energy: 5, seeds: cur.seeds, aw: {}, queue: [], fe: MOODR.workout.fe, mr: MOODR.workout }; DB.stations.push(w);
+      CACHE.set('snd', 'soft', [80, 3.4]); CACHE.set('snd', 'hard', [150, 9]); CACHE.set('snd', 'odd', [150, 8.6]); CACHE.set('snd2', 'x|odd', [150, 3, 1]); CACHE.set('bal', 'bal', 1);
+      const sc = (st, r, t, relax) => scoreC(st, { k: 'x|' + (t || r), t: t || r, a: 'Metallica', r, src: 'own', rank: 1, by: 'x' }, { ex: new Set(), last: '', cnt: {}, relax: !!relax, ...panelCtx(st, null), ra: null });
+      o.soft = [sc(w, 'soft') < 0, sc(w, 'soft', '', 1) < 0, sc(w, 'odd') < 0, sc(w, 'hard') > 0, sc(cur, 'soft') > 0].join();
+      const plain = sc(w, 'nob', 'plain'), bal = sc(w, 'bal', 'plain'); o.bal = +(bal / plain).toFixed(2); DB.liked['x|plain'] = { t: 'plain', a: 'Metallica', sid: 'wo', ts: 1, r: '' }; o.liked = sc(w, 'bal', 'plain') >= plain; o.bal2 = ballad({ t: 'Nothing (Acoustic)' }) && !ballad({ t: 'Nothing' });
+      DB.liked = {}; const add = (a, e, n) => { for (let i = 0; i < n; i++) { CACHE.set('snd', a + i, [120, e]); DB.liked[a + i] = { t: 't' + i, a, r: a + i, sid: 'q', ts: 1 }; } }; add('Quiet Q', 3, 4); add('Loud L', 9, 4); o.first = liveFirst(['Quiet Q', 'Nobody N', 'Loud L']).join();
+      AIRD = AIRD || { st: {} }; AIRD.st.S18 = { s: Array.from({ length: 30 }, (_, i) => ['Rain ' + i, 'Beat ' + i, 'p']) }; const f = { id: 'fo', sk: 'mood:focus', name: 'Focus', energy: 2, seeds: cur.seeds, aw: {}, queue: [], mode: 'familiar' }; DB.stations.push(f); for (const c of rtOf(cur).cands.values()) addCand(f, Object.assign({}, c, { r: '' })); fillQueue(f);
+      const Q = f.queue.map(q => +(q.src === 'rain')); o.rain = [Q.length, Q.reduce((a, b) => a + b, 0) >= 2, Q.some((x, i) => x && (Q[i + 1] || Q[i + 2])), whyText(f, { src: 'rain', a: 'b', t: 'c' })].join(); return o; });
+    eq(o.turn, 'true,focus,true,55-125,1,false,true,55-118,true,,,', 'the button under My Cyren sets the whole recipe of the mood of that name, and Anything lets go of it');
+    eq(o.soft, 'true,true,true,true,true', 'Workout never plays a song measured at 4 or lower, nor one two readings disagree on; other stations do');
+    ok(o.bal === .2 && o.liked && o.bal2, 'an unmeasured ballad or acoustic take gets a fifth of its chance, unless you liked it there: ' + o.bal);
+    eq(o.first, 'Loud L,Nobody N,Quiet Q', 'Workout starts from the artists with the most lively songs');
+    eq(o.rain, '12,true,false,From Rainy Window Beats', 'Focus: up to one song in three from Rainy Window Beats');
+    await ctx.close();
+  };
   tests['order2: energy follows how a song feels, old numbers go, every waiting song is measured, a mood holds its mood and opens with a measured song'] = async () => {
     /* real readings of four songs */
     const ab = { nosur: { bpm: 154.31, loud: .941, dn: .995, on: 3.059, relax: .964, acou: .933, aggr: 0, sad: .485, happy: .531 }, take: { bpm: 166.65, loud: .87, dn: 1.246, on: 4.665, relax: .003, acou: .055, aggr: .088, sad: .221, happy: .758 }, roads: { bpm: 152.1, loud: .923, dn: 1.132, on: 3.769, relax: .842, acou: .888, aggr: .004, sad: .591, happy: .546 }, slayer: { bpm: 90.6, loud: .96, dn: 1.103, on: 2.005, relax: .809, acou: .096, aggr: 0, sad: .07, happy: .34 } };

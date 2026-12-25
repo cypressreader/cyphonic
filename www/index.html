@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-/BelTID/lGJJK1rQX9aYPQ8+nKhFTBkqO9HEoNQJaMk=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-PrccrxMtrP3/mAZsEJGz5yP0MtcJIuh97248yC+mYVc=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1396,7 +1396,7 @@ function saveNow(){clearTimeout(saveT);clearTimeout(songT);clearTimeout(allT);sa
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
 /* small caches of what the free services answered, so a station restarts fast and they are asked less */
-const CACHE={caps:{dzrel:120,atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs2:1500,nat:300,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,lrc2:80,lrc3:80,vis:400,lrc:80,wiki:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
+const CACHE={caps:{dzrel:120,bal:1500,atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs2:1500,nat:300,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,lrc2:80,lrc3:80,vis:400,lrc:80,wiki:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
  /* H1: until 21 Dec a 'busy' answer was written down as 'there is nothing' (0): in these kinds of notes every such answer is
     forgotten once and asked again. '~1' marks a note book already cleaned (its date keeps it from ever being the oldest) */
  zero:['cred3','lab','roots','facts','wiki','lrc2','ver','dzg','it','ytx'],/* 25 Dec: every old 'not on Apple' and 'nothing would play' note goes once too: some were written while a service was away */
@@ -2311,6 +2311,8 @@ function scoreC(st,c,ctx){
   if(ctx.al&&ctx.al.size&&ctx.al.get(albK(c))>=2&&!c.tag&&!byStar(starOf(st),c))return -1}
  if(bannedA(st,ak)||(st.no&&st.no[k])||(st.ex&&st.ex[k])||!fits(st,c))return -1;
  if(!ctx.relax&&ctx.dt!=null&&offDial(c,ctx.dt))return -1;
+ const mid=moodId(st);if(mid==='workout'&&softSong(c))return -1;
+ if(c.src==='rain'&&(mid!=='focus'||ctx.rn))return -1;
  if(st.gem&&!c.tag&&(!ctx.relax||rtOf(st).cands.size>=60)&&famousC(c))return -1;
  if(st.sk==='shuffle'&&DB.stations.some(x=>(x.no&&x.no[k])||(x.ban&&x.ban[ak])))return -1;
  const seen=!ctx.relax&&ctx.n50&&!mine&&!c.tag&&c.src!=='seed'&&ctx.n50.get(shortA(ak))||0;if(ctx.sml&&seen>=4)return -1;
@@ -2334,6 +2336,7 @@ function scoreC(st,c,ctx){
  /* their well-known and lesser-known songs take turns; each of their last four songs from the same album halves the chance of one more */
  if(mine&&ctx.star&&c.src!=='seed'&&!c.tag){if(!deep){const big=c.rank<10&&!c.dc;w=(ctx.less&&!st.hits?!big:big)?1-Math.min(c.rank,60)*.006:.12;if(![ctx.star,shortA(ctx.star)].includes(shortA(ak))&&!ak.startsWith(ctx.star))w*=.4/* shared with another act: their own songs first */}if(ctx.sal)w*=Math.pow(.45,ctx.sal.filter(x=>x===albK(c)).length)}
  if(!deep)w*=known?1-.7*adv:1+.35*adv;
+ if(mid==='workout'&&ballad(c)&&!esx(c.k)&&!(LK0&&LK0.sid===st.id))w*=.2;if(c.src==='rain')w*=1.4;
  if(st.gem&&!c.tag){const f=dzFans(ak);w*=f&&f<=5e4?1.6:!f&&!(c.r&&CACHE.get('pop',c.r))?.5:1}
  /* 6.3 fix (David's photo: a row of "Playing less" songs): an artist you've been skipping is never a "known" pick for the clock: it is held back in both kinds of slot */
  if(!c.tag&&!deep&&!isAuto(st)&&ctx.slot!=null){const want=CLOCK[adv<.3?0:adv<.6?1:2][ctx.slot],cool=!DB.liked[k]&&((ar&&ar.w<0)||((st.aw||{})[ak]<0)),fam2=!cool&&(c.src==='own'||c.src==='seed'||(bel&&(known||!!LK)));if(cool||(want&&!fam2))w*=.35;else if(!want&&fam2)w*=.6}
@@ -2442,7 +2445,7 @@ function panelCtx(st,prev){const rt=rtOf(st),q=st.queue||[];
  const al=new Map();if(starOf(st))seq.slice(-24).forEach(x=>{const a=albK(x);if(a)al.set(a,(al.get(a)||0)+1)});
  const div={dec:{},fam:{},n:0};for(const x of q.slice(-6)){div.n++;const y=yearOf(x);if(y)div.dec[Math.floor(y/10)]=(div.dec[Math.floor(y/10)]||0)+1;const f=x.it&&x.it.g&&fam(x.it.g);if(f)div.fam[f]=(div.fam[f]||0)+1}
  const pit=prev&&prev.it;
- return {...starCtx(st,seq),dt:dialT(st),ra,rt:T,al,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,pop:popLevel(),n50:last50(st),sml:smallSt(st)}}
+ return {...starCtx(st,seq),dt:dialT(st),ra,rt:T,al,vb:st.vb&&st.vb.length?vbLive(st).map(r=>vbPrep(r,st)):null,psy:syVec((esx(x0(prev).k)||{}).sy),turn:(st.thr||0)%4===3,pn:rt.cands.size>=40&&st.kind!=='playlist'?plays30():null,slot:(st.ai||0)%4,echo:rt.echo,af:rt.af,pf:pit&&pit.g?fam(pit.g):'',pa:prev?artistKey(prev.a):'',plong:!!(pit&&pit.ms>420000),mood:moodOf(prev),div,rn:seq.slice(-2).some(x=>x.src==='rain'),pop:popLevel(),n50:last50(st),sml:smallSt(st)}}
 const x0=x=>x||{};
 /* a small station: its fans' lists name fewer than ten songs. No other artist more than four times in fifty there, and more similar artists are asked for */
 function smallSt(st){const rt=rtOf(st);if(rt.smN!==rt.cands.size){rt.smN=rt.cands.size;let n=0;for(const c of rt.cands.values())if(c.src==='fans'&&!c.dzo&&!c.tag&&++n>9)break;rt.sm=n<10}return rt.sm&&!isAuto(st)&&!rt.loading}
@@ -2485,7 +2488,7 @@ function pickOne(st,ex,last,cnt){
 }
 function fillQueue(st,want){
  if(!st)return;st.queue=st.queue||[];
- if(st.kind==='playlist')return;
+ if(st.kind==='playlist')return;rainAdd(st);
  want=want||12; /* 5.8 (David): twelve songs to look over, not six */
  /* 7.4: songs picked only because nothing else was there yet (the same artist again and again) make room once the pool has grown */
  {const n=rtOf(st).cands.size;if(st.queue.slice(1).some(q=>q.rx&&n>q.rx))st.queue=st.queue.filter((q,i)=>!i||!q.rx||n<=q.rx)}
@@ -2517,14 +2520,22 @@ function rediscover(st,ex){
 /* the energy a mood, the Energy dial, 'Too loud' or the wind down asks for now; null when nothing does */
 const dialT=st=>{const w=windAt(st);return w!=null?w:calmOf(st)?arcTarget(st):st.energy&&st.energy!==3?ETARGET[st.energy-1]:null};
 /* order2: measured, and far from that. A heavy band's calm song counts as calm here: it has no place in Workout */
+/* programs7: Workout never plays a song measured at energy 4 or lower, whoever sings it, nor one whose two readings (the library's and Cyren's own) are 4 or more apart */
+const softSong=c=>{const s=sndOf(c);if(s&&!s.est&&(s.raw??s.en)<=4)return true;const l=c.r&&CACHE.get('snd',c.r),m=c.k&&CACHE.get('snd2',c.k),f=calFit();return !!(l&&m)&&Math.abs(l[1]-(f?clamp(f[0]*m[1]+f[1],1,10):m[1]))>=4};
+/* a ballad or an acoustic take, by its title or by what people wrote on that very recording (never on the artist: heavy bands sing ballads) */
+const ballad=c=>/\b(ballad|acoustic|unplugged|stripped|piano version)\b/i.test(c.t+' '+(c.it&&c.it.t||''))||!!(c.r&&CACHE.get('bal',c.r));
+async function loadBal(ids){ids=[...new Set(ids.filter(r=>r&&!keepNote('bal',r)))].slice(0,75);for(let i=0;i<ids.length;i+=25){const P=ids.slice(i,i+25);try{const j=await getJSON(LB+'/metadata/recording/?recording_mbids='+P.join(',')+'&inc=tag',{timeout:20000});
+  for(const r of P){const T=j&&j[r]&&j[r].tag||{};CACHE.set('bal',r,[].concat(T.recording||[]).some(g=>/ballad|acoustic|slow|lullaby|mellow/i.test(g.tag||''))?1:0)}}catch(e){break}}}
+/* Focus: up to one song in three from Rainy Window Beats (On the air), where nobody sings */
+function rainAdd(st){const rt=rtOf(st),d=AIRD&&AIRD.st.S18;if(rt.rain||!d||moodId(st)!=='focus')return;rt.rain=1;(d.s||[]).forEach((x,i)=>addCand(st,mkTrack(x[0],x[1],{src:'rain',by:'Rainy Window Beats',rank:i,art:/^[0-9a-f]{32}$/.test(x[3]||'')?'https://cdn-images.dzcdn.net/images/cover/'+x[3]+'/250x250-000000-80-0-0.jpg':''})))}
 function offDial(c,t){if(t==null)return false;const s=sndOf(c);if(!s)return false;if(s.est)return !!c.dialed&&Math.abs(s.en-t)>=4;return Math.abs((t>5&&s.raw!=null?s.raw:s.en)-t)>=(s.own?4:3.5)}
 /* every waiting song is looked at again each time a number arrives, heard before or not (never one you placed). A song that is only guessed at is swapped once.
    Songs leave only when others can take their place; when those get few, the station first asks for more */
 function dialVet(st){
- const t=st&&st.kind!=='playlist'?dialT(st):null;if(t==null)return;const far=q=>{const s=sndOf(q);return s?Math.abs(s.en-t):0};
- let off=(st.queue||[]).filter(q=>!q.pin&&!q.wk&&!q.file&&(offDial(q,t)||(!q.dialed&&!q.tag&&far(q)>=4&&(sndOf(q)||{}).est)));if(!off.length)return;
+ const t=st&&st.kind!=='playlist'?dialT(st):null;if(t==null)return;const wo=moodId(st)==='workout',far=q=>{const s=sndOf(q);return s?Math.abs(s.en-t):0};
+ let off=(st.queue||[]).filter(q=>!q.pin&&!q.wk&&!q.file&&(offDial(q,t)||wo&&softSong(q)||(!q.dialed&&!q.tag&&far(q)>=4&&(sndOf(q)||{}).est)));if(!off.length)return;
  const have=new Set(st.queue.map(q=>q.k).concat(st.now?[st.now.k]:[]));let n=0;
- for(const c of rtOf(st).cands.values())if(!c.dead&&!have.has(c.k)&&!offDial(c,t)&&!DB.disliked[c.k]&&!bannedA(st,artistKey(c.a))&&nowMs()-lastAt(c.k)>2*H3&&fits(st,c))n++;
+ for(const c of rtOf(st).cands.values())if(!c.dead&&!have.has(c.k)&&!offDial(c,t)&&!(wo&&softSong(c))&&!DB.disliked[c.k]&&!bannedA(st,artistKey(c.a))&&nowMs()-lastAt(c.k)>2*H3&&fits(st,c))n++;
  if(n<off.length+8)expand(st);off=off.sort((a,b)=>far(b)-far(a)).slice(0,n);if(!off.length)return;
  off.forEach(q=>q.dialed=1);st.queue=st.queue.filter(q=>!off.includes(q));fillQueue(st);if(curSt()===st)renderUpNext()}
 /* order4 (25 Dec review: over 55 test stations 17 in 100 song changes were big energy jumps, a shuffle gives 19): the same songs, put in the order that flows best.
@@ -2550,7 +2561,7 @@ async function lineSound(st){const rt=rtOf(st);if(rt.ln||st.kind==='playlist')re
  try{await sleep(0);smooth(st,1);if(PWR||dsv()||navigator.onLine===false)return;for(let n=0;n<4;n++){for(let i=0;loadingNow&&i<40;i++)await sleep(TEST.fast?50:500);
    const L=(st.queue||[]).slice(0,12).filter(q=>!q.r&&!q.file&&!q.nr),got=[];if(!L.length)break;
    for(const q of L){if(RT[st.id]!==rt||curSt()!==st)return;const r=await resolveSong(q.t,q.a,q.it);if(r){q.r=r;got.push(q)}else q.nr=1}
-   if(!got.length)continue;loadTags(got).catch(()=>{});const ids=got.map(q=>q.r);await loadSound(ids);loadPop(ids).catch(()=>{});if(curSt()!==st)return;sounded(st)}
+   if(!got.length)continue;loadTags(got).catch(()=>{});const ids=got.map(q=>q.r);await loadSound(ids);loadPop(ids).catch(()=>{});if(moodId(st)==='workout')await loadBal(ids).catch(()=>{});if(curSt()!==st)return;sounded(st)}
  }catch(e){}finally{rt.ln=0}}
 /* era, range and clean lyrics are judged on what Apple says about a song, so songs in line are looked up ahead of time and the ones that don't fit are replaced */
 async function vet(st){
@@ -3098,7 +3109,7 @@ function bgGo(){
  else if(!rest){C.remove('bgrest');if(BGA.n<10)glide(10)}
  else if(!C.contains('bgrest'))BGA.t=setTimeout(()=>glide(0),3000)}
 async function measureAhead(st,my){
- for(const q of (st.queue||[]).slice(0,3)){if(my!==tok||PWR||dsv())return;dzGain(q);if(q.file||sndReal(q))continue;
+ for(const q of (st.queue||[]).slice(0,3)){if(my!==tok||PWR||dsv())return;dzGain(q);if(q.file||sndReal(q)&&(moodId(st)!=='workout'||CACHE.get('snd2',q.k)))continue;
   let it=q.it;if(!it){try{it=await ensureIT(q,false)}catch(e){return}}
   if(it&&it.prev&&my===tok){await beatLoad(it.prev,q.k,q.r);sounded(st)}}}
 /* hearing a song to the end counts a little in its artist's favor. It never does the work of a thumbs up. */
@@ -3476,6 +3487,7 @@ function whyText(st,tr){
  if(st.kind==='playlist')return tr.go?`Like the songs in ${st.name}`:tr.why||(st.id==='wk'?`Near ${tr.by}`:st.id==='fresh'?'Out this week':/^lb:/.test(st.id)?`From ${st.name}`:`From ${st.name}`);
  if(st.blend&&!tr.tag&&sideOf(st,tr))return sideOf(st,tr);
  if(st.trail&&!tr.tag){const h=st.trail[st.trail.length-1];if(st.plan)return tr.src==='own'&&artistKey(a)===artistKey(h)?`Stop ${st.trail.length} of ${st.trail.length+st.plan.length}`:`Near ${h}`;return tr.src==='own'&&artistKey(a)===artistKey(h)?`Rabbit hole · stop ${st.trail.length}`:tr.src==='own'?'Rabbit hole':`Rabbit hole · via ${tr.by}`}
+ if(tr.src==='rain')return 'From Rainy Window Beats';
  if(tr.wk&&tr.why)return tr.why;
  if(tr.again)return 'An old favorite';
  if(tr.src==='liked')return 'You liked this';
@@ -4986,7 +4998,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('car')
 /* Home: My Cyren (every station of yours in one mix, steered by a mood) and Jump back in (the last four you played) */
 const MYM=[['','Anything',3]];
 /* a mood turns My Cyren: energy, and how adventurous (or deep) it is */
-const mymSet=(st,m)=>{const o=m[3]||{},adv=o.adv??20,deep=o.deep?1:0;if(st.energy===m[2]&&(st.adv??20)===adv&&!!st.deep===!!deep)return false;st.energy=m[2];st.adv=adv;st.deep=deep;st.hits=0;return true};
+const mymSet=(st,m)=>{const o=m[3]||{},adv=o.adv??20,deep=o.deep?1:0,id=m[0]==='now'?'':m[0]||'',was=st.mid||'';if(was===id&&(!id||!!st.mr===!!MOODR[id])&&st.energy===m[2]&&(st.adv??20)===adv&&!!st.deep===!!deep)return false;
+ /* programs7: the button here and the mood of that name on Explore are one recipe (MOODR); Anything lets go of it */
+ if(was!==id||id)moodFeel(st,id);if(id)st.mid=id;else delete st.mid;st.energy=m[2];st.adv=adv;st.deep=deep;st.hits=0;return true};
+const moodFeel=(st,id)=>{const R=MOODR[id];if(R){st.fe=Object.assign({},R.fe);st.mr={bpm:R.bpm||null,md:R.md==null?null:R.md,vo:R.vo||0}}else{delete st.fe;delete st.mr}if(id==='focus'){airData();if(RT[st.id])delete RT[st.id].rain}};
+/* the mood a station is in: a mood of Explore, or My Cyren with one picked */
+const moodId=st=>st.sk==='shuffle'?st.mid||'':/^mood:/.test(st.sk||'')?st.sk.slice(5):'';
 /* My Cyren knows the time: what you play at this part of a weekday or a weekend becomes the first choice */
 const PARTS=h=>h<5?'Late night':h<11?'Morning':h<17?'Afternoon':h<22?'Evening':'Late night';
 let NM={k:'',v:null};
@@ -6361,17 +6378,20 @@ const MOODR={wind:{fe:{sleepy:1,peaceful:1,chill:1,dreamy:1,'late-night':1,party
 function moodSongs(R){const want=Object.keys(R.fe).filter(f=>R.fe[f]>0),no=Object.keys(R.fe).filter(f=>R.fe[f]<0),L=[],seen=new Set();
  for(const k in DB.liked){const l=DB.liked[k],X=esx(k),ak=l&&artistKey(l.a);if(!X||!l.t||l.so||DB.banned[ak]||seen.has(ak)||no.some(f=>X.f.includes(f)))continue;const n=want.filter(f=>X.f.includes(f)).length;if(n){seen.add(ak);L.push([n,l])}}
  return L.sort((a,b)=>b[0]-a[0]).slice(0,12).map(x=>x[1])}
+/* programs7: Workout starts from the favorites with the most lively songs (energy 7 and up among those Cyren has measured); an artist nobody measured stands in the middle */
+function liveFirst(L){const S={};for(const [k,l] of Object.entries(DB.liked).concat(DB.hist.slice(0,1500).map(h=>[h.k,h]))){const s=l&&l.t&&sndOf({k,r:l.r,a:l.a});if(!s||s.est)continue;const x=S[artistKey(l.a)]=S[artistKey(l.a)]||{};x[k]=(s.raw??s.en)>=7?1:0}
+ const v=a=>{const x=Object.values(S[artistKey(a)]||{});return (x.reduce((p,y)=>p+y,0)+1)/(x.length+2)};return L.map((a,i)=>[a,v(a)-i*.004]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
 function moodStation(id){
  const m=MOODS.find(x=>x[0]===id),names=moodSeeds(),R=MOODR[id],songs=R?moodSongs(R):[];if(!m)return;
  if(onNow(DB.stations.find(s=>s.sk==='mood:'+id)))return;
  if(names.length<2&&songs.length<3){toast('Like songs by 2 artists to open moods.');return}
- const top=names.slice(0,8);for(let i=top.length-1;i>0;i--){const j=Math.floor((TEST.noRandom?0:Math.random())*(i+1));[top[i],top[j]]=[top[j],top[i]]}
+ const top=id==='workout'?liveFirst(names.slice(0,24)).slice(0,5):names.slice(0,8);for(let i=top.length-1;i>0;i--){const j=Math.floor((TEST.noRandom?0:Math.random())*(i+1));[top[i],top[j]]=[top[j],top[i]]}
  for(let i=songs.length-1;i>0;i--){const j=Math.floor((TEST.noRandom?0:Math.random())*(i+1));[songs[i],songs[j]]=[songs[j],songs[i]]}
  const seeds=songs.length>=3?songs.slice(0,4).map(l=>({type:'song',t:l.t,a:l.a})):top.slice(0,4).map(a=>({type:'artist',a}));
  let st=DB.stations.find(s=>s.sk==='mood:'+id);
  if(!st){st={id:'s'+nowMs().toString(36)+id,sk:'mood:'+id,name:m[1],seeds,mode:'familiar',energy:m[2],near:3,when:nowMs(),now:null,queue:[],saved:false};DB.stations.push(st)}
  else{st.seeds=seeds;st.now=null;st.queue=[];st.past=[];delete RT[st.id]}
- {const o=m[4]||{};st.energy=m[2];if(o.adv!=null)st.adv=o.adv;else delete st.adv;st.deep=o.deep?1:0;st.hits=0;if(R){st.fe=Object.assign({},R.fe);st.mr={bpm:R.bpm||null,md:R.md==null?null:R.md,vo:R.vo||0}}else{delete st.fe;delete st.mr}}
+ {const o=m[4]||{};st.energy=m[2];if(o.adv!=null)st.adv=o.adv;else delete st.adv;st.deep=o.deep?1:0;st.hits=0;moodFeel(st,id)}
  au.pause();openStation(st,true);
 }
 /* ---------- discovery: new music, found for you ----------
