@@ -1593,7 +1593,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page } = await open({ mock: { audioSeconds: 90 } });
     await page.waitForSelector('#v-start.on');
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
-    ok(await page.locator('#prev').isDisabled(), 'on the first song there is nothing to go back to, so Previous is switched off');
+    /* outside7: with no earlier song, Back starts this one again, and that is neither a skip nor a new play */
+    await S(page, () => { window.__cy.au.currentTime = 12; }); const h0 = await S(page, () => JSON.stringify([window.__cy.DB.hist.length, window.__cy.curSt().skp || {}, window.__cy.curSt().plays]));
+    await page.click('#prev'); await sleep(300);
+    ok(await S(page, () => window.__cy.au.currentTime < 5 && !window.__cy.au.paused) && await title(page) === 'Dreams' && await S(page, () => JSON.stringify([window.__cy.DB.hist.length, window.__cy.curSt().skp || {}, window.__cy.curSt().plays])) === h0, 'on the first song Previous plays it again from the beginning');
     const box = await S(page, () => { const r = document.querySelector('#prev .c').getBoundingClientRect(), p = document.querySelector('#next .c').getBoundingClientRect(); return { w: r.width, h: r.height, left: r.right <= p.left && p.left - r.right < 130, row: Math.abs((r.top + r.bottom) / 2 - (p.top + p.bottom) / 2) < 2 }; });
     ok(box.w >= 44 && box.h >= 44 && box.left && box.row, 'Back sits left of Next with Play between them, in the same row, and is big enough to tap: ' + JSON.stringify(box));
     eq((await page.locator('#prev').innerText()).trim(), 'Back', 'it is named Back for screen readers');
@@ -1614,7 +1617,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* back again, to the very first */
     await page.click('#prev'); await waitTitleChange(page, seq[1], 8000);
     eq(await title(page), seq[0], 'Previous again reaches the first song');
-    ok(await page.locator('#prev').isDisabled(), 'and then switches off');
     /* forward returns the way you came */
     await page.click('#next'); await waitTitleChange(page, seq[0], 8000);
     eq(await title(page), seq[1], 'Next goes forward again to the second song');
@@ -2825,7 +2827,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         info: P('info', () => ({ versionCode: log.version, versionName: '1.0', appId: 'com.cyphonic.app', canInstall: true })),
         progress: P('progress', () => ({ received: 50, total: 100, busy: true })),
         download: P('download', () => new Promise(r => setTimeout(() => r({ size: 5e6 }), 500))),
-        install: P('install'), outputs: P('outputs', () => ({ how: log.outHow || 'switcher' })), openUrl: P('openUrl'), shareText: P('shareText'), shareFile: P('shareFile'), playing: P('playing'), backState: P('backState') } } };
+        install: P('install'), outputs: P('outputs', () => ({ how: log.outHow || 'switcher' })), openUrl: P('openUrl'), shareText: P('shareText'), shareFile: P('shareFile'), playing: P('playing'), nextArt: P('nextArt'), widget: P('widget'), backState: P('backState') } } };
     };
     const { ctx, page } = await open({ native: nativeInit, mock: { audioSeconds: 30 } });
     /* Play on: Android's own speaker list */
@@ -2870,7 +2872,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(true, 'the app tells Android it is playing (so it can keep going with the screen off)');
     /* lock-screen and notification controls: what the page tells Android, and what Android's buttons do to the page */
     const last = () => S(page, () => window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1]);
-    await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0]; return c && c[1].playing === true && /300x300bb/.test(c[1].art); }, null, { timeout: 8000 });
+    await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0]; return c && c[1].playing === true && /600x600bb/.test(c[1].art); }, null, { timeout: 8000 });
     let st0 = await last();
     ok(st0.on && st0.playing && st0.artist === 'Fleetwood Mac' && st0.liked === false, 'Android is given the song, artist, album art and that it is playing: ' + JSON.stringify(st0));
     await S(page, () => window.cyMedia('pause')); await page.waitForFunction(() => window.__cy.au.paused);
@@ -2884,6 +2886,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(t => window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1].title === t, second); ok(true, 'Next from the lock screen moves on and the notification follows');
     await S(page, () => window.cyMedia('prev')); await waitTitleChange(page, second, 8000);
     eq(await title(page), 'Dreams', 'Previous from the lock screen goes back');
+    /* outside4: the letters for a missing cover, the next cover ahead of time; outside5: the widget's stations */
+    ok(await S(page, () => { const c = window.__native.calls, p = c.filter(c => c[0] === 'playing').pop()[1]; return /^FM\|#[0-9a-f]{6}\|#[0-9a-f]{6}$/.test(p.tile) && p.station === window.__cy.curSt().name; }), 'outside4: Android gets the tile with letters for a song without its cover, and the station’s name');
+    ok(await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'nextArt').pop(), q = window.__cy.curSt().queue[0]; return c && q.it && c[1].art === q.it.art.replace(/\d+x\d+bb/, '600x600bb'); }, null, { timeout: 5000 }).then(() => true, () => false), 'outside4: the next song’s cover is fetched while this one plays');
+    ok(await S(page, () => { const w = window.__native.calls.filter(c => c[0] === 'widget').pop()[1]; return w.list[0].id === 'shuffle' && w.list.length <= 4 && w.list[1].id === window.__cy.DB.cur && w.cur === window.__cy.DB.cur && w.list.every(s => s.name && /\|#/.test(s.tile)); }), 'outside5: the widget gets My Cyren and your most played stations');
+    /* outside7: Back takes back a slip onto Dislike */
+    const od = await S(page, () => { const c = window.__cy, st = c.curSt(); st.queue.splice(2, 0, Object.assign({}, st.queue[2], { k: window.__fm = 'fleetwood mac|one more', t: 'One More', a: st.now.a, tag: '' })); window.cyMedia('down'); return !!(st.no && st.no[st.now.k]) && !st.queue.some(q => q.k === window.__fm); });
+    await waitTitleChange(page, 'Dreams', 8000); await S(page, () => window.cyMedia('prev')); await page.waitForFunction(() => document.getElementById('title').textContent === 'Dreams', null, { timeout: 8000 });
+    ok(od && await title(page) === 'Dreams' && await S(page, () => { const st = window.__cy.curSt(); return !(st.no && st.no[st.now.k]) && st.queue.some(q => q.k === window.__fm); }), 'outside7: Back within 15 seconds of a Dislike outside Cyren undoes it: the song plays again and that artist is back in Up next');
+    /* no sound: Android hears of it, with the words for it */
+    await page.waitForFunction(() => !window.__cy.au.paused && window.__native.calls.filter(c => c[0] === 'playing').pop()[1].snd, null, { timeout: 5000 });
+    const nw = await S(page, () => { window.__cy.NET.wait = true; window.__cy.au.dispatchEvent(new Event('waiting')); const p = window.__native.calls.filter(c => c[0] === 'playing').pop()[1]; window.__cy.NET.wait = false; return [p.snd, p.playing, p.title, p.why].join(); });
+    eq(nw, 'false,true,Dreams,No signal, holding', 'outside7: when the sound stops Android is told at once, and why'); await S(page, () => window.__cy.au.dispatchEvent(new Event('playing')));
     /* the notification's moving bar: Android is given the song's length and where it is; dragging it moves the song */
     await page.waitForFunction(() => { const c = window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1]; return c.dur > 0 && typeof c.pos === 'number'; }, null, { timeout: 4000 }).catch(() => {});
     const pc = await S(page, () => window.__native.calls.filter(c => c[0] === 'playing').slice(-1)[0][1]);
@@ -3670,7 +3684,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(500); await swipe(120); await page.waitForFunction(t => window.__cy.curSt().now.t === t, t0, { timeout: 8000 });
     ok(true, 'swiping it right goes back to the song before');
     await sleep(400); await swipe(120); await sleep(500);
-    ok(/no earlier song/.test(await toastText(page)), 'with nothing before, a right swipe says so');
+    ok(await S(page, t => window.__cy.curSt().now.t === t && window.__cy.au.currentTime < 5, t0), 'with nothing before, a right swipe plays the song again from the beginning');
     await page.click('#miniUp');
     ok(await S(page, () => { const c = window.__cy; return !!c.DB.liked[c.curSt().now.k]; }) && await page.getAttribute('#miniUp', 'aria-pressed') === 'true', 'thumbs up works from the small player');
     await page.click('#miniPP'); await page.waitForFunction(() => window.__cy.au.paused, null, { timeout: 4000 });
