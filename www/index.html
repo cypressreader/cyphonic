@@ -411,7 +411,13 @@ html{overflow-x:clip}
 .npbar{display:flex;justify-content:space-between;max-width:360px;margin:16px auto 0;padding:0 10px}
 .npbar button{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:var(--soft)}
 .npbar button[hidden]{display:none}.npbar button[aria-pressed=true]{color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,transparent)}
-#v-playing.lyon #art{visibility:hidden}
+#v-playing.lyon:not(.lyhd) #art{visibility:hidden}
+/* the words on a phone: a small cover and the song's name on top, the words down to the progress bar; everything from the bar down stays where it is (--lyg, fitArt) */
+#v-playing.lyhd #art{position:absolute;z-index:2;left:0;top:var(--lyt);width:52px!important;height:52px!important;margin:0;border-radius:10px;box-shadow:0 4px 14px -4px #000,0 0 0 1px rgb(255 255 255/.12);cursor:pointer}
+#v-playing.lyhd .info{position:absolute;left:64px;right:0;top:var(--lyt);min-height:52px;max-width:none;margin:0}#v-playing.lyhd .info p{margin-top:0;font-size:15px}
+:root #v-playing.lyhd #title{font-size:18px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root #v-playing.lyhd #artist{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#v-playing.lyhd #artist::after{inset:0}
+#v-playing.lyhd #why,#v-playing.lyhd .trail,#v-playing.lyhd #ly1{display:none!important}#v-playing.lyhd #stSum{visibility:hidden}
+#v-playing.lyhd .preview{margin-top:0!important;padding-top:var(--lyg,0px)}:root #v-playing.lyhd .lyv{padding:10px 0 40px}
 .lyv{position:absolute;z-index:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;text-align:left;padding:24px 6px 40px;cursor:pointer;touch-action:pan-y;
  -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent)}
 .lyv[hidden]{display:none}.lyv p{margin:0;padding:5px 0;font-size:28px;line-height:1.22;font-weight:700;color:color-mix(in srgb,var(--ink) 72%,transparent);transition:color .25s}
@@ -3088,7 +3094,11 @@ function renderUpNext(){
 /* 5.9 (David's Fold photo: no "Since you liked" line, no settings line): the short-screen mode used to stick until the
    screen turned, even after the room came back; each fit now starts without it and steps aside again only if it must */
 let fitIn=false;
-function fitArt(){if(fitIn)return fitArt1();fitIn=true;try{$('v-playing').classList.remove('tight');fitArt1()}finally{fitIn=false}}
+function fitArt(){if(fitIn)return fitArt1();fitIn=true;const v=$('v-playing');try{v.classList.remove('tight','lyhd');fitArt1();if(v.classList.contains('lyon')&&!sideWide()&&!ROOT.classList.contains('seg')&&!IOS)lyHead(v)}finally{fitIn=false}}
+/* measured with the big cover in place, then put back so: the words' layout never moves the bar or a button (on an iPhone the video lies on the cover, so the cover keeps its place there) */
+function lyHead(v){const a=$('art'),L=$('lyv'),p=v.querySelector('.preview'),i=v.querySelector('.info'),y=p.getBoundingClientRect().top;if(!a.offsetWidth)return;const w=a.parentNode.clientWidth;
+ v.style.setProperty('--lyt',a.offsetTop+'px');v.style.setProperty('--lyg','0px');v.classList.add('lyhd');v.style.setProperty('--lyg',y-p.getBoundingClientRect().top+'px');
+ const t=i.offsetTop+Math.max(52,i.offsetHeight)+10,h=Math.max(60,Math.round(y-artY(a)+a.offsetTop-t-12));L.style.cssText=`top:${t}px;left:0;width:100%;height:${h}px`;$('lyBack').style.top=t+h-60+'px';toastAt()}
 /* 7.8.2 (David, Fold): on the inner screen the icon row and the station's settings line sit at the top of the right side,
    above the tabs, so the cover takes their room; the song, its progress and the buttons stay under the cover, Up next keeps its width */
 function npPlace(){const v=$('v-playing'),b=v.querySelector('.npbar'),s=$('stSum'),m=$('modes'),w=false,p=w?v.querySelector('.side'):m.parentNode,r=w?$('tabs'):m;
@@ -3104,13 +3114,15 @@ const a=$('art'),L=$('lyv');if(a&&L)L.style.cssText=`top:${a.offsetTop}px;left:$
 /* 5.9 (David's 5.9 photos): the lowest thing in the player is the station's settings line when it shows, not the icon row
    (measuring to the row left the line cut off on the phone and under the tab bar on the Fold) */
 const npLow=v=>{if(v.querySelector('.side>.npbar'))return v.querySelector('.controls');const s=$('stSum');return s&&!s.hidden&&s.offsetHeight?s:v.querySelector('.npbar')};
+/* where the cover's place starts on the screen, whatever a swipe or an opening movement is doing to the cover itself */
+const artY=a=>(a.offsetParent||a.parentNode).getBoundingClientRect().top+a.offsetTop;
 function fitArt0(){
  const a=$('art'),v=$('v-playing');if(!a||!v.classList.contains('on')||ROOT.classList.contains('seg')){if(a){a.style.width='';a.style.height=''}return}
  /* 4.3, phone: the cover runs edge to edge from the top and takes whatever the song, buttons and icon row leave */
  if(matchMedia('(max-width:679px)').matches){const bar=npLow(v);if(!bar||!a.offsetWidth)return;a.style.width='';
-  const xg=parseFloat(v.style.getPropertyValue('--xg'))||0,sb=parseFloat(getComputedStyle(v).paddingBottom)||0,rest=bar.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom+10+sb-3*xg;
+  const xg=parseFloat(v.style.getPropertyValue('--xg'))||0,sb=parseFloat(getComputedStyle(v).paddingBottom)||0,rest=bar.getBoundingClientRect().bottom-artY(a)-a.offsetHeight+10+sb-3*xg;
   /* 5.0: a square card, as wide as the screen allows less its margins, below the "Playing from" line */
-  const T=Math.max(0,a.getBoundingClientRect().top+(scrollY||0)),h=Math.round(Math.max(170,Math.min(innerWidth-40,innerHeight-rest-T)));if(Math.abs(h-a.offsetHeight)>1||Math.abs(h-a.offsetWidth)>1){a.style.height=h+'px';a.style.width=h+'px'}
+  const T=Math.max(0,artY(a)+(scrollY||0)),h=Math.round(Math.max(170,Math.min(innerWidth-40,innerHeight-rest-T)));if(Math.abs(h-a.offsetHeight)>1||Math.abs(h-a.offsetWidth)>1){a.style.height=h+'px';a.style.width=h+'px'}
   /* a tall screen: the room left over goes between the song, the buttons and the icon row, so the row sits at the bottom */
   const x=Math.max(0,Math.min(70,Math.floor((innerHeight-rest-T-h)/3)));if(x!==xg)v.style.setProperty('--xg',x+'px');
   if(innerHeight-rest-T<170&&!v.classList.contains('tight')){v.classList.add('tight');fitArt0()}return}
@@ -3256,7 +3268,7 @@ $('v-playing').addEventListener('click',e=>{if(Date.now()-pullAt<400){e.stopProp
   NP.cb=()=>{drawn=true;come()};$(d<0?'next':'prev').click();setTimeout(()=>{out=true;come()},180);setTimeout(()=>{drawn=true;come()},1200)});
  a.addEventListener('pointercancel',e=>{pd.up(e,true);x0=null;back()});
  /* a tap shows the words. On 'click', not on letting go: the same tap's click then landed on the words and closed them again */
- a.addEventListener('click',e=>{const held=t0&&e.timeStamp-t0>700;t0=0;if(held||Date.now()-swAt<400)return;if(sideWide())tabGo('Ly');else lyOn(true)})}
+ a.addEventListener('click',e=>{const held=t0&&e.timeStamp-t0>700;t0=0;if(held||Date.now()-swAt<400)return;if(sideWide())tabGo('Ly');else lyOn(!$('v-playing').classList.contains('lyon'))})}
 /* the same swipe while the words are open: one song, and the words stay */
 {const a=$('lyv');let x0=null,y0=0,side=false,at=0;const end=()=>{a.style.transition='transform .2s';a.style.transform='';x0=null};
  a.addEventListener('pointerdown',e=>{if(!e.button){x0=e.clientX;y0=e.clientY;side=false}});
@@ -3788,9 +3800,9 @@ function toast(msg,undo,alt,why){
 function toastAt(){const el=$('toast'),s=el.style;if(!el.classList.contains('show'))return;s.left=s.width=s.top=s.bottom='';if(!$('app').classList.contains('playing'))return;
  if(sheetOpen()){if(!$('sheet').classList.contains('page')){s.top='calc(var(--st) + 6px)';s.bottom='auto'}return}
  if(ROOT.classList.contains('npm')){s.bottom=`calc(${$('mini').offsetHeight+16}px + var(--sb))`;return}/* above the small player */
- const a=$('art').getBoundingClientRect(),b=$('stBtn').getBoundingClientRect();if(!a.width)return;
+ const a=$($('v-playing').classList.contains('lyhd')?'lyv':'art').getBoundingClientRect(),b=$('stBtn').getBoundingClientRect();if(!a.width)return;
  s.width=Math.min(460,(innerWidth<680?$('art').parentNode.clientWidth:a.width)-16)+'px';const lo=Math.max(8,b.height?b.bottom:0),h=el.offsetHeight,y=Math.max(a.bottom-8-h,lo);/* a long title shrinks the cover: a tall message may then reach over the title, never over a button */
- if(y+h>Math.max(a.bottom-8,$('artist').getBoundingClientRect().top)){s.width='';return}
+ if(y+h>Math.max(a.bottom-6,$('artist').getBoundingClientRect().top)){s.width='';return}
  s.left=a.left+a.width/2+'px';s.top=y+'px';s.bottom='auto'}
 addEventListener('scroll',toastAt,{passive:true});
 /* the countdown: stopped while a finger or the keyboard is on the message; a message that stays (a removed station) goes at the next tap elsewhere */
@@ -4056,7 +4068,8 @@ function lyrSheet(){
 }
 /* 4.3: lyrics in the cover's place (tap the cover or the lyrics icon; tap the words to get the cover back), and the
    optional single line under the song. Neither changes the size of anything on the player. */
-function lyOn(on){const v=$('v-playing');on=!!on;v.classList.toggle('lyon',on);$('lyv').hidden=!on;$('lyBtn').setAttribute('aria-pressed',on);if(on){fitArt();lyvRender()}else lyFree(1)}
+function lyOn(on){const v=$('v-playing'),was=v.classList.contains('lyon'),A=$('art'),r0=A.getBoundingClientRect();on=!!on;v.classList.toggle('lyon',on);$('lyv').hidden=!on;$('lyBtn').setAttribute('aria-pressed',on);if(on){fitArt();lyvRender()}else{lyFree(1);if(was)fitArt()}
+ if(on!==was&&!calm()&&curView==='playing'&&!sideWide()&&r0.width){const r=A.getBoundingClientRect(),o={duration:260,easing:'cubic-bezier(.2,.8,.3,1)'};if(r.width!==r0.width){A.animate([{borderRadius:(on?16:10)*r.width/r0.width+'px',boxShadow:'0 0 0 0 transparent',transformOrigin:'0 0',transform:`translate(${r0.left-r.left}px,${r0.top-r.top}px) scale(${r0.width/r.width})`},{transformOrigin:'0 0',transform:'none'}],o);v.querySelector('.info').animate([{opacity:0},{opacity:1}],o)}if(on)$('lyv').animate([{opacity:0},{opacity:1}],o)}}
 function lyvRender(){
  const v=$('lyv'),tr=songOf((curSt()||{}).now);if(v.hidden||!tr)return;
  if(DB.lyr===false){v.innerHTML='<p class="fine">Lyrics are turned off. You can turn them on in Settings.</p>';return}

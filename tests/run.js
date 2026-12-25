@@ -4239,6 +4239,27 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#lyv'); ok(await page.locator('#lyv').isHidden(), 'a tap closes it');
     await ctx.close();
   };
+  tests['review: with the words open on a phone they get the room, the song’s name goes on top, and no button moves'] = async () => {
+    for (const [w, h, z, calm] of [[390, 844, 1, 0], [411, 960, 1, 1], [411, 960, 1.3, 0], [390, 844, 2, 0]]) {
+      const { ctx, page } = await lyOpen({ ctx: { viewport: { width: w, height: h }, hasTouch: true, reducedMotion: calm ? 'reduce' : 'no-preference' } }, () => ({ instrumental: false, plainLyrics: 'x', syncedLyrics: lrc(60, 3) })), at = `${w}x${h} text ${z}: `;
+      if (z !== 1) await bigText(page, z); await waitQueue(page, 4); await S(page, () => { window.__cy.au.currentTime = 60; hideToast(); fitArt(); }); await sleep(900);
+      const pos = () => S(page, () => ['eq', 'down', 'pp', 'next', 'up', 'lyBtn', 'npUp', 'tabs'].map(i => { const r = document.getElementById(i).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }).join(';'));
+      const a = await pos(), big = await S(page, () => document.getElementById('art').offsetWidth);
+      /* every frame while it opens */
+      await S(page, () => { window.__p = []; const f = () => { const g = i => Math.round(document.getElementById(i).getBoundingClientRect().top); __p.push([g('eq'), g('pp'), g('lyBtn')].join()); if (__p.length < 40) requestAnimationFrame(f); }; f(); });
+      const [x, y] = await mid(page, '#art'); await tapAt(page, x, y); await page.waitForSelector('#lyv:not([hidden]) p.on', { timeout: 8000 }); await page.waitForFunction(() => __p.length >= 40, null, { timeout: 15000 }); await sleep(700);
+      const b = await S(page, () => { const g = i => document.getElementById(i).getBoundingClientRect(), art = g('art'), t = g('title'), o = g('opts'), l = g('lyv'), v = [...document.querySelectorAll('#lyv p')].filter(p => { const r = p.getBoundingClientRect(); return r.top >= l.top && r.bottom <= l.bottom; }).length; return { art: [art.width, art.height], beside: t.left >= art.right && Math.abs(t.top - art.top) < 30 && o.right <= innerWidth && o.top < l.top, words: [Math.round(l.top), Math.round(l.bottom), Math.round(g('eq').top)], v, why: document.getElementById('why').offsetHeight, sum: getComputedStyle(document.getElementById('stSum')).visibility, on: document.querySelector('#lyv p.on').getBoundingClientRect().top - l.top, h: l.height }; });
+      ok(b.art.join() === '52,52' && b.beside && !b.why && b.sum === 'hidden', at + 'a small cover, the name, artist and ... beside it; the two small lines are away: ' + JSON.stringify(b));
+      ok(b.words[1] <= b.words[2] + 2 && (z > 1.5 || b.v >= 5) && b.on > 0 && b.on < b.h * .6, at + 'the words run down to the bar, five lines or more');
+      eq(await pos(), a, at + 'no button moves'); ok(await S(page, () => new Set(__p).size === 1), at + 'not even for a frame: ' + await S(page, () => [...new Set(__p)].join(' | ')));
+      await S(page, () => advance(curSt())); await page.waitForFunction(() => document.querySelector('#lyv p.on') && au.currentTime > 0 && !loadingNow, null, { timeout: 15000 }); eq(await pos(), a, at + 'nor when the song changes');
+      await S(page, () => $('opts').focus()); await page.keyboard.press('Enter'); await page.waitForSelector('#sheet.show'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.getElementById('sheet').classList.contains('show')); await sleep(350);
+      ok(await S(page, () => document.activeElement.id === 'opts' && !document.getElementById('lyv').hidden), at + 'the menu opens from there and gives the place back');
+      { const [cx, cy] = await mid(page, '#art'); await tapAt(page, cx, cy); } await page.waitForFunction(() => document.getElementById('lyv').hidden, null, { timeout: 3000 }); await sleep(400);
+      ok(await S(page, n => { const v = document.getElementById('v-playing').classList; return (Math.abs(document.getElementById('art').offsetWidth - n) < 90 || v.contains('tight')) && document.getElementById('art').offsetWidth >= 170 && !v.contains('lyhd') && document.getElementById('npUp').getBoundingClientRect().bottom <= innerHeight && (document.getElementById('why').offsetHeight > 0 || v.contains('tight')); }, big), at + 'a tap on the small cover brings the big one back: ' + big + ' ' + await S(page, () => document.getElementById('art').offsetWidth + document.getElementById('v-playing').className));
+      await ctx.close();
+    }
+  };
   tests['lyrics in the cover’s place'] = async () => {
     let r = await ytOpen(); let { ctx, page } = r; const asked = [];
     await ctx.route(/^https:\/\/lrclib\.net\/api\/get/, x => { const u = new URL(x.request().url()); asked.push(u.searchParams.get('track_name'));
@@ -4250,15 +4271,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
     await S(page, () => { window.__cy.au.currentTime = 3.5; }); await sleep(700);
     ok(asked[0] === 'Dreams', 'the song was looked up by its name: ' + asked[0]);
-    const box = () => S(page, () => { const r = e => { const x = document.getElementById(e).getBoundingClientRect(); return [Math.round(x.top), Math.round(x.left), Math.round(x.width), Math.round(x.height)].join(','); }; return { art: r('art'), ctl: r('pp'), bar: r('lyBtn') }; });
+    const box = () => S(page, () => { const r = e => { const x = document.getElementById(e).getBoundingClientRect(); return [Math.round(x.top), Math.round(x.left), Math.round(x.width), Math.round(x.height)].join(','); }; return { ctl: r('pp'), eq: r('eq'), bar: r('lyBtn') }; });
     const before = await box();
     await page.click('#art'); await page.waitForSelector('#lyv:not([hidden]) p');
     ok(await page.locator('#lyBtn[aria-pressed=true]').count() === 1, '4.3: tapping the cover shows the words in its place');
     eq(await page.locator('#lyv p:not(.fine)').count(), 3, 'all the words are there');
     await page.waitForFunction(() => document.querySelector('#lyv p.on'), null, { timeout: 4000 }).catch(() => {});
     eq(await page.locator('#lyv p.on').innerText().catch(() => ''), 'Second line', 'the line being sung is marked');
-    const lv = await S(page, () => { const a = document.getElementById('art').getBoundingClientRect(), l = document.getElementById('lyv').getBoundingClientRect(); return [a.top, a.left, a.width, a.height].map(Math.round).join(',') === [l.top, l.left, l.width, l.height].map(Math.round).join(','); });
-    ok(lv, 'the words take exactly the cover’s space'); await shot(page, 'v43-lyrics');
+    const lv = await S(page, () => { const g = i => document.getElementById(i).getBoundingClientRect(), a = g('art'), l = g('lyv'), e = g('eq'); return document.getElementById('art').offsetWidth === 52 && l.top >= a.top + 52 && l.bottom <= e.top + 2 && l.height > 380; });
+    ok(lv, 'the cover steps aside, small, and the words take the room down to the progress bar: ' + await S(page, () => ['art', 'lyv', 'eq'].map(i => { const r = document.getElementById(i).getBoundingClientRect(); return [r.top, r.bottom, r.width].map(Math.round); }).join(';'))); await shot(page, 'v43-lyrics');
     await S(page, () => { window.__cy.au.currentTime = 0.2; }); await sleep(700);
     const during = await box();
     eq(JSON.stringify(during), JSON.stringify(before), 'nothing on the player moves or changes size while lines change');
