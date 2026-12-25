@@ -1792,6 +1792,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(r.done[0] === 0 && r.done[1] && r.liked > 0 && r.back === 0 && r.more > 0, 'finished songs add no style to a station, a Like or a word to Cyren does: ' + JSON.stringify(r));
     await ctx.close();
   };
+  tests['25 Dec review: an artist filed under another alphabet is recognized, and one unknown song does not leave an artist without a style'] = async () => {
+    const { ctx, page } = await open({ test: { fast: true, noBrief: true }, mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 5); await settled(page);
+    const r = await S(page, async () => { const o = { q: [], look: [] }, g0 = getJSON, a0 = itq.add, X = [['Судно', 'Молчат Дома', 'r-sudno'], ['Lemon', '米津玄師', 'r-lemon'], ['Lemon', 'Fools Garden', 'r-fool'], ['Hello', 'Adele', 'r-hello'], ['Orange', 'Other Band', 'r-or'], ['Joined', 'New Face', 'r-join']],
+        TG = { u2: [['city pop', 5]], 'r-join': [['dream pop', 4]] };
+      getJSON = async (u, x) => { if (/recording-search/.test(u)) { const q = new URL(u).searchParams.get('query'); o.q.push(q); return X.filter(x => q.includes(x[0]) || (x[1] === 'Fools Garden' && /Lemon/.test(q))).map(x => ({ recording_name: x[0], artist_credit_name: x[1], recording_mbid: x[2] })); }
+        if (/metadata\/recording/.test(u) && /tag/.test(u)) { const out = {}; for (const id of new URL(u).searchParams.get('recording_mbids').split(',')) { o.asked = (o.asked || []).concat(id); if (id !== 'u1') out[id] = { tag: { artist: (TG[id] || []).map(([tag, count]) => ({ tag, count })) } }; } return out; } return g0(u, x); };
+      itq.add = function (u, h) { if (/lookup\?id=77&country=jp/.test(u)) { o.look.push(u); return Promise.resolve({ results: [{ trackName: 'Lemon', artistName: '米津玄師' }] }); } return a0.call(itq, u, h); };
+      o.ru = await resolveSong('Судно', 'Molchat Doma'); o.no = await resolveSong('Orange', 'Some Singer'); o.rem = await resolveSong('Hello (Remastered 2014)', 'Adele'); o.jp = await resolveSong('Lemon', 'Kenshi Yonezu', { id: 77, g: 'J-Pop' }); await resolveSong('Lemon', 'Kenshi Yonezu', { id: 77, g: 'J-Pop' }); o.n = o.look.length; o.us = await resolveSong('Orange', 'US Singer', { id: 78, g: 'Rock' });
+      /* one unknown recording, then another of theirs */
+      const st = curSt(); addCand(st, mkTrack('Two', 'Utada', { r: 'u2', src: 'fans', rank: 90 })); await loadTags([{ a: 'Utada', r: 'u1' }]); o.ut = JSON.stringify(CACHE.get('atag', 'utada')); await loadTags([{ a: 'Lone', r: 'u1' }]); o.lone = CACHE.get('atag', 'lone'); await loadTags([{ a: 'Trio', r: 'u1' }, { a: 'Trio', r: 'x2' }, { a: 'Trio', r: 'x3' }, { a: 'Trio', r: 'x4' }]); o.trio = JSON.stringify(CACHE.get('atag', 'trio'));
+      CACHE.ns('atag').trio[0] = Date.now() - 4 * 864e5; o.keep = keepNote('atag', 'trio');
+      addRadio(st, [['Joined', 'New Face']], st.seeds[0].a); await new Promise(r => setTimeout(r, 400)); o.join = JSON.stringify(CACHE.get('atag', artistKey('New Face')));
+      o.dz = [dzHit([{ name: 'Молчат Дома', id: 1 }], 'Molchat Doma'), dzHit([{ name: 'Other' }], 'Molchat Doma'), dzHit([{ name: 'X' }, { name: 'Molchat Doma' }], 'Molchat Doma')].map(x => x ? x.name : 0).join(); getJSON = g0; itq.add = a0; return o; });
+    ok(r.ru === 'r-sudno' && r.no === 0 && r.rem === 'r-hello', 'the same title in Russian letters is the song; a Latin title by someone else is not; Remastered is left out: ' + JSON.stringify([r.ru, r.no, r.rem]));
+    ok(r.jp === 'r-lemon' && r.n === 1 && r.us === 0, 'a Japanese artist spelled in English letters is asked for in the home store, once: ' + JSON.stringify([r.jp, r.n, r.us]));
+    ok(r.ut === '[["city pop",5]]' && r.lone === undefined && r.trio === '[]' && r.keep === false, 'another of their songs is asked; no style is written down only after three, and for three days: ' + JSON.stringify([r.ut, r.lone, r.trio, r.keep]));
+    eq(r.join, '[["dream pop",4]]', 'an artist who joins from Deezer’s radio is described too'); eq(r.dz, 'Молчат Дома,0,Molchat Doma', 'Deezer’s artist in other letters counts');
+    await ctx.close();
+    const o2 = await open({ init: 0 }); await o2.page.evaluate(() => { localStorage.setItem('cyphonic.c.atag', JSON.stringify({ a: [Date.now(), []], b: [Date.now(), [['rock', 3]]] })); localStorage.setItem('cyphonic.c.rs', '{}'); const d = JSON.parse(localStorage.getItem('cyphonic.db') || 'null'); }); await o2.page.reload(); await sleep(400);
+    ok(await S(o2.page, () => CACHE.get('atag', 'a') === undefined && !!CACHE.get('atag', 'b')), 'old empty answers are forgotten, so stations you already have get better'); await o2.ctx.close();
+  };
   tests['25 Dec review: Apple’s names for kinds of music land in the right family and language, checked as a whole table'] = async () => {
     const { ctx, page } = await open();
     const W = { 'latin/es': 'Latin|Pop Latino|Urbano latino|Música Mexicana|Música tropical|Baladas y Boleros|Contemporary Latin|Regional Mexicano|Salsa y Tropical|Bachata|Corridos|Norteño|Cumbia|Cuban', 'latin/pt': 'Brazilian|Sertanejo|MPB|Forró|Pagode|Samba|Baile Funk|Funk Carioca', 'latin/': 'Bossa Nova', 'african/af': 'Afrobeats|Afro-Beat|Afro-Pop|Afro-fusion|Afro-Soul|Amapiano|Highlife|African|Alte|Alté',
@@ -2447,7 +2469,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await page.getAttribute('#up', 'aria-pressed'), 'true', 'thumb up shows pressed');
     await page.waitForFunction(() => window.__cy.curSt().queue[0] && window.__cy.curSt().queue[0].tag === 'thumb', null, { timeout: 8000 });
     ok(/is up next/.test(await toastText(page)), 'toast names the song that is up next: ' + await toastText(page));
-    ok(/Liked/.test(await page.locator('#upnext .row').first().innerText()), 'Up next marks the song from your thumbs up');
+    ok(!/Liked/.test(await page.locator('#upnext .row').first().innerText()), 'the song it brought wears no heart: you have not liked that one');
     eq(await S(page, a => window.__cy.DB.artists[artistKey(a)].w, artist), 1, 'the artist is warmed');
     await page.click('#next'); await waitTitleChange(page, song);
     ok(new RegExp('Since you liked ' + song.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await text(page, '#why')), 'why line says because you liked it: ' + await text(page, '#why'));
