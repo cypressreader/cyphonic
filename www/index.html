@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-kGeu7eidC8uZG4jwrPgv3kniExDivjm4r2zgptSpwE0=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QpHHlb9MCvEv/TBLb0PQ41dwxy6xZ9SncbJIF2SeRjo=' 'sha256-1hTPa6GNqDahvyb5mRg3UxiCBVx/VJV7yHpboz21MrU=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2),(device-posture:folded)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -239,6 +239,7 @@ input[role=switch]:disabled{opacity:.4;cursor:default}
 input[role=switch]:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .opt small{display:block;font-size:15px;color:var(--soft)}
 .fine{font-size:15px;color:var(--soft);margin-top:4px}
+.invt{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 14px;padding:14px 16px;border-radius:14px;background:var(--el);font-size:15px;line-height:1.5;-webkit-user-select:text;user-select:text}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:var(--sb);z-index:5}
 nav .in{display:grid;grid-template-columns:repeat(3,1fr);max-width:560px;margin:0 auto}
 nav a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 0 12px;font-size:13px;color:var(--soft);text-decoration:none;min-height:64px}
@@ -263,6 +264,9 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .field input{flex:1;height:50px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);padding:0 14px;font-size:17px}
 .field input:focus{border-color:var(--emerald);outline:none}
 .gate{position:fixed;inset:0;z-index:90;background:var(--bg);color:var(--ink);overflow:auto;padding:calc(48px + env(safe-area-inset-top)) 24px 40px}.gate>div{max-width:420px;margin:0 auto}.gate h1{font-size:30px;margin:0 0 8px}.gate label{display:block;margin:18px 0 6px;font-weight:600}.gate input{width:100%;height:50px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;font-size:17px;box-sizing:border-box}.gate input:focus{border-color:var(--emerald);outline:none}.gate .btn{margin-top:24px;width:100%;justify-content:center}.gate .err{color:#ff8a80;min-height:1.5em;margin:14px 0 0}
+/* start5: what Cyren is, and who to ask; the pictures step aside for a message, a small screen or large text */
+.gate{padding-top:calc(16px + env(safe-area-inset-top))}.ghero{text-align:center}.ghero img{display:block;margin:0 auto}.gate h1{font-family:var(--display);font-weight:600;font-size:34px;font-variation-settings:"SOFT" 100;line-height:1.15;text-align:center;margin:12px 0 4px}#gateSub{text-align:center;font-size:17px;margin:0}.gpics{display:flex;justify-content:center;gap:12px;margin:26px 0 0}.gpics img{border-radius:16px;min-width:0;width:96px;height:auto;aspect-ratio:1}.gpics[hidden],.ginv[hidden]{display:none}@media(max-height:719px){.gpics{display:none}}
+.gpw{position:relative}.gate .gpw input{padding-right:78px}.gpw input::-ms-reveal{display:none}.gpw button{position:absolute;right:2px;top:2px;bottom:2px;min-width:70px;border:0;background:none;color:var(--mint);font:inherit;font-weight:600;font-size:16px;border-radius:14px}.ginv{margin:4px auto 0;max-width:320px;text-align:center;font-size:14px;line-height:1.45;color:var(--soft)}
 .gnote{display:flex;gap:14px;margin:22px 0 0;padding:16px;border-radius:16px;background:var(--panel);font-size:16px;line-height:1.45}.gnote[hidden]{display:none}.gnote svg{color:var(--mint);flex:none}
 .gsw{list-style:none;margin:24px 0 0;padding:0;border:1.5px solid var(--line);border-radius:16px;background:var(--panel)}.gsw li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:10px 14px 10px 16px;box-sizing:border-box}.gsw li+li{border-top:1px solid var(--line)}.gsw b{display:block;font-weight:600;font-size:17px;overflow-wrap:anywhere}.gsw small{display:block;color:var(--soft);font-size:14px}.gsw .lg{color:var(--mint)}
 .gate .gsw .btn{margin:0;width:auto;flex:none;font-size:16px;background:var(--el);border-color:transparent}.gcan{display:block;margin:4px auto 0;min-height:48px;padding:0 24px;border:0;background:none;color:var(--soft);font:inherit;font-weight:600}
@@ -1242,10 +1246,10 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
  <div id="sheetBody"></div>
 </div>
 
-<div class="gate" id="gate" hidden><div><h1 id="gateH">Sign in to Cyren</h1><p class="sub" id="gateSub"></p><div class="gnote" id="gateNote" role="status" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.2"/></svg><span id="gateNoteT"></span></div>
+<div class="gate" id="gate" hidden><div><div class="ghero"><img src="logo.png" width="72" height="72" alt=""></div><h1 id="gateH">Cyren</h1><p class="sub" id="gateSub"></p><div class="gpics" id="gatePics" aria-hidden="true"><img src="covers/air-S05.webp" width="96" height="96" alt=""><img src="covers/air-S09.webp" width="96" height="96" alt=""><img src="covers/air-S01.webp" width="96" height="96" alt=""></div><div class="gnote" id="gateNote" role="status" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.2"/></svg><span id="gateNoteT"></span></div>
  <form id="gateF" novalidate><label for="gateU">Username</label><input id="gateU" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
- <label for="gateP">Password</label><input id="gateP" type="password" autocomplete="current-password" maxlength="100">
- <button class="btn solid" id="gateGo" type="submit">Sign in</button><p class="err" id="gateErr" role="alert"></p></form><div id="gateSw" hidden></div></div></div>
+ <label for="gateP">Password</label><div class="gpw"><input id="gateP" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="100"><button type="button" id="gateShow" aria-pressed="false" aria-label="Show the password" aria-controls="gateP">Show</button></div>
+ <button class="btn solid" id="gateGo" type="submit">Sign in</button><p class="err" id="gateErr" role="alert"></p><p class="ginv" id="gateInv">Cyren is by invitation. Ask the person who sent it to you. Whoever gave you your password can see it.</p></form><div id="gateSw" hidden></div></div></div>
 <div class="toast" id="toast" role="status"><p id="toastMsg"></p><button id="toastAlt" hidden></button><button id="toastWhy" hidden>Say why</button><button id="toastBtn" hidden>Undo</button></div>
 
 <script>
@@ -3554,16 +3558,18 @@ function acctLock(msg){
  for(const el of document.body.children)if(el.id!=='gate'&&el.tagName!=='SCRIPT')el.inert=true;
  /* 7.7 fix (a build stopped on it): a second lock while the sign-in screen is up (a background request turned away) no longer wipes a password just typed, or moves the cursor out of the password box (the rest of it was typed into the username, in plain sight) */
  $('gateNote').hidden=!BAD0||!!msg;$('gateNoteT').textContent=`Your saved data on this ${/Android|iPhone/.test(navigator.userAgent)?'phone':'device'} couldn’t be read. Sign in to load your account’s copy.`;
- if($('gate').hidden){$('gateP').value='';$('gateErr').textContent=msg||'';setTimeout(()=>$('gateU').focus(),60)}$('gate').hidden=false;
+ if($('gate').hidden){gateSee(false);$('gateP').value='';$('gateErr').textContent=msg||'';setTimeout(()=>$('gateU').focus(),60)}$('gate').hidden=false;
  apiPost('acct',{op:'status'}).then(r=>{gateMode=r.status===200&&r.data.owner===false?'setup':'in';
-  $('gateH').textContent=gateMode==='setup'?'Set up Cyren':'Sign in to Cyren';
-  $('gateSub').textContent=gateMode==='setup'?'Choose your own username and password. You’ll be the owner, and you’ll add everyone else from Settings.':'Use the username and password you were given. Whoever gave you this password can see it.';
+  if(!GSW)$('gateH').textContent=gateMode==='setup'?'Set up Cyren':'Cyren';$('gatePics').hidden=gateMode==='setup'||!!GSW||!$('gateNote').hidden;$('gateInv').hidden=gateMode==='setup';
+  $('gateSub').textContent=gateMode==='setup'?'Choose your own username and password. You’ll be the owner, and you’ll add everyone else from Settings.':'Free radio that learns what you like.';
   $('gateGo').textContent=gateMode==='setup'?'Create my account':'Sign in';$('gateP').autocomplete=gateMode==='setup'?'new-password':'current-password'});
 }
 function acctOpen(){$('gate').hidden=true;gateSwap();for(const el of document.body.children)el.inert=false;behind();renderApp()}
 /* safety5: the password is right but every place is taken: pick a device to sign out, and this one takes its place */
 let GSW=null;
-function gateSwap(d){GSW=d||null;const x=$('gateSw');$('gateF').hidden=!!d;x.hidden=!d;x.innerHTML='';if(!d){$('gateH').textContent=gateMode==='setup'?'Set up Cyren':'Sign in to Cyren';$('gateSub').hidden=false;return}
+const gateSee=on=>{$('gateP').type=on?'text':'password';$('gateShow').textContent=on?'Hide':'Show';$('gateShow').setAttribute('aria-pressed',!!on)};
+$('gateShow').onclick=()=>gateSee($('gateP').type==='password');
+function gateSwap(d){GSW=d||null;const x=$('gateSw');$('gateF').hidden=!!d;x.hidden=!d;x.innerHTML='';$('gatePics').hidden=!!d||gateMode==='setup'||!$('gateNote').hidden;if(!d){$('gateH').textContent=gateMode==='setup'?'Set up Cyren':'Cyren';$('gateSub').hidden=false;return}
  $('gateH').textContent=`You’re on ${cntT(d.dev.length,'device')}`;$('gateSub').hidden=true;
  x.innerHTML=`<p>Pick one to sign out, and this device takes its place.</p><ul class="gsw">${d.dev.map((v,i)=>`<li><span><b>${esc(v.dn||'A device')}</b><small>Last used ${esc(when(v.last))}</small>${!i&&d.dev.length>1?'<small class="lg">Unused the longest</small>':''}</span><button class="btn" type="button" data-sw="${esc(v.id)}" aria-label="Sign out ${esc(v.dn||'A device')}, last used ${esc(when(v.last))}">Sign out</button></li>`).join('')}</ul><p class="err" id="gswErr" role="alert"></p><button type="button" class="gcan" data-sw="">Cancel</button>`;
  $('gate').scrollTop=0;setTimeout(()=>{const b=x.querySelector('.btn');if(b)b.focus()},60)}
@@ -3573,7 +3579,7 @@ async function gateGo(swap){
  const u=$('gateU').value.trim(),pw=$('gateP').value,b=$('gateGo');
  if(!u||!pw){$('gateErr').textContent='Type your username and password.';return}
  if(gateMode==='setup'&&pw.length<8){$('gateErr').textContent='Use at least 8 characters for the password.';return}
- b.disabled=true;$('gateErr').textContent='';
+ gateSee(false);/* a phone offers to keep a password only from a hidden box */b.disabled=true;$('gateErr').textContent='';
  const r=await apiPost('acct',Object.assign({op:gateMode==='setup'?'setup':'login',u,p:pw,dev:devId(),dn:devName()},WEB?{web:1}:{},swap?{swap}:{}));b.disabled=false;
  if(r.status===200&&r.data.t){tokSet(r.data.t,r.data.ck);DB.me=r.data.n;DB.own=!!r.data.owner;DB.tokAt=nowMs();if(DB.sme&&DB.sme.toLowerCase()!==String(DB.me).toLowerCase())otherPerson();save();acctOpen();toast(`Signed in as ${r.data.n}.`);syncNow().then(badAfter);return}
  const er=r.data.error;if(er==='devices'&&(r.data.dev||[]).length){gateSwap(r.data);return}
@@ -3766,6 +3772,16 @@ document.addEventListener('visibilitychange',sySee);
 /* Settings > People (the owner only) */
 /* PShow: '' hidden, 'ask' the owner's own password is asked, else {n,pw}: that person's, until the page is left */
 let PEO=null,PSel='',PShow='';
+/* start5: the message for someone just added, or given a new password; made from what was typed, shown first, kept only until the page is left */
+let PINV=null;
+const invText=v=>`Here’s Cyren, free radio that learns what you like.\n\nOn the web: https://cypressreader.com/Cyren/\n${v.apk?'On Android: '+v.apk+'\n':''}Username: ${v.u}\nPassword: ${v.pw}\n\nThis password was made for you. Don’t use it anywhere else.`;
+const invHtml=()=>PINV?`<section id="pInv"><h3 tabindex="-1">Invite ${esc(PINV.u)}</h3><p class="invt">${esc(invText(PINV))}</p><div class="btns"><button class="btn solid" data-o="pinv">Send invite</button><button class="btn" data-o="pinvx">Done</button></div></section>`:'';
+const invSet=(u,pw)=>{PINV={u,pw,apk:/^https:\/\/github\.com\/[\w.\/-]+\.apk$/.test(PEO.apk||'')?PEO.apk:CP_REPO?`https://github.com/${CP_REPO}/releases/latest/download/cyphonic.apk`:''};reAbout();const h=document.querySelector('#pInv h3');if(h){h.focus({preventScroll:true});$('pInv').scrollIntoView({block:'center'})}};
+async function invSend(){const v=PINV;if(!v)return;const text=invText(v),n=N();try{
+  if(n&&n.shareText){await n.shareText({title:'Cyren',text});return}
+  if(navigator.share){await navigator.share({title:'Cyren',text});return}
+  await navigator.clipboard.writeText(text);toast('Copied. Paste it to '+v.u+'.');
+ }catch(e){if(e&&e.name==='AbortError')return;toast('Sharing didn’t work that time. Try again.')}}
 async function peopleLoad(op,extra){
  const r=await apiPost('acct',Object.assign({op:op||'list'},extra||{}));
  if(r.status===401){acctCheck(true);toast('That didn’t work. Try again.');return false}
@@ -3782,7 +3798,7 @@ function peopleHtml(back){
   <p class="sub" style="margin:14px 0 0">Password</p><div class="kv" style="min-height:44px"><span id="pPwShow" style="font-size:17px;letter-spacing:.04em">${p.kept||p.pw?(PShow&&PShow.n===p.n?esc(PShow.pw):'••••••••'):'<small class="sub">Set a new one to see it here.</small>'}</span>${p.kept||p.pw?`<button class="btn" data-o="pshow" aria-expanded="${!!PShow}">${PShow==='ask'?'Cancel':PShow?'Hide':'Show'}</button>`:''}</div>
   ${PShow==='ask'?`<form id="pOwnF"><label for="pOwn" class="sub" style="display:block;margin:4px 0 0">Your own password, to see ${p.owner?'it':'theirs'}</label><div class="field"><input id="pOwn" type="password" autocomplete="current-password" maxlength="100"><button class="btn solid" type="submit" id="pOwnGo">Show it</button></div><p class="err" id="pOwnE" role="alert"></p></form>`:''}
   <label for="pPw" class="sub" style="display:block;margin:10px 0 0">New password</label><div class="field"><input id="pPw" type="text" autocomplete="off" spellcheck="false"><button class="btn solid" data-o="ppw" data-needs="pPw" disabled>Set</button></div>
-  <p class="fine" style="margin-top:8px">${p.owner?'Changing your own keeps this phone signed in.':'Changing the username or password signs them out everywhere until they use the new one.'}</p></section>
+  <p class="fine" style="margin-top:8px">${p.owner?'Changing your own keeps this phone signed in.':'Changing the username or password signs them out everywhere until they use the new one.'}</p></section>${PINV&&PINV.u===p.n?invHtml():''}
   <section><h3>Devices</h3><p class="sub" id="pDevSub">${p.dev.length} of ${p.lim} in use${full?' (full)':''}.</p>
   <div class="kv srow" style="border-top:0"><span><b id="pLimL">Device limit</b></span><span style="display:flex;align-items:center;gap:6px" role="group" aria-labelledby="pLimL"><button class="btn" data-o="plim" data-d="-1" aria-label="Fewer devices" ${p.lim<=1?'disabled':''} style="min-width:46px;padding:0;justify-content:center">−</button><b aria-live="polite" style="min-width:2ch;text-align:center">${p.lim}</b><button class="btn" data-o="plim" data-d="1" aria-label="More devices" ${p.lim>=10?'disabled':''} style="min-width:46px;padding:0;justify-content:center">+</button></span></div>
   ${p.dev.map(d=>`<div class="pdev"><span>${esc(d.dn||'A device')}<small>Last used ${when(d.last)}</small></span><button class="btn" data-o="prmdev" data-dev="${esc(d.id)}" aria-label="Sign out ${esc(d.dn||'this device')}">Sign out</button></div>`).join('')}
@@ -3792,15 +3808,17 @@ function peopleHtml(back){
   <section><p class="sub" style="margin:0">${p.mo===1?'1 request':p.mo+' requests'} to Cyren this month.</p></section>
   ${p.owner?'':`<section><div class="btns"><button class="btn" data-o="poff">${p.off?'Turn on':'Turn off'}</button><button class="btn danger" data-o="pdel">Remove ${esc(p.n)}</button></div></section>`}`}
  return back+`<section><p class="sub">Tell Cyren this month: $${PEO.spent.toFixed(2)} of $${PEO.cap}. Each person gets ${PEO.day} requests a day.</p></section>
- <section class="rows">${PEO.people.map(x=>`<button class="srow nav" data-o="person" data-pn="${esc(x.n)}"><b>${esc(x.n)}${x.owner?' (you)':''}</b><em>${x.off?'Off':`${x.dev.length} of ${x.lim} devices${x.tries.length?' · tried more':''}`}</em>${svgChev}</button>`).join('')}</section>
+ <section class="rows">${PEO.people.map(x=>`<button class="srow nav" data-o="person" data-pn="${esc(x.n)}"><b>${esc(x.n)}${x.owner?' (you)':''}</b><em>${x.off?'Off':`${x.dev.length} of ${x.lim} devices${x.tries.length?' · tried more':''}`}</em>${svgChev}</button>`).join('')}</section>${invHtml()}
  <section><h3>Add a person</h3><label for="nU" class="sub" style="display:block;margin:0">Username</label><div class="field"><input id="nU" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30"></div>
  <label for="nP" class="sub" style="display:block;margin:12px 0 0">Password</label><div class="field"><input id="nP" type="text" autocomplete="off" spellcheck="false"><button class="btn solid" data-o="padd" data-needs="nP" disabled>Add</button></div>
- <p class="fine" style="margin-top:10px">Send them the username and password yourself. You can see this password later, so pick one they don’t use anywhere else.</p></section>`;
+ <p class="fine" style="margin-top:10px">Then you can send them an invite with the username and password. You can see this password later, so pick one they don’t use anywhere else.</p></section>`;
 }
 function peopleAct(act,o){
- if(act==='person'){PSel=o.dataset.pn;PShow='';setPg='person';$('sheetTitle').textContent=PSel;reAbout();$('sheet').scrollTop=0;peopleLoad();return true}
- if(act==='padd'){const u=$('nU').value.trim(),pw=$('nP').value;if(!u){toast('Type a username.');$('nU').focus();return true}peopleLoad('add',{name:u,pw}).then(ok=>{if(ok)toast(`Added ${u}. Send them their username and password.`)});return true}
- if(act==='ppw'){peopleLoad('pw',{name:PSel,pw:$('pPw').value}).then(ok=>{if(ok)toast('New password set.')});return true}
+ if(act==='pinv'){invSend();return true}
+ if(act==='pinvx'){PINV=null;reAbout();return true}
+ if(act==='person'){PINV=null;PSel=o.dataset.pn;PShow='';setPg='person';$('sheetTitle').textContent=PSel;reAbout();$('sheet').scrollTop=0;peopleLoad();return true}
+ if(act==='padd'){const u=$('nU').value.trim(),pw=$('nP').value;if(!u){toast('Type a username.');$('nU').focus();return true}peopleLoad('add',{name:u,pw}).then(ok=>{if(ok){toast(`Added ${u}.`);invSet(u,pw)}});return true}
+ if(act==='ppw'){const u=PSel,pw=$('pPw').value;PShow='';peopleLoad('pw',{name:u,pw}).then(ok=>{if(ok){toast('New password set.');if(!PEO.people.some(x=>x.n===u&&x.owner)&&PSel===u)invSet(u,pw)}});return true}
  if(act==='pshow'){const p=PEO.people.find(x=>x.n===PSel);PShow=PShow?'':p.pw?{n:p.n,pw:p.pw}:'ask';reAbout();const i=$('pOwn')||document.querySelector('[data-o=pshow]');if(i)i.focus();return true}
  if(act==='plim'){const p=PEO.people.find(x=>x.n===PSel),n=p.lim+(+o.dataset.d);peopleLoad('lim',{name:PSel,lim:n}).then(ok=>{if(ok)toast(`${PSel} can use ${n===1?'1 device':n+' devices'}.`)});return true}
  if(act==='poutall'){toast(`Sign ${PSel} out of every device?`,null,{label:'Sign out',fn:()=>peopleLoad('outall',{name:PSel}).then(ok=>{if(ok)toast(`${PSel} is signed out everywhere.`)})});return true}
@@ -3867,7 +3885,7 @@ function openSheet(title,html,from,kind){
  setTimeout(()=>{if(sheetOpen())$('sheetClose').focus({preventScroll:true})},40);backState();
 }
 const sheetOpen=()=>sheetKind!=='';
-function closeSheet(){
+function closeSheet(){PINV=null;PShow='';
  if(sheetKind==='tune')tuneStop();
  sheetKind='';shTok++;shStack=[];
  $('sheet').classList.remove('show');$('scrim').classList.remove('show');document.body.style.overflow='';
@@ -4642,7 +4660,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='update'){updateTap();return}
  if(act==='lbtok'){lbConnect();return}
  if(act==='fltask'){fltFill(o.dataset.m==='no'?{on:false}:{ask:o.dataset.m});return}
- if(act==='setp'){setPg=o.dataset.pg||'';if(setPg==='people')peopleLoad();$('sheetTitle').textContent=SETP[setPg]||'Settings';$('sheetBody').innerHTML=aboutSheet();abkFill();$('sheet').scrollTop=0;const f=$('sheetBody').querySelector(setPg?'.sback':'.srow.nav');if(f)f.focus({preventScroll:true});return}
+ if(act==='setp'){PINV=null;setPg=o.dataset.pg||'';if(setPg==='people')peopleLoad();$('sheetTitle').textContent=SETP[setPg]||'Settings';$('sheetBody').innerHTML=aboutSheet();abkFill();$('sheet').scrollTop=0;const f=$('sheetBody').querySelector(setPg?'.sback':'.srow.nav');if(f)f.focus({preventScroll:true});return}
  if(act==='playon'){closeSheet();$('outBtn').click();return}
  if(act==='srban'){closeSheet();srBan(srA);return}
  if(act==='srlike'||act==='srno'){closeSheet();if(srC)srThumb(srC,act==='srlike');return}
@@ -5339,7 +5357,7 @@ function renderStations(){
  /* library8: what is pinned shows once, on top; in a search or under Stations or Playlists it is in the list as well */
  const once=x=>libQ||libF!=='all'||!DB.pins.includes(x.id),allS=libSort(DB.stations.filter(s=>s.kind!=='playlist'&&libMatch(s)&&once(s))),sts=libQ?allS:allS.filter(ownSt),mix=libQ?[]:allS.filter(s=>!ownSt(s));
  /* safety3: stations not played for 60 days wait in one closed row. A pinned, grouped or renamed one stays with the others, and a search finds them all */
- const idle=s=>s.id!==DB.cur&&nowMs()-(s.when||0)>60*DAY&&!DB.pins.includes(s.id)&&!DB.groups.some(g=>g.ids.includes(s.id))&&!s.rn&&!(/^[as]\|/.test(s.sk||'')&&s.seeds[0]&&s.name!==(s.seeds[0].type==='song'?s.seeds[0].t:s.seeds[0].a)+' radio');
+ const idle=s=>s.id!==DB.cur&&s.when&&nowMs()-s.when>60*DAY&&!DB.pins.includes(s.id)&&!DB.groups.some(g=>g.ids.includes(s.id))&&!s.rn&&!(/^[as]\|/.test(s.sk||'')&&s.seeds[0]&&s.name!==(s.seeds[0].type==='song'?s.seeds[0].t:s.seeds[0].a)+' radio');
  const cap=!stAll&&!libQ&&!libWide()&&sts.length>8,old=libQ||cap?[]:sts.filter(idle);
  const lastP=s=>{const d=new Date(s.when||0);return s.when?'Last played in '+d.toLocaleDateString('en-US',d.getFullYear()===new Date(nowMs()).getFullYear()?{month:'long'}:{month:'long',year:'numeric'}):'Not played yet'};
  /* 5.4 (redesign): one clean line each: a bigger cover (round for an artist), what it is, a pin when pinned, the ⋯; what's playing has a mint name and a moving bar */

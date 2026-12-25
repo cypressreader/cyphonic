@@ -36,6 +36,7 @@
  */
 /* 'web' is a marker the build moves to a version only after every test has passed on it (build-apk.yml), so a push
  * that fails its tests never reaches the web version. Until the marker exists, main is served as before. */
+const APK = 'https://github.com/cypressreader/cyphonic/releases/latest/download/cyphonic.apk';
 const RAW = 'https://raw.githubusercontent.com/cypressreader/cyphonic/web/www/', RAW_MAIN = 'https://raw.githubusercontent.com/cypressreader/cyphonic/main/www/';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', webp: 'image/webp',
   webmanifest: 'application/manifest+json', json: 'application/json', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', svg: 'image/svg+xml' };
@@ -236,7 +237,7 @@ async function acct(req, env) {
     for (const k of r.keys) { const u = await env.CY.get(k.name, 'json'); if (u) { full.push(u); all.push(Object.assign(pub(u), { kept: !!u.e })); } }
     if (op === 'list') await note(moveKeys(env, full));
     const m = +(await env.CY.get('m:' + today().slice(0, 7)) || 0);
-    return json({ people: all.sort((a, c) => (c.owner - a.owner) || a.n.localeCompare(c.n)), spent: m, cap: MONTH, day: DAY }); };
+    return json({ people: all.sort((a, c) => (c.owner - a.owner) || a.n.localeCompare(c.n)), spent: m, cap: MONTH, day: DAY, apk: APK }); };
   if (op === 'list') return listAll();
   const n = String(b.name || '').trim(), key = ukey(n);
   if (op === 'add') {
@@ -622,10 +623,10 @@ input{width:100%;height:50px;border-radius:16px;border:1.5px solid #25292b;backg
 #k{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#fff}
 #w ul{list-style:none;margin:24px 0 0;padding:0;border:1.5px solid #25292b;border-radius:16px;background:#1b1e20}#w li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:10px 14px 10px 16px;box-sizing:border-box}#w li+li{border-top:1px solid #33383a}#w b{display:block;font-weight:600;overflow-wrap:anywhere}#w small{display:block;color:#a7a7a7;font-size:14px}#w small.lg{color:#4DE6A6}#w p{color:#fff}#w p.er{color:#ff8a80;margin-top:14px}
 #w button{margin:0;width:auto;min-height:46px;padding:0 18px;background:#33383a;color:#fff;font-size:16px;flex:none}#w button.can{display:block;margin:12px auto 0;background:none;color:#a7a7a7}
-button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#i{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#ddd}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}</style></head>
-<body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given. Whoever gave you this password can see it.</p><p id="k" hidden></p><p id="i" hidden>On iPhone, sign in here first. Then tap Share and Add to Home Screen: on a recent iPhone, Cyren opens there already signed in.</p>
+button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#i{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#ddd}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}#v{font-size:15px;text-align:center}</style></head>
+<body><main><img src="logo.png" alt=""><h1 id="h">Cyren</h1><p id="s">Free radio that learns what you like.</p><p id="k" hidden></p><p id="i" hidden>On iPhone, sign in here first. Then tap Share and Add to Home Screen: on a recent iPhone, Cyren opens there already signed in.</p>
 <form id="f" novalidate><label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
-<label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p></form><div id="w" hidden></div></main>
+<label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p><p id="v">Cyren is by invitation. Ask the person who sent it to you. Whoever gave you your password can see it.</p></form><div id="w" hidden></div></main>
 <script>
 const K='cyphonic.v1';let db={};try{const w=localStorage.getItem(K);try{db=JSON.parse(w||'{}')||{}}catch(x){localStorage.setItem(K+'.bad',w);k.textContent='Your saved data on this device couldn’t be read. Sign in to load your account’s copy.';k.hidden=false}}catch(x){}
 /* a link someone sent: only its kind is read, never a name in it; it opens after signing in */
@@ -633,7 +634,7 @@ const K='cyphonic.v1';let db={};try{const w=localStorage.getItem(K);try{db=JSON.
 let dk='';try{dk=localStorage.getItem('cyphonic.dev')||''}catch(x){}const dev=db.dev||dk||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));
 const ua=navigator.userAgent,dn=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android phone':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows computer':'A device';
 const post=(b,t)=>fetch('api/acct',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{'X-Cyren-Token':t}:{}),body:JSON.stringify(b)}).then(async r=>({s:r.status,d:await r.json().catch(()=>({}))}),()=>({s:0,d:{}}));
-let mode='login';post({op:'status'}).then(r=>{if(r.s===200&&r.d.owner===false){mode='setup';h.textContent='Set up Cyren';s.textContent='Choose your own username and password. You’ll be the owner.';b.textContent='Create my account';p.autocomplete='new-password'}});
+let mode='login';post({op:'status'}).then(r=>{if(r.s===200&&r.d.owner===false){mode='setup';h.textContent='Set up Cyren';s.textContent='Choose your own username and password. You’ll be the owner.';v.hidden=true;b.textContent='Create my account';p.autocomplete='new-password'}});
 if(/iPhone|iPad/.test(ua)&&!navigator.standalone)i.hidden=false;
 /* web2: a good sign-in still kept on this device is tried first (once), and the form shows only when it is refused or nobody answers */
 {let t0='';try{t0=sessionStorage.getItem('cyt.try')?'':String(db.tok||'')}catch(x){}if(t0.includes('.')){f.hidden=true;const i0=i.hidden;i.hidden=true;const was=s.textContent;s.textContent='Signing you in…';
@@ -641,7 +642,7 @@ if(/iPhone|iPad/.test(ua)&&!navigator.standalone)i.hidden=false;
  post({op:'me',web:1},t0).then(r=>{clearTimeout(tm);if(r.s!==200){back();return}try{sessionStorage.setItem('cyt.try','1')}catch(x){}location.reload()})}else try{sessionStorage.removeItem('cyt.try')}catch(x){}}
 setTimeout(()=>{if(!document.activeElement||document.activeElement===document.body)u.focus()},50);
 const E=(t,x,c)=>{const n=document.createElement(t);if(x)n.textContent=x;if(c)n.className=c;return n},ago=t=>'Last used '+(t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):'never');
-let L=null;function swap(d,er){L=d;f.hidden=!!d;w.hidden=!d;w.replaceChildren();s.hidden=!!d;h.textContent=d?'You’re on '+d.dev.length+(d.dev.length===1?' device':' devices'):'Sign in to Cyren';if(!d)return;
+let L=null;function swap(d,er){L=d;f.hidden=!!d;w.hidden=!d;w.replaceChildren();s.hidden=!!d;h.textContent=d?'You’re on '+d.dev.length+(d.dev.length===1?' device':' devices'):'Cyren';if(!d)return;
  const ul=E('ul');d.dev.forEach((v,n)=>{const li=E('li'),sp=E('span'),bt=E('button','Sign out');sp.append(E('b',v.dn||'A device'),E('small',ago(v.last)));if(!n&&d.dev.length>1)sp.append(E('small','Unused the longest','lg'));bt.setAttribute('aria-label','Sign out '+(v.dn||'A device')+', '+ago(v.last).toLowerCase());bt.onclick=()=>{w.querySelectorAll('button').forEach(x=>x.disabled=true);go(v.id)};li.append(sp,bt);ul.append(li)});
  const c=E('button','Cancel','can'),m=E('p',er||'','er');m.setAttribute('role','alert');c.onclick=()=>{swap();p.focus()};w.append(E('p','Pick one to sign out, and this device takes its place.'),ul,m,c);ul.querySelector('button').focus()}
 f.onsubmit=ev=>{ev.preventDefault();go('')};
@@ -654,7 +655,7 @@ async function go(sw){if(!u.value.trim()||!p.value){e.textContent='Type your use
  e.textContent=x==='devices'&&r.d.dev?'This account is already on '+r.d.lim+' devices, and 3 were swapped today. Try again tomorrow, or ask the owner to make room.':x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':x==='short'?'Use at least 8 characters for the password.':x==='full'?'Cyren is busy until tomorrow. Try again then.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'}
 </script></body></html>`;
 
-const BUSY = GATE.replace(/<form[\s\S]*<\/script>/, '</main>').replace(/<p id="[ki]"[\s\S]*?<\/p>/g, '').replace('Sign in to Cyren</h1>', 'Cyren is busy</h1>').replace('Use the username and password you were given. Whoever gave you this password can see it.', 'Try again in a minute. You are still signed in.');
+const BUSY = GATE.replace(/<form[\s\S]*<\/script>/, '</main>').replace(/<p id="[ki]"[\s\S]*?<\/p>/g, '').replace('Cyren</h1>', 'Cyren is busy</h1>').replace('Free radio that learns what you like.', 'Try again in a minute. You are still signed in.');
 /* 6.7's relay did not work: Apple turns away requests from Cloudflare's servers (search 429, lookup 403). The browser asks
    Apple itself, as before 6.7; this only sends a 6.7 page there. */
 async function apple(req, env, path, search) {
