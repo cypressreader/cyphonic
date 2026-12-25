@@ -4010,7 +4010,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   /* YouTube's player, in miniature: the same calls and the same state numbers (-1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued) */
   const ytFakeApi = `(function(){window.YT={Player:function(el,o){const me=this,L=window.__yt;let s=-1,t0=0,base=0,id=o.videoId,cur='',muted=false,vol=100;L.ps=L.ps||[];L.ps.push(me);const f=document.createElement('iframe');f.src='about:blank';f.width=o.width;f.height=o.height;el.replaceWith(f);
    const set=n=>{s=n;setTimeout(()=>o.events.onStateChange&&o.events.onStateChange({data:n}),0)};
-   const load=(v,play)=>{id=v;base=0;t0=0;(muted?(L.preps=L.preps||[]):L.loads).push(v);L.current=v;cur=v;set(play?3:5);if(L.blocked.has(v)||L.blocked.has('*')){setTimeout(()=>o.events.onError&&o.events.onError({data:150}),20);return}if(play&&!(L.needTap&&!L.tapped))setTimeout(()=>{if(cur===v){t0=Date.now();set(1)}},40)};
+   const load=(v,play)=>{const at=v&&v.startSeconds||0;v=v&&v.videoId||v;id=v;base=at;t0=0;(muted?(L.preps=L.preps||[]):L.loads).push(v);L.current=v;cur=v;set(play?3:5);if(L.blocked.has(v)||L.blocked.has('*')){setTimeout(()=>o.events.onError&&o.events.onError({data:150}),20);return}if(play&&!(L.needTap&&!L.tapped))setTimeout(()=>{if(cur===v){t0=Date.now();set(1)}},40)};
    me.loadVideoById=v=>load(v,true);me.cueVideoById=v=>load(v,false);me.getIframe=()=>f;L.tap=()=>{L.tapped=true;L.ps[L.ps.length-1].playVideo()};
    me._buf=()=>{base=me.getCurrentTime();set(3)};L.buffer=()=>live()._buf();me.playVideo=()=>{if(L.stuck||L.needTap&&!L.tapped||L.blocked.has(id)||L.blocked.has('*'))return;if(s!==1){t0=Date.now();set(1)}};
    me.pauseVideo=()=>{if(s===1){base+=(Date.now()-t0)/1000;set(2)}};
@@ -5532,9 +5532,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* anywhere else nobody is asked */
     const c = await open(); await startSong(c.page, 'dreams', 'Dreams'); await sleep(800); ok(await S(c.page, () => document.getElementById('pvAsk').hidden && !document.querySelector('#plabel button')), 'the app and other browsers never ask'); await c.ctx.close();
   };
+  tests['web3: back after the screen locked: the full song goes on from its second, and there is never silence'] = async () => {
+    const { ctx, page } = await iphOpen({ db: { ytI: true }, test: { backMs: 900 } });
+    const hide = (on, ago) => S(page, ([on, ago]) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); const real = Date.now; if (ago) Date.now = () => real() + ago; document.dispatchEvent(new Event('visibilitychange')); Date.now = real; }, [on, ago || 0]);
+    const is = () => S(page, () => ({ yt: au.yt, on: !au.paused, at: au.currentTime, why: document.getElementById('why').textContent, t: curSt().now.t })), clip = () => page.waitForFunction(() => !au.yt && !au.paused && au.currentTime > .1, null, { timeout: 8000 }), full = () => page.waitForFunction(() => au.yt && !au.paused && au.currentTime > .05, null, { timeout: 8000 });
+    await startSong(page, 'dreams', 'Dreams'); await page.waitForFunction(() => au.yt && __yt.loads.length); await S(page, () => __yt.tap()); await full(); const h0 = await S(page, () => DB.hist.length);
+    /* locked at 1:40, back at once */
+    await S(page, () => { au.currentTime = 100; }); await sleep(700); await hide(true); await clip(); await hide(false); await full(); let r = await is(); ok(r.at >= 100 && r.at < 106 && r.t === 'Dreams', 'back: the full song goes on from where it was: ' + JSON.stringify(r)); ok(await S(page, n => DB.hist.length === n, h0), 'and History has it once');
+    /* the phone wants a fresh tap: the clip goes on, and the line says so */
+    await hide(true); await clip(); await S(page, () => { __yt.tapped = false; }); await hide(false); await sleep(300); r = await is(); ok(!r.yt && r.on && !/Tap the video/.test(r.why), 'the clip plays until the video really starts: ' + JSON.stringify(r));
+    await page.waitForFunction(() => /^Tap the video to carry on from 1:4\d$/.test(document.getElementById('why').textContent), null, { timeout: 4000 }); r = await is(); ok(r.on && !r.yt && await S(page, () => !!document.querySelector('.ytshow')), 'then it asks for a tap, with the clip still playing'); await S(page, () => __yt.tap()); await full(); r = await is(); ok(r.at >= 100 && r.at < 112 && !/Tap the video/.test(r.why), 'a tap carries on from that second: ' + JSON.stringify(r));
+    /* paused meanwhile */
+    await hide(true); await clip(); await S(page, () => togglePlay()); await hide(false); await sleep(1300); r = await is(); ok(!r.on && r.at >= 100 && r.at < 116 && !/Tap/.test(r.why), 'paused while away: it stays paused, at that second: ' + JSON.stringify(r)); await S(page, () => togglePlay()); await full(); r = await is(); ok(r.at >= 100 && r.at < 118, 'and Play goes on from there: ' + JSON.stringify(r));
+    /* paused before the screen locked: nothing changes */
+    await S(page, () => togglePlay()); await hide(true); await sleep(200); await hide(false); await sleep(300); r = await is(); ok(r.yt && !r.on && r.at >= 100, 'paused before it locked: untouched'); await S(page, () => togglePlay()); await full();
+    /* the radio moved on while away */
+    await hide(true); await clip(); await S(page, () => $('next').click()); await waitTitleChange(page, 'Dreams'); await clip(); const t1 = await title(page); await hide(false); await full(); r = await is(); ok(r.t === t1 && r.at < 4, 'another song by now: that one plays in full from its start: ' + JSON.stringify(r));
+    /* more than half an hour */
+    await hide(true); await clip(); await hide(false, 31 * 60000); await sleep(1400); r = await is(); ok(!r.yt && r.on && !/Tap/.test(r.why), 'after half an hour the clip is left alone: ' + JSON.stringify(r));
+    await ctx.close();
+  };
   tests['7.1: an iPhone nobody taps: after a while the preview plays'] = async () => {
     const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-    const { ctx, page } = await open({ ctx: { userAgent: IPH }, mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500, ytTap: 1500, ytRelay: '/relay', api: '/apitest/' }, store: { v: 1, stations: [], ytI: true } });
+    const { ctx, page } = await open({ ctx: { userAgent: IPH }, mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500, ytTap: 3000, ytRelay: '/relay', api: '/apitest/' }, store: { v: 1, stations: [], ytI: true } });
     await ctx.route(/\/relay$/, r => { const d = JSON.parse(r.request().postData() || '{}'); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ytAnswer(d.query, d.query)) }); });
     await ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }));
     await ctx.route(/\/apitest\/dz\//, r => { const q = new URL(r.request().url()), m = mock.itunes(new URL('https://itunes.apple.com/search?media=music&entity=song&limit=8&term=' + encodeURIComponent((q.searchParams.get('q') || '').replace(/^artist:"(.*)"$/, '$1'))));
