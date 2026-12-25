@@ -263,6 +263,8 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .field input{flex:1;height:50px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);padding:0 14px;font-size:17px}
 .field input:focus{border-color:var(--emerald);outline:none}
 .gate{position:fixed;inset:0;z-index:90;background:var(--bg);color:var(--ink);overflow:auto;padding:calc(48px + env(safe-area-inset-top)) 24px 40px}.gate>div{max-width:420px;margin:0 auto}.gate h1{font-size:30px;margin:0 0 8px}.gate label{display:block;margin:18px 0 6px;font-weight:600}.gate input{width:100%;height:50px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;font-size:17px;box-sizing:border-box}.gate input:focus{border-color:var(--emerald);outline:none}.gate .btn{margin-top:24px;width:100%;justify-content:center}.gate .err{color:#ff8a80;min-height:1.5em;margin:14px 0 0}
+.gsw{list-style:none;margin:24px 0 0;padding:0;border:1.5px solid var(--line);border-radius:16px;background:var(--panel)}.gsw li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:10px 14px 10px 16px;box-sizing:border-box}.gsw li+li{border-top:1px solid var(--line)}.gsw b{display:block;font-weight:600;font-size:17px;overflow-wrap:anywhere}.gsw small{display:block;color:var(--soft);font-size:14px}.gsw .lg{color:var(--mint)}
+.gate .gsw .btn{margin:0;width:auto;flex:none;font-size:16px;background:var(--el);border-color:transparent}.gcan{display:block;margin:4px auto 0;min-height:48px;padding:0 24px;border:0;background:none;color:var(--soft);font:inherit;font-weight:600}
 .think{position:relative;display:inline-block;width:32px;height:32px;flex:none;vertical-align:middle}.think img{display:block;width:100%;height:100%;animation:thGlow 2.6s ease-in-out infinite alternate}
 .think i{position:absolute;inset:0;-webkit-mask:url(logo.png) center/contain no-repeat;mask:url(logo.png) center/contain no-repeat;background:linear-gradient(120deg,transparent 30%,#8ff7d0 42%,#7cc8ff 50%,#c9a8ff 58%,transparent 70%) 0 0/300% 300%;opacity:.9;animation:thFlow 2.2s ease-in-out infinite}
 @keyframes thFlow{from{background-position:100% 100%}to{background-position:0 0}}@keyframes thGlow{to{filter:hue-rotate(25deg) brightness(1.12)}}
@@ -1242,7 +1244,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 <div class="gate" id="gate" hidden><div><h1 id="gateH">Sign in to Cyren</h1><p class="sub" id="gateSub"></p>
  <form id="gateF" novalidate><label for="gateU">Username</label><input id="gateU" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
  <label for="gateP">Password</label><input id="gateP" type="password" autocomplete="current-password" maxlength="100">
- <button class="btn solid" id="gateGo" type="submit">Sign in</button><p class="err" id="gateErr" role="alert"></p></form></div></div>
+ <button class="btn solid" id="gateGo" type="submit">Sign in</button><p class="err" id="gateErr" role="alert"></p></form><div id="gateSw" hidden></div></div></div>
 <div class="toast" id="toast" role="status"><p id="toastMsg"></p><button id="toastAlt" hidden></button><button id="toastWhy" hidden>Say why</button><button id="toastBtn" hidden>Undo</button></div>
 
 <script nonce="cyren">
@@ -3529,7 +3531,8 @@ async function apiPost(p,body,m='POST',tok){
   const r=await fetch(APIB+p,Object.assign({method:m,headers:hd,signal:AbortSignal.timeout(45000)},m==='GET'?{}:{body:typeof body==='string'?body:JSON.stringify(body)}));const t=await r.text();let d={},bad=0;try{d=JSON.parse(t)||{}}catch(e){bad=1}return {status:r.status,data:d,bad};
  }catch(e){return {status:0,data:{}}}
 }
-const devId=()=>DB.dev||(DB.dev=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)),save(),DB.dev);
+/* this device's own mark, kept under its own name too, so damaged data does not make it count as another device */
+const DEVK='cyphonic.dev',devId=()=>{let k='';try{k=localStorage.getItem(DEVK)||''}catch(e){}if(!DB.dev){DB.dev=k||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));save()}if(k!==DB.dev)try{localStorage.setItem(DEVK,DB.dev)}catch(e){}return DB.dev};
 const devName=()=>{const u=navigator.userAgent,m=u.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/);return m&&!/^wv$|^K$/.test(m[1])?m[1].trim():/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android phone':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows computer':'A device'};
 let gateMode='in';
 /* on the web the server sends the app only with a sign-in cookie (worker GATE), so the cookie follows the sign-in */
@@ -3545,18 +3548,27 @@ function acctLock(msg){
   $('gateSub').textContent=gateMode==='setup'?'Choose your own username and password. You’ll be the owner, and you’ll add everyone else from Settings.':'Use the username and password you were given.';
   $('gateGo').textContent=gateMode==='setup'?'Create my account':'Sign in';$('gateP').autocomplete=gateMode==='setup'?'new-password':'current-password'});
 }
-function acctOpen(){$('gate').hidden=true;for(const el of document.body.children)el.inert=false;behind();renderApp()}
-$('gateF').onsubmit=async e=>{
- e.preventDefault();const u=$('gateU').value.trim(),pw=$('gateP').value,b=$('gateGo');
+function acctOpen(){$('gate').hidden=true;gateSwap();for(const el of document.body.children)el.inert=false;behind();renderApp()}
+/* safety5: the password is right but every place is taken: pick a device to sign out, and this one takes its place */
+let GSW=null;
+function gateSwap(d){GSW=d||null;const x=$('gateSw');$('gateF').hidden=!!d;x.hidden=!d;x.innerHTML='';if(!d){$('gateH').textContent=gateMode==='setup'?'Set up Cyren':'Sign in to Cyren';$('gateSub').hidden=false;return}
+ $('gateH').textContent=`You’re on ${cntT(d.dev.length,'device')}`;$('gateSub').hidden=true;
+ x.innerHTML=`<p>Pick one to sign out, and this device takes its place.</p><ul class="gsw">${d.dev.map((v,i)=>`<li><span><b>${esc(v.dn||'A device')}</b><small>Last used ${esc(when(v.last))}</small>${!i&&d.dev.length>1?'<small class="lg">Unused the longest</small>':''}</span><button class="btn" type="button" data-sw="${esc(v.id)}" aria-label="Sign out ${esc(v.dn||'A device')}, last used ${esc(when(v.last))}">Sign out</button></li>`).join('')}</ul><p class="err" id="gswErr" role="alert"></p><button type="button" class="gcan" data-sw="">Cancel</button>`;
+ $('gate').scrollTop=0;setTimeout(()=>{const b=x.querySelector('.btn');if(b)b.focus()},60)}
+$('gateSw').onclick=e=>{const b=e.target.closest('[data-sw]');if(!b||b.disabled)return;if(!b.dataset.sw){gateSwap();$('gateP').focus();return}for(const i of $('gateSw').querySelectorAll('button'))i.disabled=true;gateGo(b.dataset.sw)};
+$('gateF').onsubmit=e=>{e.preventDefault();gateGo('')};
+async function gateGo(swap){
+ const u=$('gateU').value.trim(),pw=$('gateP').value,b=$('gateGo');
  if(!u||!pw){$('gateErr').textContent='Type your username and password.';return}
  if(gateMode==='setup'&&pw.length<8){$('gateErr').textContent='Use at least 8 characters for the password.';return}
  b.disabled=true;$('gateErr').textContent='';
- const r=await apiPost('acct',{op:gateMode==='setup'?'setup':'login',u,p:pw,dev:devId(),dn:devName()});b.disabled=false;
+ const r=await apiPost('acct',Object.assign({op:gateMode==='setup'?'setup':'login',u,p:pw,dev:devId(),dn:devName()},swap?{swap}:{}));b.disabled=false;
  if(r.status===200&&r.data.t){tokSet(r.data.t);DB.me=r.data.n;DB.own=!!r.data.owner;DB.tokAt=nowMs();save();acctOpen();toast(`Signed in as ${r.data.n}.`);syncNow();return}
- const er=r.data.error;
- $('gateErr').textContent=er==='devices'?`This account is already on ${r.data.lim} devices. Ask the owner to make room.`:er==='wrong'?'That username or password isn’t right.':er==='off'?'This account is turned off. Ask the owner.':er==='wait'?'Too many tries. Wait an hour and try again.':er==='taken'?'Cyren already has an owner. Sign in instead.':er==='full'?'Cyren is busy until tomorrow. Try again then.':er==='bad'?'Use 2 to 30 letters or numbers for the username.':r.status===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.';
+ const er=r.data.error;if(er==='devices'&&(r.data.dev||[]).length){gateSwap(r.data);return}
+ if(GSW&&r.status===0){gateSwap(GSW);$('gswErr').textContent='Can’t reach Cyren. Check your internet.';return}gateSwap();
+ $('gateErr').textContent=er==='devices'&&r.data.dev?`This account is already on ${r.data.lim} devices, and 3 were swapped today. Try again tomorrow, or ask the owner to make room.`:er==='devices'?`This account is already on ${r.data.lim} devices. Ask the owner to make room.`:er==='wrong'?'That username or password isn’t right.':er==='off'?'This account is turned off. Ask the owner.':er==='wait'?'Too many tries. Wait an hour and try again.':er==='taken'?'Cyren already has an owner. Sign in instead.':er==='full'?'Cyren is busy until tomorrow. Try again then.':er==='bad'?'Use 2 to 30 letters or numbers for the username.':r.status===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.';
  if(er==='taken')acctLock();
-};
+}
 /* survival1: only a clear no from Cyren's server signs anyone out, said twice, 10 seconds apart; the song playing is heard to its end first (ACT.out). No answer, or an error,
    changes nothing, for however long: after a week Settings says so (ACT.fail). */
 const ACT={busy:null,fail:false,out:''};
@@ -3761,6 +3773,7 @@ function peopleHtml(back){
   <div class="kv srow" style="border-top:0"><span><b id="pLimL">Device limit</b></span><span style="display:flex;align-items:center;gap:6px" role="group" aria-labelledby="pLimL"><button class="btn" data-o="plim" data-d="-1" aria-label="Fewer devices" ${p.lim<=1?'disabled':''} style="min-width:46px;padding:0;justify-content:center">−</button><b aria-live="polite" style="min-width:2ch;text-align:center">${p.lim}</b><button class="btn" data-o="plim" data-d="1" aria-label="More devices" ${p.lim>=10?'disabled':''} style="min-width:46px;padding:0;justify-content:center">+</button></span></div>
   ${p.dev.map(d=>`<div class="pdev"><span>${esc(d.dn||'A device')}<small>Last used ${when(d.last)}</small></span><button class="btn" data-o="prmdev" data-dev="${esc(d.id)}" aria-label="Sign out ${esc(d.dn||'this device')}">Sign out</button></div>`).join('')}
   ${p.tries.length?`<p class="note" style="margin-top:12px">Tried to sign in on another device: ${p.tries.map(t=>`${esc(t.dn)} (${when(t.ts)})`).join(', ')}.</p>`:''}
+  ${(p.sw||[]).length?`<p class="note" style="margin-top:12px">Swapped: ${p.sw.map(t=>`${esc(t.dn)} took the place of ${esc(t.out)} (${when(t.ts)})`).join(', ')}.</p>`:''}
   ${p.dev.length?`<button class="btn" data-o="poutall" style="margin-top:14px">Sign out of all devices</button><p class="fine" style="margin-top:6px">If a phone is lost or stolen. ${p.owner?'This phone stays signed in.':'Their password still works on a new phone.'}</p>`:''}</section>
   <section><p class="sub" style="margin:0">${p.mo===1?'1 request':p.mo+' requests'} to Cyren this month.</p></section>
   ${p.owner?'':`<section><div class="btns"><button class="btn" data-o="poff">${p.off?'Turn on':'Turn off'}</button><button class="btn danger" data-o="pdel">Remove ${esc(p.n)}</button></div></section>`}`}
@@ -6258,7 +6271,7 @@ function twoTaps(b,say){const k=b.dataset.o||b.id,now=Date.now(),t=now-forgetArm
 /* empties this device. The sign-in stays with keep; the device's own name always does, so it is not counted twice */
 function emptyAll(o){const x=o||{},k={dev:DB.dev};if(x.keep)Object.assign(k,{tok:DB.tok,tokAt:DB.tokAt,me:DB.me,own:DB.own});
  try{au.pause()}catch(e){}wantPlay=false;DB=Object.assign(fresh0(),k);if(!k.dev)delete DB.dev;for(const i in RT)delete RT[i];CACHE.drop();
- try{for(const i of Object.keys(localStorage))if(/^cyphonic\./.test(i)&&!['cyphonic.look',OUTK,DBK].includes(i))localStorage.removeItem(i)}catch(e){}idb('delete','before').catch(()=>{});wakeArm();
+ try{for(const i of Object.keys(localStorage))if(/^cyphonic\./.test(i)&&!['cyphonic.look',OUTK,DBK,DEVK].includes(i))localStorage.removeItem(i)}catch(e){}idb('delete','before').catch(()=>{});wakeArm();
  saveNow();closeSheet();if(curView!=='start')location.hash='start';renderApp();route()}
 async function forgetAll(b){if(!twoTaps(b,'Tap again to erase everything'))return;const n=N();emptyAll();if(n&&n.clearBackups)n.clearBackups({}).catch(()=>{});toast('Everything erased.')}
 async function devClear(b,sure){

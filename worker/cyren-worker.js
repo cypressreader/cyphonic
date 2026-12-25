@@ -84,7 +84,7 @@ A skip or a dislike is often about the moment, not the artist: unless they say s
 
 const DAY = 40, MONTH = 10, LIM = 3, PWMIN = 8;/* new passwords; older, shorter ones still sign in */
 /* sign-in tries this running copy of the server has seen lately */
-const TRY = new Map(), HOUR = 3600e3, TRIES = 8;
+const TRY = new Map(), HOUR = 3600e3, TRIES = 8, SWAPS = 3;
 const recent = (L, now) => (L || []).filter(t => now - t < HOUR);
 /* the free plan allows 1,000 saves a day: a note that cannot be written never spoils an answer that is ready */
 const note = p => p.then(() => true, () => false);
@@ -138,7 +138,7 @@ async function unseal(env, e) { if (!e) return ''; try { const [iv, ct] = e.spli
 async function setPw(env, u, pw) { u.s = b64(crypto.getRandomValues(new Uint8Array(16))); u.h = await hashPw(pw, u.s); u.e = await seal(env, pw); }
 const save = (env, u) => { const x = Object.assign({}, u); delete x.cur; return env.CY.put(ukey(u.n), JSON.stringify(x)); };
 const pub = u => ({ n: u.n, owner: !!u.owner, off: !!u.off, lim: u.lim || LIM, dev: Object.entries(u.dev || {}).map(([id, d]) => Object.assign({ id }, d)),
-  tries: (u.tries || []).slice(-5), mo: u.use && u.use.m === today().slice(0, 7) ? u.use.mn : 0, last: Math.max(0, ...Object.values(u.dev || {}).map(d => d.last || 0)) });
+  tries: (u.tries || []).slice(-5), sw: (u.sw || []).slice(-5), mo: u.use && u.use.m === today().slice(0, 7) ? u.use.mn : 0, last: Math.max(0, ...Object.values(u.dev || {}).map(d => d.last || 0)) });
 /* the person's own password, asked again before something that matters; max wrong ones an hour. null when it is right, else the answer to send */
 async function askPw(env, u, p, f, max) {
   const now = Date.now(), tk = f + ukey(u.n), kept = recent(u[f], now), seen = recent(TRY.get(tk), now);
@@ -179,7 +179,16 @@ async function acct(req, env) {
       if (await hashPw(pw, u.s) !== u.h) { u[f] = kept.concat(now); await note(save(env, u)); return json({ error: 'wrong' }, 401); }
       TRY.delete(tk); delete u[f];
       if (u.off) return json({ error: 'off' }, 403);
-      if (!u.dev[dev] && Object.keys(u.dev).length >= (u.lim || LIM)) { u.tries = (u.tries || []).concat({ dn, ts: now }).slice(-10); await note(save(env, u)); return json({ error: 'devices', lim: u.lim || LIM }, 403); }
+      if (!u.dev[dev] && Object.keys(u.dev).length >= (u.lim || LIM)) {
+        /* safety5: the right password and no place left: the devices, the one unused longest first, so the person can sign one out in this one's favor. Three swaps a day */
+        const day = (u.sw || []).filter(x => now - x.ts < 24 * HOUR), id = String(b.swap || ''), out = id && u.dev[id];
+        if (!out || day.length >= SWAPS) { u.tries = (u.tries || []).filter(t => !(t.dn === dn && now - t.ts < HOUR)).concat({ dn, ts: now }).slice(-10); await note(save(env, u));
+          return json({ error: 'devices', lim: u.lim || LIM, dev: day.length >= SWAPS ? [] : Object.entries(u.dev).map(([id, d]) => ({ id, dn: d.dn, last: d.last || 0 })).sort((a, c) => a.last - c.last) }, 403); }
+        delete u.dev[id]; u.gone = (u.gone || []).concat(id).slice(-20); u.gone = u.gone.filter(x => x !== dev);
+        u.sw = (u.sw || []).concat({ dn, out: out.dn || 'A device', ts: now }).slice(-10); u.tries = (u.tries || []).filter(t => !(t.dn === dn && now - t.ts < HOUR));
+        u.dev[dev] = { first: now, dn, last: now }; await save(env, u);
+        return json({ t: await mint(env, u, dev, 0), n: u.n, owner: !!u.owner });
+      }
     }
     const known = !!u.dev[dev];
     u.dev[dev] = Object.assign(u.dev[dev] || { first: now }, { dn, last: now });
@@ -585,24 +594,32 @@ const GATE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
 <style>:root{color-scheme:dark}body{margin:0;background:#111315;color:#fff;font:17px/1.5 system-ui,-apple-system,sans-serif}main{max-width:420px;margin:0 auto;padding:calc(48px + env(safe-area-inset-top)) 24px 40px}
 img{width:56px;height:56px}h1{font-size:30px;margin:12px 0 6px}p{color:#a7a7a7;margin:0}label{display:block;margin:18px 0 6px;font-weight:600}
 input{width:100%;height:50px;border-radius:16px;border:1.5px solid #25292b;background:#1b1e20;color:#fff;padding:0 14px;font-size:17px;box-sizing:border-box}input:focus{border-color:#4DE6A6;outline:none}
+#w ul{list-style:none;margin:24px 0 0;padding:0;border:1.5px solid #25292b;border-radius:16px;background:#1b1e20}#w li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:10px 14px 10px 16px;box-sizing:border-box}#w li+li{border-top:1px solid #33383a}#w b{display:block;font-weight:600;overflow-wrap:anywhere}#w small{display:block;color:#a7a7a7;font-size:14px}#w small.lg{color:#4DE6A6}#w p{color:#fff}#w p.er{color:#ff8a80;margin-top:14px}
+#w button{margin:0;width:auto;min-height:46px;padding:0 18px;background:#33383a;color:#fff;font-size:16px;flex:none}#w button.can{display:block;margin:12px auto 0;background:none;color:#a7a7a7}
 button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;background:#4DE6A6;color:#0b1a14;font-weight:700;font-size:17px}button:disabled{opacity:.6}#i{margin-top:16px;padding:12px 14px;border-radius:14px;background:#1b1e20;color:#ddd}#e{color:#ff8a80;min-height:1.5em;margin-top:14px}</style></head>
 <body><main><img src="logo.png" alt=""><h1 id="h">Sign in to Cyren</h1><p id="s">Use the username and password you were given.</p><p id="i" hidden>On iPhone, add Cyren to your Home Screen first (tap Share, then Add to Home Screen), then open it there and sign in. Signing in here in Safari would count as a separate device.</p>
 <form id="f" novalidate><label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">
-<label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p></form></main>
+<label for="p">Password</label><input id="p" type="password" autocomplete="current-password" maxlength="100"><button id="b" type="submit">Sign in</button><p id="e" role="alert"></p></form><div id="w" hidden></div></main>
 <script>
 const K='cyphonic.v1';let db={};try{db=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(x){}
-const dev=db.dev||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));
+let dk='';try{dk=localStorage.getItem('cyphonic.dev')||''}catch(x){}const dev=db.dev||dk||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));
 const ua=navigator.userAgent,dn=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android phone':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows computer':'A device';
 const post=b=>fetch('api/acct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>({s:r.status,d:await r.json().catch(()=>({}))}),()=>({s:0,d:{}}));
 let mode='login';post({op:'status'}).then(r=>{if(r.s===200&&r.d.owner===false){mode='setup';h.textContent='Set up Cyren';s.textContent='Choose your own username and password. You’ll be the owner.';b.textContent='Create my account';p.autocomplete='new-password'}});
 if(/iPhone|iPad/.test(ua)&&!navigator.standalone)i.hidden=false;
 setTimeout(()=>{if(!document.activeElement||document.activeElement===document.body)u.focus()},50);
-f.onsubmit=async ev=>{ev.preventDefault();if(!u.value.trim()||!p.value){e.textContent='Type your username and password.';return}
- b.disabled=true;e.textContent='';const r=await post({op:mode,u:u.value.trim(),p:p.value,dev,dn});b.disabled=false;
+const E=(t,x,c)=>{const n=document.createElement(t);if(x)n.textContent=x;if(c)n.className=c;return n},ago=t=>'Last used '+(t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):'never');
+let L=null;function swap(d,er){L=d;f.hidden=!!d;w.hidden=!d;w.replaceChildren();s.hidden=!!d;h.textContent=d?'You’re on '+d.dev.length+(d.dev.length===1?' device':' devices'):'Sign in to Cyren';if(!d)return;
+ const ul=E('ul');d.dev.forEach((v,n)=>{const li=E('li'),sp=E('span'),bt=E('button','Sign out');sp.append(E('b',v.dn||'A device'),E('small',ago(v.last)));if(!n&&d.dev.length>1)sp.append(E('small','Unused the longest','lg'));bt.setAttribute('aria-label','Sign out '+(v.dn||'A device')+', '+ago(v.last).toLowerCase());bt.onclick=()=>{w.querySelectorAll('button').forEach(x=>x.disabled=true);go(v.id)};li.append(sp,bt);ul.append(li)});
+ const c=E('button','Cancel','can'),m=E('p',er||'','er');m.setAttribute('role','alert');c.onclick=()=>{swap();p.focus()};w.append(E('p','Pick one to sign out, and this device takes its place.'),ul,m,c);ul.querySelector('button').focus()}
+f.onsubmit=ev=>{ev.preventDefault();go('')};
+async function go(sw){if(!u.value.trim()||!p.value){e.textContent='Type your username and password.';return}
+ b.disabled=true;e.textContent='';const r=await post(Object.assign({op:mode,u:u.value.trim(),p:p.value,dev,dn},sw?{swap:sw}:{}));b.disabled=false;
  if(r.s===200&&r.d.t){let cur={};try{cur=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(x){}
   if(!cur.v)cur.v=1;Object.assign(cur,{tok:r.d.t,me:r.d.n,own:!!r.d.owner,tokAt:Date.now(),dev});localStorage.setItem(K,JSON.stringify(cur));
   document.cookie='cyt='+r.d.t+'; path=/Cyren; max-age=31536000; secure; samesite=lax';location.reload();return}
- const x=r.d.error;e.textContent=x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':x==='short'?'Use at least 8 characters for the password.':x==='full'?'Cyren is busy until tomorrow. Try again then.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'};
+ const x=r.d.error;if(x==='devices'&&(r.d.dev||[]).length){swap(r.d);return}if(L&&r.s===0){swap(L,'Can’t reach Cyren. Check your internet.');return}if(L)swap();
+ e.textContent=x==='devices'&&r.d.dev?'This account is already on '+r.d.lim+' devices, and 3 were swapped today. Try again tomorrow, or ask the owner to make room.':x==='devices'?'This account is already on '+r.d.lim+' devices. Ask the owner to make room.':x==='wrong'?'That username or password isn’t right.':x==='off'?'This account is turned off. Ask the owner.':x==='wait'?'Too many tries. Wait an hour and try again.':x==='short'?'Use at least 8 characters for the password.':x==='full'?'Cyren is busy until tomorrow. Try again then.':r.s===0?'Can’t reach Cyren. Check your internet.':'Something went wrong. Try again.'}
 </script></body></html>`;
 
 const BUSY = GATE.replace(/<form[\s\S]*<\/script>/, '</main>').replace(/<p id="i"[\s\S]*?<\/p>/, '').replace('Sign in to Cyren</h1>', 'Cyren is busy</h1>').replace('Use the username and password you were given.', 'Try again in a minute. You are still signed in.');
