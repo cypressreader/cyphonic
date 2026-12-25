@@ -659,11 +659,17 @@ body:has(#app.playing)::before{display:none}
 /* L5 (20 Dec review): the player rises out of the bar that was tapped, about a third of a second with a soft landing, and the small cover grows into
    the big one; closing sends it back down. Tabs keep their quick fade. Nothing moves when the phone asks for less motion (route() skips it). */
 #v-playing.on{animation:none}html.pvt #v-playing.on{view-transition-name:player} /* never the fade-in: it replayed when the slide ended and blanked the player for a moment (David's recording, 20 Dec) */
-::view-transition-group(cyart),::view-transition-new(player),::view-transition-old(player){animation-duration:.33s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
-html.pvt.up::view-transition-new(player){animation-name:pvup}html.pvt.dn::view-transition-old(player){animation-name:pvdn;animation-timing-function:cubic-bezier(.5,0,.9,.5);animation-duration:.26s}
-html.pvt::view-transition-group(cyart){z-index:3}
-@keyframes pvup{from{transform:translateY(100%);opacity:.3}}@keyframes pvdn{60%{opacity:0}to{transform:translateY(40%);opacity:0}}
+/* the player is one solid card with its own glow: it slides up over the page and back down in front of it, nothing see-through. The page under it is the one photograph that stands still */
+html.pvt .backdrop{view-transition-name:stage}html.pvt .toast{view-transition-name:toast}
+html.pvt::view-transition-old(root),html.pvt::view-transition-new(root),html.pvt::view-transition-group(player),html.pvt::view-transition-group(stage){animation:none}
+html.pvt.dn::view-transition-old(root),html.pvt.up::view-transition-new(root){display:none}
+html.pvt::view-transition-group(stage){z-index:1}html.pvt::view-transition-group(player){z-index:2}html.pvt::view-transition-group(toast){z-index:9}html.pvt::view-transition-old(toast){display:none}html.pvt::view-transition-new(toast){animation:none}
+html.pvt::view-transition-old(stage),html.pvt::view-transition-new(stage){border-radius:28px 28px 0 0;overflow:clip}
+html.pvt.up::view-transition-new(player),html.pvt.up::view-transition-new(stage){animation:pvup .32s cubic-bezier(.2,.8,.2,1) both}
+html.pvt.dn::view-transition-old(player),html.pvt.dn::view-transition-old(stage){animation:pvdn .28s cubic-bezier(.4,0,.9,.6) both}
+/* the cover rides on the card, above its song's name, and leaves it where the small bar's picture is (--cg, from cgEase) */
+html.pvt::view-transition-group(cyart){z-index:3;animation-duration:.32s;animation-timing-function:var(--cg,ease)}html.pvt.dn::view-transition-group(cyart){animation-duration:.28s}
+@keyframes pvup{from{transform:translateY(100vh)}}@keyframes pvdn{to{transform:translateY(100vh)}}
 /* 5.9 (David's 5.8 photos) */
 /* the station's settings in a few words, under the icon row, as small as the "Since you liked" line */
 #v-playing .stsum{display:block;justify-content:center;text-align:center;margin-top:6px}#v-playing .stsum[hidden]{display:none}
@@ -6143,11 +6149,14 @@ function route(){
  if(/^#st=/.test(location.hash)){const x=stParse(location.hash);history.replaceState(null,'',location.pathname+location.search+'#'+(curSt()&&curSt().now?'playing':'start'));if(x)setTimeout(()=>stOffer(x),50);else setTimeout(()=>toast('That station link didn’t come through whole. Ask for it again.'),50)}
  const st=curSt();
  let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):(st&&(st.now||loadingNow)?'playing':'start');
+ /* the cover's path while the card moves: down from y0 with the card (whose curve is x1 y1 x2 y2) until it is over the small bar's picture at y1, and the same way back up */
+function cgEase(up,big,small){const [a,b,c,d]=up?[.2,.8,.2,1]:[.4,0,.9,.6],B=(p,q,t)=>3*p*t*(1-t)*(1-t)+3*q*t*t*(1-t)+t*t*t,way=(small-big)/innerHeight,o=[];if(!(way>0))return 'ease';
+ for(let i=0;i<=24;i++){let lo=0,hi=1;for(let n=0;n<20;n++){const m=(lo+hi)/2;if(B(a,c,m)<i/24)lo=m;else hi=m}const e=B(b,d,lo);o.push((up?1-Math.min(1,(1-e)/way):Math.min(1,e/way)).toFixed(3))}return `linear(${o})`}
  /* L5: opening or closing the player is one movement (the browser photographs before and after and animates between them) */
  const was=curView,H=document.documentElement,pv=was&&was!==v&&(was==='playing'||v==='playing')&&document.startViewTransition&&!calm()&&(!TEST.fast||TEST.vt)&&!H.classList.contains('pvt');
- if(pv){const up=v==='playing',a=$('art'),m=$('miniArt'),done=()=>{H.classList.remove('pvt','up','dn');a.style.viewTransitionName=m.style.viewTransitionName=''};
-  H.classList.add('pvt',up?'up':'dn');(up?m:a).style.viewTransitionName='cyart';
-  try{const t=document.startViewTransition(()=>{(up?m:a).style.viewTransitionName='';routeTo(v,st);const n=up?a:m;if(n.getBoundingClientRect().height)n.style.viewTransitionName='cyart'});pvN++;t.finished.then(done,done);t.ready.catch(()=>{})}catch(e){done();routeTo(v,st)}
+ if(pv){const up=v==='playing',a=$('art'),m=$('miniArt'),y=e=>e.getBoundingClientRect(),y0=y(up?m:a),done=()=>{H.classList.remove('pvt','up','dn');a.style.viewTransitionName=m.style.viewTransitionName=''};
+  H.classList.add('pvt',up?'up':'dn');if(y0.height)(up?m:a).style.viewTransitionName='cyart';
+  try{const t=document.startViewTransition(()=>{(up?m:a).style.viewTransitionName='';routeTo(v,st);const n=up?a:m,y1=y(n);if(y0.height&&y1.height){n.style.viewTransitionName='cyart';H.style.setProperty('--cg',cgEase(up,up?y1.top:y0.top,up?y0.top:y1.top))}});pvN++;t.finished.then(done,done);t.ready.catch(()=>{})}catch(e){done();routeTo(v,st)}
   return}
  routeTo(v,st)}
 let pvN=0;

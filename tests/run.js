@@ -4342,6 +4342,32 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await S(page, () => (document.getElementById('stSay') || {}).textContent), 'Psychedelic pop from Perth and its neighbors.', 'the station’s one sentence sits under its name on its sheet');
     await ctx.close();
   };
+  tests['review: the player opens and closes as one solid card: no see-through, the cover never over the name, messages on top'] = async () => {
+    for (const [w, h] of [[390, 844], [884, 904]]) {
+      const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, vt: true }, viewport: { width: w, height: h } });
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4); await sleep(500);
+      const y = () => S(page, () => { const r = document.getElementById('title').getBoundingClientRect(); return r.top + scrollY; }), top = await y();
+      for (const go of ['start', 'playing']) {
+        await S(page, () => toast('A message.')); await sleep(350);
+        /* the movement is stopped at a few moments and measured */
+        const f = await S(page, async go => {
+          const was = new Set(document.getAnimations()), H = document.documentElement, o = document.startViewTransition; let vt; document.startViewTransition = function (f) { return vt = o.call(document, f); };
+          location.hash = '#' + go; while (!vt) await new Promise(r => setTimeout(r, 10)); await vt.ready; document.startViewTransition = o;
+          const an = document.getAnimations().filter(a => !was.has(a) && /view-tr/.test(a.effect.pseudoElement || '')), side = go === 'start' ? 'old' : 'new', out = []; an.forEach(a => a.pause());
+          const cs = n => getComputedStyle(H, '::view-transition-' + n), ty = s => new DOMMatrix(s.transform === 'none' ? '' : s.transform).m42;
+          for (const t of [0, 40, 80, 120, 160, 200, 240, 270]) { an.forEach(a => { a.currentTime = Math.min(t, a.effect.getComputedTiming().endTime - .01); }); const c = cs('group(cyart)'), p = cs(side + '(player)'), s = cs(side + '(stage)');
+            out.push({ t, cover: ty(c) + parseFloat(c.height), card: ty(p), stage: ty(s), op: +p.opacity * s.opacity, root: cs((side === 'old' ? 'new' : 'old') + '(root)').opacity, r: s.borderTopLeftRadius, z: +cs('group(toast)').zIndex }); }
+          an.forEach(a => a.finish()); return out; }, go);
+        const at = w + ' wide, ' + (go === 'start' ? 'closing: ' : 'opening: ');
+        ok(f.every(x => x.op === 1 && x.root === '1' && x.stage === x.card && x.r === '28px'), at + 'the card and its glow move together at full strength, and the page under it stands still: ' + JSON.stringify(f[3]));
+        ok(Math.max(...f.map(x => x.card)) > h * .8, at + 'it goes all the way');
+        ok(f.every(x => x.cover <= top + x.card + 1), at + 'the cover never slides over the song’s name: ' + f.map(x => Math.round(top + x.card - x.cover)));
+        ok(f.every(x => x.z > 3), at + 'a message stays on top');
+        await page.waitForFunction(() => !document.documentElement.classList.contains('pvt'));
+      }
+      await ctx.close();
+    }
+  };
   tests['7.1: like, thumbs down and block an artist right from search'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
     await page.waitForSelector('#v-start.on'); await search(page, 'dreams');
