@@ -61,6 +61,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const gear = async (page, pg) => { await sleep(200); if (await page.locator('#gear').isVisible()) await page.click('#gear'); else { await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=settings]'); await page.click('#sheetBody [data-o=settings]'); } if (pg) await page.locator('#sheetBody [data-o=setp][data-pg=' + pg + ']').click(); };
   const modeLine = page => S(page, () => { const m = document.getElementById('stMode'); return m.dataset.f || m.textContent; });
   const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true }); await page.screenshot({ path: path.join(__dirname, 'shots', name + '.png') }); } };
+  /* a real finger (the browser's own touch input): path is a list of [x, y] places, ms the time from down to up; hold: stay down at the end */
+  const finger = async (page, path, ms, o) => { const c = page.__cdp || (page.__cdp = await page.context().newCDPSession(page)), T = (type, p) => c.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1], radiusX: 9, radiusY: 9, force: .5 }] : [] });
+    const n = Math.max(3, Math.round((ms || 200) / 16)), at = i => { const f = i / n * (path.length - 1), k = Math.min(path.length - 2, Math.floor(f)), r = f - k; return [0, 1].map(j => path[k][j] + (path[k + 1][j] - path[k][j]) * r); };
+    const t = Date.now(); if (!(o && o.go)) await T('touchStart', path[0]); for (let i = 1; i <= n; i++) { const d = t + (ms || 200) * i / n - Date.now(); if (d > 0) await sleep(d); await T('touchMove', at(i)); } if (!(o && o.hold)) await T('touchEnd'); return () => T('touchEnd'); };
+  const tapAt = async (page, x, y, ms) => { const c = page.__cdp || (page.__cdp = await page.context().newCDPSession(page)); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(ms || 90); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+  const mid = async (page, sel) => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2, b]; };
   const noOverflow = async (page, label) => { const o = await S(page, () => document.scrollingElement.scrollWidth - window.innerWidth); ok(o <= 0, label + ': the page is wider than the screen by ' + o + 'px'); };
 
   const tests = {};
@@ -1041,7 +1047,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const sk = await S(page, () => { const s = window.__cy.curSt(), tr = s.now; return { t: tr.t, a: tr.a, k: tr.k }; });
     await S(page, () => { const tr = window.__cy.curSt().now; CACHE.set('yt', tr.k, ['aaaaaaaaaaa', 'bbbbbbbbbbb']); });
     const w0 = await S(page, a => window.__cy.DB.artists[artistKey(a)] ? window.__cy.DB.artists[artistKey(a)].w : 0, sk.a);
-    await S(page, () => { const tr = window.__cy.curSt().now; const o = Object.getOwnPropertyDescriptor(au, 'yid'); Object.defineProperty(au, 'yid', { get: () => ({ k: tr.k, id: 'aaaaaaaaaaa' }), configurable: true }); window.__yidO = o; });
+    await S(page, () => { const tr = window.__cy.curSt().now; const o = Object.getOwnPropertyDescriptor(au, 'yid'); Object.defineProperty(au, 'yid', { get: () => ({ k: tr.k, id: 'aaaaaaaaaaa' }), configurable: true }); window.__yidO = o; skAt = 0; /* not two skips in a breath */ });
     await page.click('#next'); await sleep(300);
     await S(page, () => { Object.defineProperty(au, 'yid', window.__yidO); });
     ok(await S(page, k => !!(window.__cy.curSt().skp || {})[k], sk.k), 'the skip counts at first');
@@ -1231,7 +1237,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 5);
     /* three quick skips */
     const q0 = (await queue(page)).map(q => q.k).join();
-    for (let i = 0; i < 3; i++) { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t, 8000); }
+    for (let i = 0; i < 3; i++) { const t = await title(page); await S(page, () => { skAt = 0; /* as if a moment had passed */ }); await page.click('#next'); await waitTitleChange(page, t, 8000); }
     ok(/^Lots of skips, so Up next goes back to .+ and songs you liked\.$/.test(await toastText(page)), 'three quick skips in a row pull the station back, and say so plainly: ' + await toastText(page));
     const top = (await queue(page)).slice(0, 2);
     ok(top.every(q => q.a === 'Fleetwood Mac'), 'Up next leads with the artist the station began with: ' + top.map(q => q.a).join(', '));
@@ -2058,10 +2064,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
      ok((await queue(page)).every(x => ak(x.a) !== ak(a2.a)), 'and takes them out of Up next');
      await page.click('#toastBtn'); await sleep(300);}
     /* swipe the album art */
-    const swipe = (dx) => S(page, dx => { const el = document.getElementById('art'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-      const T = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
-      el.dispatchEvent(new TouchEvent('touchstart', { touches: [T(x, y)], changedTouches: [T(x, y)], bubbles: true }));
-      el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [T(x + dx, y + 4)], bubbles: true })); }, dx);
+    const swipe = async dx => { await S(page, () => scrollTo(0, 0)); const [x, y] = await mid(page, '#art'); await finger(page, [[x - dx / 2, y], [x + dx / 2, y + 4]], 200); };
     const a = await title(page);
     await swipe(-120); await waitTitleChange(page, a, 8000); const b = await title(page);
     ok(b !== a, 'a swipe left goes to the next song');
@@ -2410,7 +2413,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await S(page, () => scrollTo(0, 0)); await sleep(200);
       const bad = []; let least = 99, seen = 0, bar = 99;
       for (const [name, u] of Object.entries(COV)) {
-        await S(page, async u => { document.getElementById('blur').style.backgroundImage = `url("${u}")`; const i = document.querySelector('#art img'); i.src = u; await i.decode(); artTint(u); }, u);
+        await S(page, async u => { document.getElementById('blur').style.backgroundImage = `url("${u}")`; const i = document.querySelector('#art img'); i.src = u; await i.decode(); await artLoad(u).p; artTint(u); }, u);
         await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--c1') !== '#4DE6A6', null, { timeout: 3000 }); await sleep(60);
         const r = await measure(); seen = r.els.length; bar = Math.min(bar, r.bar);
         if (process.env.CSHOTS) await page.screenshot({ path: `${process.env.CSHOTS}/c-${w}-${scr.replace(/\W+/g, '')}-${name}.png` });
@@ -3352,6 +3355,84 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const ak = 'testartist'; D.artists[ak] = { n: 'Test', w: 0, p: 0 }; const w0 = D.artists[ak].w; D.artists[ak].w = 1; c.stTaste(a, ak, 1 - w0);
       const eff = s => (D.artists[ak].w * .4) + (s.aw[ak] || 0); return [eff(a), eff(b)]; });
     ok(tw[0] > .99 && tw[1] < .45, 'a thumbs up counts fully on its station, less on others: ' + tw);
+    await ctx.close();
+  };
+  tests['review: one swipe of the cover is one song, both ways, and a tap opens the words and leaves them open'] = async () => {
+    for (const [w, h, calm] of [[390, 844, 0], [884, 904, 0], [390, 844, 1]]) {
+      const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: w, height: h }, ctx: calm ? { reducedMotion: 'reduce' } : {} }), at = `${w} wide${calm ? ', reduced motion' : ''}: `;
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await page.waitForFunction(() => !au.paused && au.currentTime > 1.2);
+      const st = () => S(page, () => { const s = window.__cy.curSt(); return { t: s.now.t, past: (s.past || []).length, q: s.queue[0].t }; });
+      const [x, y] = await mid(page, '#art');
+      await finger(page, [[x - 45, y], [x + 45, y]], 180); await sleep(700);
+      ok(/no earlier song/.test(await toastText(page)) && await S(page, () => document.getElementById('art').getBoundingClientRect().left >= 0 && getComputedStyle(document.getElementById('art')).opacity === '1'), at + 'swiping back on the first song: the cover springs back and says why');
+      const a = await st(); await finger(page, [[x + 100, y], [x - 100, y + 6]], 220); await sleep(900); const b = await st();
+      ok(b.past === a.past + 1 && b.t === a.q, at + 'one swipe left is exactly one song: ' + JSON.stringify([a, b]));
+      await page.waitForFunction(() => !au.paused && au.currentTime > .3);
+      await finger(page, [[x - 100, y], [x + 100, y]], 220); await sleep(900); const c = await st();
+      ok(c.t === a.t && c.past === a.past, at + 'one swipe right is exactly one song back: ' + JSON.stringify(c));
+      await page.waitForFunction(() => !au.paused && au.currentTime > .3);
+      await finger(page, [[x + 33, y], [x - 33, y + 2]], 110); await sleep(900);
+      eq((await st()).past, a.past + 1, at + 'a short flick of 65 px still counts');
+      await tapAt(page, x, y); await sleep(550);
+      ok(w > 679 ? await S(page, () => tabOn === 'Ly' && !document.getElementById('pLy').hidden) : await page.locator('#lyv').isVisible(), at + 'one tap opens the words and they are still there half a second later');
+      await ctx.close();
+    }
+  };
+  tests['review: a song change never shows an empty cover or goes back to green, and name, cover and colors change together'] = async () => {
+    for (const [w, h, calm, late] of [[390, 844, 0, 250], [884, 904, 0, 250], [390, 844, 1, 250], [390, 844, 0, 1600]]) {
+      const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: w, height: h }, ctx: calm ? { reducedMotion: 'reduce' } : {} }), at = `${w} wide${calm ? ', reduced motion' : ''}, pictures ${late} ms late: `;
+      let slow = 0; await ctx.route(/^https:\/\/art\.test\/.*600x600/, async r => { if (slow) await sleep(slow); return r.fallback(); });
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await page.waitForFunction(() => !au.paused && au.currentTime > .3 && document.querySelector('#art img'));
+      ok(await page.waitForFunction(() => { const q = window.__cy.curSt().queue[0], a = q.it && ART.get(bigArt(q.it.art)); return a && a.im && a.t; }, null, { timeout: 5000 }).then(() => true, () => false), at + 'the next cover and its color are ready before the song is over');
+      await sleep(1200); slow = late;
+      /* every frame: what the cover holds, the name, the play button's color */
+      await S(page, () => { window.__F = []; const f = () => { const A = document.getElementById('art'), top = [...A.children], solid = top.some(e => (e.tagName !== 'IMG' || e.complete && e.naturalWidth) && !e.classList.contains('xin')); __F.push([Math.round(performance.now()), document.getElementById('title').textContent, solid ? 1 : 0, A.dataset.k.replace(/^.*https/, 'https'), getComputedStyle(document.getElementById('pp')).backgroundColor, document.documentElement.style.getPropertyValue('--pk')]); window.__fr = requestAnimationFrame(f); }; f(); });
+      const F = async () => { const x = await S(page, () => { const x = __F; __F = []; return x; }); return x; };
+      /* 1: the next song, its cover loaded ahead */
+      const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0); await sleep(700); let f = await F();
+      ok(f.every(x => x[2]), at + 'no frame without a cover');
+      const i = f.findIndex(x => x[1] !== t0); ok(f[i][3] !== f[i - 1][3] && f[i][5] !== f[i - 1][5], at + 'the name, the cover and the color change in the same frame');
+      ok(f.every(x => x[5]), at + 'the play button never goes back to green');
+      /* 2: three quick ones: the covers are late, and only the last song is ever drawn */
+      const past = await S(page, () => { const s = window.__cy.curSt(); return s.past.length; }), t1 = await title(page);
+      for (let k = 0; k < 3; k++) { await S(page, () => document.getElementById('next').click()); await sleep(60); }
+      await page.waitForFunction(n => window.__cy.curSt().past.length === n + 3, past, { timeout: 8000 });
+      await page.waitForFunction(() => document.getElementById('title').textContent === window.__cy.curSt().now.t && document.querySelector('#art img:last-child') && document.getElementById('art').dataset.k.includes(bigArt(window.__cy.curSt().now.it.art)), null, { timeout: 9000 }); await sleep(500); f = await F();
+      ok(f.every(x => x[2]), at + 'three quick Nexts: still no empty cover');
+      const names = [...new Set(f.map(x => x[1]))]; ok(names.length <= (late > 900 ? 3 : 3) && names[names.length - 1] === await S(page, () => window.__cy.curSt().now.t), at + 'and the last song is the one that stays: ' + names);
+      if (late > 900) { const j = f.findIndex(x => x[1] === names[names.length - 1]); ok(/^https/.test(f[f.length - 1][3]) && !/^https/.test(f[j][3]), at + 'after 0.9 seconds the initials stand in, then the cover fades in: ' + f[j][3]); }
+      /* 3: a song nobody has a cover for */
+      await S(page, () => { const q = window.__cy.curSt().queue[0]; q.it = Object.assign({}, q.it || { prev: au.src, ms: 0 }, { art: '' }); }); slow = 0;
+      const t2 = await title(page); await page.click('#next'); await waitTitleChange(page, t2); await sleep(500); f = await F();
+      ok(f.every(x => x[2]) && await S(page, () => !!document.querySelector('#art svg') && !document.documentElement.style.getPropertyValue('--pk')), at + 'a song with no cover: the initials, with Cyren’s own green');
+      await ctx.close();
+    }
+  };
+  tests['review: a push up or down from the progress bar scrolls the page and leaves the song alone'] = async () => {
+    for (const [w, h] of [[390, 844], [884, 904]]) {
+      const { ctx, page } = await open({ mock: { audioSeconds: 200 }, viewport: { width: w, height: h } });
+      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await page.waitForFunction(() => !au.paused && au.currentTime > .3);
+      const [, y, b] = await mid(page, '#eq'), at = f => b.x + b.width * f, t = () => S(page, () => [au.currentTime, scrollY, EQ.drag]);
+      await finger(page, [[at(.75), y], [at(.75) + 8, y - 230]], 250); await sleep(500); const a = await t();
+      ok(a[0] < 20 && a[2] === null && (w > 679 ? a[1] === 0 : a[1] > 120), w + ' wide: the song stays where it was' + (w > 679 ? '' : ' and the page scrolls') + ': ' + a);
+      await S(page, () => scrollTo(0, 0)); await sleep(300);
+      await finger(page, [[at(.2), y], [at(.5), y + 8]], 300); await sleep(300); const d = await t(); ok(d[0] > 90 && d[0] < 110, 'a sideways drag still moves the song: ' + d);
+      await tapAt(page, at(.8), y); await sleep(300); const p = await t(); ok(p[0] > 150 && p[0] < 170, 'and so does a tap: ' + p);
+      await ctx.close();
+    }
+  };
+  tests['review: a song that only flew past says nothing about your taste, and the old false marks are taken back once'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await page.waitForFunction(() => !au.paused && au.currentTime > 1.2);
+    const r = await S(page, async () => { const c = window.__cy, s = c.curSt(), wait = ms => new Promise(r => setTimeout(r, ms)), w0 = JSON.stringify(s.aw || {});
+      document.getElementById('next').click(); const fly = s.now; await wait(150); const m1 = JSON.stringify(skM(s)); document.getElementById('next').click(); await wait(100);
+      const out = { first: Object.keys(JSON.parse(m1)).length, fly: skM(s)[fly.k], aw: ((s.aw || {})[c.artistKey(fly.a)] || 0), e: (c.DB.hist.find(h => h.k === fly.k) || {}).e, qs: QS.n };
+      const slow = s.now; await wait(1700); document.getElementById('next').click(); out.slow = skM(s)[slow.k]; return out; });
+    ok(r.first === 1 && r.fly === undefined && !r.aw && !r.e && r.qs === 1, 'the song passed over has no mark, its artist loses nothing, and it is not one of three quick skips: ' + JSON.stringify(r));
+    ok(r.slow >= 1, 'a song skipped by itself still counts: ' + r.slow);
+    const z = await S(page, () => { const c = window.__cy, D = c.DB, s = c.curSt(), now = Date.now(), H = (k, a, ms, e, p) => ({ k, t: k, a, sid: s.id, ts: now - ms, e, p }); s.skp = { f1: 1.5, real: 1, twice: 2 }; s.aw = { 'fly artist': -.18, 'real artist': -.12 };
+      D.hist = [H('last', 'X', 1000), H('f1', 'Fly Artist', 1400, 's', 0), H('real', 'Real Artist', 60000, 's', 0), H('twice', 'Y', 60300, 's', 0)]; delete D.skv4; skFly(); const o = { m: Object.assign({}, s.skp), aw: Object.assign({}, s.aw), e: D.hist.map(h => h.e || '') }; s.skp.f1 = 1.5; skFly(); o.once = s.skp.f1; return o; });
+    ok(z.m.f1 === undefined && z.m.real === 1 && z.m.twice === 2 && z.aw['fly artist'] === 0 && z.aw['real artist'] === -.12 && z.e[1] === '' && z.e[2] === 's' && z.once === 1.5, 'the false mark goes, real ones stay, and it happens once: ' + JSON.stringify(z));
     await ctx.close();
   };
   /* the screens: swipe the cover, Up next by hand, New playlist, Made for you */

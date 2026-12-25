@@ -56,6 +56,7 @@ img{display:block}
 .ytbox.ytshow{opacity:1;pointer-events:auto;z-index:5;border-radius:16px;background:#000}.ytbox.ytshow iframe{width:100%;height:100%}
 .ytcap{position:absolute;left:0;right:0;bottom:0;margin:0;padding:10px 12px;font-size:14px;text-align:center;color:#fff;background:linear-gradient(transparent,rgb(0 0 0/.75));pointer-events:none}
 .art{width:min(100%,320px);aspect-ratio:1;margin:0 auto;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.45);background:var(--panel)}
+.art{position:relative}.art>.xin{position:absolute;inset:0;animation:artIn .32s ease-out}@keyframes artIn{from{opacity:0}}
 .art img,.art svg,.thumb img,.thumb svg{display:block;width:100%;height:100%;object-fit:cover}
 .info{text-align:center;margin-top:20px}
 .info h1{font-size:28px;overflow-wrap:anywhere}
@@ -76,7 +77,7 @@ img{display:block}
 .pp.busy svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .pbar{flex:1}
-.eq{display:block;width:100%;height:44px;margin:-10px 0;touch-action:none;cursor:pointer;border-radius:8px}
+.eq{display:block;width:100%;height:44px;margin:-10px 0;touch-action:pan-y;cursor:pointer;border-radius:8px}
 .eq:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .ptime{display:flex;justify-content:space-between;font-size:15px;color:var(--soft);margin-top:5px;font-variant-numeric:tabular-nums}
 .controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:360px;margin:20px auto 0}
@@ -873,11 +874,12 @@ body:has(.app.playing) nav{display:none}
 @property --c1{syntax:'<color>';inherits:true;initial-value:#4DE6A6}
 @property --c2{syntax:'<color>';inherits:true;initial-value:#00E5D0}
 @property --vd{syntax:'<number>';inherits:true;initial-value:.6}
-:root{transition:--c1 1.4s,--c2 1.4s,--vd .6s}
+:root{transition:--c1 .6s,--c2 .6s,--vd .6s}
 .backdrop>i{display:none;position:absolute;pointer-events:none}
 .playing .backdrop>i{display:block}
 .playing .backdrop .blur,.seg .playing .backdrop .blur{display:block;inset:auto;left:37.5%;top:30%;width:25%;height:25%;filter:blur(28px) saturate(1.5);transform:scale(4.6);opacity:.85;animation:none;transition:none}
-.backdrop .blur.xf{animation:cyXf 1.4s ease-out}
+.backdrop .blur.xf{animation:cyXf .6s ease-out}.playing .backdrop .blur.xo,.seg .playing .backdrop .blur.xo{animation:cyXo .6s ease-in forwards}
+@keyframes cyXo{to{opacity:0}}
 @keyframes cyXf{from{opacity:0}}
 .backdrop .b1,.backdrop .b2{inset:-25%;will-change:transform;animation:cyD1 37s ease-in-out infinite alternate}
 .backdrop .b1{background:radial-gradient(40% 35% at 30% 30%,var(--c1),transparent 70%);opacity:.9}
@@ -1067,7 +1069,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 #moods .stile.mood .cov.mimg{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-height:144px;padding:12px;border-left:0;border-radius:12px;background:#0b0d0c;color:#fff}#moods .cov.mimg>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#moods .cov.mimg::before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 30%,rgb(0 0 0/.8))}#moods .stile.mood .cov.mimg>b,#moods .stile.mood .cov.mimg>small{position:relative;z-index:2;color:#fff;opacity:1}#moods .stile.mood .cov.mimg>small{opacity:.85}
 /* 9.7 (David, 21 Dec: 'this green is too neon'): the player's play button, its glow and the reason's star and dot take the cover's color,
    softened toward warm gray (--pk, set by artTint); a gray or missing cover keeps Cyren mint */
-#v-playing .pp{background:var(--pk,var(--mint));box-shadow:0 10px 28px -12px var(--pk,var(--mint))}
+#v-playing .pp{background:var(--pk,var(--mint));box-shadow:0 10px 28px -12px var(--pk,var(--mint));transition:transform .12s ease-out,opacity .12s ease-out,background-color .32s,box-shadow .32s}
 #v-playing .why svg{color:var(--pk,var(--acc))}#v-playing .why .nd{background:var(--pk,var(--acc))}
 </style>
 </head>
@@ -2655,7 +2657,7 @@ au.addEventListener('timeupdate',blendTick);
 au.addEventListener('error',()=>{if(!au.getAttribute('src'))return;const st=curSt();if(!st||!st.now||!wantPlay)return;if(navigator.onLine===false||st.now.live){netWait(st);return}
  /* one song that will not play is passed over; a second in a row means the signal, so Cyren waits and tries again instead of running through the station */
  if(++errs>1)netWait(st,!(au.song===st.now.k&&au.currentTime>2));else advance(st,{quiet:true})});
-au.addEventListener('timeupdate',renderPreview);
+au.addEventListener('timeupdate',renderPreview);au.addEventListener('timeupdate',artAhead);
 au.addEventListener('play',()=>{renderPreview();keepAlive()});
 au.addEventListener('pause',()=>{renderPreview();keepAlive()});
 au.addEventListener('waiting',renderPreview);au.addEventListener('playing',()=>{renderPreview();keepAlive(true)});
@@ -2751,26 +2753,46 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){SYSN=null
 setTimeout(applyLook,0);
 /* 9.3: the cover's two colors also drift behind the player (--c1, --c2) */
 const tintSet=c=>{TINT.c=c;ROOT.style.setProperty('--c1',c[0]);ROOT.style.setProperty('--c2',c[1])};
-function artTint(src){
- if(TINT.k===src)return;TINT.k=src;tintSet(['#4DE6A6','#00E5D0']);setPk('');ROOT.style.setProperty('--vd','.6');/* safe until the cover has been read */if(!src){setCv('');return}
- const im=new Image();im.crossOrigin='anonymous';
- im.onload=()=>{try{
+/* reads a cover's colors: how dark the player's veil must be (vd), the background's color (cv), the play button's (pk) and the glow's two (c) */
+function tintRead(im){try{
   const c=document.createElement('canvas');c.width=c.height=12;const x=c.getContext('2d');x.drawImage(im,0,0,12,12);const d=x.getImageData(0,0,12,12).data,px=[];
   for(let i=0;i<d.length;i+=4){const r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,s=mx===mn?0:(mx-mn)/(1-Math.abs(2*l-1));
    let h=0;if(mx!==mn){h=mx===r?((g-b)/(mx-mn))%6:mx===g?(b-r)/(mx-mn)+2:(r-g)/(mx-mn)+4;h=(h*60+360)%360}px.push({h,s,l,w:s*(.3+Math.min(l,1-l))})}
-  if(TINT.k!==src)return;
   /* 5.9 (David): how light the cover is, so the player's veil can keep the words readable over it. 21 Dec: by how bright its lighter part looks to the eye
      (yellow is far brighter than blue), as an amount and not a switch */
-  {const g=[];for(let i=0;i<d.length;i+=4)g.push(Math.sqrt(.2126*d[i]**2+.7152*d[i+1]**2+.0722*d[i+2]**2)/255);g.sort((a,b)=>a-b);
-   ROOT.style.setProperty('--vd',clamp(1-.32/Math.max(g[108],.47),.1,.68).toFixed(2))}
+  const g=[];for(let i=0;i<d.length;i+=4)g.push(Math.sqrt(.2126*d[i]**2+.7152*d[i+1]**2+.0722*d[i+2]**2)/255);g.sort((a,b)=>a-b);
+  const vd=clamp(1-.32/Math.max(g[108],.47),.1,.68).toFixed(2);
   px.sort((a,b)=>b.w-a.w);/* 9.7: near-black and near-white dots carry no real color (a dark dot's hue is noise: gold rays on black read as lime) */
-  const a=px.find(p=>p.l>.12&&p.l<.92&&p.s>=.15)||px[0];if(!a||a.s<.15){setCv('#8a8a8a');tintSet(['hsl(0 0% 62%)','hsl(0 0% 82%)']);eqDraw();return}/* a black-and-white cover: gray, not Cyren's green (David, 15 Dec) */
+  const a=px.find(p=>p.l>.12&&p.l<.92&&p.s>=.15)||px[0];if(!a||a.s<.15)return {vd,cv:'#8a8a8a',pk:'',c:['hsl(0 0% 62%)','hsl(0 0% 82%)']};/* a black-and-white cover: gray, not Cyren's green (David, 15 Dec) */
   /* L7: a second color counts only when the cover really has one: not near-black, and shared by at least a sixth of its colored dots (one stray dark dot used to pass) */
   const hd=(p,q)=>Math.abs(((p.h-q.h+540)%360)-180),col=px.filter(p=>p.s>=.15&&p.l>.12&&p.l<.92),b=col.find(p=>hd(p,a)>25&&col.filter(q=>hd(q,p)<=25).length>=col.length/6)||a;
   const css=(p,dl)=>`hsl(${p.h.toFixed(0)} ${Math.round(clamp(p.s,.35,.62)*100)}% ${Math.round(clamp(p.l+dl,.55,.74)*100)}%)`;
-  setCv(css(a,0));setPk(css(a,0));tintSet([css(a,0),/* L7 (20 Dec review): a cover with one real color gets a deeper shade of that color as its second glow; a hue pushed 28 degrees on turned red covers mustard */b===a?`hsl(${((a.h+352)%360).toFixed(0)} ${Math.round(clamp(a.s,.35,.62)*100)}% ${Math.round(clamp(a.l-.14,.26,.46)*100)}%)`:css(b,.06)]);{const st=curSt();if(st&&st.now&&st.now.it&&(st.now.it.art===src||bigArt(st.now.it.art)===src)){st.tint=TINT.c.slice();save()}}eqDraw()}catch(e){}};
- im.src=src;
-}
+  return {vd,cv:css(a,0),pk:css(a,0),c:[css(a,0),/* L7 (20 Dec review): a cover with one real color gets a deeper shade of that color as its second glow; a hue pushed 28 degrees on turned red covers mustard */b===a?`hsl(${((a.h+352)%360).toFixed(0)} ${Math.round(clamp(a.s,.35,.62)*100)}% ${Math.round(clamp(a.l-.14,.26,.46)*100)}%)`:css(b,.06)]}}catch(e){return null}}
+/* covers loaded ahead of their turn, with their colors, so a song change never shows an empty square: address -> {im, t, done, bad} */
+const ART=new Map();
+function artLoad(u){let a=ART.get(u);if(a)return a;ART.set(u,a={im:null,t:null,done:false,bad:false});while(ART.size>8)ART.delete(ART.keys().next().value);
+ const get=cors=>new Promise((ok,no)=>{const im=new Image();if(cors)im.crossOrigin='anonymous';im.alt='';im.onload=()=>im.decode().then(()=>ok(im),()=>ok(im));im.onerror=no;im.src=u});
+ a.p=get(1).then(im=>{a.t=tintRead(im);a.im=im},()=>get(0).then(im=>{a.im=im})).catch(()=>{a.bad=true}).then(()=>{a.done=true});return a}
+addEventListener('online',()=>{for(const [u,a] of ART)if(a.bad)ART.delete(u)});
+/* the cover of the song first in Up next, as soon as it is known */
+function artAhead(){const st=curSt(),q=st&&!hid()&&(st.queue||[])[0];if(!q||q.live)return;const it=q.it||CACHE.get('it',q.k);if(it&&it.art)artLoad(bigArt(it.art))}
+function artTint(src){
+ if(TINT.k===src)return;TINT.k=src;const a=src&&ART.get(src),t=a&&a.t;
+ ROOT.style.setProperty('--vd',t?t.vd:'.6');setCv(t?t.cv:'');setPk(t?t.pk:'');tintSet(t?t.c:['#4DE6A6','#00E5D0']);
+ if(t&&t.pk){const st=curSt();if(st&&st.now&&st.now.it&&(st.now.it.art===src||bigArt(st.now.it.art)===src)){st.tint=TINT.c.slice();save()}}eqDraw()}
+/* A song change on the player: the old cover, name and colors stay until the new cover has arrived, 0.9 seconds at most, and then everything changes at once,
+   the new cover fading in over the old one. After that the initials stand in and the cover fades in over them when it comes. want: the song waited for; k: the song shown */
+const NP={want:'',at:0,t:0,k:'',gone:false,cb:null,n:0};
+function npPut(el,name){const A=$('art');if(el.tagName==='IMG'){el.className='';el.dataset.fb=name}
+ const old=A.lastElementChild,my=++NP.n;if(old===el)return;if(NP.gone||calm()||hid()||!old||curView!=='playing'){A.replaceChildren(el);return}
+ el.classList.add('xin');A.append(el);const end=()=>{if(my!==NP.n)return;while(el.previousSibling)el.previousSibling.remove();el.classList.remove('xin')};el.addEventListener('animationend',end,{once:true});setTimeout(end,500)}
+function npBlur(art){const u=$('blur'),o=u.cloneNode();for(const x of u.parentNode.querySelectorAll('.blur:not(#blur)'))x.remove();if(!calm()){o.removeAttribute('id');o.className='blur xo';u.before(o);setTimeout(()=>o.remove(),700)}
+ u.style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';u.classList.remove('xf');void u.offsetWidth;u.classList.add('xf')}
+/* true when the song may be drawn now */
+function npReady(tr,art,look){const id=tr.k+(tr.live&&tr.song?'|'+tr.song.k:'');if(NP.want!==id){NP.want=id;NP.at=Date.now()}
+ const a=art?artLoad(art):null;if(a&&!a.done&&!a.cb){a.cb=1;a.p.then(()=>renderPlaying())}
+ if((a?a.done:!look)||NP.k===id||!NP.k||hid()||curView!=='playing')return true;
+ const left=900-(Date.now()-NP.at);if(left<=0)return true;clearTimeout(NP.t);NP.t=setTimeout(renderPlaying,left+5);return false}
 /* draws the bar; true while the song moves on screen */
 function eqDraw(){
  if(hid())return false;
@@ -2809,8 +2831,10 @@ function eqPaint(cv,k,d,p,still){
  /* while a finger drags, only the dot moves; the song jumps once, where the finger lets go (each jump makes YouTube fetch that spot afresh) */
  const at=e=>{const r=cv.getBoundingClientRect(),d=au.duration&&isFinite(au.duration)?au.duration:0;if(!d)return;EQ.drag=clamp((e.clientX-r.left)/r.width*d,0,d-.5);renderPreview()};
  const end=go=>{cv.onpointermove=null;const v=EQ.drag;EQ.drag=null;if(go&&v!=null)seek(v);else renderPreview()};
- cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);at(e);cv.onpointermove=at});
- cv.addEventListener('pointerup',()=>end(true));cv.addEventListener('pointercancel',()=>end(false));
+ /* a finger that pushes up or down from the bar scrolls the page and leaves the song alone: the dot waits for 6 px sideways, or for a tap to end */
+ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const x=e.clientX,y=e.clientY;if(e.pointerType!=='touch')at(e);cv.onpointermove=m=>{if(EQ.drag!=null||Math.abs(m.clientX-x)>6)at(m)};
+  cv.onpointerup=u=>{if(EQ.drag==null&&cv.onpointermove&&Math.abs(u.clientY-y)<10)at(u);end(true)}});
+cv.addEventListener('pointercancel',()=>end(false));
  cv.addEventListener('keydown',e=>{const k=e.key,t=au.currentTime||0;const v=k==='ArrowRight'||k==='ArrowUp'?t+10:k==='ArrowLeft'||k==='ArrowDown'?t-10:k==='Home'?0:k==='End'?(au.duration||0)-1:null;if(v!==null){e.preventDefault();seek(v)}})}
 /* one frame loop for the progress bar: runs while the song plays on screen, and stops by itself */
 function beatTick(){BEAT.raf=0;if(eqDraw())BEAT.raf=requestAnimationFrame(beatTick)}
@@ -2860,9 +2884,9 @@ let icyT=0;
 function icyPoll(now){clearTimeout(icyT);const st=curSt(),tr=st&&st.now,n=N();if(!tr||!tr.live||!n||!n.icy)return;
  icyT=setTimeout(icyPoll,TEST.fast?600:25000);if(!now&&(au.paused||PWR))return;
  n.icy({url:tr.file}).then(r=>{const s2=curSt();if(!s2||s2.now!==tr)return;const p=icySplit(r&&r.title);
-  if((p&&p.k)===(tr.song&&tr.song.k))return;if(p)tr.song=p;else delete tr.song;renderPlaying();if(curView==='start'||curView==='explore')renderExplore();mediaMeta(tr,tr.it);
+  if((p&&p.k)===(tr.song&&tr.song.k))return;if(p){tr.song=p;p.look=1}else delete tr.song;renderPlaying();if(curView==='start'||curView==='explore')renderExplore();mediaMeta(tr,tr.it);
   /* 5.4: the cover of the song on air, when Apple has it */
-  if(p)itSearch(p.t+' '+p.a,3).then(L=>{const x=(L||[]).find(x=>x.art&&artistKey(x.a)===artistKey(p.a));if(x&&tr.song===p){p.art=x.art;renderPlaying()}}).catch(()=>{})}).catch(()=>{})}
+  if(p)itSearch(p.t+' '+p.a,3).then(L=>{const x=(L||[]).find(x=>x.art&&artistKey(x.a)===artistKey(p.a));if(x&&tr.song===p)p.art=x.art}).catch(()=>{}).then(()=>{delete p.look;if(tr.song===p&&(curSt()||{}).now===tr)renderPlaying()})}).catch(()=>{})}
 /* 5.8 (David: "radio should automatically tell me what's playing if it's a station I favorited"): your saved stations
    say what is on air on Home and Explore without being played. Once a minute while one of those screens is in view, one
    short read of each stream (the plugin hangs up after the first note); never in the background, on saver or Data Saver */
@@ -3002,7 +3026,7 @@ function renderPreview(){
  if(ps!==ppState){ppState=ps;const b=$('pp');b.classList.toggle('busy',s==='busy');b.innerHTML=s==='busy'?icoBusy:s==='play'?icoPlay:icoPause;b.setAttribute('aria-label',s==='busy'?wt:(s==='play'?'Play':'Pause')+(au.yt?'':' preview'));for(const id of ['miniPP','carPP']){const m=$(id);m.classList.toggle('busy',s==='busy');m.innerHTML=b.innerHTML;m.setAttribute('aria-label',s==='busy'?wt:s==='play'?'Play':'Pause')}}
 }
 function renderUpNext(){
- const st=curSt();if(!st||upHeld)return;{const n=st.id==='live'?'More stations':'Up next';if($('tabUp').textContent!==n)$('tabUp').textContent=n}const rt=rtOf(st);
+ const st=curSt();if(!st||upHeld)return;artAhead();{const n=st.id==='live'?'More stations':'Up next';if($('tabUp').textContent!==n)$('tabUp').textContent=n}const rt=rtOf(st);
  let vSaid=false;/* 5.6: "Added variety" is said once, on the first such song, not on every one */
  const rows=(st.queue||[]).slice(0,st.id==='live'?120:12).map(s=>{
   const ar=DB.artists[artistKey(s.a)];
@@ -3080,7 +3104,10 @@ function renderPlaying(){
  $('stName').textContent=st.name;
  stSumFill(st);$('stMode').textContent=st.kind==='playlist'?(st.sub||(st.id==='fresh'?'Updated every Friday':st.shuf?'Playlist · shuffled':'Playlist')):`${popTag(st)?popTag(st)+' · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=st.kind==='playlist'?'':`${ENERGY[st.energy-1]} energy`;fitSt();
  const art=tr.live?(tr.song&&tr.song.art?bigArt(tr.song.art):''):tr.it&&tr.it.art?bigArt(tr.it.art):'';
- if($('art').dataset.k!==tr.k+art){$('art').dataset.k=tr.k+art;$('art').innerHTML=art?`<img src="${esc(art)}" alt="" data-fb="${esc(tr.live?tr.t:tr.a)}">`:tile(tr.live?tr.t:tr.a);$('blur').style.backgroundImage=art?`url("${art.replace(/"/g,'%22')}")`:'none';{const u=$('blur');u.classList.remove('xf');void u.offsetWidth;u.classList.add('xf')}artTint(art);if(!art&&tr.live)setCv(monoOf(tr.t)[1])}
+ if(!npReady(tr,art,tr.live?tr.song&&tr.song.look:loadingNow&&!tr.it)){renderPreview();renderUpNext();keepAlive();return}
+ {const a=art?ART.get(art)||artLoad(art):null,im=a&&a.im,ak=tr.k+(im?art:'');NP.k=NP.want;
+  if($('art').dataset.k!==ak){$('art').dataset.k=ak;const d=document.createElement('div');if(!im)d.innerHTML=tile(tr.live?tr.t:tr.a);npPut(im||d.firstChild,tr.live?tr.t:tr.a);npBlur(im?art:'');artTint(im?art:'');if(!im&&tr.live)setCv(monoOf(tr.t)[1])}
+  if(NP.cb){const f=NP.cb;NP.cb=null;f()}}
  {const sh=shown(tr);$('title').textContent=sh.t;$('artist').textContent=artLine(sh)}renderTrail();
   {const hw=st.kind!=='playlist'&&!tr.live?heardWhy(st,tr):'';$('why').innerHTML=svgSpark+'<span>'+esc(whyText(st,tr))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'}$('why').innerHTML+=(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'');
  $('up').setAttribute('aria-pressed',!!DB.liked[shown(tr).k]);$('down').setAttribute('aria-pressed','false');$('up').hidden=!!tr.live&&!tr.song;$('down').hidden=!!tr.live;
@@ -3128,7 +3155,7 @@ async function openStation(st,fromStart){
 function showFinding(st){
  $('npOn').hidden=false;$('npOff').hidden=true;$('app').classList.toggle('playing',curView==='playing');
  stSumFill(st);$('stName').textContent=st.name;$('stMode').textContent=`${popTag(st)?popTag(st)+' · ':''}${advName(st)} · ${ENERGY[st.energy-1]} energy`;$('stMode').dataset.f=$('stMode').textContent;$('stMode').dataset.s=`${ENERGY[st.energy-1]} energy`;fitSt();
- $('art').dataset.k='';$('art').innerHTML=tile(st.seeds[0].a);$('blur').style.backgroundImage='none';
+ NP.want=NP.k='';$('art').dataset.k='';$('art').innerHTML=tile(st.seeds[0].a);$('blur').style.backgroundImage='none';
  $('title').textContent='Tuning in…';$('artist').textContent=st.seeds[0].a;renderTrail();$('why').innerHTML='';$('sound').innerHTML='';
  $('upnext').innerHTML=loadRow('Finding songs for this station…');renderPreview();
 }
@@ -3142,24 +3169,31 @@ $('outBtn').onclick=()=>{const n=N();if(!n||!n.outputs)return;
  n.outputs().then(r=>{if(r&&r.how==='bluetooth')toast('Choose a speaker in Bluetooth settings, then come back to Cyren.')})
   .catch(()=>toast('Android wouldn’t open the speaker list. Swipe down and use the sound panel instead.'))};
 /* the cover: swipe it left for the next song, right for the one before; tap it for the lyrics */
-{const a=$('art');let x0=null,y0=0,dx=0,side=false;
+{const a=$('art');let x0=null,y0=0,dx=0,side=false,t0=0,swAt=0;
  a.addEventListener('dragstart',e=>e.preventDefault());
- a.addEventListener('pointerdown',e=>{if(e.button)return;x0=e.clientX;y0=e.clientY;dx=0;side=false});
+ a.addEventListener('pointerdown',e=>{if(e.button)return;x0=e.clientX;y0=e.clientY;dx=0;side=false;t0=e.timeStamp});
  a.addEventListener('pointermove',e=>{if(x0===null)return;dx=e.clientX-x0;
   if(!side){if(Math.abs(dx)<10)return;if(Math.abs(e.clientY-y0)>Math.abs(dx)){x0=null;return}side=true;try{a.setPointerCapture(e.pointerId)}catch(x){}}
   a.style.transition='none';a.style.transform=`translateX(${dx}px) rotate(${dx/45}deg)`;a.style.opacity=String(1-Math.min(.5,Math.abs(dx)/500))});
  const back=()=>{a.style.transition='transform .2s,opacity .2s';a.style.transform='';a.style.opacity=''};
- a.addEventListener('pointerup',()=>{if(x0===null)return;x0=null;const d=dx;
-  if(!side){lyOn(true);return}
-  if(Math.abs(d)<70||calm()){back();if(Math.abs(d)>=70)$(d<0?'next':'prev').click();return}
-  a.style.transition='transform .18s ease-in,opacity .18s';a.style.transform=`translateX(${d<0?-130:130}%)`;a.style.opacity='0';
-  setTimeout(()=>{$(d<0?'next':'prev').click();a.style.transition='none';a.style.transform=`translateX(${d<0?50:-50}%)`;
-   requestAnimationFrame(()=>requestAnimationFrame(()=>{a.style.transition='transform .28s cubic-bezier(.2,.8,.3,1),opacity .28s';a.style.transform='';a.style.opacity=''}))},180)});
- a.addEventListener('pointercancel',()=>{x0=null;back()})}
+ a.addEventListener('pointerup',()=>{if(x0===null)return;x0=null;const d=dx;if(!side)return;swAt=Date.now();
+  if(d>=60&&$('prev').disabled){back();toast(NOPREV);return}
+  if(Math.abs(d)<60||calm()){back();if(Math.abs(d)>=60)$(d<0?'next':'prev').click();return}
+  /* the cover slides out only when the next one is ready to slide in; else it springs back and the new one fades in over it when it comes */
+  const st=curSt(),q=d<0?(st.queue||[])[0]:pastOf(st).pop(),art=q&&!q.live&&q.it&&q.it.art,r=art&&artLoad(bigArt(art));
+  if(!r||!r.im){back();$(d<0?'next':'prev').click();return}
+  a.style.transition='transform .18s ease-in,opacity .18s';a.style.transform=`translateX(${d<0?-130:130}%)`;a.style.opacity='0';NP.gone=true;
+  let out=false,drawn=false;const come=()=>{if(!out||!drawn||!NP.gone)return;NP.gone=false;a.style.transition='none';a.style.transform=`translateX(${d<0?50:-50}%)`;
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{a.style.transition='transform .28s cubic-bezier(.2,.8,.3,1),opacity .28s';a.style.transform='';a.style.opacity=''}))};
+  NP.cb=()=>{drawn=true;come()};$(d<0?'next':'prev').click();setTimeout(()=>{out=true;come()},180);setTimeout(()=>{drawn=true;come()},1200)});
+ a.addEventListener('pointercancel',()=>{x0=null;back()});
+ /* a tap shows the words. On 'click', not on letting go: the same tap's click then landed on the words and closed them again */
+ a.addEventListener('click',e=>{const held=t0&&e.timeStamp-t0>700;t0=0;if(held||Date.now()-swAt<400)return;if(sideWide())tabGo('Ly');else lyOn(true)})}
+const NOPREV='There’s no earlier song on this station yet.';
 $('prev').onclick=()=>{
  const st=curSt();if(!st||!st.now)return;
  st.past=pastOf(st);const back=st.past.pop();
- if(!back){renderPlaying();toast('There’s no earlier song on this station yet.');return}
+ if(!back){renderPlaying();toast(NOPREV);return}
  pastGo(st,back)};
 /* play a song this station played before: the playing one goes back to the front of Up next */
 function pastGo(st,back){QS.n=0;QS.hold++;
@@ -3188,6 +3222,8 @@ function histEnd(st,e){const h=DB.hist[0],tr=st&&st.now;if(!h||!tr||h.k!==tr.k||
 function skipWeight(pos,d){if(pos<=0)return 1;/* skipped before it began: a plain no */if(pos<5)return 1.5;if(pos<20)return 1;if(d&&d<=31)return 0;/* a 30-second preview, heard past 20 s */const f=d?pos/d:.5;if(f>=.8)return 0;if(pos<60)return .5;return f<.5?.25:.1}
 /* 8.0: a skip fades the song out over a moment, as pause does, instead of cutting it */
 let skipT=0;
+/* a song passed over on the way to another (heard under a second, right after another skip) says nothing about your taste */
+let skAt=0;const flyBy=(heard,since)=>heard<1&&since<1500;
 $('next').onclick=()=>{
  if(skipT)return;
  if(!TEST.fast&&!IOS&&DB.smooth!==false&&!au.paused&&!au.ended&&!loadingNow&&curSt()&&curSt().now){SOFT.out=nowMs();SOFT.in=0;volTick();skipT=setTimeout(()=>{skipT=0;SOFT.out=0;skipNow()},170);return}
@@ -3196,10 +3232,11 @@ function skipNow(){
  const st=curSt();if(!st||!st.now)return;const tr=st.now;wantPlay=true;st.thr=0;
  const pos=au.currentTime||0,d=au.duration>0&&isFinite(au.duration)?au.duration:0,ended=au.ended,k=ended?0:skipWeight(pos,d);
  {const y=au.yid;tr.yid=y&&y.k===tr.k?y.id:''}
- histEnd(st,ended?'f':'s');
+ const now=Date.now(),fly=!ended&&flyBy(au.song===tr.k?pos:0,now-skAt);skAt=now;if(!fly)histEnd(st,ended?'f':'s');
  if(!advance(st))return;
  /* 7.2 (David: "when skipping a song can it ask a small why?"): every skip offers Say why, not only quick ones */
  const why=()=>aiWhy(st,tr,'skipped'),ask=()=>{if(aiOn())toast(`Skipped ${tr.t}.`,null,null,why)};
+ if(fly){if(QS.hold>0)QS.hold--;ask();return}
  /* going forward again after Previous is not a skip */
  if(QS.hold>0){QS.hold--;QS.n=0}else{const n=Date.now(),quick=k>=1&&st.kind!=='playlist';QS.n=quick?(QS.id===st.id&&n-QS.t<90000?QS.n+1:1):0;QS.t=n;QS.id=st.id}
  if(!k||st.kind==='playlist'||DB.liked[tr.k]){if(!ended)ask();return}/* moving on from a song you thumbed up is not a 'no' */
@@ -3274,12 +3311,6 @@ function tiredOf(){
  toast(`${tr.t} is hidden until ${d}.`,()=>{delete DB.tired[k];save();if(curSt()===st){if(st.now&&st.now!==tr)st.queue.unshift(st.now);delete DB.lastPlay[k];playTrack(st,tr)}});
 }
 $('pp').onclick=togglePlay;
-/* swipe the album art: left for the next song, right for the one before */
-{let sx=0,sy=0,on=false;const el=$('art');
- el.addEventListener('touchstart',e=>{if(e.touches.length!==1){on=false;return}on=true;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
- el.addEventListener('touchend',e=>{if(!on)return;on=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
-  if(Math.abs(dx)<60||Math.abs(dy)>Math.abs(dx)*.6)return;
-  if(dx<0)$('next').click();else if(!$('prev').disabled)$('prev').click();else toast('There’s no earlier song on this station yet.')},{passive:true});}
 function openUrl(u){const n=N();if(n&&n.openUrl){n.openUrl({url:u}).catch(()=>{window.open(u,'_blank')})}else window.open(u,'_blank','noopener')}
 $('openAM').onclick=async()=>{
  const st=curSt();if(!st||!st.now)return;const tr=st.now;
@@ -4121,7 +4152,7 @@ addEventListener('resize',miniDraw);
   if(!side){if(Math.abs(dx)<10)return;if(Math.abs(e.clientY-y0)>Math.abs(dx)){x0=null;return}side=true;try{m.setPointerCapture(e.pointerId)}catch(x){}}
   if(!calm()){m.style.transition='none';m.style.transform=`translateX(${dx}px)`;m.style.opacity=String(1-Math.min(.5,Math.abs(dx)/400))}});
  m.addEventListener('pointerup',()=>{if(x0===null)return;x0=null;if(!side)return;back();swiped=Date.now();
-  if(Math.abs(dx)<60)return;if(dx<0)$('next').click();else if(pastOf(curSt()).length)$('prev').click();else toast('There’s no earlier song on this station yet.')});
+  if(Math.abs(dx)<60)return;if(dx<0)$('next').click();else if(pastOf(curSt()).length)$('prev').click();else toast(NOPREV)});
  m.addEventListener('pointercancel',()=>{x0=null;back()});
  m.addEventListener('click',e=>{if(Date.now()-swiped<250){e.stopPropagation();e.preventDefault();return}
   const b=e.target.closest('button');if(!b)return;
@@ -5320,6 +5351,12 @@ function skAir(){if(DB.skv3)return;DB.skv3=1;
  save()}
 /* 9.4.2: skips from before were kept for the whole app; each goes to the station it happened on, and an artist held back
    everywhere only by skips or a "Not for me" on one station is no longer held back everywhere (the station keeps its own say) */
+/* once: two songs used to go by in one swipe of the cover, and the unheard one was marked as skipped. The marks that look like that, among the last 200 plays, are taken back */
+function skFly(){if(DB.skv4)return;DB.skv4=1;const H=DB.hist;
+ for(let i=1;i<Math.min(H.length,200);i++){const h=H[i],nx=H[i-1];if(h.e!=='s'||h.p||!(nx.ts-h.ts<1500)||DB.disliked[h.k])continue;delete h.e;delete h.p;
+  const st=DB.stations.find(x=>x.id===h.sid);if(!st||st.kind==='playlist'||(st.no||{})[h.k])continue;const M=skM(st),m=M[h.k]||0;
+  if(m<1||m>1.5||H.some((x,j)=>j!==i&&x.k===h.k&&x.sid===h.sid&&x.e==='s'))continue;/* more than that one skip: left alone */
+  delete M[h.k];const ak=artistKey(h.a);if(!keeps(st)){const a=DB.artists[ak];if(a&&a.w<0)a.w=Math.min(0,a.w+.2*m)}else if(st.aw&&st.aw[ak]<0)st.aw[ak]=Math.min(0,st.aw[ak]+.12*m)}}
 function skMove(){if(DB.skv2)return;DB.skv2=1;
  for(const k in DB.skipped){const h=DB.hist.find(x=>x.k===k&&x.sid),st=h&&DB.stations.find(s=>s.id===h.sid);if(st&&!isAuto(st)){const M=skM(st);M[k]=(M[k]||0)+DB.skipped[k];delete DB.skipped[k]}}
  for(const k in DB.artists){const a=DB.artists[k];if(a.w<0&&!tHas(DB.disliked,k)&&!DB.banned[k]){a.w=0;delete a.sk}}
@@ -6135,7 +6172,7 @@ function routeTo(v,st){
 addEventListener('hashchange',route);
 /* start-up: the last station comes back paused, ready to play */
 (function boot(){
- const st=curSt();try{skMove();skAir();skipFade()}catch(e){}
+ const st=curSt();try{skMove();skAir();skFly();skipFade()}catch(e){}
  setTimeout(()=>{if(BADSTART)badStart();else autoBackup()},TEST.fast?300:6000);setInterval(autoBackup,6*3600e3);
  /* the web version asks the browser to keep its data; in Safari (not on the Home Screen) it says once how to keep it */
  if(!N()){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
