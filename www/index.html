@@ -999,7 +999,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
 /* L5: whole rows on the open Fold, five across, however wide it is */
 @media(min-width:680px){#airB .shelf,#v-start #airHome .shelf,#world .shelf{grid-auto-flow:row;grid-template-columns:repeat(5,minmax(0,1fr))}}
 .airl .thumb{width:56px;height:56px;border-radius:12px;overflow:hidden;background:#000}.airl .thumb img{width:100%;height:100%;object-fit:cover}.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
-.stile.air small.nt{color:var(--acc);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.stile.air .cov{aspect-ratio:1;border-radius:16px;overflow:hidden;background:#000}.stile.air .cov img{width:100%;height:100%;object-fit:cover}
+.stile.air small.nt{color:var(--acc);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.nt span{display:inline-block}.stile.air .cov{aspect-ratio:1;border-radius:16px;overflow:hidden;background:#000}.stile.air .cov img{width:100%;height:100%;object-fit:cover}
 :root .stile.world .cov{position:relative;display:flex;flex-direction:row;justify-content:flex-start;align-items:flex-end;gap:7px;aspect-ratio:1;min-height:0;padding:12px;border:0;border-radius:16px;overflow:hidden;box-shadow:none;background:#0b0d0c}
 :root .stile.world .cov .wp{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 :root .stile.world .cov::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgb(0 0 0/.78) 6%,transparent 52%)}
@@ -5874,8 +5874,8 @@ function airFit(id){const d=AIRD&&AIRD.st[id];if(!d)return -1;let f=0;const seen
  for(const x of d.s||[])if(DB.liked[keyOf(x[0],x[1])])f+=2;return f}
 /* programs4: until you open a station on tonight's list, its small line names an artist who joined it tonight */
 function airNew(id){const n=AIRD&&AIRD.day,S=n&&nowMs()/DAY-n<2&&(AIRD.st[id]||{}).s;if(!S||DB.stations.some(s=>s.sk==='air:'+id&&s.airAt===AIRD.at))return '';
- const old=new Set(S.filter(x=>x[5]!==n).map(x=>lead1(x[1]))),x=S.find(x=>x[5]===n&&!/,|\bfeat|\bft\b/i.test(x[1])&&!old.has(lead1(x[1]))&&!DB.banned[artistKey(x[1])]&&!((DB.artists[artistKey(x[1])]||{}).w<0));return x?x[1]:''}
-const airTile=(r,nu=airNew(r[0]))=>`<button class="stile air" data-air="${r[0]}"><span class="cov" aria-hidden="true"><img src="covers/air-${r[0]}.webp" alt="" loading="lazy" decoding="async"></span><span><b>${esc(r[1])}</b>${nu?'<small class="nt">New tonight: '+esc(nu):'<small>'+esc(r[2])}</small></span></button>`;
+ const old=new Set(S.filter(x=>x[5]!==n).map(x=>lead1(x[1]))),x=S.find(x=>x[5]===n&&x[1].length<29&&!/,|\bfeat|\bft\b/i.test(x[1])&&!old.has(lead1(x[1]))&&!DB.banned[artistKey(x[1])]&&!((DB.artists[artistKey(x[1])]||{}).w<0));return x?x[1]:''}
+const airTile=(r,nu=airNew(r[0]))=>`<button class="stile air" data-air="${r[0]}"><span class="cov" aria-hidden="true"><img src="covers/air-${r[0]}.webp" alt="" loading="lazy" decoding="async"></span><span><b>${esc(r[1])}</b>${nu?'<small class="nt">New tonight: <span>'+esc(nu)+'</span>':'<small>'+esc(r[2])}</small></span></button>`;
 const AIRWIDE=['S05','S09','S13','X3','S07','S03','S01','S04','S11','S14','S16','X1'],wide5=()=>innerWidth>=680;let AIRL=[];
 {let was=wide5();addEventListener('resize',()=>{if(wide5()!==was){was=wide5();renderExplore()}})}
 const airSheet=()=>`<ul class="list airl">${AIRL.map(r=>`<li><button class="row" data-air="${r[0]}"><span class="thumb"><img src="covers/air-${r[0]}.webp" alt="" loading="lazy" decoding="async"></span><span class="meta"><b>${esc(r[1])}</b><small>${esc(r[2])}</small></span>${svgPlay}</button></li>`).join('')}</ul>`;
