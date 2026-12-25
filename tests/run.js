@@ -4570,6 +4570,36 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await text(page, '#riseH'), 'Small artists near you', 'nobody new enough: the row says small artists'); ok(await S(page, () => DB.rise.list.length >= 3 && DB.rise.list.every(x => /^Small/.test(x.a))), 'and holds them');
     await ctx.close();
   };
+  tests['wild2: Cyren asks once when one kind is skipped again and again, and changes nothing until you say yes'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
+    await search(page, 'Fleetwood Mac'); await page.locator('#results .row').first().click(); await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.now && s.queue.length >= 5; }, null, { timeout: 9000 }); await sleep(600);
+    ok(await page.locator('#askC').isHidden(), 'nothing is asked without a pattern');
+    /* what counts */
+    const c = await S(page, () => { const st = curSt(), o = {}, mk = (g, d) => ({ k: 'x' + Math.random(), t: 'T', a: 'Zed', it: { g, d, t: 'T', a: 'Zed' } }); delete st.tl; st.g = 'rock'; const real = tally, now = st.now; let got = []; tally = (s, t, k) => { got.push(!!k); };
+      const skip = (pos, liked) => { const f = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime'); Object.defineProperty(au, 'currentTime', { configurable: true, get: () => pos, set() {} }); if (liked) DB.liked[st.now.k] = { t: 'x', a: 'y' }; const k = st.now.k; got = []; const adv = advance; advance = () => {}; skipNow(); advance = adv; if (liked) delete DB.liked[k]; delete au.currentTime; return got.join('') || '-'; };
+      o.counts = [skip(20), skip(0), skip(20, 1)].join(); QS.hold = 1; o.counts += ',' + skip(20); NET.wait = true; o.counts += ',' + skip(20); NET.wait = false; tally = real; QS.hold = QS.n = 0;
+      /* three patterns, and none */
+      const run = L => { delete st.tl; for (const [g, d, n, s] of L) for (let i = 0; i < n; i++) tally(st, mk(g, d), i < s); const q = askFind(st); return q ? q.w + ':' + q.n : '-'; };
+      o.rap = run([['Hip-Hop/Rap', '2001-01-01', 11, 9], ['Rock', '1994-01-01', 7, 1], ['Rock', '1978-01-01', 7, 1]]); o.dec = run([['Rock', '1985-01-01', 9, 8], ['Rock', '1994-01-01', 8, 1], ['Rock', '1978-01-01', 8, 1]]); o.none = run([['Rock', '1985-01-01', 12, 5], ['Hip-Hop/Rap', '1994-01-01', 12, 5]]); o.few = run([['Hip-Hop/Rap', '2001-01-01', 8, 7], ['Rock', '1978-01-01', 8, 0]]);
+      o.main = run([['Rock', '', 12, 10], ['Jazz', '1978-01-01', 14, 1]]); const was = sndOf; sndOf = t => ({ en: t.it.g === 'Pop' ? 9 : 5 }); o.loud = run([['Pop', '', 10, 8], ['Rock', '', 14, 1]].map(x => [x[0], x[1], x[2], x[3]])).replace('g:pop', 'e:loud'); st.kw = { pop: -1 }; o.loud += '|' + run([['Pop', '', 10, 8], ['Rock', '', 14, 1]]); delete st.kw; sndOf = was; return o; });
+    eq(c.counts, 'true,-,false,-,-', 'a quick skip counts; a song never heard, a liked one, going forward after Previous and a skip without signal do not');
+    eq([c.rap, c.dec, c.none, c.few, c.main].join('|'), 'g:hiphop:9|d:1980:8|-|-|-', 'a style and a decade are noticed; an even spread, too few songs and the station’s own style are not'); eq(c.loud.split('|')[1], 'e:loud:8', 'loud songs too');
+    /* asked the next time the station opens */
+    await S(page, () => { const st = curSt(); st.tl = { n: 26, s: 13, t: { 'g:hiphop': [14, 11], 'g:rock': [12, 2] } }; st.kw = { jazz: 1 }; DB.asked = null; ASK = null; openStation(st, true); }); await page.waitForSelector('#askC:not([hidden])'); await sleep(300);
+    const nm = await S(page, () => curSt().name), said = (await text(page, '#askC')).replace(/\s+/g, ' ').trim(); eq(said, `You skipped 11 rap songs here. Less hip hop on ${nm}? Yes, less No, keep it`.replace('hip hop', 'rap'), 'one plain question');
+    const box = await S(page, () => { const r = e => document.querySelector(e).getBoundingClientRect(), a = r('#askC'), c = r('#art'), p = r('.controls'); return { in: a.left >= c.left && a.right <= c.right && a.bottom <= c.bottom, clear: a.bottom < p.top, tap: [...document.querySelectorAll('#askC button')].every(b => b.offsetHeight >= 44), kw: JSON.stringify(curSt().kw) }; });
+    ok(box.in && box.clear && box.tap && box.kw === '{"jazz":1}', 'on the cover, clear of the buttons, and nothing has changed yet: ' + JSON.stringify(box)); await shot(page, 'ask-card');
+    for (const [w, h, f] of [[411, 960, 'fold-closed'], [884, 1000, 'fold-open'], [1280, 800, 'wide']]) { await page.setViewportSize({ width: w, height: h }); await sleep(400); ok(await S(page, () => { const r = e => document.querySelector(e).getBoundingClientRect(), a = r('#askC'), c = r('#art'); return a.left >= c.left - 1 && a.right <= c.right + 1 && a.bottom <= c.bottom && a.top >= c.top - 1; }), 'the card sits on the cover at ' + w); await shot(page, 'ask-' + f); } await page.setViewportSize({ width: 390, height: 844 }); await sleep(300);
+    await page.click('#askC .yes'); await sleep(200);
+    eq(await S(page, () => JSON.stringify(curSt().kw) + '|' + DB.stations.filter(s => s.kw && s.kw['hip hop']).length + '|' + document.getElementById('askC').hidden), '{"jazz":1,"hip hop":-1}|1|true', 'yes changes this station only');
+    await page.click('#toastBtn'); eq(await S(page, () => JSON.stringify(curSt().kw) + '|' + !!curSt().ln), '{"jazz":1}|false', 'Undo puts back exactly what was there');
+    await S(page, () => { const st = curSt(); askYes(st, { w: 'g:hiphop', v: 'hiphop', n: 11 }); askYes(st, { w: 'd:1980', v: '1980', n: 7 }); stPg = ''; openSheet(st.name, stationSheet(), null, 'station'); }); await page.waitForSelector('#sheet.show .lnl');
+    ok(/What this station has learned/.test(await text(page, '#sheetBody')) && /^[A-Z][a-z]{2} \d+: less rap\.$/m.test(await text(page, '#sheetBody .lnl')), 'each yes is a dated line in Tune'); await page.click('.lnl li:first-child [data-o=lnx]'); await sleep(150);
+    eq(await S(page, () => JSON.stringify(curSt().kw) + '|' + JSON.stringify(curSt().dk) + '|' + document.querySelectorAll('.lnl li').length), '{"jazz":1}|{"1980":-1}|1', 'its X takes back that one line');
+    /* one a week, and the same one not twice in 60 days */
+    const wk = await S(page, () => { closeSheet(); const st = curSt(), T = () => ({ n: 26, s: 13, t: { 'g:hiphop': [14, 11], 'g:rock': [12, 2] } }), go = (d, q) => { ASK = null; st.tl = T(); DB.asked = { t: nowMs() - d * DAY, q: { [st.id + 'g:hiphop']: nowMs() - q * DAY } }; askOpen(st); const r = !!ASK; ASK = null; askDraw(); return r; }; return [go(3, 99), go(8, 30), go(8, 61)].join(); });
+    eq(wk, 'false,false,true', 'one question a week, the same one not again for 60 days'); await ctx.close();
+  };
   tests['programs8: blocked artists open nothing, the earlier of two years, composers, and a fair blend for a new friend'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
     const o = await S(page, () => { const o = {}, Y = (yr, d, a) => { CACHE.set('yr', 'yy', yr); return yearOf({ r: 'yy', a: a || 'Otis Redding', it: { d } }); }; CACHE.set('facts', 'late born', [['Born', '1990']]);
