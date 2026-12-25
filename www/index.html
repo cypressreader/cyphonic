@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-Uq2jhq2izYPuIv5Q1h6YQe/84En41L1eoVDFkwy1ZhA=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-It5u73uW1NVM6wHrxoEHZs4BEBqsGY624GS7YHYs9m4=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -4886,8 +4886,10 @@ function toastAt(){const el=$('toast'),s=el.style;if(!el.classList.contains('sho
  if(ROOT.classList.contains('npm')){s.bottom=`calc(${$('mini').offsetHeight+16}px + var(--sb))`;return}/* above the small player */
  if(!$('pvAsk').hidden||document.querySelector('.ytshow'))return;/* web1: never on the video, nor on the question about it: at the foot of the screen */
  const a=$($('v-playing').classList.contains('lyhd')?'lyv':'art').getBoundingClientRect(),b=$('stBtn').getBoundingClientRect();if(!a.width)return;
- s.width=Math.min(460,(innerWidth<680?$('art').parentNode.clientWidth:a.width)-16)+'px';const lo=Math.max(8,b.height?b.bottom:0),h=el.offsetHeight,y=Math.max(a.bottom-8-h,lo);/* a long title shrinks the cover: a tall message may then reach over the title, never over a button */
- if(y+h>Math.max(a.bottom-6,$('artist').getBoundingClientRect().top)){s.width='';return}
+ const lo=Math.max(8,b.height?b.bottom:0),o=$('opts').getBoundingClientRect(),lim=Math.max(a.bottom-6,Math.min($('artist').getBoundingClientRect().top,o.width?o.top:1e9));let y=0,fit=false;
+ /* a long title shrinks the cover: a tall message may then reach over the title, never over a button. Too tall for that: as wide as the screen, which makes it lower */
+ for(const w of [Math.min(460,(innerWidth<680?$('art').parentNode.clientWidth:a.width)-16),innerWidth<680?innerWidth-16:0]){if(!w)break;s.width=w+'px';const h=el.offsetHeight;y=Math.max(a.bottom-8-h,lo);if(y+h<=lim){fit=true;break}}
+ if(!fit){s.width='';return}
  s.left=a.left+a.width/2+'px';s.top=y+'px';s.bottom='auto'}
 addEventListener('scroll',toastAt,{passive:true});
 /* the countdown: stopped while a finger or the keyboard is on the message; a message that stays (a removed station) goes at the next tap elsewhere */
