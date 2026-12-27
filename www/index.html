@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-SWcf/Yi3SrMEz+zyL+EsiSUV2/lO6uZ4twAhHNTOAww=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-tFes7vYuuGrZrGTITexOdcMsj6evnoTn5xzAdyNE0fM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1194,6 +1194,10 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
  .secs[data-sec=news] .cols,.secs[data-sec=hist] .cols{display:flex;flex-direction:column-reverse}
  .secs[data-sec=hist] #libSide>h2{display:none}
 }
+/* fold2: the panel standing in Library's right-hand column */
+.sheet.col{left:var(--cl);right:auto;width:var(--cw);top:var(--ct);bottom:var(--cb);max-width:none;max-height:none;margin:0;box-sizing:border-box;border:0;border-radius:0;padding:0 8px 96px 16px;transform:none;transition:none;z-index:4}
+.sheet.col.show{transform:none}.sheet.col header{padding-top:16px}
+.lnav.lstat[aria-pressed=true]{border-color:var(--acc)}
 #v-stations:not(.secs) #libSecH{display:none}/* L2: the section's name belongs to the open Fold only */
 /* 9.4.2: mix covers */
 .mixc{display:block;position:relative;overflow:hidden;background:#0b0d0c;container-type:inline-size}.mixc>img{display:block;width:100%;height:100%;object-fit:cover}
@@ -3466,7 +3470,7 @@ function barTint(){const top=!$('car').hidden||(sheetOpen()&&$('sheet').classLis
  const n=N(),sb=n&&window.Capacitor.Plugins.SystemBars;if(sb&&sb.setStyle)try{sb.setStyle({style:light?'LIGHT':'DARK'}).catch(()=>{})}catch(e){}
  return n&&n.look?n.look({light,/* the page's own color; the player is dark in both looks */bg:light===(ROOT.dataset.look==='light')?getComputedStyle(ROOT).getPropertyValue('--bg').trim():''}):null}
 /* a sheet or car mode covers the page: what is behind it cannot be reached by keyboard or screen reader until it closes (messages stay reachable) */
-function behind(){$('app').inert=document.querySelector('nav').inert=!$('gate').hidden||sheetOpen()||!$('car').hidden;barTint();toastAt()}
+function behind(){$('app').inert=document.querySelector('nav').inert=!$('gate').hidden||sheetOpen()&&!colOn()||!$('car').hidden;barTint();toastAt()}
 function applyLook(){const m=lookPref(),dark=SYSN!=null?SYSN:!matchMedia('(prefers-color-scheme: light)').matches,light=m==='light'||(m==='auto'&&!dark);
  if(light)ROOT.dataset.look='light';else delete ROOT.dataset.look;const lk=barTint();
  try{eqDraw()}catch(e){}
@@ -4886,7 +4890,7 @@ function toast(msg,undo,alt,why){
 /* 21 Dec: over the player a message lies across the foot of the cover, where there is no button; at the top it hid the close arrow and the station's name.
    Scrolled down to Up next it sits at the bottom of the screen; over a panel that rises from the bottom it stays at the top */
 function toastAt(){const el=$('toast'),s=el.style;if(!el.classList.contains('show'))return;s.left=s.width=s.top=s.bottom='';if(!$('app').classList.contains('playing'))return;
- if(sheetOpen()){if(!$('sheet').classList.contains('page')){s.top='calc(var(--st) + 6px)';s.bottom='auto'}return}
+ if(sheetOpen()&&!colOn()){if(!$('sheet').classList.contains('page')){s.top='calc(var(--st) + 6px)';s.bottom='auto'}return}
  if(ROOT.classList.contains('npm')){s.bottom=`calc(${$('mini').offsetHeight+16}px + var(--sb))`;return}/* above the small player */
  if(!$('pvAsk').hidden||document.querySelector('.ytshow'))return;/* web1: never on the video, nor on the question about it: at the foot of the screen */
  const a=$($('v-playing').classList.contains('lyhd')?'lyv':'art').getBoundingClientRect(),b=$('stBtn').getBoundingClientRect();if(!a.width)return;
@@ -4928,22 +4932,33 @@ function shBack(){const b=$('sheetBody').querySelector('.sback');if(b){b.click()
  shPop=true;openSheet(p.title,(SHRE[p.kind]&&SHRE[p.kind]())||p.html,p.from,p.kind);shPop=false;if(p.kind==='about')abkFill();$('sheet').scrollTop=p.y;if(p.kind==='playlist')fitDraw();if(p.kind==='pladd'&&paQs)paFind()}
 /* 9.2 (David: 'doesn't look like a professional settings and tuning set up'): Settings and a station's Tune are pages of their own */
 const PAGEK=['about','station','taste','tune'];
+/* fold2 (27 Dec review): on the open Fold a playlist and Your listening stand in Library's right-hand column instead of a box over it. It is the same panel, laid there, so its buttons, its list and Back
+   work as they do on the phone; what opens from it (a song's menu, an artist) stays in the column too. Only from Library itself, and only where the sections fit beside it without scrolling */
+const COLK=['playlist','stats','pladd'],colOn=()=>sheetOpen()&&$('sheet').classList.contains('col');let colY=0;
+function navMark(){const s=colOn()&&(shStack[0]?shStack[0].kind:sheetKind)==='stats';for(const b of $('libNav').querySelectorAll('.lnav'))b.setAttribute('aria-pressed',s?b.dataset.sec==='stats':b.dataset.sec===libSec)}
+function colFit(){if(!sheetOpen())return;const s=$('sheet'),was=s.classList.contains('col'),v=$('v-stations'),on=!PAGEK.includes(sheetKind)&&COLK.includes((shStack[0]||{kind:sheetKind}).kind)&&curView==='stations'&&libWide()&&innerHeight>=740&&v.classList.contains('secs'),up=s.classList.contains('show');
+ /* folded or opened: the same song stays at the top */const y0=s.getBoundingClientRect().top,li=up&&was!==on&&s.scrollTop>60&&[...$('sheetBody').querySelectorAll('li')].find(l=>l.getBoundingClientRect().top>=y0),d=li&&li.getBoundingClientRect().top-y0;
+ if(on){if(!was||!up){if(!up)colY=scrollY;scrollTo(0,0)}const n=document.querySelector('nav').getBoundingClientRect(),h=$('libNav').getBoundingClientRect(),r=v.getBoundingClientRect(),p=getComputedStyle(v),x=h.right+16;
+  s.style.cssText=`--cl:${x}px;--cw:${r.right-parseFloat(p.paddingRight)+8-x}px;--ct:${h.top}px;--cb:${n.height&&n.top>innerHeight/2?innerHeight-n.top:0}px`}
+ s.classList.toggle('col',on);s.setAttribute('role',on?'region':'dialog');if(on)s.removeAttribute('aria-modal');else s.setAttribute('aria-modal','true');
+ $('sheetBack').hidden=!shStack.length&&!on;$('sheetClose').hidden=on;if(up)$('scrim').classList.toggle('show',!on);
+ if(li)s.scrollTop+=li.getBoundingClientRect().top-s.getBoundingClientRect().top-d;navMark();behind()}
 function openSheet(title,html,from,kind){
  if(!shPop){if(!sheetOpen())shStack=[];else{const deep=/^(artist|srmore)$/.test(kind),i=deep?-1:shStack.findIndex(x=>x.kind===kind);if(i>=0)shStack.length=i;else if(deep||kind!==sheetKind)shStack.push({title:sheetKind==='artist'?AP.a:$('sheetTitle').textContent,x:shX,kind:sheetKind,html:$('sheetBody').innerHTML,from:opener,y:$('sheet').scrollTop})}}
  if(shPop||sheetOpen())from=from||opener;
  $('sheetBack').hidden=!shStack.length;$('sheetMore').hidden=!/^(playlist|liked)$/.test(kind);
  {const o=from||document.activeElement;if(o!==opener||plcOk(o))opPl=plcOf(o);opener=o}sheetKind=kind||'';const my=++shTok;
- $('sheet').dataset.k=kind||'';$('sheet').classList.toggle('page',PAGEK.includes(kind));$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;shX=kind==='srmore'?srC:kind==='artist'?AP:null;if(kind==='srmore')srHead();else if(kind==='artist')apHead();
+ $('sheet').dataset.k=kind||'';$('sheet').classList.toggle('page',PAGEK.includes(kind));colFit();$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;shX=kind==='srmore'?srC:kind==='artist'?AP:null;if(kind==='srmore')srHead();else if(kind==='artist')apHead();
  $('sheet').hidden=false;fitNm();$('sheet').scrollTop=0;/* once it is on screen: a hidden panel forgets this and comes back where the last one was left */
- requestAnimationFrame(()=>{if(my!==shTok)return;$('sheet').classList.add('show');$('scrim').classList.add('show')});
+ requestAnimationFrame(()=>{if(my!==shTok)return;$('sheet').classList.add('show');$('scrim').classList.toggle('show',!colOn())});
  document.body.style.overflow='hidden';behind();
- setTimeout(()=>{if(sheetOpen())$('sheetClose').focus({preventScroll:true})},40);backState();
+ setTimeout(()=>{if(sheetOpen())$(colOn()?'sheetBack':'sheetClose').focus({preventScroll:true})},40);backState();
 }
 const sheetOpen=()=>sheetKind!=='';
-function closeSheet(){PINV=null;PShow='';
+function closeSheet(){PINV=null;PShow='';const col=colOn();
  if(sheetKind==='tune')tuneStop();
  sheetKind='';shTok++;shStack=[];
- $('sheet').classList.remove('show');$('scrim').classList.remove('show');document.body.style.overflow='';
+ $('sheet').classList.remove('show');$('scrim').classList.remove('show');document.body.style.overflow='';if(col){navMark();if(curView==='stations')scrollTo(0,colY)}
  setTimeout(()=>{if(!sheetOpen())$('sheet').hidden=true},260);/* not if another sheet opened meanwhile */
  behind();/* before the focus goes back */{const o=plcOk(opener)||!opPl?opener:plcFind(opPl);if(o&&o.focus&&document.contains(o))o.focus({preventScroll:true})}backState();
 }
@@ -4962,8 +4977,8 @@ $('scrim').onclick=closeSheet;$('sheetClose').onclick=closeSheet;
 let ptrF=false;document.addEventListener('pointerdown',()=>{ptrF=true},true);document.addEventListener('keydown',e=>{if(e.key==='Tab')ptrF=false},true);
 document.addEventListener('keydown',e=>{const k=e.key,t=document.activeElement,on=(q,x=t)=>!!(x&&x.closest&&x.closest(q));
  if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||!$('car').hidden||!$('gate').hidden)return;
- if(k==='Escape'){if(sheetOpen())closeSheet();else if(curView==='playing'&&!e.repeat&&!on('select')){if($('v-playing').classList.contains('lyon'))lyOn(false);else $('npClose').click()}return}
- if(sheetOpen()||$('sheet').classList.contains('show')||on('input,textarea,select,[contenteditable]'))return;
+ if(k==='Escape'){if(colOn())shBack();else if(sheetOpen())closeSheet();else if(curView==='playing'&&!e.repeat&&!on('select')){if($('v-playing').classList.contains('lyon'))lyOn(false);else $('npClose').click()}return}
+ if((sheetOpen()||$('sheet').classList.contains('show'))&&!colOn()||on('input,textarea,select,[contenteditable]'))return;
  if(k==='/'){e.preventDefault();const go=()=>{$('q').focus();$('q').select()};if(curView!=='explore')location.hash='start';const at=n=>curView==='start'||curView==='explore'?go():n&&setTimeout(at,50,n-1);at(30);return}
  const st=curSt();if(!st||!st.now)return;
  if(k===' '&&!e.shiftKey){if(!ptrF&&on('button,a,summary,[role=button],[role=tab],[role=radio],[role=checkbox]'))return;e.preventDefault();if(e.repeat)return;if(on('button'))t.blur();$('pp').click()}
@@ -7136,7 +7151,7 @@ function libNavR(){const v=$('v-stations'),n=$('libNav'),w=libWide()&&!v.classLi
  const cnt={liked:nl||'',st:DB.stations.filter(s=>s.kind!=='playlist'&&ownSt(s)).length||'',pl:DB.playlists.filter(p=>p.kind!=='radio').length,radio:'',news:nn?nn+' new':'',hist:DB.hist.length};
 n.insertAdjacentHTML('beforeend',LSECS.filter(([k])=>has[k]).map(([k,l,d])=>`<button class="lnav" data-sec="${k}" aria-pressed="${libSec===k}"><i class="lni">${ic(d)}</i><b>${l}</b>${cnt[k]?`<small>${cnt[k]}</small>`:''}</button>`).join('')
   +`<button class="lnav lstat" data-sec="stats" aria-haspopup="dialog">${$('statsBtn').innerHTML}</button>`);
- v.dataset.sec=libQ?'find':libSec;$('libSecH').textContent=libQ?'Search':(LSECS.find(x=>x[0]===libSec)||[0,''])[1];lkRender()}
+ v.dataset.sec=libQ?'find':libSec;$('libSecH').textContent=libQ?'Search':(LSECS.find(x=>x[0]===libSec)||[0,''])[1];lkRender();navMark()}
 /* U4 (21 Dec review): on the open Fold, Liked songs is the songs: Play, Shuffle, search and sort on top, fifty rows at a time. Play plays only liked songs, and
    a tap on one plays on from there */
 let lkN=50;
@@ -7157,7 +7172,9 @@ $('lkB').onclick=e=>{const b=e.target.closest('[data-lk]');if(!b)return;const k=
 /* the next fifty come by themselves as the end of the list comes near */
 addEventListener('scroll',()=>{if(!lkOn()||curView!=='stations')return;const b=$('lkB').querySelector('[data-lk=more]');if(b&&b.getBoundingClientRect().top<innerHeight*1.5){lkN+=50;lkRows()}},{passive:true});
 const libSecF=()=>{if(!libWide())return;const nl=Object.keys(DB.liked).length;if(!libSec)libSec=DB.lsec||'st';if(libSec==='radio'&&!radioPl()||libSec==='liked'&&!nl||libSec==='hist'&&!DB.hist.length)libSec='st';libF=libQ?'all':{st:'st',pl:'pl',radio:'radio'}[libSec]||'all'};
-const libFit=()=>{if($('v-stations').classList.contains('on')&&libWide()!==$('v-stations').classList.contains('secs'))renderStations()};addEventListener('resize',libFit);
+const libFit=()=>{if($('v-stations').classList.contains('on')&&libWide()!==$('v-stations').classList.contains('secs'))renderStations();colFit()};addEventListener('resize',libFit);
+/* picking a section, or the Library tab, closes the playlist in the column first */
+for(const n of [$('libNav'),document.querySelector('nav')])n.addEventListener('click',e=>{if(colOn()&&e.target.closest('button,a')&&!e.target.closest('.mini'))closeSheet()},true);
 $('libNav').onclick=e=>{const b=e.target.closest('[data-sec]');if(!b)return;if(b.dataset.sec==='stats'){lsCommit();statM='';openSheet('Your listening',statsSheet(),b,'stats');statArt();return}
  libSec=DB.lsec=b.dataset.sec;save();renderStations();scrollTo(0,0)};
 $('stList').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;const st=DB.stations.find(s=>s.id===b.dataset.st);if(!st)return;if(st.id===DB.cur&&st.now){location.hash='playing';return}openStation(st)};
@@ -8814,7 +8831,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');i
  if(v===curView){e.preventDefault();scrollTo({top:0,behavior:calm()?'auto':'smooth'})}});
 function routeTo(v,st){
  const was=curView;if(curView)PY[curView]=scrollY;
- curView=v;if(v!=='playing')lastV=v;
+ if(colOn()&&v!=='stations')closeSheet();curView=v;if(v!=='playing')lastV=v;
  /* U11: one search box, on Home and on Explore: it moves to the page that is open */
  if(v==='start'&&!$('v-start').contains($('findB')))document.querySelector('#v-start .greet').after($('findB'));if(v==='explore')$('h-ex').parentNode.after($('findB'));
  VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
