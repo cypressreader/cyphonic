@@ -5080,8 +5080,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#next'); await page.waitForFunction(b => window.__cy.curSt().now.t === b, L.b, { timeout: 3000 }).catch(() => {}); await sleep(400);
     ok(await T() === L.b && await S(page, () => !window.__cy.au.paused) && await S(page, a => window.__cy.curSt().queue[0].t === a, L.a), 'a song that cannot be looked up waits in line, and one already looked up plays');
     eq(await S(page, () => window.__cy.curSt().plays), L.n + 1, 'and only the song that played is counted');
+    /* the whole song, not the 30-second clip a slow machine starts with: a jump to 200 would end that one */
+    const whole = async () => { for (let i = 0; i < 4; i++) { if (await page.waitForFunction(() => au.yt && !au.paused && au.duration > 200, null, { timeout: 5000 }).then(() => 1, () => 0)) return; await page.click('#next'); } };
     /* nothing is looked up: it tries again by itself, the phone having said nothing about being offline */
-    await forget(page); await S(page, () => { window.__cy.au.currentTime = 200; }); await page.click('#next'); await page.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 5000 }).catch(() => {});
+    await S(page, () => { window.__cut = false; }); await whole(); await S(page, () => { window.__cut = true; }); await sleep(400); await forget(page); await S(page, () => { window.__cy.au.currentTime = 200; }); await page.click('#next'); await page.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 5000 }).catch(() => {});
     const held = await T();
     ok(await S(page, () => window.__cy.NET.wait) && /keeps trying/.test(await toastText(page)) && await ka(), 'with nothing looked up Cyren says it keeps trying, and Android is told it is still playing (so it is not shut down)');
     await sleep(700); await S(page, () => { window.__cut = false; }); await page.waitForFunction(() => window.__yt.ps.some(p => p._s() === 1 && !p._m()), null, { timeout: 6000 }).catch(() => {});
@@ -5092,7 +5094,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => window.cyMedia('pause')); await S(page, () => { window.__cut = false; }); await sleep(1500); ok(!(await sounding(page)) && !(await ka()), 'pause stops the trying: nothing starts by itself later');
     await S(page, () => window.cyMedia('play')); await page.waitForFunction(() => window.__yt.ps.some(p => p._s() === 1 && !p._m()), null, { timeout: 6000 }).catch(() => {}); ok(await sounding(page), 'and Play starts it');
     /* the app is closed 170 s into a song */
-    const k = await S(page, () => { window.__cy.au.currentTime = 170; return window.__cy.curSt().now.k; }); await sleep(500); await S(page, () => { window.cyAway(true); window.__cy.saveNow(); });
+    await whole(); const k = await S(page, () => { window.__cy.au.currentTime = 170; return window.__cy.curSt().now.k; }); await sleep(500); await S(page, () => { window.cyAway(true); window.__cy.saveNow(); });
     const reopen = async () => { await page.reload(); await ytStandIn(page); await page.waitForSelector('.view.on'); await sleep(300); };
     await reopen(); ok(await S(page, () => window.__cy.au.paused), 'opened again it waits, paused'); await page.goto(page.url().split('#')[0] + '#playing'); await page.click('#pp');
     await page.waitForFunction(() => window.__cy.au.currentTime > 160, null, { timeout: 8000 }).catch(() => {});
@@ -7515,7 +7517,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => !!window.__cy.DB.liked[keyOf('Holocene', 'Bon Iver')]), 'but the like counts'); await page.click('#up'); await S(page, () => { delete window.__cy.curSt().aw; delete window.__cy.curSt().vb; });
     const l2 = await learned(), sk = await S(page, () => JSON.stringify([window.__cy.DB.skipped, window.__cy.curSt().skp || {}])); await page.click('#next'); await sleep(300); ok(await learned() === l2 && sk === await S(page, () => JSON.stringify([window.__cy.DB.skipped, window.__cy.curSt().skp || {}])), 'nor does a skip');
     /* Undo, and the one row that does teach */
-    await page.goto(page.url().split('#')[0] + '#start'); const q0 = (await q()).join(); await menu('skinny', 'Skinny Love'); await page.click('#sheetBody [data-o=srnext]'); await page.click('#toastBtn'); eq((await q()).join(), q0, 'Undo puts Up next back');
+    await page.goto(page.url().split('#')[0] + '#start'); await menu('skinny', 'Skinny Love'); /* in one go: between two taps the line may find a better order */ const [u0, u1, u2] = await S(page, () => { const L = () => curSt().queue.map(x => x.t).join(), a = L(); document.querySelector('#sheetBody [data-o=srnext]').click(); const b = L(); $('toastBtn').click(); return [a, b, L()]; }); ok(/^Skinny Love/.test(u1), 'it plays next'); eq(u2, u0, 'Undo puts Up next back');
     await menu('skinny', 'Skinny Love'); await page.click('#sheetBody [data-o=sradd]'); await page.waitForFunction(() => /will play more like Skinny Love/.test(document.getElementById('toastMsg').textContent), null, { timeout: 12000 });
     ok(await S(page, () => window.__cy.curSt().seeds.some(s => s.type === 'song' && s.t === 'Skinny Love')), 'Add to this station makes the song part of it');
     /* live radio has no Up next */
@@ -7552,11 +7554,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForSelector('#v-start.on'); await S(page, () => { tagStation('Shoegaze', ''); });
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'tag:shoegaze' && s.now && !s.tuning; }, null, { timeout: 6000 }).catch(() => {});
     const a = await S(page, () => { const s = window.__cy.curSt(); return { go: window.__go, now: s && s.now && s.now.k, seeds: s ? s.seeds.map(x => x.a).join() : '' }; }); ok(a.go === 0 && a.now, 'the first song is there before the list: ' + JSON.stringify(a)); eq(a.seeds, 'Fleetwood Mac,Oasis,Radiohead', 'from three well-known artists');
-    await waitQueue(page, 3); await page.waitForFunction(() => !rtOf(window.__cy.curSt()).loading, null, { timeout: 8000 }); const q0 = await S(page, () => window.__cy.curSt().queue[0].k);
-    await S(page, () => { window.__go = 1; }); await page.waitForFunction(() => window.__cy.curSt().seeds.length === 5, null, { timeout: 8000 }).catch(() => {});
-    await page.waitForFunction(() => !rtOf(window.__cy.curSt()).loading, null, { timeout: 8000 }); await page.waitForTimeout(400);
-    const b = await S(page, () => { const s = window.__cy.curSt(); return { n: s.seeds.length, now: s.now.k, q0: s.queue[0].k, pin: !!s.queue[0].pin, kind: (s.tagA || []).length, all: s.seeds.every(x => s.tagA.includes(artistKey(x.a))), tags: s.seeds.map((x, i) => seedTag(s, i)).join('') }; });
-    ok(b.n === 5 && b.all && !b.tags, 'then two more join, as artists of the kind: ' + JSON.stringify(b)); ok(b.now === a.now && b.q0 === q0 && !b.pin, 'the song playing and the next one stay: ' + JSON.stringify([a.now, b.now, q0, b.q0, b.pin])); ok(b.kind > 5, 'the kind knows all its artists');
+    await waitQueue(page, 3); await page.waitForFunction(() => !rtOf(window.__cy.curSt()).loading, null, { timeout: 8000 });
+    await S(page, () => { const f = refill1; refill1 = st => { const k = st.queue[0].k; f(st); window.__kept = [k, st.queue[0].k]; };/* across the change itself: a song measured as too far off may still leave at another moment */ window.__go = 1; }); await page.waitForFunction(() => window.__cy.curSt().seeds.length === 5, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => !rtOf(window.__cy.curSt()).loading, null, { timeout: 8000 }); await page.waitForFunction(() => window.__kept, null, { timeout: 8000 }).catch(() => {});
+    const b = await S(page, () => { const s = window.__cy.curSt(); return { n: s.seeds.length, now: s.now.k, kept: window.__kept || [], pin: !!s.queue[0].pin, kind: (s.tagA || []).length, all: s.seeds.every(x => s.tagA.includes(artistKey(x.a))), tags: s.seeds.map((x, i) => seedTag(s, i)).join('') }; });
+    ok(b.n === 5 && b.all && !b.tags, 'then two more join, as artists of the kind: ' + JSON.stringify(b)); ok(b.now === a.now && b.kept[0] && b.kept[0] === b.kept[1] && !b.pin, 'the song playing and the next one stay: ' + JSON.stringify([a.now, b.now, b.kept, b.pin])); ok(b.kind > 5, 'the kind knows all its artists');
     await ctx.close();
   };
   tests['search8: a kind opens the player at once, one row a song, albums, recents that play'] = async () => {
@@ -8975,9 +8977,9 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
   };
   tests['27 Dec: an opening that is on the record is heard (Thriller), one that is only in the video is still skipped'] = async () => {
     for (const [ms, sb, want, m] of [[242000, [17.1, 0], 0, 'as long as the record: from the start'], [224000, [17.1, 0], 17.1, 'longer by its opening: that is skipped'], [0, [17.1, 0], 17.1, 'length not known: the list is believed']]) {
-      const { ctx, page } = await ytStation(); const id = await S(page, ([ms, sb]) => { const q = curSt().queue[0]; q.it.ms = ms; const id = CACHE.get('yt', q.k)[0]; CACHE.set('sb', id, sb); CACHE.set('ly5', q.k, { s: '[00:30.00] Hey', p: 'Hey', du: 241 }); au.currentTime = 20; return id; }, [ms, sb]);
-      await page.waitForFunction(id => au.prepped === id, id, { timeout: 8000 }); const room = await S(page, () => { const q = curSt().queue[0]; return startRoom(q, CACHE.get('yt', q.k)[0]); });
-      const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0, 10000); await page.waitForFunction(id => au.yid && au.yid.id === id && au.readyState > 2, id, { timeout: 8000 }); const c = await S(page, () => au.currentTime);
+      const { ctx, page } = await ytStation(); const id = await S(page, ([ms, sb]) => { const q = curSt().queue[0]; q.pin = 1;/* it stays the next one while the line finds its order */ q.it.ms = ms; const id = CACHE.get('yt', q.k)[0]; CACHE.set('sb', id, sb); CACHE.set('ly5', q.k, { s: '[00:30.00] Hey', p: 'Hey', du: 241 }); au.currentTime = 20; return id; }, [ms, sb]);
+      await page.waitForFunction(id => au.prepped === id, id, { timeout: 8000 }).catch(async e => { throw new Error('not prepared: ' + await S(page, id => JSON.stringify([id, au.prepped, au.yt, au.paused, au.currentTime, au.duration, loadingNow, curSt().now.k, curSt().queue.slice(0, 2).map(q => [q.k, CACHE.get('yt', q.k)])]), id)); }); const room = await S(page, () => { const q = curSt().queue[0]; return startRoom(q, CACHE.get('yt', q.k)[0]); });
+      /* where it is the moment it plays: read in the page, for a busy machine answers seconds later */ await S(page, id => { window.__c0 = null; const t = setInterval(() => { if (au.yid && au.yid.id === id && au.readyState > 2 && !au.paused && !loadingNow) { __c0 = au.currentTime; clearInterval(t); } }, 20); }, id); await page.click('#next'); await page.waitForFunction(() => window.__c0 !== null, null, { timeout: 8000 }); const c = await S(page, () => window.__c0);
       ok(Math.abs(c - want) < 1.5, m + ': it plays at ' + c.toFixed(1)); if (ms) eq(Math.round(room * 10) / 10, want ? 12.9 : 30, 'and the blend counts on the same start'); await ctx.close(); }
     /* a song that starts cold: the same rule when the player says it plays */
     const { ctx, page } = await ytStation(); const cold = ms => S(page, async ms => { const n = curSt().now, id = au.yid.id; n.it.ms = ms; CACHE.set('sb', id, [17.1, 0]); __yt.seeks = []; au.useYt([id], '', n.k); au.play(); await new Promise(r => setTimeout(r, 500)); return __yt.seeks.join(); }, ms);
