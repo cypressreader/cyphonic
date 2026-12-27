@@ -2,6 +2,11 @@
 * Liked songs is one page now. Tap a song and it plays on through your likes. | Open Liked songs | liked
 * Get to know a new kind of music, one new song an evening. Now also metal and reggaeton. | Start Thirty Nights | t30
 * Bring in a playlist: YouTube Music files, and several playlists in one file. | Bring one in | bring
+## New ways to listen
+- Blind taste, on Explore: ten songs under a question mark. Like or skip, then see who it was.
+- Your month counted down, from 20 to 1. The first one comes at the end of January.
+- Everyone here, inside Blend: two to six people share one phone, and everyone gets a turn.
+- Now and then Cyren plays a song made by someone from the one before, and tells you who.
 ## Lyrics and full songs
 - More songs have their words, and the words keep time better. If they are off, tap "Words out of step?" and nudge them.
 - Songs Apple's search leaves out, such as Oxford Comma, now play the right recording.
