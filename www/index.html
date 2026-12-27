@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-ip9dBAbOCctWjlUWlHr5gqnkIJ7TTcjScDzDwOILhxE=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-bfhj2vYP26kiCRRFVR+wSU6ZQ+h66GcviLIQC7AhMZM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1472,7 +1472,7 @@ function vMark(L){try{if(!DB.gm){DB.gm=1;for(const n of ['rs','tag3'])localStora
   if(!Array.isArray(st.seeds)||st.blend||st.trail||st.built||st.go||/^(liked$|mood:|mix:|shuffle$|gems$|next:|roots:|scene:|air:)/.test(sk))continue;
   st.seeds.forEach((s,i)=>{if(i&&isObj(s)&&s.type!=='song'&&(!sk||/^[sal]\||^plst:/.test(sk)||/^tag:/.test(sk)&&(i>=5||tA.length<30&&!tA.includes(artistKey(s.a)))||/^wd:/.test(sk)&&i>=6))s.v=1})}catch(e){}}
 vMark();
-try{for(const n of ['ly4','lrc4'])localStorage.removeItem('cyphonic.c.'+n)}catch(e){}/* words kept before their timings were compared */
+try{for(const n of ['ly4','lrc4','dzart'])localStorage.removeItem('cyphonic.c.'+n)}catch(e){}/* words kept before their timings were compared; artists kept without how many follow them */
 /* order2: what was learned from the old energy scale goes once: the phone meter's correction pairs and the stations' home energies (they fill in again) */
 if(DB.ev!==2){DB.ev=2;delete DB.cal;try{localStorage.removeItem('cyphonic.c.calp')}catch(e){}for(const st of DB.stations)if(isObj(st.fp))st.fp.e0=st.fp.e1=0}
 /* likes became per station (14 Dec 2026): a station's own thumbs up, from before, count for it */
@@ -4049,7 +4049,7 @@ async function openStation(st,fromStart){
    F=F.slice(0,12);if(F.length)L=[F[Math.floor((TEST.noRandom?0:Math.random())*F.length)]];else if(G.length)L=G}
   const top=L[0];
   if(top){st.queue=st.queue.filter(q=>q.k!==top.k);st.queue.unshift(top)}
-  fillQueue(st);if(!advance(st)){loadingNow=false;renderPlaying();if(!st.queue.length&&!rt.cands.size){toast(`Cyren couldn’t find songs for ${first.a} just now. Check your connection and try again.`);DB.stations=DB.stations.filter(s=>s!==st||s.saved);DB.cur=null;location.hash='start';save()}}}
+  fillQueue(st);if(!advance(st)){loadingNow=false;renderPlaying();if(!st.queue.length&&!rt.cands.size){toast(`Cyren couldn’t find songs for ${first.a}. ${navigator.onLine===false?'Check your connection and try again.':'Try a song, or another artist.'}`);DB.stations=DB.stations.filter(s=>s!==st||s.saved);DB.cur=null;location.hash='start';save()}}}
  else{fillQueue(st);renderUpNext()}
  if(curSt()===st)askOpen(st);
  if(opens&&nxt())DB.op=[[nxt().k,nowMs()],...(DB.op||[]).filter(o=>o[0]!==nxt().k)].slice(0,40);
@@ -6583,33 +6583,47 @@ function doSearch(){
   if(failed){/* Apple didn't answer: ListenBrainz can still find the song */
    try{songs=(await lbSearch(v)).slice(0,8).map(x=>({t:x.t,a:x.a,r:x.r,lb:true}));failed=false}catch(e){}}
   if(my!==sN)return;
-  if(failed){sRes=[];srNet('<li class="empty">Search isn’t answering. Check your connection and try again.</li>');srDone();return}
-  const nv=norm(v),arts=[],seen=new Set();songs=srOnce(songs,v);
-  for(const s of songs){const ak=artistKey(s.a);if(seen.has(ak))continue;seen.add(ak);if(ak&&(ak.includes(nv)||nv.includes(ak)))arts.push({type:'artist',a:mainA(s.a),art:s.art||'',aid:s.aid})}
+  if(failed){sRes=[];if(!sLoc.length)srLoc(v,1);srNet('<li class="empty">Search isn’t answering. Check your connection and try again.</li>');srDone();return}
+  const nv=norm(v),nj=nv.replace(/ /g,''),low=[],seen=new Set(),W=wishOf(v),named=k=>songs.some(s=>baseT(s.t).replace(/ /g,'')===k);let arts=[];songs=srOnce(songs,v);
+  for(const s of songs){const ak=artistKey(s.a);if(seen.has(ak))continue;seen.add(ak);if(ak&&(ak.includes(nv)||nv.includes(ak)||ak.replace(/ /g,'')===nj))arts.push({type:'artist',a:mainA(s.a),art:s.art||'',aid:s.aid})}
   /* a guest list ('Oasis & Friends') is not an artist when the artist is there too */
   if(arts.some(x=>artistKey(x.a)===nv))for(let i=arts.length-1;i>=0;i--)if(artistKey(arts[i].a)!==nv&&/,|\s(&|x|with|and)\s/i.test(arts[i].a))arts.splice(i,1)
+  /* search3 (27 Dec): nor are two artists together when one of them is there alone ('Dan + Shay & Justin Bieber'); a band and its singer are left be */
+  arts=arts.filter(x=>!/,|\s(&(?! the\b)|\+|x|with)\s/i.test(x.a)||!arts.some(y=>y!==x&&artistKey(y.a)!==artistKey(x.a)&&(' '+artistKey(x.a)+' ').includes(' '+artistKey(y.a)+' ')));
   /* search1: a name typed with a slip still finds its artist, but only one that is in the answer */
-  {const c=srFix(nv,songs);if(c)arts.unshift(c)}
-  if(!arts.length&&nv.length>2){const n=await Promise.race([dz,sleep(600)]);if(my!==sN)return;if(n)arts.push({type:'artist',a:n[0],art:'',pic:n[1],fix:spKey(n[0])!==nv.replace(/ /g,'')})}
-  const tg=tagRows(v);
-  sRes=tg.map(t=>({type:'tag',a:t.tag,era:t.era})).concat(arts.slice(0,2)).concat(songs.slice(0,8).map(s=>({type:'song',t:s.t,a:s.a,r:s.r||'',it:s.lb?null:s,art:s.art||''})));
+  if(!named(nj)){const c=srFix(nv,songs);if(c)arts.unshift(c)}
+  /* search3: a name typed in its own alphabet comes back in ours: the artist of at least five of the first eight songs is the one meant */
+  if(!arts.length&&NOTAZ.test(v)){const n={};for(const s of songs.slice(0,8)){const k=artistKey(s.a);n[k]=(n[k]||0)+1}const s=songs.slice(0,8).find(s=>n[artistKey(s.a)]>=5);if(s)arts.push({type:'artist',a:mainA(s.a),art:s.art||'',aid:s.aid,fix:1})}
+  /* 27 Dec review (Mr. Brightside, Hotel California and 14 more had a nobody of that name on top, whose station plays nothing): an artist found only by name is on top when many people
+     follow them, or when no song has that name; else one spelled just so waits below the songs. And of several songs by exactly that name, the one whose singer Deezer puts first leads */
+  if(DB.tok&&nv.length>2&&(!arts.length||W||named(nj))){const [n,D]=await Promise.race([Promise.all([dz,dzArts(v).catch(()=>[])]),sleep(600).then(()=>[])]);if(my!==sN)return;const fans=a=>((D||[]).find(x=>artistKey(x[0])===artistKey(a))||[])[3]||0;
+   if(n&&!arts.length){const c={type:'artist',a:n[0],art:'',pic:n[1],fix:spKey(n[0])!==nj};if(c.fix?!named(nj)&&(n[3]>=15e3||!named(spKey(n[0]))):n[3]>=15e3||!named(nj))arts.push(c);else if(!c.fix)low.push(c)}
+   if(W)for(const a of arts.splice(0))(fans(a.a)>=15e3?arts:low).push(a);
+   const top=(D||[]).find(x=>x[3]>=15e3&&songs.some(s=>baseT(s.t).replace(/ /g,'')===nj&&artistKey(s.a)===artistKey(x[0]))),i=top?songs.findIndex(s=>baseT(s.t).replace(/ /g,'')===nj&&artistKey(s.a)===artistKey(top[0])):-1;
+   if(i>=0){songs.unshift(songs.splice(i,1)[0]);songs.hit=top[3]>=3e5}}
+  else if(W)low.push(...arts.splice(0));
+  const tg=tagRows(v).filter(t=>!W||(' '+nv+' ').includes(' '+norm(t.tag)+' ')),S=songs.slice(0,8).map(s=>({type:'song',t:s.t,a:s.a,r:s.r||'',it:s.lb?null:s,art:s.art||''}));
+  /* 27 Dec review: for everyday words the offer to build a station comes first, under a known hit of that very name */
+  sRes=(W&&aiOn()?[{type:'build',a:v}]:[]).concat(tg.map(t=>({type:'tag',a:t.tag,era:t.era})),arts.slice(0,2),S);
+  if(W){if(W.bare)sRes.unshift(...W.rows.filter(r=>!sLoc.some(x=>x.id===r[1])).map(wishRow));if(songs.hit){sRes.splice(sRes.indexOf(S[0]),1);sRes.unshift(S[0])}}
+  if(!sLoc.length&&!songs.some(s=>wordFit(s.a,nv)<2||!wordFit(s.t,nv))&&!arts.some(a=>!a.fix))srLoc(v,1);
   /* an album by exactly that name; it never holds the songs up, and takes the place after them when it is late */
-  const alb=srAlbum(v,songs),A=await Promise.race([alb,sleep(300)]);if(my!==sN)return;if(A)sRes.splice(sRes.findIndex(c=>c.type==='song'),0,A);
+  const alb=srAlbum(v,songs),A=await Promise.race([alb,sleep(300)]);if(my!==sN)return;if(A)sRes.splice(/\(.*remix/i.test(A.t)?sRes.length:W&&songs.hit?sRes.lastIndexOf(S[1]||S[0]):sRes.findIndex(c=>c.type==='song'),0,A);sRes.push(...low);
   /* programs2: the line under a kind names three artists it starts from; one not known yet is looked up */
-  if(tg.length===1&&!tagLine(sRes[0]))tagLive(sRes[0].a,sRes[0].era).then(()=>{const w=my===sN&&sRes[0]&&sRes[0].type==='tag'&&tagLine(sRes[0]),b=$('results').querySelector('[data-ty=tag] small');if(w&&b)b.textContent=w}).catch(()=>{});
-  if(srLoose(v,sRes))sRes.push({type:'build',a:v});
+  if(tg.length===1&&!tagLine({a:tg[0].tag,era:tg[0].era}))tagLive(tg[0].tag,tg[0].era).then(()=>{const w=my===sN&&tagLine({a:tg[0].tag,era:tg[0].era}),b=$('results').querySelector('[data-ty=tag] small');if(w&&b)b.textContent=w}).catch(()=>{});
+  if(!W&&srLoose(v,sRes))sRes.push({type:'build',a:v});
   srNet(sRes.length?sRes.map(srRow).join(''):sLoc.length?'':`<li class="empty">No match for “${esc(v)}”. Try the song title and the artist together.</li>`);srDone();
   if(!A)alb.then(c=>{if(!c||my!==sN||sBusy)return;const last=[...$('results').querySelectorAll('[data-pick]')].filter(b=>b.dataset.ty==='song').pop();if(!last)return;sRes.push(c);last.closest('li').insertAdjacentHTML('afterend',srRow(c,sRes.length-1))});
  },TEST.fast?30:Date.now()-(itq.at[itq.at.length-12]||0)<6e4?450:250);
 }
-const srRow=(c,i)=>c.type==='build'?`<li class="lrow net"><button class="row" data-pick="${i}" data-ty="build"><span class="thumb bld">${svgSpark}</span><span class="meta"><b>Build a station from these words</b><small>${esc(c.a)}</small></span></button></li>`:`<li class="lrow net"><button class="row" style="min-width:0" data-pick="${i}" data-ty="${c.type}"><span class="thumb${c.type==='artist'?' rnd':''}">${thumbOf({a:c.a,art:c.pic||c.art})}</span><span class="meta"><b>${esc(c.type==='song'||c.type==='album'?c.t:c.type==='tag'?eraLab(c.era)+c.a+' radio':c.a)}</b><small>${esc(c.type==='song'?c.a:c.type==='tag'?tagLine(c)||'A kind of music':c.type==='album'?'Album. '+c.a+(c.y?', '+c.y:''):'Artist station'+(c.fix?'. Showing '+c.a:''))}</small></span></button>${srBtns(c,i)}</li>`;
+const srRow=(c,i)=>c.type==='loc'?`${!i||sRes[i-1].type!=='loc'?'<li class="shd net"><h3>On Cyren</h3></li>':''}<li class="lrow net"><button class="row" data-pick="${i}" data-ty="loc"><span class="thumb">${c.cov()}</span><span class="meta"><b>${esc(c.name)}</b><small>${esc(c.sub)}</small></span>${svgPlay}</button></li>${sRes[i+1]&&sRes[i+1].type!=='loc'?'<li class="shd net"><h3>All music</h3></li>':''}`:c.type==='build'?`<li class="lrow net"><button class="row" data-pick="${i}" data-ty="build"><span class="thumb bld">${svgSpark}</span><span class="meta"><b>Build a station from these words</b><small>${esc(c.a)}</small></span></button></li>`:`<li class="lrow net"><button class="row" style="min-width:0" data-pick="${i}" data-ty="${c.type}"><span class="thumb${c.type==='artist'?' rnd':''}">${thumbOf({a:c.a,art:c.pic||c.art})}</span><span class="meta"><b>${esc(c.type==='song'||c.type==='album'?c.t:c.type==='tag'?eraLab(c.era)+c.a+' radio':c.a)}</b><small>${esc(c.type==='song'?c.a:c.type==='tag'?tagLine(c)||'A kind of music':c.type==='album'?'Album. '+c.a+(c.y?', '+c.y:''):'Artist station'+(c.fix?'. Showing '+c.a:''))}</small></span></button>${srBtns(c,i)}</li>`;
 const mainA=a=>String(a||'').split(/\s+(?:feat\.?|ft\.?|featuring)\s+/i)[0];
 /* search8: a song by an artist is listed once, as the plain recording when there is one; karaoke copies are left out, and live takes and remixes come last. Only
    the part in brackets or after a dash says what a recording is, so Live Forever is itself. Unless that is what was asked for */
 function srOnce(L,v){const want=VERT.test(v)||BADVER.test(v),alt=s=>!want&&LIVEVER.test(verTail(s.t)),seen=new Set(),ok=L.filter(s=>want||!BADVER.test(s.t)&&!BADVER.test(s.a)&&!BADVER.test(s.alb||''));
  return ok.filter(s=>!alt(s)).concat(ok.filter(alt)).filter(s=>{const k=artistKey(s.a)+'|'+(want?norm(s.t):baseT(s.t)||norm(s.t));return !seen.has(k)&&seen.add(k)})}
 /* do the words name nothing in the answer closely? Then the last row offers to build a station from them */
-function srLoose(v,L){if(!aiOn()||v.length<4)return false;const n=norm(v),W=n.split(' ');if(L.some(c=>c.type==='tag'||c.type==='album'))return W.length>=4;
+function srLoose(v,L){if(!aiOn()||v.length<4)return false;const n=norm(v),W=n.split(' '),j=n.replace(/ /g,'');if(L.some(c=>c.type==='artist'&&spKey(c.a)===j))return false;if(L.some(c=>c.type==='tag'||c.type==='album'))return W.length>=4;
  const near=L.some(c=>{const h=' '+norm(c.a)+' '+(c.t?norm(c.t)+' ':'');return c.fix||W.every(w=>h.includes(' '+w))});return !near||W.length>=4}
 /* an album whose name is exactly what was typed (editions and a leading The aside), by an artist many people follow */
 const albNm=t=>norm(String(t||'').replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s+-\s+(single|ep|.*(remaster|deluxe|edition|version).*)$/i,''));
@@ -6633,8 +6647,8 @@ function srFix(nv,songs){const q=nv.replace(/ /g,''),lim=slips(q);let hit=null,d
 /* signed in: an artist whose songs did not come back by name (Air) is asked for once, under the same rule for slips */
 function dzName(v){const q=norm(v).replace(/ /g,'');if(!DB.tok||q.length<3)return Promise.resolve(null);
  return dzArts(v).then(L=>{const lim=slips(q);let hit=null,d=lim+1;for(const x of L){const n=apart(q,spKey(x[0]),lim);if(n<d){d=n;hit=x}}return hit},()=>null)}
-const dzArts=q=>cached('dzart',norm(q),7*DAY,async()=>{const s=await apiPost('dz/search/artist?q='+encodeURIComponent(q)+'&limit=8',null,'GET');if(s.status!==200)return undefined;
- return ((s.data||{}).data||[]).filter(x=>x&&x.name).map(x=>[String(x.name),/^https:\/\//.test(x.picture_medium||'')&&!/\/artist\/\/|\/images\/artist\/\d+x/.test(x.picture_medium)?x.picture_medium:'',+x.id||0])}).then(L=>L||[]);
+const dzArts=q=>cached('dzart2',norm(q),7*DAY,async()=>{const s=await apiPost('dz/search/artist?q='+encodeURIComponent(q)+'&limit=8',null,'GET');if(s.status!==200)return undefined;
+ return ((s.data||{}).data||[]).filter(x=>x&&x.name).map(x=>[String(x.name),/^https:\/\//.test(x.picture_medium||'')&&!/\/artist\/\/|\/images\/artist\/\d+x/.test(x.picture_medium)?x.picture_medium:'',+x.id||0,+x.nb_fan||0])}).then(L=>L||[]);
 /* search2: what is already in Cyren answers at once, above the rest: a name is found by the start of any of its words, with one slip forgiven from the
    fourth letter on. Three rows at most, and they stay where they are while the wider search runs */
 let sLoc=[],sBusy=false;
@@ -6643,21 +6657,33 @@ const srDone=()=>{sBusy=false;$('results').removeAttribute('aria-busy')};
 function wordFit(name,q){const n=normFor(q)(name);if(!n||!q)return 9;if(n===q)return 0;if(n.startsWith(q))return 1;if((' '+n).includes(' '+q))return 2;
  const W=n.split(' '),Q=q.split(' ');if(Q.length>1&&Q.every(x=>W.some(w=>w.startsWith(x))))return 3;
  if(q.replace(/ /g,'').length<4)return 9;let sp=0;
- for(const x of Q){if(W.some(w=>w.startsWith(x)))continue;if(x.length<4||!W.some(w=>[x.length-1,x.length,x.length+1].some(l=>w.length>=l&&apart(x,w.slice(0,l),1)<2)))return 9;if(++sp>1)return 9}
+ for(const x of Q){if(W.some(w=>w.startsWith(x)))continue;if(x.length<4||!W.some(w=>[x.length-1,x.length,x.length+1].some(l=>w.length>=l&&w[0]===x[0]&&apart(x,w.slice(0,l),1)<2)))return 9;if(++sp>1)return 9}
  return 5}
-function srLoc(v){
- const q=norm(v),C=[];if(q.length<2){sLoc=[]}else{
+/* 27 Dec review ('rainy day' brought songs with those words, 'study' tracks by Study Piano): everyday words lead to what Cyren has for them. Every word must be one of these, or a
+   filling one, or a kind of music, so a title is left alone. Each row: the words, a mood, and an On the air station (beside it, or in its place until moods are open) */
+const WISH=[[/\b(study(ing)?|homework|work(ing)?|concentrat(e|ing)|reading|exams?|revision|coding|writing)\b/,'focus','S18',2],[/\b(sleep(y|ing)?|asleep|bed ?time|nap|lullab(y|ies)|meditation|meditat(e|ing)|yoga|spa)\b/,'wind','S18'],[/\b(gym|run(ning)?|jog(ging)?|work ?outs?|exercis(e|ing)|lifting|cardio|training)\b/,'workout','S05'],
+ [/\b(road ?trips?|driv(e|ing)|car|commut(e|ing))\b/,'drive','S01'],[/\b(dinner|jazz night|cocktails?|date night)\b/,'','S16'],[/\b(rain|rainy|raining)\b/,'','S18'],[/\b(chill(ing|ed| out)?|relax(ing|ed)?|coffee|calm(ing)?|mellow|unwind(ing)?|lounge|brunch)\b/,'chill','S07'],
+ [/\b(part(y|ies|ying)|pre ?game|danc(e|ing) party|dancing)\b/,'','S05'],[/\b(happy|cheerful|morning|cleaning|cooking|sunny)\b/,'happy','S14'],
+ [/\b(sad|cry(ing)?|heart ?(break|broken)|break ?up|lonely|romantic|romance|angry|summer|winter|beach|nostalgic|melancholy|moody|motivation(al)?|wedding|bbq|barbecue|love (songs|music))\b/]],
+ WISHF=/^(music|songs?|tracks?|playlists?|mix|vibes?|mood|tunes|for|to|a|an|the|my|some|of|on|in|at|with|and|while|when|day|days|night|nights|time|evening|sunday|saturday|friday|weekend|good|fun|upbeat|slow|soft|quiet|background|shop|party|out|up|love|instrumental)$/;
+function wishOf(v){const q=norm(v),R=WISH.find(r=>r[0].test(q));if(!R)return null;
+ let x=q;for(const r of WISH)x=x.replace(new RegExp(r[0].source,'g'),' ');if(!x.split(' ').every(w=>!w||WISHF.test(w)||tagRows(w).some(t=>norm(t.tag)===w)))return null;
+ const m=R[1]&&moodSeeds().length>=2;return {bare:!q.includes(' '),rows:(m?[['mood',R[1]]]:[]).concat(R[2]&&(!m||R[3])?[['air',R[2]]]:[])}}
+const srPic=s=>()=>`<span class="cov"><img src="covers/${s}.webp" alt=""></span>`,
+ wishRow=([k,id])=>{const x=(k==='mood'?MOODS:ONAIR).find(r=>r[0]===id);return {type:'loc',own:0,kind:k,id,name:x[1],sub:(k==='mood'?'A mood. '+x[3]:'On the air. '+x[2]),cov:srPic(k==='mood'?id:'air-'+id),x}};
+function srLoc(v,late){
+ const q=norm(v),C=[];if(q.length<2){sLoc=[]}else{const W=wishOf(v);if(W&&!W.bare)W.rows.forEach((r,i)=>C.push(Object.assign(wishRow(r),{f:5+i})));
   const add=(own,kind,id,name,sub,cov,x,n)=>{const f=wordFit(name,q);if(f<9)C.push({own,kind,id,name,sub,cov,x,f:f*10+n+(own?0:.5)})};
   for(const s of libSort(DB.stations))if(s.kind!=='playlist'&&ownSt(s))add(1,'st',s.id,s.name,s.id===DB.cur&&wantPlay?'Your station. Playing now':'Your station. Pick up where you were',()=>covOf(s),s,0);
   for(const p of libSort(DB.playlists)){const rad=p.kind==='radio';if(rad){p.tracks.forEach((t,i)=>add(1,'rad',i,t.t,'Radio you saved',()=>`<span class="cov">${thumbOf({a:t.t,art:t.art})}</span>`,p,3));continue}
    const n=plTracks(p).length;if(n)add(1,'pl',p.id,p.name,'Your playlist. '+(n===1?'1 song':n+' songs'),()=>covOf(p),p,1)}
   for(const k in DB.liked){const l=DB.liked[k];add(1,'like',k,l.t,l.a+'. You like it',()=>`<span class="cov">${thumbOf({a:l.a,art:l.art})}</span>`,l,4)}
-  const pic=s=>()=>`<span class="cov"><img src="covers/${s}.webp" alt=""></span>`;
+  const pic=srPic;
   for(const r of ONAIR)add(0,'air',r[0],r[1],'On the air. '+r[2],pic('air-'+r[0]),r,1);
   if(moodSeeds().length>=2)for(const m of MOODS)add(0,'mood',m[0],m[1],'A mood. '+m[3],pic(m[0]),m,1);
   for(const w of WORLD)add(0,'world',w[0],w[1],'Its top 100 today',pic('w-'+w[0]),w,2);
-  /* a slip is only forgiven when nothing fits as typed */
-  C.sort((a,b)=>a.f-b.f);sLoc=(C.length&&C[0].f<50?C.filter(c=>c.f<50):C).slice(0,3).sort((a,b)=>b.own-a.own)}
+  /* a slip is only forgiven when nothing fits as typed: not here, and not in all music either, so it waits for that answer (late) */
+  C.sort((a,b)=>a.f-b.f);sLoc=(late&&!(C.length&&C[0].f<50)?C:C.filter((c,i)=>c.f<50&&C.findIndex(x=>x.kind===c.kind&&x.id===c.id)===i)).slice(0,3).sort((a,b)=>b.own-a.own)}
  const h=sLoc.map((c,i)=>(!i||sLoc[i-1].own!==c.own?`<li class="shd loc"><h3>${c.own?'Yours':'On Cyren'}</h3></li>`:'')+`<li class="lrow loc"><button class="row" data-loc="${i}"><span class="thumb">${c.cov()}</span><span class="meta"><b>${esc(c.name)}</b><small>${esc(c.sub)}</small></span>${svgPlay}</button></li>`).join('');
  const e=$('results');if(srLoc.h!==h||!e.querySelector('.loc')){srLoc.h=h;for(const x of e.querySelectorAll('.loc'))x.remove();e.insertAdjacentHTML('afterbegin',h)}
  for(const x of e.children)if(!x.classList.contains('loc')&&!x.classList.contains('net'))x.remove();
@@ -6714,6 +6740,7 @@ $('results').onclick=e=>{
  {const t=e.target.closest('[data-sru],[data-srd]');if(t){const c=sRes[+(t.dataset.sru||t.dataset.srd)];if(c)srThumb(c,!!t.dataset.sru);return}}
  {const m=e.target.closest('[data-srm]');if(m){const c=sRes[+m.dataset.srm];if(!c)return;if(c.type==='artist')artPage(c.a,m);else srMenu(c,m);return}}
  if(e.target.closest('[data-stlink]')&&stIn){$('q').value='';stImport(stIn);return}const b=e.target.closest('[data-pick]');if(!b)return;const c=sRes[+b.dataset.pick];if(!c)return;
+ if(c.type==='loc'){srPlay(c);return}
  if(c.type==='build'){BQ={say:c.a,qa:[],q:null,ch:[],busy:false};buildAsk();return}
  /* a recent search is kept with what it was, so its button plays it again; the words alone (what older versions kept) are searched for */
  const label=c.type==='song'||c.type==='album'?c.t+', '+c.a:c.type==='tag'?eraLab(c.era)+c.a+' radio':c.a,Q=DB.recq||{};DB.recent=[label].concat(DB.recent.filter(r=>r!==label)).slice(0,5);

@@ -6640,7 +6640,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.fill('#q', 'drive');
     const now = await rows();
     ok(now[0] === '#Yours' && now[1] === 'Night Drive' && now.includes('#On Cyren') === await S(page, () => moodSeeds().length >= 2), 'your station is there before any answer: ' + JSON.stringify(now));
-    await page.fill('#q', 'nigt drive'); eq((await rows())[1], 'Night Drive', 'one wrong letter is forgiven');
+    await page.fill('#q', 'nigt drive'); ok(!(await rows()).includes('Night Drive'), 'a wrong letter waits for the answer'); await page.waitForSelector('#results:not([aria-busy]) [data-loc]'); eq((await rows())[1], 'Night Drive', 'one wrong letter is forgiven when nothing fits better');
     await page.fill('#q', 'mid'); eq((await rows()).slice(0, 2).join(), '#On Cyren,Midnight Silk', 'an On the air station by the start of a word');
     await page.fill('#q', 'nitn'); ok(!(await rows()).includes('Midnight Silk'), 'two wrong letters are not');
     await page.fill('#q', 'japa'); ok((await rows()).includes('Japan'), 'a country');
@@ -6656,6 +6656,51 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.fill('#q', 'night'); await page.click('#results [data-loc]'); await page.waitForFunction(id => curView === 'playing' && window.__cy.curSt().id === id, was);
     eq(await S(page, () => document.getElementById('q').value), '', 'the box is empty again');
     await S(page, () => { cyMedia('pause'); location.hash = 'start'; }); await page.waitForSelector('#v-start.on'); await page.fill('#q', 'night'); await page.click('#results [data-loc]'); await page.waitForFunction(() => curView === 'playing' && !au.paused, null, { timeout: 8000 }); ok(true, 'and one that was paused starts to sound again');
+    await ctx.close();
+  };
+  /* the server's Deezer answers: artist(q) gives [name, followers] */
+  const deezer = (ctx, artist) => ctx.route(/\/Cyren\/api\/dz\/search\/(artist|album)/, r => { const u = new URL(r.request().url()), L = /album/.test(u.pathname) ? [] : (artist(u.searchParams.get('q')) || []).map(([name, nb_fan], i) => ({ id: 900 + i, name, nb_fan })); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ data: L }) }); });
+  const srRows = page => S(page, () => [...document.querySelectorAll('#results>li')].map(l => l.querySelector('h3') ? '#' + l.textContent.trim() : (l.querySelector('[data-pick]') ? l.querySelector('[data-pick]').dataset.ty + ':' : 'loc:') + (l.querySelector('.meta b') || l).textContent.trim() + (l.querySelector('[data-ty=song] small') ? '/' + l.querySelector('small').textContent : '')));
+  tests['27 Dec: a famous song is on top, not a nobody of the same name, and the singer who made it famous comes first'] = async () => {
+    const { ctx, page } = await open({ store: { v: 1, stations: [], tok: 't' } });
+    /* what Apple and Deezer said on 27 Dec */
+    const IT = { 'mr brightside': [['Mr. Brightside', 'Sydney Rose'], ['Mr. Brightside', 'The Killers'], ['Mr. Brightside', 'The Whiskey Brothers']], 'blinding lights': [['Blinding Lights (Remix)', 'The Weeknd & ROSALÍA'], ['Blinding Lights', 'Teddy Swims'], ['Blinding Lights', 'KIDZ BOP Kids'], ['Blinding Lights', 'The Weeknd']], wonderwal: [['Wonderwall', 'Oasis'], ['Wonderwall', 'Ryan Adams']], 'shape of you': [['Shape of You', 'Ed Sheeran']], air: [['Air', 'Men I Trust']], fazerdaz: [['Lucky Girl', 'Other Act']], low: [['Low', 'Flo Rida']] };
+    const DZ = { 'mr brightside': [['The Killers', 2255415], ['Mr. Brightside', 107], ['Mr brightside', 2]], 'blinding lights': [['The Weeknd', 14905091], ['Blinding Lights', 1446]], wonderwal: [['Wonderwall', 4527]], 'shape of you': [['Ed Sheeran', 21021910], ['State Of You', 40]], air: [['Air', 346000]], fazerdaz: [['Fazerdaze', 5665]], low: [['Low', 23055], ['Flo Rida', 4755332]] };
+    await apple(ctx, q => IT[q]); await deezer(ctx, q => DZ[q]); await page.waitForSelector('#v-start.on');
+    const top = async q => { await search(page, q); return (await srRows(page)).filter(x => /^(artist|song)/.test(x)); };
+    let L = await top('mr brightside'); eq(L[0], 'song:Mr. Brightside/The Killers', 'Mr. Brightside: the song, by The Killers'); eq(L[L.length - 1], 'artist:Mr. Brightside', 'the act of that name waits below the songs'); await shot(page, 'search-brightside');
+    L = await top('blinding lights'); eq(L[0], 'song:Blinding Lights/The Weeknd', 'Blinding Lights: The Weeknd before Teddy Swims');
+    eq((await top('wonderwal')).filter(x => /^artist/.test(x)).length, 0, 'a nobody called like the song you meant is not offered'); eq((await top('shape of you'))[0], 'song:Shape of You/Ed Sheeran', 'nor is State Of You');
+    eq((await top('air'))[0], 'artist:Air', 'a band many people follow stays on top of a song of that name'); eq((await top('fazerdaz'))[0], 'artist:Fazerdaze', 'a small band spelled wrong still shows, when no song has that name'); eq((await top('low'))[0], 'artist:Low', 'Low too');
+    /* an artist with no songs at all is not blamed on the connection */
+    ok(/Try a song, or another artist/.test(fs.readFileSync(path.join(__dirname, '../www/index.html'), 'utf8')), 'nothing found says so');
+    await ctx.close();
+  };
+  tests['27 Dec: everyday words lead to what Cyren has for them, and a real hit of that name stays on top'] = async () => {
+    const used = { v: 1, tok: 't', stations: [], artists: { queen: { n: 'Queen', w: 2, p: 5 }, abba: { n: 'ABBA', w: 2, p: 5 }, muse: { n: 'Muse', w: 1, p: 5 } } };
+    const WANT = [['music for studying', 'Focus,Rainy Window Beats', 'Rainy Window Beats'], ['study', 'Focus,Rainy Window Beats', 'Rainy Window Beats'], ['homework', 'Focus,Rainy Window Beats', 'Rainy Window Beats'], ['chill', 'Easy going', 'Gold Thread'], ['coffee shop music', 'Easy going', 'Gold Thread'], ['sleep', 'Wind down', 'Rainy Window Beats'], ['bedtime', 'Wind down', 'Rainy Window Beats'], ['gym', 'Workout', 'Chrome Heart Club'], ['running playlist', 'Workout', 'Chrome Heart Club'], ['road trip', 'Drive', 'Afterglow Freeway'], ['party', 'Chrome Heart Club', 'Chrome Heart Club'], ['dinner party jazz', 'Blue Hour Room', 'Blue Hour Room'], ['jazz night', 'Blue Hour Room', 'Blue Hour Room'], ['rainy day', 'Rainy Window Beats', 'Rainy Window Beats'], ['sad songs', '', ''], ['songs to cry to', '', '']];
+    for (const [i, store] of [[1, used], [2, { v: 1, tok: 't', stations: [] }]]) {
+      const { ctx, page } = await open({ store }); await deezer(ctx, q => q === 'party' ? [['Exam Party', 12]] : q === 'happy' ? [['Pharrell Williams', 3000000]] : []);
+      await apple(ctx, q => q === 'happy' ? [['Happy', 'Someone Else'], ['Happy', 'Pharrell Williams']] : [['Rainy Day', 'Exam Study'], ['Study Time', 'Study Piano']]); await page.waitForSelector('#v-start.on');
+      const got = []; for (const w of WANT) { await search(page, w[0]); const L = await srRows(page), a = L.indexOf('#On Cyren'), b = L.indexOf('#All music'); got.push([w[0], a < 0 ? '' : L.slice(a + 1, b < 0 ? undefined : b).map(x => x.slice(4)).join(), a > 0 || L.findIndex(x => /^build/.test(x)) > L.findIndex(x => /^song/.test(x)) || !L.some(x => /^build/.test(x)) ? 'order' : ''].join('|')); if (i === 1 && w[0] === 'study') await shot(page, 'search-study'); }
+      eq(got.join('; '), WANT.map(w => [w[0], w[i], ''].join('|')).join('; '), i === 1 ? 'each word finds its mood or station on top, the offer to build one before the songs' : 'and for a new listener an On the air station stands in');
+      await search(page, 'happy'); const H = await srRows(page); eq(H[0], 'song:Happy/Pharrell Williams', 'a known hit of that very name stays on top'); ok(H[1] === '#On Cyren' && /^loc:/.test(H[2]), 'the mood right below it: ' + JSON.stringify(H.slice(0, 4)));
+      eq(await S(page, () => ['party in the usa', 'work from home', 'running up that hill', 'sleep on the floor', 'rain on me', 'fast car', 'dancing queen', 'coffee and tv', 'summer of 69', 'dreams'].filter(q => wishOf(q)).join()), '', 'a title is left alone');
+      if (i === 1) { await search(page, 'study'); await page.click('#results [data-ty=loc]'); await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'mood:focus'; }, null, { timeout: 8000 }); ok(!(await S(page, () => DB.recent)).includes(undefined), 'a tap opens the mood'); }
+      await ctx.close();
+    }
+  };
+  tests['27 Dec: an artist typed in their own alphabet is offered, and three slips in the list are gone'] = async () => {
+    const { ctx, page } = await open({ store: { v: 1, tok: 't', stations: [], liked: { 'someone|kinda love it': { t: 'Kinda Love It', a: 'Someone', ts: 1, sid: '' } } } }); await deezer(ctx, () => []);
+    const n = (k, a) => Array.from({ length: k }, (_, i) => ['Song ' + i, a]);
+    await apple(ctx, q => q === '宇多田ヒカル' ? [...n(5, 'Hikaru Utada'), ['First Love', 'Cover Act'], ['Automatic', 'Other']] : q === '夜空' ? [...n(4, 'One Act'), ...n(4, 'Two Act')] : q === 'acdc' ? n(3, 'AC/DC') : /^rage/.test(q) ? n(3, 'Rage Against the Machine') : q === 'bieber' ? [['10,000 Hours', 'Dan + Shay & Justin Bieber'], ['Sorry', 'Justin Bieber']] : q === 'marley' ? [['Jamming', 'Bob Marley & The Wailers'], ['Turn Your Lights', 'Bob Marley']] : q === 'kino' ? n(2, 'Kino') : q === 'kimda' ? [['Else', 'Else']] : null);
+    await page.waitForSelector('#v-start.on'); const see = async q => { await search(page, q); return srRows(page); };
+    await see('宇多田ヒカル'); eq((await page.locator('#results .net .row').first().innerText()).replace(/\s+/g, ' ').trim().replace(/^HU /, ''), 'Hikaru Utada Artist station. Showing Hikaru Utada', 'the artist comes first'); await shot(page, 'search-utada');
+    ok(!(await see('夜空')).some(x => /^artist/.test(x)), 'a title two acts sing brings no artist');
+    ok(!(await see('acdc')).some(x => /^build/.test(x)) && !(await see('rage against the machine')).some(x => /^build/.test(x)), 'no offer to build a station when the artist typed is on top');
+    eq((await see('bieber')).filter(x => /^artist/.test(x)).join(), 'artist:Justin Bieber', 'two artists together are not one'); eq((await see('marley')).filter(x => /^artist/.test(x)).length, 2, 'a band and its singer both stay');
+    let K = await see('kino'); eq(K[0], 'artist:Kino', 'the band Kino, not a liked song with nearly those letters: ' + JSON.stringify(K)); K = await see('kimda'); ok(K.includes('loc:Kinda Love It'), 'a slip in your own things is still forgiven when nothing fits better'); 
+    eq(await S(page, () => [wordFit('Kinda Love It', 'minda'), wordFit('Kinda Love It', 'kimda')].join()), '9,5', 'but the first letter must be right');
     await ctx.close();
   };
   tests['search5: play one searched song next, or add it to the station, without leaving it'] = async () => {
@@ -6738,11 +6783,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await o.ctx.route(/\/Cyren\/api\/dz\//, r => { const u = r.request().url(); if (/search\/album/.test(u)) return old ? r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: 'Not found' }) : J(r, { data: /rumours/i.test(u) ? [{ id: 9, title: 'Rumours (Super Deluxe)', artist: { id: 3, name: 'Fleetwood Mac' }, cover_medium: '' }] : /slide/.test(u) ? [{ id: 8, title: 'Slide', artist: { id: 4, name: 'Unknown' } }] : [] });
       if (/search\/artist/.test(u)) return J(r, { data: [{ id: 3, name: 'Fleetwood Mac', nb_fan: 5e6 }, { id: 4, name: 'Unknown', nb_fan: 12 }] }); if (/album\/9/.test(u)) return J(r, { id: 9, title: 'Rumours', release_date: '1977-02-04', artist: { id: 3, name: 'Fleetwood Mac' }, tracks: { data: ['Second Hand News', 'Dreams', 'Never Going Back Again'].map((t, i) => ({ id: 50 + i, title: t, readable: true, preview: 'x', artist: { id: 3, name: 'Fleetwood Mac' }, track_position: i + 1, duration: 200 })) } }); return J(r, { data: [] }); });
     await o.ctx.route(/\/api\/dzp\//, r => r.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: mock.wav(60) }));
-    await apple(o.ctx, q => /rumours|slide|rainy/i.test(q) ? [['Rumours', 'Someone'], ['Rumours of Glory', 'Bruce Cockburn']] : null);
+    await apple(o.ctx, q => /rumours|slide|rainy|purple/i.test(q) ? [['Rumours', 'Someone'], ['Rumours of Glory', 'Bruce Cockburn']] : null);
     await o.page.waitForSelector('#v-start.on'); await search(o.page, 'rumours'); await o.page.waitForSelector('#results [data-ty=album]');
     ok(/Album\. Fleetwood Mac, 1977/.test(await o.page.locator('#results [data-ty=album]').innerText()), 'the album row says who and when');
     await search(o.page, 'slide'); ok(!await o.page.locator('#results [data-ty=album]').count(), 'an album nobody knows is not offered');
-    await search(o.page, 'rainy sunday jazz'); eq(await o.page.locator('#results .net .row').last().locator('b').innerText(), 'Build a station from these words', 'words that name nothing offer to build a station, last'); await shot(o.page, 'search-build');
+    await search(o.page, 'rainy sunday jazz'); eq(await o.page.locator('#results .net .row').first().locator('b').innerText(), 'Build a station from these words', 'mood words offer to build a station, first'); await search(o.page, 'purple wooden bicycles'); eq(await o.page.locator('#results .net .row').last().locator('b').innerText(), 'Build a station from these words', 'words that name nothing offer it last'); await shot(o.page, 'search-build');
     old = true; await search(o.page, 'rumours of glory'); ok(await o.page.locator('#results [data-ty=song]').count() > 0 && !await o.page.locator('#results [data-ty=album]').count(), 'an older server: the songs come all the same');
     old = false; await search(o.page, 'rumours'); await o.page.click('#results [data-ty=album]'); await o.page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'album' && s.now; }, null, { timeout: 8000 });
     eq(await S(o.page, () => window.__cy.curSt().now.t + '|' + window.__cy.curSt().name), 'Second Hand News|Rumours (Super Deluxe)', 'a tap plays it from the first song');
