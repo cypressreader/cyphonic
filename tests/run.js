@@ -383,10 +383,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['21 Dec: Liked songs on the open Fold is the songs, and Play plays only them; folding leaves no stray title'] = async () => {
     const { ctx, page } = await open({ store: fullLib(), mock: { audioSeconds: 60 }, viewport: { width: 884, height: 904 } });
     await page.waitForSelector('#v-start.on'); await goTo(page, 'stations'); await page.click('[data-sec=liked]'); await sleep(200);
-    const n = () => page.locator('#lkL [data-play]').count();
+    const n = () => page.locator('#lkL [data-lkat]').count();
     ok(await n() === 50 && /120 songs/.test(await text(page, '#lkC')), 'fifty songs at first, and how many there are: ' + await n());
     await S(page, () => scrollTo(0, document.body.scrollHeight)); await sleep(400); ok(await n() > 50, 'more come as you scroll: ' + await n());
-    await S(page, () => scrollTo(0, 0)); await page.fill('#lkQ', 'liked b'); await sleep(150); ok(await n() === 5, 'search narrows the list: ' + await n()); await page.fill('#lkQ', '');
+    await S(page, () => scrollTo(0, 0)); await page.click('#lkB [data-lkfind]'); await page.fill('#lkQ', 'liked b'); await sleep(150); ok(await n() === 5, 'search narrows the list: ' + await n()); await page.fill('#lkQ', '');
     await page.selectOption('#lkS', 'az'); await sleep(100); ok(/^Liked A 0/.test(await text(page, '#lkL li:first-child b')), 'and it sorts A to Z');
     await noOverflow(page, 'Liked songs on the Fold');
     await page.click('#lkB [data-lk=play]'); await page.waitForSelector('#v-playing.on'); await sleep(400);
@@ -444,7 +444,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#libNav [data-sec=hist]'); await sleep(200);
     ok(await vis('#history') && !(await vis('#stList')) && await text(page, '#libSecH') === 'History', 'History shows only the history');
     await page.click('#libNav [data-sec=liked]'); await sleep(200);
-    ok(await vis('#lkL [data-play]') && !(await vis('#stList')) && !(await vis('#history')), 'Liked songs shows the liked songs themselves: ' + JSON.stringify(await S(page, () => { const v = document.getElementById('v-stations'), r = document.getElementById('likedAll').getBoundingClientRect(); return [v.dataset.sec, document.getElementById('ltiles').hidden, document.getElementById('likedBox').hidden, r.height, document.getElementById('likedAll').innerHTML.length, getComputedStyle(document.getElementById('ltiles')).display]; })));
+    ok(await vis('#lkL [data-lkat]') && !(await vis('#stList')) && !(await vis('#history')), 'Liked songs shows the liked songs themselves: ' + JSON.stringify(await S(page, () => { const v = document.getElementById('v-stations'), r = document.getElementById('likedAll').getBoundingClientRect(); return [v.dataset.sec, document.getElementById('ltiles').hidden, document.getElementById('likedBox').hidden, r.height, document.getElementById('likedAll').innerHTML.length, getComputedStyle(document.getElementById('ltiles')).display]; })));
     /* 9.4.1 report (David, Fold): the left side moved when the right side scrolled or the section changed */
     const tops = await S(page, async () => { const w = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('div'); f.style.height = '2000px'; document.getElementById('v-stations').appendChild(f); const o = [];
       for (const k of ['news', 'liked', 'hist', 'st']) { const b = document.querySelector('#libNav [data-sec=' + k + ']'); if (!b) continue; b.click(); await w(250); for (const y of [0, 600]) { scrollTo(0, y); await w(150); o.push(Math.round(document.getElementById('h-st').getBoundingClientRect().top) + '/' + Math.round(document.querySelector('#libNav [data-sec=st]').getBoundingClientRect().top)); } }
@@ -2453,9 +2453,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const sizes = await S(page, () => [...document.querySelectorAll('.likes button')].map(b => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
     ok(sizes.every(x => x >= 44), 'the buttons on a liked song are big enough to tap: ' + Math.min(...sizes));
     await noOverflow(page, 'liked songs sheet'); await sleep(450); await shot(page, 'phone-liked-songs');
-    /* tap a song: opens in the music app */
-    const pop = ctx.waitForEvent('page'); await page.locator('.likes li button[data-am]').first().click(); const np = await pop;
-    ok(/^https:\/\/music\.apple\.com\/.+\?i=\d+/.test(np.url()), 'tapping a liked song opens its exact Apple Music link: ' + np.url()); await np.close();
+    /* the music app is in a song's menu, and the panel's Back returns to the list */
+    const pop = ctx.waitForEvent('page'); await page.locator('.likes li [data-lkm]').first().click(); await page.waitForSelector('#sheet[data-k=srmore] [data-am]'); await page.locator('#sheetBody [data-am]').first().click(); const np = await pop;
+    ok(/^https:\/\/music\.apple\.com\/.+\?i=\d+/.test(np.url()), 'Open in Apple Music opens its exact link: ' + np.url()); await np.close(); await page.click('#sheetBack'); await page.waitForSelector('#sheet[data-k=liked] #tList li'); await page.click('[data-lkfind]');
     /* remove one, then undo */
     const gone = liked[liked.length - 1];
     await page.locator('[data-o=tedit]').click(); await page.locator('#tList input[type=checkbox]').first().check(); await page.locator('[data-o=tdo]').click();
@@ -2467,8 +2467,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await page.locator('.likes li').count(), 3, 'Undo puts it back');
     eq(await S(page, () => document.getElementById('up').getAttribute('aria-pressed')), 'true', 'with its thumbs up');
     /* save all */
-    await page.locator('[data-o="saveall"]').click(); await page.waitForSelector('.pl li');
-    eq(await page.locator('.pl li').count(), 3, 'Save all makes one playlist with every liked song');
+    await page.locator('[data-o="saveall"]').click(); await page.waitForSelector('[data-o="plcsv"]');
+    eq(await S(page, () => plTracks(DB.playlists.find(p => p.auto)).length + ' ' + document.querySelectorAll('#tList li').length), '3 3', 'keeping it with the playlists makes one playlist of every liked song, and this page stays');
     ok(/Liked songs is now a playlist\./.test(await toastText(page)), 'a message confirms it and says it updates itself');
     const dl = page.waitForEvent('download'); await page.locator('[data-o="plcsv"]').click(); const d = await dl;
     const csv = fs.readFileSync(await d.path(), 'utf8').trim().split('\r\n');
@@ -2996,11 +2996,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(JSON.stringify(heard.t), JSON.stringify([s3, s2, s1]), 'with exactly the songs this station played, newest first');
     await page.click('#sheetClose');
     /* the Liked songs playlist keeps itself current */
-    await page.click('#up'); await page.goto(home + '#stations'); await page.locator('#likedAll .row').first().click(); await page.locator('[data-o=saveall]').click(); await page.waitForSelector('#plList li');
+    await page.click('#up'); await page.goto(home + '#stations'); await page.locator('#likedAll .row').first().click(); await page.locator('[data-o=saveall]').click(); await page.waitForSelector('[data-o=plcsv]');
     eq((await pls()).find(p => p.auto).t.length, 1, 'the Liked songs playlist starts with the one liked song');
     await page.click('#sheetClose'); await page.goto(home + '#playing'); const t3 = await title(page); await page.click('#next'); await waitTitleChange(page, t3, 8000); await page.click('#up');
     eq((await pls()).find(p => p.auto).t.length, 2, 'a new thumbs up joins it by itself');
-    await page.goto(home + '#stations'); await page.locator('#playlists .row', { hasText: 'Liked songs' }).click(); await page.waitForSelector('#plList li');
+    await page.goto(home + '#stations'); await page.locator('#playlists .row', { hasText: 'Liked songs' }).click(); await page.waitForSelector('#sheet[data-k=liked] #tList li');
     eq(await page.locator('#plName').count(), 0, 'it has no manual editing, since it edits itself');
     await ctx.close();
   };
@@ -4475,10 +4475,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, k => !!DB.liked[k], k) && await page.locator('#libHits [data-hrt]').first().getAttribute('aria-pressed') === 'true', 'the heart likes that song'); await page.click('#toastBtn'); ok(await S(page, k => !DB.liked[k], k), 'Undo takes it back');
     await page.fill('#libQ', ''); await sleep(100); await page.click('#libFind');
     /* Liked songs */
-    await page.click('[data-likes]'); await page.waitForSelector('#sheet.show [data-lkp]');
+    await page.click('[data-likes]'); await page.click('#sheetBody [data-lkfind]'); await page.waitForSelector('#sheet.show [data-lkp]');
     eq((await page.locator('[data-lkp]').allInnerTexts()).join(), '70s,90s,Jazz,Shoegaze,Not played lately', 'two decades, the kinds with eight songs or more, and Not played lately');
-    await page.click('[data-lkp="k:Shoegaze"]'); eq(await text(page, '#likedCount'), '9 of 21 songs', 'a kind narrows the list'); eq(await page.locator('#tList [data-play]').count(), 9, 'to its songs');
-    await page.click('[data-lkp=old]'); eq(await page.locator('#tList [data-play]').count(), 10, 'not heard for 60 days');
+    await page.click('[data-lkp="k:Shoegaze"]'); eq(await text(page, '#likedCount'), '9 of 21 songs', 'a kind narrows the list'); eq(await page.locator('#tList [data-lkat]').count(), 9, 'to its songs');
+    await page.click('[data-lkp=old]'); eq(await page.locator('#tList [data-lkat]').count(), 10, 'not heard for 60 days');
     await S(page, () => { playPlaylist = p => { window.__pl = p.tracks.length; }; }); await page.click('[data-o=lkplay]'); eq(await S(page, () => window.__pl), 10, 'and Play plays only those');
     await ctx.close();
   };
@@ -4596,13 +4596,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { unlike(keyOf('luther', 'Kendrick Lamar, SZA')); }); eq(await S(page, () => DB.artists['kendrick lamar'].w + ' ' + DB.artists.sza.w), '0 1', 'taking that like back takes it from both'); await page.click('#toastBtn'); eq(await S(page, () => DB.artists['kendrick lamar'].w + ' ' + DB.artists.sza.w), '0.4 1.4', 'and Undo gives it back');
     await S(page, () => { DB.playlists.slice().forEach(brUnteach); }); eq(await S(page, () => JSON.stringify(Object.entries(DB.artists).filter(x => x[1].w).map(([k, a]) => [k, a.w]))), w0, 'the playlists take back all they taught'); ok(await S(page, () => !Object.keys(DB.liked).length), 'and no like is left'); await ctx.close();
   };
+  tests['27 Dec: one Liked songs page: a tap plays on through the likes, the dots open the menu, finding and sorting wait behind one button (library1)'] = async () => {
+    for (const [w, h] of [[390, 844], [411, 960], [884, 904]]) { const store = fullLib(); store.liked = Object.fromEntries(Object.entries(store.liked).map(([k, l]) => [k.split('|').reverse().join('|'), l])); store.playlists.push({ id: 'pa', name: 'Liked songs', kind: 'liked', auto: true, ts: 1, tracks: [] }); const { ctx, page } = await open({ viewport: { width: w, height: h }, store, mock: { audioSeconds: 120 } }), at = w + ' wide: ', wide = w > 680, L = wide ? '#lkL' : '#tList', box = wide ? '#lkB' : '#sheetBody';
+      await goTo(page, 'stations'); const enter = async () => { if (wide) await page.click('#libNav [data-sec=liked]'); else await page.click('[data-likes]'); await page.waitForSelector(L + ' [data-lkat]'); await sleep(300); }; await enter();
+      const top = await S(page, ([L, b]) => [document.querySelector(L + ' li').getBoundingClientRect().top - document.querySelector(b).getBoundingClientRect().top, document.querySelector(b + ' .plt b').textContent], [L, box]); ok(top[0] < 230 && top[1] === '120 songs', at + 'the songs start soon after the cover and the buttons: ' + top); await shot(page, 'liked-' + w);
+      ok(await page.locator(`${box} :is(#tQ, #lkQ):visible`).count() === 0, at + 'the search and the sort are put away'); await page.click(box + ' [data-lkfind]'); ok(await page.locator(`${box} :is(#tQ, #lkQ):visible`).count() === 1, at + 'until Find and sort'); await shot(page, 'liked-find-' + w);
+      if (wide) await page.selectOption('#lkS', 'az'); else await page.click('[data-s=az]'); await page.fill(box + ' :is(#tQ, #lkQ)', 'liked b'); await sleep(150); eq(await page.locator(L + ' [data-lkat]').count(), 5, at + 'the search finds'); const want = await S(page, () => { const f = playPlaylist; playPlaylist = (p, i, s) => { window.__p = [p.id, p.tracks[i].t, ...p.tracks.map(t => t.t)]; return f(p, i, s); }; return likedAll().sort((a, b) => a.t.localeCompare(b.t)).map(l => l.t); });
+      await page.locator(L + ' [data-lkat]').nth(2).click(); await page.waitForFunction(() => curView === 'playing' && curSt().now); const i = await S(page, () => window.__p);
+      ok(i[0] === 'liked' && i[1] === want.filter(t => /^Liked B/.test(t))[2] && i.slice(2).join() === want.join(), at + 'a tap plays that song and on through all the likes, in the order shown: ' + i.slice(0, 5)); ok(/tap its three dots/.test(await toastText(page)), at + 'once, it says where the station went');
+      await S(page, () => { hideToast(); au.pause(); }); await sleep(2500); await goTo(page, 'stations'); await enter(); if (!wide) eq(await page.locator('#tList .lrow.on').count(), await S(page, () => +likedAll().slice(0, 50).some(l => l.k === curSt().now.k)), at + 'the one playing is marked');
+      /* the menu */
+      const t0 = await page.locator(L + ' .meta b').first().innerText(); await page.locator(L + ' [data-lkm]').first().click(); await page.waitForSelector('#sheet.show [data-o=srseed]'); ok(/Play next[\s\S]*Start a station[\s\S]*Add to playlist/.test(await text(page, '#sheetBody')), at + 'the menu has Play next, Start a station and Add to playlist'); await page.click('#sheetBody [data-o=srlike]'); await sleep(300);
+      ok(await page.locator(L + ' .meta b').first().innerText() !== t0 && /119 songs/.test(await text(page, box + ' .plt')), at + 'Liked taken back there leaves the list'); await page.click('#toastBtn'); await sleep(200); eq(await page.locator(L + ' .meta b').first().innerText(), t0, at + 'and Undo brings it back');
+      await page.locator(L + ' [data-lkm]').first().click(); await page.waitForSelector('#sheet.show [data-o=srseed]'); await page.click('[data-o=srseed]'); await page.waitForFunction(t => { const s = curSt(); return s.kind !== 'playlist' && s.now && s.now.t === t; }, t0, { timeout: 8000 }).catch(() => {}); ok(await S(page, t => curSt().kind !== 'playlist' && curSt().now.t === t, t0), at + 'Start a station starts one from it');
+      /* the playlist that fills itself is this same page */
+      await goTo(page, 'stations'); if (wide) await page.click('#libNav [data-sec=pl]'); await page.click('#playlists [data-pl=pa]'); await page.waitForSelector(L + ' [data-lkat]'); ok(await page.locator('#plList').count() === 0, at + 'the Liked songs playlist opens the same page'); await noOverflow(page, 'Liked songs ' + w); await ctx.close(); }
+  };
   tests['27 Dec: a slip in the Library search, in Liked songs and in History is forgiven, as on Home (library3)'] = async () => {
     const now = Date.now(), K = (t, a) => a.toLowerCase() + '|' + t.toLowerCase(), liked = {}; for (const [t, a] of [['Humble', 'Kendrick Lamar'], ['Karma Police', 'Radiohead'], ['Chamber', 'Mac DeMarco']]) liked[K(t, a)] = { t, a, ts: now, lp: now };
     const store = { v: 1, liked, hist: [{ k: K('Lounge Act', 'Nirvana'), t: 'Lounge Act', a: 'Nirvana', sid: 's1', sn: 'Nirvana radio', ts: now }], stations: [{ id: 's1', name: 'Nirvana radio', seeds: [{ type: 'artist', a: 'Nirvana' }], mode: 'familiar', when: now, queue: [], aw: {} }], playlists: [{ id: 'p1', name: 'Road trip', kind: 'mine', ts: now, tracks: [{ t: 'Humble', a: 'Kendrick Lamar' }] }] };
     const { ctx, page } = await open({ store }); await goTo(page, 'stations'); await page.click('#libFind');
     const see = async q => { await page.fill('#libQ', q); await sleep(350); return S(page, () => [...document.querySelectorAll('#libHits .meta b, #stBox .meta b, #plBlock .meta b')].filter(e => e.offsetHeight).map(e => e.textContent).join()); };
     for (const [q, w] of [['nirvanna', 'Lounge Act,Nirvana radio'], ['kendrik', 'Humble'], ['radiohed', 'Karma Police'], ['mac demarko', 'Chamber'], ['rood trip', 'Road trip'], ['nirv', 'Lounge Act,Nirvana radio'], ['kendrick', 'Humble'], ['zzzz', '']]) eq(await see(q), w, q);
-    await page.fill('#libQ', ''); await S(page, () => { tOpen('liked'); openSheet('Liked songs', likedSheet(), null, 'liked'); }); await page.waitForSelector('#sheet.show #tQ'); await page.fill('#tQ', 'radiohed'); await sleep(300); ok(/Karma Police/.test(await text(page, '#tList')) && !/Humble/.test(await text(page, '#tList')), 'in Liked songs');
+    await page.fill('#libQ', ''); await S(page, () => { tOpen('liked'); lkFind = true; openSheet('Liked songs', likedSheet(), null, 'liked'); }); await page.waitForSelector('#sheet.show #tQ'); await page.fill('#tQ', 'radiohed'); await sleep(300); ok(/Karma Police/.test(await text(page, '#tList')) && !/Humble/.test(await text(page, '#tList')), 'in Liked songs');
     await page.click('#sheetClose'); await sleep(300); await S(page, () => openSheet('Listening history', histSheet(), null, 'history')); await page.fill('#hQ', 'nirvanna'); await sleep(400); ok(/Lounge Act/.test(await text(page, '#histList')), 'in History'); await page.click('#sheetClose'); await sleep(300);
     await goTo(page, 'start'); await page.fill('#q', 'kendrik'); ok(await S(page, () => [...document.querySelectorAll('#results .loc .meta b')].some(b => b.textContent === 'Humble')), 'and on Home a song you like is found by its artist, slip and all'); await ctx.close();
   };
