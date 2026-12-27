@@ -8038,6 +8038,43 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     eq(y, '1,0.05,0.2,0.6,1,1', 'an added song outside the station’s years is held back, an unknown year is only a small doubt, and an era you chose decides alone');
     await ctx.close();
   };
+  tests['27 Dec: Live on an On the air station joins the song that is on by the clock, the same on two phones, and Next plays your own version (wild2)'] = async () => {
+    /* thirty songs of 240 seconds since the list was made; right now the fourth is 100 seconds in. X3 has no lengths, as in a list from an older job */
+    const C = mock.CAT.slice(30, 60), at = Date.now() - (3 * 240 + 100) * 1000, list = { at: new Date(at).toISOString(), day: Math.floor(at / 864e5), st: { S01: { s: C.map(x => [x.t, x.a, 'p', '', 1984, 1, 240]), a: C.slice(0, 6).map(x => x.a), n: 5 }, X3: { s: mock.CAT.slice(70, 100).map(x => [x.t, x.a, 'p', '', 1964, 1]), a: mock.CAT.slice(70, 76).map(x => x.a), n: 5 } } };
+    const phone = async (o, bad) => { const r = await ytOpen(Object.assign({ hash: '#explore' }, o)); await r.ctx.route(/onair\/onair\.json/, x => x.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(list) }));
+      await r.page.reload(); await ytStandIn(r.page); if (bad) await S(r.page, bad); await r.page.waitForSelector('#airTiles [data-airlive=S01]', { timeout: 8000 }).catch(() => {}); return r; };
+    const on = (page, i) => page.waitForFunction(t => { const s = curSt(); return s && s.id === 'airlive' && s.now && s.now.t === t && au.yt && !au.paused && !loadingNow && au.song === s.now.k && au.currentTime > .05; }, C[i].t, { timeout: 12000 }).then(() => 1, () => 0);
+    const a = await phone(), b = await phone({ colorScheme: 'light' }), P = a.page;
+    const lv = await S(P, () => { const e = document.querySelector('#airTiles [data-airlive=S01]'), x = document.querySelector('#airTiles [data-airlive=X3]'), r = e.getBoundingClientRect(); return { say: e.innerText.replace(/\s+/g, ' ').trim(), name: e.getAttribute('aria-label'), h: r.height, old: x.hidden, nest: !!document.querySelector('#airTiles button button') }; });
+    ok(lv.say === 'Live Now: ' + C[3].t && lv.name === `Live: Afterglow Freeway. Now: ${C[3].t} by ${C[3].a}` && lv.h >= 44 && !lv.nest, 'the tile says what is on now, on a button of its own: ' + JSON.stringify(lv));
+    ok(lv.old, 'a list without song lengths offers no Live'); await shot(P, 'air-live-explore');
+    for (const x of [a, b]) await x.page.click('#airTiles [data-airlive=S01]');
+    ok(await on(P, 3) && await on(b.page, 3), 'both phones play the song that is on'); await sleep(700);
+    const where = p => S(p, () => ({ off: au.currentTime - (nowMs() - Date.parse(AIRD.at)) / 1000 + 720, at: au.currentTime })), w = [await where(P), await where(b.page)];
+    ok(w.every(x => x.at > 99 && Math.abs(x.off) < 3), 'in the middle of it, where the clock says: ' + JSON.stringify(w));
+    const u = await S(P, () => ({ why: $('why').innerText, tab: $('upnext').innerText, lab: $('plabel').textContent, prev: $('prev').disabled, q: curSt().queue.map(x => x.t), then: airTime(Date.parse(AIRD.at) + 960e3) }));
+    ok(u.why === `Then: ${C[4].t}, at ${u.then}` && u.tab.includes(`Then, at ${u.then}`) && u.tab.includes(C[4].t) && u.q.join() === C[4].t && u.lab === 'Live' && u.prev, 'it names only the song after it, with its time, and there is no going back: ' + JSON.stringify(u)); await shot(P, 'air-live-playing');
+    const t0 = await S(P, () => au.currentTime); await P.locator('#eq').click({ position: { x: 20, y: 8 } }); await S(P, () => window.cyMedia('seek', 5)); await sleep(200); ok(await S(P, t => au.currentTime >= t, t0), 'nor by the bar or the lock screen');
+    /* a like counts; what is asked of the network says nothing about listening */
+    await P.click('#up'); ok(await S(P, () => !!DB.liked[curSt().now.k] && curSt().queue.length === 1), 'Like works, and changes nothing about the line');
+    /* the upload runs on 3 minutes past its place: the next song takes over within 10 seconds */
+    await S(P, () => { __yt.durs = {}; window.__late = n => { __CYTEST.clockSkew = Date.parse(AIRD.at) + 960e3 + n - Date.now(); }; __late(4000); }); await sleep(900); ok(await S(P, t => curSt().now.t === t, C[3].t), 'a few seconds late is let finish'); await S(P, () => __late(8200));
+    ok(await on(P, 4), 'an upload longer than its place gives way'); await sleep(300); ok(await S(P, () => au.currentTime < 12), 'and the song after it plays from its start');
+    /* paused for a while, it comes back at what is on then */
+    await S(P, () => window.cyMedia('pause')); await P.waitForFunction(() => au.paused); await S(P, () => { __CYTEST.clockSkew += 300e3; window.cyMedia('play'); }); ok(await on(P, 5), 'after a pause it joins what is on by then');
+    /* the link opens Live, and an app that does not know Live opens the station itself */
+    const link = await S(P, () => stLink(curSt())), x = await S(P, l => stParse(l), link); ok(x && x.air === 'S01' && x.live && x.seeds.length, 'the link carries the station and that it is live');
+    await S(b.page, l => { DB.cur = null; au.pause(); stOffer(stParse(l)); }, link); ok(/Afterglow Freeway is on the air/.test(await text(b.page, '#sheetBody')), 'a friend sees what it is'); await b.page.click('#sheetBody [data-o=stimp]'); ok(await on(b.page, 3), 'and lands on the same song');
+    /* Next: your own version, one tap back */
+    await P.click('#next'); await P.waitForFunction(() => curSt() && curSt().sk === 'air:S01' && curSt().now && !loadingNow, null, { timeout: 12000 }).catch(() => {}); ok(await S(P, () => curSt().sk === 'air:S01') && await toastText(P) === 'Your own version now.', 'Next plays your own version');
+    await P.click('#toastAlt'); ok(await on(P, 5), 'and one tap goes back to Live');
+    /* a song that cannot be found in full has a stand-in, and the next place is on time */
+    const c = await phone({}, t => 0); await S(c.page, t => { const w = __ytAnswer; __ytAnswer = q => q.includes(t) ? { x: [] } : w(q); }, C[3].t); await c.page.click('#airTiles [data-airlive=S01]'); ok(await on(c.page, 18), 'a song that is not to be had is replaced: ' + await S(c.page, () => curSt() && curSt().now && curSt().now.t));
+    ok(await S(c.page, t => curSt().queue[0].t === t && Math.abs(curSt().queue[0].lv.s - Date.parse(AIRD.at) - 960e3) < 5, C[4].t), 'and the song after it keeps its time');
+    /* without full songs there is no Live */
+    await S(c.page, () => { DB.yt = false; airTell(); }); ok(await S(c.page, () => [...document.querySelectorAll('[data-airlive]')].every(e => e.hidden)), 'previews only: Live is not offered');
+    for (const r of [a, b, c]) await r.ctx.close();
+  };
   tests['9.7: calmer colors, Up next picked again around what you change, varied reason lines'] = async () => {
     /* a minute-long song and a station that has finished loading: with the 1.2 s stand-in the next song's cover and picks arrived in the middle of the checks */
     const { ctx, page } = await open({ hash: '#start', mock: { audioSeconds: 60 } });
