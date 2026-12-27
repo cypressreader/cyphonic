@@ -1,6 +1,9 @@
 # Handoff
 
 ## Active state
+- **LYRICS FIX on claude/next (31d8e30, 27 Dec), NOT BUILT, waiting for David's "Build".** His report: Sleeping Lessons' words ahead of the song, Oxford Comma's words not moving. `lyrAgree` (of several LRCLIB timings the one others agree with; notebooks renamed ly5/lrc5) and `lyrNoT` (the 'no timing' mark ends when the player tells another length). Then add a whats-new section and bump the label (10.2.1).
+- **EXPERT PANEL No. 4 RUNNING (27 Dec, David: "full head to toe panel of experts to review the app as it stands now and report back in a my style artifact").** Review only. Work in the scratch folder deep2 (brief, cards, snapshot of the app); page = Listening Booth style, new private artifact with its own `decisions`.
+- The nightly listen finished on 26 and 27 Dec: survival4 works.
 - **10.2 LIVE (build 214, 9:30 AM PT 25 Dec, https://github.com/cypressreader/cyphonic/releases/download/v214/cyphonic.apk; app code and the web marker = 1052179): 126 cards of review No. 3.** Worker deployed 9:01 AM PT before the build (bindings kept: ANTHROPIC_API_KEY, GEMINI_API_KEY, KV CY, RL); after it the secrets SIGN_KEY (a copy of the stored one, so nobody signs in again) and PW_KEY were added. Repairs file number 1 is out (branch `repairs`). Every test passed dark and light, the Android test passed on 14 and 16.
   - **DAVID TO DO:** open Settings, People once now and once more after 1 Jan (that takes the old keys out of the storage; going back to the old worker is safe only until the second visit). Say yes or no to Your Island (wild6; the sample pictures were sent 25 Dec). Phone list given in chat 25 Dec.
   - **NEXT TO LOOK AT:** the first real night of the new listening job (survival4: it saves as it goes, or prints why a save was refused); the first nightly station list with the new rules.
