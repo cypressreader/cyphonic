@@ -675,7 +675,7 @@ async function apple(req, env, path, search) {
 }
 
 /* web4: what a browser gets in place of sw.js while the setting SW_OFF is there: it throws the kept pages away and removes itself */
-const SW_END = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))).then(()=>self.registration.unregister())));`;
+const SW_END = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('cyren-')).map(x=>caches.delete(x)))).then(()=>self.registration.unregister())));`;
 async function file(req, rest, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Not found', { status: 404 });
   const p = rest || 'index.html';

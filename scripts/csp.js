@@ -1,4 +1,4 @@
-/* The page's own rule list lets only its own two scripts run, each named by its fingerprint (the rule at the top of www/index.html).
+/* The page's own rule list lets only its own scripts run, each named by its fingerprint (the rule at the top of www/index.html).
    Change a script and the fingerprint must follow:  node scripts/csp.js          writes it
                                                      node scripts/csp.js --check  only looks (the tests do this too) */
 /* web4: lettering and pictures are kept for 30 days on the web, so one that changes must get a new name (cover.webp -> cover-2.webp). names.json
