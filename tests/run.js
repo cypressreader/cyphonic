@@ -7924,7 +7924,7 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     /* stand-ins for every service the job asks; no waiting */
     fs.writeFileSync(W + '/stub.js', `
       const st = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => st(f, 0, ...a);
-      const J = o => new Response(JSON.stringify(o), { status: 200 }), dead = process.env.DEAD, BIG = Array.from({ length: 20 }, (_, i) => 'Punk Band ' + i);
+      const J = o => new Response(JSON.stringify(o), { status: 200 }), dead = process.env.DEAD, BIG = Array.from({ length: 60 }, (_, i) => 'Punk Band ' + i);
       const tr = (t, a) => ({ title: t, title_short: t, artist: { name: a } });
       globalThis.fetch = async (u, o) => { u = String(u);
         if (/prev\\.json/.test(u)) return J(dead ? { at: 'x', st: Object.fromEntries('S01 S02 S03 S04 S05 S06 S07 S08 S09 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 X1 X3'.split(' ').map(k => [k, { s: [['Old', 'Old Act', 'p']], a: ['Old Act'], n: 9 }])) } : { st: {} });
@@ -7934,7 +7934,7 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
         if (/search\\/playlist/.test(u)) { const q = decodeURIComponent(/q=([^&]*)/.exec(u)[1]); return J({ data: [1, 2, 3].map(n => ({ id: q.replace(/ /g, '_') + n, title: q, nb_tracks: 60 })) }); }
         if (/\\/playlist\\/(.*)\\/tracks/.test(u)) { const q = /playlist\\/(.*?)\\d\\/tracks/.exec(u)[1];
           return J({ data: /classical/.test(q) ? [tr('Symphony No. 5 in C Minor, Op. 67 : Beethoven: Symphony No. 5 in C Minor, Op. 67: I. Allegro', 'Nobody Orchestra'), tr('Sonata No. 11 : III. Rondo', 'Nobody Pianist')].concat(BIG.map((a, i) => tr('Piece ' + i, a)))
-            : /punk/.test(q) ? BIG.map((a, i) => tr('Song ' + i, a)).concat([tr('New Thing', 'Nobody Tagged'), tr('Old Friend', 'Metal Act Everyone Names')], /1\\/tracks/.test(u) ? [tr('Heavy', 'Metal Act')] : []) : Array.from({ length: 30 }, (_, i) => tr(q + ' ' + i, q + ' act ' + i)) }); }
+            : /punk/.test(q) ? BIG.map((a, i) => tr('Song ' + i, a)).filter((x, i) => (i + 60 - (q.length * 5 + 8 * /(\\d)\\/tracks/.exec(u)[1]) % 60) % 60 < 25)/* listeners' lists share songs, they are not copies of each other */.concat([tr('New Thing', 'Nobody Tagged'), tr('Old Friend', 'Metal Act Everyone Names')], /1\\/tracks/.test(u) ? [tr('Heavy', 'Metal Act')] : []) : Array.from({ length: 30 }, (_, i) => tr(q + ' ' + i, q + ' act ' + i)) }); }
         if (/acr-lookup/.test(u)) return J(JSON.parse(o.body).map((x, i) => ({ index: i, artist_mbids: ['id~' + x.artist_credit_name.replace(/,/g, '')] })).filter(x => !/Nobody/.test(x.artist_mbids[0])));
         if (/metadata\\/artist/.test(u)) return J(/artist_mbids=([^&]*)/.exec(u)[1].split(',').map(id => ({ artist_mbid: id, tag: { artist: /Punk Band/.test(id) ? [{ tag: 'pop-punk', count: 5 }, { tag: 'rock', count: 1 }] : /Metal Act/.test(id) ? [{ tag: 'metal', count: 5 }, { tag: 'rock', count: 1 }] : [{ tag: id.replace(/^id~/, '').replace(/ act.*/, '').replace(/_/g, ' '), count: 3 }] } })));
         return new Response('', { status: 404 }); };`);
@@ -8001,7 +8001,7 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     ok(S('X3').length === 60 && out('X3', 1959, 1970) === 0 && S('X3').some(x => x[0] === 'Lost Song' && x[4] === 0), '60s soul holds only songs of its years; one whose year nobody knows stays in: ' + S('X3').length + ' ' + out('X3', 1959, 1970));
     ok([out('S09', Y - 4, Y), out('S13', Y - 4, Y)].every(n => n >= 5 && n <= 8), 'today’s hip-hop and country keep one older classic in eight: ' + [out('S09', Y - 4, Y), out('S13', Y - 4, Y)]);
     ok(out('S03', 1989, 2002) > 8 && out('S03', 1989, 2002) <= 12, 'the 90s station: one song in five is later: ' + out('S03', 1989, 2002));
-    ok(S('X3').every(x => x.length === 6 && x[3] === '') && S('X3')[0][4] === 1964 && JSON.stringify(j.st.X3.y) === '[1959,1970,0,0]', 'each song carries its year, and the station its years');
+    ok(S('X3').every(x => x.length === 7 && x[6] === 0/* the length: nobody told it here */ && x[3] === '') && S('X3')[0][4] === 1964 && JSON.stringify(j.st.X3.y) === '[1959,1970,0,0]', 'each song carries its year, and the station its years');
     ok(!S('X3').some(x => /Philharmonic/.test(x[0])) && S('S13').some(x => x[0] === 'Last Thing' && x[1] === 'Real Singer') && !JSON.stringify(j).includes('Shelf Song'), 'no orchestra remakes among 60s soul, a game is not a singer, and nothing from Apple’s holiday shelf');
     const ko = S('S20').filter(x => /k-pop/.test(x[1])).length, ja = S('S20').filter(x => /jpop/.test(x[1])).length; ok(ko >= 20 && ja >= 20, 'K-pop and J-pop each keep twenty places at least: ' + [ko, ja]);
     /* the next night: about a quarter new, spread out, never first; the ones that stay keep their night */
@@ -8010,6 +8010,55 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     ok(r2.status === 0 && k.day === j.day + 1 && at.length >= 12 && T.every(x => (x[5] === k.day) === !was.has(x[0])) && T.some(x => x[5] === j.day), 'a new song carries tonight’s number, a kept one its own: ' + at.length);
     ok(at[0] > 0 && at[0] < 5 && at.filter(i => i < 20).length >= 4 && at.filter(i => i < 20).length <= 6, 'the new ones are spread through the list, never first: ' + at.join());
     const wf = fs.readFileSync(path.join(R, '.github/workflows/onair-nightly.yml'), 'utf8'); ok(/cron: '7 5 \* \* \*'/.test(wf) && /steps\.today\.outputs\.done/.test(wf), 'the job starts at 9:07 PM Pacific, and a second start stops when tonight’s list is out');
+    fs.rmSync(W, { recursive: true, force: true });
+  };
+  tests['27 Dec: the nightly job counts each listener once, starts from followed lists and known artists, and keeps what each station promises (programs1, programs2)'] = async () => {
+    const os = require('os'), { spawnSync } = require('child_process'), R = path.join(__dirname, '..'), W = fs.mkdtempSync(path.join(os.tmpdir(), 'promise-'));
+    /* listeners' lists as Deezer has them: copies by one person nobody follows come first in the searches, two lists by Deezer's own editors (one account), and followed ones. Titles carry their true year */
+    fs.writeFileSync(W + '/stub.js', `
+      const st = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => st(f, 0, ...a);
+      const fs = require('fs'), J = o => new Response(JSON.stringify(o), { status: 200 }), now = Date.now(), DAY = +process.env.DAYS || 0; Date.now = () => now + DAY * 864e5;
+      const tr = (t, a, s = 200) => ({ id: t + a, title: t, title_short: t, duration: s, artist: { id: encodeURIComponent(a), name: a } }), yearIn = t => +(/\\b((?:19|20)\\d\\d)\\b/.exec(t) || [])[1] || 0, Y = new Date().getUTCFullYear();
+      const n60 = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+      globalThis.fetch = async (u, o) => { u = String(u);
+        const f = /prev\\/(\\w+\\.json)/.exec(u); if (f) return fs.existsSync(process.env.LAST + '/' + f[1]) ? J(JSON.parse(fs.readFileSync(process.env.LAST + '/' + f[1], 'utf8'))) : new Response('', { status: 404 });
+        if (/marketingtools/.test(u)) return J({ feed: { results: [] } });
+        if (/xmplaylist/.test(u)) return J({ results: [], next: null });
+        if (/search\\/playlist/.test(u)) { const q = decodeURIComponent(/q=([^&]*)/.exec(u)[1]), id = q.replace(/ /g, '_'), P = (n, who, name) => ({ id: id + '~' + n, title: q, nb_tracks: 60, user: { id: who, name } });
+          return J({ data: [...(/country/.test(q) ? [P('copy1', 7, 'copier'), P('copy2', 7, 'copier')] : []), P('ed1', 50, 'Sam - Deezer Editor'), P('ed2', 50, 'Sam - Deezer Editor'), P('a', id + 1, 'ann'), P('b', id + 2, 'bob')] }); }
+        const pl = /\\/playlist\\/(.*?)~(\\w+)/.exec(u); if (pl && !/tracks/.test(u)) return J({ fans: /copy/.test(pl[2]) ? 0 : 5000 });
+        if (pl) { const q = pl[1], at = { ed1: 0, ed2: 12, a: 24, b: 36 }[pl[2]] || 0;
+          if (/copy/.test(pl[2])) return J({ data: n60(50, i => tr('Copy ' + Y + ' ' + i, 'Copy Cat ' + i)) });
+          if (/country/.test(q)) return J({ data: [tr('Small ' + Y, 'Tiny Act'), ...n60(36, i => tr('Road ' + Y + ' ' + (i + at), 'Act ' + (i + at)))] });
+          if (/disco$|disco_classics/.test(q) && q !== 'nu_disco') return J({ data: n60(50, i => tr('Boogie ' + (i % 5 ? 1978 : 1992) + ' ' + (i + at), 'Disco Act ' + (i + at))) });
+          if (/film|sound|zimmer/.test(q)) return J({ data: n60(50, i => tr('Theme ' + (i + at), 'Scorer ' + (i + at))) });
+          if (/classical/.test(q)) return J({ data: [tr('Piano Sonata No. 14 in C-Sharp Minor, Op. 27 No. 2 "Moonlight": I. Adagio', 'Pianist One'), tr('Sonata No. 14 "Moonlight" in C-Sharp Minor, Op. 27, No. 2: I', 'Pianist Two'), ...n60(50, i => tr('Piece ' + (i + at), 'Player ' + (i + at)))] });
+          if (/indie|bedroom/.test(q)) return J({ data: [...n60(4, i => tr('Gloom ' + i, 'Sad Act ' + i)), tr('Wonderwall', 'Oasis Band'), tr('Wonderwall', 'The Sponsors'), ...n60(3, i => tr('Three ' + i, 'One Singer')), ...n60(50, i => tr('Sunny ' + (i + at), 'Indie Act ' + (i + at)))] });
+          if (/80s|wave/.test(q)) return J({ data: [tr('Night Boat 1980', 'Ska Band'), ...n60(50, i => tr('Synth 1983 ' + (i + at), 'Wave Act ' + (i + at)))] });
+          return J({ data: n60(50, i => tr(q + ' ' + (i + at), q + ' act ' + (i + at))) }); }
+        if (/acr-lookup/.test(u)) return J(JSON.parse(o.body).map((x, i) => ({ index: i, artist_mbids: ['id~' + x.artist_credit_name], recording_mbid: 'r~' + x.recording_name.replace(/[,;]/g, '') })));
+        if (/metadata\\/recording/.test(u)) return J(Object.fromEntries(decodeURIComponent(/mbids=([^&]*)/.exec(u)[1]).split(',').map(id => [id, { recording: yearIn(id) ? { first_release_date: yearIn(id) + '-01-01' } : {} }])));
+        if (/metadata\\/artist/.test(u)) return J(decodeURIComponent(/artist_mbids=([^&]*)/.exec(u)[1]).split(',').map(id => ({ artist_mbid: id, tag: { artist: /Ska/.test(id) ? [{ tag: 'ska', count: 6 }, { tag: 'new wave', count: 5 }] : /Wave Act/.test(id) ? [{ tag: 'new wave', count: 4 }, { tag: 'synth pop', count: 5 }] : [] } })).filter(x => x.tag.artist.length));
+        if (/acousticbrainz/.test(u)) return J(Object.fromEntries(decodeURIComponent(/ids=(.*)/.exec(u)[1]).split(';').map(id => [id, { 0: { highlevel: { mood_sad: { all: { sad: /Gloom/.test(id) ? .8 : .2 } }, mood_happy: { all: { happy: .4 } } } } }])));
+        const a = /\\/artist\\/([^/?]+)$/.exec(u); if (a) return J({ nb_fan: /Tiny/.test(a[1]) ? 41 : 90000 });
+        return new Response('', { status: 404 }); };`);
+    const run = days => spawnSync(process.execPath, ['-r', W + '/stub.js', path.join(R, 'scripts/onair/build.js')], { env: { ...process.env, ONLY: 'S01,S05,S13,S14,S17', PREV: 'http://x/prev/onair.json', LAST: W + '/last', OUT: W + '/out/onair.json', DAYS: String(days) }, encoding: 'utf8', timeout: 60000 });
+    const yr = t => +(/\b((?:19|20)\d\d)\b/.exec(t) || [])[1] || 0, r = run(0); ok(r.status === 0, 'the job runs: ' + (r.stderr || '').slice(0, 300)); let j = JSON.parse(fs.readFileSync(W + '/out/onair.json', 'utf8')); const s = id => j.st[id].s, n = (id, re) => s(id).filter(x => re.test(x[0] + '|' + x[1])).length;
+    ok(n('S13', /Copy Cat/) === 0 && s('S13').length === 60, 'programs1: the copied lists of one person nobody follows bring nothing in: ' + n('S13', /Copy Cat/));
+    ok(n('S13', /Act ([0-9]|1\d|2[0-3])$/) >= 20, 'programs1: both lists by Deezer’s own editors count, though one account makes them: ' + n('S13', /Act ([0-9]|1\d|2[0-3])$/));
+    ok(n('S13', /Tiny Act/) === 1 && j.st.S13.a.length === 12 && !j.st.S13.a.includes('Tiny Act'), 'programs1: an artist 41 people follow is on the list and does not lead the station: ' + j.st.S13.a.slice(0, 3));
+    ok(n('S01', /Ska Band/) === 0 && n('S01', /Wave Act/) > 30, 'programs2: ska stays out of the synth station');
+    ok(n('S14', /Gloom/) >= 1 && !s('S14').slice(0, 10).some(x => /Gloom/.test(x[0])), 'programs2: nothing gloomy among the first ten of the bright station: ' + s('S14').findIndex(x => /Gloom/.test(x[0])));
+    ok(n('S14', /Wonderwall/) === 1 && n('S17', /Moonlight/) === 1, 'programs2: one song, one place, whoever plays it, and a work by its number');
+    ok(s('S17').every(x => x[6] === 200), 'each song has its length, for Live');
+    /* four nights in a row: neither half goes missing while its songs rest */
+    for (let d = 0; ; d++) {
+      const film = s('S17').map(x => /Scorer/.test(x[1])), disco = s('S05').filter(x => yr(x[0]) >= 1974 && yr(x[0]) <= 1983).length;
+      ok(film.filter(Boolean).length === 30 && film.length === 60 && film.every((f, i) => i < 3 || new Set(film.slice(i - 3, i + 1)).size === 2), `programs2, night ${d + 1}: one film score for each classical piece, in turns: ` + film.map(f => f ? 'F' : 'c').join(''));
+      ok(disco >= 10, `programs2, night ${d + 1}: ten real disco songs of 1974 to 1983 at least: ` + disco);
+      ok(['S01', 'S05', 'S13', 'S14', 'S17'].every(id => s(id).every((x, i, L) => !i || L[i - 1][1] !== x[1])), `programs2, night ${d + 1}: no artist twice in a row`);
+      if (d === 3) break; fs.rmSync(W + '/last', { recursive: true, force: true }); fs.renameSync(W + '/out', W + '/last'); const q = run(d + 1); if (q.status) { ok(false, q.stderr.slice(0, 300)); break } j = JSON.parse(fs.readFileSync(W + '/out/onair.json', 'utf8'));
+    }
     fs.rmSync(W, { recursive: true, force: true });
   };
   tests['programs4: On the air plays one new song in five, opens from its list, names who is new, and takes each new list in full'] = async () => {
