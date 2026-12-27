@@ -1,8 +1,9 @@
 /* web4: Cyren's page, kept on the device (web version only), so it opens at once and without internet. The newest page is fetched behind it and
-   used at the next open. The sign-in page, the account, music data and sound are never kept. Off switch: the setting SW_OFF on the server. */
+   used at the next open. The sign-in page, the account, music data and sound are never kept. Off switch: the setting SW_OFF on the server.
+   web1: CyPress lives at the same address and keeps copies of its own: only names that begin with 'cyren-' are ever deleted here. */
 const C = 'cyren-1', PAGE = 'page';
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim()).then(() => fresh('./').catch(() => {}))
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^cyren-/.test(x) && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim()).then(() => fresh('./').catch(() => {}))
   .then(() => caches.open(C)).then(c => Promise.all(['fonts/inter-latin-wght-normal.woff2', 'fonts/fraunces-latin.woff2', 'logo-1.webp'].map(f => c.add(f).catch(() => {})))).catch(() => {})));
 const tell = async t => { for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage({ cyren: t }); };
 /* the page itself (the server marks it x-cyren-app); anything else in its place means this device is not signed in */

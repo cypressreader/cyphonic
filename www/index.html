@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-px7+2qD1HsSAsI/sOq5dYg20q6p/2Vw32/ZdZeBMv90=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-G8Yby/fUKLgjhgD1+hSB3bSVquzeC2gw2bPlT3FHd1Q=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -4549,8 +4549,8 @@ async function apiPost(p,body,m='POST',tok){
 const DEVK='cyphonic.dev',devId=()=>{let k='';try{k=localStorage.getItem(DEVK)||''}catch(e){}if(!DB.dev){DB.dev=k||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));save()}if(k!==DB.dev)try{localStorage.setItem(DEVK,DB.dev)}catch(e){}return DB.dev};
 const devName=()=>{const u=navigator.userAgent,m=u.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/);return m&&!/^wv$|^K$/.test(m[1])?m[1].trim():/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android phone':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows computer':'A device'};
 let gateMode='in';
-/* web4: the web version keeps a copy of its page on the device (sw.js), thrown away when nobody is signed in */
-const swGo=()=>{const W=WEB&&navigator.serviceWorker;if(!W||!DB.tok)return;W.register('sw.js').catch(()=>{})},swDrop=()=>{if(WEB&&window.caches)caches.keys().then(k=>k.forEach(x=>caches.delete(x))).catch(()=>{})};
+/* web4: the web version keeps a copy of its page on the device (sw.js), thrown away when nobody is signed in (web1: only its own; CyPress has copies at the same address) */
+const swGo=()=>{const W=WEB&&navigator.serviceWorker;if(!W||!DB.tok)return;W.register('sw.js').catch(()=>{})},swDrop=()=>{if(WEB&&window.caches)caches.keys().then(k=>k.forEach(x=>/^cyren-/.test(x)&&caches.delete(x))).catch(()=>{})};
 /* without internet the Library is what there is to see, and it says so */
 const offLine=()=>{$('offL').hidden=!WEB||navigator.onLine!==false};
 addEventListener('online',offLine);addEventListener('offline',offLine);
