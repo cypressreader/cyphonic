@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-bfhj2vYP26kiCRRFVR+wSU6ZQ+h66GcviLIQC7AhMZM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-KkYzqOKzPYbC33bTlOw9lylUdrO/9rj+8DHP5Vywp/M=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -2634,7 +2634,9 @@ function moodLiked(st){const t=dialT(st),mid=moodId(st),L=[];if(t==null||!moodMi
  const n=rtOf(st).cands.size;L.sort((a,b)=>b[0]-a[0]).slice(0,60).forEach(([,c],i)=>{c.rank=i;addCand(st,c)});return rtOf(st).cands.size-n}
 /* a like's sound is often not known yet: it is asked for as the mood opens, and the line takes the liked songs in when it is */
 async function moodLoad(st){const L=Object.entries(DB.liked).filter(([,l])=>l&&l.t&&!l.so).sort((a,b)=>b[1].ts-a[1].ts).slice(0,150);essWant(L.map(([k,l])=>({k,t:l.t,a:l.a,r:l.r||''})));
- try{await loadSound(L.map(([,l])=>l.r))}catch(e){}if(curSt()!==st)return;if(moodLiked(st)&&!rtOf(st).loading&&st.queue.length>1){const n=st.queue[0],p=n.pin;n.pin=1;requeue(st,true);if(p)n.pin=p;else delete n.pin;renderUpNext()}}
+ try{await loadSound(L.map(([,l])=>l.r))}catch(e){}if(curSt()!==st)return;if(moodLiked(st)&&!rtOf(st).loading)refill1(st)}
+/* the line made anew behind the next song, which may be on its way to the player already */
+function refill1(st){const n=st.queue[0];if(!n||st.queue.length<2)return;const p=n.pin;n.pin=1;requeue(st,true);if(p)n.pin=p;else delete n.pin;renderUpNext()}
 function pickOne(st,ex,last,cnt){
  /* programs4: On the air opens on three songs of its list (a first song that will not play is followed by another of them), and of every five
     list songs one is new tonight, never the first */
@@ -7577,7 +7579,8 @@ async function tuneIn(st,find){
  if(bad){DB.stations=DB.stations.filter(s=>s!==st);loadingNow=false;const o=DB.stations.find(s=>s.id===w.was);DB.cur=o?o.id:null;wantPlay=false;
   if(o&&o.now){renderPlaying();if(w.on){wantPlay=true;au.play().catch(()=>{})}}else location.hash='start';toast(bad);save();return}
  return openStation(st,true)}
-/* programs2 (25 Dec review): the kinds and decades people type most start from artists everyone agrees define them; the rest ask the live lists */
+/* programs2 (25 Dec review): the kinds and decades people type most start from artists everyone agrees define them; the rest ask the live lists.
+   27 Dec review (speed2): every kind on Explore has its list, so its station can start at once */
 const TAGTOP={};`
 jazz=Miles Davis,John Coltrane,Bill Evans,Thelonious Monk,Herbie Hancock,Charles Mingus,Duke Ellington
 jazz:1950=Miles Davis,Thelonious Monk,Sonny Rollins,Art Blakey & The Jazz Messengers,Clifford Brown,Dave Brubeck,Chet Baker
@@ -7629,7 +7632,118 @@ reggae=Bob Marley & The Wailers,Peter Tosh,Toots & The Maytals,Jimmy Cliff,Burni
 bossa nova=Antônio Carlos Jobim,João Gilberto,Astrud Gilberto,Stan Getz,Nara Leão,Luiz Bonfá
 salsa=Héctor Lavoe,Celia Cruz,Willie Colón,Rubén Blades,El Gran Combo de Puerto Rico,Fania All-Stars
 classical=Yo-Yo Ma,Glenn Gould,Martha Argerich,Itzhak Perlman,Hilary Hahn,Lang Lang
-`.trim().split('\n').forEach(l=>{const [k,v]=l.split('=');TAGTOP[k]=v.split(/,(?! (?:Jr|Paul))/)});
+rock=Led Zeppelin,The Rolling Stones,Queen,Nirvana,Foo Fighters,U2,Red Hot Chili Peppers
+pop=Michael Jackson,Madonna,Taylor Swift,Ariana Grande,Dua Lipa,Bruno Mars,Lady Gaga
+rap=JAY-Z,Nas,Kendrick Lamar,Eminem,Drake,2Pac,Lil Wayne
+indie=Arctic Monkeys,Tame Impala,The Strokes,Vampire Weekend,Phoebe Bridgers,Mac DeMarco,Arcade Fire
+alternative=Radiohead,R.E.M.,The Smashing Pumpkins,Pixies,Beck,Weezer,The Cure
+dance=Daft Punk,Calvin Harris,Robyn,Kylie Minogue,David Guetta,Disclosure
+latin=Bad Bunny,Shakira,KAROL G,Marc Anthony,Celia Cruz,Juan Luis Guerra
+shoegaze=my bloody valentine,Slowdive,Ride,Lush,Cocteau Twins,Swervedriver
+dream pop=Beach House,Cocteau Twins,Mazzy Star,Galaxie 500,Cigarettes After Sex,Alvvays
+post punk=Joy Division,Gang of Four,Wire,Siouxsie and the Banshees,The Fall,Interpol
+punk=Ramones,The Clash,Sex Pistols,Black Flag,Dead Kennedys,Misfits,Bad Religion
+pop punk=blink-182,Green Day,Paramore,Sum 41,New Found Glory,The Offspring
+hardcore=Black Flag,Minor Threat,Bad Brains,Turnstile,Gorilla Biscuits,Converge
+emo=My Chemical Romance,American Football,Jimmy Eat World,Dashboard Confessional,Sunny Day Real Estate,Taking Back Sunday
+indie rock=The Strokes,Arctic Monkeys,Modest Mouse,Pavement,Interpol,Yo La Tengo,Built to Spill
+indie pop=Belle and Sebastian,Camera Obscura,The Shins,Alvvays,Clairo,Vampire Weekend
+indie folk=Bon Iver,Fleet Foxes,Iron & Wine,Sufjan Stevens,Phoebe Bridgers,The Lumineers
+alternative rock=Radiohead,The Smashing Pumpkins,Pixies,R.E.M.,Red Hot Chili Peppers,Weezer
+hard rock=AC/DC,Guns N' Roses,Van Halen,Aerosmith,Deep Purple,Black Sabbath
+psychedelic rock=Pink Floyd,Jimi Hendrix,Jefferson Airplane,The 13th Floor Elevators,Tame Impala,The Doors
+progressive rock=Yes,Genesis,King Crimson,Pink Floyd,Rush,Emerson, Lake & Palmer
+garage rock=The Sonics,The Stooges,The White Stripes,The Kingsmen,The Hives,The Seeds
+surf rock=The Beach Boys,Dick Dale,The Ventures,The Surfaris,Jan & Dean,The Chantays
+math rock=toe,Battles,Don Caballero,American Football,Slint,TTNG
+post rock=Explosions In the Sky,Mogwai,Sigur Rós,Godspeed You! Black Emperor,Tortoise,Do Make Say Think
+new wave=Talking Heads,Blondie,Duran Duran,The Cars,DEVO,New Order
+synthpop=Depeche Mode,Pet Shop Boys,The Human League,Eurythmics,CHVRCHES,Yazoo
+britpop=Oasis,Blur,Pulp,Suede,Elastica,Supergrass
+metal=Metallica,Black Sabbath,Iron Maiden,Pantera,Slipknot,Judas Priest,System of a Down
+heavy metal=Black Sabbath,Iron Maiden,Judas Priest,Metallica,Motörhead,Dio
+black metal=Darkthrone,Mayhem,Burzum,Immortal,Gorgoroth,Deafheaven
+death metal=Cannibal Corpse,Morbid Angel,Obituary,Death,Deicide,At the Gates
+thrash metal=Metallica,Slayer,Megadeth,Anthrax,Testament,Kreator
+doom metal=Black Sabbath,Candlemass,Electric Wizard,Saint Vitus,Windhand,Pentagram
+folk=Bob Dylan,Joan Baez,Simon & Garfunkel,Woody Guthrie,Joni Mitchell,Pete Seeger,Nick Drake
+americana=Gillian Welch,Lucinda Williams,Jason Isbell and the 400 Unit,Emmylou Harris,Steve Earle,John Prine
+bluegrass=Bill Monroe,Alison Krauss & Union Station,Flatt & Scruggs,The Stanley Brothers,Ralph Stanley,Billy Strings
+outlaw country=Willie Nelson,Waylon Jennings,Merle Haggard,Johnny Cash,Kris Kristofferson,David Allan Coe
+neo soul=Erykah Badu,D'Angelo,Maxwell,Jill Scott,Ms. Lauryn Hill,Musiq Soulchild
+funk=James Brown,Parliament,Sly & The Family Stone,Funkadelic,The Meters,Kool & The Gang
+r&b=Mary J. Blige,Usher,Aaliyah,SZA,Alicia Keys,Boyz II Men,TLC
+gospel=Mahalia Jackson,Kirk Franklin,The Staple Singers,CeCe Winans,Aretha Franklin,The Soul Stirrers
+bebop=Charlie Parker,Dizzy Gillespie,Bud Powell,Thelonious Monk,Clifford Brown,Sonny Stitt
+jazz fusion=Weather Report,Herbie Hancock,Return to Forever,Mahavishnu Orchestra,Pat Metheny,Chick Corea
+samba=Cartola,Beth Carvalho,Zeca Pagodinho,Clara Nunes,Paulinho da Viola,Martinho da Vila
+cumbia=Celso Piña,Los Ángeles Azules,La Sonora Dinamita,Totó la Momposina,Aniceto Molina,Selena
+reggaeton=Daddy Yankee,Bad Bunny,Don Omar,KAROL G,J Balvin,Wisin & Yandel
+latin pop=Shakira,Ricky Martin,Enrique Iglesias,Luis Miguel,Juanes,Selena
+mariachi=Vicente Fernández,Mariachi Vargas de Tecalitlán,Pedro Infante,Javier Solís,Rocío Dúrcal,Jorge Negrete
+flamenco=Paco de Lucía,Camarón de la Isla,Tomatito,Vicente Amigo,Estrella Morente,Diego El Cigala
+tango=Astor Piazzolla,Carlos Gardel,Osvaldo Pugliese,Aníbal Troilo,Juan D'Arienzo,Gotan Project
+dub=King Tubby,Lee "Scratch" Perry,Augustus Pablo,Scientist,Mad Professor,Dub Syndicate
+ska=The Skatalites,The Specials,Toots & The Maytals,Madness,Desmond Dekker,The Selecter
+dancehall=Sean Paul,Beenie Man,Buju Banton,Shabba Ranks,Vybz Kartel,Shenseea
+afrobeat=Fela Kuti,Tony Allen,Antibalas,Seun Kuti & Egypt 80,Femi Kuti,Ebo Taylor
+afrobeats=Burna Boy,Wizkid,Davido,Tems,Rema,Ayra Starr
+highlife=Osibisa,Ebo Taylor,E.T. Mensah,Chief Stephen Osita Osadebe,Pat Thomas,Prince Nico Mbarga
+amapiano=Kabza De Small,DJ Maphorisa,Uncle Waffles,Tyler ICU,Focalistic,Kelvin Momo
+hip hop=A Tribe Called Quest,Nas,JAY-Z,OutKast,Wu-Tang Clan,Kendrick Lamar
+trap=Future,Travis Scott,Migos,T.I.,Gucci Mane,Young Thug
+boom bap=Gang Starr,Pete Rock & C.L. Smooth,Mobb Deep,Black Moon,KRS-One,Nas
+drill=Chief Keef,Pop Smoke,G Herbo,Lil Durk,Headie One,Central Cee
+grime=Skepta,Dizzee Rascal,Wiley,Stormzy,Kano,JME
+lo fi=Nujabes,J Dilla,jinsang,idealism,Kupla,Tomppabeats
+trip hop=Massive Attack,Portishead,Tricky,Morcheeba,DJ Shadow,Sneaker Pimps
+house=Frankie Knuckles,Larry Heard,Masters At Work,Kerri Chandler,Disclosure,Inner City
+deep house=Larry Heard,Kerri Chandler,Moodymann,Theo Parrish,Lane 8,Ben Böhmer
+techno=Jeff Mills,Derrick May,Carl Craig,Robert Hood,Charlotte de Witte,Richie Hawtin
+trance=Paul van Dyk,Armin van Buuren,Tiësto,Above & Beyond,Ferry Corsten,Robert Miles
+drum and bass=Goldie,Roni Size,LTJ Bukem,Pendulum,Netsky,Chase & Status
+dubstep=Skream,Benga,Burial,Digital Mystikz,Skrillex,Mala
+garage=MJ Cole,Artful Dodger,Todd Edwards,Craig David,DJ Luck & MC Neat,Sunship
+ambient=Brian Eno,Stars of the Lid,Aphex Twin,Harold Budd,William Basinski,Tim Hecker
+downtempo=Bonobo,Thievery Corporation,Tycho,Zero 7,Air,Nightmares On Wax
+chillwave=Washed Out,Toro y Moi,Neon Indian,Tycho,Com Truise,Small Black
+vaporwave=Macintosh Plus,Saint Pepsi,Blank Banshee,George Clanton,Windows 96,Skylar Spence
+synthwave=Kavinsky,The Midnight,FM-84,Com Truise,Timecop1983,Gunship
+electronic=Daft Punk,The Chemical Brothers,Aphex Twin,Four Tet,Justice,Kraftwerk
+electropop=Robyn,CHVRCHES,Lady Gaga,La Roux,Charli xcx,Goldfrapp
+hyperpop=100 gecs,SOPHIE,Charli xcx,Dorian Electra,A. G. Cook,glaive
+idm=Aphex Twin,Autechre,Boards of Canada,Squarepusher,Venetian Snares,Plaid
+industrial=Nine Inch Nails,Ministry,Skinny Puppy,Throbbing Gristle,KMFDM,Einstürzende Neubauten
+krautrock=CAN,NEU!,Kraftwerk,Amon Düül II,Tangerine Dream,Popol Vuh
+k pop=BTS,BLACKPINK,TWICE,IU,Stray Kids,NewJeans,SEVENTEEN
+j pop=Hikaru Utada,Kenshi Yonezu,YOASOBI,Perfume,Ado,Official HIGE DANdism
+city pop=Tatsuro Yamashita,Mariya Takeuchi,Anri,Taeko Onuki,Toshiki Kadomatsu,Miki Matsubara
+bollywood=Arijit Singh,Shreya Ghoshal,A.R. Rahman,Kishore Kumar,Lata Mangeshkar,Pritam
+baroque=Trevor Pinnock,Academy of Ancient Music,Il Giardino Armonico,Jordi Savall,The English Concert,Andrew Manze
+opera=Luciano Pavarotti,Maria Callas,Plácido Domingo,Renée Fleming,Jonas Kaufmann,Anna Netrebko
+piano=Ludovico Einaudi,Yiruma,Bill Evans,Glenn Gould,Nils Frahm,Keith Jarrett
+soundtrack=Hans Zimmer,John Williams,Ennio Morricone,Howard Shore,James Horner,Danny Elfman
+singer songwriter=Joni Mitchell,James Taylor,Carole King,Leonard Cohen,Cat Stevens,Tracy Chapman
+acoustic=Jack Johnson,Tracy Chapman,Ben Howard,Iron & Wine,Damien Rice,José González
+yacht rock=Steely Dan,The Doobie Brothers,Christopher Cross,Toto,Michael McDonald,Kenny Loggins
+soft rock=Fleetwood Mac,Bread,Carpenters,James Taylor,Air Supply,Hall & Oates
+power pop=Big Star,Cheap Trick,Raspberries,Badfinger,Fountains of Wayne,Matthew Sweet
+celtic=The Chieftains,Enya,Clannad,Altan,Loreena McKennitt,Planxty
+new age=Enya,George Winston,Yanni,Kitaro,Deuter,Liquid Mind
+oldies=The Beach Boys,The Supremes,Sam Cooke,The Drifters,Buddy Holly,The Temptations
+edm=Avicii,Calvin Harris,Swedish House Mafia,Skrillex,Zedd,Martin Garrix
+dance pop=Dua Lipa,Kylie Minogue,Lady Gaga,Madonna,Britney Spears,Robyn
+phonk=Kordhell,DVRST,Pharmacist,DJ Smokey,Soudiere,INTERWORLD
+corridos=Los Tigres del Norte,Chalino Sánchez,Peso Pluma,Natanael Cano,Fuerza Regida,Junior H
+regional mexican=Banda MS de Sergio Lizárraga,Christian Nodal,Grupo Frontera,Los Tigres del Norte,Calibre 50,Ramón Ayala
+christian=Lauren Daigle,Casting Crowns,MercyMe,TobyMac,for KING & COUNTRY,Michael W. Smith
+worship=Hillsong Worship,Chris Tomlin,Elevation Worship,Bethel Music,Maverick City Music,Matt Redman
+big band=Glenn Miller,Duke Ellington,Count Basie,Benny Goodman,Tommy Dorsey,Buddy Rich
+standards=Frank Sinatra,Ella Fitzgerald,Tony Bennett,Nat King Cole,Billie Holiday,Sarah Vaughan
+easy listening=Burt Bacharach,Henry Mancini,Carpenters,Andy Williams,Herb Alpert & The Tijuana Brass,Perry Como
+classic country=Johnny Cash,Hank Williams,Patsy Cline,George Jones,Merle Haggard,Loretta Lynn,Tammy Wynette
+rock and roll=Chuck Berry,Little Richard,Elvis Presley,Jerry Lee Lewis,Buddy Holly,Fats Domino
+`.trim().split('\n').forEach(l=>{const [k,v]=l.split('=');TAGTOP[k]=v.split(/,(?! )/)});
 const kindTop=(tag,era)=>(TAGTOP[tag.toLowerCase().replace(/-/g,' ')+(era?':'+era:'')]||[]).filter(a=>!DB.banned[artistKey(a)]);
 /* does the kind make up a fair share of what fans tag this artist with? The Rolling Stones have a blues tag among many; Muddy Waters has little else */
 function tagShare(tags,tag,id){const k=tag.toLowerCase().replace(/-/g,' '),sq=k.replace(/ /g,'');let t=0,m=0;for(const g of tags||[]){if(g.artist_mbid&&id&&g.artist_mbid!==id)continue;const n=String(g.tag||'').toLowerCase().replace(/[-_]/g,' ').trim(),c=+g.count||1;if(!n||TAGSTOP.test(n))continue;t+=c;if((' '+n+' ').includes(' '+k+' ')||n.replace(/ /g,'').includes(sq))m+=c}return t?m/t:-1}
@@ -7650,23 +7764,27 @@ const tagLine=c=>{const L=kindTop(c.a,c.era),g=L.length?0:CACHE.get('tag4',c.a.t
 async function tagStation(tag,era){
  era=era||'';const sk='tag:'+tag.toLowerCase()+(era?':'+era:'');let st=DB.stations.find(s=>s.sk===sk);
  if(st&&st.tv){if(onNow(st))return;wantPlay=true;if(!keepable(st))au.pause();openStation(st,true);return}
- let lab=eraLab(era)+tag,yr=era;const old=st,known=kindTop(tag,era),live=tagLive(tag,era).catch(()=>0),fill=async()=>{
-  let got=await(known.length>4?Promise.race([live,sleep(TEST.fast?300:2500)]):live);
+ let lab=eraLab(era)+tag,yr=era,join=null;const old=st,known=kindTop(tag,era),live=tagLive(tag,era).catch(()=>0),fill=async()=>{
+  /* speed2 (27 Dec review: three seconds of silence, 5 to 8 on a slow line): three well-known artists are enough to start; the lesser-known ones join when their list is here (join, below) */
+  let got=await(known.length>2?Promise.race([live,sleep(0)]):live);
   /* a true 50s when there is enough of it; else the 50s and 60s together, and it says so */
   if(era==='1950'&&!known.length&&!(got&&got.all.length>2)){got=await tagLive(tag,yr='1960').catch(()=>0);lab=eraLab('1960-')+tag}
   /* 5.9: every artist the kind's songs came from is kept (tagA), so Tune it can tell a shoegaze band from a fans-also-play one */
   const ok=a=>!DB.banned[artistKey(a)],seeds=[],add=(L,n)=>{for(const a of L||[])if(seeds.length<n&&ok(a)&&!seeds.some(x=>artistKey(x)===artistKey(a)))seeds.push(a)},kindA=g=>[...new Set(known.concat(seeds,g&&g.all||[]).map(artistKey))];
-  add(known,3);add(got&&(known.length?got.small:got.top),5);add(known,5);add(got&&got.all,5);
+  add(known,3);if(got||known.length<3){add(got&&(known.length?got.small:got.top),5);add(known,5);add(got&&got.all,5)}
   if(seeds.length<2)return `Couldn’t find ${lab} just now.`;
   const S=seeds.map(a=>({type:'artist',a})),desc=`Artists fans file under ${tag}${yr?(yr==='1960'?', up to 1969':`, ${yr} to ${+yr+9}`):''}: ${seeds.slice(0,3).join(', ')} and others.`;
   if(old){/* made before the scale was put right: it starts again from the artists who define it; the ones you added stay */
    au.pause();st.seeds=S.concat(st.seeds.filter(s=>s.v));st.now=null;st.queue=[];delete st.g;delete st.fp;delete st.br;delete RT[st.id];try{localStorage.removeItem(POOL+st.id)}catch(e){}}
   else{st.seeds=S;st.name=lab+' radio';if(yr)st.era=yr}
   st.tagA=kindA(got);st.desc=desc;st.tv=4;
-  if(!got)live.then(g=>{if(g){st.tagA=kindA(g);rtOf(st).relN='';save()}})};
- if(!old){st={id:'s'+nowMs().toString(36)+'tg',sk,name:lab+' radio',seeds:[{type:'artist',a:tag}],mode:'familiar',adv:30,aw:{},energy:3,when:nowMs(),now:null,queue:[],saved:false,fresh:1};return tuneIn(st,fill)}
+  /* the song playing and the next one stay; from the third on the lesser-known artists are mixed in. No list (nobody answered): two more well-known ones */
+  if(!got)join=()=>live.then(async g=>{if(!DB.stations.includes(st))return;const n0=st.seeds.length,has=a=>st.seeds.some(s=>artistKey(s.a)===artistKey(a)),new2=(g&&g.small||[]).concat(known).filter((a,i,A)=>ok(a)&&!has(a)&&A.findIndex(b=>artistKey(b)===artistKey(a))===i).slice(0,2);
+   st.seeds.push(...new2.map(a=>({type:'artist',a})));if(g)st.tagA=kindA(g);save();if(!RT[st.id]||!new2.length)return;rtOf(st).relN='';rtOf(st).keep=1;
+   await Promise.all(st.seeds.slice(n0).map(s=>loadSeed(st,s,'')));for(let i=0;i<100&&rtOf(st).loading;i++)await sleep(100);if(curSt()===st)refill1(st)}).catch(()=>{})};
+ if(!old){st={id:'s'+nowMs().toString(36)+'tg',sk,name:lab+' radio',seeds:[{type:'artist',a:tag}],mode:'familiar',adv:30,aw:{},energy:3,when:nowMs(),now:null,queue:[],saved:false,fresh:1};const p=tuneIn(st,fill);p.then(()=>join&&join(),()=>{});return p}
  toast(`Finding ${lab}…`);if(await fill()){openStation(st,true);return}
- wantPlay=true;if(!keepable(st))au.pause();openStation(st,true);
+ wantPlay=true;if(!keepable(st))au.pause();await openStation(st,true);if(join)join();
 }
 /* around the world, by decade: the country's artists who began then, the most-played first */
 /* world6: who to play from each decade, eight a country, written by hand (country: 1950s|1960s|...|2010s), checked to have songs. The old search by birthday began Japan's 1980s with

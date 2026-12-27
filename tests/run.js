@@ -1824,7 +1824,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['25 Dec review: a kind of music starts from the artists who define it, and the 50s are the 50s'] = async () => {
     const { ctx, page } = await open({ test: { fast: true }, mock: { audioSeconds: 60 } });
     /* a made-up ListenBrainz: 0-15 is what everyone plays, 60-100 almost nobody. One famous band is only a little bit of the kind */
-    const r = await S(page, async () => { const o = { asks: [] }, W = [['Famous A', 9e6, .5, 5], ['Famous B', 8e6, .5, 5], ['Famous C', 7e6, .5, 5], ['Stones', 4e7, .05, 5], ['Small D', 5e5, .8, 30], ['Small E', 4e5, .8, 30], ['Techno Nobody', 40, .9, 80]], g0 = getJSON, f0 = window.fetch;
+    const r = await S(page, async () => { delete TAGTOP.shoegaze; /* as a kind without a list */ const o = { asks: [] }, W = [['Famous A', 9e6, .5, 5], ['Famous B', 8e6, .5, 5], ['Famous C', 7e6, .5, 5], ['Stones', 4e7, .05, 5], ['Small D', 5e5, .8, 30], ['Small E', 4e5, .8, 30], ['Techno Nobody', 40, .9, 80]], g0 = getJSON, f0 = window.fetch;
       getJSON = async (u, x) => { if (/lb-radio\/tags/.test(u)) { const q = new URL(u).searchParams, lo = +q.get('pop_begin'), hi = +q.get('pop_end'); o.asks.push(lo + '-' + hi); return W.map((w, i) => [w, i]).filter(([w]) => w[3] >= lo && w[3] < hi).map(([, i]) => ({ recording_mbid: 'r' + i })); }
         if (/metadata\/recording/.test(u)) { const out = {}; for (const id of new URL(u).searchParams.get('recording_mbids').split(',')) { const w = W[+id.slice(1)]; if (w) out[id] = { artist: { artists: [{ name: w[0], artist_mbid: 'm' + w[0] }] }, recording: { first_release_date: '1965' }, tag: { artist: [{ tag: 'shoe-gaze', count: Math.round(w[2] * 100), artist_mbid: 'm' + w[0] }, { tag: 'thinkind', count: Math.round(w[2] * 100), artist_mbid: 'm' + w[0] }, { tag: 'pop', count: Math.round(200 - w[2] * 200), artist_mbid: 'm' + w[0] }] } }; } return out; }
         return g0(u, x); };
@@ -6751,11 +6751,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.fill('#kindQ', 'shoeg'); await page.click('#kindL [data-kind=Shoegaze]'); ok(await page.evaluate(() => curView === 'playing' || location.hash === '#playing'), 'a tap opens the player');
     await ctx.close();
   };
+  tests['27 Dec: a kind of music starts at once from its well-known artists, and the lesser-known join when their list arrives'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    const none = await S(page, () => TAGS.filter(t => kindTop(t, '').length < 3)); eq(none.join(), '', 'every kind on Explore has its artists');
+    ok(await S(page, () => TAGS.every(t => { const L = kindTop(t, '').map(artistKey); return new Set(L).size === L.length; })), 'none named twice');
+    /* the list is slow, as on a poor connection */
+    await S(page, () => { TAGTOP.shoegaze = ['Fleetwood Mac', 'Oasis', 'Radiohead', 'Coldplay', 'The Killers']; window.__go = 0; const g = getJSON; getJSON = async (u, o) => { if (/lb-radio\/tags/.test(u)) while (!window.__go) await sleep(30); return g(u, o); };
+    });
+    await page.waitForSelector('#v-start.on'); await S(page, () => { tagStation('Shoegaze', ''); });
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'tag:shoegaze' && s.now && !s.tuning; }, null, { timeout: 6000 }).catch(() => {});
+    const a = await S(page, () => { const s = window.__cy.curSt(); return { go: window.__go, now: s && s.now && s.now.k, seeds: s ? s.seeds.map(x => x.a).join() : '' }; }); ok(a.go === 0 && a.now, 'the first song is there before the list: ' + JSON.stringify(a)); eq(a.seeds, 'Fleetwood Mac,Oasis,Radiohead', 'from three well-known artists');
+    await waitQueue(page, 3); await page.waitForFunction(() => !rtOf(window.__cy.curSt()).loading, null, { timeout: 8000 }); const q0 = await S(page, () => window.__cy.curSt().queue[0].k);
+    await S(page, () => { window.__go = 1; }); await page.waitForFunction(() => window.__cy.curSt().seeds.length === 5, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => !rtOf(window.__cy.curSt()).loading, null, { timeout: 8000 }); await page.waitForTimeout(400);
+    const b = await S(page, () => { const s = window.__cy.curSt(); return { n: s.seeds.length, now: s.now.k, q0: s.queue[0].k, pin: !!s.queue[0].pin, kind: (s.tagA || []).length, all: s.seeds.every(x => s.tagA.includes(artistKey(x.a))), tags: s.seeds.map((x, i) => seedTag(s, i)).join('') }; });
+    ok(b.n === 5 && b.all && !b.tags, 'then two more join, as artists of the kind: ' + JSON.stringify(b)); ok(b.now === a.now && b.q0 === q0 && !b.pin, 'the song playing and the next one stay: ' + JSON.stringify([a.now, b.now, q0, b.q0, b.pin])); ok(b.kind > 5, 'the kind knows all its artists');
+    await ctx.close();
+  };
   tests['search8: a kind opens the player at once, one row a song, albums, recents that play'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4); const was = await S(page, () => window.__cy.curSt().id);
     /* the answer is slow: the player is there meanwhile, and its buttons do nothing */
-    await S(page, () => { const g = getJSON; window.__go = 0; getJSON = async (u, o) => { if (/lb-radio\/tags/.test(u)) while (!window.__go) await sleep(30); return g(u, o); }; });
+    await S(page, () => { const g = getJSON; window.__go = 0; /* two kinds without a list of their own, so they wait for the answer */ delete TAGTOP.shoegaze; delete TAGTOP.vaporwave; getJSON = async (u, o) => { if (/lb-radio\/tags/.test(u)) while (!window.__go) await sleep(30); return g(u, o); }; });
     await page.goto(page.url().split('#')[0] + '#start'); await search(page, 'shoegaze'); await page.click('#results [data-ty=tag]');
     await page.waitForFunction(() => curView === 'playing' && document.getElementById('title').textContent === 'Tuning in…', null, { timeout: 1500 }); eq(await page.locator('#stName').innerText(), 'Shoegaze radio', 'the player opens before the answer, named'); await shot(page, 'tuning-in');
     const snap = () => S(page, () => JSON.stringify([Object.keys(window.__cy.DB.liked).length, window.__cy.DB.hist.length, window.__cy.curSt().queue.length, document.getElementById('sheet').classList.contains('show')]));
