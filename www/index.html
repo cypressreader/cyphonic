@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-IRWcS0kbL9xq2bHTEa9LFcQeRHEZBwVN05Cl5jIvKh4=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-jBM4WPE4BOOyt3WmkPDV7C+DRDX0lh1CnqGiWAH4Kac=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -6164,9 +6164,9 @@ function saveAllLiked(){
 }
 function unlike(k){
  const l=DB.liked[k];if(!l)return;const ar=touchArtist(l.a,l.it),w=ar.w;
- delete DB.liked[k];if(!l.so)ar.w=Math.max(ar.w-(l.src==='import'?BRW:1),0);save();
+ delete DB.liked[k];if(l.by)brCred(l,-1);else if(!l.so)ar.w=Math.max(ar.w-(l.src==='import'?BRW:1),0);save();
  const again=()=>{if(sheetKind==='liked')resheet(likedSheet());renderStations();renderStart();if(curSt())renderPlaying()};again();
- toast(`Like removed from ${l.t}.`,()=>{DB.liked[k]=l;ar.w=w;save();again()});
+ toast(`Like removed from ${l.t}.`,()=>{DB.liked[k]=l;if(l.by)brCred(l,1);ar.w=w;save();again()});
 }
 let plEdit=false,plOpen='';
 const mini='min-width:44px;min-height:44px;border:1px solid var(--line);background:none;border-radius:8px;color:var(--ink);flex:none;font-size:20px';
@@ -6434,22 +6434,33 @@ function stOffer(x){stIn=x;openSheet('A station for you',`<section><p class="sub
 
 /* ---------- library2: bring in a list of songs, pasted, shared or from a file ---------- */
 const BRMAX=1000;let BR={};
-const brNew=o=>BR=Object.assign({rows:[],skip:0,rep:0,more:0,swap:false,name:'',txt:'',file:'',named:false},o||{});
+const brNew=o=>BR=Object.assign({rows:[],pls:[],apart:true,skip:0,rep:0,more:0,swap:false,name:'',txt:'',file:'',named:false},o||{});
 const brCut=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,200);
 /* a spreadsheet kept as text: quotes, and line ends inside them */
 function brCsv(s,d){const R=[];let r=[],c='',q=false;for(let i=0;i<s.length;i++){const ch=s[i];if(q){if(ch==='"'){if(s[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"'&&!c.trim())q=true,c='';else if(ch===d){r.push(c);c=''}else if(ch==='\n'){r.push(c);R.push(r);r=[];c=''}else c+=ch}
  if(c||r.length){r.push(c);R.push(r)}return R.map(r=>r.map(brCut)).filter(r=>r.some(Boolean))}
-const BRT=/^(track|song|title|name|track ?name|track ?title|song ?name|song ?title)$/i,BRA=/^(artists?|artist ?names?(\(s\))?|artist ?\(s\)|performers?|track ?artists?|band)$/i,BRP=/^playlist ?name$/i;
+const BRT=/^(track|song|title|name|track ?name|track ?title|song ?name|song ?title)$/i,BRA=/^(artists?|artist ?names?(\(s\)| ?1)?|artist ?\(s\)|performers?|track ?artists?|band)$/i,BRP=/^playlist ?name$/i;
+/* library2 (27 Dec review): the title and the artist on lines of their own. Copied from a page, each song is a block that ends in its length or starts with its number, with
+   the album and a date after the artist; else the lines go two by two. null: this list has both on one line */
+function brPairs(L,clean,dash){const time=/^\(?\d{1,2}:\d\d(:\d\d)?\)?$/,num=/^\d{1,4}\.?$/,junk=/^(e|explicit|video|lyrics|https?:\/\/\S*)$/i,
+  W=L.filter(l=>!time.test(l)&&!num.test(l)&&!junk.test(l)),nd=W.filter(l=>dash(clean(l))).length,cut=[time,num].find(x=>L.filter(l=>x.test(l)).length>2),o={R:[],skip:0,name:''};
+ if(cut&&nd<W.length*.35){let b=[],n=0;const end=()=>{if(b.length>1){o.R.push([b.slice(0,2).map(brCut)]);n++}else o.skip+=b.length;b=[]};
+  for(const l of L){if(cut===time&&time.test(l))end();else if(num.test(l)){if(cut===num)end();else b=[]}else if(!junk.test(l))b.push(l)}if(cut===num)end();else o.skip+=b.length;return n>2?o:null}
+ if(W.length%2&&/:$/.test(W[0]||''))o.name=W.shift().replace(/:$/,'').slice(0,60);
+ if(W.length<6||W.length%2||nd>=W.length*.1)return null;
+ for(let i=0;i<W.length;i+=2)o.R.push([[brCut(W[i]),brCut(W[i+1])]]);return o}
 /* what a text holds: rows of a title and an artist, how many lines could not be read, and a name if it carries one. Which side is the artist: said by the columns' names or
    by the word by; else the side that repeats, or that Cyren knows */
 function brParse(txt){
- const s=String(txt||'').replace(/^\ufeff/,'').replace(/\r\n?/g,'\n').slice(0,3e6),L=s.split('\n').map(l=>l.trim()).filter(Boolean),o={rows:[],skip:0,rep:0,more:0,name:''};if(!L.length)return o;
- let R=[],head=null;
- for(const d of [',','\t',';']){const h=brCsv(L[0],d)[0]||[],t=h.findIndex(x=>BRT.test(x)),a=h.findIndex(x=>BRA.test(x));if(t>=0&&a>=0){head={d,t,a,p:h.findIndex(x=>BRP.test(x))};break}}
- if(head){const G=brCsv(s,head.d).slice(1),P=new Set();for(const r of G){const a=(r[head.a]||'').split(';')[0].trim(),t=r[head.t]||'';if(head.p>=0&&r[head.p])P.add(r[head.p]);if(t&&a)R.push([t,a,1]);else o.skip++}if(P.size===1)o.name=[...P][0].slice(0,60)}
+ const s=String(txt||'').replace(/^\ufeff/,'').replace(/\r\n?/g,'\n').slice(0,3e6),L=s.split('\n').map(l=>l.trim()).filter(Boolean),o={rows:[],skip:0,rep:0,more:0,name:'',pls:[]};if(!L.length)return o;
+ let R=[],head=null,B=null;
+ for(const i of [0,1])for(const d of [',','\t',';']){const h=!head&&L[i]&&brCsv(L[i],d)[0]||[],t=h.findIndex(x=>BRT.test(x)),a=h.findIndex(x=>BRA.test(x));if(t>=0&&a>=0)head={i,d,t,a,p:h.findIndex(x=>BRP.test(x))}}/* some files have their own name above the headings */
+ if(head){const G=brCsv(s,head.d).slice(head.i+1),P=new Set();for(const r of G){const a=(r[head.a]||'').split(';')[0].trim(),t=r[head.t]||'';if(head.p>=0&&r[head.p])P.add(r[head.p]);if(t&&a)R.push([t,a,1,(head.p>=0&&r[head.p]||'').slice(0,60)]);else o.skip++}if(P.size===1)o.name=[...P][0].slice(0,60);else o.pls=[...new Set(R.map(r=>r[3]))]}
+ else if(/^video id\b/i.test(L[0]))o.skip=L.length-1;/* YouTube Music's files for single playlists hold no names of songs */
  else{const tab=L.filter(l=>l.includes('\t')).length>L.length*.6,num=x=>/^[\d\s.:,$%/-]*$/.test(x),sep=/\s+[-–—]\s+|\s+\|\s+/;
   const clean=l=>l.replace(/https?:\/\/\S+/g,'').replace(/^\s*(\d{1,4}[.)]|[-•*·])\s+/,'').replace(/\s+\(?\d{1,2}:\d\d\)?$/,'').trim(),dash=l=>sep.test(l)||/\s+by\s+/i.test(l),com=!tab&&L.filter(l=>dash(clean(l))).length<L.length*.3&&L.filter(l=>l.includes(',')).length>L.length*.6;
-  L.forEach((l0,i)=>{const l=clean(l0);if(!l){o.skip++;return}let p;
+  if(!tab&&!com)B=brPairs(L,clean,dash);
+  if(B){R=B.R;o.skip=B.skip;o.name=B.name}else L.forEach((l0,i)=>{const l=clean(l0);if(!l){o.skip++;return}let p;
    if(tab)p=l0.split('\t').map(x=>x.trim()).filter(x=>x&&!num(x)).slice(0,2);
    else if(com)p=(brCsv(l,',')[0]||[]).filter(x=>x&&!num(x)).slice(0,2);
    else if(sep.test(l))p=l.split(sep).filter(Boolean);else{const m=l.match(/^["“]?(.+)\s+by\s+(.+)$/i);if(m){m[1]=m[1].replace(/["”]$/,'');R.push([brCut(m[1]),brCut(m[2]),1]);return}p=[l]}
@@ -6457,19 +6468,20 @@ function brParse(txt){
  /* one answer for the whole list */
  const D=R.filter(r=>!r[2]).map(r=>r[0]);if(D.length){const A=D.map(p=>artistKey(p[0])),Z=D.map(p=>artistKey(p[p.length-1])),n=X=>new Set(X).size,kn=X=>X.filter(k=>(DB.artists[k]||{}).p||(DB.artists[k]||{}).w).length;
   const first=n(A)!==n(Z)&&Math.max(n(A),n(Z))-Math.min(n(A),n(Z))>=Math.max(1,D.length*.05)?n(A)<n(Z):kn(A)>kn(Z);
-  R=R.map(r=>{if(r[2])return r;const p=r[0];return first?[p.slice(1).join(' - '),p[0]]:[p.slice(0,-1).join(' - '),p[p.length-1]]})}
- const seen=new Set();for(const [t,a] of R){const k=keyOf(t,a);if(k==='|'||!t||!a){o.skip++;continue}if(seen.has(k)){o.rep++;continue}seen.add(k);if(o.rows.length>=BRMAX){o.more++;continue}o.rows.push([t,a])}
+  R=R.map(r=>{if(r[2])return r;const p=r[0];if(B)return first?[p[1],p[0]]:p;return first?[p.slice(1).join(' - '),p[0]]:[p.slice(0,-1).join(' - '),p[p.length-1]]})}
+ const seen=new Set(),many=o.pls.length>1;for(const [t,a,,pl] of R){let k=keyOf(t,a);if(k==='|'||!t||!a){o.skip++;continue}if(many)k+='\n'+pl;if(seen.has(k)){o.rep++;continue}seen.add(k);if(o.rows.length>=BRMAX){o.more++;continue}o.rows.push(many?[t,a,pl]:[t,a])}
  return o}
-const brRows=()=>BR.rows.map(([t,a])=>BR.swap?{t:a,a:t}:{t,a});
+const brRows=()=>{const seen=new Set();return BR.rows.map(([t,a,pl])=>Object.assign(BR.swap?{t:a,a:t}:{t,a},{pl})).filter(x=>brApart()||x.pl===undefined||!seen.has(keyOf(x.t,x.a))&&seen.add(keyOf(x.t,x.a)))},brApart=()=>BR.pls.length>1&&BR.apart;/* put together, a song on two of the playlists is there once */
 function brCheck(){const R=brRows(),n=R.length;if(!n)return BR.txt||BR.file?`<section><p class="sub">No songs found yet. Put the title and the artist on each line, like Holocene - Bon Iver.</p></section>`:'';
  const sk=[BR.skip&&`${BR.skip===1?'1 line':BR.skip.toLocaleString()+' lines'} skipped`,BR.rep&&`${BR.rep===1?'1 repeat':BR.rep.toLocaleString()+' repeats'} left out`,BR.more&&`the first ${BRMAX.toLocaleString()} are kept`].filter(Boolean).join(', ');
  return `<section><p class="brn"><b>${n===1?'1 song':n.toLocaleString()+' songs'} found</b>${sk?`<small>${sk[0].toUpperCase()+sk.slice(1)}</small>`:''}</p><ul class="list lrows">${R.slice(0,5).map(x=>`<li class="lrow sgr"><span class="row"><span class="thumb">${thumbOf({k:keyOf(x.t,x.a),t:x.t,a:x.a})}</span><span class="meta"><b>${esc(x.t)}</b><small>${esc(x.a)}</small></span></span></li>`).join('')}</ul>
  <div class="btns"><button class="btn" data-o="brswap" aria-pressed="${BR.swap}">Swap title and artist</button></div></section>
- <div class="brk"><label for="brN">Name</label><input id="brN" autocomplete="off" maxlength="60" placeholder="My playlist" value="${esc(BR.name)}"></div>
- <button class="btn solid brb" data-o="brteach">Keep and teach Cyren my taste</button><button class="btn brb" data-o="brkeep">Keep as a playlist</button><p class="fine">Teaching counts gently, at most three songs by each artist, and you can take it back.</p>`}
+ ${BR.pls.length>1?`<section><label class="kv srow" style="cursor:pointer"><span><b>${BR.pls.length} playlists found. Keep them apart</b><small>${esc(BR.pls.slice(0,4).map(n=>n||'No name').join(', ')+(BR.pls.length>4?` and ${BR.pls.length-4} more`:''))}</small></span><input type="checkbox" role="switch" name="brap" ${BR.apart?'checked':''}></label></section>`:''}
+ <div class="brk"${brApart()?' hidden':''}><label for="brN">Name</label><input id="brN" autocomplete="off" maxlength="60" placeholder="My playlist" value="${esc(BR.name)}"></div>
+ <button class="btn solid brb" data-o="brteach">Keep and teach Cyren my taste</button><button class="btn brb" data-o="brkeep">${brApart()?`Keep as ${BR.pls.length} playlists`:'Keep as a playlist'}</button><p class="fine">Teaching counts gently, at most three songs by each artist, and you can take it back.</p>`}
 const brSheet=()=>`<section><label for="brT" class="sub" style="display:block;margin:0 0 8px">Paste songs, one on each line</label><textarea id="brT" class="aiT" rows="6" spellcheck="false" autocapitalize="off" placeholder="Holocene - Bon Iver&#10;Dreams - Fleetwood Mac">${esc(BR.txt)}</textarea>
  <div class="btns"><button class="btn" data-o="brfile">Choose a file</button><button class="btn quiet" data-o="brhelp">How do I get a file?</button></div><input type="file" id="brF" accept=".csv,.txt,.tsv,text/*,application/csv,application/vnd.ms-excel,application/octet-stream" aria-label="Choose a list of songs" hidden><p class="sub" id="brFn">${BR.file?'From '+esc(BR.file):''}</p></section><div id="brC" role="group" aria-label="What Cyren found">${brCheck()}</div><p class="vh" role="status" id="brS"></p>`;
-function brRead(txt,o){const p=brParse(txt),nm=BR.named?BR.name:p.name||(o&&o.name)||'';Object.assign(BR,p,{swap:false,name:nm},o&&{file:o.file})}
+function brRead(txt,o){const p=brParse(txt),nm=BR.named?BR.name:p.name||(o&&o.name)||'';Object.assign(BR,p,{swap:false,apart:true,name:nm},o&&{file:o.file})}
 function brDraw(){if(!$('brC'))return;$('brC').innerHTML=brCheck();$('brFn').textContent=BR.file?'From '+BR.file:'';$('brS').textContent=BR.rows.length?`${BR.rows.length===1?'1 song':BR.rows.length+' songs'} found`:''}
 function brOpen(from,txt){brNew({txt:txt||''});if(txt)brRead(txt);openSheet('Bring in a playlist',brSheet(),from||null,'bring')}
 /* a file is judged by what is in it, not by its name: phones label these files oddly */
@@ -6479,16 +6491,22 @@ async function brFile(f){if(f.size>3e6){toast('That file is too big to be a list
  if(/^\s*\{/.test(s)&&/"app"\s*:\s*"cyphonic"/.test(s)){toast('That’s a Cyren backup. Restore it in Settings.');return}if(s.includes('\u0000')){toast('That file isn’t a list of songs.');return}
  BR.txt='';brRead(s,{file:String(f.name||'your file').slice(0,80),name:String(f.name||'').replace(/\.[a-z0-9]{1,5}$/i,'').replace(/[_-]+/g,' ').trim().slice(0,60)});if($('brT'))$('brT').value='';brDraw();
  if(!BR.rows.length)toast('Cyren found no songs in that file.')}
-function brKeep(teach){const R=brRows();if(!R.length)return;const name=(($('brN')||{}).value||'').trim()||'My playlist',now=nowMs(),p={id:'p'+now.toString(36),name,kind:'mine',ts:now,tracks:R.map(x=>({t:x.t,a:x.a,url:'',alb:''}))};
- DB.playlists.unshift(p);let n=0;if(teach){p.bt=now;const per={};R.forEach((x,i)=>{const k=keyOf(x.t,x.a),ak=artistKey(x.a);if(DB.liked[k]||DB.disliked[k]||DB.banned[ak]||(per[ak]=per[ak]||0)>=3)return;per[ak]++;n++;
-   DB.liked[k]={t:x.t,a:x.a,r:'',art:'',url:'',alb:'',ts:now-i,src:'import',bt:now};const ar=touchArtist(x.a);ar.w=(ar.w||0)+BRW})}
- save();brNew();renderStations();renderStart();plEdit=false;shStack=[];closeSheet();openSheet(p.name,playlistSheet(p),null,'playlist');
- toast(n?`${name} is in your Library, and Cyren learned from ${n===1?'1 song':n+' songs'}.`:`${name} is in your Library.`,()=>{if(teach)brUnteach(p);DB.playlists=DB.playlists.filter(x=>x!==p);save();if(sheetKind==='playlist'&&plOpen===p.id)closeSheet();renderStations();renderStart()})}
+/* who a song on the list is by, for teaching: the first artist, and a guest only when Cyren knows that name. A name Cyren knows as it is, or one that reads as a band
+   (Earth, Wind & Fire; Tyler, The Creator; Simon & Garfunkel), stays whole */
+function brActs(a,solo){const kn=n=>solo.has(artistKey(n))||!!(DB.artists[artistKey(n)]||{}).n,P=String(a).split(/\s*(?:,\s|;|&|\+|\bx\b|\bwith\b|\bfeat\.?|\bft\.?|\bfeaturing\b)\s*/i).map(x=>x.trim()).filter(Boolean);
+ if(P.length<2||!/,\s/.test(a)&&kn(a)||/,\s+the\b/i.test(a)||/\s(&|\+|x|with)\s/i.test(a)&&!kn(P[0]))return [a];return [P[0],...P.slice(1).filter(kn)]}
+const brCred=(l,d)=>{for(const n of l.by||[l.a]){const x=touchArtist(n);const w=Math.round((x.w+d*BRW)*100)/100;x.w=d<0?Math.max(w,0):w}};
+function brKeep(teach){const R=brRows();if(!R.length)return;const now=nowMs(),many=brApart(),name=many?BR.pls.length+' playlists':(($('brN')||{}).value||'').trim()||'My playlist',
+  PL=(many?BR.pls:[null]).map((g,i)=>({id:'p'+(now+i).toString(36),name:many?g||'My playlist':name,kind:'mine',ts:now-i,...(teach?{bt:now+i}:{}),tracks:R.filter(x=>!many||x.pl===g).map(x=>({t:x.t,a:x.a,url:'',alb:''}))})).filter(p=>p.tracks.length),p=PL[0];
+ DB.playlists.unshift(...PL);let n=0;if(teach){const per={},solo=new Set(R.filter(x=>!/[,&;+]/.test(x.a)).map(x=>artistKey(x.a)));R.forEach((x,i)=>{const k=keyOf(x.t,x.a),by=brActs(x.a,solo),ak=artistKey(by[0]);if(DB.liked[k]||DB.disliked[k]||DB.banned[ak]||DB.banned[artistKey(x.a)]||(per[ak]=per[ak]||0)>=3)return;per[ak]++;n++;
+   DB.liked[k]={t:x.t,a:x.a,r:'',art:'',url:'',alb:'',ts:now-i,src:'import',bt:now+(many?BR.pls.indexOf(x.pl):0)};if(by[0]!==x.a)DB.liked[k].by=by;brCred(DB.liked[k],1)})}
+ save();brNew();renderStations();renderStart();plEdit=false;shStack=[];closeSheet();if(many){location.hash='stations'}else openSheet(p.name,playlistSheet(p),null,'playlist');const is=many?'are':'is';
+ toast(n?`${name} ${is} in your Library, and Cyren learned from ${n===1?'1 song':n+' songs'}.`:`${name} ${is} in your Library.`,()=>{if(teach)PL.forEach(brUnteach);DB.playlists=DB.playlists.filter(x=>!PL.includes(x));save();if(sheetKind==='playlist'&&plOpen===p.id)closeSheet();renderStations();renderStart()})}
 /* a taught song counts for less than a like of your own; taking it back undoes every one of the batch still standing */
 const BRW=.4;
-function brUnteach(p){for(const k in DB.liked){const l=DB.liked[k];if(l.src!=='import'||l.bt!==p.bt)continue;delete DB.liked[k];const ak=artistKey(l.a),ar=DB.artists[ak];if(ar){ar.w=Math.round((ar.w-BRW)*100)/100;if(!ar.w&&!ar.p)delete DB.artists[ak]}}delete p.bt;save()}
+function brUnteach(p){for(const k in DB.liked){const l=DB.liked[k];if(l.src!=='import'||l.bt!==p.bt)continue;delete DB.liked[k];for(const n of l.by||[l.a]){const ak=artistKey(n),ar=DB.artists[ak];if(ar){ar.w=Math.round((ar.w-BRW)*100)/100;if(!ar.w&&!ar.p)delete DB.artists[ak]}}}delete p.bt;save()}
 $('sheetBody').addEventListener('input',e=>{if(e.target.id==='brN'){BR.name=e.target.value;BR.named=true}if(e.target.id==='brT'){BR.txt=e.target.value;clearTimeout(brOpen.t);brOpen.t=setTimeout(()=>{if(!$('brT'))return;if(/#pl=[zj]/.test(BR.txt)){plParse(BR.txt).then(plGot);return}brRead(BR.txt,{file:'',name:''});brDraw()},TEST.fast?20:250)}});
-$('sheetBody').addEventListener('change',e=>{if(e.target.id==='brF'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)brFile(f)}});
+$('sheetBody').addEventListener('change',e=>{if(e.target.name==='brap'){BR.apart=e.target.checked;brDraw();$('sheetBody').querySelector('[name=brap]').focus({preventScroll:true})}if(e.target.id==='brF'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)brFile(f)}});
 const brHelp=()=>`<section><p class="sub">Most music apps don’t give you a file themselves. TuneMyMusic, a free site, makes one from Pandora, Spotify and others.</p><ol class="brh"><li>Open TuneMyMusic and pick the app your music is in.</li><li>Sign in there. You sign in on that company’s site, never in Cyren.</li><li>Pick a playlist, or your liked songs.</li><li>For where it goes, choose to export to a file, as CSV or TXT.</li><li>Come back here and tap Choose a file.</li></ol><div class="btns"><button class="btn solid" data-am="https://www.tunemymusic.com/">Open TuneMyMusic</button></div></section>`;
 /* ---------- Pandora favorites: songs you type in ---------- */
 let pandora=[],psug=[],psT=0,psN=0;
@@ -6819,9 +6837,9 @@ function libOut(x){const L=isPl(x)?DB.playlists:DB.stations,id=x.id,i=L.indexOf(
 /* a station's leaning to an artist, put back by what one rating changed */
 const awBack=(st,ak,was,after)=>{const v=Math.round(((st.aw[ak]||0)+(was||0)-after)*1e6)/1e6;if(was===undefined&&Math.abs(v)<.01)delete st.aw[ak];else st.aw[ak]=v};
 function likeOff(k,ar,st,again,msg){const l=DB.liked[k],w0=ar.w,ak=artistKey(l.a),aw=st&&st.aw&&st.aw[ak],vb=st&&st.vb&&st.vb.filter(r=>r.k===k),h=st&&DB.hist.find(x=>x.k===k&&x.sid===st.id&&x.l);
- delete DB.liked[k];if(l.src==='import')ar.w=Math.max(ar.w-BRW,0);else likeW(st,ar,ak,-1,l.so);unthink(st,k);save();again();
+ delete DB.liked[k];if(l.by)brCred(l,-1);else if(l.src==='import')ar.w=Math.max(ar.w-BRW,0);else likeW(st,ar,ak,-1,l.so);unthink(st,k);save();again();
  const w1=ar.w,aw1=st&&st.aw&&st.aw[ak]||0;
- toast(msg||'Like removed.',()=>{DB.liked[k]=l;touchArtist(l.a).w+=w0-w1;if(st&&st.aw)awBack(st,ak,aw,aw1);if(vb&&vb.length)st.vb=(st.vb||[]).concat(vb).slice(-6);if(h)h.l=1;save();again()})}
+ toast(msg||'Like removed.',()=>{DB.liked[k]=l;if(l.by)brCred(l,1);else touchArtist(l.a).w+=w0-w1;if(st&&st.aw)awBack(st,ak,aw,aw1);if(vb&&vb.length)st.vb=(st.vb||[]).concat(vb).slice(-6);if(h)h.l=1;save();again()})}
 function libTidy(){const ok=new Set(libAll().map(x=>x.id));DB.pins=DB.pins.filter(id=>ok.has(id));for(const g of DB.groups)g.ids=g.ids.filter(id=>ok.has(id))}
 /* a cover: the last four album covers a station played, or one, or its letter; tinted with its own colors */
 const NOWB='<span class="nowb" aria-hidden="true"><i></i><i></i><i></i></span>';
