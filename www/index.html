@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-jBM4WPE4BOOyt3WmkPDV7C+DRDX0lh1CnqGiWAH4Kac=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-htTbd+awSqYIHtgZxjR6avaC1o47/84q4ZGl+nXxk+c=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -406,7 +406,7 @@ html{overflow-x:clip}
 .side h3,.sec,.sheet h3,.hero h1{font-weight:700}
 .top .gear{border:0;color:var(--ink)}
 .gear.dot{position:relative}.gear.dot::after{content:'';position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px var(--bg)}
-.nubar{height:4px;border-radius:2px;background:var(--sw);overflow:hidden;margin:0 0 14px}.nubar i{display:block;height:100%;border-radius:2px;background:var(--mint)}.news{margin:0;padding-left:20px;line-height:1.5}.news li{margin:0 0 10px;overflow-wrap:anywhere}
+.nubar{height:4px;border-radius:2px;background:var(--sw);overflow:hidden;margin:0 0 14px}.nubar i{display:block;height:100%;border-radius:2px;background:var(--mint)}.news{margin:0;padding-left:20px;line-height:1.5}.news li{margin:0 0 10px;overflow-wrap:anywhere}.newt{list-style:none;margin:0;padding:0}.newt li:not(:last-child){border-bottom:1px solid var(--line)}.newt li{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 0;line-height:1.4}.newt li span{flex:1;min-width:0;overflow-wrap:anywhere}.newt .btn{flex:none;max-width:45%}.news+h4{margin-top:18px}
 .backdrop .blur,.backdrop::after{display:none}
 .playing .backdrop{background:var(--cv);background:linear-gradient(180deg,color-mix(in srgb,var(--cv) 55%,var(--bg)) 0,color-mix(in srgb,var(--cv) 28%,var(--bg)) 38%,var(--bg) 78%)}
 .playing .stbtn{color:var(--ink)}.playing .stbtn .mode{opacity:.8}
@@ -6017,6 +6017,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='srrm'){const c=srC,p=c&&DB.playlists.find(x=>x.id===c.pl);srShut();if(p){const i=p.tracks[c.pi]&&keyOf(p.tracks[c.pi].t,p.tracks[c.pi].a)===keyOf(c.t,c.a)?c.pi:p.tracks.findIndex(t=>keyOf(t.t,t.a)===keyOf(c.t,c.a));plRemove(p,i)}return}
  if(act==='newpl'){newPl(o);return}
  if(act==='bring'){brOpen(o);return}
+ if(act==='newsgo'){NEWSA[o.dataset.a]();return}
  if(act==='brfile'){$('brF').click();return}
  if(act==='brhelp'){openSheet('Get a file of your songs',brHelp(),o,'brhelp');return}
  if(act==='brswap'){BR.swap=!BR.swap;brDraw();const b=$('brC').querySelector('[data-o=brswap]');if(b)b.focus({preventScroll:true});return}
@@ -7153,6 +7154,15 @@ $('history').onclick=e=>{const all=e.target.closest('[data-hall]');if(all){openS
 /* ---------- About and updates ---------- */
 let NU=null,NUBUSY=false,APPINFO=null,NUP=0,NUSLOW=false,NUDL=null,NUCHK=false;/* NUP: how far the download is, in percent; NUDL: the version it is for; NUCHK: looking for a newer one */
 const nuNew=()=>!!NU&&NU.code>NU.cur,nuOld=()=>!NU||nowMs()-NU.at>6*36e5,nuLook=()=>{if(nuOld()&&!NUBUSY&&!NUCHK)updateCheck(false)};
+/* words1 (27 Dec review): What's new starts with a few things to try, each with a button that goes there; the rest waits behind one row, in groups. NEWS comes from whats-new.txt:
+   a line of text, {h} the name of a group, or {t,b,a} a thing to try: its text, its button, and one of these. A name not known here gets no button */
+const newsPlay=(fn,why)=>()=>{if(!songOf((curSt()||{}).now)){toast(why);return}closeSheet();location.hash='playing';setTimeout(fn,350)};
+const NEWSA={t30:()=>openSheet('Thirty Nights',t30Sheet(),null,'nights'),bring:()=>brOpen(),liked:()=>{tOpen('liked');lkPick='';openSheet('Liked songs',likedSheet(),null,'liked')},
+ alarm:()=>{openSheet('Wake up to a station',wakeSheet(),null,'wake');wakeNote()},
+ lyrics:newsPlay(()=>{if(sideWide())tabGo('Ly',true);else lyOn(true)},'Play a song first. Its lyrics open from the player.'),upnext:newsPlay(()=>tabGo('Up',true),'Play a song first. Up next is under the player.')};
+function newsHtml(){const T=NEWS.filter(x=>x.t),R=NEWS.filter(x=>!x.t);let L='',G='';const end=()=>{if(L)G+=`<ul class="news">${L}</ul>`;L=''};
+ for(const x of R)if(x.h){end();G+=`<h4>${esc(x.h)}</h4>`}else L+=`<li>${esc(x)}</li>`;end();
+ return (T.length?`<ul class="newt">${T.map(x=>`<li><span>${esc(x.t)}</span>${x.b&&NEWSA[x.a]?`<button class="btn" data-o="newsgo" data-a="${esc(x.a)}">${esc(x.b)}</button>`:''}</li>`).join('')}</ul></section>`+(G?`<section class="rows"><details><summary class="srow nav"><b>Everything else</b>${svgChev}</summary>${G}</details>`:''):G)+'</section>'}
 /* 4.7 (review): Settings is a short list of rows; each opens its own small page (setPg), with a way back on top */
 let setPg='';
 const SETP={acct:'Account',people:'People',person:'People',ai:'Tell Cyren',play:'Playback',lyrics:'Lyrics',look:'Appearance',app:'Music app',lb:'Better suggestions',backup:'Backup and reset',news:'What’s new',about:'About Cyren',icon:'Add to Home Screen'};
@@ -7193,7 +7203,7 @@ function aboutSheet(){
  ${DB.tok?`<section id="fresh2"><h3>Start fresh</h3><h4>Clear this device</h4><p class="sub">Your account keeps your stations.</p><button class="btn" data-o="devclear">Clear this device</button><hr><h4>Erase my Cyren data</h4><p class="sub">Stations, likes, history and taste, on every device and in your account. This can’t be undone.</p><button class="btn danger" data-o="wipe">Erase my Cyren data</button></section>`
  :'<section><h3>Erase everything</h3><p class="sub">Stations, likes, history and everything Cyren has learned.</p><button class="btn danger" data-o="forget">Erase everything</button></section>'}`;
  if(setPg==='icon')return back+`<section><p class="sub">Cyren opens full screen from its own icon. On a recent iPhone you stay signed in.</p><ol class="hs">${[['Tap Share','At the edge of Safari. Not there? Tap ••• first.','<path d="M24 26V7M17.5 13 24 6.5 30.5 13"/><path d="M17 20h-4v21h22V20h-4"/>'],['Choose Add to Home Screen','Scroll down the list to find it, then tap Add.','<rect x="9" y="9" width="30" height="30" rx="8"/><path d="M24 17v14M17 24h14"/>'],['Open Cyren from its new icon','Use the icon from now on, not Safari.','']].map(([t,s,p])=>`<li><i>${p?`<svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`:'<img src="apple-touch-icon.png" width="48" height="48" alt="">'}</i><span><b>${t}</b><small>${s}</small></span></li>`).join('')}</ol></section>`;
- if(setPg==='news')return back+`<section><h3>Version ${APP_LABEL}</h3><ul class="news">${NEWS.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>`;
+ if(setPg==='news')return back+`<section><h3>Version ${APP_LABEL}</h3>${newsHtml()}`;
  if(setPg==='about')return back+`<section><h3>${v}</h3><p class="sub">Free, no ads. Your stations, likes, settings and history are kept on this device and with your Cyren account, so they follow you.</p><p class="fine">Cyren lets songs rest before playing them again, and tries not to play an artist twice in a row.</p></section>
  <section class="who"><h3>Who gets what</h3><p><b>Music services</b><small>The songs and artists Cyren looks up</small></p><p><b>Claude, an AI service</b><small>What you type to Cyren, a little about your stations and taste, and what a new station starts from</small></p><p><b>ListenBrainz</b><small>Your plays, only if you connect it</small></p>${DB.own?'':'<p><b>The person who runs this Cyren</b><small>Your username, password, devices and number of requests. Your account is kept on the server they run.</small></p>'}
  <p class="fine">Music data: Apple, Deezer, YouTube, ListenBrainz, MusicBrainz, AcousticBrainz, Cover Art Archive, LRCLIB, SponsorBlock, Radio Browser, Wikipedia, Wikidata. Updates and nightly lists: GitHub.</p></section>`;/* words1: a new outside service gets a name here (the test counts them) */
