@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-G8Yby/fUKLgjhgD1+hSB3bSVquzeC2gw2bPlT3FHd1Q=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-J96Tz7WuZvX/tx4/T9lnqJ75e+Eiv2ll4mUZlDGcfyY=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1489,6 +1489,8 @@ function save(){SAVES++;clearTimeout(saveT);saveT=setTimeout(saveNow,400);syncDi
 /* speed8: a song change writes down only the station that plays, its place and the newest lines of History; everything (up to 2 million letters) follows within a minute, after a like, and on leaving.
    DB.sv is when everything was last saved: a note newer than that is put on top at the next start */
 const NOWK='cyphonic.now';let songT=0,allT=0;
+/* speed1: this week's lists and the covers chosen for stations can be found again: Home's rows share one save, within a minute or on leaving */
+function saveLazy(){if(!allT)allT=setTimeout(saveNow,TEST.allMs||60000)}
 function saveSong(){syncDirty=true;if(!allT)allT=setTimeout(saveNow,TEST.allMs||60000);if(saveT)return;clearTimeout(songT);songT=setTimeout(()=>{const st=curSt();if(!st||!st.now)return;const ak=artistKey(st.now.a);
  try{localStorage.setItem(NOWK,JSON.stringify({ts:nowMs(),st:Object.assign({},st,{queue:qSave(st)}),h:DB.hist.slice(0,40).filter(h=>h.ts>(DB.sv||0)),a:[ak,DB.artists[ak]]}))}catch(e){saveNow()}},400)}
 /* web5: two tabs on the web. far: the tab that plays now, when this one was paused for it. old: another tab saved after this one read its data. n: SAVES when both were the same */
@@ -3566,8 +3568,9 @@ function eqPaint(cv,k,d,p,still){
 cv.addEventListener('pointercancel',()=>end(false));
  cv.addEventListener('keydown',e=>{const k=e.key,t=au.currentTime||0;const v=k==='ArrowRight'||k==='ArrowUp'?t+10:k==='ArrowLeft'||k==='ArrowDown'?t-10:k==='Home'?0:k==='End'?(au.duration||0)-1:null;if(v!==null){e.preventDefault();seek(v)}})}
 /* one frame loop for the progress bar: runs while the song plays on screen, and stops by itself */
-/* speed8: with Battery Saver on it is a flat bar, drawn once a second by a timer (a finger on it still moves it at once) */
-function beatTick(){BEAT.raf=0;if(eqDraw()){BEAT.slow=PWR&&EQ.drag==null;BEAT.raf=BEAT.slow?setTimeout(beatTick,1000):requestAnimationFrame(beatTick)}}
+/* speed8: with Battery Saver on it is a flat bar, drawn once a second by a timer (a finger on it still moves it at once).
+   speed3: away from the player only the small bar is there, a thin line: about 20 times a second is enough */
+function beatTick(){BEAT.raf=0;if(eqDraw()){BEAT.slow=PWR&&EQ.drag==null;BEAT.raf=BEAT.slow?setTimeout(beatTick,1000):curView!=='playing'?setTimeout(()=>{BEAT.raf=requestAnimationFrame(beatTick)},38):requestAnimationFrame(beatTick)}}
 function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick);else if(!BEAT.raf)eqDraw()}
 au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);document.addEventListener('visibilitychange',beatGo);
 for(const e of ['play','pause'])au.addEventListener(e,()=>bgGo());document.addEventListener('visibilitychange',()=>bgGo());
@@ -6761,12 +6764,12 @@ async function loadNews(){
    if(s)got.push({t:s.t,a:s.a,d:s.d,it:s})}catch(e){}
  }
  newsBusy=false;if(ok){const seen=new Set(),nk=n=>keyOf(n.t,n.a);DB.news={day:dayKey(),chk,sh:N.sh||{},items:got.concat(N.items||[]).filter(n=>n.d>=cut&&!DB.banned[artistKey(n.a)]&&!seen.has(nk(n))&&seen.add(nk(n))).sort((x,y)=>y.d<x.d?-1:1).slice(0,40)}}
- save();lib();if(curView==='start')newsRow();
+ saveLazy();lib();if(curView==='start')newsRow();
 }
 /* one slim row on Home for the newest of them you have not heard; it goes once you play it, or after seven days */
 function newsRow(){const N=DB.news,sh=N&&(N.sh=N.sh||{}),k=n=>keyOf(n.t,n.a),n=N&&(N.items||[]).find(n=>!DB.hist.some(h=>h.k===k(n))&&!DB.disliked[k(n)]&&!DB.banned[artistKey(n.a)]&&!(nowMs()-(sh[k(n)]||nowMs())>=7*DAY)),e=$('newRow');
  e.hidden=!n;if(!n){e.innerHTML='';return}
- if(!sh[k(n)]){for(const x in sh)if(nowMs()-sh[x]>60*DAY)delete sh[x];sh[k(n)]=nowMs();save()}
+ if(!sh[k(n)]){for(const x in sh)if(nowMs()-sh[x]>60*DAY)delete sh[x];sh[k(n)]=nowMs();saveLazy()}
  const d=new Date(n.d+'T12:00:00');e.innerHTML=`<button class="newr" data-newk="${esc(k(n))}" aria-label="Play ${esc(n.t)}, new from ${esc(n.a)}"><span class="thumb">${thumbOf(n)}</span><span class="meta"><small class="nf">New from ${esc(n.a)}</small><b>${esc(n.t)}</b><small>Out ${esc(d.toLocaleDateString([],nowMs()-d<6.5*DAY?{weekday:'long'}:{month:'short',day:'numeric'}))}</small></span><span class="npb">${svgPlay}</span></button>`}
 $('newRow').onclick=e=>{const b=e.target.closest('[data-newk]'),n=b&&((DB.news||{}).items||[]).find(n=>keyOf(n.t,n.a)===b.dataset.newk);if(n)startStation({type:'song',t:n.t,a:n.a,it:n.it},{tmp:1})};
 /* Fresh finds: this week's new releases (ListenBrainz) from artists you like and artists like them. A new mix every Friday. */
@@ -6790,7 +6793,7 @@ async function loadFresh(){
    }catch(e){}
    if(tracks.length>=12)break;
   }
-  DB.fresh={week:fridayKey(),tracks};save();
+  DB.fresh={week:fridayKey(),tracks};saveLazy();
  }catch(e){}
  freshBusy=false;if(curView==='stations')renderStations();else if(curView==='start')renderMfy();
 }
@@ -6869,7 +6872,7 @@ function stCover(st){if(st.cvr)return st.cvr;const id=a=>artAt(a,300),used=new S
   const k=artistKey(sd.a),own=t=>t&&artistKey(t.a)===k;for(let i=DB.hist.length-1;i>=0;i--){const h=DB.hist[i];if(h.sid===st.id&&own(h))add(h.art)}
   for(const t of [...(st.past||[]),st.now,...(st.queue||[])])if(own(t))add(t.it&&t.it.art);for(const t of CACHE.get('top',k)||[])add(t.art)}
  let c=C.find(a=>!used.has(id(a)))||C[0];if(!c){const o=covArts(st);c=o.find(a=>!used.has(id(a)))||o[0]||'';if((st.past||[]).length<3)return c}
- if(c&&DB.stations.includes(st)&&!st.tuning){st.cvr=c;save()}return c}
+ if(c&&DB.stations.includes(st)&&!st.tuning){st.cvr=c;saveLazy()}return c}
 /* 9.4.2: covers for the mixes (David picked H: a sign for each kind, drawn for Cyren). One picture per kind of mix;
    on Home the name is written over it in the app's own font, in lists the name is already beside it */
 const MIXC={wk:'weekly',gems:'gems',forgot:'forgot',fresh:'fresh','mix:all':'daily'};for(const f of ['rock','pop','hiphop','soul','country','dance','jazz','classical','latin','reggae','gospel'])MIXC['mix:'+f]=f;for(const f of ['wind','chill','focus','happy','drive','workout','deep','new'])MIXC['mood:'+f]=f;
@@ -7835,7 +7838,7 @@ async function loadWeekly(again){
    /* take turns between favorites: a song more than one favorite led to is credited to the one that did not just play */
    while(L.length){const pb=out.length?out[out.length-1].by:'';let i=L.findIndex(e=>e.from.some(f=>f!==pb));if(i<0)i=0;const e=L.splice(i,1)[0],by=e.from.find(f=>f!==pb)||e.from[0];
     out.push(lite(mkTrack(e.tr.t,e.tr.a,{r:e.tr.r||'',caa:e.tr.caa||'',it:e.tr.it||null,src:'wk',by,rank:e.tr.rank||0})))}
-   if(out.length){DB.wk={week:mondayKey(),tracks:out,n,no:[...noA]};save();return true}
+   if(out.length){DB.wk={week:mondayKey(),tracks:out,n,no:[...noA]};saveLazy();return true}
   }
  }finally{wkBusy=false}
  renderMfy();
@@ -8037,7 +8040,7 @@ function renderAir(){
  const L=ONAIR.filter(r=>AIRD.st[r[0]]&&(AIRD.st[r[0]].s||[]).length),day=dayN(),fit=new Map(L.map(r=>[r[0],airFit(r[0])])),
   /* M11 (21 Dec review): until something is known about you, the widest styles go first and the row does not say 'for you' */
   known=[...fit.values()].some(f=>f>0),F=new Map(L.map((r,i)=>[r[0],fit.get(r[0])+(known||!AIRWIDE.includes(r[0])?0:20-AIRWIDE.indexOf(r[0]))+mx(mx(day*31+7)+i+1)/2**33]));
- L.sort((a,b)=>F.get(b[0])-F.get(a[0]));const o={k:known?1:0,l:L.map(r=>r[0])};if(JSON.stringify(o)!==JSON.stringify(DB.airo)){DB.airo=o;save()}airDraw(L,known);renderPick()}
+ L.sort((a,b)=>F.get(b[0])-F.get(a[0]));const o={k:known?1:0,l:L.map(r=>r[0])};if(JSON.stringify(o)!==JSON.stringify(DB.airo)){DB.airo=o;saveLazy()}airDraw(L,known);renderPick()}
 function airDraw(L,known){AIRL=L;if(known!=null)$('airHomeH').textContent=known?'On the air for you':'On the air';
  /* L5: whole rows only (two rows of five on the open Fold, one row to swipe on the phone); See all lists every one */
  const n=wide5()?10:6,all=$('airB').querySelector('[data-airall]');all.hidden=L.length<=n;all.textContent='See all '+L.length;
@@ -8077,7 +8080,7 @@ async function loadRising(){
    if(s.length<3)continue;const first=Math.min(...s.map(x=>+String(x.d||'').slice(0,4)||9999));
    const x={a:n,y:first,art:s[0].art};if(first>=y0&&first<9999)out.push(x);else if(near&&first>=1985&&first<9999)old.push(x)}
   /* fewer than three newcomers: the row is the small artists. Nobody at all is asked about again tomorrow, not next week */
-  const sm=out.length<3&&old.length?1:0,list=sm?out.concat(old).slice(0,8):out;DB.rise=list.length?{week:mondayKey(),list,sm}:{week:'',day:dayKey(),list:[]};save()}
+  const sm=out.length<3&&old.length?1:0,list=sm?out.concat(old).slice(0,8):out;DB.rise=list.length?{week:mondayKey(),list,sm}:{week:'',day:dayKey(),list:[]};saveLazy()}
  finally{riseBusy=false}
  renderMfy();
 }

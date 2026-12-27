@@ -7566,6 +7566,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const a0 = asks; await S(o.page, () => renderAir()); await sleep(300); ok(a0 > 0 && asks === a0, 'speed8: asked again after 10 minutes, not at once'); up = true; await S(o.page, () => { cached.no.clear(); renderAir(); }); await o.page.waitForFunction(() => document.getElementById('airDay').hidden, null, { timeout: 5000 }).catch(() => {}); eq(await text(o.page, '#airSub'), 'Fresh from radio, charts and playlists every night.', 'speed8: and the date goes when a new list arrives');
     await o.ctx.close();
   };
+  tests['27 Dec: Home’s rows share one save, a like is still saved at once, and the small bar is drawn 20 times a second'] = async () => {
+    const stns = Array.from({ length: 6 }, (_, i) => STN('w' + i, { saved: true, seeds: [{ type: 'artist', a: 'Queen' }], now: TR('Song ' + i, 'Queen') }));
+    const { ctx, page } = await open({ blank: 1, mock: { audioSeconds: 60 }, store: { v: 1, stations: stns, sd0: 1, liked: { 'queen|x': { t: 'X', a: 'Queen', ts: 5 } }, artists: { queen: { n: 'Queen', w: 5, p: 9 } } } });
+    await ctx.addInitScript(() => { window.__w = 0; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'cyphonic.v1') window.__w++; return o.call(this, k, v); }; });
+    await page.goto(BASE + '#start'); await page.waitForFunction(() => window.__cy && DB.fresh, null, { timeout: 20000 }); await sleep(1500);
+    /* the rows fill one after the other, as answers come in: this week's songs, the covers chosen for stations */
+    const a = await S(page, async () => { const w = ms => new Promise(r => setTimeout(r, ms)), o = { open: __w }; __w = 0; delete DB.fresh; await loadFresh(); await w(600); for (const s of DB.stations.slice(0, 3)) { delete s.cvr; s.past = [{ k: 'queen|z', t: 'Z', a: 'Queen', it: { art: 'https://art.test/' + s.id + '.jpg' } }]; stCover(s); await w(600); } o.w = __w; o.rows = [!!DB.fresh, DB.stations.filter(s => s.cvr).length]; return o; });
+    ok(a.rows[0] && a.rows[1] >= 3 && a.open <= 1 && a.w <= 1, 'the rows of Home fill, and the whole record is written once at most, not once a row: ' + JSON.stringify(a));
+    await S(page, () => window.dispatchEvent(new Event('pagehide'))); ok(await S(page, () => { const j = JSON.parse(localStorage.getItem('cyphonic.v1')); return !!(j.fresh && j.stations.some(s => s.cvr)); }), 'leaving Cyren writes them');
+    const w0 = await S(page, () => { const w = __w; stCover(Object.assign(DB.stations[5], { past: [{ k: 'queen|q', t: 'Q', a: 'Queen', it: { art: 'https://art.test/q.jpg' } }], cvr: '' })); DB.liked['queen|y'] = { t: 'Y', a: 'Queen', ts: 6 }; save(); return w; }); await sleep(900); ok(await S(page, w => __w > w && /"queen\|y"/.test(localStorage.getItem('cyphonic.v1')), w0), 'a like is saved at once, also with such a save waiting');
+    /* the bar */
+    const draws = (id, ms) => S(page, ([id, ms]) => new Promise(r => { const c = document.getElementById(id).getContext('2d'), o = c.clearRect; let n = 0, f = 0, on = 1; const t = () => { f++; if (on) requestAnimationFrame(t); }; requestAnimationFrame(t); c.clearRect = function () { n++; return o.apply(c, arguments); }; setTimeout(() => { on = 0; c.clearRect = o; r([n * 1000 / ms, f * 1000 / ms].map(Math.round)); }, ms); }), [id, ms]);
+    const going = () => page.waitForFunction(() => !au.paused && !holding() && !loadingNow && BEAT.raf, null, { timeout: 15000 });
+    await startSong(page, 'dreams', 'Dreams'); await going(); const big = await draws('eq', 1500); await S(page, () => { location.hash = 'start'; }); await sleep(600); await going(); const small = await draws('miniBar', 1500);
+    ok(small[0] > 4 && small[0] <= 25, 'on Home the small bar is drawn at most 25 times a second (draws, screen frames): ' + small); ok(big[0] > 25 || big[0] >= big[1] * .7, 'on the player with every frame of the screen: ' + big);
+    await S(page, () => { location.hash = 'playing'; }); await sleep(400); await going(); const again = await draws('eq', 1000); ok(again[0] >= again[1] * .7, 'and back on the player again: ' + again);
+    await ctx.close();
+  };
   tests['order5 and order8: the words and the room decide the blend, an early end fades, and Next is silent before it changes'] = async () => {
     const r = await spOpen(false, {}), { ctx, page } = r; await startSong(page, 'dreams', 'Dreams'); await spSing(page); await waitQueue(page, 4); await sleep(500);
     await S(page, () => { delete DB.xfade; DB.smooth = true; for (const [k, v, y] of [['a', [100, 5], 5], ['near', [130, 6], 5], ['same', [102, 6], 5], ['far', [102, 9], 5]]) { CACHE.set('snd', 'j' + k, v); CACHE.set('key', 'j' + k, y); }
