@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-DLX+0tKoRkoUJuCSWx1wVY2C6W/g1AAJ9+m15grdDAI=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-B9LbSCB3CMTYEd1U6zf4eWim5p7FEsn1mRbaAQWkQZc=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -59,7 +59,7 @@ img{display:block}
 .pva div{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.pva button{flex:1 1 0;min-width:max-content;min-height:44px;padding:0 12px;border:0;border-radius:99px;background:#2b3032;color:#fff;font:inherit;font-size:15px;font-weight:700}.pva .go{background:#4DE6A6;color:#0b1a14}.pva.sm{padding:10px 12px}.pva.sm p{font-size:13px}.pva.sm .pvh{font-size:15px}.pva.sm div{margin-top:8px}.pva.sm button{font-size:14px;padding:0 8px}.pva button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #plabel button{position:relative;background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}#plabel button::after{content:"";position:absolute;inset:-14px -12px}
 .art{width:min(100%,320px);aspect-ratio:1;margin:0 auto;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.45);background:var(--panel)}
-.art{position:relative}.art::after{content:'';position:absolute;inset:0;z-index:1;background:#000;opacity:0;transition:opacity .2s;pointer-events:none}.art.dim::after{opacity:.55}.art>.cov{width:100%;height:100%}/* dim: the last song's cover while the next station gets ready */
+.art{position:relative}.art::before{content:'';position:absolute;inset:0;z-index:1;background:#000;opacity:0;transition:opacity .2s;pointer-events:none}.art.dim::before{opacity:.55}.art>.cov{width:100%;height:100%}/* dim: the last song's cover while the next station gets ready */
 .art>.xin{position:absolute;inset:0;animation:artIn .32s ease-out}@keyframes artIn{from{opacity:0}}
 .art img,.art svg,.thumb img,.thumb svg{display:block;width:100%;height:100%;object-fit:cover}
 .info{text-align:center;margin-top:20px}
@@ -4091,6 +4091,8 @@ $('v-playing').addEventListener('click',e=>{if(Date.now()-pullAt<400){e.stopProp
  const near=()=>{for(const d of [-1,1])if(!G.q[d]){const q=nb(d),im=nbIm(q);if(im){add(im.cloneNode(),-d);G.q[d]=q}}};
  const slide=(x,ms)=>{G.s.style.transition=ms?`transform ${ms}ms cubic-bezier(.2,.8,.3,1)`:'none';G.s.style.transform=`translateX(${x}px)`};
  a.addEventListener('dragstart',e=>e.preventDefault());
+ /* the words came or went, or the phone was folded, during a glide: the cover has another size now, so the strip goes at once */
+ new ResizeObserver(()=>{if(!G||Math.abs(a.offsetWidth-G.n+20)<2)return;const w=NP.sw;drop();if(w)setTimeout(()=>{if(NP.sw===w){NP.sw=null;renderPlaying();whyDraw()}},1200)}).observe(a);
  a.addEventListener('pointerdown',e=>{if(e.button||G&&G.go&&!G.drawn)return;if(G)drop();x0=e.clientX;y0=e.clientY;dx=0;side=false;t0=e.timeStamp;s=[[t0,x0]];nbIm(nb(1));pd.down(e)});
  a.addEventListener('pointermove',e=>{if(!side&&pd.move(e)){x0=null;return}if(x0===null)return;dx=e.clientX-x0;s.push([e.timeStamp,e.clientX]);while(s.length>1&&e.timeStamp-s[0][0]>100)s.shift();
   if(!side){if(Math.abs(dx)<10)return;if(Math.abs(e.clientY-y0)>Math.abs(dx)){x0=null;return}side=true;try{a.setPointerCapture(e.pointerId)}catch(x){}strip()}
