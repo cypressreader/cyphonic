@@ -5466,6 +5466,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const wk = await S(page, () => { closeSheet(); const st = curSt(), T = () => ({ n: 26, s: 13, t: { 'g:hiphop': [14, 11], 'g:rock': [12, 2] } }), go = (d, q) => { ASK = null; st.tl = T(); DB.asked = { t: nowMs() - d * DAY, q: { [st.id + 'g:hiphop']: nowMs() - q * DAY } }; askOpen(st); const r = !!ASK; ASK = null; askDraw(); return r; }; return [go(3, 99), go(8, 30), go(8, 61)].join(); });
     eq(wk, 'false,false,true', 'one question a week, the same one not again for 60 days'); await ctx.close();
   };
+  tests['27 Dec: a station you skip most of is asked about: a pattern found earlier is not forgotten, and without one Cyren offers Try four songs'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
+    await search(page, 'Fleetwood Mac'); await page.locator('#results .row').first().click(); await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.now && s.queue.length >= 5; }, null, { timeout: 9000 }); await sleep(600);
+    /* Fleetwood Mac radio on 27 Dec: every 70s song skipped, 12 of the first 20, then 21 of 34 */
+    const o = await S(page, () => { const st = curSt(), o = {}, mk = d => ({ k: 'x' + Math.random(), t: 'T', a: 'Zed', it: { g: 'Rock', d, t: 'T', a: 'Zed' } }), hear = (d, n, s) => { for (let i = 0; i < n; i++) tally(st, mk(d), !!s); }, ask = () => { ASK = null; askOpen(st); const r = ASK && ASK.q.w; ASK = null; askDraw(); return r || '-'; }, zero = () => { delete st.tl; delete st.tq; DB.asked = null; }; st.g = 'rock'; delete st.kw; delete st.dk;
+      zero(); hear('1977-01-01', 12, 1); hear('1994-01-01', 4); hear('1985-01-01', 4); hear('1977-01-01', 9, 1); hear('1994-01-01', 5); o.n = [st.tl.n, st.tl.t['d:1970'][1]].join(); o.kept = ask(); o.again = ask();
+      zero(); hear('1977-01-01', 12, 1); hear('1994-01-01', 4); hear('1985-01-01', 4); hear('1977-01-01', 34, 0); o.over = ask();
+      zero(); hear('1977-01-01', 15, 1); hear('1985-01-01', 14, 1); hear('1994-01-01', 1); o.fix = ask(); hear('1977-01-01', 30, 1); o.week = ask(); if (!DB.asked) return o; DB.asked.t -= 8 * DAY; o.sixty = ask(); DB.asked.q[st.id + 'x:fix'] -= 61 * DAY; o.later = ask();
+      zero(); hear('1977-01-01', 5, 1); hear('1985-01-01', 5, 1); hear('1994-01-01', 10); o.half = ask(); zero(); hear('1977-01-01', 9, 1); hear('1985-01-01', 10, 1); o.few = ask();
+      zero(); hear('1977-01-01', 15, 1); hear('1985-01-01', 14, 1); st.kind = 'playlist'; o.list = ask(); delete st.kind; return o; });
+    eq(o.n, '34,21', 'the count is the one David’s panel saw'); eq([o.kept, o.again].join(), 'd:1970,-', 'the pattern found at song 20 is asked about, once');
+    eq(o.over, '-', 'not when you have come round to those songs since');
+    eq([o.fix, o.week, o.sixty, o.later].join(), 'x:fix,-,-,x:fix', 'with no pattern the question is about the station; one a week, the same one not again for 60 days');
+    eq([o.half, o.few, o.list].join(), '-,-,-', 'not for half the songs, not before 20 songs, never on a playlist');
+    await S(page, () => { const st = curSt(); st.tl = { n: 20, s: 14, t: {}, l: '11111011110110110101' }; delete st.tq; DB.asked = null; ASK = null; openStation(st, true); }); await page.waitForSelector('#askC:not([hidden])'); await sleep(300);
+    eq((await text(page, '#askC')).replace(/\s+/g, ' ').trim(), 'This station is not landing. Want to fix it? Try four songs It’s fine', 'one plain question');
+    for (const [w, h, f] of [[411, 960, 'fold-closed'], [884, 1000, 'fold-open'], [390, 844, 'phone']]) { await page.setViewportSize({ width: w, height: h }); await sleep(400); ok(await S(page, () => { const r = e => document.querySelector(e).getBoundingClientRect(), a = r('#askC'), c = r('#art'); return a.left >= c.left - 1 && a.right <= c.right + 1 && a.bottom <= c.bottom && a.top >= c.top - 1 && [...document.querySelectorAll('#askC button')].every(b => b.offsetHeight >= 44); }), 'the card sits on the cover at ' + w); await shot(page, 'askfix-' + f); }
+    await page.click('#askC .yes'); await page.waitForSelector('#sheet.show #tuneList'); ok(await page.locator('#askC').isHidden(), 'yes opens Try four songs'); await page.click('#sheetClose'); await sleep(300);
+    const q0 = await S(page, () => { const st = curSt(); DB.asked = null; st.tl = { n: 20, s: 14, t: {}, l: '11111011110110110101' }; ASK = null; askOpen(st); return JSON.stringify([st.kw, st.dk, st.energy, st.queue.map(q => q.k)]); }); await page.click('#askC [data-ask=no]');
+    ok(await S(page, q => document.getElementById('askC').hidden && !document.querySelector('#sheet.show') && JSON.stringify([curSt().kw, curSt().dk, curSt().energy, curSt().queue.map(x => x.k)]) === q, q0), 'It’s fine changes nothing');
+    await ctx.close();
+  };
   tests['wild3: Thirty Nights: one song of a new kind each evening, a step deeper when you like it, and a station of your own at the end'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
     const L = await S(page, () => { const o = {}, W = /\b(fuck|shit|bitch|nigg|hoe|ass|damn)/i; for (const k in NIGHTS) { DB.t30 = { k }; const R = NIGHTS[k].split('\n').map(l => l.split('|')); o[k] = [R.length >= 40, R.every(r => r.length === 7 && +r[3] >= 1 && +r[3] <= 10 && r[5].split(',').every(f => FEELS.includes(f)) && !W.test(r[0])), new Set(R.map(r => keyOf(r[0], r[1]))).size === R.length, t30List(k).slice(0, 6).every(x => x.d === 1)].join(); }
