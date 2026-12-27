@@ -3399,7 +3399,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(deep.filter(x => (x.src === 'own' && x.rank >= 10) || (x.src === 'fans' && x.rank >= 35) || (x.src === 'sim' && x.rank >= 8)).length >= 5, 'Deep cuts picks lesser-played songs: ' + deep.map(x => x.src + x.rank).join(' '));
     ok(/Deep cuts · /.test(await modeLine(page)), 'mode line updates');
     const own = deep.find(x => x.src === 'own');
-    if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); Object.assign(st.queue[0], { dc: 1, rank: 20 }); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
+    if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); Object.assign(st.queue[0], { dc: 1, rank: 20, r: 'mode-deep' }); CACHE.set('pop', 'mode-deep', 4); const big = [...rtOf(st).cands.values()].find(c => c.src === 'own' && c.k !== k); big.r = big.r || 'mode-big'; CACHE.set('pop', big.r, 5.5); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
       ok(/^Deep cut$/.test(await text(page, '#why')), 'deep cut why line: ' + await text(page, '#why')); await openSt(page); await page.waitForSelector('#sheet.show'); }
     /* Discovery */
     await page.click('#pop [data-v="1"]');
@@ -3411,7 +3411,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#pop [data-v="2"]');
     ok(await S(page, () => !window.__cy.curSt().deep && !window.__cy.curSt().hits) && /^Mixed: /.test(await toastText(page)), 'Mixed: neither');
     await page.click('#adv [data-v="100"]');
-    ok(/Surprise me: About 8 new artists an hour/.test(await toastText(page)), 'slider toast: ' + await toastText(page));
+    ok((await toastText(page)).startsWith('Surprise me: ' + await S(page, () => advSub(curSt()))) && await S(page, () => lineNew(curSt()) >= 6), 'slider toast counts the new line: ' + await toastText(page));
     const disc = await queue(page);
     const known = await S(page, () => Object.entries(window.__cy.DB.artists).filter(([k, a]) => a.p >= 2 || a.w > 0).map(x => x[0]));
     ok(disc.filter(x => !known.includes(mock.norm(x.a).replace(/^the /, ''))).length >= 5, 'Discovery brings artists you have not played');
@@ -7164,6 +7164,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(o.bal > .1 && o.bal < .3 && o.liked && o.bal2, 'an unmeasured ballad or acoustic take gets a fifth of its chance, unless you liked it there: ' + o.bal);
     eq(o.first, 'Loud L,Nobody N,Quiet Q', 'Workout starts from the artists with the most lively songs');
     eq(o.rain, '12,true,false,From Rainy Window Beats', 'Focus: up to one song in three from Rainy Window Beats');
+    await ctx.close();
+  };
+  tests['27 Dec: a mood on Familiar plays your own favorites: one song in four, never two liked in a row, and Tune counts the new artists in line'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } }); await page.waitForSelector('#v-start.on'); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await settled(page);
+    const o = await S(page, async () => { const o = {}, N = nowMs(); DB.liked = {}; DB.artists = {}; const real = loadSound;
+      const like = (t, a, en, r) => { const k = keyOf(t, a); DB.liked[k] = { t, a, r: r || 'lk-' + t, ts: N - 9 * DAY, sid: 'other' }; touchArtist(a).w = 1; if (en) CACHE.set('snd', 'lk-' + t, [90, en]); return k; };
+      for (let i = 0; i < 12; i++) like('Calm ' + i, 'Friend ' + i, 2 + i % 2); const loud = [like('Loud 1', 'Loud Friend', 9), like('Loud 2', 'Loud Friend', 8)], heard = like('Heard Yesterday', 'Friend 99', 2); DB.hist.unshift({ k: heard, t: 'Heard Yesterday', a: 'Friend 99', sid: 'x', ts: N - DAY, e: 'f' }); playN.n = -1; save();
+      const mk = (id, mood, x) => { const st = Object.assign({ id, sk: 'mood:' + mood, name: mood, energy: mood === 'workout' ? 5 : 1, mode: 'familiar', seeds: [{ type: 'artist', a: 'Friend 0' }], queue: [], past: [], aw: {}, now: null, plays: 9 }, x); DB.stations.push(st); RT[id] = Object.assign({}, rtOf(curSt()), { cands: new Map(), done: new Set(['x']), sim: [], two: new Set(), rel: null, relN: '', loading: 0, expanding: true, simDone: new Set() });
+        for (let i = 0; i < 60; i++) { const c = addCand(st, mkTrack('Famous ' + i, 'Stranger ' + i, { src: 'fans', rank: i, by: 'x', r: 'st-' + mood + i })); c.nv = 3; CACHE.set('snd', c.r, [mood === 'workout' ? 140 : 90, mood === 'workout' ? 9 : 2]); } return st; };
+      const see = st => { const q = st.queue, l = q.map(c => +!!DB.liked[c.k]), m = q.map(c => +isMine(c)); let gap = 0, worst = 0; for (const x of m) { gap = x ? 0 : gap + 1; worst = Math.max(worst, gap); } return { n: q.length, mine: m.reduce((a, b) => a + b, 0), worst, twin: l.some((x, i) => x && l[i + 1]), loud: q.some(c => loud.includes(c.k)), heard: q.some(c => c.k === heard) }; };
+      const w = mk('mw', 'wind'); moodLiked(w); fillQueue(w, 24); o.wind = see(w); o.sub = advSub(w); const nu = new Set(w.queue.map(c => artistKey(c.a)).filter(k => /stranger/.test(k))).size; o.true = `About ${Math.round(nu * 15 / w.queue.length)} new artists an hour.`;
+      const g = mk('mg', 'workout'); moodLiked(g); fillQueue(g, 12); o.gym = see(g);
+      const h = mk('mh', 'wind', { hits: 1 }), d = mk('md', 'new', { adv: 90, energy: 3 }); o.own = [moodLiked(h), moodLiked(d), mineDue(h), mineDue(d)].join();
+      /* the likes' sound arrives after the mood has opened: the line takes them in, the next song stays */
+      const later = mk('ml', 'wind'); for (let i = 0; i < 12; i++) CACHE.set('snd', 'lk-Calm ' + i, 0); moodLiked(later); fillQueue(later, 12); o.before = see(later).mine; const first = later.queue[0].k; DB.cur = 'ml'; loadSound = async ids => { for (const r of ids) if (/lk-Calm/.test(r)) CACHE.set('snd', r, [90, 3]); }; await moodLoad(later); loadSound = real; o.later = [see(later).mine >= 3, later.queue[0].k === first, see(later).twin].join();
+      return o; });
+    ok(o.wind.n === 24 && o.wind.mine >= 6 && o.wind.mine <= 12 && o.wind.worst <= 3, 'at least every fourth song is one you liked or by an artist you like: ' + JSON.stringify(o.wind));
+    ok(!o.wind.twin && !o.wind.loud && !o.wind.heard, 'never two liked in a row, never a loud one on Wind down, never one heard yesterday: ' + JSON.stringify(o.wind));
+    ok(o.gym.loud, 'Workout takes the lively ones: ' + JSON.stringify(o.gym)); eq(o.own, '0,0,false,false', 'Hits and Something new keep their own mix');
+    eq(o.before + '|' + o.later, '0|true,true,false', 'likes measured a moment later still join the line'); eq(o.sub, o.true, 'Tune counts what is in line');
     await ctx.close();
   };
   tests['order2: energy follows how a song feels, old numbers go, every waiting song is measured, a mood holds its mood and opens with a measured song'] = async () => {
