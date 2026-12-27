@@ -5,6 +5,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.webkit.ValueCallback;
 import android.webkit.WebView;
@@ -36,7 +37,47 @@ public class MainActivity extends BridgeActivity {
     static String takeCmd() {
         String c = launchCmd;
         launchCmd = null;
+        if ("wake".equals(c)) CyRing.told = SystemClock.elapsedRealtime();
         return c;
+    }
+
+    /** The alarm was stopped or snoozed before the page was ready for it: nothing starts after that. */
+    static void drop(String cmd) {
+        if (cmd.equals(launchCmd)) launchCmd = null;
+    }
+
+    private static volatile long handed = 0;
+
+    /** A command for the page. wv: the page that is running, null when it is only starting and will ask for the command itself.
+        One alarm arrives here twice (from the alarm, and from the screen Android opens for it) or three times (a tap on its
+        notification): only the first one starts the music, unless that one came to nothing. */
+    static void ask(String cmd, String sid, WebView wv) {
+        long now = SystemClock.elapsedRealtime();
+        if ("wake".equals(cmd) && CyRing.ringing) {
+            if (CyRing.told > 0 && (PlayService.sounding || now - CyRing.told < 15000)) return;
+            if (cmd.equals(launchCmd) && now - handed < 3000) return;
+        }
+        launchSid = sid;
+        launchCmd = cmd;
+        if (wv != null) hand(wv);
+    }
+
+    /** Gives the waiting command to the page, and lets go of it only when the page has answered. A page that is not up yet is asked again. */
+    private static void hand(final WebView wv) {
+        final String cmd = launchCmd;
+        if (cmd == null) return;
+        handed = SystemClock.elapsedRealtime();
+        try {
+            wv.evaluateJavascript("window.cyUp?(window.cyLaunch(" + quote(cmd) + "," + CyRing.rising + "," + quote(launchSid) + "),true):false", v -> {
+                if (!cmd.equals(launchCmd)) return;
+                if ("true".equals(v)) {
+                    takeCmd();
+                    takeSid();
+                } else wv.postDelayed(() -> hand(wv), 1000);
+            });
+        } catch (Throwable t) {
+            // the page asks for it when it starts
+        }
     }
 
     /** The station a tap on the widget asked for (the page's own id for it), until the page picks it up. */
@@ -113,7 +154,6 @@ public class MainActivity extends BridgeActivity {
         if (cmd == null || !cmd.matches("[a-z]{2,10}")) return;
         i.removeExtra("cy_cmd");
         String sid = i.getStringExtra("cy_sid");
-        launchSid = sid != null && sid.matches(CyWidget.SID) ? sid : null;
         if ("wake".equals(cmd)) {
             try {
                 if (Build.VERSION.SDK_INT >= 27) {
@@ -125,14 +165,13 @@ public class MainActivity extends BridgeActivity {
                 Log.w(TAG, "wake: " + t);
             }
         }
-        launchCmd = cmd;
-        if (!running) return;
+        WebView wv = null;
         try {
-            WebView wv = getBridge().getWebView();
-            if (wv != null) wv.evaluateJavascript("window.cyLaunch&&window.cyLaunch(" + quote(takeCmd()) + "," + CyRing.rising + "," + quote(takeSid()) + ")", null);
+            if (running) wv = getBridge().getWebView();
         } catch (Throwable t) {
             // the page asks for it when it starts
         }
+        ask(cmd, sid != null && sid.matches(CyWidget.SID) ? sid : null, wv);
     }
 
     private static String quote(String s) {

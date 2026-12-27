@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-qi97mR0eSLLe4HKtkyMBVOp7oXxo439cfLextbL7c2Q=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-Lc44O55EQ/n7b54VbD5fEJ11lQgF/eGmTv7BN4D3hpU=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -116,7 +116,7 @@ img{display:block}
 .tops li span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tops li small{color:var(--soft);font-size:15px}
 .tops li i{grid-column:1/-1;height:6px;border-radius:4px;background:linear-gradient(90deg,var(--emerald),var(--cyan))}
 /* the sleep timer sits between the two times: 44 px to touch, in a line that stays as low as it was. With large text it gets a line of its own (.own) */
-.ptime>#ptime{justify-self:start}.ptime>#plabel{grid-column:3;justify-self:end;white-space:nowrap}.sleepchip{grid-column:2;display:flex;align-items:center;gap:6px;margin:-11px 0;min-height:44px;padding:0 6px;border:0;background:none;color:var(--ink);font:inherit;white-space:nowrap}.sleepchip[hidden]{display:none}
+.ptime>#ptime{justify-self:start}.ptime>#plabel{grid-column:3;justify-self:end;white-space:nowrap}.sleepchip{grid-column:2;display:flex;align-items:center;gap:6px;margin:-11px 0;min-height:44px;padding:0 6px;border:0;background:none;color:var(--ink);font:inherit;white-space:nowrap}.sleepchip[hidden]{display:none}.sleepchip.offer{position:relative;padding:0 11px;color:var(--soft)}.sleepchip.offer::before{content:'';position:absolute;inset:7px 0;border:1px solid var(--line2);border-radius:8px}
 .ptime.own>.sleepchip{grid-column:1/-1;grid-row:2;justify-self:center;margin:-4px 0 -8px}
 .hint{text-align:center;font-size:15px;color:var(--soft);margin-top:10px}
 .side h3,.sec{font-size:20px;margin:0 0 8px}
@@ -398,6 +398,8 @@ html{overflow-x:clip}
 .cb svg{width:56px;height:56px}.cb.w{background:var(--mint);color:var(--on);border:0}.cb.w svg{width:72px;height:72px}
 .cb[aria-pressed=true]{background:var(--mint);color:var(--on);border-color:var(--mint)}
 #mycMoods{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-20px;padding-right:20px}#mycMoods::-webkit-scrollbar{display:none}#mycMoods .chip{flex:none;white-space:nowrap}
+/* moments1: at night no big lit button beside the wheel: the same tiles, dark, with a mint line and sign */
+.car.dusk #carPP,.car.dusk #carUp[aria-pressed=true]{background:var(--panel);color:var(--mint);box-shadow:inset 0 0 0 3px var(--mint)}.car.dusk #carSt.act{background:#1d4d3a;color:#eafff5}
 .cb:is(:active,.caught){filter:brightness(1.2)}.cb[disabled]{opacity:.35}
 @media(orientation:landscape) and (max-height:520px){.car{grid-template-rows:auto 1fr 1fr;grid-template-columns:1fr 1fr;column-gap:12px}.carTop{grid-column:1/-1}.carInfo{align-self:center}}
 /* 4.0: one look, led by the cover, in dark or light. Small corners everywhere; no rings, no pills */
@@ -784,6 +786,10 @@ html.pvt::view-transition-group(cyart){z-index:3;animation-duration:.32s;animati
 .npbar{padding:0;gap:4px}
 .npbar button{width:auto;min-width:64px;height:auto;min-height:54px;padding:4px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;font-size:13px;line-height:1.1}
 .npbar .nl{white-space:nowrap}
+/* outside3: the alarm's two wide buttons, Snooze filled and Stop outlined, and the time above the song */
+.npbar .wkb{display:none}#v-playing.wk .npbar{display:flex;gap:12px;max-width:none}#v-playing.wk .npbar>button{display:none}#v-playing.wk .npbar>.wkb:not([hidden]){display:grid;place-items:center;flex:1;min-width:0;min-height:64px;padding:6px 10px;border-radius:14px;font-size:19px;font-weight:700;line-height:1.15;color:var(--ink);background:rgb(var(--vl)/.5);border:2px solid var(--ink)}#v-playing.wk .npbar>#wkNap:not([hidden]){flex:1.5;background:var(--mint);color:var(--on);border-color:var(--mint)}.npbar .wkb:disabled{opacity:.5}
+#v-playing #wakeT{margin:0;font-size:56px;line-height:1.05;font-weight:700;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}#v-playing #wakeT[hidden]{display:none}/* a small screen: the two buttons are always in sight, so the rest is shorter */
+@media(max-height:720px){:root:not(.seg) #v-playing.wk :is(#why,#stSum){display:none}:root:not(.seg) #v-playing.wk #title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}@media(orientation:landscape) and (max-height:520px){#v-playing #wakeT{font-size:40px}#v-playing.wk .npbar{margin-top:4px;padding-top:0}#v-playing.wk .npbar>.wkb:not([hidden]){min-height:54px}}
 /* access2 (25 Dec review), very large phone text, only when things stop fitting (fitArt, fitMini, fitLib and fitRows measure): the four buttons in two rows, picture beside word; one line each on the small player; one Library
    card in a row, its title on a line of its own; in Settings the choice made goes under its note */
 #v-playing.two .npbar{display:grid;justify-content:stretch;grid-template-columns:auto auto;gap:10px}#v-playing.two .npbar button{flex-direction:row;gap:10px;min-width:0;min-height:56px;padding:6px 10px;background:var(--veil);color:var(--ink)}#v-playing.two .npbar .nl{white-space:normal;min-width:0;text-align:left}#v-playing.two .npbar svg{flex:none}
@@ -1281,7 +1287,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
     <div class="pva" id="pvAsk" role="group" aria-label="Full songs" hidden></div>
     <div class="askc" id="askC" role="status" hidden></div>
     <div class="lyv" id="lyv" hidden></div><button class="lyback" id="lyBack" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg><span>Back to the song</span></button>
-    <div class="info"><div><h1 id="title"></h1><p id="title2" hidden></p><p id="artist" role="button" tabindex="0"></p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
+    <div class="info"><div><p id="wakeT" hidden></p><h1 id="title"></h1><p id="title2" hidden></p><p id="artist" role="button" tabindex="0"></p></div><button class="out" id="openAM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="vh" id="openAMt">Open in Apple Music</span></button><button class="more" id="opts" aria-label="Options" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
     <p class="why" id="why"></p><span class="vh" id="holdSay" role="status"></span>
     <p class="ly1" id="ly1" hidden aria-live="off"></p>
     <div class="trail" id="trail" role="group" aria-label="Rabbit hole trail" hidden></div>
@@ -1296,7 +1302,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
      <button class="ctl flat" id="next"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 7-10 7V5Z"/><path d="M19 5v14" stroke-linecap="round"/></svg></span><span class="vh">Next</span></button>
      <button class="ctl" id="up" aria-pressed="false"><span class="c"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/></svg></span><span class="vh">Like</span></button>
     </div>
-    <div class="npbar" role="group" aria-label="Lyrics, new station from this song, tune this station and up next"><button id="lyBtn" aria-pressed="false" aria-label="Lyrics"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 9v3M13 9v3"/></svg><span class="nl">Lyrics</span></button><button id="npSeed" aria-label="New station from this song" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg><span class="nl">New station</span></button><button id="npSet" aria-label="Tune this station" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="nl">Tune</span></button><button id="npUp" aria-label="Up next"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg><span class="nl">Up next</span></button></div><p class="why stsum" id="stSum" hidden></p>
+    <div class="npbar" role="group" aria-label="Lyrics, new station from this song, tune this station and up next"><button class="wkb" id="wkNap">Snooze 10 min</button><button class="wkb" id="wkStop">Stop</button><button id="lyBtn" aria-pressed="false" aria-label="Lyrics"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 9v3M13 9v3"/></svg><span class="nl">Lyrics</span></button><button id="npSeed" aria-label="New station from this song" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg><span class="nl">New station</span></button><button id="npSet" aria-label="Tune this station" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="nl">Tune</span></button><button id="npUp" aria-label="Up next"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg><span class="nl">Up next</span></button></div><p class="why stsum" id="stSum" hidden></p>
     <div class="modes" id="modes" role="group" aria-label="How adventurous this station is"></div>
     <button class="lyr" id="lyr" hidden><span class="lyrH">Lyrics</span><span class="lyrNow" id="lyrNow"></span><span class="lyrNext" id="lyrNext"></span></button>
    </div>
@@ -3566,7 +3572,7 @@ function beatGo(){if(!BEAT.raf&&!calm())BEAT.raf=requestAnimationFrame(beatTick)
 au.addEventListener('playing',beatGo);au.addEventListener('play',beatGo);document.addEventListener('visibilitychange',beatGo);
 for(const e of ['play','pause'])au.addEventListener(e,()=>bgGo());document.addEventListener('visibilitychange',()=>bgGo());
 /* pause always means stop, whatever Cyren is doing: playing, finding the next song, waiting for the connection, or between two songs */
-function pauseNow(){wantPlay=false;keepEnd();clearTimeout(WAKE.t);if(WAKE.ring){WAKE.ring=false;/* the alarm's chime waits for music that will not come now */const n=N();if(n&&n.wakeOff)n.wakeOff().catch(()=>{})}
+function pauseNow(){wantPlay=false;keepEnd();clearTimeout(WAKE.t);if(WAKE.ring){WAKE.ring=false;WAKE.t0=0;wakeBar(false);/* the alarm's chime waits for music that will not come now */const n=N();if(n&&n.wakeOff)n.wakeOff().catch(()=>{})}
  NET.wait=false;NET.g0=0;clearTimeout(NET.t);const sk=SOFT.skip;if(skipT){clearInterval(skipT);skipT=SOFT.skip=0}
  /* a quarter-second fade on pause and on play, so nothing clicks */
  if(!sk&&!loadingNow&&!au.paused&&!IOS&&DB.smooth!==false){SOFT.out=nowMs();SOFT.in=0;volTick();setTimeout(()=>{if(!wantPlay)au.pause();SOFT.out=0},260)}else au.pause();
@@ -3588,11 +3594,12 @@ const sounding=()=>wantPlay&&!au.paused&&!loadingNow&&!NET.wait&&au.readyState>2
 let kaLast='',kaOn='';/* kaOn: the song whose notification is showing, so a pause at 0:00 keeps it */
 /* what Android shows on the notification and the lock screen. The position goes only with a change (play, pause, a jump,
    a new song): Android moves the bar along by itself from there. force: send the position even if nothing else changed */
-/* the widget's row of stations: My Cyren and the three you play most */
+/* the widget's row of stations: My Cyren and the three you play most. outside4, quick: what holding Cyren's icon offers, My Cyren, your first two pinned stations and Car mode */
 let wgLast='',wgCur;
 function wgSend(){const n=N();if(!n||!n.widget)return;wgCur=DB.cur;const c={},S=DB.stations.filter(s=>s.kind!=='playlist'&&!isAuto(s));for(const h of DB.hist)c[h.sid]=(c[h.sid]||0)+1;
- S.sort((a,b)=>(c[b.id]||0)-(c[a.id]||0)||(b.plays||0)-(a.plays||0));const st=curSt(),list=S.length?[{id:'shuffle',name:'My Cyren',art:'covers/x-ribbon.webp',tile:tileSay('My Cyren')}].concat(S.slice(0,3).map(s=>({id:s.id,name:s.name,art:(((s.seeds[0]||{}).it||{}).art||covArts(s)[0]||'').replace(/\/\d+x\d+bb\./,'/200x200bb.'),tile:tileSay(s.name)}))):[],
- m={list,cur:st?st.sk==='shuffle'?'shuffle':st.id:''},k=JSON.stringify(m);if(k===wgLast)return;wgLast=k;n.widget(m).catch(()=>{})}
+ S.sort((a,b)=>(c[b.id]||0)-(c[a.id]||0)||(b.plays||0)-(a.plays||0));const st=curSt(),one=s=>({id:s.id,name:s.name,art:((((s.seeds||[])[0]||{}).it||{}).art||covArts(s)[0]||'').replace(/\/\d+x\d+bb\./,'/200x200bb.'),tile:tileSay(s.name)}),my={id:'shuffle',name:'My Cyren',art:'covers/x-ribbon.webp',tile:tileSay('My Cyren')},list=S.length?[my].concat(S.slice(0,3).map(one)):[],
+ quick=S.length?[my,...DB.pins.map(libGet).filter(s=>s&&!isPl(s)&&s.sk!=='shuffle').slice(0,2).map(one),{id:'car',name:'Car mode'}]:[],
+ m={list,quick,cur:st?st.sk==='shuffle'?'shuffle':st.id:''},k=JSON.stringify(m);if(k===wgLast)return;wgLast=k;n.widget(m).catch(()=>{})}
 /* the next song's cover goes to Android ahead of time */
 let naLast='';au.addEventListener('timeupdate',()=>{const n=N();if(!n||!n.nextArt)return;const q=((curSt()||{}).queue||[])[0],u=bigArt(q&&q.it&&q.it.art);if(u&&u!==naLast){naLast=u;n.nextArt({art:u}).catch(()=>{})}});
 function keepAlive(force){const n=N(),K=KEEP,st=K?K.st:curSt(),tr=K?K.tr:st&&st.now,busy=loadingNow&&!K;if(wgCur!==DB.cur)wgSend();if(n&&n.playing)try{
@@ -3602,6 +3609,7 @@ function keepAlive(force){const n=N(),K=KEEP,st=K?K.st:curSt(),tr=K?K.tr:st&&st.
 /* Android has already shown its guess (Play turned to Pause): each button is answered with how things really are, also when there is no song */
 window.cyMedia=(cmd,v)=>{touched();mediaDo(cmd,v);setTimeout(()=>keepAlive(true),300)};
 function mediaDo(cmd,v){const st=curSt();
+ /* Stop on the alarm's notification while nothing plays (its headphones came out): the alarm is over all the same */if(cmd==='pause'&&WAKE.ring&&!wantPlay){pauseNow();return}
  if(KEEP||st&&!st.now&&loadingNow){if(/^(pause|unplug)$/.test(cmd)?wantPlay:cmd==='play'?!wantPlay:cmd==='toggle')togglePlay();else if(cmd==='next')$('next').click();else if(cmd==='prev')keepBack();return}
  if(!st||!st.now)return;
  if(cmd==='seek'){const d=au.duration;if(d>0&&isFinite(d)&&v>=0){au.currentTime=clamp(+v,0,d-.5);renderPreview();setTimeout(()=>keepAlive(true),300)}return}
@@ -3984,6 +3992,7 @@ $('why').addEventListener('click',e=>{if(e.target.closest('[data-tune4]'))tuneAc
 /* the last 40 songs that opened a mix, a mood or an On the air station */
 const stale=(st,k)=>nowMs()-lastAt(k)<3*DAY||(DB.op||[]).some(o=>o[0]===k&&nowMs()-o[1]<14*DAY);
 async function openStation(st,fromStart){
+ wakeBar(false);
  if(KEEP&&KEEP.st===st){keepBack();location.hash='playing';return}
  if(KEEP&&KEEP.to===st.id){wantPlay=true;location.hash='playing';return}
  if(keepable(st)){const K=KEEP,c=curSt();keepEnd();++tok;KEEP={st:K?K.st:c,tr:K?K.tr:c.now,to:st.id,nx:null,res:null,n:0}}
@@ -4319,7 +4328,7 @@ $('upnext').onclick=e=>{if(Date.now()-upJust<400)return;const st=curSt(),x=e.tar
  {const t=e.target.closest('[data-uqu],[data-uqd]');if(t&&st){upThumb(st,t.dataset.uqu||t.dataset.uqd,!!t.dataset.uqu);return}}
  {const p=e.target.closest('[data-pk]');if(p&&st){pastPlay(st,p.dataset.pk);return}}
  if(x&&st){upMenu(st,x.dataset.uqm,x);return}
- const b=e.target.closest('[data-k]');if(!b||!st)return;const tr=st.queue.find(q=>q.k===b.dataset.k);if(tr){wantPlay=true;playTrack(st,tr)}};
+ const b=e.target.closest('[data-k]');if(!b||!st)return;const tr=st.queue.find(q=>q.k===b.dataset.k);if(tr){wakeBar(false);wantPlay=true;playTrack(st,tr)}};
 function upMenu(st,k,from,again){const tr=st.queue.find(q=>q.k===k);if(!tr)return;upK=tr.k;const pl=st.kind==='playlist',lk=!!DB.liked[tr.k],at=st.queue.indexOf(tr),mv=n=>{const x=st.queue[at+n];return x&&at+n<12&&!x.go&&!tr.go?'':' disabled'};
   /* 9.4 (David: 'how do I like an upcoming song? I don't see it'): each choice has its icon; a liked song says so, filled */
   (again?(t,h)=>resheet(h):openSheet)(tr.t,`<section class="rows">${pl?'':`<button class="srow nav mi${lk?' on':''}" data-o="uplike">${ic(`<path${lk?' fill="currentColor"':''} d="M7 10v11H4V10h3Zm0 0 4-7c1.5 0 2.5 1 2.3 2.5L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7.5a2 2 0 0 1-2 1.7H7"/>`)}<span><b>${lk?'Liked':'Like'}</b>${lk?'<small>Tap to remove the like</small>':''}</span></button><button class="srow nav mi" data-o="updis">${ic('<path d="M7 14V3H4v11h3Zm0 0 4 7c1.5 0 2.5-1 2.3-2.5L13 15h5.5a2 2 0 0 0 2-2.3l-1.2-7.5A2 2 0 0 0 17.3 3H7"/>')}<b>Dislike</b></button>`}<button class="srow nav mi" data-o="upfirst">${ic('<path d="M4 6h12M4 12h8M4 18h8M17 11v8M13 15l4 4 4-4"/>')}<b>Play next</b></button><button class="srow nav mi" data-o="upup"${mv(-1)}>${ic('<path d="M12 20V5M6 11l6-6 6 6"/>')}<b>Move up</b></button><button class="srow nav mi" data-o="updown"${mv(1)}>${ic('<path d="M12 4v15M6 13l6 6 6-6"/>')}<b>Move down</b></button><button class="srow nav mi" data-o="upabout">${icArt}<b>About ${esc(mainA(tr.a))}</b></button><button class="srow nav mi" data-o="upout">${ic('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>')}<b>Remove from Up next</b></button>${pl?'':`<button class="srow nav mi" data-o="upban">${ic('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')}<b>Keep ${esc(tr.a)} off this station</b></button>`}<button class="srow nav mi" data-o="upbanall">${ic('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')}<span><b>Never play ${esc(tr.a)}</b><small>On any station</small></span></button></section>`,from,'upmore')}
@@ -4612,7 +4621,7 @@ au.addEventListener('pause',()=>{if(ACT.out)setTimeout(()=>{if(ACT.out&&au.pause
    merges three ways against a fingerprint of what it last saved there (DB.sb), so a change made on either side is kept:
    what changed here wins over what didn't, something new on either side is added, something removed on one side goes.
    Things that belong to the device stay on it: the sign-in, the ListenBrainz key, downloads, the alarm, caches. */
-const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','small','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs','sno','sok','b4','sdk','ver','nuSaid','sv','gm','op','airo']);
+const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','small','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs','sno','sok','b4','sdk','ver','nuSaid','sv','gm','op','airo','slp']);
 const SYMAP=new Set(['liked','disliked','tired','skipped','artists','lastPlay','banned','stats','gp','gone','sd']),SYID=new Set(['stations','playlists','groups']);
 const fpr=v=>{const s=JSON.stringify(v===undefined?null:v)||'';let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+s.length.toString(36)};
 /* safety3: a station not played for 14 days goes to the account without its songs: its name, starting artists, settings, what it learned and 4 covers (cov). Opened again it
@@ -4976,7 +4985,7 @@ function backState(){const n=N();if(n&&n.backState)try{n.backState({open:!$('car
    so there these settings are shown as Android only and the sleep timer simply stops the music. ---------- */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 /* m: the minutes chosen; t1: the time to stop; wind: calmer and quieter until then; sid, q, drop: the station it calms, with its Up next from before; en: how lively it was */
-const SLEEP={at:0,end:false,m:0,t1:0,wind:false,last:0,sid:'',q:null,drop:null,en:5},WAKE={at:0,ring:false,from:.15,ms:60000,t:0,try:null},SOFT={in:0,out:0};
+const SLEEP={at:0,end:false,m:0,t1:0,wind:false,last:0,sid:'',q:null,drop:null,en:5},WAKE={at:0,t0:0,bar:false,sid:'',ring:false,from:.15,ms:60000,t:0,try:null},SOFT={in:0,out:0};
 /* how loud to play this song so it matches the others: AcousticBrainz measured many songs (replay gain, in dB).
    Only turning down is possible, so loud songs come down toward quiet ones. YouTube already turns its loudest videos
    down to about -14, so a full song is never counted louder than that. A song nobody measured gets a middle setting.
@@ -5032,16 +5041,26 @@ function volSync(){clearInterval(volT);volT=0;if(!au.paused){volTick();volT=setI
 for(const e of ['play','playing','pause','ended'])au.addEventListener(e,volSync);
 /* the sleep timer: stop after so many minutes, or at the end of this song */
 function sleepSet(m){
- SLEEP.at=SLEEP.t1=m>0?nowMs()+m*60000:0;SLEEP.end=m==='end';SLEEP.m=m;SLEEP.last=0;windSet(m>0&&DB.wind!==false);sleepShow();volTick();
+ if(m)slpKeep(m);SLEEP.at=SLEEP.t1=m>0?nowMs()+m*60000:0;SLEEP.end=m==='end';SLEEP.m=m;SLEEP.last=0;windSet(m>0&&DB.wind!==false);sleepShow();volTick();
  toast(m==='end'?'The music stops after this song.':m>0?`The music stops in ${m===60?'1 hour':m+' minutes'}.`:'Sleep timer off.');
 }
 function sleepStop(){
  sleepOff();wantPlay=false;au.pause();au.volume=levelOf();renderPreview();keepAlive(true);
  toast('Sleep timer: the music has stopped. Good night.');
 }
+/* moments3: the timer you always set, offered as one small moon from an hour before your usual start to two hours after it. DB.slp: n = the last five evenings it was used [evening,
+   minutes after noon, minutes chosen], o = the evening the offer was last seen, no = evenings it was seen and left alone. After three of those it is forgotten, until three more evenings of use */
+const slpNow=()=>{const d=new Date(nowMs()-12*36e5);return [ymd(d),d.getHours()*60+d.getMinutes()]};
+function slpKeep(m){const [d,t]=slpNow(),s=DB.slp||{n:[]},x=s.n.find(x=>x[0]===d);if(s.o){s.o=s.no=0}if(m>=15&&t>=420&&t<=900){if(x)x[2]=m;else s.n=s.n.concat([[d,t,m]]).slice(-5);s.no=0;DB.slp=s}save()}
+function slpOffer(){const s=DB.slp,tr=(curSt()||{}).now;if(!s||s.n.length<3||!tr||tr.live||!wantPlay&&$('sleepChip').hidden)return 0;
+ const [d,t]=slpNow(),T=s.n.map(x=>x[1]).sort((a,b)=>a-b),u=T[T.length>>1];if(t<u-60||t>u+120||s.n.some(x=>x[0]===d))return 0;
+ if(s.o!==d){if(s.o){s.o=0;if((s.no=(s.no||0)+1)>=3){DB.slp={n:[]};save();return 0}}if(curView==='playing'&&!hid()){s.o=d;save()}}
+ const M=s.n.map(x=>x[2]),c=m=>M.filter(x=>x===m).length;return M.reduce((a,m)=>c(m)>=c(a)?m:a)}
 function sleepLeft(){const m=Math.ceil((SLEEP.at-nowMs())/60000);return m>=60?'1 hour':m+' min'}
 function sleepShow(){
- const c=$('sleepChip');const was=c.hidden;c.hidden=!SLEEP.at&&!SLEEP.end;if(c.hidden){if(!was)fitArt();return}
+ const c=$('sleepChip'),was=c.hidden,of=SLEEP.at||SLEEP.end?0:slpOffer();c.hidden=!SLEEP.at&&!SLEEP.end&&!of;c.dataset.m=of||'';c.classList.toggle('offer',!!of);if(c.hidden){if(!was)fitArt();return}
+ if(of){const h=`${svgMoon}<span>${of===60?'1 hour':of+' min'}</span>`;if(was||c._h!==h){c._h=h;c.innerHTML=h;c.removeAttribute('aria-haspopup');c.setAttribute('aria-label',`Set the sleep timer for ${of===60?'1 hour':of+' minutes'}`)}if(was)fitArt();return}
+ c._h='';c.setAttribute('aria-haspopup','dialog');
  c.innerHTML=`${svgMoon}<span>${SLEEP.end?'After this song':sleepLeft()}</span>`;c.setAttribute('aria-label',`Sleep timer: stops ${SLEEP.end?'after this song':'in '+sleepLeft()}. Change it`);if(was)fitArt();
 }
 const sleepOff=()=>{SLEEP.at=SLEEP.t1=SLEEP.m=0;SLEEP.end=false;SLEEP.last=0;windSet(false);sleepShow()};
@@ -5065,7 +5084,7 @@ function windSet(on){SLEEP.wind=on;
  /* the next song stays, and every song you put in line yourself */
  const n=st.queue[0],p=n.pin;n.pin=1;requeue(st,true);if(p)n.pin=p;else delete n.pin;renderUpNext()}
 /* another station while the timer runs: that one winds down now */
-function sleepTick(){if(!SLEEP.at)return;if(SLEEP.wind&&(curSt()||{}).kind!=='playlist'&&SLEEP.sid!==DB.cur)windSet(true);if(!sleepDue(nowMs()))sleepShow()}
+function sleepTick(){if(!SLEEP.at){sleepShow();return}if(SLEEP.wind&&(curSt()||{}).kind!=='playlist'&&SLEEP.sid!==DB.cur)windSet(true);if(!sleepDue(nowMs()))sleepShow()}
 setInterval(sleepTick,TEST.sleepMs||15000);
 function sleepSheet(){
  const on=SLEEP.end?'end':SLEEP.at?'on':'',w=DB.wind!==false;
@@ -5116,7 +5135,7 @@ function wakeAct(act,b){
  if(act!=='wkon')return false;
  const v=($('wkTime').value||'').match(/^(\d\d):(\d\d)/);if(!v){toast('Choose a time first.');return true}
  const D=[...document.querySelectorAll('[data-o=wkday]')];let days=127;if(D.length){days=D.reduce((a,x,i)=>a+(x.getAttribute('aria-pressed')==='true'?1<<i:0),0);if(!days){toast('Choose at least one day.');return true}}
- const w=DB.wake={on:true,h:+v[1],m:+v[2],sid:$('wkSt').value,days,vol,skip:0},sk=document.querySelector('[name=wkskip]');if(sk&&sk.checked){const d=wakeNext(w,0);w.skip=d?ymd(d):0}
+ const w=DB.wake={on:true,h:+v[1],m:+v[2],sid:$('wkSt').value,days,vol,skip:0,ks:(DB.wake||{}).ks},sk=document.querySelector('[name=wkskip]');if(sk&&sk.checked){const d=wakeNext(w,0);w.skip=d?ymd(d):0}
  save();closeSheet();
  wakeArm().then(r=>{toast(r&&r.at?`Cyren wakes you at ${hhmm(w.h,w.m)} ${dayWord(new Date(r.at))}${days===127?', then every day':days===62?', Monday to Friday':''}.`:'Couldn’t set the alarm. Allow alarms for Cyren in Android settings.');if(r&&r.at)wakeNote({ask:true})});
  return true;
@@ -5124,9 +5143,12 @@ function wakeAct(act,b){
 /* one alarm left out: from the switch, at once. It turns itself off again when that day has passed */
 function wakeSkip(on){const w=DB.wake;if(!w)return;const d=on&&wakeNext(w,0);w.skip=d?ymd(d):0;save();wakeArm();const x=wakeNext(w,w.skip);{const p=$('sheetBody').querySelector('p'),t=document.createElement('template');t.innerHTML=wakeSheet();if(p)p.innerHTML=t.content.querySelector('p').innerHTML}
  toast(d?`No alarm ${dayWord(d)}.${x?` It rings again ${dayWord(x)}.`:''}`:x?`The alarm rings ${dayWord(x)}.`:'The alarm is on.')}
-/* what to wake up to: a calm song you liked that belongs on this station, not one from the last two days */
+/* what to wake up to: a calm song you liked that belongs on this station, not one from the last two days. outside2: any of the calmest twenty, by chance, and none that woke you the
+   last 30 times (DB.wake.ks, oldest first); songs whose energy is only a guess come after those that were measured. When every one had its turn: the one from longest ago */
 function wakePick(st){const R=relOf(st),now=st.now&&st.now.k,L=likedAll().filter(l=>l.t&&l.a&&l.k!==now&&(l.sid===st.id||R.has(artistKey(l.a)))&&!DB.lastPlay[l.k]&&!DB.disliked[l.k]&&!(st.no&&st.no[l.k])&&!bannedA(st,artistKey(l.a)))
- .map(l=>{const t=mkTrack(l.t,l.a,{src:'own',rank:0,r:l.r||'',it:l.it||null});t.k=l.k;const s=sndOf(t);return [t,s?s.en:5]}).filter(x=>fits(st,x[0])).sort((a,b)=>a[1]-b[1]);return L.length?L[0][0]:null}
+ .map(l=>{const t=mkTrack(l.t,l.a,{src:'own',rank:0,r:l.r||'',it:l.it||null});t.k=l.k;const s=sndOf(t);return [t,s?s.en:5,!s||!!s.est]}).filter(x=>fits(st,x[0])).sort((a,b)=>a[2]-b[2]||a[1]-b[1]),ks=(DB.wake||{}).ks||[],at=x=>ks.indexOf(x[0].k);
+ let F=L.filter(x=>at(x)<0);if(!F.length)return L.length?L.sort((a,b)=>at(a)-at(b))[0][0]:null;
+ F=F.filter(x=>x[2]===F[0][2]).slice(0,20);return F[Math.floor((TEST.noRandom?0:Math.random())*F.length)][0]}
 /* the alarm or the widget opened the app */
 /* ---------- a song shared to Cyren from another app (Android's share menu) starts a station ----------
    Shazam, Apple Music, Spotify and YouTube share a line of words and a link. The words usually name the song;
@@ -5159,22 +5181,38 @@ window.cyShare=async text=>{
  if(k!==tr.k){st.queue=(st.queue||[]).filter(q=>q.k!==k);st.queue.unshift({k,t:pick.t,a:pick.a,it:pick,src:'shared',rx:0,pin:1});save();renderUpNext()}
  toast(k===tr.k?`${pick.t} is playing now.`:`${pick.t} is up next.`,null,{label:'Start a station',fn:go});
 };
+/* outside3: while the alarm rings, the player has the time in large numbers, and Snooze and Stop in place of its small buttons. Android says how many snoozes are left first.
+   It is over after Stop or any pause, after half an hour, and when you choose a song or a station */
+function wakeAsk(){const n=N(),t=WAKE.t0;if(n&&n.alarmAct)n.alarmAct({}).then(r=>{if(WAKE.t0!==t||!WAKE.ring||DB.cur!==WAKE.sid)return;$('wkNap').hidden=!(r&&r.left>0);if($('v-playing').classList.contains('lyon'))lyOn(false);wakeBar(true)}).catch(()=>{})}
+function wakeBar(on){if(!on&&!WAKE.bar)return;const b=document.querySelector('.npbar'),c=on!==WAKE.bar;WAKE.bar=on;$('v-playing').classList.toggle('wk',on);$('wakeT').hidden=!on;$('wkNap').disabled=false;
+ if(c){if(on){b._l=b.getAttribute('aria-label');b.setAttribute('aria-label','Alarm')}else{b.setAttribute('aria-label',b._l);$('wkNap').hidden=false}}
+ if(on){const d=new Date(nowMs());$('wakeT').textContent=hhmm(d.getHours(),d.getMinutes())}if(c)fitArt()}
+setInterval(()=>{if(WAKE.bar)wakeBar(nowMs()-WAKE.t0<18e5&&DB.cur===WAKE.sid)},TEST.wakeTick||5000);
+$('wkStop').onclick=()=>{pauseNow();toast('The alarm is off.')};
+/* the music pauses only once the snooze is set: a snooze that failed must not end the alarm */
+$('wkNap').onclick=()=>{const n=N(),no=()=>{$('wkNap').disabled=false;toast('Couldn’t snooze, so the music keeps playing.')};if(!n||!n.alarmAct)return;$('wkNap').disabled=true;
+ n.alarmAct({do:'snooze'}).then(r=>{if(!r||!r.at)return no();const d=new Date(r.at);pauseNow();toast(`Snoozed until ${hhmm(d.getHours(),d.getMinutes())}.`)}).catch(no)};
 /* rise: Android raises the phone's volume over the same minute */
 window.cyLaunch=(cmd,rise,sid)=>{
- if(cmd==='wake'){/* last night's sleep timer must not stop the alarm */sleepOff();
+ if(cmd==='wake'){/* outside1: one alarm starts the music once. Asked again while it plays or is on its way (Android asks twice; a tap on "Good morning" asks too), only the player opens */
+  if(WAKE.t0&&nowMs()-WAKE.t0<18e5&&wantPlay&&(sounding()||loadingNow||nowMs()-WAKE.t0<15000)){location.hash='playing';return}
+  /* last night's sleep timer must not stop the alarm */sleepOff();
   const w=DB.wake||{},tr=WAKE.try&&nowMs()-WAKE.try.ts<60000?WAKE.try.sid:'',st=DB.stations.find(s=>s.id===(tr||w.sid)&&s.kind!=='playlist')||curSt()||DB.stations[0];WAKE.try=null;if(!st)return;
-  WAKE.at=nowMs();WAKE.ring=true;WAKE.from=rise?.5:.15;WAKE.ms=rise?20000:60000;NET.resume=null;au.volume=WAKE.from;if(sheetOpen())closeSheet();toast('Good morning. Tap pause to stop the alarm.');
+  WAKE.at=WAKE.t0=nowMs();WAKE.sid=st.id;wakeAsk();WAKE.ring=true;WAKE.from=rise?.5:.15;WAKE.ms=rise?20000:60000;NET.resume=null;au.volume=WAKE.from;if(sheetOpen())closeSheet();if((N()||{}).alarmAct)$('say').textContent='Good morning. Snooze and Stop are at the bottom of the player.';else toast('Good morning. Tap pause to stop the alarm.');
   const last=st.now;if(!last){openStation(st);return}
   if(last.live){if(st.id===DB.cur){location.hash='playing';cyMedia('play')}else openStation(st);return}
   /* a gentle song you liked, or else a new one, not the song you fell asleep to. That one is for when the new one has not started after ten seconds */
-  const p=wakePick(st);DB.cur=st.id;wantPlay=true;location.hash='playing';if(p){st.queue=(st.queue||[]).filter(q=>q.k!==p.k);st.queue.unshift(p)}
+  const p=wakePick(st);DB.cur=st.id;wantPlay=true;location.hash='playing';if(p){st.queue=(st.queue||[]).filter(q=>q.k!==p.k);st.queue.unshift(p);if(DB.wake&&!tr){DB.wake.ks=(DB.wake.ks||[]).filter(k=>k!==p.k).concat(p.k).slice(-30);save()}}
   const back=()=>{if(curSt()!==st||!WAKE.ring||sounding())return;wantPlay=true;playTrack(st,last,{back:true})};clearTimeout(WAKE.t);WAKE.t=setTimeout(back,TEST.wakeMs||10000);
   advance(st);openStation(st);return}
- if(cmd==='station'){const st=DB.stations.find(s=>s.id===sid);if(sid==='shuffle')shuffleStations();else if(st&&st.id===DB.cur&&st.now){location.hash='playing';cyMedia('play')}else if(st)openStation(st);return}
+ if(cmd==='station'){const st=DB.stations.find(s=>s.id===sid);if(sid==='shuffle')shuffleStations();else if(st&&st.id===DB.cur&&st.now){location.hash='playing';cyMedia('play')}else if(st)openStation(st);else toast('That station isn’t in your Library anymore.');return}
+ /* outside4: Car mode from the icon: the music, then the big buttons as soon as there is a song */
+ if(cmd==='car'){const st=curSt();if(!st)shuffleStations();else if(st.now){location.hash='playing';cyMedia('play')}else openStation(st);if(!curSt())return;
+  let i=0;const go=()=>{const s=curSt();if(s&&s.now){if($('car').hidden)carOn()}else if(++i<80)setTimeout(go,250)};setTimeout(go,0);return}
  if(cmd==='play'){const st=curSt();if(!st)return;if(st.now){location.hash='playing';cyMedia('play')}else openStation(st)}
 };
 $('sheetBack').onclick=shBack;
-$('sleepChip').onclick=()=>openSheet('Sleep timer',sleepSheet(),$('sleepChip'),'sleep');
+$('sleepChip').onclick=()=>+$('sleepChip').dataset.m?sleepSet(+$('sleepChip').dataset.m):openSheet('Sleep timer',sleepSheet(),$('sleepChip'),'sleep');
 
 /* ---------- lyrics, from LRCLIB (free, no key). With a full song the timed lines move along with it; a 30-second
    preview starts somewhere in the middle of the song, so it gets the words without the timing. ---------- */
@@ -5551,9 +5589,11 @@ const npTop=()=>scrollTo({top:0,behavior:calm()?'auto':'smooth'});
 /* car mode: five big buttons and nothing to aim at. The screen stays on while it is open. */
 let carFrom=null,carLock=null;
 /* who wants the screen kept on: car mode while it is open, and timed words while they show and the music plays, for 20 minutes after the last touch */
-let AWK=false,seenAt=0;for(const v of ['pointerdown','keydown'])document.addEventListener(v,()=>{seenAt=nowMs()},{capture:true,passive:true});
+let AWK=false,seenAt=0;for(const v of ['pointerdown','keydown'])document.addEventListener(v,()=>{seenAt=nowMs();if(!$('car').hidden)awake()},{capture:true,passive:true});
 const lyLit=()=>{const b=lyBox();return curView==='playing'&&wantPlay&&!au.paused&&!!LY.d&&lyrTimed()&&!!b&&!!b.offsetWidth&&nowMs()-seenAt<12e5};
-function awake(){const on=!document.hidden&&(!$('car').hidden||lyLit());if(on!==AWK){AWK=on;carAwake(on)}}
+/* moments2: car mode holds the screen while the music plays (or waits for a signal) and for five minutes after it stopped or was touched; then the phone goes dark in its own time */
+const carLit=()=>!$('car').hidden&&(!au.paused||wantPlay&&(loadingNow||NET.wait)||nowMs()-Math.max(seenAt,pausedAt)<3e5);
+function awake(){const on=!document.hidden&&(carLit()||lyLit());if(on!==AWK){AWK=on;carAwake(on)}}
 function carAwake(on){const n=N();if(n&&n.awake){n.awake({on}).catch(()=>{});return}
  try{if(on&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{if(!AWK)l.release();else carLock=l}).catch(()=>{});else if(!on&&carLock){carLock.release().catch(()=>{});carLock=null}}catch(e){}}
 function carOn(){const st=curSt();if(!st||!st.now)return;if(sheetOpen())closeSheet();carFrom=document.activeElement;CARM=null;hideToast();carDusk();$('car').hidden=false;behind();document.body.style.overflow='hidden';ppState='';renderPlaying();renderMini();renderPreview();awake();$('carPP').focus({preventScroll:true});backState()}
@@ -5566,7 +5606,7 @@ function carSay(msg,undo,alt){const st=curSt(),w=undo&&undo.late&&undo.late.what
  CARM={t,go:undo?()=>{LATE=null;undo()}:alt?alt.fn:null,b:undo?'Undo':alt?alt.label:'',tr:st&&st.now,sid:DB.cur,net:/^(Reconnecting|Can’t reach the music)/.test(msg)};clearTimeout(carMT);
  if(!CARM.net)carMT=setTimeout(carHush,CARM.go?8000:t==='Liked'?2000:3800);if(!$('carPick').hidden&&CARM.go)carPick(false);renderMini()}
 function carHush(){clearTimeout(carMT);if(CARM){CARM=null;renderMini()}}
-au.addEventListener('playing',()=>{if(CARM&&CARM.net)carHush()});
+au.addEventListener('playing',()=>{if(CARM&&CARM.net)carHush();if(!$('car').hidden)awake()});
 function carBar(st,tr){const b=$('carSt'),m=CARM;if(m&&m.go&&(m.tr!==tr||m.sid!==st.id)){CARM=null;clearTimeout(carMT);return carBar(st,tr)}
  const h=!m?esc(st.name):m.b==='Undo'?`<span class="cmt">${(x=>x?`<i>${esc(x[1])}</i><i>&nbsp;${esc(x[2])}</i>`:`<i>${esc(m.t)}</i>`)(/^(.+) (won’t play.*)$/.exec(m.t))}</span><span class="cmb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></svg>Undo</span>`:m.b?`<span class="cmt two"><small>${esc(m.t)}</small><b>${esc(m.b)}</b></span>`:`<span class="cmt all">${esc(m.t)}</span>`;
  if(b._h!==h){b._h=h;b.innerHTML=h;b.style.fontSize=''}b.classList.toggle('msg',!!m);b.classList.toggle('act',!!m&&(!!m.go||m.t==='Liked'));
@@ -5580,7 +5620,7 @@ function carSize(){const c=$('car'),b=$('carSt'),n=b.querySelector('.cmt>i'),p=$
 addEventListener('resize',carSize);
 /* from 7 PM to 7 AM car mode is dark, whatever look was picked */
 function carDusk(){const h=new Date(nowMs()).getHours(),d=h>=19||h<7,c=$('car').classList;if(c.contains('dusk')!==d){c.toggle('dusk',d);barTint()}}
-setInterval(()=>{if(!$('car').hidden)carDusk()},60000);
+setInterval(()=>{if(!$('car').hidden){carDusk();awake()}},TEST.carMs||60000);
 /* moments2 (25 Dec review): the station's name opens six big tiles: what you pinned, in your order, then saved stations, the latest first. The order is kept for four hours: tiles never swap places during a drive */
 let CARL=null,carPT=0;const carIs=x=>isPl(x)?DB.cur==='pl_'+x.id:x.id===DB.cur;
 function carTiles(){const pins=DB.pins.join(),old=CARL&&CARL.pins===pins&&nowMs()-CARL.at<4*3600e3?CARL.ids:[],L=[...new Set(old.concat(DB.pins,DB.stations.filter(x=>x.saved&&!isAuto(x)&&x.kind!=='playlist').sort((a,b)=>b.when-a.when).map(x=>x.id),DB.stations.filter(x=>!x.saved&&!isAuto(x)&&x.kind!=='playlist').sort((a,b)=>b.when-a.when).map(x=>x.id)))].map(libGet).filter(x=>x&&(!isPl(x)||(x.tracks||[]).length)).slice(0,6);
@@ -8758,7 +8798,7 @@ function routeTo(v,st){
  $('app').classList.toggle('playing',v==='playing'&&!!(st&&(st.now||loadingNow)));
  if(v==='stations'){renderStations();loadNews();loadFresh()}
  if(v==='start'||v==='explore')renderStart();
- if(v==='playing'){if(st&&!st.now&&loadingNow)showFinding(st);else renderPlaying()}
+ if(v==='playing'){if(st&&!st.now&&loadingNow)showFinding(st);else renderPlaying();sleepShow()}
  renderMini();barTint();window.scrollTo(0,v==='playing'?0:PY[v]||0);backState();requestAnimationFrame(fitHome);
  /* access3: opening the player goes to its first button, closing it back to the small player; a place that is still there stays */
  if(was&&was!==v&&!sheetOpen()&&$('car').hidden&&!(document.activeElement!==document.body&&plcOk(document.activeElement))){const x=v==='playing'?[$('npClose'),$('stBtn')].find(plcOk):was==='playing'&&plcOk($('miniGo'))&&$('miniGo');if(x)x.focus({preventScroll:true})}
@@ -8782,7 +8822,7 @@ addEventListener('hashchange',route);
  setTimeout(()=>updateCheck(false),4000);
  setTimeout(fixLook,TEST.fast?50:2500);setInterval(fixLook,TEST.fast?1e9:9e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fixLook()});
  const n=N();if(n&&n.launchCmd){/* the alarm here and in Android are the same: known here, Android is told (on or off); not known here (saved data that could not be read), Android's is kept and shown */
-  if(DB.wake)wakeArm();else if(n.alarmIs)n.alarmIs({}).then(r=>{if(r&&r.on&&!DB.wake){DB.wake={on:true,h:r.h,m:r.m,days:r.days,vol:r.vol};save()}}).catch(()=>{});n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}if(r&&r.cmd)window.cyLaunch(r.cmd,r.rise,r.sid);if(r&&r.share)window.cyShare(r.share);verSay(!!(r&&(r.cmd||r.share)))}).catch(()=>{})}
+  if(DB.wake)wakeArm();else if(n.alarmIs)n.alarmIs({}).then(r=>{if(r&&r.on&&!DB.wake){DB.wake={on:true,h:r.h,m:r.m,days:r.days,vol:r.vol};save()}}).catch(()=>{});n.launchCmd().then(r=>{if(r&&r.fold)try{window.cyFold(JSON.parse(r.fold))}catch(e){}window.cyUp=1;/* from here on Android hands commands over by itself */if(r&&r.cmd)window.cyLaunch(r.cmd,r.rise,r.sid);if(r&&r.share)window.cyShare(r.share);verSay(!!(r&&(r.cmd||r.share)))}).catch(()=>{window.cyUp=1})}
 })();
 window.__cy={keyFix,keyWas,NET,spreadArt,AIR,rng,fitLyr,dialVet,renderUpNext,fitArt,ensureIT,playPlaylist,playlistStation,shuffleStations,shareWords,lbDue,lbSend,poolSave,dailyMixes,renderMfy,camelot,keyFit,skipWeight,arcTarget,advOf,stTaste,fpOf,scoreC,albumNext,songEnd,blendLen,TINT,SLEEP,WAKE,wakeSheet,LY,LS,lsCommit,levelOf,songL,dzGain,volTick,get DB(){return DB},RT,au,ap,ytPick,ytFind,hid,BEAT,songLink,renderApp,itq,CACHE,curSt,fillQueue,scoreC,sndOf,pickIT,fits,fam,vet,likedRadio,yearOf,plTracks,beatMeasure,beatScan,moodStation,norm,keyOf,build25,fridayKey,saveNow,advance,loadFresh,loadNews,loadWeekly,loadLbPl,loadRising,rabbitStart,rabbitStep,nextDoor,nextDoorStation,playWorld,blLink,blParse,sideOf,discList,statSum,isNewA,mondayKey,artistKey,warmArtists,itArtistSongs};
 </script>

@@ -78,7 +78,15 @@ public class CyPhonicPlugin extends Plugin {
 
     /** The alarm: tells a running page to start the station ("wake"). False when no page is running. */
     static boolean launch(final String cmd) {
-        return tell("cyLaunch", cmd, "," + CyRing.rising);
+        final CyPhonicPlugin p = self;
+        if (p == null) return false;
+        try {
+            final android.webkit.WebView wv = p.getBridge().getWebView();
+            wv.post(() -> MainActivity.ask(cmd, null, wv));
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** The headphones came out or the speaker went away: the music pauses, but nobody has said the alarm may stop. */
@@ -325,11 +333,12 @@ public class CyPhonicPlugin extends Plugin {
         call.resolve();
     }
 
-    /** The widget's row of stations: up to four of {id, name, art, tile}, and which one plays. */
+    /** The widget's row of stations: up to four of {id, name, art, tile}, and which one plays. quick: what holding Cyren's icon offers. */
     @PluginMethod
     public void widget(PluginCall call) {
         com.getcapacitor.JSArray l = call.getArray("list");
-        CyWidget.stations(getContext(), l == null ? "[]" : l.toString(), call.getString("cur", ""));
+        com.getcapacitor.JSArray q = call.getArray("quick");
+        CyWidget.stations(getContext(), l == null ? "[]" : l.toString(), q == null ? "[]" : q.toString(), call.getString("cur", ""));
         call.resolve();
     }
 
@@ -424,6 +433,21 @@ public class CyPhonicPlugin extends Plugin {
             // it was not ringing
         }
         call.resolve();
+    }
+
+    /** The alarm's buttons in the player. "left": how many snoozes there still are. With do "snooze": ten more minutes, the same as
+        Snooze on the notification; "at" is when it rings again (0: no snooze left). The page pauses its own music. */
+    @PluginMethod
+    public void alarmAct(PluginCall call) {
+        Context c = getContext();
+        JSObject r = new JSObject();
+        if ("snooze".equals(call.getString("do", ""))) {
+            boolean ok = CyAlarm.snooze(c);
+            if (ok) CyRing.stop(c);
+            r.put("at", ok ? CyAlarm.prefs(c).getLong("snoozeAt", 0) : 0);
+        }
+        r.put("left", CyAlarm.snoozesLeft(c));
+        call.resolve(r);
     }
 
     /** The floating player: whether it is turned on, and whether Android allows it. With "on" given, turns it on or off;
