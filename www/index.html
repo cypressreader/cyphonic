@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-hYhpOluZ2uLBZV1PEqIXDi+jDUwEIe3lBBB64UqBaKM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-J0iPAFdcK6HE6dLCbpDRb2aeSOOxF1QDKEG7kBemnIg=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1470,7 +1470,7 @@ $('oopsA').onclick=()=>{if(navigator.onLine===false){say('Connect to the interne
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    What it learns is kept on the device (localStorage) and, joined, with the listener's account (syncRun). */
-const APP_LABEL='10.2';
+const APP_LABEL='10.3';
 /* what is new in this version, line by line: filled in from whats-new.txt when the Android app is built (scripts/prepare_android.py) */
 const NEWS=[];
 const CP_REPO='';/* the Android build fills this in with owner/repo */

@@ -1,11 +1,54 @@
+10.3
+* Liked songs is one page now. Tap a song and it plays on through your likes. | Open Liked songs | liked
+* Get to know a new kind of music, one new song an evening. Now also metal and reggaeton. | Start Thirty Nights | t30
+* Bring in a playlist: YouTube Music files, and several playlists in one file. | Bring one in | bring
+## Lyrics and full songs
+- More songs have their words, and the words keep time better. If they are off, tap "Words out of step?" and nudge them.
+- Songs Apple's search leaves out, such as Oxford Comma, now play the right recording.
+- A song without words keeps its big cover, and the words come back with the next song.
+## Player
+- Slide the cover and the next one comes along beside your finger. A quick flick is enough.
+- Push the small player up to open the big one.
+- Messages lie still on the cover and stay short. After a thumbs down: Undo, or More.
+- The old cover stays, dimmed, until a new station's song starts.
+- "Wrong version" is now "Play a better recording", and "Other versions" is now "Hear other artists sing it".
+## Stations
+- Moods play your own favorites more often, and kinds of music start with artists everyone knows.
+- Better On the air lists: no artist twice in a row, and real disco on the disco station.
+- Live on an On the air station: hear it at about the same time as a friend. The button appears with the next nightly list.
+- Each station keeps a cover of its own artist.
+- New country charts and decades: Nigeria, Germany, Italy, Colombia, Turkey, Egypt, Indonesia and the Philippines.
+- Christmas songs stay out of the UK and Irish charts, unless you turn holiday songs on.
+- Chinese titles without an English name show how they sound.
+- Thirty Nights tells you what to listen for in every song.
+## Search and Library
+- The famous song comes first, and a small typing slip still finds it.
+- Search, sort, decades and Not played lately are behind Find and sort. To start a station from a liked song, tap its three dots.
+## Fold, and the phone on its side
+- Half open, menus open on the lower half, and the line being sung is large on the upper half.
+- Unfolded, a playlist opens beside your Library instead of over it.
+- On its side, the menu stands at the left and more covers fit.
+## Alarm, car and sleep
+- One alarm starts one song, a different one each morning. The time, Snooze and Stop are on the player.
+- Press and hold Cyren's icon for My Cyren, your pinned stations and Car mode.
+- Car mode is dark at night and lets the screen rest.
+- If you always set the sleep timer, Cyren offers it.
+## Safer and lighter
+- Playlists and station groups changed on two devices keep the songs from both.
+- If Cyren can't start, it says so and offers a way back to your music.
+- Less saving and drawing in the background, which is easier on the battery.
+- Screen readers hear each new song, and the green frame shows only when you use a keyboard.
+## Web version
+- On a computer whose browser holds YouTube back, one click on the video starts full songs.
+- Cyren no longer clears what CyPress saved.
 10.2
 More than 100 changes, from a second full review of the app.
 - Full songs: Cyren picks the original far more often, not a remix, cover or TV performance. "Skip explicit songs" really skips them. Songs that were stuck on a 30-second clip are tried again.
 - Songs flow better into each other, at a more even volume. Cyren measures how lively each song really is, so quiet ballads no longer land in a workout.
 - Stations: the artist you asked for comes back more often, one Like no longer pulls a station off course, and a quick skip changes the songs that follow. Skips on a mood no longer change your taste everywhere.
 - Change station and the music does not stop: the old song plays softly until the new one is ready. For full songs, with blends on.
-- New: Thirty Nights. Pick jazz, classical, country, reggae or electronic and get to know it one short evening at a time.
-- Now and then Cyren asks when it is unsure, such as "I got rap wrong here. Less rap?"
+- New: Thirty Nights. Pick jazz, classical, country, reggae or electronic and get to know it, one new song an evening.
+- Now and then Cyren asks when it is unsure, such as "You skipped 3 rap songs here. Less rap on this station?"
 - Music from around the world: artists filed under another alphabet are recognized, and country charts show English letters with the original name below.
 - Words light up as they are sung. Scrolling holds them still, and songs without singing show no invented words.
 - The player: covers and colors change together without a flash. Pull it down to close it, use it sideways, and pause or skip while you look at Up next.
@@ -17,7 +60,8 @@ More than 100 changes, from a second full review of the app.
 - The widget shows a bigger cover and your stations. The lock screen keeps its cover when the song changes.
 - Sleep timer: the music calms down before it stops.
 - Car mode: messages show, Undo works, and changing station takes one look.
-- Easier for everyone: large text fits, shaky double taps count once, screen readers hear each new song and keep their place.
+- Easier for everyone: large text fits, shaky double taps count once, screen readers keep their place.
+- Songs that flew past in a double skip no longer count against you.
 - Weak signal: Cyren says what is wrong, keeps trying, and starts songs sooner.
 - Your account: what a station learns on two devices is joined, a restore can be undone, an old device can be swapped from the sign-in page, and Settings says when something is not saved.
 - Web version: opens without internet, and guides iPhone listeners to full songs.
