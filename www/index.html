@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-w5gYmhv0KXNHJkPxVYTMD89aFxB+e9KMhnPAxmBP90w=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-aOgSwokAVeV6NBci84SfKpEUrigZiFk5MalqQpbkV7g=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -2815,7 +2815,7 @@ const au=(()=>{
   useYt(ids,fb,k,blend){bkOff();LV=null;ap.pause();ap.removeAttribute('src');try{ap.load()}catch(e){}
    const o=other(),old=Y.p,was=me.yt&&Y.s===1&&Y.want,swap=!!(o&&Z.id&&Z.id===ids[0]&&o.playVideo&&!(Z.fade&&Z.fade.p===o));
    me.yt=true;Y.to=-1;Y.ids=ids.slice();Y.i=0;Y.fb=fb||'';Y.k=k||'';Y.end=false;Y.err=null;Y.s=-1;Y.mid=false;Y.nudge=0;Y.sil=0;Y.wait0=Y.ask=0;Y.cued='';Y.gen++;
-   clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;me.blendIn=0;me.ext=0;
+   clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;me.blendIn=0;me.ext=0;refuse(false);
    if(!swap){if(Z.id===ids[0]){Z.id='';Z.ready=false}ytCue(false);return}
    Y.p=o;Y.cued=ids[0];Y.s=Z.ready?2:3;Z.id='';Z.ready=false;
    try{o.setVolume(0);o.unMute();o.seekTo(sbIn(k,ids[0],o.getDuration())[0],true)}catch(e){}
@@ -2836,8 +2836,8 @@ const au=(()=>{
   held(id){const o=other();if(!id||!o||!Z.ready||Z.id!==id)return false;const f=o.getVideoLoadedFraction?o.getVideoLoadedFraction():1,d=o.getDuration?o.getDuration():0;return !(d>0)||f>.95||f*d>=15},
   /* 9.4.1: the YouTube upload playing now, and for which song */
   /* web1: an iPhone's browser waits for the one tap on the video */
-  get needTap(){return me.yt?IYT()&&!me.tapped:!!BK&&!!BK.ask},
-  get tapSay(){const t=me.yt?Y.to:BK?BK.t:0;return !me.needTap?'':t>=1?'Tap the video to carry on from '+fmt(t):'Tap the video once to start'},
+  get needTap(){return me.yt?IYT()?!me.tapped:me.refused:!!BK&&!!BK.ask},
+  get tapSay(){const t=me.yt?Y.to:BK?BK.t:0;const w=IYT()?'Tap':'Click';return !me.needTap?'':t>=1?w+' the video to carry on from '+fmt(t):w+' the video once to start'},
   /* web3: back in sight. The full song is loaded at its second under the clip, which stops only when the video really plays (backIn). Not started in 4 seconds: a tap is asked for, the clip goes on */
   resume(b){bkOff();const p=Y.p;if(me.yt||!p||!p.loadVideoById)return;BK=b;b.ask=0;b.to=setTimeout(()=>{if(BK===b){me.tapped=false;b.ask=1;ytPlace()}},TEST.backMs||4000);
    try{p.loadVideoById({videoId:b.ids[b.i],startSeconds:b.t})}catch(e){bkOff()}ytPlace()},
@@ -2845,6 +2845,8 @@ const au=(()=>{
   rest(b){const p=Y.p;if(me.yt||!p||!p.cueVideoById)return;bkIn(b);Y.want=false;Y.s=5;Y.to=b.t;Y.toAt=1e15;try{p.cueVideoById({videoId:b.ids[b.i],startSeconds:b.t})}catch(e){}ytPlace();fire('timeupdate')},
   get yid(){return me.yt&&Y.ids[Y.i]?{k:Y.k,id:Y.ids[Y.i]}:null},
   blendIn:0,blendT:0,tapped:false,
+  /* web2 (27 Dec): this computer's browser would not let YouTube start by itself. The video lies on the cover until it plays, which hides it again */
+  refused:false,
   /* ext: when something other than Cyren (a call, the Assistant) paused the music, 0 when nothing did. song: the key of the song loaded now */
   ext:0,song:'',
   onYtFail:null
@@ -2862,11 +2864,12 @@ const au=(()=>{
  function bkOff(){const b=BK;if(!b)return;BK=null;clearTimeout(b.to);if(!me.yt&&Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
  function bkIn(b){me.yt=true;Y.own=true;ap.pause();ap.removeAttribute('src');try{ap.load()}catch(e){}clearTimeout(pvT);Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);
   Object.assign(Y,{ids:b.ids,i:b.i,k:b.k,fb:b.fb,cued:b.ids[b.i],want:true,end:false,err:null,mid:b.t>0,nudge:0,sil:0,wait0:0,ask:0,self:0,to:-1,tick:0})}
- function ytOff(){bkOff();fadeEnd();if(!me.yt)return;me.yt=false;Y.to=-1;Y.want=false;Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;Y.cued='';if(Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
+ let seat=0;function refuse(on){if(me.refused===on)return;me.refused=on;if(on){seat=setInterval(ytPlace,400);armStall()}ytPlace();if(!on){clearInterval(seat);seat=0}}
+ function ytOff(){bkOff();fadeEnd();if(!me.yt)return;me.yt=false;refuse(false);Y.to=-1;Y.want=false;Y.gen++;clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;Y.cued='';if(Y.p&&Y.p.stopVideo)try{Y.p.stopVideo()}catch(e){}}
  /* a video that never starts (it is blocked here, or the network is gone) counts as one that won't play */
  /* it plays, or it is paused; a paused video that was asked to play and says nothing counts as silent */
- const still=()=>Y.s===1||Y.s===2&&!Y.ask;
- function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen,wait=IYT()&&!me.tapped,U=TEST.ytStall||15000;
+ const still=()=>Y.s===1||Y.s===2&&!Y.ask&&!me.refused;
+ function armStall(){clearTimeout(Y.stall);if(!me.yt||!Y.want)return;const g=Y.gen,wait=me.needTap,U=TEST.ytStall||15000;
   /* speed3 (25 Dec): a song that stops part-way. All the silence in it is added up (Y.sil) and forgotten after 10 seconds of steady music, so music in dribbles counts too. Halfway to 15
      seconds the player is nudged once, to the same second. From 15 seconds on, au.onStuck decides: the next song if it is really here, or holding this one when the connection is gone.
      45 seconds with a working connection: this song is the trouble, and the radio moves on */
@@ -2889,9 +2892,9 @@ const au=(()=>{
   if(document.hidden){let l=null;if(BK){l=BK;bkOff()}else if(me.yt&&(Y.want||Y.s===1)){l={k:Y.k,ids:Y.ids.slice(),i:Y.i,fb:Y.fb,t:Y.mid?me.currentTime:0};toPreview()}if(l){l.at=nowMs();LV=l}return}
   const l=LV;LV=null;if(l&&nowMs()-l.at<18e5&&me.onBack)me.onBack(l)});
  /* an iPhone's browser starts a video only from a tap on it, so there the playing video lies on the cover */
- function ytPlace(){if(!IYT())return;for(const p of PL){const f=p.getIframe&&p.getIframe(),b=f&&f.closest('.ytbox');if(!b)continue;
-   const a=$('art'),r=a&&a.getBoundingClientRect(),on=p===Y.p&&(me.yt||BK)&&curView==='playing'&&r&&r.width>0;
-   if(b.classList.contains('ytshow')!==!!on){b.classList.toggle('ytshow',!!on);toastAt()}/* in the page, not on the screen, so it scrolls with the cover by itself */
+ function ytPlace(){if(!IYT()&&!seat)return;for(const p of PL){const f=p.getIframe&&p.getIframe(),b=f&&f.closest('.ytbox');if(!b)continue;
+   const a=$('art'),r=a&&a.getBoundingClientRect(),on=p===Y.p&&(IYT()?me.yt||BK:me.refused)&&curView==='playing'&&r&&r.width>0;
+   if(b.classList.contains('ytshow')!==!!on){b.classList.toggle('ytshow',!!on);toastAt();if(!IYT()){f.tabIndex=on?0:-1;if(on)b.removeAttribute('aria-hidden');else b.setAttribute('aria-hidden','true')}}/* in the page, not on the screen, so it scrolls with the cover by itself */
    if(on)Object.assign(b.style,{left:r.left+scrollX+'px',top:r.top+scrollY+'px',width:r.width+'px',height:r.height+'px'});else b.style.cssText=''}
   if(tapWas!==me.tapSay||$('why').classList.contains('tap')!==(me.needTap||!!TAB.said)){tapWas=me.tapSay;whyDraw()}pvDraw()}
  let tapWas='',plRq=0;if(IOSWEB){setInterval(ytPlace,400);/* the open iPad's own scrolling side */addEventListener('scroll',()=>{if(!plRq)plRq=requestAnimationFrame(()=>{plRq=0;ytPlace()})},{capture:true,passive:true})}
@@ -2913,6 +2916,7 @@ const au=(()=>{
   const p=new YT.Player(el,{width:200,height:200,...(id?{videoId:id}:{}),playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,iv_load_policy:3,origin:location.origin},
    events:{onReady:()=>{const f=box.querySelector('iframe');if(f){f.tabIndex=-1;f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}ready(p)},
     onStateChange:e=>{if(p===Y.p)ytState(e.data);else spare(p,e.data)},
+    onAutoplayBlocked:()=>{if(p!==Y.p||!me.yt||IYT()||Y.s===1)return;if(!Y.want&&!Y.mid&&mayReturn()){/* it said 'paused' first: nobody paused it */Y.want=true;me.ext=0;fire('play')}if(Y.want)refuse(true)},
     onError:()=>{/* 8.0: a video that will not play is remembered, so it is not loaded again twice a second while the song before it plays */
      if(p===Y.p&&p.warm&&!Y.cued)return;
      if(p===Y.p){if(me.yt){me.dead.add(Y.ids[Y.i]);nextVideo()}else if(BK)bkOff()}else if(!(Z.fade&&Z.fade.p===p)){if(Z.id)me.dead.add(Z.id);Z.id='';Z.ready=false}}}});
@@ -2926,7 +2930,7 @@ const au=(()=>{
  function fadeEnd(){const f=Z.fade;if(!f)return;Z.fade=null;clearTimeout(f.t);try{f.p.stopVideo()}catch(e){}if(Z.want){const w=Z.want;Z.want='';me.prep(w)}}
  function ytState(s){
   if(!me.yt){if(!BK||s!==1)return;const b=BK;BK=null;clearTimeout(b.to);bkIn(b);me.tapped=false/* said again below, which clears the line */}Y.s=s;Y.ask=0;
-  if(s===1){clearTimeout(Y.stall);if(!Y.mid){const s0=sbIn(Y.k,Y.ids[Y.i],Y.p.getDuration())[0];if(s0>0)try{if((Y.p.getCurrentTime()||0)<s0-.5)Y.p.seekTo(s0,true)}catch(e){}}Y.mid=true;if(Y.wait0){Y.sil+=Date.now()-Y.wait0;Y.wait0=0}Y.on=Date.now();Y.end=false;Y.self=0;if(!me.tapped&&IYT()){me.tapped=true;ytPlace()}try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){if(mayReturn()){Y.want=true;me.ext=0;fire('play')}else{try{Y.self=Date.now();Y.p.pauseVideo()}catch(e){}return}}
+  if(s===1){clearTimeout(Y.stall);if(!Y.mid){const s0=sbIn(Y.k,Y.ids[Y.i],Y.p.getDuration())[0];if(s0>0)try{if((Y.p.getCurrentTime()||0)<s0-.5)Y.p.seekTo(s0,true)}catch(e){}}Y.mid=true;if(Y.wait0){Y.sil+=Date.now()-Y.wait0;Y.wait0=0}Y.on=Date.now();Y.end=false;Y.self=0;if(!me.tapped&&IYT()){me.tapped=true;ytPlace()}refuse(false);try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){if(mayReturn()){Y.want=true;me.ext=0;fire('play')}else{try{Y.self=Date.now();Y.p.pauseVideo()}catch(e){}return}}
    if(!Y.tick)Y.tick=setInterval(()=>{if(me.yt&&Y.s===1){if(Date.now()-Y.on>=(TEST.ytStall?TEST.ytStall/1.5:10000)){Y.sil=0;Y.nudge=0}fire('timeupdate')}},500);fire('playing');fire('timeupdate');return}
   clearInterval(Y.tick);Y.tick=0;
   if(s===0){if(Y.end)return;Y.end=true;Y.want=false;fire('timeupdate');fire('ended');return}
@@ -2934,6 +2938,7 @@ const au=(()=>{
   /* paused by something other than Cyren (Android, a phone call): show it as paused. A pause Cyren asked for can arrive late, after the next song has started: that one is ignored */
   /* speed3: Cyren's own stop, told late (within 2 seconds, and once): never taken for the listener's pause or a call. If music is wanted by now, the player is asked again */
   if(s===2&&Y.self){const own=Date.now()-Y.self<2000;Y.self=0;if(own){if(Y.want){Y.s=3;try{Y.p.playVideo()}catch(e){}armStall()}return}}
+  if(s===2&&Y.want&&me.refused)return;/* not a pause: it never started */
   if(s===2&&Y.want){Y.want=false;me.ext=nowMs();clearTimeout(Y.stall);fire('pause')}
  }
  function nextVideo(){if(!me.yt)return;if(++Y.i<Y.ids.length){Y.s=-1;ytCue(Y.want);return}giveUp()}
