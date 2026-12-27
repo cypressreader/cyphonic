@@ -2755,6 +2755,38 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await S(page, () => getComputedStyle(document.getElementById('artist'), '::before').content), '"Acoustic version · "', 'the player says which version it is'); await noOverflow(page, 'recording1'); await shot(page, 'recording1');
     await ctx.close();
   };
+  tests['27 Dec: a famous song Apple’s search leaves out (Oxford Comma, Creep) comes from the artist’s own list, the album recording plays and its words move'] = async () => {
+    /* Apple's, YouTube's and the lyrics service's real answers of 27 Dec; the words themselves are left out, their times are real */
+    const F = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/apple-misses.json'), 'utf8')), H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, asks = []; let fail = '';
+    const { ctx, page } = await ytOpen(); await ytStandIn(page);
+    await ctx.route(/^https:\/\/itunes\.apple\.com\/(search|lookup)/, x => { const u = new URL(x.request().url()), P = u.searchParams, term = (P.get('term') || '').toLowerCase(), art = P.get('entity') === 'musicArtist', own = F.own[P.get('id')], L = own || F.search[term]; if (!L && !art) return x.fallback();
+      const w = own ? 'own ' + P.get('id') : art ? 'artist ' + term : term + ' ' + P.get('limit'); asks.push(w); if (fail && new RegExp(fail).test(w)) return x.fulfill({ status: 503, headers: H, body: '{}' });
+      x.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ results: art ? [{ wrapperType: 'artist', artistName: 'Bon Iver', artistId: 657515 }] : L.slice(0, +P.get('limit')) }) }); });
+    const at = [16.92, 19.22, 24.83, 28.21, 33.07, 36.73, 40.93, 44.93, 49.18, 56.75, 59.19, 65.25].map((s, i) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(2).padStart(5, '0')}] Line number ${i + 1}`).join('\n');
+    await ctx.route(/^https:\/\/lrclib\.net\//, x => { const j = { trackName: 'Oxford Comma', artistName: 'Vampire Weekend', duration: 196, instrumental: false, plainLyrics: 'x', syncedLyrics: at }; x.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify(/search/.test(x.request().url()) ? [j] : j) }); });
+    await S(page, V => { __yt.durs = Object.fromEntries(V.map(v => [v[0], ytSecs(v[2])])); const was = __ytAnswer; __ytAnswer = q => /^Vampire Weekend Oxford Comma/.test(q) ? { x: V.map(v => ({ videoRenderer: { videoId: v[0], title: { runs: [{ text: v[1] }] }, lengthText: { simpleText: v[2] }, ownerText: { runs: [{ text: v[3] }] }, viewCountText: { simpleText: v[4] } } })) } : was(q);
+      /* 'Apple does not have it', as the version before this one wrote it down */
+      CACHE.mem.it = { '~1': [9e15, 1], [keyOf('Oxford Comma', 'Vampire Weekend')]: [Date.now(), 0] }; CACHE.put('it'); CACHE.mem = {}; }, F.yt);
+    await S(page, () => { startStation({ type: 'song', t: 'Oxford Comma', a: 'Vampire Weekend' }); location.hash = 'playing'; });
+    await page.waitForFunction(() => curSt() && curSt().now && curSt().now.t === 'Oxford Comma' && !loadingNow && au.currentTime > .05 && LY.d, null, { timeout: 12000 }).catch(() => {});
+    const o = await S(page, () => { const n = curSt().now, it = n.it || {}; return { alb: it.alb, art: /^https/.test(it.art || ''), ms: it.ms, ov: it.ov, url: it.url, yt: au.yid && au.yid.id, dur: au.duration }; });
+    eq(JSON.stringify(o), JSON.stringify({ alb: 'Vampire Weekend', art: true, ms: 195733, url: 'https://music.apple.com/us/album/270425072?i=270425147', yt: 'QgFC9FfaYFo', dur: 196 }), 'Oxford Comma has its album, cover and length, and the 3:16 recording plays, not the 3:40 video');
+    await S(page, () => { lyOn(true); au.currentTime = 37.5; }); await sleep(900); const w1 = await text(page, '#lyv p.on').catch(() => ''); await S(page, () => { au.currentTime = 57.5; }); await sleep(900); const w2 = await text(page, '#lyv p.on').catch(() => '');
+    ok(await S(page, () => lyrTimed()) && w1 === 'Line number 6' && w2 === 'Line number 10', 'and its words move with it: ' + w1 + ', ' + w2); await shot(page, 'oxford-comma');
+    eq(asks.filter(a => /oxford|own 2594/.test(a)).join(), 'vampire weekend oxford comma 8,own 259437105', 'one more question to Apple, for the artist’s own list');
+    /* Creep: only the acoustic version is found, also among 25 */
+    asks.length = 0; const c = await S(page, async () => { const tr = mkTrack('Creep', 'Radiohead', { src: 'fans' }), it = await ensureIT(tr, true), keep = JSON.stringify(CACHE.get('own', 'radiohead')[0]); const two = await ensureIT(mkTrack('Creep (Acoustic)', 'Radiohead'), true).catch(() => 0); return { it: [it.t, it.alb, it.ms, it.ov || ''].join(), ok: fits(curSt(), tr), len: keep.length, url: /trackView|"url"/.test(keep), two: two && two.t }; });
+    ok(c.it === 'Creep,Pablo Honey,238640,' && c.ok, 'Creep is the one from Pablo Honey, and a station plays it: ' + JSON.stringify(c)); ok(!c.url && c.len < 420, 'the list is kept without what is not needed');
+    eq(asks.slice(0, 3).join(), 'radiohead creep 8,radiohead creep 25,own 657515', 'asked in this order'); asks.length = 0;
+    /* the list is there for the next song; a song that is on it nowhere, by a similar name only, is still not found */
+    const n = await S(page, async () => { CACHE.ns('it'); const s0 = itSearch; itSearch = async () => []; const a = await ensureIT(mkTrack('Karma Police', 'Radiohead'), true), b = await ensureIT(mkTrack('Karma', 'Radiohead'), true); itSearch = s0; return (a && a.t) + ',' + (b && b.t); });
+    eq(n + ' ' + asks.length, 'Karma Police,null 0', 'the kept list answers the next song without a question, and a name that only starts alike is not the song');
+    /* a question that fails is no answer */
+    fail = 'own|artist'; const bad = await S(page, async () => { delete CACHE.ns('own').radiohead; for (const k of [...cached.no.keys()]) cached.no.delete(k); const tr = mkTrack('Creep', 'Radiohead'); delete CACHE.ns('it')[itKey(tr)]; const it = await ensureIT(tr, true); const s0 = itSearch; itSearch = async () => []; const nf = await ensureIT(mkTrack('Holocene', 'Bon Iver'), true).then(x => 'none', e => 'error'); itSearch = s0; return [it.ov, CACHE.get('it', itKey(tr)) === undefined, nf, CACHE.get('it', keyOf('Holocene', 'Bon Iver')) === undefined].join(); });
+    eq(bad, 'Acoustic version,true,error,true', 'Apple too busy for the list: the other version is used this once and nothing is written down');
+    fail = ''; eq(await S(page, async () => { const tr = mkTrack('Creep', 'Radiohead'); return (await ensureIT(tr, true)).alb; }), 'Pablo Honey', 'and the next time it is asked again');
+    await ctx.close();
+  };
   tests['what a station may play: era, range, clean lyrics, blocked artists, Your taste'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 90, years: true, explicit: true } });
     await page.waitForSelector('#v-start.on');
@@ -4282,7 +4314,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    me._buf=()=>{base=me.getCurrentTime();set(3)};L.buffer=()=>live()._buf();me.playVideo=()=>{if(L.stuck||L.needTap&&!L.tapped||L.blocked.has(id)||L.blocked.has('*'))return;if(s!==1){t0=Date.now();set(1)}};
    me.pauseVideo=()=>{if(s===1){base+=(Date.now()-t0)/1000;set(2)}};
    me.stopVideo=()=>{base=0;set(5)};me.seekTo=v=>{base=v;t0=Date.now();(L.seeks=L.seeks||[]).push(v)};
-   me.getCurrentTime=()=>s===1?base+(Date.now()-t0)/1000:base;me.getDuration=()=>s===-1||s===5&&!base?0:241;
+   me.getCurrentTime=()=>s===1?base+(Date.now()-t0)/1000:base;me.getDuration=()=>s===-1||s===5&&!base?0:(L.durs&&L.durs[id]||241);
    me.mute=()=>{muted=true};me.unMute=()=>{muted=false};me.setVolume=v=>{vol=v;L.vol=L.vol||new Map();L.vol.set(me,v)};me._s=()=>s;me._m=()=>muted;me._v=()=>vol;me._id=()=>id;me._err=()=>o.events.onError&&o.events.onError({data:2});me._end=()=>{base=241;set(0)};
    const live=()=>L.ps.find(p=>p._s()===1&&!p._m())||L.ps[L.ps.length-1];L.end=()=>live()._end();L.systemPause=()=>live().pauseVideo();
    setTimeout(()=>o.events.onReady&&o.events.onReady({target:me}),20)}};window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()})();`;
@@ -4759,7 +4791,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['21 Dec: every blend fades in, dragging back does not go quiet, and a blend waits for the last sung line'] = async () => {
     const { ctx, page } = await ytStation();
     /* the next song's video has a 20-second spoken opening; this one is ended at 1:00 */
-    await S(page, () => { const c = window.__cy, q = c.curSt().queue[0], id = c.CACHE.get('yt', q.k)[0]; c.DB.xfade = 6; c.CACHE.set('sb', id, [20, 0]); c.CACHE.set('sb', c.au.yid.id, [0, 60]); c.au.currentTime = 50; window.__id = id; });
+    await S(page, () => { const c = window.__cy, q = c.curSt().queue[0], id = c.CACHE.get('yt', q.k)[0]; c.DB.xfade = 6; q.it.ms = 221000; c.curSt().now.it.ms = 60000; c.CACHE.set('sb', id, [20, 0]); c.CACHE.set('sb', c.au.yid.id, [0, 60]); c.au.currentTime = 50; window.__id = id; });
     await page.waitForFunction(() => window.__cy.au.prepped === window.__id, null, { timeout: 6000 });
     const v = await S(page, async () => { const c = window.__cy, k = c.curSt().now.k; c.au.currentTime = 54.2; while (c.curSt().now.k === k || !(c.au.currentTime > 5)) await new Promise(r => setTimeout(r, 20)); const out = []; for (let i = 0; i < 5; i++) { out.push(c.au.volume); await new Promise(r => setTimeout(r, 500)); } return { out, at: c.au.currentTime }; });
     ok(v.at > 20 && v.out[0] < .15 && v.out[4] > v.out[1] && v.out[4] > .2, 'a song that starts 20 seconds into its video still fades in: ' + JSON.stringify(v));
@@ -5699,6 +5731,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => LY.d && LY.d.off === 280, null, { timeout: 8000 }); ok(await S(page, () => { lyrTick(); return !lyrTimed() && !document.getElementById('lyv').classList.contains('lytm'); }), 'a length no timing was made for: the words stand still');
     ok(await S(page, () => { __du = 241; lyrTick(); const v = document.getElementById('lyv'); return lyrTimed() && v.classList.contains('lytm') && (v.querySelector('p.on') || {}).textContent === 'Second line' && !/no timing/.test(v.textContent); }), 'the right length arrives: they move with the song again, at the right line');
     await ctx.close();
+  };
+  tests['27 Dec: words without timing are looked for once more, timed for the same recording (Stairway to Heaven)'] = async () => {
+    const { ctx, page } = await open(); await page.waitForSelector('#v-start.on'); const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }; let L = [];
+    const j = (du, s, x) => Object.assign({ trackName: 'My Song', artistName: 'The Band', duration: du, instrumental: false, plainLyrics: 'Plain words', syncedLyrics: s ? '[00:05.00] ' + s + '\n[00:09.00] Two' : null }, x);
+    await ctx.route(/^https:\/\/lrclib\.net\//, x => x.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify(/search/.test(x.request().url()) ? L : j(483)) }));
+    const ask = (l, ms) => { L = l; return S(page, async ms => { CACHE.mem.ly5 = {}; const v = await lyricsOf({ k: keyOf('My Song', 'The Band'), t: 'My Song', a: 'The Band', it: ms ? { ms } : null }); return v.i ? 'inst' : (v.s.split('\n')[0] || '-') + ' ' + v.p + ' ' + v.du; }, ms); };
+    eq(await ask([j(483), j(300, 'Short'), j(483, 'Right')], 483000), '[00:05.00] Right Plain words 483', 'the first copy has no timing: a timed one of the same length is used');
+    eq(await ask([j(483), j(300, 'Short'), j(483, 'Right')], 0), '[00:05.00] Right Plain words 483', 'also when the song’s length is not known');
+    eq(await ask([j(483), j(300, 'Short'), j(483, 'Live', { trackName: 'My Song (Live)' })], 483000), '- Plain words 483', 'only copies of another length or version: the words stand still, as before');
+    eq(await ask([j(483, '', { instrumental: true, plainLyrics: '' })], 483000), '- Plain words 483', 'a copy without words never takes them away'); await ctx.close();
   };
   tests['21 Dec: the words stay in time when the video has a spoken opening'] = async () => {
     const { ctx, page } = await ytStation();
@@ -7030,12 +7072,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       fetchT = async u => { asked = u; return { ok: true, status: 200, json: async () => [{ videoID: 'zzzzzzzzzzz', segments: [{ segment: [0, 50], videoDuration: 280 }] }, { videoID: 'abc12345678', segments: [{ segment: [0, 21.8], videoDuration: 280 }, { segment: [249, 280], videoDuration: 280 }, { segment: [100, 110], videoDuration: 280 }] }] }; };
       TEST.sb = 'https://sb.test/'; o.seg = (await sbOf('abc12345678')).join(); o.asked = asked.replace(/[0-9a-f]{4}\?/, 'HASH?'); fetchT = async () => ({ ok: false, status: 404 }); o.none = (await sbOf('nothing0000')).join();
       fetchT = async () => ({ ok: false, status: 500 }); o.down = await sbOf('serverdown0'); o.kept = CACHE.get('sb', 'serverdown0'); fetchT = ft; delete TEST.sb;
-      const st = window.__cy.curSt(), id = au.src.slice(-11); o.end0 = songEnd(st.now, 241); CACHE.set('sb', id, [0, 200]); o.end1 = songEnd(st.now, 241); CACHE.set('sb', id, [0, 0]);
+      const st = window.__cy.curSt(), id = au.src.slice(-11); o.end0 = songEnd(st.now, 241); CACHE.set('sb', id, [0, 200]); o.end2 = songEnd(st.now, 241); const ms = st.now.it.ms; st.now.it.ms = 200000; o.end1 = songEnd(st.now, 241); st.now.it.ms = ms; CACHE.set('sb', id, [0, 0]);
       for (const p of window.__yt.search) void p; return o; });
     eq(f1.seg + ' | ' + f1.asked + ' | ' + f1.none + ' | ' + f1.down + ' ' + f1.kept, '21.8,249 | https://sb.test/HASH?categories=%5B%22music_offtopic%22%5D | 0,0 | undefined undefined', 'F1: the opening and closing non-music parts are read (asked by hash, nothing kept when the list is down)');
-    ok(f1.end0 === 241 && f1.end1 === 200, 'F1: the song ends where the closing part begins: ' + f1.end0 + ', ' + f1.end1);
+    ok(f1.end0 === 241 && f1.end1 === 200, 'F1: the song ends where the closing part begins: ' + f1.end0 + ', ' + f1.end1); eq(f1.end2, 241, '27 Dec: not when the record is as long as the whole video');
     /* F1: the next upload starts after its spoken opening */
-    const cur = await S(page, () => window.__yt.current); await S(page, () => { const st = window.__cy.curSt(), mark = v => v && v.forEach && v.forEach(id => CACHE.set('sb', id, [7, 0])); for (const q of st.queue.slice(0, 2)) mark(CACHE.get('yt', q.k)); window.__sbAll = true; const set = CACHE.set.bind(CACHE); CACHE.set = (ns, k, v) => { set(ns, k, v); if (ns === 'yt' && v && v.forEach) v.forEach(id => set('sb', id, [7, 0])); }; });
+    const cur = await S(page, () => window.__yt.current); await S(page, () => { const st = window.__cy.curSt(); const len = () => { for (const q of st.queue) if (q.it) q.it.ms = 234000; };/* the video, 241 s, is longer than the record by its opening */ len(); const mark = v => v && v.forEach && v.forEach(id => CACHE.set('sb', id, [7, 0])); for (const q of st.queue.slice(0, 2)) mark(CACHE.get('yt', q.k)); window.__sbAll = true; const set = CACHE.set.bind(CACHE); CACHE.set = (ns, k, v) => { set(ns, k, v); if (ns === 'yt' && v && v.forEach) { v.forEach(id => set('sb', id, [7, 0])); len(); } }; });
     const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0, 10000);
     await page.waitForFunction(c => window.__yt.current !== c && window.__cy.au.yt && (window.__yt.seeks || []).includes(7), cur, { timeout: 8000 }).catch(() => {});
     ok(await S(page, () => (window.__yt.seeks || []).includes(7)), 'F1: a full song starts after its opening non-music part: ' + JSON.stringify(await S(page, () => window.__yt.seeks)));
@@ -7910,6 +7952,24 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     eq(r.last, 'plain,orch,odd', 'an orchestra or an unexplained word is only the last choice'); eq(r.live + '|' + r.cover + '|' + r.remix, 'str|ok|rx', 'a word that is part of the song’s name does not excuse a second one, and a remix asked for is found');
     eq(r.long, 'fit,long', 'a record company upload 6 seconds too long comes last'); eq(r.cl, 'ok//ok', 'classical: the player’s channel, without the composer’s name and number, when the length agrees');
     await ctx.close();
+  };
+  tests['27 Dec: a stranger’s copy nobody plays is the last choice, and of two equal copies the better known one wins'] = async () => {
+    const { ctx, page } = await open(); await page.waitForSelector('#v-start.on');
+    const r = await S(page, () => { const v = ([id, t, len, ch, n]) => ({ videoRenderer: Object.assign({ videoId: (id + '___________').slice(0, 11), title: { runs: [{ text: t }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] } }, n === undefined ? {} : { viewCountText: { simpleText: n } }) }), go = L => [...ytPick(L.map(v), { t: 'Superstition', a: 'Stevie Wonder' }, { ms: 266000, alb: 'Talking Book' })].map(x => x.replace(/_+$/, '')).join(), T = 'Stevie Wonder - Superstition';
+      return { ten: go([['ten', T, '4:26', 'x', '10 views'], ['known', T, '4:27', 'y', '180,704,470 views']]), none: go([['no', T, '4:26', 'x', 'No views'], ['some', T, '4:28', 'y', '9,000 views']]), two: go([['few', T, '4:26', 'x', '6,000 views'], ['many', T, '4:26', 'y', '7,000,000 views']]), cut: go([['fit', T, '4:26', 'x', '90,000 views'], ['short', T, '4:22', 'y', '90,000,000 views']]),
+        rare: go([['rare', T, '4:26', 'x', '12 views']]), own: go([['own', T + ' (Official Audio)', '4:26', 'Stevie Wonder', '40 views'], ['fan', T, '4:26', 'y', '90,000,000 views']]), old: go([['a', T, '4:26', 'x'], ['b', T, '4:27', 'y']]) }; });
+    eq(JSON.stringify(r), JSON.stringify({ ten: 'known,ten', none: 'some,no', two: 'many,few', cut: 'fit', rare: 'rare', own: 'own,fan', old: 'a,b' }), '10 plays lose to 180 million; a wrong length still never plays; a rare song still does; the artist’s own upload is not judged by it');
+    await ctx.close();
+  };
+  tests['27 Dec: an opening that is on the record is heard (Thriller), one that is only in the video is still skipped'] = async () => {
+    for (const [ms, sb, want, m] of [[242000, [17.1, 0], 0, 'as long as the record: from the start'], [224000, [17.1, 0], 17.1, 'longer by its opening: that is skipped'], [0, [17.1, 0], 17.1, 'length not known: the list is believed']]) {
+      const { ctx, page } = await ytStation(); const id = await S(page, ([ms, sb]) => { const q = curSt().queue[0]; q.it.ms = ms; const id = CACHE.get('yt', q.k)[0]; CACHE.set('sb', id, sb); CACHE.set('ly5', q.k, { s: '[00:30.00] Hey', p: 'Hey', du: 241 }); au.currentTime = 20; return id; }, [ms, sb]);
+      await page.waitForFunction(id => au.prepped === id, id, { timeout: 8000 }); const room = await S(page, () => { const q = curSt().queue[0]; return startRoom(q, CACHE.get('yt', q.k)[0]); });
+      const t0 = await title(page); await page.click('#next'); await waitTitleChange(page, t0, 10000); await page.waitForFunction(id => au.yid && au.yid.id === id && au.readyState > 2, id, { timeout: 8000 }); const c = await S(page, () => au.currentTime);
+      ok(Math.abs(c - want) < 1.5, m + ': it plays at ' + c.toFixed(1)); if (ms) eq(Math.round(room * 10) / 10, want ? 12.9 : 30, 'and the blend counts on the same start'); await ctx.close(); }
+    /* a song that starts cold: the same rule when the player says it plays */
+    const { ctx, page } = await ytStation(); const cold = ms => S(page, async ms => { const n = curSt().now, id = au.yid.id; n.it.ms = ms; CACHE.set('sb', id, [17.1, 0]); __yt.seeks = []; au.useYt([id], '', n.k); au.play(); await new Promise(r => setTimeout(r, 500)); return __yt.seeks.join(); }, ms);
+    eq(await cold(242000) + '|' + await cold(224000), '|17.1', 'and the same for a song that was not loaded ahead'); await ctx.close();
   };
   tests['full songs from YouTube'] = async () => {
     /* 1: choosing the right video from a search answer */

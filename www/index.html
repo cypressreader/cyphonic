@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-qi97mR0eSLLe4HKtkyMBVOp7oXxo439cfLextbL7c2Q=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-zkUepl1PkPSMXCH2YoYF4Ze7PkhFZfQJFJ45NuZQAFw=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1512,12 +1512,12 @@ function saveNow(){clearTimeout(saveT);clearTimeout(songT);clearTimeout(allT);sa
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
 /* small caches of what the free services answered, so a station restarts fast and they are asked less */
-const CACHE={caps:{dzrel:120,bal:1500,atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs2:1500,nat:300,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,ly5:80,lrc5:80,vis:400,lrc:80,wiki2:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
+const CACHE={caps:{dzrel:120,bal:1500,atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs2:1500,nat:300,it:900,own:8,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,ly5:80,lrc5:80,vis:400,lrc:80,wiki2:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
  /* H1: until 21 Dec a 'busy' answer was written down as 'there is nothing' (0): in these kinds of notes every such answer is
     forgotten once and asked again. '~1' marks a note book already cleaned (its date keeps it from ever being the oldest) */
  zero:['cred3','lab','roots','ver','dzg','it','ytx'],
  ns(n){if(!this.mem[n]){try{this.mem[n]=JSON.parse(localStorage.getItem('cyphonic.c.'+n)||'{}')}catch(e){this.mem[n]={}}
-   const m=this.mem[n];if(this.zero.includes(n)&&!m['~1']){for(const k in m)if(m[k][1]===0||n==='ytx')delete m[k];m['~1']=[9e15,1]}
+   const m=this.mem[n];if(this.zero.includes(n)&&(!m['~1']||n==='it'&&m['~1'][1]===1/* recording1, 27 Dec: 'Apple does not have it', written down before its own lists were asked */)){for(const k in m)if(m[k][1]===0||n==='ytx')delete m[k];m['~1']=[9e15,n==='it'?2:1]}
    /* 25 Dec review: one song nobody knew used to leave its artist without a style for good */
    if(n==='atag'&&!m['~1']){for(const k in m)if(!(m[k][1]||[]).length)delete m[k];m['~1']=[9e15,[]]}
    /* order2: energies of the old scale (beats and loudness only) are asked again */
@@ -1532,7 +1532,7 @@ const CACHE={caps:{dzrel:120,bal:1500,atag:2000,pop:3000,md:3000,key:3000,simrec
   this.dirty.clear()},
  names(){const L=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('cyphonic.c.'))L.push(k.slice(11))}return L},
  /* lists and texts any service gives again at once go first; what took listening or many questions to learn (how songs sound, which video is right) goes last */
- cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag4','chart4','live2','lbpl','ly5','lrc5','wiki2','facts2','roots','lab','cred3','ver'],
+ cheap:['own','simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag4','chart4','live2','lbpl','ly5','lrc5','wiki2','facts2','roots','lab','cred3','ver'],
  /* makes room for `want` characters: the oldest half of the biggest cheap note book, and again; false when there is nothing left to let go of */
  free(want){let got=0;const S=new Map(this.names().map(n=>[n,(localStorage.getItem('cyphonic.c.'+n)||'').length])),big=L=>L.sort((a,b)=>S.get(b)-S.get(a))[0];
   while(got<want&&S.size){const A=[...S.keys()],n=big(A.filter(x=>S.get(x)>2e4&&this.cheap.includes(x)))||big(A.filter(x=>S.get(x)>2e4))||big(A),m=this.ns(n),ks=Object.keys(m).sort((a,b)=>m[a][0]-m[b][0]);
@@ -1748,7 +1748,7 @@ function pickIT(list,t,a,full,secs){
 /* ---------- what is remembered about a song's recording (recording5, 25 Dec) ----------
    RULES: the number of the choosing rules. A choice saved under older rules is looked up again when its turn comes, and still used when that look-up fails.
    A remix, a live take or Taylor's Version keeps notes of its own (likes and history stay under the song's name as before) */
-const RULES=1;
+const RULES=2;
 const verTag=t=>{const v=verOf(t);return v.size?'~'+(norm(verTx(t))||[...v].join(' ')):''};
 const itKey=tr=>tr.k+verTag(tr.t);
 /* made under older rules: a later rules number asks everything again; the choices from before there was one only when they are another version, or when explicit marks matter now */
@@ -1767,23 +1767,36 @@ async function ensureIT(tr,hi){
  const ik=itKey(tr),raw=CACHE.get('it',ik,60*DAY),hit=raw===0?CACHE.get('it',ik,3*DAY):itOld(tr,raw)||raw&&!IOSWEB&&/^dz/.test(raw.id)&&CACHE.get('it',ik,3*DAY)===undefined?undefined:raw;/* Deezer's answer stands in for Apple's for 3 days */
  if(hit!==undefined&&(hit||!tr.iid)){if(hit){tr.it=hit;itGot(tr)}return hit||null}
  let found;try{found=await itLook(tr,hi)}catch(e){const old=tr.it||raw;if(old){tr.it=old;return old}throw e}
- if(found)found.rv=RULES;CACHE.set('it',ik,found||0);
+ if(found)found.rv=RULES;if(!found||!found.tmp)CACHE.set('it',ik,found||0);
  if(found){tr.it=found;itMark(tr,found);itGot(tr)}else delete tr.it;
  return found}
+/* 27 Dec (recording1, David's Oxford Comma): Apple's search leaves out some famous songs, or finds only another version (Creep). The artist's own list there has them:
+   200 songs, kept two weeks, without what is not needed (a list is 90,000 letters). aid: the artist's number, when the search already told it */
+const ownSongs=(tr,aid,hi)=>{const c=tr.cc||cc(),k=artistKey(tr.a);return cached('own',k+(tr.cc?'|'+c:''),14*DAY,async()=>{
+ if(itq.down>Date.now()&&!IOSWEB)throw new Error('it down');/* speed1: Apple is resting, and only Apple has these lists */
+ if(!aid)aid=(((await itq.add(IT+'/search?term='+encodeURIComponent(tr.a)+'&media=music&entity=musicArtist&limit=3&country='+c,hi)).results||[]).find(r=>artistKey(r.artistName)===k)||{}).artistId;
+ return aid?itSongs(await itq.add(IT+'/lookup?id='+aid+'&entity=song&limit='+(/^dz/.test(aid)?'100&sort=recent':200)+'&country='+c,hi)).filter(s=>s.prev).map(({url,...s})=>s):[]})};
 async function itLook(tr,hi){
  /* 5.7 report: Apple's search cannot find a chart's newest songs for days, but Apple answers for the song's own number */
- if(hi===undefined)hi=true;let found=null;
+ if(hi===undefined)hi=true;let found=null,aid=0;
  if(tr.iid)found=await itq.add(IT+'/lookup?id='+tr.iid+'&country='+(tr.cc||cc()),hi).then(j=>itSongs({results:((j&&j.results)||[]).filter(r=>String(r.trackId)===String(tr.iid))})[0]||null).catch(()=>null);
  /* ListenBrainz writes curly quotes and long titles; Apple's search likes them plain */
  const plain=x=>String(x).replace(/[’‘]/g,"'").replace(/[‐‑–—]/g,'-');
- const known=!!found,secs=tr.r&&CACHE.get('len',tr.r)||0,look=(q,n,t)=>itSearch(plain(tr.a)+' '+q,n,hi,tr.cc).then(l=>pickIT(l,t,tr.a,tr.t,secs)||null);
+ const known=!!found,secs=tr.r&&CACHE.get('len',tr.r)||0,look=(q,n,t)=>itSearch(plain(tr.a)+' '+q,n,hi,tr.cc).then(l=>{aid=aid||(l.find(s=>artistKey(s.a)===artistKey(tr.a))||{}).aid||0;return pickIT(l,t,tr.a,tr.t,secs)||null});
  if(!found)found=await look(plain(tr.t),8,tr.t);
  const short=plain(tr.t).replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').trim();
  if(!found&&short&&short!==plain(tr.t))found=await look(short,8,short);
  /* recording1: only another version among the first 8 (Creep, S&M): Apple is asked once more, for 25. Still another one: 'ov' names it. A station passes it over
     (fits), a song you chose plays, and its length is never used to judge the full song. An extended copy, or the plain song when a version was asked for, is better than nothing */
- if(found&&!known&&verGap(tr.t,found)===2){const f2=await look(plain(tr.t),25,tr.t).catch(()=>null);if(f2)found=f2;
-  if(verGap(tr.t,found)===2){const B=verOf(found.t,found.alb);found=Object.assign({},found,{ov:verName(found)},verOf(tr.t).size||[...B].every(k=>k==='ext')?{ovs:1}:{})}}
+ /* 27 Dec: nothing at all, or still another version: the artist's own list, where only the very same title counts. A question that failed is no answer: it is an error,
+    or what was found is not written down (tmp) */
+ const far=()=>verGap(tr.t,found)===2;
+ if(!known&&(!found||far())){let bad=null;const no=e=>{bad=e;return null};
+  if(found){const f2=await look(plain(tr.t),25,tr.t).catch(no);if(f2)found=f2}
+  if(!found||far()){const f3=pickIT(await ownSongs(tr,aid,hi).catch(no)||[],tr.t,tr.a,tr.t,secs);
+   if(f3&&norm(verCut(f3.t))===norm(verCut(tr.t))&&(!found||verGap(tr.t,f3)<2))found=Object.assign({url:/^\d+$/.test(f3.id)?`https://music.apple.com/${(tr.cc||cc()).toLowerCase()}/album/${f3.cid}?i=${f3.id}`:''},f3)}
+  if(!found){if(bad)throw bad;return null}
+  if(far()){const B=verOf(found.t,found.alb);found=Object.assign({},found,{ov:verName(found)},verOf(tr.t).size||[...B].every(k=>k==='ext')?{ovs:1}:{},bad?{tmp:1}:{})}}
  return found;
 }
 /* a queued song's genre gives its energy a first estimate: the dial gets another look */
@@ -2800,7 +2813,7 @@ const au=(()=>{
    clearTimeout(Y.stall);clearInterval(Y.tick);Y.tick=0;me.blendIn=0;me.ext=0;
    if(!swap){if(Z.id===ids[0]){Z.id='';Z.ready=false}ytCue(false);return}
    Y.p=o;Y.cued=ids[0];Y.s=Z.ready?2:3;Z.id='';Z.ready=false;
-   try{o.setVolume(0);o.unMute();o.seekTo(sbGet(ids[0])[0],true)}catch(e){}
+   try{o.setVolume(0);o.unMute();o.seekTo(sbIn(k,ids[0],o.getDuration())[0],true)}catch(e){}
    if(old){if(blend>0&&was){me.blendIn=blend;me.blendT=Date.now();fadeOut(old,blend)}else{try{old.stopVideo()}catch(e){}}}},
   /* loads a song's video on the second player, quietly and paused, so it is ready when its turn comes */
   prep(id){if(IYT())return;if(!id||Z.id===id||(Y.ids[Y.i]===id&&me.yt))return;if(Z.fade){Z.want=id;return}
@@ -2908,7 +2921,7 @@ const au=(()=>{
  function fadeEnd(){const f=Z.fade;if(!f)return;Z.fade=null;clearTimeout(f.t);try{f.p.stopVideo()}catch(e){}if(Z.want){const w=Z.want;Z.want='';me.prep(w)}}
  function ytState(s){
   if(!me.yt){if(!BK||s!==1)return;const b=BK;BK=null;clearTimeout(b.to);bkIn(b);me.tapped=false/* said again below, which clears the line */}Y.s=s;Y.ask=0;
-  if(s===1){clearTimeout(Y.stall);if(!Y.mid){const s0=sbGet(Y.ids[Y.i])[0];if(s0>0)try{if((Y.p.getCurrentTime()||0)<s0-.5)Y.p.seekTo(s0,true)}catch(e){}}Y.mid=true;if(Y.wait0){Y.sil+=Date.now()-Y.wait0;Y.wait0=0}Y.on=Date.now();Y.end=false;Y.self=0;if(!me.tapped&&IYT()){me.tapped=true;ytPlace()}try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){if(mayReturn()){Y.want=true;me.ext=0;fire('play')}else{try{Y.self=Date.now();Y.p.pauseVideo()}catch(e){}return}}
+  if(s===1){clearTimeout(Y.stall);if(!Y.mid){const s0=sbIn(Y.k,Y.ids[Y.i],Y.p.getDuration())[0];if(s0>0)try{if((Y.p.getCurrentTime()||0)<s0-.5)Y.p.seekTo(s0,true)}catch(e){}}Y.mid=true;if(Y.wait0){Y.sil+=Date.now()-Y.wait0;Y.wait0=0}Y.on=Date.now();Y.end=false;Y.self=0;if(!me.tapped&&IYT()){me.tapped=true;ytPlace()}try{Y.p.setVolume(Math.round(Y.vol*100))}catch(e){}if(!Y.want){if(mayReturn()){Y.want=true;me.ext=0;fire('play')}else{try{Y.self=Date.now();Y.p.pauseVideo()}catch(e){}return}}
    if(!Y.tick)Y.tick=setInterval(()=>{if(me.yt&&Y.s===1){if(Date.now()-Y.on>=(TEST.ytStall?TEST.ytStall/1.5:10000)){Y.sil=0;Y.nudge=0}fire('timeupdate')}},500);fire('playing');fire('timeupdate');return}
   clearInterval(Y.tick);Y.tick=0;
   if(s===0){if(Y.end)return;Y.end=true;Y.want=false;fire('timeupdate');fire('ended');return}
@@ -3082,12 +3095,15 @@ function ytPick(j,tr,it){
      else's copy may be 3 s short or 2 s long at most, which removes nearly every sped-up or re-cut copy (4% faster on a 3-minute song is 7 s short); a music video that is
      further off, or a stranger's copy a few seconds LONG (silence at the ends), is a last resort (lo) that any exact upload beats */
   const off=len?Math.abs(secs-len):0,d=len?secs-len:0,aud=/ (official )?audio /.test(nt)||ch.endsWith(' topic');
-  let lo=!chArt&&left.length||!jc&&YT_LAST.test(rest)&&!YT_LAST.test(ownP)?1:0;
+  /* recording2, 27 Dec: how often it was played. A stranger's copy with under 5,000 plays (Superstition: 10) is a last choice, and of two equal strangers the better known one wins.
+     The artist's own uploads are not judged by it, nor one whose count YouTube does not tell */
+  const vt=!chArt&&v.viewCountText&&v.viewCountText.simpleText,vn=vt?+vt.replace(/\D/g,''):0;
+  let lo=!chArt&&(left.length||vt&&vn<5000)||!jc&&YT_LAST.test(rest)&&!YT_LAST.test(ownP)?1:0;
   if(len){if(wc&&chArt){if(off>60)continue;if(off>4)lo=1}else if(chArt){if(aud?(d<-3||d>25):off>25)continue;if(!aud&&off>4||ch.endsWith(' topic')&&d>4)lo=1}else{if(d<-3||d>6)continue;if(d>2)lo=1}}
   else if(secs<60||secs>600)continue;
   const badges=JSON.stringify(v.ownerBadges||[]);
   let sc=-off/3-(lo?8:0);
-  if(cln&&!wc)sc-=1;
+  if(cln&&!wc)sc-=1;if(vt)sc-=(7-Math.min(7,Math.log10(vn||1)))*.3;
   if(/ remaster(ed)? /.test(pt)!==/ remaster(ed)? /.test(ytPlain(tr.t)))sc-=.3;
   if(chArt)sc+=aks.indexOf(aks.find(a=>ch.startsWith(a)))>0?2.5:3;if(/VERIFIED_ARTIST/.test(badges))sc+=2;
   if(/ (official )?audio /.test(nt)||ch.endsWith(' topic'))sc+=2;
@@ -3326,6 +3342,10 @@ function sbOf(id){if(!id||(TEST.fast&&!TEST.sb))return Promise.resolve(null);ret
  for(const g of (v&&v.segments)||[]){const a=+g.segment[0],b=+g.segment[1],d=+g.videoDuration||0;if(!(b>a))continue;if(a<=1.5&&b<120)s=Math.max(s,b);else if(d&&b>=d-2&&a>30)e=e?Math.min(e,a):a}
  return [Math.round(s*10)/10,Math.round(e*10)/10]}).catch(()=>null)}
 const sbGet=id=>CACHE.get('sb',id,30*DAY)||[0,0];
+/* 27 Dec (recording3): that list also marks openings that are on the record (the creaking door of Thriller). Where song k starts and ends in this upload of d seconds: a part is left out
+   only when what stays is still as long as the record; d or the record's length not known: the list is believed, as before */
+const sbIn=(k,id,d)=>{let [s,e]=sbGet(id);const st=curSt(),t=(s||e)&&[st&&st.now,...((st||{}).queue||[]).slice(0,2)].find(t=>t&&t.k===k),ms=t&&t.it&&!t.it.ov?t.it.ms/1000:0;
+ if(ms&&d>0){if(d-s<ms-3)s=0;if(e&&e-s<ms-3)e=0}return [s,e]};
 const blendLen=()=>IOS?0:DB.xfade===undefined||DB.xfade==='auto'?6:+DB.xfade||0;
 /* F2 (20 Dec review): Auto (the default) chooses the blend for each pair of songs. None for classical, jazz, solo acoustic and live recordings; short
    when either is hip-hop, when the keys clash, the tempos are more than 12 beats apart or the energy drops by 2 or more; long for dance and electronic
@@ -3352,7 +3372,7 @@ function blendSung(xf,end,nx){if(!xf||!xfAuto()||LY.k!==((curSt()||{}).now||{}).
 function endRoom(end){if(LY.k!==((curSt()||{}).now||{}).k||!lyrTimed())return null;const L=lrcParse(LY.d.s),o=lyrShift();let i=L.length-1;while(i>=0&&!L[i][1].trim())i--;
  return i<0?null:Math.max(0,end-o-(L[i+1]?Math.min(L[i+1][0],L[i][0]+8):L[i][0]+4))}
 /* the seconds before the next song sings. Its video may start past a spoken opening: when the words are timed for the whole video, that part is not heard */
-function startRoom(nx,id){const n=nx&&CACHE.get('ly5',nx.k,30*DAY);if(!n||!n.s)return null;const ms=nx.it&&nx.it.ms?nx.it.ms/1000:0,v=id?au.preLen(id):0,near=d=>d>0&&n.du>0&&Math.abs(n.du-d)<=3,o=id?sbGet(id)[0]:0;
+function startRoom(nx,id){const n=nx&&CACHE.get('ly5',nx.k,30*DAY);if(!n||!n.s)return null;const ms=nx.it&&nx.it.ms?nx.it.ms/1000:0,v=id?au.preLen(id):0,near=d=>d>0&&n.du>0&&Math.abs(n.du-d)<=3,o=id?sbIn(nx.k,id,v)[0]:0;
  if(n.du&&(ms||v)&&!near(ms)&&!near(v))return null;const f=lrcParse(n.s).find(x=>x[1].trim());return f?Math.max(0,f[0]-(o&&near(v)&&!near(v-o)?o:0)):null}
 /* order5 (25 Dec): how long this pair blends. The new voice comes in as the old song ends: the smaller of the two rooms, at least 3 seconds (less only to let the last line finish, none under 1.5),
    at most 6, 8 when energy and keys fit, 10 when the speed fits too; hip-hop 6. Without timed words for both, the rules of blendFor */
@@ -3360,7 +3380,7 @@ function joinLen(a,nx,end,id){if(albumNext(a,nx))return 0;const x0=blendFor(a,nx
  const hip=[a,nx].some(t=>t.it&&t.it.g&&fam(t.it.g)==='hiphop'),x=Math.min(e,Math.max(3,s),hip?6:[6,8,10][pairFit(a,nx)]);return x<1.5?0:x}
 const lyAsked=new Set();
 const albumNext=(a,b)=>!!(a&&b&&a.it&&b.it&&a.it.alb&&a.it.alb===b.it.alb&&artistKey(a.a)===artistKey(b.a)&&a.it.n&&b.it.n===a.it.n+1);
-function songEnd(tr,d){if(!au.yt||!tr||!(d>0))return d;const id=au.src.slice(-11),e=sbGet(id)[1];if(e>30&&e<d-.5)d=e;if(!tr.it||!tr.it.ms||tr.it.ov)return d;const ms=tr.it.ms/1000;return d-ms>6&&CACHE.get('yta',id)?ms+1.5:d}
+function songEnd(tr,d){if(!au.yt||!tr||!(d>0))return d;const id=au.src.slice(-11),e=sbIn(tr.k,id,d)[1];if(e>30&&e<d-.5)d=e;if(!tr.it||!tr.it.ms||tr.it.ov)return d;const ms=tr.it.ms/1000;return d-ms>6&&CACHE.get('yta',id)?ms+1.5:d}
 function blendTick(){
  const st=curSt();if(!st||!st.now||!au.yt||!wantPlay||au.paused||loadingNow||leftTok===tok)return;
  const t=au.currentTime||0,d=au.duration;if(!(d>0)||!isFinite(d))return;
@@ -5227,7 +5247,8 @@ async function lyricsAsk(tr){
  if(!(ms&&j&&j.instrumental)){
   if(!ms)j=lyrPick(j,tr,0);/* the words found first are kept, unless a second answer has the timing they lack */
   else if(!lyrVal(j)||!j.syncedLyrics){const k=lyrPick(await get('/get?'+q),tr,d);if(lyrVal(k)&&(k.syncedLyrics||!lyrVal(j)))j=k}
-  const none=!lyrVal(j);if(none||j.syncedLyrics){const L=await get('/search?'+q);if(none)j=lyrPick(L,tr,d)||j;j=lyrAgree(j,L,tr,d)}}
+  /* lyrics1, 27 Dec (Stairway to Heaven): words without timing are not the end of it either: another copy, timed for the same length, may be there */
+  const L=await get('/search?'+q),none=!lyrVal(j),k=none||!j.syncedLyrics?lyrPick(L,tr,d||!none&&+j.duration||0):0;if(k&&(none||k.syncedLyrics))j=k;j=lyrAgree(j,L,tr,d)}
  const v=j&&j.instrumental?{i:1}:lyrVal(j);
  if(bad&&!v)throw bad;if(!bad)CACHE.set('ly5',tr.k,v);return v;
 }
@@ -5238,8 +5259,9 @@ function lrcParse(t){const out=[];for(const ln of String(t||'').split('\n')){con
    a YouTube video, whose intro can be longer) differs in length by more than 3 seconds, a timing made for that length is
    looked for once; if there is none, the words show without timing rather than out of step */
 const lyrDur=()=>au.duration>0&&isFinite(au.duration)?au.duration:0;
-/* 21 Dec: a video with a spoken opening (sbOf knows how long) is longer than the record by just that much: the words move along by it. Only when what is left matches the record within 2 seconds */
-const lyrShift=()=>{const d=lyrDur(),y=au.yid,du=LY.d&&LY.d.du;if(!du||!d||!y)return 0;const [s,e]=sbGet(y.id),r=Math.abs((e||d)-s-du);return s>0&&r<=2&&r<Math.abs(d-du)?s:0};
+/* 21 Dec: a video with a spoken opening (sbOf knows how long) is longer than the record by just that much: the words move along by it. Only when what is left matches the record within 3 seconds,
+   the same as lyrFits (27 Dec: the video of Oxford Comma missed by .9) */
+const lyrShift=()=>{const d=lyrDur(),y=au.yid,du=LY.d&&LY.d.du;if(!du||!d||!y)return 0;const [s,e]=sbGet(y.id),r=Math.abs((e||d)-s-du);return s>0&&r<=3&&r<Math.abs(d-du)?s:0};
 const lyrFits=()=>{const d=lyrDur();return !LY.d.du||!d||Math.abs(d-LY.d.du)<=3||lyrShift()>0||lyrTail()};
 /* 'off' holds the length nothing was found for, so it ends when the player tells another one (26 Dec: a length read in the middle of a change of song stopped the words for the whole song) */
 const lyrNoT=()=>!!LY.d.off&&LY.d.off===Math.round(lyrDur());
