@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-Naf+mP3yPgbLkHnI/tO0O97/CBEddcfGinv7FS4VBdU=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-/ZD6yFzVGzzom1DuEl++qx2ReW8uqy79Su26XavdAug=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -184,7 +184,7 @@ img{display:block}
 .nu{margin:2px 0 0;font-size:13px;font-weight:600;color:var(--acc)}
 .trail{flex:none;display:flex;align-items:center;gap:6px;width:fit-content;max-width:100%;margin:10px auto 0;overflow-x:auto;scrollbar-width:none;padding:2px 0}.trail::-webkit-scrollbar{display:none}
 .tstop{flex:none;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--soft);font-size:15px;font-weight:600}.tstop[aria-current]{color:#fff}.tarr{flex:none;color:var(--soft)}
-.rmn{display:inline-flex;align-items:center;gap:8px}.rmn i{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.35}.rmn.on{color:#fff;border-color:color-mix(in srgb,var(--mint) 70%,transparent)}.rmn.on i{background:var(--mint);opacity:1;box-shadow:0 0 10px 2px color-mix(in srgb,var(--mint) 65%,transparent)}.rmn svg{width:20px;height:20px}/* six names scroll; Save or stop stays in sight */.rmn[data-rm=m]{position:sticky;right:0;box-shadow:-8px 0 12px rgb(0 0 0/.35)}.rml li{display:flex;align-items:center;gap:6px}.rml .row{flex:1;min-width:0}
+.rmn{display:inline-flex;align-items:center;gap:8px}.rmn i{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.35}.rmn.on{color:#fff;border-color:color-mix(in srgb,var(--mint) 70%,transparent)}.rmn.on i{background:var(--mint);opacity:1;box-shadow:0 0 10px 2px color-mix(in srgb,var(--mint) 65%,transparent)}.rmn svg{width:20px;height:20px}/* six names scroll; Save or stop stays in sight */.rmn[data-rm=m]{position:sticky;right:0;box-shadow:-8px 0 12px rgb(0 0 0/.35)}/* a thin line joins two songs with one person on both (the thread) */#upnext{isolation:isolate}.thd{position:relative}.thd::before{content:"";position:absolute;z-index:-1;left:25px;top:-30px;height:calc(50% + 30px);width:2px;background:color-mix(in srgb,var(--mint) 75%,transparent)}.rml li{display:flex;align-items:center;gap:6px}.rml .row{flex:1;min-width:0}
 .trail.trip{display:block;width:100%;overflow:visible;margin:12px 0 0;text-align:center}.trail.trip>p{margin:10px 0 0;font-size:14px;color:var(--soft)}
 .wpic{position:absolute;top:0;left:0;right:0;height:176px;background:center 40%/cover no-repeat;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent);pointer-events:none}.sheet[data-k=world] header{position:relative;z-index:1;min-height:136px;align-items:flex-end;margin-bottom:10px}.sheet[data-k=world] header .x{align-self:flex-start}.sheet[data-k=world] .grab{position:relative;z-index:1}
 .wrow{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 0;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink)}.wrow:last-child{border-bottom:0}.wrow>span{flex:1;min-width:0}.wrow b{display:block;font-size:17px;font-weight:700}.wrow small{display:block;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wrow>i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--el);color:var(--ink)}.wrow .pi{color:inherit;width:16px;height:16px}
@@ -1524,7 +1524,7 @@ function saveSong(){syncDirty=true;if(!allT)allT=setTimeout(saveNow,TEST.allMs||
 const TAB={id:Math.random().toString(36).slice(2),ch:null,on:false,far:'',old:false,raw:'',sv:DB.sv||0,n:0,t:0};
 const HISTMAX=3000;
 /* library1: a station refills itself, so 12 waiting songs are enough; a playlist, a mix or an album cannot, so its whole list is kept (up to 1,000), short rows past the 12th */
-const QROW=['k','t','a','r','src','by','alb','why','iid','cc','file','live','home','tags','art','rank','tag','tp','hop','t2','a2','t30','gst','pin','bt','bk','cd'];
+const QROW=['k','t','a','r','src','by','alb','why','iid','cc','file','live','home','tags','art','rank','tag','tp','hop','t2','a2','t30','gst','pin','bt','bk','cd','rm','rms','thr'];
 const qSave=s=>{const q=s.queue||[];if(s.kind!=='playlist'||q.length<=12)return q.slice(0,12);
  return q.slice(0,12).concat(q.slice(12,1000).map(x=>{const r={};for(const f of QROW)if(x[f])r[f]=x[f];if(x.it&&q.length<=60)r.it=x.it;return r}))};
 function saveNow(){clearTimeout(saveT);clearTimeout(songT);clearTimeout(allT);saveT=allT=0;if(TAB.old&&(SAVES===TAB.n||!syncDirty&&DB.tok)&&!TAB.on)return;/* another tab wrote after this one, and nothing here is unsaved */const sv0=DB.sv;DB.sv=nowMs();
@@ -2761,7 +2761,7 @@ function dialVet(st){
    Songs 3 to 12 trade places while that brings neighbors closer in energy, speed, key, mood and year, and nearer to the wave of the hour. The next two never move, nor do
    songs you placed, songs a like brought, whole works, or tonight's new songs; the hour's plan keeps its places, since only songs of the same part trade. While you can see
    the songs that would move, nothing does (on a wide screen, where they always show, it happens as a song changes) */
-const orderPart=(st,q)=>st.room?'rm'+(q.rm||''):st.blend?bSide(st,q):moodMine(st)&&isMine(q)?(DB.liked[q.k]?'liked':'mine'):q.rl||(q.src==='air'?'air':q.src==='own'||q.src==='seed'||byStar(starOf(st),q)?(dcOf(q)?'deep':'own'):'peer');
+const orderPart=(st,q)=>q.thr||(st.queue||[]).some(x=>x.thr&&x.thr.f===q.k)?null/* two songs joined by a person stay together */:st.room?'rm'+(q.rm||''):st.blend?bSide(st,q):moodMine(st)&&isMine(q)?(DB.liked[q.k]?'liked':'mine'):q.rl||(q.src==='air'?'air':q.src==='own'||q.src==='seed'||byStar(starOf(st),q)?(dcOf(q)?'deep':'own'):'peer');
 function joinCost(a,b){let c=0;if(a.s&&b.s){const g=Math.abs(a.s.en-b.s.en);c+=a.s.est||b.s.est?g*.15:g*.35+(g>=3?1.5:0);if(a.s.bpm&&b.s.bpm)c+=Math.min(1.2,bpmD(a.s.bpm,b.s.bpm)/Math.min(a.s.bpm,b.s.bpm)*4)}else c+=.9;
  if(keyFit(a.k,b.k)<1)c+=.5;if(a.m!=null&&b.m!=null)c+=Math.abs(a.m-b.m)*.6;if(a.y&&b.y)c+=Math.min(.5,Math.abs(a.y-b.y)/40);return c}
 /* the lines as they were when Cyren opened: you may have looked at them before you closed it, so their songs keep their places; only songs added since are placed */
@@ -2780,10 +2780,11 @@ addEventListener('hashchange',()=>setTimeout(()=>smooth(curSt()),50));
    once the music is on, one question at a time; not on a low battery or with data saver */
 const NOSND=new WeakSet();/* looked up, no number: a note for this device only, never saved with the song */
 async function lineSound(st){const rt=rtOf(st);if(rt.ln||st.kind==='playlist')return;rt.ln=1;
- try{await sleep(0);smooth(st,1);if(PWR||dsv()||navigator.onLine===false)return;for(let n=0;n<4;n++){for(let i=0;loadingNow&&i<40;i++)await sleep(TEST.fast?50:500);
+ try{await sleep(0);thrPut(st);smooth(st,1);if(PWR||dsv()||navigator.onLine===false)return;for(let n=0;n<4;n++){for(let i=0;loadingNow&&i<40;i++)await sleep(TEST.fast?50:500);
    const L=(st.queue||[]).slice(0,12).filter(q=>!q.r&&!q.file&&!NOSND.has(q)),got=[];if(!L.length)break;
    for(const q of L){if(RT[st.id]!==rt||curSt()!==st)return;const r=await resolveSong(q.t,q.a,q.it);if(r){q.r=r;got.push(q)}else NOSND.add(q)}
    if(!got.length)continue;loadTags(got).catch(()=>{});const ids=got.map(q=>q.r);await loadSound(ids);loadPop(ids).catch(()=>{});if(moodId(st)==='workout')await loadBal(ids).catch(()=>{});if(curSt()!==st)return;sounded(st)}
+  thrFind(st)
  }catch(e){}finally{rt.ln=0}}
 /* era, range and clean lyrics are judged on what Apple says about a song, so songs in line are looked up ahead of time and the ones that don't fit are replaced */
 async function vet(st){
@@ -3831,6 +3832,7 @@ function whyNow(st,tr){
  if(st.trip&&!tr.go)return '';
  if(st.kind==='playlist')return tr.go?`Like the songs in ${st.name}`:tr.why||(st.id==='wk'?`Near ${tr.by}`:st.id==='fresh'?'Out this week':/^lb:/.test(st.id)?`From ${st.name}`:`From ${st.name}`);
  if(st.room&&tr.rm)return rmSay(st,tr);
+ {const T=thrOn(st,tr);if(T)return thrSay(T)}
  if(tr.src==='shared')return 'You shared this song';
  if(st.blend&&!tr.tag&&sideOf(st,tr))return sideOf(st,tr);
  if(st.trail&&!tr.tag){const h=st.trail[st.trail.length-1];if(st.plan)return tr.src==='own'&&artistKey(a)===artistKey(h)?`Stop ${st.trail.length} of ${st.trail.length+st.plan.length}`:`Near ${h}`;/* words6: the stop this song came from (one kept from the stop before still belongs to that one), always an artist */return `Rabbit hole · from ${st.trail.find(x=>artistKey(x)===(tr.sa||artistKey(a)))||h}`}
@@ -3934,8 +3936,8 @@ function renderUpNext(){
   const ar=DB.artists[artistKey(s.a)];
   const lab=(c,i,w)=>`<span class="pill${c}"><span aria-hidden="true">${i} </span>${w}</span>`;
   const sd=st.room&&s.rm?rmSay(st,s):sideOf(st,s),deep=modeOf(st)==='deep'&&/^(own|sim|fans)$/.test(s.src)&&deepOf(s);
-  let vs;const pill=!DB.liked[s.k]&&(ar&&ar.w<0||(st.aw||{})[artistKey(s.a)]<0)?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':(vs=addedBy(st,s))?(vSaid[vs.a]?'':(vSaid[vs.a]=1,lab('','✦',artistKey(vs.a)===artistKey(s.a)?'You added '+esc(vs.a):'Since you added '+esc(vs.a)))):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
-  return `<li style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)+(s.t2?' · '+esc(s.t2):'')}${DB.liked[s.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}${st.id==='live'?'':'<span class="grip" aria-hidden="true"></span>'}</li>`}).join('');
+  const th=thrOn(st,s);let vs;const pill=th?lab('','✦',esc(th.n+(th.ro==='i'?' is on both':th.ro==='p'?' produced both':th.m?' helped write both':' wrote both'))):!DB.liked[s.k]&&(ar&&ar.w<0||(st.aw||{})[artistKey(s.a)]<0)?lab(' cool','❄','Playing less'):s.tag==='thumb'?'':(vs=addedBy(st,s))?(vSaid[vs.a]?'':(vSaid[vs.a]=1,lab('','✦',artistKey(vs.a)===artistKey(s.a)?'You added '+esc(vs.a):'Since you added '+esc(vs.a)))):sd?lab('','◐',esc(sd)):deep?lab('','◇','Deep cut'):DB.hist.length>=30&&'';
+  return `<li${th&&s!==st.queue[0]?' class="thd"':''} style="display:flex;align-items:center;gap:6px"><button class="row" style="flex:1;min-width:0" data-k="${esc(s.k)}"><span class="thumb">${thumbOf(s)}</span><span class="meta"><b>${esc(s.t)}</b><small>${s.live?esc(liveSub(s)):esc(s.a)+(s.t2?' · '+esc(s.t2):'')}${DB.liked[s.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small>${pill||''}</span></button>${st.kind==='playlist'||st.id==='live'?'':`<button class="unq" data-uqm="${esc(s.k)}" aria-haspopup="dialog" aria-label="More for ${esc(s.t)}">${svgMore}</button>`}${st.id==='live'?'':'<span class="grip" aria-hidden="true"></span>'}</li>`}).join('');
  /* 9.4 (David picked 'a line through time' for the Fold): the two songs just played and the one playing sit above Up next on one
     list (the open Fold only); no buttons on the open Fold, hold a song for its menu, so names keep one line */
  const tl=st.id==='live'||!st.now||!sideWide()?'':(ROOT.classList.contains('seg')?[]:pastOf(st).slice(-2)).map(t=>`<li class="tp"><button class="row" data-pk="${esc(t.k)}"><span class="thumb">${thumbOf(t)}</span><span class="meta"><span class="vh">Played: </span><b>${esc(t.t)}</b><small>${esc(t.a)}${DB.liked[t.k]?'<span class="hrt" aria-hidden="true"> ♥</span><span class="vh"> Liked</span>':''}</small></span></button></li>`).join('')
@@ -4049,7 +4051,7 @@ function whyDraw(){const st=curSt(),tr=st&&st.now,e=$('why');if(!tr||NP.sw===tr|
  if(aw){const k=aw.join('|'),b=e.querySelector('button');if(e.dataset.a!==k||!b){e.dataset.a=k;e.innerHTML=`<span role="status">${esc(aw[0])}</span><button data-aw="${aw[2]}">${aw[1]}</button>`}return}
  if(tipFor(st,tr)){e.innerHTML=svgSpark+'<span>Want it closer to your taste? <button data-tune4="1">Judge four short clips.</button></span>';return}
  if(st.kind!=='playlist'&&!st.room&&!tr.live&&!(tr.wy&&tr.wy[2]===st.id))tr.wy=whyPick(st,tr);
- const hw=st.kind!=='playlist'&&!st.room&&!tr.live&&!tr.t30?heardWhy(st,tr):'';if(!hw&&!whyText(st,tr)){e.innerHTML='';return}e.innerHTML=(tr.t30?icMoon:svgSpark)+'<span>'+esc(whyText(st,tr))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'+(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'')}
+ const hw=st.kind!=='playlist'&&!st.room&&!tr.live&&!tr.t30?heardWhy(st,tr):'',th=thrOn(st,tr);if(!hw&&!whyText(st,tr)){e.innerHTML='';return}e.innerHTML=(tr.t30?icMoon:svgSpark)+'<span>'+(th?`<button data-th="1">${esc(th.n)}</button>${esc(thrSay(th).slice(th.n.length))}`:esc(whyText(st,tr)))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'+(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'')}
 /* ---------- full songs are away (survival2, 25 Dec) ----------
    n: the artists of the songs in a row that YouTube refused or failed. Five of them by three artists, with everything else coming through: full songs are away (DB.ytBad). A song that simply
    has no upload does not count. Then one song every 10 minutes tries again. from: the station to go back to from live radio */
@@ -4094,7 +4096,7 @@ function tmpTidy(keep){DB.stations=DB.stations.filter(x=>{if(!x.tmp||x.id===keep
 function tipFor(st,tr){if(!st.fresh||isAuto(st)||TEST.fast&&!TEST.tuneOffer)return false;if(st.tip)return st.tip===tr.k||(delete st.fresh,delete st.tip,false);
  if((st.past||[]).length<2)return false;if(st.tuned||Object.values(DB.liked).filter(l=>l.sid===st.id).length+Object.keys(st.no||{}).length>=2){delete st.fresh;return false}
  if(rtOf(st).cands.size<=8)return false;st.tip=tr.k;return true}
-$('why').addEventListener('click',e=>{if(e.target.closest('[data-tune4]'))tuneAct('tune')});
+$('why').addEventListener('click',e=>{const T=e.target.closest('[data-th]')&&((curSt()||{}).now||{}).thr;if(T)creditStation(T.id,T.n,T.ro);if(e.target.closest('[data-tune4]'))tuneAct('tune')});
 /* the last 40 songs that opened a mix, a mood or an On the air station */
 const stale=(st,k)=>nowMs()-lastAt(k)<3*DAY||(DB.op||[]).some(o=>o[0]===k&&nowMs()-o[1]<14*DAY);
 async function openStation(st,fromStart){
@@ -5630,7 +5632,7 @@ function wikiOf(tr){return cached('wiki2',tr.k,90*DAY,async()=>{
  return p?{k,t:p.title,x:p.extract,u:p.fullurl||''}:0})}
 function creditsOf(tr){return cached('cred3',tr.k,90*DAY,async()=>{
  const r=tr.r||await resolveSong(tr.t,tr.a,tr.it);if(!r)return 0;
- const j=await mbz('recording/'+encodeURIComponent(r)+'?inc=artist-rels+work-rels+work-level-rels').catch(none);if(!j)return 0;
+ const j=await mbz('recording/'+encodeURIComponent(r)+'?inc=artist-rels+work-rels+work-level-rels').catch(none);if(!j)return undefined;/* busy or offline: asked again next time */
  const w=new Map(),p=new Map(),pl=new Map(),me=artistKey(tr.a);let wk='';
  for(const x of j.relations||[]){if(x.artist&&/^producer$/.test(x.type))p.set(x.artist.name,x.artist.id||'');
   /* 6.3 C2: the musicians who played or sang on it, not the artist themself */
@@ -7782,18 +7784,46 @@ async function playVersions(){
  sideTrip('versions','Versions of '+tr.t,T,'');
 }
 /* a producer's or a songwriter's best-known songs */
-async function creditStation(id,name,kind){
- if(kind==='l')return labelStation(id,name);
- const why=(kind==='p'?'Produced by ':kind==='i'?'Played by ':'Written by ')+name;toast(`Finding songs ${why.toLowerCase().slice(0,-name.length)}${name}…`);
- let T=0;
- try{T=await cached('crs',kind+id,30*DAY,async()=>{
+/* the songs a person wrote ('w'), produced ('p') or played on ('i'), the best known first: [recording, title, artist] */
+const crsOf=(id,kind)=>cached('crs',kind+id,30*DAY,async()=>{
   const j=await mbz('artist/'+encodeURIComponent(id)+'?inc=recording-rels+work-rels'),ids=[],works=[];
   for(const x of j.relations||[]){if(x.recording&&x.recording.id&&(kind==='w'||(kind==='i'?/^(instrument|vocal|performer|performing orchestra|conductor)$/:/^producer$/).test(x.type)))ids.push(x.recording.id);else if(x.work&&x.work.id&&kind==='w'&&/^(composer|lyricist|writer)$/.test(x.type))works.push(x.work.id)}
   for(const w of works.slice(0,5)){if(ids.length>=60)break;await sleep(TEST.fast?0:1100);try{const k=await mbz('work/'+w+'?inc=recording-rels');for(const x of (k.relations||[]).slice(0,25))if(x.recording&&x.recording.id)ids.push(x.recording.id)}catch(e){}}
   const u=[...new Set(ids)].slice(0,150);if(u.length<3)return 0;
   const pop=await popOf('recording',u),top=u.sort((a,b)=>(pop[b]||0)-(pop[a]||0)).slice(0,70),m=await getJSON(LB+'/metadata/recording/?recording_mbids='+top.join(',')+'&inc=artist'),seen=new Set(),L=[];
   for(const r of top){const x=m&&m[r],t=x&&x.recording&&x.recording.name,a=x&&x.artist&&x.artist.name;if(!t||!a||seen.has(norm(t)))continue;seen.add(norm(t));L.push([r,t,a])}
-  return L.length>=3?L.slice(0,30):0})}catch(e){}
+  return L.length>=3?L.slice(0,30):0});
+/* The thread (wild3, 27 Dec): about every eighth song follows a person. Someone who produced, played on or wrote a song in line is on another song that fits here, and that one comes right
+   after it: q.thr={n,id,ro,f:the first song's key,t:its title}. Only when MusicBrainz's credits name them on both; with no such link the line is as it was. Looked up while a song plays, one
+   polite question at a time, put in line at the next change of song, behind the two songs you may have seen, in the place of a song of the same part. st.thp: the play it falls on */
+const TH={};/* found and waiting: station id -> {f,c} */
+const thrOk=st=>!!st&&st.kind!=='playlist'&&!st.tmp&&!st.trail&&!st.trip&&!st.blend&&!st.room&&!st.air&&!st.era&&windAt(st)==null&&moodId(st)!=='focus';
+function thrSlot(st,from){const q=st.queue,i=q.indexOf(from),old=q[i+1];return i>=0&&old&&!(old.pin||old.tag||old.wk||old.nw||old.live||old.file||old.gst||old.t30||old.thr||from.thr||(st.plays||0)+i+2<(st.thp||0)+8||starOf(st)&&byStar(starOf(st),old))?old:null}
+function thrFit(st,from,c){const q=st.queue,old=thrSlot(st,from);if(!old)return false;
+ const ak=artistKey(c.a),L=[...(st.past||[]).slice(-4),st.now,...q].filter(x=>x&&x!==old);if(ak===artistKey(from.a)||L.some(x=>artistKey(x.a)===ak||baseT(x.t)===baseT(c.t))||isAuto(st)&&DB.artists[ak]&&DB.artists[ak].w<0||kindFar(st,c)||stray(st,c)||offLang(st,c))return false;
+ const a=sndOf(from),b=sndOf(c);if(a&&b&&Math.abs(a.en-b.en)>=4)return false;if((starOf(st)||moodMine(st))&&orderPart(st,c)!==orderPart(st,old))return false;
+ return scoreC(st,c,{ex:new Set(L.map(x=>x.k)),last:'',cnt:{},relax:false,dt:dialT(st)})>0}
+async function thrFind(st){const rt=rtOf(st);if(!thrOk(st)||rt.th||TH[st.id]||(st.plays||0)<(st.thp||0)+4||rt.tht>(st.plays||0))return;rt.th=1;rt.tht=(st.plays||0)+2;let tries=0;/* nothing found: two songs later again */
+ try{const near=new Set([...rt.cands.values()].map(c=>artistKey(c.a)));
+  for(const from of st.queue.slice(2,7).filter(q=>q.r&&!q.live&&!q.file&&thrSlot(st,q)).slice(0,2)){const cr=await creditsOf(from);if(curSt()!==st)return;if(!cr)continue;
+   const P=[...(cr.p||[]).map(x=>[...x,'p']),...(cr.pl||[]).map(x=>[...x,'i']),...(cr.w||[]).map(x=>[...x,'w'])].filter(x=>x[1]&&!/^\[|^(traditional|anonymous|unknown)/i.test(x[0])&&artistKey(x[0])!==artistKey(from.a)).filter((x,i,A)=>A.findIndex(y=>y[1]===x[1])===i).slice(0,3);
+   for(const [n,id,ro] of P){for(let i=0;loadingNow&&i<40;i++)await sleep(TEST.fast?50:500);const L=await crsOf(id,ro).catch(()=>0);if(curSt()!==st)return;
+    for(const [r,t,a] of L||[]){const k=keyOf(t,a),had=rt.cands.get(k);if(!had&&!near.has(artistKey(a)))continue;/* someone this station plays */
+     const c=had||mkTrack(t,a,{r,src:'fans',by:from.t,rank:9});if(oddRec(c)||!thrFit(st,from,c))continue;
+     if(++tries>4)return;if(!c.it&&!await ensureIT(c,false).catch(()=>0))continue;{if(c.r){await loadTags([c]).catch(()=>{});await loadSound([c.r]).catch(()=>{})}if(curSt()!==st)return;if(!thrFit(st,from,c))continue}/* its style and sound are known before it is chosen */
+     TH[st.id]={p:st.plays||0,f:from.k,c,thr:{n,id,ro,f:from.k,t:from.t,...(ro==='w'&&cr.w.length>1?{m:1}:{})}};return}}}
+ }catch(e){}finally{rt.th=0}}
+function thrPut(st){const T=st&&TH[st.id];if(!T||(st.plays||0)<=T.p)return;const q=st.queue||[],i=q.findIndex(x=>x.k===T.f);if(i<0||!thrOk(st)){delete TH[st.id];return}
+ if(i<1||upHeld||$('upnext').contains(document.activeElement)||!sideWide()&&curView==='playing'&&[...document.querySelectorAll('#upnext [data-k]')].slice(i+1).some(onScreen))return;/* never while you look at it */
+ delete TH[st.id];if(!thrFit(st,q[i],T.c))return;const c=addCand(st,T.c);c.thr=T.thr;q[i+1]=c;st.thp=(st.plays||0)+i+2;renderUpNext();saveSong()}
+/* the link is said only right after the song it comes from */
+function thrOn(st,tr){const T=tr&&tr.thr;if(!T)return null;const q=st.queue||[],i=q.findIndex(x=>x.k===tr.k),pv=st.now&&st.now.k===tr.k?pastOf(st).pop():i>0?q[i-1]:st.now;return pv&&pv.k===T.f?T:null}
+const thrSay=T=>{const t=String(T.t).replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s+-\s+.*$/,''),w=t.length>34?'the song before':t;return T.n+(T.ro==='i'?` is on ${w}, and on this one too`:` ${T.ro==='p'?'produced':T.m?'helped write':'wrote'} ${w}, and this one too`)};
+async function creditStation(id,name,kind){
+ if(kind==='l')return labelStation(id,name);
+ const why=(kind==='p'?'Produced by ':kind==='i'?'Played by ':'Written by ')+name;toast(`Finding songs ${why.toLowerCase().slice(0,-name.length)}${name}…`);
+ let T=0;
+ try{T=await crsOf(id,kind)}catch(e){}
  const L=(T||[]).map(x=>mkTrack(x[1],x[2],{r:x[0],why})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]);
  if(L.length<3){toast(`Not enough songs on record for ${name}.`);return}
  sideTrip('credit',why,L,'');

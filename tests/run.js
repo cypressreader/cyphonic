@@ -5835,6 +5835,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     }
     await page.click('#trail [data-rm="m"]'); await page.click('[data-o="rmstop"]'); await sleep(200); ok(await S(page, () => !curSt() && !DB.stations.some(s => s.room && s.tmp) && au.paused), 'stopped, it is gone'); await ctx.close();
   };
+  tests['27 Dec: the thread: about every eighth song someone on one song is on the next one too, only when the credits say so, one tap stays with them, and a line joins the two covers (wild3)'] = async () => {
+    const lib = fullLib(), id = lib.stations[0].id; lib.cur = id; lib.stations = [Object.assign(lib.stations[0], { id, seeds: [{ type: 'artist', a: 'Fleetwood Mac' }], kind: undefined, sk: undefined, now: null, queue: [], past: [], plays: 0 })];
+    const mock = { audioSeconds: 60, mbCalls: [] }, { ctx, page } = await open({ store: lib, mock, test: { fast: true, noRandom: true } }); await S(page, id => openStation(DB.stations.find(s => s.id === id), true), id);
+    await page.waitForFunction(() => { const s = curSt(); return s && s.now && !loadingNow && s.queue.length >= 10 && !rtOf(s).loading && !rtOf(s).ln; }, null, { timeout: 15000 }); await sleep(500);
+    ok(!(await S(page, () => TH[DB.cur] || curSt().queue.some(q => q.thr))), 'not among the first songs of a station');
+    /* the fourth song: looked up while it plays, in line when the song changes */
+    const step = async () => { const k = await S(page, () => curSt().now.k); await S(page, () => { location.hash = 'start'; }); await S(page, () => au.dispatchEvent(new Event('ended'))); await page.waitForFunction(k => curSt().now.k !== k && !loadingNow && !rtOf(curSt()).ln && !rtOf(curSt()).th, k, { timeout: 12000 }); await sleep(250); };
+    await S(page, () => { curSt().plays = 4; }); await step(); await page.waitForFunction(() => TH[DB.cur] || !rtOf(curSt()).th && curSt().plays > 9, null, { timeout: 8000 }).catch(() => {}); ok(await S(page, () => !!TH[DB.cur]), 'found while a song plays'); await step();
+    const T = await S(page, () => { const s = curSt(), i = s.queue.findIndex(q => q.thr), q = s.queue[i]; return q && { i, n: q.thr.n, ro: q.thr.ro, f: q.thr.f, pv: s.queue[i - 1].k, t: q.t, k: q.k, pt: s.queue[i - 1].t, at: s.plays + i + 1, sc: q.a !== s.queue[i - 1].a, n2: s.queue.filter(q => q.thr).length }; });
+    ok(T && T.i >= 2 && T.f === T.pv && T.at >= 8 && T.sc && T.n2 === 1, 'one song takes the place right after the song it comes from, behind the next two: ' + JSON.stringify(T)); ok(mock.mbCalls.some(c => /^artist\/a-/.test(c)), 'from the credits');
+    await S(page, () => { location.hash = 'playing'; }); await sleep(200); await page.click('#npUp'); await sleep(400); ok(new RegExp(T.n + ' (produced|is on|helped write|wrote) both').test(await text(page, '#upnext .thd')), 'Up next names them'); ok(await S(page, () => { const r = document.querySelector('#upnext .thd'), p = r.previousElementSibling, b = getComputedStyle(r, '::before'), h = r.offsetHeight; return b.width === '2px' && Math.abs(parseFloat(b.height) - h / 2 - 30) < 2 && p.querySelector('.thumb'); }), 'and a thin line joins the covers'); await shot(page, 'thr-up');
+    ok(await S(page, () => { saveNow(); const s = JSON.parse(localStorage.getItem('cyphonic.v1')).stations.find(s => s.id === DB.cur); return s.queue.some(q => q.thr && q.thr.n); }), 'it is there after a restart');
+    /* played */
+    for (let i = 0; i <= T.i; i++) await step(); await S(page, () => { location.hash = 'playing'; scrollTo(0, 0); }); await sleep(400); eq(await S(page, () => curSt().now.k), T.k, 'its turn'); const w = await text(page, '#why'); ok(w.startsWith(T.n) && /and (on )?this one too/.test(w) && w.includes(T.pt.replace(/\s*[\(\[].*/, '').slice(0, 12)), 'the line says the link: ' + w); await shot(page, 'thr-now'); await noOverflow(page, 'the player');
+    /* the same song after another one says nothing of it */
+    ok(await S(page, () => { const s = curSt(), p = s.past; s.past = []; const v = thrOn(s, s.now); s.past = p; return v === null && !!thrOn(s, s.now); }), 'after any other song the line is as it always was');
+    ok(await S(page, () => { const s = curSt(); return (s.thp || 0) >= 8 && !s.queue.some(q => q.thr); }), 'and never two running');
+    /* nothing invented */
+    ok(await S(page, async () => { const s = curSt(); delete TH[s.id]; s.thp = 0; s.plays = 30; rtOf(s).tht = 0; const c = CACHE.ns('cred3'); for (const q of s.queue) CACHE.set('cred3', q.k, 0); await thrFind(s); return !TH[s.id]; }), 'no credits, no link');
+    ok(await S(page, () => { const s = curSt(), y = x => thrOk(Object.assign({}, s, x)); return y({}) && !y({ kind: 'playlist' }) && !y({ trail: ['a'] }) && !y({ room: [] }) && !y({ tmp: 1 }) && !y({ air: 'S01' }) && !y({ blend: {} }); }), 'not in playlists, rabbit holes, rooms, blends or On the air');
+    await page.click('#why [data-th]'); await page.waitForFunction(n => (curSt().name || '').includes(n), T.n, { timeout: 9000 }); ok(true, 'a tap on the name stays with them'); await ctx.close();
+  };
   tests['programs8: blocked artists open nothing, the earlier of two years, composers, and a fair blend for a new friend'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
     const o = await S(page, () => { const o = {}, Y = (yr, d, a) => { CACHE.set('yr', 'yy', yr); return yearOf({ r: 'yy', a: a || 'Otis Redding', it: { d } }); }; CACHE.set('facts', 'late born', [['Born', '1990']]);
