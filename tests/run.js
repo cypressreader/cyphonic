@@ -134,12 +134,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const put = n => ls.setItem('cyphonic.c.' + n, JSON.stringify(C.ns(n))), count = () => Object.keys(ls).filter(k => k.startsWith('cyphonic.c.')).length;
       const fill = (n, c, size) => { const m = C.ns(n); for (let i = 0; i < c; i++) m[n + i] = [1e12 + i, 'x'.repeat(size)]; put(n); };
       C.ns('es').song = [Date.now(), [5, 100]]; put('es'); C.ns('yt').song = [Date.now(), ['abcdefghijk']]; put('yt');
-      fill('dzrad', 60, 3500); fill('brief', 100, 2500); fill('ly4', 60, 4000);
+      fill('dzrad', 60, 3500); fill('brief', 100, 2500); fill('ly5', 60, 4000);
       let i = 0; try { for (;; i++) ls.setItem('fill' + i, 'x'.repeat(20000)); } catch (e) {} try { for (;; i++) ls.setItem('fill' + i, 'x'.repeat(500)); } catch (e) {}
       const names = count, before = names();
       C.set('es', 'one more', 'y'.repeat(30000)); C.flush();
       const g = (n, k) => { C.mem = {}; return C.get(n, k) !== undefined; };
-      const out = { before, after: names(), saved: g('es', 'one more'), heard: g('es', 'song'), video: g('yt', 'song'), lyrics: g('ly4', 'ly459'), newest: g('brief', 'brief99'), oldest: g('brief', 'brief0') };
+      const out = { before, after: names(), saved: g('es', 'one more'), heard: g('es', 'song'), video: g('yt', 'song'), lyrics: g('ly5', 'ly459'), newest: g('brief', 'brief99'), oldest: g('brief', 'brief0') };
       /* the main save: bigger than what is left; stations, likes and history all fit after a little more is let go of */
       window.__cy.DB.liked.zz = { t: 'z'.repeat(150000), a: 'z', ts: 1 }; document.getElementById('toastMsg').textContent = ''; window.__cy.saveNow();
       const D = JSON.parse(ls.getItem('cyphonic.v1')); out.db = !!D.liked.zz && D.stations.length > 0 && D.hist.length > 0; out.told = /is full/.test(document.getElementById('toastMsg').textContent); out.left = names(); out.heard2 = g('es', 'song');
@@ -256,13 +256,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => /Ken Caillat/.test(document.getElementById('abMore').textContent), null, { timeout: 8000 }).catch(() => {}); await settledAb();
     ok(y0 !== null && await top() === y0 && /Ken Caillat/.test(await more()), `the credits arrive without moving the story (${y0} then ${await top()})`);
     /* busy, then well again after a restart */
-    await page.evaluate(() => { const C = window.__cy.CACHE; for (const n of ['cred3', 'lab', 'ver', 'wiki2', 'facts2', 'roots', 'ly4']) { C.mem[n] = {}; C.dirty.add(n); } C.flush(); cached.live.clear(); });
+    await page.evaluate(() => { const C = window.__cy.CACHE; for (const n of ['cred3', 'lab', 'ver', 'wiki2', 'facts2', 'roots', 'ly5']) { C.mem[n] = {}; C.dirty.add(n); } C.flush(); cached.live.clear(); });
     m.bad = { 'musicbrainz.org': 'busy', 'wikipedia.org': 'busy', 'wikidata.org': 'busy', 'lrclib.net': 'busy' };
     await S(page, () => { LY.k = ''; renderAb(); }); await settledAb();
     ok(/Couldn’t look this up just now/.test(await more()) && !/Nothing more is written/.test(await more()), 'when every service is busy, Info says so: ' + await more());
     await S(page, () => tabGo('Ly')); await page.waitForFunction(() => !/Looking for the words/.test(document.getElementById('pLy').textContent), null, { timeout: 8000 });
     { const w = await S(page, () => document.getElementById('pLy').textContent); ok(/Couldn’t look for the words just now/.test(w), 'and so does Lyrics: ' + w); }
-    eq(JSON.stringify(await S(page, () => { const c = window.__cy, k = c.curSt().now.k; return ['cred3', 'lab', 'wiki2', 'facts2', 'roots', 'ly4'].map(n => c.CACHE.get(n, k) ?? c.CACHE.get(n, k.split('|')[0])).filter(x => x !== undefined); })), '[]', 'no busy answer is remembered');
+    eq(JSON.stringify(await S(page, () => { const c = window.__cy, k = c.curSt().now.k; return ['cred3', 'lab', 'wiki2', 'facts2', 'roots', 'ly5'].map(n => c.CACHE.get(n, k) ?? c.CACHE.get(n, k.split('|')[0])).filter(x => x !== undefined); })), '[]', 'no busy answer is remembered');
     m.bad = {}; await page.click('#tabAb'); await settledAb();
     /* the button asks again (the tab itself does too, so make it fail once more first) */
     m.bad = { 'musicbrainz.org': 'busy', 'wikipedia.org': 'busy', 'wikidata.org': 'busy' };
@@ -4766,7 +4766,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(4500); const full = await S(page, () => window.__cy.au.volume); await S(page, () => { window.__cy.au.currentTime = 0; }); await sleep(700);
     const after = await S(page, () => window.__cy.au.volume); ok(after > full * .8, 'dragging back to the start keeps its volume: ' + full + ' then ' + after);
     /* Auto, with timed words */
-    const b = await S(page, () => { const c = window.__cy, s = c.curSt(), nx = s.queue[0], f = (last, first, xf) => { c.LY.k = s.now.k; c.LY.d = { s: `[00:10.00] One\n${last}`, p: 'One', du: 241 }; c.CACHE.set('ly4', nx.k, first ? { s: `[00:0${first}.00] Hey`, p: 'Hey', du: 0 } : 0); return Math.round(blendSung(xf || 6, 241, nx) * 10) / 10; };
+    const b = await S(page, () => { const c = window.__cy, s = c.curSt(), nx = s.queue[0], f = (last, first, xf) => { c.LY.k = s.now.k; c.LY.d = { s: `[00:10.00] One\n${last}`, p: 'One', du: 241 }; c.CACHE.set('ly5', nx.k, first ? { s: `[00:0${first}.00] Hey`, p: 'Hey', du: 0 } : 0); return Math.round(blendSung(xf || 6, 241, nx) * 10) / 10; };
       c.DB.xfade = 'auto'; const o = { early: f('[03:20.00] Two'), late: f('[03:54.00] Two'), atEnd: f('[03:58.00] Two'), marked: f('[03:50.00] Two\n[03:51.50]'), quick: f('[03:20.00] Two', 1), slow: f('[03:20.00] Two', 9) }; c.DB.xfade = 6; o.chosen = f('[03:58.00] Two'); return o; });
     eq(JSON.stringify(b), JSON.stringify({ early: 6, late: 3, atEnd: 0, marked: 6, quick: 3, slow: 6, chosen: 6 }), 'the blend starts after the last line, is short when the next song sings at once, and a length you chose yourself is kept');
     await ctx.close();
@@ -5684,6 +5684,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await ctx.close();
     }
   };
+  tests['26 Dec: of several timings of one song the one others agree with is used, and words that stood still for a moment move again'] = async () => {
+    const { ctx, page } = await ytStation(), H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }; let L = [];
+    const T = (id, off, du) => ({ id, trackName: 'My Song', artistName: 'The Band', duration: du || 200, instrumental: false, plainLyrics: 'x', syncedLyrics: Array.from({ length: 12 }, (_, i) => `[00:${(i * 4 + 2 + off * (i > 2)).toFixed(2).padStart(5, '0')}] Line number ${i}`).join('\n') });
+    await ctx.route(/^https:\/\/lrclib\.net\//, x => x.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify(/search/.test(x.request().url()) ? L : T(1, 0)) }));
+    const third = async l => { L = l; return S(page, async () => { CACHE.mem.ly5 = {}; const v = await lyricsOf({ k: keyOf('My Song', 'The Band'), t: 'My Song', a: 'The Band', it: { ms: 200000 } }); return lrcParse(v.s)[3][0]; }); };
+    eq(await third([T(1, 0), T(2, 0), T(3, 0), T(4, 0)]), 14, 'copies of one timing: that one');
+    eq(await third([T(1, 0), T(2, 0), T(3, 4)]), 14, 'two timings that differ: nobody can tell, so the first stays');
+    ok([17.5, 18].includes(await third([T(1, 0), T(2, 0), T(5, 0), T(3, 4), T(4, 3.5)])), 'two people agree and the most copied one is alone: theirs is used');
+    eq(await third([T(1, 0), T(3, 4), T(4, 3.5), T(6, .5)]), 14, 'the one we have has somebody on its side: it stays');
+    eq(await third([T(1, 0), T(3, 4, 206), T(4, 3.5, 207)]), 14, 'timings for a recording of another length have no say');
+    /* a length read too early, while the song changes */
+    L = []; await S(page, () => { const k = curSt().now.k; CACHE.set('sb', au.yid.id, [0, 0]); window.__du = 280; Object.defineProperty(au, 'duration', { configurable: true, get: () => __du }); LY.k = k; LY.rf = ''; LY.i = -2; LY.got = true; LY.d = { s: '[00:01.00] First line\n[00:05.00] Second line\n[00:40.00] Third line', p: 'First line\nSecond line', du: 241 }; au.currentTime = 7; lyOn(true); lyrTick(); });
+    await page.waitForFunction(() => LY.d && LY.d.off === 280, null, { timeout: 8000 }); ok(await S(page, () => { lyrTick(); return !lyrTimed() && !document.getElementById('lyv').classList.contains('lytm'); }), 'a length no timing was made for: the words stand still');
+    ok(await S(page, () => { __du = 241; lyrTick(); const v = document.getElementById('lyv'); return lyrTimed() && v.classList.contains('lytm') && (v.querySelector('p.on') || {}).textContent === 'Second line' && !/no timing/.test(v.textContent); }), 'the right length arrives: they move with the song again, at the right line');
+    await ctx.close();
+  };
   tests['21 Dec: the words stay in time when the video has a spoken opening'] = async () => {
     const { ctx, page } = await ytStation();
     const at = async (sb, du, t) => { await S(page, ([sb, du, t]) => { const c = window.__cy; c.CACHE.set('sb', c.au.yid.id, sb); c.LY.k = c.curSt().now.k; c.LY.rf = ''; c.LY.i = -2; c.LY.got = true; c.LY.d = { s: '[00:01.00] First line\n[00:05.00] Second line\n[00:40.00] Third line', p: 'First line\nSecond line', du }; c.au.currentTime = t; }, [sb, du, t]); await sleep(900); return { now: await text(page, '#lyrNow'), next: await text(page, '#lyrNext') }; };
@@ -5794,7 +5810,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const r = await lyOpen({}, () => null), { ctx, page } = r; let G, Q, A = [];
     await ctx.route(/^https:\/\/lrclib\.net\//, x => { const u = new URL(x.request().url()), d = u.searchParams.get('duration'), s = /search/.test(u.pathname), j = s ? Q : d ? G[0] : G[1]; A.push(s ? 's' : d ? 'd' : 'g'); x.fulfill({ status: j ? 200 : 404, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify(j || { code: 404 }) }); });
     const W = (t, a, du, words, more) => Object.assign({ trackName: t, artistName: a, duration: du, instrumental: words === null, syncedLyrics: words && !/^plain/.test(words) ? '[00:01.00] ' + words : null, plainLyrics: words }, more || {});
-    const ask = async (t, a, sec, g, q) => { G = g; Q = q; A = []; return S(page, async ([t, a, ms]) => { CACHE.mem.ly4 = {}; return lyricsOf({ k: keyOf(t, a), t, a, it: { ms } }); }, [t, a, sec * 1000]); };
+    const ask = async (t, a, sec, g, q) => { G = g; Q = q; A = []; return S(page, async ([t, a, ms]) => { CACHE.mem.ly5 = {}; return lyricsOf({ k: keyOf(t, a), t, a, it: { ms } }); }, [t, a, sec * 1000]); };
     const said = v => v === 0 ? 'none' : v.i ? 'instrumental' : (v.s || v.p).replace(/^\[.*?\] /, '');
     eq(said(await ask('Blue In Green', 'Miles Davis', 337, [W('Blue in Green', 'Miles Davis', 337, null), W('Blue in Green', 'Miles Davis', 330, 'Hey everybody')], [W('Blue in Green', 'Miles Davis', 337, 'Hey everybody')])) + A.join(''), 'instrumentald', 'the answer for this very recording says instrumental: that is the end of it');
     eq(said(await ask('In A Sentimental Mood', 'Duke Ellington', 257, [null, W('In a Sentimental Mood', 'Duke Ellington', 168, 'In a sentimental mood')], [])), 'none', 'a sung recording of another length does not lend its words');
@@ -5804,9 +5820,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(said(await ask('My Song', 'The Band', 200, [null, null], [W('My Song', 'The Band', 200, null)])), 'instrumental', 'a wider search can say instrumental too');
     eq(said(await ask('My Song - Live', 'The Band', 200, [null, null], [W('My Song - Live', 'The Band', 200, 'live words')])), 'live words', 'a live song may have the live words');
     /* second thoughts */
-    ok(await S(page, () => { const n = nowMs, k = 'x|y'; CACHE.set('ly4', k, 0); let L = CACHE.mem.ly4[k]; L[0] = nowMs() - 4 * DAY; return CACHE.get('ly4', k, 3 * DAY) === undefined; }), 'nothing found is looked for again after 3 days');
+    ok(await S(page, () => { const n = nowMs, k = 'x|y'; CACHE.set('ly5', k, 0); let L = CACHE.mem.ly5[k]; L[0] = nowMs() - 4 * DAY; return CACHE.get('ly5', k, 3 * DAY) === undefined; }), 'nothing found is looked for again after 3 days');
     G = [W('Dreams', 'Fleetwood Mac', 241, null), null]; Q = [];
-    await S(page, () => { CACHE.mem.ly4 = {}; DB.ly1 = true; LY.k = ''; lyOn(true); lyrTick(); }); await page.waitForFunction(() => /Instrumental/.test(document.getElementById('lyv').textContent), null, { timeout: 8000 });
+    await S(page, () => { CACHE.mem.ly5 = {}; DB.ly1 = true; LY.k = ''; lyOn(true); lyrTick(); }); await page.waitForFunction(() => /Instrumental/.test(document.getElementById('lyv').textContent), null, { timeout: 8000 });
     ok(/^Instrumental\s*Just listen\.$/.test((await text(page, '#lyv')).trim()) && await page.locator('#ly1').isHidden(), 'the words’ place says Instrumental, just listen, and the single line is away');
     ok(await S(page, () => { const b = document.querySelector('#lyv .lyin').getBoundingClientRect(), v = document.getElementById('lyv').getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - v.left - v.width / 2) < 2; }), 'in the middle');
     await page.click('#lyv'); ok(await page.locator('#lyv').isHidden(), 'a tap closes it');
@@ -7453,11 +7469,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['order5 and order8: the words and the room decide the blend, an early end fades, and Next is silent before it changes'] = async () => {
     const r = await spOpen(false, {}), { ctx, page } = r; await startSong(page, 'dreams', 'Dreams'); await spSing(page); await waitQueue(page, 4); await sleep(500);
     await S(page, () => { delete DB.xfade; DB.smooth = true; for (const [k, v, y] of [['a', [100, 5], 5], ['near', [130, 6], 5], ['same', [102, 6], 5], ['far', [102, 9], 5]]) { CACHE.set('snd', 'j' + k, v); CACHE.set('key', 'j' + k, y); }
-      window.__pair = (last, first, o) => { o = o || {}; const now = curSt().now, nx = mkTrack('Next Up', 'Other Act', { r: 'j' + (o.r || 'x'), it: { g: o.g || 'Pop', ms: 2e5, d: '2015-01-01' } }); now.r = 'ja'; now.it.g = 'Pop'; now.it.d = '2015-01-01'; LY.k = now.k; LY.d = { s: last === null ? '' : `[00:10.00] One\n[${last}] Two`, p: 'One', du: o.du || au.duration }; CACHE.set('ly4', nx.k, first === null ? 0 : { s: `[00:${String(first).padStart(2, '0')}.00] Hey`, p: 'Hey', du: o.nd || 200 }); return Math.round(joinLen(now, nx, au.duration, '') * 10) / 10; }; });
+      window.__pair = (last, first, o) => { o = o || {}; const now = curSt().now, nx = mkTrack('Next Up', 'Other Act', { r: 'j' + (o.r || 'x'), it: { g: o.g || 'Pop', ms: 2e5, d: '2015-01-01' } }); now.r = 'ja'; now.it.g = 'Pop'; now.it.d = '2015-01-01'; LY.k = now.k; LY.d = { s: last === null ? '' : `[00:10.00] One\n[${last}] Two`, p: 'One', du: o.du || au.duration }; CACHE.set('ly5', nx.k, first === null ? 0 : { s: `[00:${String(first).padStart(2, '0')}.00] Hey`, p: 'Hey', du: o.nd || 200 }); return Math.round(joinLen(now, nx, au.duration, '') * 10) / 10; }; });
     const D = await S(page, () => au.duration), at = s => { const t = D - s - 4; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + (t % 60).toFixed(2).padStart(5, '0'); };
     const o = await S(page, ([a20, a2, a5, a0]) => ({ lots: __pair(a20, 30), close: __pair(a20, 30, { r: 'near' }), tempo: __pair(a20, 30, { r: 'same' }), far: __pair(a20, 30, { r: 'far' }), hip: __pair(a20, 30, { r: 'same', g: 'Hip-Hop/Rap' }), sings: __pair(a20, 5, { r: 'same' }), atOnce: __pair(a20, 0), end: __pair(a5, 30, { r: 'same' }), short: __pair(a2, 30), none: __pair(a0, 30), jazz: __pair(a20, 30, { g: 'Jazz' }), noWords: __pair(a20, null), wrongCopy: __pair(a20, 5, { nd: 260 }), otherVideo: __pair(a2, 30, { du: 400 }) }), [at(20), at(2), at(5), at(0)]);
     eq(JSON.stringify(o), JSON.stringify({ lots: 6, close: 8, tempo: 10, far: 6, hip: 6, sings: 5, atOnce: 3, end: 5, short: 2, none: 0, jazz: 0, noWords: 6, wrongCopy: 6, otherVideo: 6 }), 'order5: the smaller room, 3 to 6 seconds, to 8 for a close pair, 10 when the speed fits; words of another recording do not count');
-    eq(await S(page, () => { const nx = mkTrack('Next Up', 'Other Act', { it: { g: 'Pop', ms: 2e5 } }); CACHE.set('ly4', nx.k, { s: '[00:25.00] Hey', p: '', du: 220 }); const p = au.preLen; au.preLen = () => 220; CACHE.set('sb', 'vid20', [20, 0]); const a = startRoom(nx, 'vid20'); CACHE.set('lrc2', nx.k, { s: '[00:05.00] Hey', p: '', du: 200 }); const b = startRoom(nx, 'vid20'); au.preLen = p; return [a, b].join(); }), '5,5', 'order5: a skipped opening is taken off when the words were timed with it');
+    eq(await S(page, () => { const nx = mkTrack('Next Up', 'Other Act', { it: { g: 'Pop', ms: 2e5 } }); CACHE.set('ly5', nx.k, { s: '[00:25.00] Hey', p: '', du: 220 }); const p = au.preLen; au.preLen = () => 220; CACHE.set('sb', 'vid20', [20, 0]); const a = startRoom(nx, 'vid20'); CACHE.set('lrc2', nx.k, { s: '[00:05.00] Hey', p: '', du: 200 }); const b = startRoom(nx, 'vid20'); au.preLen = p; return [a, b].join(); }), '5,5', 'order5: a skipped opening is taken off when the words were timed with it');
     eq(await S(page, () => { CACHE.set('atag', artistKey('Club Act'), [['house', 5], ['pop', 2]]); const T = (a, g) => mkTrack('X', a, { r: 'j' + (a === 'Club Act' ? 'a' : 'same'), it: { g, d: '2015-01-01' } }); return [blendFor(T('Club Act', 'Pop'), T('Y', 'Dance')), blendFor(T('Z', 'Pop'), T('Y', 'Dance'))].join(); }), '10,6', 'order5: dance music is known by the artist too');
     /* order8: the end of a song that Cyren ends early */
     const f = await S(page, async () => { const st = curSt(), t = st.now, out = {}, yt = ytHit, jl = joinLen, w = n => new Promise(r => setTimeout(r, n)); TEST.noDzGain = 1; await w(400); const D = au.duration, id = au.yid.id; CACHE.set('sb', id, [0, D - 20]); LY.d = null; const nx = st.queue[0]; const full = au.volume, vol = async (left, j, ti) => { const t0 = t.t; if (ti) t.t = ti; joinLen = () => j; const ct = Object.getOwnPropertyDescriptor(au, 'currentTime'); Object.defineProperty(au, 'currentTime', { get: () => (out.D = D) - 20 - left, set() {}, configurable: true }); const lt = leftTok; leftTok = tok; for (let i = 0; i < 80; i++) volTick(); const v = au.volume / (full || 1); leftTok = lt; Object.defineProperty(au, 'currentTime', ct); t.t = t0; return Math.round(v * 100) / 100; };

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-It5u73uW1NVM6wHrxoEHZs4BEBqsGY624GS7YHYs9m4=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-qi97mR0eSLLe4HKtkyMBVOp7oXxo439cfLextbL7c2Q=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1472,6 +1472,7 @@ function vMark(L){try{if(!DB.gm){DB.gm=1;for(const n of ['rs','tag3'])localStora
   if(!Array.isArray(st.seeds)||st.blend||st.trail||st.built||st.go||/^(liked$|mood:|mix:|shuffle$|gems$|next:|roots:|scene:|air:)/.test(sk))continue;
   st.seeds.forEach((s,i)=>{if(i&&isObj(s)&&s.type!=='song'&&(!sk||/^[sal]\||^plst:/.test(sk)||/^tag:/.test(sk)&&(i>=5||tA.length<30&&!tA.includes(artistKey(s.a)))||/^wd:/.test(sk)&&i>=6))s.v=1})}catch(e){}}
 vMark();
+try{for(const n of ['ly4','lrc4'])localStorage.removeItem('cyphonic.c.'+n)}catch(e){}/* words kept before their timings were compared */
 /* order2: what was learned from the old energy scale goes once: the phone meter's correction pairs and the stations' home energies (they fill in again) */
 if(DB.ev!==2){DB.ev=2;delete DB.cal;try{localStorage.removeItem('cyphonic.c.calp')}catch(e){}for(const st of DB.stations)if(isObj(st.fp))st.fp.e0=st.fp.e1=0}
 /* likes became per station (14 Dec 2026): a station's own thumbs up, from before, count for it */
@@ -1511,7 +1512,7 @@ function saveNow(){clearTimeout(saveT);clearTimeout(songT);clearTimeout(allT);sa
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 
 /* small caches of what the free services answered, so a station restarts fast and they are asked less */
-const CACHE={caps:{dzrel:120,bal:1500,atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs2:1500,nat:300,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,ly4:80,lrc4:80,vis:400,lrc:80,wiki2:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
+const CACHE={caps:{dzrel:120,bal:1500,atag:2000,pop:3000,md:3000,key:3000,simrec:40,simart:40,top:50,rs2:1500,nat:300,it:900,snd:3000,am:400,yr:4000,snd2:3000,es:3000,esq:3000,yt:900,ytx:300,ly5:80,lrc5:80,vis:400,lrc:80,wiki2:120,cred2:120,ver:300,alb:40,crs:30,tag:40,wd:40,simid:40,lbpl:12,chart:20,gtop:30},mem:{},dirty:new Set(),t:0,
  /* H1: until 21 Dec a 'busy' answer was written down as 'there is nothing' (0): in these kinds of notes every such answer is
     forgotten once and asked again. '~1' marks a note book already cleaned (its date keeps it from ever being the oldest) */
  zero:['cred3','lab','roots','ver','dzg','it','ytx'],
@@ -1531,7 +1532,7 @@ const CACHE={caps:{dzrel:120,bal:1500,atag:2000,pop:3000,md:3000,key:3000,simrec
   this.dirty.clear()},
  names(){const L=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('cyphonic.c.'))L.push(k.slice(11))}return L},
  /* lists and texts any service gives again at once go first; what took listening or many questions to learn (how songs sound, which video is right) goes last */
- cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag4','chart4','live2','lbpl','ly4','lrc4','wiki2','facts2','roots','lab','cred3','ver'],
+ cheap:['simrec','simart','simid','top','gtop','brief','dztop','dzrad','dzsim','dzg','alb','crs','scene','labst','wd','tag4','chart4','live2','lbpl','ly5','lrc5','wiki2','facts2','roots','lab','cred3','ver'],
  /* makes room for `want` characters: the oldest half of the biggest cheap note book, and again; false when there is nothing left to let go of */
  free(want){let got=0;const S=new Map(this.names().map(n=>[n,(localStorage.getItem('cyphonic.c.'+n)||'').length])),big=L=>L.sort((a,b)=>S.get(b)-S.get(a))[0];
   while(got<want&&S.size){const A=[...S.keys()],n=big(A.filter(x=>S.get(x)>2e4&&this.cheap.includes(x)))||big(A.filter(x=>S.get(x)>2e4))||big(A),m=this.ns(n),ks=Object.keys(m).sort((a,b)=>m[a][0]-m[b][0]);
@@ -3351,7 +3352,7 @@ function blendSung(xf,end,nx){if(!xf||!xfAuto()||LY.k!==((curSt()||{}).now||{}).
 function endRoom(end){if(LY.k!==((curSt()||{}).now||{}).k||!lyrTimed())return null;const L=lrcParse(LY.d.s),o=lyrShift();let i=L.length-1;while(i>=0&&!L[i][1].trim())i--;
  return i<0?null:Math.max(0,end-o-(L[i+1]?Math.min(L[i+1][0],L[i][0]+8):L[i][0]+4))}
 /* the seconds before the next song sings. Its video may start past a spoken opening: when the words are timed for the whole video, that part is not heard */
-function startRoom(nx,id){const n=nx&&CACHE.get('ly4',nx.k,30*DAY);if(!n||!n.s)return null;const ms=nx.it&&nx.it.ms?nx.it.ms/1000:0,v=id?au.preLen(id):0,near=d=>d>0&&n.du>0&&Math.abs(n.du-d)<=3,o=id?sbGet(id)[0]:0;
+function startRoom(nx,id){const n=nx&&CACHE.get('ly5',nx.k,30*DAY);if(!n||!n.s)return null;const ms=nx.it&&nx.it.ms?nx.it.ms/1000:0,v=id?au.preLen(id):0,near=d=>d>0&&n.du>0&&Math.abs(n.du-d)<=3,o=id?sbGet(id)[0]:0;
  if(n.du&&(ms||v)&&!near(ms)&&!near(v))return null;const f=lrcParse(n.s).find(x=>x[1].trim());return f?Math.max(0,f[0]-(o&&near(v)&&!near(v-o)?o:0)):null}
 /* order5 (25 Dec): how long this pair blends. The new voice comes in as the old song ends: the smaller of the two rooms, at least 3 seconds (less only to let the last line finish, none under 1.5),
    at most 6, 8 when energy and keys fit, 10 when the speed fits too; hip-hop 6. Without timed words for both, the rules of blendFor */
@@ -5203,13 +5204,20 @@ function lyrPick(L,tr,d){const nt=norm(lyrClean(tr.t)),ak=artistKey(tr.a),own=ne
  const A=(Array.isArray(L)?L:[L]).filter(x=>x&&(x.trackName===undefined||norm(lyrClean(x.trackName))===nt&&artistKey(x.artistName)===ak&&lyrVers(x.trackName).every(v=>own.has(v)))).map(x=>[d&&+x.duration?Math.abs(x.duration-d):0,x]).sort((a,b)=>a[0]-b[0]);
  const f=(m,ok)=>(A.find(x=>x[0]<=m&&ok(x[1]))||[])[1];
  return f(3,x=>!x.instrumental&&x.syncedLyrics)||f(10,lyrVal)||f(3,x=>x.instrumental)||null}
+/* 26 Dec (David: the words of "Sleeping Lessons" ran ahead of the song): several people timed the same song, one of them badly, and the bad one was copied most. Timings that are copies of each other
+   count once; when nobody agrees with the one we have (within .8 s, in the middle) and two others do agree, it is one of those */
+function lyrAgree(j,L,tr,d){if(!j||!j.syncedLyrics||!Array.isArray(L))return j;d=d||+j.duration||0;
+ const T=x=>{const m=new Map();for(const [t,w] of lrcParse(x.syncedLyrics)){const k=norm(w);if(k&&!m.has(k))m.set(k,t)}return m},far=(a,b)=>{const D=[];for(const [k,t] of a)if(b.has(k))D.push(Math.abs(t-b.get(k)));return D.length>=6&&D.length>=Math.min(a.size,b.size)/2?D.sort((x,y)=>x-y)[D.length>>1]:99};
+ const G=[];for(const x of [j,...L.filter(x=>x&&x.syncedLyrics&&!(d&&Math.abs(+x.duration-d)>3)&&lyrPick([x],tr,d)===x)]){const t=T(x);if(!G.some(g=>far(g.t,t)<.15))G.push({x,t})}
+ if(G.length<3)return j;const F=G.map(a=>G.map(b=>a===b?0:far(a.t,b.t))),n=F.map(f=>f.filter(v=>v<=.8).length-1),m=Math.max(...n);if(n[0]||!m)return j;
+ const sum=i=>F[i].reduce((a,b)=>a+Math.min(b,9),0);return G[n.map((v,i)=>i).filter(i=>n[i]===m).sort((a,b)=>sum(a)-sum(b))[0]].x}
 async function lyricsOf(tr){
- const o=origOf(tr),g=k=>{const c=CACHE.get('ly4',k,30*DAY);return c===0?CACHE.get('ly4',k,3*DAY):c},c=g(tr.k);if(o)o.k=tr.k+'~o';if(c!==undefined&&(c||!o||g(o.k)!==undefined))return c;/* nothing found: asked again after 3 days, words for new songs may arrive */
+ const o=origOf(tr),g=k=>{const c=CACHE.get('ly5',k,30*DAY);return c===0?CACHE.get('ly5',k,3*DAY):c},c=g(tr.k);if(o)o.k=tr.k+'~o';if(c!==undefined&&(c||!o||g(o.k)!==undefined))return c;/* nothing found: asked again after 3 days, words for new songs may arrive */
  /* world2: under the song's own name when the English one has no words */
- if(o){const v=c===undefined&&await lyricsAsk(tr);if(v)return v;const w=await lyricsAsk(o);if(w)CACHE.set('ly4',tr.k,w);return w}
+ if(o){const v=c===undefined&&await lyricsAsk(tr);if(v)return v;const w=await lyricsAsk(o);if(w)CACHE.set('ly5',tr.k,w);return w}
  return lyricsAsk(tr)}
 async function lyricsAsk(tr){
- let c=CACHE.get('ly4',tr.k,30*DAY);if(c===0)c=CACHE.get('ly4',tr.k,3*DAY);if(c!==undefined)return c;
+ let c=CACHE.get('ly5',tr.k,30*DAY);if(c===0)c=CACHE.get('ly5',tr.k,3*DAY);if(c!==undefined)return c;
  const q='artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t));let j=null;
  /* 7.7: asked with the song's length, so the timing is for this recording, not a radio edit or a video's */
  const ms=tr.it&&tr.it.ms,d=ms?ms/1000:0;
@@ -5219,9 +5227,9 @@ async function lyricsAsk(tr){
  if(!(ms&&j&&j.instrumental)){
   if(!ms)j=lyrPick(j,tr,0);/* the words found first are kept, unless a second answer has the timing they lack */
   else if(!lyrVal(j)||!j.syncedLyrics){const k=lyrPick(await get('/get?'+q),tr,d);if(lyrVal(k)&&(k.syncedLyrics||!lyrVal(j)))j=k}
-  if(!lyrVal(j))j=lyrPick(await get('/search?'+q),tr,d)||j}
+  const none=!lyrVal(j);if(none||j.syncedLyrics){const L=await get('/search?'+q);if(none)j=lyrPick(L,tr,d)||j;j=lyrAgree(j,L,tr,d)}}
  const v=j&&j.instrumental?{i:1}:lyrVal(j);
- if(bad&&!v)throw bad;if(!bad)CACHE.set('ly4',tr.k,v);return v;
+ if(bad&&!v)throw bad;if(!bad)CACHE.set('ly5',tr.k,v);return v;
 }
 /* a video that is the artist's own audio (yta) and only longer, by up to 25 seconds, is longer at its end: the words fit it as they are */
 const lyrTail=()=>{const d=lyrDur(),y=au.yid,x=d-LY.d.du;return !!y&&x>0&&x<=25&&!!CACHE.get('yta',y.id)&&!sbGet(y.id)[0]};
@@ -5233,16 +5241,18 @@ const lyrDur=()=>au.duration>0&&isFinite(au.duration)?au.duration:0;
 /* 21 Dec: a video with a spoken opening (sbOf knows how long) is longer than the record by just that much: the words move along by it. Only when what is left matches the record within 2 seconds */
 const lyrShift=()=>{const d=lyrDur(),y=au.yid,du=LY.d&&LY.d.du;if(!du||!d||!y)return 0;const [s,e]=sbGet(y.id),r=Math.abs((e||d)-s-du);return s>0&&r<=2&&r<Math.abs(d-du)?s:0};
 const lyrFits=()=>{const d=lyrDur();return !LY.d.du||!d||Math.abs(d-LY.d.du)<=3||lyrShift()>0||lyrTail()};
-const lyrTimed=()=>!!(LY.d&&LY.d.s&&au.yt&&!LY.d.off&&lyrFits());
+/* 'off' holds the length nothing was found for, so it ends when the player tells another one (26 Dec: a length read in the middle of a change of song stopped the words for the whole song) */
+const lyrNoT=()=>!!LY.d.off&&LY.d.off===Math.round(lyrDur());
+const lyrTimed=()=>!!(LY.d&&LY.d.s&&au.yt&&!lyrNoT()&&lyrFits());
 async function lyrRefit(tr){
  if(au.yid)await sbOf(au.yid.id);if(LY.k!==tr.k||!LY.d)return;if(lyrFits()){LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender();lyrTick();return}
- const d=lyrDur(),k=tr.k,c=CACHE.get('lrc4',k+'|'+Math.round(d),30*DAY);
+ const d=lyrDur(),k=tr.k,c=CACHE.get('lrc5',k+'|'+Math.round(d),30*DAY);
  let s=c;if(s===undefined){s='';
-  try{const L=await lrcGet('/search?artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t))),m=lyrPick((Array.isArray(L)?L:[]).filter(x=>x.syncedLyrics&&x.duration),tr,d),v=m&&Math.abs(m.duration-d)<=2&&lyrVal(m);
+  try{const L=await lrcGet('/search?artist_name='+encodeURIComponent(tr.a)+'&track_name='+encodeURIComponent(lyrClean(tr.t))),m=lyrAgree(lyrPick((Array.isArray(L)?L:[]).filter(x=>x.syncedLyrics&&x.duration),tr,d),L,tr,d),v=m&&Math.abs(m.duration-d)<=2&&lyrVal(m);
    if(v)s=[v.s,v.du,v.w||0]}catch(e){return}
-  CACHE.set('lrc4',k+'|'+Math.round(d),s)}
+  CACHE.set('lrc5',k+'|'+Math.round(d),s)}
  if(LY.k!==k||!LY.d)return;
- if(s){LY.d=Object.assign({},LY.d,{s:s[0],du:s[1],w:s[2]})}else LY.d=Object.assign({},LY.d,{off:1});
+ if(s){LY.d=Object.assign({},LY.d,{s:s[0],du:s[1],w:s[2]})}else LY.d=Object.assign({},LY.d,{off:Math.round(d)});
  LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender();lyrTick()}
 /* the timed lines being shown; a song that starts singing after 6 seconds or more gets an empty line first, for the three dots */
 const LR={s:null,r:[],o:0};function lyrRows(){const s=LY.d.s;if(LR.s!==s){LR.s=s;LR.r=lrcParse(s);LR.o=+!!(LR.r.length&&LR.r[0][0]>=6);if(LR.o)LR.r.unshift([0,''])}return LR.r}
@@ -5286,7 +5296,8 @@ function lyrTick(){
  const tr=songOf((curSt()||{}).now);if(!tr||DB.lyr===false){$('lyr').hidden=true;$('ly1').hidden=true;return}
  if(LY.k!==tr.k){lyrLoad(tr);lyvRender();return}
  if(!LY.d){$('lyr').hidden=true;$('ly1').hidden=true;return}
- if(LY.d.s&&au.yt&&!LY.d.off&&!lyrFits()&&LY.rf!==tr.k+'|'+Math.round(lyrDur())){LY.rf=tr.k+'|'+Math.round(lyrDur());lyrRefit(tr)}
+ if(LY.d.s&&au.yt&&!lyrNoT()&&!lyrFits()&&LY.rf!==tr.k+'|'+Math.round(lyrDur())){LY.rf=tr.k+'|'+Math.round(lyrDur());lyrRefit(tr)}
+ {const m=lyrTimed();if(m!==LY.tm){LY.tm=m;LY.i=-2;if(tabOn==='Ly')renderLy();lyvRender()}}/* they start or stop moving: drawn again */
  let i=-1,L;
  let t=0;if(lyrTimed()){L=lyrRows();t=lyClock()-lyrShift()+.3;for(let j=0;j<L.length;j++){if(L[j][0]<=t)i=j;else break}}
  awake();if(L)lyDots(i,t-.3);if(i===LY.i&&!$('lyr').hidden){if(L&&!WD.in)lyWd();return}LY.i=i;$('lyr').hidden=false;
