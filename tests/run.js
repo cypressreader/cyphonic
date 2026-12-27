@@ -408,8 +408,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(r.gone && r.w.every(w => w === 1), 'three taps count as liking them, and the card is done: ' + JSON.stringify(r));
     await goTo(page, 'explore'); ok(!(await S(page, () => document.getElementById('moods').hidden)), 'and the moods open'); ok(await page.locator('#q').isVisible(), 'the search box is on Explore');
     await page.fill('#q', 'holocene'); await page.waitForSelector('#v-explore #results [data-pick]', { timeout: 8000 }); await page.fill('#q', ''); await sleep(200);
-    ok(await page.locator('#worldTiles [data-world]').count() === 6, 'the phone shows six countries'); await page.click('[data-worldall]'); await page.waitForSelector('#sheet.show [data-world]'); eq(await page.locator('#sheetBody [data-world]').count(), 15, 'See all shows every one'); await page.click('#sheetClose'); await sleep(400);
-    await page.setViewportSize({ width: 884, height: 904 }); await sleep(500); ok(await page.locator('#worldTiles [data-world]').count() === 15, 'unfolded, all fifteen');
+    ok(await page.locator('#worldTiles [data-world]').count() === 6, 'the phone shows six countries'); await page.click('[data-worldall]'); await page.waitForSelector('#sheet.show [data-world]'); eq(await page.locator('#sheetBody [data-world]').count(), 23, 'See all shows every one'); await page.click('#sheetClose'); await sleep(400);
+    await page.setViewportSize({ width: 884, height: 904 }); await sleep(500); ok(await page.locator('#worldTiles [data-world]').count() === 15 && await text(page, '[data-worldall]') === 'See all 23', 'unfolded, fifteen, and See all for the rest');
     const rows = await S(page, () => { const m = {}; document.querySelectorAll('#worldTiles [data-world]').forEach(e => { const t = Math.round(e.getBoundingClientRect().top); m[t] = (m[t] || 0) + 1; }); return Object.values(m).join(); }); eq(rows, '5,5,5', 'in three whole rows of five');
     await goTo(page, 'start'); ok(await page.locator('#v-start #q').isVisible() && await page.locator('#q').count() === 1, 'the search box is back on Home');
     ok(!(await page.locator('#finds').count()), 'Home has no Unexpected Finds'); await ctx.close();
@@ -1862,7 +1862,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       return { n: P.length, tagA: (s.tagA || []).length, off: P.filter(c => !kind.has(artistKey(c.a)) && c.src !== 'sim').map(c => c.a + ' (' + c.src + ')'), all: P.map(c => c.a) }; });
     ok(tune.tagA > tg.n, 'the station keeps the wider list of artists behind the kind: ' + tune.tagA);
     ok(tune.n >= 3 && !tune.off.length && !tune.all.includes('Foo Fighters'), 'Tune it offers the kind’s own artists, not fans-also-play songs: ' + JSON.stringify(tune));
-    await page.goto(page.url().split('#')[0] + '#start'); await search(page, 'vaporwave'); await page.locator('#results .row').first().click(); await sleep(600);
+    await page.goto(page.url().split('#')[0] + '#start'); await S(page, () => { delete TAGTOP.vaporwave; /* it has a list of its own since 27 Dec */ }); await search(page, 'vaporwave'); await page.locator('#results .row').first().click(); await sleep(600);
     ok(/Couldn’t find Vaporwave/.test(await toastText(page)) && await S(page, () => window.__cy.curSt().sk === 'tag:shoegaze'), 'a kind with nothing behind it says so and changes nothing');
     /* a country: now, or a decade */
     await page.goto(page.url().split('#')[0] + '#explore'); await page.click('#worldTiles [data-world=br]'); await page.waitForSelector('#sheet.show [data-o=wdec]');
@@ -1875,13 +1875,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(wd, 'Brazil in the 1970s|1970|6', 'a decade makes a station from that country’s artists of the time, kept to those years');
     /* world6 */
     const w6 = await S(page, async () => { const s = window.__cy.curSt(), o = {}, L = wdArts('br', 1970), k = L.map(artistKey);
-      o.seeds = s.seeds.every(x => k.includes(artistKey(x.a))) && s.wl === 1; o.all = WORLD.every(w => [1950, 1960, 1970, 1980, 1990, 2000, 2010].every(d => wdArts(w[0], d).length >= (w[0] === "tw" ? d === 1950 ? 0 : 3 : 8))); o.jp = wdArts('jp', 1980).slice(0, 3).join(', ');
+      o.seeds = s.seeds.every(x => k.includes(artistKey(x.a))) && s.wl === 1; o.all = WORLD.every(w => [1950, 1960, 1970, 1980, 1990, 2000, 2010].every(d => wdArts(w[0], d).length >= (d === 1950 && /tw|id|ph/.test(w[0]) ? 0 : w[0] === 'tw' ? 3 : 8))); o.jp = wdArts('jp', 1980).slice(0, 3).join(', ');
       const c = (a, r, d, alb) => ({ k: 'z', a, t: 'x', r, it: { a, t: 'x', d, g: 'MPB', alb: alb || 'The Best of' } }); CACHE.set('yr', 'w6', 1995); o.fit = [fits(s, c(s.seeds[0].a, '', '2003-01-01')), fits(s, c(s.seeds[0].a, 'w6', '2003-01-01')), fits(s, c('Someone Else', '', '2003-01-01'))].join(); { const q = (n, alb) => { const x = c(s.seeds[0].a, '', '2003-01-01', alb); x.k = 'w6' + n; x.t = 'W6 ' + n; x.src = 'own'; return scoreC(s, x, { ex: new Set(), last: '', cnt: {}, relax: true }); }; TEST.noRandom = true; o.last = q('a', 'New Songs') / q('b', 'The Best of'); TEST.noRandom = false; }
       /* one from before the lists, with likes: seeded afresh, likes kept */
       const old = { id: 'sold', sk: 'wd:jp1980', name: 'Japan in the 1980s', seeds: [{ type: 'artist', a: 'Koji Kondo' }], mode: 'familiar', adv: 30, aw: { x: 2 }, energy: 3, era: '1980', when: 1, now: null, queue: [], saved: true }; DB.stations.push(old); await worldDecade('jp', 1980);
       o.old = old.seeds.length + '|' + old.seeds.some(x => x.a === 'Koji Kondo') + '|' + old.aw.x + '|' + old.saved;
       WDL.br = WDL.br.split('|').map((x, i) => i === 3 ? '' : x).join('|'); DB.stations = DB.stations.filter(x => x.sk !== 'wd:br1980'); await worldDecade('br', 1980); return o; });
-    ok(w6.seeds && w6.all, 'world6: every country has eight written artists for each of seven decades (early Taiwan fewer), and a station starts from six of them'); eq(w6.jp, 'Tatsuro Yamashita, Mariya Takeuchi, Anri', 'Japan’s 1980s are led by city pop');
+    ok(w6.seeds && w6.all, 'world6: every country has eight written artists for each of seven decades (early Taiwan fewer; Taiwan, Indonesia and the Philippines start in the 1960s), and a station starts from six of them'); eq(w6.jp, 'Tatsuro Yamashita, Mariya Takeuchi, Anri', 'Japan’s 1980s are led by city pop');
     eq(w6.fit, 'true,false,false', 'its own artists keep a song whose only date is a new pressing’s; a known later year still stays out'); ok(w6.last > 0 && w6.last < .2, 'a song from a new album waits behind one from a best-of: ' + w6.last); eq(w6.old, '6|false|2|true', 'an older saved decade starts from the list, with its likes kept');
     ok(m.mbCalls.some(c => /country%3ABR/.test(c) && /1980%20TO%201989/.test(c) && /1955%20TO%201964/.test(c)), 'without a list, bands by when they formed, people by when they were in their twenties');
     /* artist to artist */
@@ -5611,6 +5611,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(again, '1,true,true,1,3,true|2', 'a new link from the same friend refreshes the blend and keeps its likes; another Maya gets her own');
     eq(await S(page, () => [sideOf({ blend: { n: 'Maya', a: ['mgmt', 'x'], m: ['mgmt'] } }, { a: 'MGMT', sa: 'mgmt' }), sideOf({ blend: { n: 'Maya', a: ['mgmt'], m: ['mgmt'] } }, { a: 'Beirut', sa: 'mgmt' })].join('|')), 'You both like MGMT|Close to you both', '“You both like” only for an artist you both named');
     await ctx.close();
+  };
+  tests['27 Dec: eight more countries, and the ones that speak your language come first'] = async () => {
+    const first = async locale => { const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, ctx: { locale } }); await page.waitForSelector('#v-start.on'); const r = await S(page, () => WORLD.map(w => w[0]).join()); return { ctx, page, r }; };
+    const us = await first('en-US'); eq(us.r, 'br,jp,us,kr,fr,mx,gb,ie,in,za,es,ar,ca,tw,jm,ng,de,it,co,tr,eg,id,ph', 'a phone in English sees the order as it was, the new ones after');
+    const w = await S(us.page, async () => { const o = { bad: [] }; for (const x of WORLD) { const im = new Image(); im.src = 'covers/w-' + x[0] + '.webp'; try { await im.decode(); } catch (e) {} if (im.naturalWidth !== 480) o.bad.push(x[0]); for (let d = 1950; d < 2020; d += 10) { const a = wdArts(x[0], d); if (new Set(a.map(artistKey)).size !== a.length) o.bad.push(x[0] + d); } }
+      o.fam = ['opm', 'indonesian pop', 'dangdut', 'pinoy rock'].map(t => (LTAG.find(([l, re]) => re.test(t)) || [])[0]).join(); return o; });
+    eq(w.bad.join(), '', 'every country has its picture, and no artist twice in one decade'); eq(w.fam, 'fil,id,id,fil', 'style words from Indonesia and the Philippines name their language');
+    await goTo(us.page, 'explore'); await us.page.click('[data-worldall]'); await us.page.waitForSelector('#sheet.show [data-world=ng]'); await us.page.locator('#sheetBody [data-world=ph]').scrollIntoViewIfNeeded(); await sleep(400); await shot(us.page, 'world-new'); await noOverflow(us.page, 'every country');
+    await us.page.click('#sheetBody [data-world=ph]'); await us.page.waitForSelector('#sheetBody [data-d="1960"]'); eq(await us.page.locator('#sheetBody [data-o=wdec]').count(), 6, 'the Philippines start in the 1960s: no decade that would come up empty'); await us.ctx.close();
+    const co = await first('es-CO'); eq(co.r.split(',').slice(0, 6).join(), 'co,mx,es,ar,br,jp', 'a phone from Colombia: its own country, then the others that sing in Spanish'); await co.ctx.close();
+    const id = await first('id-ID'); eq(id.r.split(',').slice(0, 3).join(), 'id,br,jp', 'a phone from Indonesia finds home first'); await id.ctx.close();
   };
   tests['world2: a country’s chart in letters you can read, the original beside it, and what you saved moves along'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
