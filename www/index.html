@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-J96Tz7WuZvX/tx4/T9lnqJ75e+Eiv2ll4mUZlDGcfyY=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-d2LHVCkBcso6v7KYovYXidGncFMKP43l+eF02+XgnMg=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -4624,7 +4624,7 @@ au.addEventListener('pause',()=>{if(ACT.out)setTimeout(()=>{if(ACT.out&&au.pause
    merges three ways against a fingerprint of what it last saved there (DB.sb), so a change made on either side is kept:
    what changed here wins over what didn't, something new on either side is added, something removed on one side goes.
    Things that belong to the device stay on it: the sign-in, the ListenBrainz key, downloads, the alarm, caches. */
-const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','small','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs','sno','sok','b4','sdk','ver','nuSaid','sv','gm','op','airo','slp']);
+const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','small','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs','sno','sok','b4','sdk','ver','nuSaid','sv','gm','op','airo','slp','bs']);
 const SYMAP=new Set(['liked','disliked','tired','skipped','artists','lastPlay','banned','stats','gp','gone','sd']),SYID=new Set(['stations','playlists','groups']);
 const fpr=v=>{const s=JSON.stringify(v===undefined?null:v)||'';let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+s.length.toString(36)};
 /* safety3: a station not played for 14 days goes to the account without its songs: its name, starting artists, settings, what it learned and 4 covers (cov). Opened again it
@@ -4646,9 +4646,21 @@ function syWire(o){return Object.assign({v:1},o,{v:1,stations:o.stations.map(syP
 /* the mark of a whole copy: the same things in another order are the same copy (two devices would otherwise send it back and forth). The number that finds a song's sound (r) is left out: each device looks it up for itself, and two devices on the same station would answer each other for ever */
 const syOrd=v=>Array.isArray(v)?v.map(syOrd):isObj(v)?Object.fromEntries(Object.keys(v).filter(k=>k!=='r'||!v.k||!v.t).sort().map(k=>[k,k==='it'?v[k]:syOrd(v[k])])):v,syFw=w=>fpr(syOrd(w));
 function syBase(o){const b={};for(const k in o){if(k==='hist')continue;const v=o[k];
- if(SYID.has(k)&&Array.isArray(v)){b[k]={};for(const x of v)if(x&&x.id!=null)b[k][x.id]=k==='stations'?syMark(x):syFp(k,x)}
+ if(SYID.has(k)&&Array.isArray(v)){b[k]={};for(const x of v)if(x&&x.id!=null)b[k][x.id]=k==='stations'?syMark(x):x.auto?syFp(k,x):syLm(k,x)}
  else if(SYMAP.has(k)&&isObj(v)){b[k]={};for(const i in v)b[k][i]=fpr(v[i])}
  else b[k]=fpr(v)}return b}
+/* a playlist or a group is joined song by song (27 Dec: a song added on each of two devices, and only one stayed). f: the mark of the whole, all there was before this;
+   s: of each of its settings; k: of its songs, in their order. A song is gone when it was there at the last save and one side took it out. The name and the order follow
+   the side that changed them; when both did, the later one (mt: when it was last renamed or sorted by hand). Songs only the other side has go to the end */
+const SYL={playlists:'tracks',groups:'ids'},syLk=(k,x)=>fpr(k==='groups'?x:x.file&&x.k||keyOf(x.t,x.a)),syF=m=>isObj(m)?m.f:m;
+function syLm(k,x){const m={f:syFp(k,x),s:{},k:(x[SYL[k]]||[]).map(t=>syLk(k,t))};for(const f in x)if(f!==SYL[k]&&f!=='id')m.s[f]=fpr(x[f]);return m}
+function syList(k,l,r,b,keep){if(l.auto||r.auto)return syPick(k,l,r,syF(b));const f=syF(b),L=SYL[k],o={};
+ if(f!==undefined&&!keep){if(syFp(k,l)===f)return r;if(syFp(k,r)===f)return l}
+ const bs=isObj(b)&&b.s||{},K=isObj(b)?b.k:[],B=new Set(K),late=(r.mt||0)>(l.mt||0),lk=(l[L]||[]).map(t=>syLk(k,t)),rk=(r[L]||[]).map(t=>syLk(k,t)),inL=new Set(lk),inR=new Set(rk);
+ for(const i of new Set([...Object.keys(l),...Object.keys(r)])){const x=l[i],y=r[i],m=bs[i],v=m===undefined?(x!==undefined?x:y):fpr(x)===m?y:fpr(y)===m||!late?x:y;if(v!==undefined)o[i]=v}
+ const seq=a=>a.filter(i=>B.has(i)&&inL.has(i)&&inR.has(i)).join(),was=seq(K),ml=f===undefined||!isObj(b)||seq(lk)!==was,mr=seq(rk)!==was,mine=ml&&!(isObj(b)&&f!==undefined&&mr&&late),
+  gone=i=>B.has(i)&&(!inL.has(i)||!inR.has(i)&&!keep),has=mine?inL:inR,pick=(a,q,no)=>(a[L]||[]).filter((t,i)=>!gone(q[i])&&!(no&&has.has(q[i])));
+ o[L]=mine?pick(l,lk).concat(pick(r,rk,1)):pick(r,rk).concat(pick(l,lk,1));return o}
 /* one piece: kept from here if it changed here (or nothing is known of it), else what the server has */
 const syPick=(k,l,r,b)=>r===undefined?l:l===undefined?(b===undefined?r:syFp(k,r)!==b?r:undefined):b!==undefined&&syFp(k,l)===b?r:l;
 /* a map of single things (likes, blocks): each is kept where it changed. `keep`: the other copy was last saved by an older version, which may have written over things
@@ -4686,7 +4698,18 @@ function syStations(l,r,b,G,keep){const lm=new Map(l.map(x=>[x.id,x])),rm=new Ma
   if(here||(t?(x.when||0)>t:m===undefined||(isObj(m)?(x.when||0)>m.w||fpr(Object.assign(syMark(x),{w:0}))!==fpr(Object.assign({},m,{w:0})):syFp('stations',x)!==m)))a.push(x)}
  for(const x of a)delete G[x.id];
  return a}
-function syMerge(L,R,B,moved){const out={},keep=!!moved&&!!R.syn&&fpr(R.syn)===B.syn;
+/* safety2: the server's storage reaches the whole world within about a minute. A device that saves in that minute may build on the copy before the last one, and what was in the last
+   one is gone, as if somebody had taken it back. bs: the server's time stamps of the copies a copy was built on, newest first. When the one this device knows is missing between
+   two of them, it was passed over */
+const syOver=(R,B)=>{const b=R.bs,at=DB.sat;return DB.sme===DB.me&&!!at&&Array.isArray(b)&&!b.includes(at)&&at>b[b.length-1]&&!(R.syn&&fpr(R.syn)===B.syn)};
+/* then this device's marks do not count: everything it has is kept and joined with the copy. Only what is gone from here since its last save stays gone */
+function syOverB(L,B){const b={},not=(m,l)=>{const o={};for(const i in m)if(!l||l[i]===undefined)o[i]=m[i];return o};
+ for(const k in B){const l=L[k],m=B[k];if(SYID.has(k)&&isObj(m)&&Array.isArray(l)){const h=new Map(l.map(x=>[x.id,x]));b[k]=not(m,Object.fromEntries(h));
+   for(const i in m){const x=h.get(i),y=m[i];if(!x||!isObj(y))continue;if(k!=='stations'){const n=new Set((x[SYL[k]]||[]).map(t=>syLk(k,t)));b[k][i]={k:y.k.filter(q=>!n.has(q))};continue}
+    b[k][i]={w:0};for(const f of SYSET)if(isObj(y[f]))b[k][i][f]=not(y[f],x[f])}}
+  else b[k]=SYMAP.has(k)&&isObj(m)?not(m,l):'-'}
+ return b}
+function syMerge(L,R,B,moved){const out={},over=!!moved&&syOver(R,B),keep=!!moved&&!!R.syn&&fpr(R.syn)===B.syn;if(over)B=syOverB(L,B);
  for(const k of new Set([...Object.keys(L),...Object.keys(R)])){if(SYNCOFF.has(k))continue;const l=L[k],r=R[k],b=B[k];
   if(k==='hist'){const seen=new Set(),h=[];for(const x of (l||[]).concat(r||[])){const id=x.ts+'|'+x.k;if(!seen.has(id)){seen.add(id);h.push(x)}}out.hist=h.sort((a,c)=>(c.ts||0)-(a.ts||0)).slice(0,HISTMAX);continue}
   if(k==='stations'&&Array.isArray(l)&&Array.isArray(r)){out.gone=syMap(L.gone||{},R.gone||{},B.gone||{});out[k]=syStations(l,r,isObj(b)?b:{},out.gone,keep);continue}
@@ -4695,8 +4718,8 @@ function syMerge(L,R,B,moved){const out={},keep=!!moved&&!!R.syn&&fpr(R.syn)===B
   /* a month counted by one device only grows: the higher count of the two is the newer */
   if(k==='sd'&&isObj(l)&&isObj(r)){out.sd=Object.assign({},r);for(const i in l)if(!r[i]||(l[i].n||0)>(r[i].n||0)||(l[i].n||0)===(r[i].n||0)&&(l[i].z||(l[i].m||0)>(r[i].m||0)&&!r[i].z))out.sd[i]=l[i];for(const i in out.sd)if(i<sdCut())delete out.sd[i];continue}
   if(SYID.has(k)&&Array.isArray(l)&&Array.isArray(r)){const bb=isObj(b)?b:{},lm=new Map(l.map(x=>[x.id,x])),rm=new Map(r.map(x=>[x.id,x])),a=[];
-   for(const x of r){const v=syPick(k,lm.get(x.id),x,bb[x.id]);if(v!==undefined)a.push(v)}
-   for(const x of l)if(!rm.has(x.id)&&!(bb[x.id]!==undefined&&syFp(k,x)===bb[x.id]))a.push(x);
+   for(const x of r){const y=lm.get(x.id),m=bb[x.id],v=y?syList(k,y,x,m,keep):syPick(k,y,x,syF(m));if(v!==undefined)a.push(v)}
+   for(const x of l)if(!rm.has(x.id)&&!(bb[x.id]!==undefined&&syFp(k,x)===syF(bb[x.id])))a.push(x);
    out[k]=a;continue}
   if(SYMAP.has(k)&&isObj(l)&&isObj(r)){const bb=isObj(b)?b:{},o={};for(const i of new Set([...Object.keys(l),...Object.keys(r)])){
     const li=l[i],ri=r[i],bi=bb[i];let v;
@@ -4731,18 +4754,19 @@ async function syncRun(force){
   /* safety4: er says when everything in this account was erased. A device that last saved before that empties itself too, instead of sending its old copy back */
   {const er=+((r.data.db||{}).er)||0;if(er>(DB.er||0)){if(!other&&DB.sat&&DB.sat<er){emptyAll({keep:1});toast('Your Cyren data was erased on another device.')}DB.er=er}}
   syncDirty=false;syGone();
-  const L=syLocal(),R=r.data.db,out=R?syMerge(L,R,DB.sb||{},r.data.at!==DB.sat):L,wire=syWire(out);let fw=syFw(wire);const same=r.data.same?fw===DB.sw:R&&fw===syFw(syWire(R)),before=syFw(syWire(L));
+  const L=syLocal(),R=r.data.db,out=R?syMerge(L,R,DB.sb||{},r.data.at!==DB.sat):L,wire=syWire(out);let fw=syFw(wire);const same=r.data.same?fw===DB.sw:R&&fw===syFw(Object.assign(syWire(R),{bs:undefined})),before=syFw(syWire(L));
   /* 7.3: what was sent is what is remembered as saved: a like made while it is on its way is not counted as saved */
   const nb=syBase(JSON.parse(JSON.stringify(out)));
   if(fw!==before)syApply(out);
-  if(same){DB.sat=r.data.at;DB.sb=nb;DB.sme=DB.me;DB.sw=fw;syOk();saveNow();return 1}
+  if(same){if(R)DB.bs=R.bs;DB.sat=r.data.at;DB.sb=nb;DB.sme=DB.me;DB.sw=fw;syOk();saveNow();return 1}
   /* syn: a new mark with every save. An older version hands back the mark it found, which is how its saves are known (see syMap) */
   wire.syn=nowMs().toString(36)+Math.random().toString(36).slice(2,6);nb.syn=fpr(wire.syn);const fs=syFw(wire);
+  if(!r.data.same){DB.bs=R&&Array.isArray(R.bs)?R.bs:[]}wire.bs=[+r.data.at||0].concat(DB.bs||[]).slice(0,60);
   /* sent as text, its length first, so the server can store it as it came */
   const txt=JSON.stringify(wire);if(!force&&syHold(txt.length,r))break;
   const p=await apiPost('sync',`{"base":${+r.data.at||0},"n":${txt.length},"db":${txt}}`);SYN.st=p.status;
   if(p.status>=400&&p.status!==409&&p.status!==401)syNo(p.status,txt.length,r.data);
-  if(p.status===200){DB.syn=wire.syn;fw=fs;DB.sat=p.data.at;DB.sb=nb;DB.sme=DB.me;DB.sw=fw;syOk();saveNow();return 1}
+  if(p.status===200){DB.syn=wire.syn;DB.bs=wire.bs;fw=fs;DB.sat=p.data.at;DB.sb=nb;DB.sme=DB.me;DB.sw=fw;syOk();saveNow();return 1}
   r=p}
  syncDirty=true}
 /* 21 Dec (H10): the saved copy above carries the newest 300 songs of history, as every version of Cyren expects; the whole history
@@ -5988,8 +6012,9 @@ $('sheetBody').addEventListener('click',e=>{
  if(tuneAct(act,o))return;
  if(/^(plrename|pledit|plup|pldown|plrm)$/.test(act)){
   const p=DB.playlists.find(x=>x.id===(o.dataset.id||plOpen));if(!p||p.auto)return;const i=+o.dataset.i,T=p.tracks;
-  if(act==='plrename'){const v=String($('plName').value||'').trim();if(!v){toast('A playlist needs a name.');return}p.name=v;$('sheetTitle').textContent=v;toast('Renamed to '+v+'.')}
+  if(act==='plrename'){const v=String($('plName').value||'').trim();if(!v){toast('A playlist needs a name.');return}p.name=v;p.mt=nowMs();$('sheetTitle').textContent=v;toast('Renamed to '+v+'.')}
   if(act==='pledit')plEdit=!plEdit;
+  if(act==='plup'||act==='pldown')p.mt=nowMs();
   if(act==='plup'&&i>0)[T[i-1],T[i]]=[T[i],T[i-1]];
   if(act==='pldown'&&i<T.length-1)[T[i+1],T[i]]=[T[i],T[i+1]];
   if(act==='plrm'){plRemove(p,i);return}
@@ -6236,11 +6261,11 @@ function playlistSheet(p){
 /* sliding and swiping songs on the page, as in Up next; a tap still plays, and Alt with an arrow moves the song in focus */
 {const S=$('sheetBody'),P=()=>DB.playlists.find(x=>x.id===plOpen),ix=li=>+li.querySelector('[data-plat]').dataset.plat,again=p=>{save();resheet(playlistSheet(p));renderStations()};
  slideList(S,{li:'#plList li',can:()=>{const p=P();return sheetKind==='playlist'&&p&&!p.auto&&!plEdit},draw:()=>resheet(playlistSheet(P())),out:li=>plRemove(P(),ix(li)),
-  menu:b=>{const m=b.parentNode.querySelector('[data-plm]');if(m&&sheetKind==='playlist')m.click()},move:(x,y)=>{const p=P(),a=ix(x),b=ix(y);if(a!==b)p.tracks.splice(b,0,p.tracks.splice(a,1)[0]);again(p)}});
+  menu:b=>{const m=b.parentNode.querySelector('[data-plm]');if(m&&sheetKind==='playlist')m.click()},move:(x,y)=>{const p=P(),a=ix(x),b=ix(y);if(a!==b){p.tracks.splice(b,0,p.tracks.splice(a,1)[0]);p.mt=nowMs()}again(p)}});
  S.addEventListener('click',e=>{if(Date.now()-upJust<400&&e.isTrusted&&e.target.closest('#plList .row')){e.stopPropagation();e.preventDefault()}},true);
  S.addEventListener('contextmenu',e=>{const b=e.target.closest('#plList .row');if(b)e.preventDefault()});
  S.addEventListener('keydown',e=>{const b=e.altKey&&/^Arrow(Up|Down)$/.test(e.key)&&e.target.closest('#plList [data-plat]'),p=b&&P();if(!p||p.auto||plEdit)return;e.preventDefault();const i=+b.dataset.plat,j=i+(e.key==='ArrowUp'?-1:1);if(j<0||j>=p.tracks.length)return;
-  [p.tracks[i],p.tracks[j]]=[p.tracks[j],p.tracks[i]];again(p);const n=$('plList').querySelector(`[data-plat="${j}"]`);if(n)n.focus()});
+  [p.tracks[i],p.tracks[j]]=[p.tracks[j],p.tracks[i]];p.mt=nowMs();again(p);const n=$('plList').querySelector(`[data-plat="${j}"]`);if(n)n.focus()});
  S.addEventListener('click',e=>{const m=e.target.closest('[data-plm]'),p=m&&P(),t=p&&plTracks(p)[+m.dataset.plm];if(t)srMenu(Object.assign({type:'song',pl:p.auto?'':p.id,pi:+m.dataset.plm},t),m)});
  $('sheetMore').onclick=()=>{const t=$('plTools');if(!t)return;$('sheet').scrollTop+=t.getBoundingClientRect().top-$('sheet').getBoundingClientRect().top-8;const b=t.querySelector('button:not([disabled])');if(b)b.focus({preventScroll:true})}}
 /* Add songs: the search stays open while song after song is ticked. Before anything is typed: what you heard lately and what you like. Your own songs answer first */
@@ -7036,7 +7061,7 @@ function libAct(act,o){
  if(/^p(up|down|unpin)$/.test(act)){const i=+o.dataset.i,P=DB.pins;if(act==='pup'&&i>0)[P[i-1],P[i]]=[P[i],P[i-1]];if(act==='pdown'&&i<P.length-1)[P[i+1],P[i]]=[P[i],P[i+1]];if(act==='punpin')P.splice(i,1);save();renderStations();resheet(pinSheet());return true}
  const g=DB.groups.find(x=>x.id===gOpen);
  if(/^gr/.test(act)&&g){const gi=DB.groups.indexOf(g);
-  if(act==='grren'){const v=String($('grIn').value||'').trim();if(!v){toast('A group needs a name.');return true}g.name=v;$('sheetTitle').textContent=v;toast('Renamed to '+v+'.')}
+  if(act==='grren'){const v=String($('grIn').value||'').trim();if(!v){toast('A group needs a name.');return true}g.name=v;g.mt=nowMs();$('sheetTitle').textContent=v;toast('Renamed to '+v+'.')}
   if(act==='grout')g.ids.splice(+o.dataset.i,1);
   if(act==='grup'&&gi>0)[DB.groups[gi-1],DB.groups[gi]]=[g,DB.groups[gi-1]];
   if(act==='grdown'&&gi<DB.groups.length-1)[DB.groups[gi+1],DB.groups[gi]]=[g,DB.groups[gi+1]];
