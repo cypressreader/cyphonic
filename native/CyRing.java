@@ -49,6 +49,8 @@ public class CyRing extends Service {
     static volatile boolean rising = false;
     /** Somebody is up: the phone was unlocked, or a volume key or any Cyren button was pressed. */
     static volatile boolean touched = false;
+    /** When the page took this alarm's "wake" (0: not yet). One alarm starts the music once. */
+    static volatile long told = 0;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wake;
@@ -70,6 +72,7 @@ public class CyRing extends Service {
 
     static void stop(Context c) {
         ringing = false;
+        MainActivity.drop("wake");
         volumeBack(c);
         c.stopService(new Intent(c, CyRing.class));
     }
@@ -173,7 +176,9 @@ public class CyRing extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && STOP.equals(intent.getAction())) {
-            // Stop on the notification: the chime and the station both
+            // Stop on the notification: the chime and the station both, also one that is still loading
+            ringing = false;
+            MainActivity.drop("wake");
             CyPhonicPlugin.media("pause");
             volumeBack(this);
             stopSelf();
@@ -181,6 +186,8 @@ public class CyRing extends Service {
         }
         if (intent != null && SNOOZE.equals(intent.getAction())) {
             CyAlarm.snooze(this);
+            ringing = false;
+            MainActivity.drop("wake");
             CyPhonicPlugin.media("pause");
             volumeBack(this);
             stopSelf();
@@ -192,6 +199,7 @@ public class CyRing extends Service {
             String k = intent == null ? null : intent.getStringExtra("kind");
             kind = k == null ? CyAlarm.REAL : k;
             ringing = true;
+            told = 0;
             touched = chosen = false;
             began = lost = SystemClock.elapsedRealtime();
             asleep = CyAlarm.locked(this);

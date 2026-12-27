@@ -9,6 +9,10 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -17,11 +21,17 @@ import android.util.Log;
 import android.util.SizeF;
 import android.view.View;
 import android.widget.RemoteViews;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.pm.ShortcutInfoCompat;
+import androidx.core.content.pm.ShortcutManagerCompat;
+import androidx.core.graphics.drawable.IconCompat;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -76,15 +86,16 @@ public class CyWidget extends AppWidgetProvider {
         }
     }
 
-    /** The page's list for the row of stations: [{id, name, art, tile}]. Their covers are kept small, so the row is there after a restart. */
-    static void stations(Context c, String list, String cur) {
+    /** The page's list for the row of stations: [{id, name, art, tile}]. Their covers are kept small, so the row is there after a restart.
+        quick: the same kind of list for holding Cyren's icon. */
+    static void stations(Context c, String list, String quick, String cur) {
         final Context app = c.getApplicationContext();
         prefs(app).edit().putString("wList", list).putString("wCur", cur == null ? "" : cur).apply();
         WORK.execute(() -> {
             try {
-                JSONArray l = new JSONArray(list);
+                JSONArray q = new JSONArray(quick);
                 Set<String> keep = new HashSet<>();
-                for (int i = 0; i < Math.min(4, l.length()); i++) {
+                for (JSONArray l : new JSONArray[]{new JSONArray(list), q}) for (int i = 0; i < Math.min(4, l.length()); i++) {
                     JSONObject s = l.getJSONObject(i);
                     File f = pic(app, s);
                     keep.add(f.getName());
@@ -100,11 +111,54 @@ public class CyWidget extends AppWidgetProvider {
                 }
                 File[] old = dir(app).listFiles();
                 if (old != null) for (File f : old) if (!keep.contains(f.getName())) f.delete();
+                quick(app, q);
             } catch (Throwable t) {
                 Log.w(TAG, "no stations on the widget: " + t);
             }
             new Handler(Looper.getMainLooper()).post(() -> again(app));
         });
+    }
+
+    /** Holding Cyren's icon: My Cyren, the first pinned stations and Car mode. Each opens Cyren with a command, as the widget does.
+        An icon somebody dragged to the Home Screen follows the station's name and cover. */
+    private static void quick(Context c, JSONArray q) throws org.json.JSONException {
+        List<ShortcutInfoCompat> all = new ArrayList<>();
+        StringBuilder key = new StringBuilder(q.toString());
+        for (int i = 0; i < Math.min(4, q.length()); i++) {
+            JSONObject s = q.getJSONObject(i);
+            String id = s.optString("id"), name = s.optString("name");
+            if (!id.matches(SID) || name.isEmpty()) continue;
+            boolean car = "car".equals(id);
+            Bitmap b = car ? null : BitmapFactory.decodeFile(pic(c, s).getPath());
+            key.append(b == null ? '-' : '+');
+            Intent go = CyAlarm.screen(c, car ? "car" : "station").setAction(Intent.ACTION_MAIN);
+            if (!car) go.putExtra("cy_sid", id);
+            all.add(new ShortcutInfoCompat.Builder(c, id).setShortLabel(name).setLongLabel(name).setRank(i).setIntent(go)
+                .setIcon(IconCompat.createWithAdaptiveBitmap(icon(c, car ? null : b == null ? CyArt.tile(s.optString("tile")) : b))).build());
+        }
+        // Android counts how often this is asked: only when something is different, or when Android has lost them
+        if (key.toString().equals(prefs(c).getString("wQuick", "")) && ShortcutManagerCompat.getDynamicShortcuts(c).size() == all.size()) return;
+        if (ShortcutManagerCompat.setDynamicShortcuts(c, all)) prefs(c).edit().putString("wQuick", key.toString()).apply();
+    }
+
+    /** A cover as a launcher icon: Android cuts its own shape out of the middle two thirds. No cover: the car. */
+    private static Bitmap icon(Context c, Bitmap b) {
+        int px = 288, in = px / 6;
+        Bitmap o = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+        Canvas g = new Canvas(o);
+        g.drawColor(0xFF10231A);
+        if (b != null) {
+            Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+            g.drawBitmap(b, null, new Rect(0, 0, px, px), p);
+            g.drawBitmap(b, null, new Rect(in, in, px - in, px - in), p);
+            return o;
+        }
+        Drawable d = ContextCompat.getDrawable(c, R.drawable.ic_cy_car);
+        if (d != null) {
+            d.setBounds(px / 3, px / 3, px * 2 / 3, px * 2 / 3);
+            d.draw(g);
+        }
+        return o;
     }
 
     private static File dir(Context c) {
