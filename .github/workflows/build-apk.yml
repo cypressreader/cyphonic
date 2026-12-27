@@ -234,7 +234,7 @@ jobs:
           : > notes.txt
           if [ -f whats-new.txt ]; then
             # only this version's section, so the app's update box shows what is new, not the whole history
-            awk -v L="$APP_LABEL" '$0""==L""{p=1;next} p&&/^[0-9]+\.[0-9]+(\.[0-9]+)?[a-z]?$/{exit} p' whats-new.txt >> notes.txt
+            awk -v L="$APP_LABEL" '$0""==L""{p=1;next} p&&/^[0-9]+\.[0-9]+(\.[0-9]+)?[a-z]?$/{exit} p' whats-new.txt | sed -E 's/^\* ([^|]*[^| ]) *\|.*$/- \1/; s/^## (.*)$/\1:/' >> notes.txt
           fi
           if [ ! -s notes.txt ]; then echo "Cyren build ${BUILD_NUMBER}" >> notes.txt; fi
           if [ -n "${SIGN_SHA256:-}" ]; then

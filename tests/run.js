@@ -383,10 +383,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['21 Dec: Liked songs on the open Fold is the songs, and Play plays only them; folding leaves no stray title'] = async () => {
     const { ctx, page } = await open({ store: fullLib(), mock: { audioSeconds: 60 }, viewport: { width: 884, height: 904 } });
     await page.waitForSelector('#v-start.on'); await goTo(page, 'stations'); await page.click('[data-sec=liked]'); await sleep(200);
-    const n = () => page.locator('#lkL [data-play]').count();
+    const n = () => page.locator('#lkL [data-lkat]').count();
     ok(await n() === 50 && /120 songs/.test(await text(page, '#lkC')), 'fifty songs at first, and how many there are: ' + await n());
     await S(page, () => scrollTo(0, document.body.scrollHeight)); await sleep(400); ok(await n() > 50, 'more come as you scroll: ' + await n());
-    await S(page, () => scrollTo(0, 0)); await page.fill('#lkQ', 'liked b'); await sleep(150); ok(await n() === 5, 'search narrows the list: ' + await n()); await page.fill('#lkQ', '');
+    await S(page, () => scrollTo(0, 0)); await page.click('#lkB [data-lkfind]'); await page.fill('#lkQ', 'liked b'); await sleep(150); ok(await n() === 5, 'search narrows the list: ' + await n()); await page.fill('#lkQ', '');
     await page.selectOption('#lkS', 'az'); await sleep(100); ok(/^Liked A 0/.test(await text(page, '#lkL li:first-child b')), 'and it sorts A to Z');
     await noOverflow(page, 'Liked songs on the Fold');
     await page.click('#lkB [data-lk=play]'); await page.waitForSelector('#v-playing.on'); await sleep(400);
@@ -444,7 +444,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#libNav [data-sec=hist]'); await sleep(200);
     ok(await vis('#history') && !(await vis('#stList')) && await text(page, '#libSecH') === 'History', 'History shows only the history');
     await page.click('#libNav [data-sec=liked]'); await sleep(200);
-    ok(await vis('#lkL [data-play]') && !(await vis('#stList')) && !(await vis('#history')), 'Liked songs shows the liked songs themselves: ' + JSON.stringify(await S(page, () => { const v = document.getElementById('v-stations'), r = document.getElementById('likedAll').getBoundingClientRect(); return [v.dataset.sec, document.getElementById('ltiles').hidden, document.getElementById('likedBox').hidden, r.height, document.getElementById('likedAll').innerHTML.length, getComputedStyle(document.getElementById('ltiles')).display]; })));
+    ok(await vis('#lkL [data-lkat]') && !(await vis('#stList')) && !(await vis('#history')), 'Liked songs shows the liked songs themselves: ' + JSON.stringify(await S(page, () => { const v = document.getElementById('v-stations'), r = document.getElementById('likedAll').getBoundingClientRect(); return [v.dataset.sec, document.getElementById('ltiles').hidden, document.getElementById('likedBox').hidden, r.height, document.getElementById('likedAll').innerHTML.length, getComputedStyle(document.getElementById('ltiles')).display]; })));
     /* 9.4.1 report (David, Fold): the left side moved when the right side scrolled or the section changed */
     const tops = await S(page, async () => { const w = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('div'); f.style.height = '2000px'; document.getElementById('v-stations').appendChild(f); const o = [];
       for (const k of ['news', 'liked', 'hist', 'st']) { const b = document.querySelector('#libNav [data-sec=' + k + ']'); if (!b) continue; b.click(); await w(250); for (const y of [0, 600]) { scrollTo(0, y); await w(150); o.push(Math.round(document.getElementById('h-st').getBoundingClientRect().top) + '/' + Math.round(document.querySelector('#libNav [data-sec=st]').getBoundingClientRect().top)); } }
@@ -2061,11 +2061,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
 
-  tests['access6: a screen reader hears once which song began and why, never over a message, and not with the switch off'] = async () => {
+  tests['access6: a screen reader hears once which song began and why, after a message has been read, and not with the switch off'] = async () => {
     const { ctx, page } = await open({ hash: '#start', mock: { audioSeconds: 120 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     const go = async () => { const t = await title(page); await page.click('#next'); await waitTitleChange(page, t); await S(page, () => { hideToast(); sayIt(''); window.__s = []; if (!window.__mo) (window.__mo = new MutationObserver(() => { const t = document.getElementById('say').textContent; if (t) window.__s.push(t); })).observe(document.getElementById('say'), { childList: true, characterData: true, subtree: true }); }); }, past = n => page.waitForFunction(n => window.__cy.au.currentTime > n, n, { timeout: 9000 });
     await go(); await past(1.1); eq((await S(page, () => window.__s)).length, 0, 'nothing in the first second'); await past(3); const want = await S(page, () => `${curSt().now.t} by ${curSt().now.a}. ${document.getElementById('why').querySelector('span').firstChild.textContent.trim().replace(/[.]$/, '')}.`); eq((await S(page, () => window.__s)).join(' | '), want, 'then the song, the artist and the reason, once'); ok(await S(page, () => { const e = document.getElementById('say'), r = e.getBoundingClientRect(); return e.getAttribute('role') === 'status' && r.width <= 1 && !e.closest('[inert]'); }), 'seen by nobody, and in reach of a screen reader');
-    await go(); await S(page, () => toast('A message.')); await S(page, () => { window.__s = []; clearTimeout(tt); }); await past(3); eq((await S(page, () => window.__s)).length, 0, 'not while a message shows'); await S(page, () => hideToast());
+    /* 27 Dec (access1): with a message on screen the name used to be dropped for good */
+    await go(); await past(1); await S(page, () => { toast('A message.'); window.__s = []; clearTimeout(tt); }); await sleep(1500); eq((await S(page, () => window.__s)).join(), 'A message.', 'a message is read out first'); await page.waitForFunction(() => window.__s.length > 1, null, { timeout: 4000 }).catch(() => {}); eq(await S(page, () => window.__s.length + (window.__s[1] || '').slice(0, curSt().now.t.length)), '2' + await title(page), 'then the song, though the message still shows'); await S(page, () => hideToast());
     await go(); await S(page, () => cyAway(true)); await past(3); eq((await S(page, () => window.__s)).length, 0, 'not when Cyren is out of sight'); await S(page, () => cyAway(false)); await sleep(500); eq((await S(page, () => window.__s)).length, 0, 'nor late, on coming back');
     await gear(page, 'play'); ok(/Say each new song\s*Only if you use a screen reader/.test(await text(page, '#sheetBody')) && await S(page, () => document.querySelector('input[name=saysong]').checked), 'the switch in Settings, Playback, starts on'); await S(page, () => document.querySelector('input[name=saysong]').click()); await page.click('#sheetClose'); await sleep(300);
     await S(page, () => { location.hash = 'playing'; }); await sleep(300); await go(); await past(3); eq((await S(page, () => window.__s)).length, 0, 'off: nothing is said'); await S(page, () => window.__cy.saveNow()); await page.reload(); ok(await S(page, () => DB.saysong === false), 'and it stays off'); await ctx.close();
@@ -2083,10 +2084,53 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, () => getComputedStyle($('openHint')).display === 'none'), 'no stray line about the Apple Music app');
     /* one message after a like */
     const likeOnce = async ms => { await S(page, () => { hideToast(); window.__m = []; if (!window.__mm) { const t = window.toast; window.__mm = 1; window.toast = (m, ...a) => { window.__m.push(m); return t(m, ...a); }; } }); await S(page, ms => { TEST.likeMs = ms; }, ms); const t = await title(page); await page.click('#next'); await waitTitleChange(page, t); await page.click('#up'); await page.waitForFunction(() => window.__m.length, null, { timeout: 9000 }); await sleep(900); return S(page, () => window.__m.filter(m => !/^Skipped/.test(m))); };
-    let m = await likeOnce(6000); ok(m.length === 1 && /is up next[.]$/.test(m[0]), 'the next song is known in time: one message, with its name: ' + JSON.stringify(m)); m = await likeOnce(0); eq(JSON.stringify(m), '["More like this coming."]', 'not in time: one message without it');
+    let m = await likeOnce(6000); ok(m.length === 1 && / plays next[.]$/.test(m[0]), 'the next song is known in time: one message, with its name: ' + JSON.stringify(m)); m = await likeOnce(0); eq(JSON.stringify(m), '["More like this coming."]', 'not in time: one message without it');
     /* recent searches */
     await S(page, () => { location.hash = 'start'; }); await page.waitForSelector('#v-start.on'); for (const [a, b] of [['holocene', 'Holocene'], ['skinny', 'Skinny Love']]) await startSong(page, a, b).catch(() => {}); await S(page, () => { location.hash = 'start'; }); await sleep(400); await page.focus('#q'); await page.fill('#q', ''); const rec = await page.locator('#recentBlock button:visible').count(); ok(rec >= 2, 'recent searches show: ' + rec); for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); if (await S(page, () => $('recentBlock').contains(document.activeElement))) break; } await page.keyboard.press('Tab'); await sleep(400); ok(await S(page, () => $('recentBlock').contains(document.activeElement) && $('recentBlock').offsetHeight > 0), 'they stay open while you step through them');
     await ctx.close();
+  };
+
+  tests['27 Dec: the new song is named after a skip or a dislike too (access1)'] = async () => {
+    const { ctx, page } = await open({ hash: '#start', mock: { audioSeconds: 120 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
+    await S(page, () => { DB.tok = 't'; DB.ai = true; window.__s = []; let l = ''; new MutationObserver(() => { const t = $('say').textContent; if (t && t !== l) window.__s.push(t); l = t; }).observe($('say'), { childList: true, characterData: true, subtree: true }); });
+    for (const b of ['next', 'down', 'next']) { const t = await title(page); await S(page, () => { window.__s = []; }); await page.click('#' + b); await waitTitleChange(page, t); const n = await title(page);
+      await page.waitForFunction(n => window.__s.some(x => x.startsWith(n + ' by ')), n, { timeout: 9000 }).catch(() => {}); const L = await S(page, () => window.__s);
+      ok(L.length === 2 && L[1].startsWith(n + ' by '), b + ': the message, then the name of the new song: ' + JSON.stringify(L)); }
+    await ctx.close();
+  };
+
+  tests['27 Dec: the green frame shows for keys only, and Up next has a menu button for them on the wide screen (access2, access3)'] = async () => {
+    for (const [w, h] of [[411, 960], [884, 1000]]) { const at = w + ' wide: ', a = await open({ viewport: { width: w, height: h }, hash: '#start', mock: { audioSeconds: 120 } }); await startSong(a.page, 'dreams', 'Dreams'); await waitQueue(a.page, 8); await S(a.page, () => window.__cy.saveNow()); const { ctx, page } = a;
+      /* opened on the player with a song waiting, and Back is the first thing done */
+      await page.goto('about:blank'); await page.goto(BASE); await page.waitForSelector('#v-playing.on'); await waitQueue(page, 8); await S(page, () => cyBack()); await page.waitForSelector('#v-start.on'); await sleep(300);
+      const ring = () => S(page, () => { const e = document.activeElement, c = getComputedStyle(e); return e.id + (c.outlineStyle !== 'none' && !/, 0\)$|transparent/.test(c.outlineColor) ? ' framed' : ''); });
+      eq(await ring(), 'miniGo', at + 'Back keeps the place, without a frame'); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); eq(await ring(), 'miniGo framed', at + 'a key brings the frame');
+      await page.locator('#miniGo').tap(); await page.waitForSelector('#v-playing.on'); await sleep(300); eq(await ring(), 'npClose', at + 'a touch takes it away');
+      await S(page, () => { location.hash = 'start'; }); await page.waitForSelector('#v-start.on'); await page.focus('#q'); ok(await S(page, () => getComputedStyle($('q')).borderColor !== getComputedStyle(document.body).borderColor), at + 'a text box keeps its edge');
+      if (w > 680) { await S(page, () => { location.hash = 'playing'; }); await page.waitForSelector('#v-playing.on'); await sleep(300); const B = () => S(page, () => { const b = [...document.querySelectorAll('#upnext .unq')].map(e => e.getBoundingClientRect()); return b.length + ' ' + b.filter(r => r.width > 0).length + ' ' + b.filter(r => r.width >= 44).length; });
+        const n = await S(page, () => document.querySelectorAll('#upnext .unq').length); eq(await B(), n + ' ' + n + ' 0', 'every song has its More button, unseen'); await S(page, () => document.querySelector('#upnext li:has(>.unq) .row').focus()); await page.keyboard.press('Tab');
+        ok(await S(page, () => { const e = document.activeElement, r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + 22, r.top + 22); return e.matches('.unq') && /^More for /.test(e.getAttribute('aria-label')) && r.width >= 44 && e.contains(t) && r.right <= innerWidth; }), 'the key after a song reaches it, and then it is seen: ' + await B()); await shot(page, 'upnext-more-884');
+        await page.keyboard.press('Enter'); await page.waitForSelector('#sheet.show [data-o=updown]'); ok(true, 'it opens the menu with Move down'); }
+      ok(/ remove or move$/.test(await S(page, () => $('upHint').textContent)), at + 'the hint speaks of moving'); await ctx.close(); }
+  };
+
+  tests['27 Dec: a screen reader hears one line about what a search found (access4)'] = async () => {
+    const { ctx, page } = await open({ hash: '#start', test: { sayMs: 500 } }); await page.waitForSelector('#v-start.on');
+    await S(page, () => { window.__s = []; const e = $('srSay'); let l = ''; new MutationObserver(() => { const t = e.textContent; if (t && t !== l) window.__s.push(t); l = t; }).observe(e, { childList: true, characterData: true, subtree: true }); });
+    ok(await S(page, () => !$('results').closest('[aria-live]') && $('srSay').getAttribute('role') === 'status'), 'the list itself is silent'); await page.locator('#q').pressSequentially('fleetwood mac', { delay: 120 });
+    await page.waitForFunction(() => window.__s.length, null, { timeout: 8000 }); await sleep(900); const L = await S(page, () => window.__s), n = await page.locator('#results .row:not([data-ty=build])').count(); eq(L.join(' | '), n + ' results. Fleetwood Mac, artist station, is first.', 'one line when the typing stops');
+    await S(page, () => { window.__s = []; }); await search(page, 'zzzzqqqq'); await sleep(900); eq((await S(page, () => window.__s)).join(' | ').slice(0, 24), 'No match for “zzzzqqqq”.', 'nothing found is said'); await page.fill('#q', ''); await sleep(700); eq(await S(page, () => $('srSay').textContent), '', 'an empty box says nothing');
+    await ctx.close();
+  };
+
+  tests['27 Dec: plain words: plays, versions, energy, Hip hop (words2, words3, words4)'] = async () => {
+    const store = fullLib(), { ctx, page } = await open({ viewport: { width: 390, height: 844 }, store, hash: '#stations', mock: { audioSeconds: 120 } }); await page.waitForSelector('#v-stations.on'); const n = await S(page, () => DB.hist.length);
+    ok(n > 0 && await S(page, n => document.querySelector('[data-hall] small').textContent === plays(n), n), 'the row in Library counts plays'); await S(page, () => document.querySelector('[data-hall]').click()); await page.waitForSelector('#histC'); eq(await text(page, '#histC'), n === 1 ? '1 play, newest first.' : n.toLocaleString('en-US') + ' plays, newest first.', 'and so does the page'); eq(await S(page, () => plays(1)), '1 play', 'one is 1 play'); await page.click('#sheetClose'); await sleep(300);
+    await startSong(page, 'dreams', 'Dreams'); await S(page, () => { const t = curSt().now; CACHE.set('ver', t.k, [['x', 'Dreams', 'Someone']]); CACHE.set('ly5', t.k, 0); });
+    const opt = o => page.locator(`#sheetBody [data-o=${o}] b`).innerText(); await page.click('#opts'); await page.waitForSelector('#sheet.show'); eq(await opt('versions'), 'Hear other artists sing it', 'the same song by others, in words that need no explanation'); await page.click('#sheetClose'); await sleep(300);
+    await S(page, () => { CACHE.set('ly5', curSt().now.k, { i: 1 }); renderAb(); }); await page.click('#opts'); await page.waitForSelector('#sheet.show'); eq(await opt('versions') + '|' + await S(page, () => $('abVer').textContent), 'Hear other artists play it|Hear other artists play it', 'nobody sings on it: play it, on the Info page too'); await page.click('#sheetClose'); await sleep(300);
+    const sum = () => S(page, () => { const e = $('stSum'); return [e.textContent, e.offsetHeight < parseFloat(getComputedStyle(e).fontSize) * 2.4]; }); const a = await sum(); ok(/ energy • Any year$/.test(a[0]) && a[1], 'the player’s line, whole and on one line: ' + a); await S(page, () => { $('stSum').style.fontSize = '26px'; renderPlaying(); }); const b = await sum(); ok(/ energy$/.test(b[0]), 'with large text it leaves out Any year: ' + b);
+    eq(await S(page, () => FAMN.hiphop + LIVEG.find(x => x[0] === 'hip-hop')[1]), 'Hip hopHip hop', 'one spelling'); await ctx.close();
   };
 
   tests['tour: every sheet'] = async () => {
@@ -2424,9 +2468,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const sizes = await S(page, () => [...document.querySelectorAll('.likes button')].map(b => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
     ok(sizes.every(x => x >= 44), 'the buttons on a liked song are big enough to tap: ' + Math.min(...sizes));
     await noOverflow(page, 'liked songs sheet'); await sleep(450); await shot(page, 'phone-liked-songs');
-    /* tap a song: opens in the music app */
-    const pop = ctx.waitForEvent('page'); await page.locator('.likes li button[data-am]').first().click(); const np = await pop;
-    ok(/^https:\/\/music\.apple\.com\/.+\?i=\d+/.test(np.url()), 'tapping a liked song opens its exact Apple Music link: ' + np.url()); await np.close();
+    /* the music app is in a song's menu, and the panel's Back returns to the list */
+    const pop = ctx.waitForEvent('page'); await page.locator('.likes li [data-lkm]').first().click(); await page.waitForSelector('#sheet[data-k=srmore] [data-am]'); await page.locator('#sheetBody [data-am]').first().click(); const np = await pop;
+    ok(/^https:\/\/music\.apple\.com\/.+\?i=\d+/.test(np.url()), 'Open in Apple Music opens its exact link: ' + np.url()); await np.close(); await page.click('#sheetBack'); await page.waitForSelector('#sheet[data-k=liked] #tList li'); await page.click('[data-lkfind]');
     /* remove one, then undo */
     const gone = liked[liked.length - 1];
     await page.locator('[data-o=tedit]').click(); await page.locator('#tList input[type=checkbox]').first().check(); await page.locator('[data-o=tdo]').click();
@@ -2438,8 +2482,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await page.locator('.likes li').count(), 3, 'Undo puts it back');
     eq(await S(page, () => document.getElementById('up').getAttribute('aria-pressed')), 'true', 'with its thumbs up');
     /* save all */
-    await page.locator('[data-o="saveall"]').click(); await page.waitForSelector('.pl li');
-    eq(await page.locator('.pl li').count(), 3, 'Save all makes one playlist with every liked song');
+    await page.locator('[data-o="saveall"]').click(); await page.waitForSelector('[data-o="plcsv"]');
+    eq(await S(page, () => plTracks(DB.playlists.find(p => p.auto)).length + ' ' + document.querySelectorAll('#tList li').length), '3 3', 'keeping it with the playlists makes one playlist of every liked song, and this page stays');
     ok(/Liked songs is now a playlist\./.test(await toastText(page)), 'a message confirms it and says it updates itself');
     const dl = page.waitForEvent('download'); await page.locator('[data-o="plcsv"]').click(); const d = await dl;
     const csv = fs.readFileSync(await d.path(), 'utf8').trim().split('\r\n');
@@ -3024,11 +3068,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(JSON.stringify(heard.t), JSON.stringify([s3, s2, s1]), 'with exactly the songs this station played, newest first');
     await page.click('#sheetClose');
     /* the Liked songs playlist keeps itself current */
-    await page.click('#up'); await page.goto(home + '#stations'); await page.locator('#likedAll .row').first().click(); await page.locator('[data-o=saveall]').click(); await page.waitForSelector('#plList li');
+    await page.click('#up'); await page.goto(home + '#stations'); await page.locator('#likedAll .row').first().click(); await page.locator('[data-o=saveall]').click(); await page.waitForSelector('[data-o=plcsv]');
     eq((await pls()).find(p => p.auto).t.length, 1, 'the Liked songs playlist starts with the one liked song');
     await page.click('#sheetClose'); await page.goto(home + '#playing'); const t3 = await title(page); await page.click('#next'); await waitTitleChange(page, t3, 8000); await page.click('#up');
     eq((await pls()).find(p => p.auto).t.length, 2, 'a new thumbs up joins it by itself');
-    await page.goto(home + '#stations'); await page.locator('#playlists .row', { hasText: 'Liked songs' }).click(); await page.waitForSelector('#plList li');
+    await page.goto(home + '#stations'); await page.locator('#playlists .row', { hasText: 'Liked songs' }).click(); await page.waitForSelector('#sheet[data-k=liked] #tList li');
     eq(await page.locator('#plName').count(), 0, 'it has no manual editing, since it edits itself');
     await ctx.close();
   };
@@ -3130,7 +3174,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq((await queue(page))[0].k, q0[0].k, 'Undo puts it back first in line');
     await noOverflow(page, 'Up next with crosses'); await shot(page, 'upnext-edit');
     /* 5.9 (David): the icon row's station settings button, and the settings in a few words under it */
-    ok(/^(Deep cuts • )?(Familiar|Mostly familiar|Some new|Adventurous|Surprise me) • (Mellow|Calmer|Medium|Livelier|Upbeat) • /.test(await text(page, '#stSum')), 'the station’s settings show under the icon row: ' + await text(page, '#stSum'));
+    ok(/^(Deep cuts • )?(Familiar|Mostly familiar|Some new|Adventurous|Surprise me) • (Mellow|Calmer|Medium|Livelier|Upbeat) energy • Any year$/.test(await text(page, '#stSum')), 'the station’s settings show under the icon row: ' + await text(page, '#stSum'));
     await page.click('#npSet'); await page.waitForSelector('#sheet.show');
     ok(await S(page, () => sheetKind === 'station'), 'the station settings button opens the station’s settings');
     await S(page, () => closeSheet()); await sleep(300);
@@ -3313,8 +3357,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#up');
     eq(await page.getAttribute('#up', 'aria-pressed'), 'true', 'thumb up shows pressed');
     await page.waitForFunction(() => window.__cy.curSt().queue[0] && window.__cy.curSt().queue[0].tag === 'thumb', null, { timeout: 8000 });
-    await page.waitForFunction(() => /is up next/.test(document.getElementById('toastMsg').textContent), null, { timeout: 4000 }).catch(() => {});
-    ok(/is up next/.test(await toastText(page)), 'toast names the song that is up next: ' + await toastText(page));
+    await page.waitForFunction(() => / plays next/.test(document.getElementById('toastMsg').textContent), null, { timeout: 4000 }).catch(() => {});
+    ok(/ plays next/.test(await toastText(page)), 'toast names the song that plays next: ' + await toastText(page));
     ok(!/Liked/.test(await page.locator('#upnext .row').first().innerText()), 'the song it brought wears no heart: you have not liked that one');
     eq(await S(page, a => window.__cy.DB.artists[artistKey(a)].w, artist), 1, 'the artist is warmed');
     await page.click('#next'); await waitTitleChange(page, song);
@@ -3625,13 +3669,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['fold7: on a computer the tab names the song, the hint says right-click, rows and buttons answer the mouse, moods have arrows'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 1440, height: 900 }, ctx: { hasTouch: false } }); eq(await page.title(), 'Cyren', 'nothing playing'); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await page.waitForFunction(() => !au.paused);
     await page.waitForFunction(() => document.title !== 'Cyren', null, { timeout: 3000 }); eq(await page.title(), 'Dreams \u00b7 Fleetwood Mac', 'the tab names the song'); await page.click('#pp'); await sleep(300); eq(await page.title(), 'Cyren', 'paused: Cyren');
-    eq(await text(page, '#upHint'), 'Right-click a song for like, dislike or remove', 'the hint speaks of the mouse');
+    eq(await text(page, '#upHint'), 'Right-click a song for like, dislike, remove or move', 'the hint speaks of the mouse');
     const bg = s => S(page, s => getComputedStyle(document.querySelector(s)).backgroundColor, s), li = '#upnext li:has([data-k])', b0 = await S(page, s => document.querySelector(s).getBoundingClientRect().toJSON(), li), c0 = await bg(li); await page.hover(li); await sleep(300); ok(await bg(li) !== c0 && await S(page, ([s, b]) => document.querySelector(s).getBoundingClientRect().top === b.top, [li, b0]), 'a row gets a tint and does not move'); await shot(page, 'mouse-row');
     const n0 = await bg('#next span.c'); await page.hover('#next'); await sleep(350); ok(await bg('#next span.c') !== n0, 'a round button gets a soft circle');
     await S(page, () => { location.hash = 'start'; }); await second(page); await page.waitForSelector('#mycMoods .chip'); await sleep(300); await page.locator('#mycMoods').scrollIntoViewIfNeeded(); await S(page, () => { document.getElementById('mycMoods').style.maxWidth = '420px'; moodArr(); }); const A = () => S(page, () => [...document.querySelectorAll('.marr')].map(b => !b.hidden).join());
     eq(await A(), 'false,true', 'more moods to the right: an arrow there'); await page.click('.marr[data-mv="1"]'); await sleep(700); eq((await A()).split(',')[0], 'true', 'moved along: an arrow at the left too'); for (let i = 0; i < 4 && (await A()).endsWith('true'); i++) { await page.click('.marr[data-mv="1"]'); await sleep(600); } eq(await A(), 'true,false', 'at the end only the left one'); await shot(page, 'mouse-moods');
     await ctx.close();
-    const m = await open({ ctx: { isMobile: true } }); await startSong(m.page, 'dreams', 'Dreams'); await waitQueue(m.page, 6); eq(await text(m.page, '#upHint'), 'Hold a song for like, dislike or remove', 'on a phone the hint speaks of holding'); ok(await S(m.page, () => !MOUSE.matches && !document.getElementById('next').title), 'and nothing of the mouse is there'); await m.ctx.close();
+    const m = await open({ ctx: { isMobile: true } }); await startSong(m.page, 'dreams', 'Dreams'); await waitQueue(m.page, 6); eq(await text(m.page, '#upHint'), 'Hold a song for like, dislike, remove or move', 'on a phone the hint speaks of holding'); ok(await S(m.page, () => !MOUSE.matches && !document.getElementById('next').title), 'and nothing of the mouse is there'); await m.ctx.close();
   };
   /* larger phone text, as Android's font size setting does it: every font size in the page times z */
   const bigText = (page, z) => S(page, z => { const go = rs => { for (const r of rs) { if (r.style && r.style.fontSize && !/%|em|inherit|var/.test(r.style.fontSize)) r.style.setProperty('font-size', 'calc(' + r.style.fontSize + '*' + z + ')', r.style.getPropertyPriority('font-size')); if (r.cssRules) go(r.cssRules); } }; for (const ss of document.styleSheets) go(ss.cssRules);
@@ -4503,10 +4547,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await S(page, k => !!DB.liked[k], k) && await page.locator('#libHits [data-hrt]').first().getAttribute('aria-pressed') === 'true', 'the heart likes that song'); await page.click('#toastBtn'); ok(await S(page, k => !DB.liked[k], k), 'Undo takes it back');
     await page.fill('#libQ', ''); await sleep(100); await page.click('#libFind');
     /* Liked songs */
-    await page.click('[data-likes]'); await page.waitForSelector('#sheet.show [data-lkp]');
+    await page.click('[data-likes]'); await page.click('#sheetBody [data-lkfind]'); await page.waitForSelector('#sheet.show [data-lkp]');
     eq((await page.locator('[data-lkp]').allInnerTexts()).join(), '70s,90s,Jazz,Shoegaze,Not played lately', 'two decades, the kinds with eight songs or more, and Not played lately');
-    await page.click('[data-lkp="k:Shoegaze"]'); eq(await text(page, '#likedCount'), '9 of 21 songs', 'a kind narrows the list'); eq(await page.locator('#tList [data-play]').count(), 9, 'to its songs');
-    await page.click('[data-lkp=old]'); eq(await page.locator('#tList [data-play]').count(), 10, 'not heard for 60 days');
+    await page.click('[data-lkp="k:Shoegaze"]'); eq(await text(page, '#likedCount'), '9 of 21 songs', 'a kind narrows the list'); eq(await page.locator('#tList [data-lkat]').count(), 9, 'to its songs');
+    await page.click('[data-lkp=old]'); eq(await page.locator('#tList [data-lkat]').count(), 10, 'not heard for 60 days');
     await S(page, () => { playPlaylist = p => { window.__pl = p.tracks.length; }; }); await page.click('[data-o=lkplay]'); eq(await S(page, () => window.__pl), 10, 'and Play plays only those');
     await ctx.close();
   };
@@ -4605,6 +4649,74 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.goto(page.url().split('#')[0] + '#st=bm90IGEgc3RhdGlvbg'); await sleep(300);
     ok(/didn’t come through/.test(await toastText(page)), 'a broken link says so');
     await ctx.close();
+  };
+  tests['27 Dec: lists with the title and the artist on two lines, YouTube Music’s file, and a file with several playlists (library2)'] = async () => {
+    const { ctx, page } = await open({}); await S(page, () => { touchArtist('SZA').w = 1; });
+    const P = s => S(page, s => { const o = brParse(s); return o.rows.map(r => r.join(' / ')).join(' | ') + ' ~' + o.skip + ' ' + o.rep + (o.name ? ' ' + o.name : ''); }, s), three = 'Dreams / Fleetwood Mac | Kyoto / Phoebe Bridgers | Nude / Radiohead ~0 0';
+    eq(await P('Dreams\nFleetwood Mac\nKyoto\nPhoebe Bridgers\nNude\nRadiohead'), three, 'two by two'); eq(await P('My mix:\nDreams\nFleetwood Mac\nKyoto\nPhoebe Bridgers\nNude\nRadiohead'), three + ' My mix', 'with a name on top');
+    eq(await P('Radiohead\nNude\nRadiohead\nCreep\nFleetwood Mac\nDreams'), 'Nude / Radiohead | Creep / Radiohead | Dreams / Fleetwood Mac ~0 0', 'the artist first');
+    eq(await P('1\nDreams - 2004 Remaster\nFleetwood Mac\nRumours\nJan 3, 2024\n4:17\n2\nKyoto\nE\nPhoebe Bridgers\nPunisher\nJan 4, 2024\n3:04\n3\nNude\nRadiohead\nIn Rainbows\nJan 4, 2024\n4:15'), 'Dreams - 2004 Remaster / Fleetwood Mac | Kyoto / Phoebe Bridgers | Nude / Radiohead ~0 0', 'a page’s blocks, with number, album, date and length');
+    eq(await P('Dreams\nFleetwood Mac\nKyoto\nPhoebe Bridgers\nNude'), ' ~4 0 Dreams', 'five lines are no pairs'); eq(await P('Dreams - Fleetwood Mac\n4:17\nKyoto - Phoebe Bridgers\n3:04\nNude - Radiohead\n4:15'), three.replace('~0', '~3'), 'one line each, with lengths between, is read as before');
+    eq(await P('Video ID,Song Title,Album Title,Artist Name 1,Artist Name 2\nabc1,Dreams,Rumours,Fleetwood Mac,\nabc2,luther,GNX,Kendrick Lamar,SZA'), 'Dreams / Fleetwood Mac | luther / Kendrick Lamar ~0 0', 'YouTube Music’s own file'); eq(await P('Video ID,Playlist Video Creation Timestamp\nabc1,2024-01-01T00:00:00+00:00\nabc2,2024-01-02T00:00:00+00:00'), ' ~2 0', 'its files with no names give no nonsense');
+    eq(await P('Shazam Library\nIndex,TagTime,Title,Artist\n1,2024,Dreams,Fleetwood Mac'), 'Dreams / Fleetwood Mac ~0 0', 'a line above the headings');
+    /* several playlists in one file: apart unless you say otherwise, and one Undo */
+    const file = 'Track name,Artist name,Album,Playlist name\nDreams,Fleetwood Mac,Rumours,Road Trip\nKyoto,Phoebe Bridgers,Punisher,Gym\nNude,Radiohead,In Rainbows,Gym\nDreams,Fleetwood Mac,Rumours,Gym\nluther,"Kendrick Lamar, SZA",GNX,Gym\nSeptember,"Earth, Wind & Fire",Best,Gym\nEarfquake,"Tyler, The Creator",IGOR,Gym';
+    await goTo(page, 'stations'); await S(page, t => brOpen(null, t), file); await page.waitForSelector('[name=brap]'); ok(/2 playlists found\. Keep them apart\s*Road Trip, Gym/.test(await text(page, '#brC')) && await page.isChecked('[name=brap]') && await page.locator('#brN').isHidden(), 'it says two playlists, apart to begin with'); await shot(page, 'bring-two');
+    await page.click('[name=brap]'); ok(await page.locator('#brN').isVisible() && /6 songs found/.test(await text(page, '#brC')), 'put together, a song on both is there once'); await page.click('[name=brap]');
+    const w0 = await S(page, () => JSON.stringify(Object.entries(DB.artists).filter(x => x[1].w).map(([k, a]) => [k, a.w]))); await page.click('[data-o=brteach]'); await sleep(400);
+    eq(await S(page, () => DB.playlists.map(p => p.name + p.tracks.length).join()), 'Road Trip1,Gym6', 'two playlists'); eq(await S(page, () => Object.entries(DB.artists).filter(x => x[1].w).map(([k, a]) => k + ' ' + a.w).sort().join(', ')), 'earth wind and fire 0.4, fleetwood mac 0.4, kendrick lamar 0.4, phoebe bridgers 0.4, radiohead 0.4, sza 1.4, tyler the creator 0.4', 'teaching credits the first artist and a guest Cyren knows, and bands stay whole');
+    await S(page, () => { unlike(keyOf('luther', 'Kendrick Lamar, SZA')); }); eq(await S(page, () => DB.artists['kendrick lamar'].w + ' ' + DB.artists.sza.w), '0 1', 'taking that like back takes it from both'); await page.click('#toastBtn'); eq(await S(page, () => DB.artists['kendrick lamar'].w + ' ' + DB.artists.sza.w), '0.4 1.4', 'and Undo gives it back');
+    await S(page, () => { DB.playlists.slice().forEach(brUnteach); }); eq(await S(page, () => JSON.stringify(Object.entries(DB.artists).filter(x => x[1].w).map(([k, a]) => [k, a.w]))), w0, 'the playlists take back all they taught'); ok(await S(page, () => !Object.keys(DB.liked).length), 'and no like is left'); await ctx.close();
+  };
+  tests['27 Dec: on the open Fold a playlist and Your listening stand beside the sections; Back closes them first, and folding makes the panel at the same song (fold2)'] = async () => {
+    const lib = () => { const s = fullLib(); s.playlists.unshift({ id: 'mine', name: 'Long drive', kind: 'mine', ts: 2, tracks: Array.from({ length: 40 }, (_, i) => ({ t: 'Road ' + i, a: 'Low' })) }); return s; };
+    for (const look of ['dark', 'light']) for (const [w, h] of [[884, 960], [1440, 900]]) { const { ctx, page } = await open({ viewport: { width: w, height: h }, store: lib(), colorScheme: look }), at = `${w} ${look}: `; await goTo(page, 'stations'); await page.click('#libNav [data-sec=pl]'); await page.click('#playlists [data-pl=mine]'); await page.waitForSelector('#sheet.show #plList li'); await sleep(350); await shot(page, 'fold2-' + w + '-' + look);
+      const g = await S(page, () => { const r = document.getElementById('sheet').getBoundingClientRect(), n = document.getElementById('libNav').getBoundingClientRect(), t = document.getElementById('libSecH').getBoundingClientRect(); return { beside: r.left >= n.right && r.left <= t.left, end: Math.round(r.right - t.right), w: Math.round(r.width), low: r.bottom <= innerHeight, scrim: getComputedStyle(document.getElementById('scrim')).opacity, inert: document.getElementById('app').inert, modal: document.getElementById('sheet').getAttribute('aria-modal'), once: ['sheetTitle', 'plTools', 'plList'].every(i => document.querySelectorAll('#' + i).length === 1) }; });
+      ok(g.beside && Math.abs(g.end) < 12 && g.w > 540 && g.low && g.scrim === '0' && !g.inert && !g.modal && g.once, at + 'the playlist fills the right-hand column, nothing goes dark and the sections still work: ' + JSON.stringify(g)); ok(await page.locator('#sheetBack').isVisible() && !(await page.locator('#sheetClose').isVisible()), at + 'a back arrow by its name, no Close'); await noOverflow(page, 'fold2 ' + w);
+      if (look === 'light') { await ctx.close(); continue; }
+      /* a song's menu stays in the column and comes back to the song */
+      await S(page, () => { document.getElementById('sheet').scrollTop = 700; }); await page.locator('#plList [data-plm="12"]').click(); await page.waitForSelector('#sheetBody [data-o=srpl]'); await sleep(200); const y = await S(page, () => [colOn(), document.getElementById('scrim').classList.contains('show')].join()); await shot(page, 'fold2-menu-' + w); await page.click('#sheetBack'); await page.waitForSelector('#plList li'); ok(y === 'true,false' && Math.abs(await S(page, () => document.getElementById('sheet').scrollTop) - 700) < 60, at + 'a song’s menu opens in the column, and back is at the same place: ' + y);
+      await page.locator('#plList [data-plm="12"]').click(); await page.click('#sheetBody [data-o=srrm]'); await sleep(300); ok(await page.locator('#plList li').count() === 39 && await S(page, () => colOn()), at + 'Remove works there');
+      /* Back */
+      ok(await S(page, () => [cyBack(), curView, sheetOpen()].join()) === 'true,stations,false' && await page.locator('#playlists [data-pl=mine]').isVisible(), at + 'Android’s Back closes the playlist first, to all playlists');
+      await page.click('#playlists [data-pl=mine]'); await page.waitForSelector('#plList li'); await page.click('#libNav [data-sec=hist]'); await sleep(300); ok(await S(page, () => !sheetOpen() && document.getElementById('v-stations').dataset.sec === 'hist'), at + 'one tap on a section leaves it');
+      await page.click('#libNav [data-sec=stats]'); await sleep(400); await shot(page, 'fold2-stats-' + w); ok(await S(page, () => colOn() && document.querySelector('.lstat').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.lnav[aria-pressed=true]').length === 1), at + 'Your listening opens there too, and is the section marked');
+      await page.click('nav a[href="#start"]'); await sleep(300); ok(await S(page, () => curView === 'start' && !sheetOpen() && !document.getElementById('app').inert), at + 'another tab leaves it'); await ctx.close(); }
+    /* folding and opening, at the same song */
+    const { ctx, page } = await open({ viewport: { width: 884, height: 960 }, store: lib() }); await goTo(page, 'stations'); await page.click('#libNav [data-sec=pl]'); await page.click('#playlists [data-pl=mine]'); await page.waitForSelector('#sheet.show #plList li'); await S(page, () => { document.getElementById('sheet').scrollTop = 900; }); await sleep(200);
+    const first = () => S(page, () => { const y = document.getElementById('sheet').getBoundingClientRect().top; return Math.round([...document.querySelectorAll('#plList li')].find(l => l.querySelector('b').textContent === 'Road 10').getBoundingClientRect().top - y); }), a = await first();
+    await page.setViewportSize({ width: 411, height: 960 }); await sleep(500); ok(await S(page, () => sheetOpen() && !colOn() && document.getElementById('scrim').classList.contains('show') && document.getElementById('app').inert && document.getElementById('sheet').getAttribute('aria-modal') === 'true'), 'folded, it is the panel again'); ok(Math.abs(await first() - a) < 5, 'at the same song'); await noOverflow(page, 'folded playlist'); await shot(page, 'fold2-folded');
+    await page.setViewportSize({ width: 884, height: 960 }); await sleep(500); ok(await S(page, () => colOn() && !document.getElementById('app').inert && !document.getElementById('scrim').classList.contains('show')), 'opened, it stands in the column again'); ok(Math.abs(await first() - a) < 30, 'still at that song: ' + a + ', ' + await first());
+    await page.click('#sheetBack'); await sleep(300); ok(await S(page, () => !sheetOpen() && curView === 'stations'), 'the arrow closes it');
+    await page.keyboard.press('Tab'); await ctx.close();
+    /* from Home it is still the box */
+    const o = await open({ viewport: { width: 884, height: 960 }, store: lib() }); await o.page.waitForSelector('#v-start.on'); await S(o.page, () => plGo(DB.playlists[0])); await sleep(400); ok(await S(o.page, () => sheetOpen() && !colOn() && document.getElementById('scrim').classList.contains('show')), 'opened from Home, it is the box as before'); await o.ctx.close();
+  };
+  tests['27 Dec: one Liked songs page: a tap plays on through the likes, the dots open the menu, finding and sorting wait behind one button (library1)'] = async () => {
+    for (const [w, h] of [[390, 844], [411, 960], [884, 904]]) { const store = fullLib(); store.liked = Object.fromEntries(Object.entries(store.liked).map(([k, l]) => [k.split('|').reverse().join('|'), l])); store.playlists.push({ id: 'pa', name: 'Liked songs', kind: 'liked', auto: true, ts: 1, tracks: [] }); const { ctx, page } = await open({ viewport: { width: w, height: h }, store, mock: { audioSeconds: 120 } }), at = w + ' wide: ', wide = w > 680, L = wide ? '#lkL' : '#tList', box = wide ? '#lkB' : '#sheetBody';
+      await goTo(page, 'stations'); const enter = async () => { if (wide) await page.click('#libNav [data-sec=liked]'); else await page.click('[data-likes]'); await page.waitForSelector(L + ' [data-lkat]'); await sleep(300); }; await enter();
+      const top = await S(page, ([L, b]) => [document.querySelector(L + ' li').getBoundingClientRect().top - document.querySelector(b).getBoundingClientRect().top, document.querySelector(b + ' .plt b').textContent], [L, box]); ok(top[0] < 230 && top[1] === '120 songs', at + 'the songs start soon after the cover and the buttons: ' + top); await shot(page, 'liked-' + w);
+      ok(await page.locator(`${box} :is(#tQ, #lkQ):visible`).count() === 0, at + 'the search and the sort are put away'); await page.click(box + ' [data-lkfind]'); ok(await page.locator(`${box} :is(#tQ, #lkQ):visible`).count() === 1, at + 'until Find and sort'); await shot(page, 'liked-find-' + w);
+      if (wide) await page.selectOption('#lkS', 'az'); else await page.click('[data-s=az]'); await page.fill(box + ' :is(#tQ, #lkQ)', 'liked b'); await sleep(150); eq(await page.locator(L + ' [data-lkat]').count(), 5, at + 'the search finds'); const want = await S(page, () => { const f = playPlaylist, t0 = toast; window.__said = []; toast = (...a) => { __said.push(a[0]); return t0(...a); }; playPlaylist = (p, i, s) => { window.__p = [p.id, p.tracks[i].t, ...p.tracks.map(t => t.t)]; return f(p, i, s); }; return likedAll().sort((a, b) => a.t.localeCompare(b.t)).map(l => l.t); });
+      await page.locator(L + ' [data-lkat]').nth(2).click(); await page.waitForFunction(() => curView === 'playing' && curSt().now); const i = await S(page, () => window.__p);
+      ok(i[0] === 'liked' && i[1] === want.filter(t => /^Liked B/.test(t))[2] && i.slice(2).join() === want.join(), at + 'a tap plays that song and on through all the likes, in the order shown: ' + i.slice(0, 5)); ok(await S(page, () => __said.filter(t => /tap its three dots/.test(t)).length === 1), at + 'once, it says where the station went');
+      await S(page, () => { hideToast(); au.pause(); }); await sleep(2500); await goTo(page, 'stations'); await enter(); if (!wide) eq(await page.locator('#tList .lrow.on').count(), await S(page, () => +likedAll().slice(0, 50).some(l => l.k === curSt().now.k)), at + 'the one playing is marked');
+      /* the menu */
+      const t0 = await page.locator(L + ' .meta b').first().innerText(); await page.locator(L + ' [data-lkm]').first().click(); await page.waitForSelector('#sheet.show [data-o=srseed]'); ok(/Play next[\s\S]*Start a station[\s\S]*Add to playlist/.test(await text(page, '#sheetBody')), at + 'the menu has Play next, Start a station and Add to playlist'); await page.click('#sheetBody [data-o=srlike]'); await sleep(300);
+      ok(await page.locator(L + ' .meta b').first().innerText() !== t0 && /119 songs/.test(await text(page, box + ' .plt')), at + 'Liked taken back there leaves the list'); await page.click('#toastBtn'); await sleep(200); eq(await page.locator(L + ' .meta b').first().innerText(), t0, at + 'and Undo brings it back');
+      await page.locator(L + ' [data-lkm]').first().click(); await page.waitForSelector('#sheet.show [data-o=srseed]'); await page.click('[data-o=srseed]'); await page.waitForFunction(t => { const s = curSt(); return s.kind !== 'playlist' && s.now && s.now.t === t; }, t0, { timeout: 8000 }).catch(() => {}); ok(await S(page, t => curSt().kind !== 'playlist' && curSt().now.t === t, t0), at + 'Start a station starts one from it');
+      /* the playlist that fills itself is this same page */
+      await goTo(page, 'stations'); if (wide) await page.click('#libNav [data-sec=pl]'); await page.click('#playlists [data-pl=pa]'); await page.waitForSelector(L + ' [data-lkat]'); ok(await page.locator('#plList').count() === 0, at + 'the Liked songs playlist opens the same page'); await noOverflow(page, 'Liked songs ' + w); await ctx.close(); }
+  };
+  tests['27 Dec: a slip in the Library search, in Liked songs and in History is forgiven, as on Home (library3)'] = async () => {
+    const now = Date.now(), K = (t, a) => a.toLowerCase() + '|' + t.toLowerCase(), liked = {}; for (const [t, a] of [['Humble', 'Kendrick Lamar'], ['Karma Police', 'Radiohead'], ['Chamber', 'Mac DeMarco']]) liked[K(t, a)] = { t, a, ts: now, lp: now };
+    const store = { v: 1, liked, hist: [{ k: K('Lounge Act', 'Nirvana'), t: 'Lounge Act', a: 'Nirvana', sid: 's1', sn: 'Nirvana radio', ts: now }], stations: [{ id: 's1', name: 'Nirvana radio', seeds: [{ type: 'artist', a: 'Nirvana' }], mode: 'familiar', when: now, queue: [], aw: {} }], playlists: [{ id: 'p1', name: 'Road trip', kind: 'mine', ts: now, tracks: [{ t: 'Humble', a: 'Kendrick Lamar' }] }] };
+    const { ctx, page } = await open({ store }); await goTo(page, 'stations'); await page.click('#libFind');
+    const see = async q => { await page.fill('#libQ', q); await sleep(350); return S(page, () => [...document.querySelectorAll('#libHits .meta b, #stBox .meta b, #plBlock .meta b')].filter(e => e.offsetHeight).map(e => e.textContent).join()); };
+    for (const [q, w] of [['nirvanna', 'Lounge Act,Nirvana radio'], ['kendrik', 'Humble'], ['radiohed', 'Karma Police'], ['mac demarko', 'Chamber'], ['rood trip', 'Road trip'], ['nirv', 'Lounge Act,Nirvana radio'], ['kendrick', 'Humble'], ['zzzz', '']]) eq(await see(q), w, q);
+    await page.fill('#libQ', ''); await S(page, () => { tOpen('liked'); lkFind = true; openSheet('Liked songs', likedSheet(), null, 'liked'); }); await page.waitForSelector('#sheet.show #tQ'); await page.fill('#tQ', 'radiohed'); await sleep(300); ok(/Karma Police/.test(await text(page, '#tList')) && !/Humble/.test(await text(page, '#tList')), 'in Liked songs');
+    await page.click('#sheetClose'); await sleep(300); await S(page, () => openSheet('Listening history', histSheet(), null, 'history')); await page.fill('#hQ', 'nirvanna'); await sleep(400); ok(/Lounge Act/.test(await text(page, '#histList')), 'in History'); await page.click('#sheetClose'); await sleep(300);
+    await goTo(page, 'start'); await page.fill('#q', 'kendrik'); ok(await S(page, () => [...document.querySelectorAll('#results .loc .meta b')].some(b => b.textContent === 'Humble')), 'and on Home a song you like is found by its artist, slip and all'); await ctx.close();
   };
   tests['7.9: send a playlist by link, and move it to your music app'] = async () => {
     let { ctx, page } = await open({ mock: { audioSeconds: 30 } });
@@ -5029,7 +5141,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page } = await open({ mock: { audioSeconds: 60 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4); await page.waitForFunction(() => !au.paused);
     const share = async x => { await S(page, x => cyShare(x), x); await sleep(300); return S(page, () => { const s = curSt(); return [s.name, s.now.t, s.queue[0].t, s.queue.filter(q => q.t === 'Holocene').length, document.getElementById('toastMsg').textContent, document.getElementById('toastAlt').textContent]; }); };
     const S1 = 'I used Shazam to discover Holocene by Bon Iver. https://www.shazam.com/track/1'; let r = await share(S1);
-    ok(/^Dreams/.test(r[0]) && r[1] === 'Dreams' && r[2] === 'Holocene' && /is up next/.test(r[4]) && r[5] === 'Start a station', 'a song shared while music plays is next in line, and the station carries on: ' + r); r = await share(S1); eq(r[3], 1, 'shared twice, it waits once');
+    ok(/^Dreams/.test(r[0]) && r[1] === 'Dreams' && r[2] === 'Holocene' && / plays next/.test(r[4]) && r[5] === 'Start a station', 'a song shared while music plays is next in line, and the station carries on: ' + r); r = await share(S1); eq(r[3], 1, 'shared twice, it waits once');
     await page.click('#next'); await page.waitForFunction(() => curSt().now.t === 'Holocene' && !au.paused); await sleep(300); ok(/You shared/.test(await text(page, '#why')), 'and it says why it plays'); ok(/playing now/.test((await share(S1))[4]), 'the song already playing says so');
     await page.click('#toastAlt'); await page.waitForFunction(() => curSt().seeds[0].t === 'Holocene'); await page.waitForFunction(() => !au.paused); await S(page, () => { pauseNow(); }); await page.waitForFunction(() => au.paused); await S(page, () => { pausedAt = Date.now() - 11 * 60000; }); await S(page, () => cyShare('Dreams - song and lyrics by Fleetwood Mac | Spotify')); await page.waitForFunction(() => curSt().seeds[0].t === 'Dreams', null, { timeout: 8000 }); ok(true, 'with nothing playing for ten minutes, a shared song starts its station'); await ctx.close();
   };
@@ -5152,7 +5264,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(w[2].t + '/' + w[2].a, 'Stand by Me/Ben E. King', 'and "artist - song"');
     eq(w[3].q, 'Holocene', 'a bare name is searched as it is');
     await S(page, () => window.cyShare('I used Shazam to discover Holocene by Bon Iver. https://www.shazam.com/track/1'));
-    await page.waitForFunction(() => /Holocene is up next/.test(document.getElementById('toast').textContent) || window.__cy.curSt().seeds[0].t === 'Holocene', null, { timeout: 8000 });
+    await page.waitForFunction(() => /Holocene plays next/.test(document.getElementById('toast').textContent) || window.__cy.curSt().seeds[0].t === 'Holocene', null, { timeout: 8000 });
     if (await page.locator('#toastAlt').isVisible()) await page.click('#toastAlt');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.seeds[0].t === 'Holocene' && s.now; }, null, { timeout: 8000 });
     ok(true, 'a shared song starts a station from it');
@@ -6128,7 +6240,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['your listening, month by month'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
     await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
-    ok(await page.locator('#lib0').isVisible() && /No stations yet/.test(await text(page, '#lib0')) && await page.locator('#statsBtn').isHidden(), 'an empty Library is one line and one button');
+    ok(await page.locator('#lib0').isVisible() && /^Nothing here yet\. Your stations and playlists will live here\.\s*Start a station\s*Bring in a playlist$/.test((await text(page, '#lib0')).trim()) && await page.locator('#statsBtn').isHidden(), 'an empty Library is one line and two buttons'); await page.click('#lib0 [data-newpl]'); await page.waitForSelector('#sheet.show #brT'); ok(true, 'one of them brings in a playlist'); await page.click('#sheetClose'); await sleep(300);
     await page.goto(page.url().split('#')[0] + '#start'); await page.fill('#q', 'dreams');
     await page.locator('#results .row[data-ty=song]').first().click();
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
@@ -6299,6 +6411,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const f = await open({ native: nativeInit }); await f.ctx.route(u => u.pathname === '/' && u.hostname === '127.0.0.1', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: stamp((await x.text()).replace('const NEWS=[];', 'const NEWS=["x"];')) }); });
     await S(f.page, () => { localStorage.clear(); window.__cy.DB.ver = ''; }); await f.page.goto('about:blank'); await f.page.goto(BASE); await sleep(700); ok(!/Cyren is now/.test(await toastText(f.page)), 'survival6: nothing about updates on a first install'); await f.ctx.close();
     ok(/const NEWS=\[\];/.test(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8')) && /NEWS/.test(fs.readFileSync(path.join(__dirname, '..', 'scripts/prepare_android.py'), 'utf8')), 'the notes are filled in by the Android build');
+  };
+  tests['27 Dec: What’s new starts with things to try, each with a button that goes there (words1)'] = async () => {
+    /* a small whats-new.txt through the build's own reader */
+    const os = require('os'), D = fs.mkdtempSync(path.join(os.tmpdir(), 'cynews-')); fs.mkdirSync(D + '/scripts'); fs.copyFileSync(path.join(__dirname, '../scripts/prepare_android.py'), D + '/scripts/prepare_android.py');
+    fs.writeFileSync(D + '/whats-new.txt', '9.9\n* Thirty Nights: one new jazz song each evening. | Pick a kind | t30\n* Bring in a playlist. | Paste songs | bring\n* Snooze and days for the alarm. | Open | alarm\n* Tap a line in the lyrics to jump there. | Show | lyrics\n* Your liked songs. | Open | liked\n* Up next. | Show | upnext\n* Odd one. | Go | nowhere\n* Move this song: hold it in Up next.\n## Music\n- It\'s "better" <b>now</b>.\n## Fixes\n- Fixed.\n## Web version\n- iPhone only.\n9.8\n- Old.\n');
+    const out = require('child_process').execFileSync('python3', [D + '/scripts/prepare_android.py', '--news', '9.9'], { encoding: 'utf8' }), L = JSON.parse(out); fs.rmSync(D, { recursive: true }); eq(L.length, 12, 'this version only, without what is for the web version');
+    const { ctx, page } = await open({ blank: true, viewport: { width: 411, height: 960 }, mock: { audioSeconds: 120 } }); await ctx.route(u => u.pathname === '/' && u.hostname === '127.0.0.1', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: stamp((await x.text()).replace('const NEWS=[];', () => 'const NEWS=' + out.trim() + ';')) }); });
+    await page.goto(BASE); await page.waitForSelector('#v-start.on'); const news = async () => { await S(page, () => { setPg = 'news'; openSheet(SETP.news, aboutSheet(), $('gear'), 'about'); }); await page.waitForSelector('#sheet.show .newt'); await sleep(300); };
+    await news(); eq(await page.locator('.newt li').count(), 8, 'eight things to try'); eq((await page.locator('.newt .btn').allInnerTexts()).join(), 'Pick a kind,Paste songs,Open,Show,Open,Show', 'a button for each place that exists, none for one that does not'); ok(await page.locator('.newt .btn').evaluateAll(B => B.every(b => b.offsetHeight >= 44)), 'big enough to tap');
+    ok(await page.getByText('It’s “better” <b>now</b>.').isHidden(), 'the rest waits'); await shot(page, 'news'); await page.click('#sheetBody summary'); ok(await page.getByText('It’s “better” <b>now</b>.').isVisible() && (await page.locator('#sheetBody h4').allInnerTexts()).join() === 'Music,Fixes', 'behind one row, in groups, with proper quotes'); await shot(page, 'news-open');
+    for (const [a, sel] of [['t30', '[data-o=t30go]'], ['bring', '#brT'], ['alarm', '#sheet[data-k=wake]'], ['liked', '#sheet[data-k=liked]']]) { await page.click(`[data-o=newsgo][data-a=${a}]`); ok(await page.waitForSelector('#sheet.show ' + (sel[0] === '#' && sel.startsWith('#sheet[') ? '#sheetBody' : sel), { timeout: 3000 }).then(() => S(page, s => !!document.querySelector(s), sel), () => false), a + ' goes there'); await page.click('#sheetClose'); await sleep(350); await news(); }
+    await page.click('[data-a=lyrics]'); ok(/Play a song first/.test(await toastText(page)), 'nothing playing: it says so'); await page.click('#sheetClose'); await startSong(page, 'dreams', 'Dreams'); await S(page, () => hideToast());
+    await S(page, () => { location.hash = 'start'; }); await sleep(300); await news(); await page.click('[data-a=lyrics]'); await page.waitForFunction(() => curView === 'playing' && !$('lyv').hidden, null, { timeout: 4000 }).catch(() => {}); ok(await S(page, () => curView === 'playing' && !$('lyv').hidden && !sheetOpen()), 'the lyrics open');
+    await S(page, () => { lyOn(false); location.hash = 'start'; }); await sleep(300); await news(); await page.click('[data-a=upnext]'); await page.waitForFunction(() => curView === 'playing' && scrollY > 50, null, { timeout: 5000 }).catch(() => {}); ok(await S(page, () => curView === 'playing' && !sheetOpen() && $('tabUp').getAttribute('aria-selected') === 'true' && scrollY > 50), 'Up next opens: ' + await S(page, () => [curView, sheetOpen(), $('tabUp').getAttribute('aria-selected'), scrollY].join()));
+    /* every place named in the real notes exists */
+    const bad = fs.readFileSync(path.join(__dirname, '../whats-new.txt'), 'utf8').split('\n').filter(l => /^\*/.test(l) && l.includes('|')).map(l => (l.split('|')[2] || '').trim()); eq((await S(page, B => B.filter(a => !NEWSA[a]), bad)).join(), '', 'every button in whats-new.txt leads somewhere'); await ctx.close();
   };
   tests['21 Dec: the Android side: no new permission but for the connection, the alarm screen and the floating player, and every part is in the build'] = async () => {
     const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), man = R('native/AndroidManifest.extra.xml'), prep = R('scripts/prepare_android.py');
@@ -6913,7 +7041,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const M = await S(page, () => ({ rows: [...document.querySelectorAll('#sheetBody [data-o]')].map(b => b.dataset.o).join(), head: document.querySelector('#sheetTitle .thumb') && document.getElementById('sheetTitle').textContent, sub: document.querySelector('[data-o=sradd] small').textContent, h: Math.min(...[...document.querySelectorAll('#sheetBody [data-o]')].map(b => b.offsetHeight)) }));
     eq(M.rows, 'srnext,sradd,srpl,srlike,srabout,srno,srban', 'the menu, in this order'); ok(/HoloceneBon Iver/.test(M.head) && M.sub === 'Dreams radio will play more like it' && M.h >= 44, 'headed by the song: ' + JSON.stringify(M)); await sleep(300); await shot(page, 'search-menu');
     await page.click('#sheetBody [data-o=srnext]');
-    ok(/Next up: Holocene/.test(await toastText(page)) && await page.locator('#results [data-pick]').count() > 0, 'it says so, and the search stays open');
+    ok(/Holocene plays next/.test(await toastText(page)) && await page.locator('#results [data-pick]').count() > 0, 'it says so, and the search stays open');
     const q = () => S(page, () => window.__cy.curSt().queue.map(x => x.t));
     ok((await q())[0] === 'Holocene' && await S(page, id => window.__cy.curSt().id === id && window.__cy.curSt().now.t === 'Dreams', id), 'first in Up next; the same station plays on');
     /* it stays first when Up next is sorted again, and teaches the station nothing */
@@ -7871,7 +7999,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
     const b = await S(page, () => ({ id: window.__yt.current, k: window.__cy.curSt().now.k, t: window.__cy.curSt().now.t, n: window.__yt.search.length }));
     eq(b.n >= 1 && (await S(page, k => window.__yt.search.filter(q => / audio$/.test(q)).length)) === 0, true, 'S5: the official audio was found, so no second search');
-    await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=wrongver]'); await page.click('#sheetBody [data-o=wrongver]');
+    await page.click('#opts'); await page.waitForSelector('#sheet.show [data-o=wrongver]'); eq(await page.locator('#sheetBody [data-o=wrongver] b').innerText(), 'Play a better recording', '27 Dec (words3): the row is named for what it does'); await page.click('#sheetBody [data-o=wrongver]');
     await page.waitForFunction(id => window.__yt.current !== id && window.__cy.au.yt && window.__cy.au.currentTime > 0.05, b.id, { timeout: 8000 });
     const a = await S(page, k => ({ id: window.__yt.current, t: window.__cy.curSt().now.t, no: (window.__cy.DB.ytNo || {})[k] || [], dis: !!window.__cy.DB.disliked[k], sk: JSON.stringify(window.__cy.curSt().skp || {}) }), b.k);
     eq(a.t, b.t, 'S11: Wrong version keeps the same song playing');

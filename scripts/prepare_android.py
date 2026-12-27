@@ -31,6 +31,36 @@ NIGHT_SLATE = (0x0B, 0x12, 0x0E)
 CYPRESS_DEEP = '#121212'
 
 
+def news(label):
+    """One version's section of whats-new.txt, as the page's What's new wants it. '* text | button | place' is a thing
+    to try (place is a name in the page's NEWSA), '## Name' starts a group, and the group 'Web version' stays out of the app."""
+    out, on, web = [], False, False
+    with open(os.path.join(ROOT, 'whats-new.txt'), encoding='utf-8') as f:
+        for line in (x.strip() for x in f.read().split('\n')):
+            if line == label:
+                on = True
+            elif on and re.fullmatch(r'\d+\.\d+(\.\d+)?[a-z]?', line):
+                break
+            elif on and line:
+                line = re.sub(r'"([^"]*)"', '\u201c\\1\u201d', line).replace("'", '\u2019')
+                if line.startswith('##'):
+                    name = line.lstrip('# ')
+                    web = name == 'Web version'
+                    if not web:
+                        out.append({'h': name})
+                elif line.startswith('*'):
+                    x = [y.strip() for y in line[1:].split('|')] + ['', '']
+                    out.append({'t': x[0], 'b': x[1], 'a': x[2]})
+                elif not web:
+                    out.append(re.sub(r'^-\s*', '', line))
+    return out
+
+
+if sys.argv[1:2] == ['--news']:  # only show what the page would get: used by the tests
+    print(json.dumps(news(sys.argv[2])))
+    sys.exit(0)
+
+
 def die(msg):
     print('::error::' + msg)
     sys.exit(1)
@@ -184,16 +214,7 @@ h = open(PAGE, encoding='utf-8').read()
 if "const APP_LABEL='%s';" % LABEL not in h:
     die("APP_LABEL in the build (%s) is not the APP_LABEL in www/index.html." % LABEL)
 # What is new in this version goes into the page, so the app can show it after an update without fetching anything.
-notes = []
-with open(os.path.join(ROOT, 'whats-new.txt'), encoding='utf-8') as f:
-    on = False
-    for line in f.read().split('\n'):
-        if line.strip() == LABEL:
-            on = True
-        elif on and re.fullmatch(r'\d+\.\d+(\.\d+)?[a-z]?', line.strip()):
-            break
-        elif on and line.strip():
-            notes.append(re.sub(r'^-\s*', '', line.strip()))
+notes = news(LABEL)
 h, k = re.subn(r'const NEWS=\[.*\];', lambda m: 'const NEWS=' + json.dumps(notes, ensure_ascii=False).replace('<', '\\u003c') + ';', h, count=1)
 if k != 1:
     die('www/index.html has no NEWS line to fill in.')
