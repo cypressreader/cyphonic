@@ -2339,7 +2339,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       /* the wind-down wins over 'Too loud', which works again after it */
       CALM.id = st.id; CALM.d = 2; CALM.b = 5; const calm = arcTarget(st); SLEEP.wind = true; SLEEP.at = Date.now() + 18e5; SLEEP.t1 = SLEEP.at; SLEEP.m = 30; SLEEP.sid = st.id; SLEEP.en = 9; o.wind = [windAt(st) != null, arcTarget(st) === windAt(st), calm <= 5].join(); SLEEP.at = 0; SLEEP.wind = false; o.after = arcTarget(st) === calm; CALM.id = '';
       return o; }, old);
-    eq(r.odd, 1, 'marking stations never trips over odd data'); eq(r.sync, '1,,,1,rock', 'a station from an older Cyren is marked when it arrives, and the ones here keep what they know'); ok(r.off, 'notes about this device stay on it');
+    eq(r.odd, 1, 'marking stations never trips over odd data'); eq(r.sync, '1,,,2,rock', 'a station from an older Cyren is marked when it arrives, and the ones here keep what they know'); ok(r.off, 'notes about this device stay on it');
     eq(r.add, '1,1', 'so is one that a backup brings back, and its artist keeps the score'); eq(r.go, ',,true', 'the follow-on of a playlist has no added artists'); eq(r.un, '1/0.4/1/1/1 0/0.4/1/1/1', 'Undo gives a like back with the artist’s score as it was'); eq(r.wind + r.after, 'true,true,truetrue', 'winding down comes before Too loud');
     /* closed without a word: the History line keeps what it said */
     const z = await S(page, async () => { const st = curSt(); st.solo = 1; saveNow(); const a = A(artistKey(st.queue[0].a)), p = a.p, ak = artistKey(st.queue[0].a); wantPlay = true; await playTrack(st, st.queue[0], { auto: 1 }); for (let i = 0; i < 80 && unheard; i++) await new Promise(r => setTimeout(r, 50)); const one = A(ak).p - p; await playTrack(st, st.now, { back: true }); await new Promise(r => setTimeout(r, 900)); const n = JSON.parse(localStorage.getItem('cyphonic.now') || 'null'); return { p: one, so: DB.hist[0].so, kept: n && n.h[0] && n.h[0].so, twice: DB.hist.filter(h => h.k === st.now.k).length }; });
@@ -2573,7 +2573,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { ctx, page } = await open();
     const W = { 'latin/es': 'Latin|Pop Latino|Urbano latino|Música Mexicana|Música tropical|Baladas y Boleros|Contemporary Latin|Regional Mexicano|Salsa y Tropical|Bachata|Corridos|Norteño|Cumbia|Cuban', 'latin/pt': 'Brazilian|Sertanejo|MPB|Forró|Pagode|Samba|Baile Funk|Funk Carioca', 'latin/': 'Bossa Nova', 'african/af': 'Afrobeats|Afro-Beat|Afro-Pop|Afro-fusion|Afro-Soul|Amapiano|Highlife|African|Alte|Alté',
       'reggae/': 'Reggae|Roots Reggae|Modern Dancehall|Dancehall|Dub|Lovers Rock|Ska', 'dance/': 'Dance|Electronic|Electronica|House|Afro House|Tropical House|Techno|Trance|Dubstep', 'rock/': 'Rock|Alternative|Adult Alternative|Indie Rock|Soft Rock|Hard Rock|Goth Rock|Grunge|New Wave|Pop/Rock|Britpop'.replace('|Britpop', ''), 'rock/es': 'Rock y Alternativo', 'rock/tr': 'Turkish Alternative',
-      'hiphop/': 'Hip-Hop/Rap|Rap|East Coast Rap|Latin Rap|Alternative Rap', 'soul/': 'R&B/Soul|Soul|Neo-Soul|Funk|Disco|Motown|Contemporary R&B', 'country/': 'Country|Americana|Singer/Songwriter|Alternative Folk|Contemporary Folk|Bluegrass', 'jazz/': 'Jazz|Latin Jazz|Vocal Jazz|Blues|Chicago Blues|Smooth Jazz', 'classical/': 'Classical|Classical Crossover|Soundtrack|Opera|Original Score', 'pop/': 'Pop|Indie Pop|Vocal Pop|Traditional Pop', 'pop/ko': 'K-Pop', 'pop/ja': 'J-Pop', 'metal/': 'Metal', 'punk/': 'Punk|Hardcore', 'gospel/': 'Gospel|Christian|CCM'.replace('|CCM', '') };
+      'hiphop/': 'Hip-Hop/Rap|Rap|East Coast Rap|Latin Rap|Alternative Rap', 'soul/': 'R&B/Soul|Soul|Neo-Soul|Funk|Disco|Motown|Contemporary R&B', 'country/': 'Country|Americana|Singer/Songwriter|Alternative Folk|Contemporary Folk|Bluegrass', 'jazz/': 'Jazz|Latin Jazz|Vocal Jazz|Blues|Chicago Blues|Smooth Jazz', 'classical/': 'Classical|Classical Crossover|Soundtrack|Opera|Original Score', 'pop/': 'Pop|Indie Pop|Vocal Pop|Traditional Pop', 'pop/ko': 'K-Pop', 'pop/zh': 'Cantopop/HK-Pop|Mandopop|C-Pop|Tai-Pop', 'hiphop/zh': 'Chinese Hip-Hop', 'pop/ja': 'J-Pop', 'metal/': 'Metal', 'punk/': 'Punk|Hardcore', 'gospel/': 'Gospel|Christian|CCM'.replace('|CCM', '') };
     const bad = await S(page, W => { const o = []; for (const k in W) for (const g of W[k].split('|')) { const v = fam(g) + '/' + langOf0({ t: '', a: '', it: { g } }); if (v !== k) o.push(g + ': ' + v + ' not ' + k); } return o; }, W);
     eq(bad.join('; '), '', 'every kind in the table is where it belongs');
     const r = await S(page, () => { const o = {}, w = (a, tags) => { CACHE.set('atag', artistKey(a), tags); return famOf({ t: 'x', a, it: { g: 'Worldwide' } }); };
@@ -2583,6 +2583,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* a saved station learns its kind again, once */
     const o2 = await open({ store: { v: 1, stations: [{ id: 'g1', sk: 'a|grupo', name: 'Grupo', g: 'música mexicana', lang: '', seeds: [{ type: 'artist', a: 'Grupo' }], adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] }] } });
     ok(await S(o2.page, () => DB.stations[0].g === undefined && DB.stations[0].lang === undefined && DB.gm === 1), 'a station saved with the old table learns its kind and language again'); await o2.ctx.close();
+  };
+  tests['27 Dec: Hong Kong singers sing in Chinese, not Korean, and a station that decided wrongly asks again once'] = async () => {
+    const { ctx, page } = await open({ store: { v: 1, stations: [{ id: 'e1', sk: 'a|eason chan', vm: 1, name: 'Eason Chan', g: 'pop', lang: 'ko', seeds: [{ type: 'artist', a: 'Eason Chan' }], adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] }] } });
+    const r = await S(page, () => { const o = {}, L = g => langOf0({ t: 'x', a: 'y', it: { g } }), st = DB.stations.find(s => s.id === 'e1');
+      o.l = ['Cantopop/HK-Pop', 'Mandopop', 'Chinese', 'Tai-Pop', 'K-Pop', 'Korean Pop/K-Pop', 'J-Pop'].map(L).join(); o.tag = ['hk pop', 'k pop', 'kpop'].map(t => (LTAG.find(([, re]) => re.test(t)) || [''])[0]).join(); o.saved = [st.lang === undefined, st.vm, st.g].join();
+      st.lang = 'ko'; vMark(); o.once = st.lang; delete st.lang;
+      const mk = (t, a, g, src) => { const c = addCand(st, mkTrack(t, a, { src, by: 'Eason Chan' })); c.it = { t, a, g, id: t + a }; return c; };
+      for (let i = 0; i < 12; i++) mk('Song ' + i, 'Eason Chan', i < 8 ? 'Cantopop/HK-Pop' : 'Mandopop', 'own'); const j = mk('Play', 'Jolin Tsai', 'Mandopop', 'fans'), k = mk('Kill This Love', 'BLACKPINK', 'K-Pop', 'fans'); rtOf(st).rel = null; relOf(st);
+      o.st = [st.lang, offLang(st, j), offLang(st, k)].join(); return o; });
+    eq(r.l, 'zh,zh,zh,zh,ko,ko,ja', 'Apple’s names for each'); eq(r.tag, 'zh,ko,ko', 'and the fans’ words'); eq(r.saved + '|' + r.once, 'true,2,pop|ko', 'a saved station learns its language again, one time only'); eq(r.st, 'zh,false,true', 'Eason Chan radio plays Jolin Tsai and leaves BLACKPINK out');
+    await ctx.close();
   };
   tests['27 Dec: when Apple says a waiting song is of a far kind, it is swapped before it plays'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
@@ -5583,7 +5594,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   };
   tests['world2: a country’s chart in letters you can read, the original beside it, and what you saved moves along'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
-    await S(page, () => { DB.taste = []; window.__us = []; const L = [['101', 'ヒロイン', 'back number', '1'], ['102', '高気圧ガール', '山下達郎', '2'], ['103', 'It’s Me', 'ILLIT', '3'], ['104', '不該', '周杰倫 & 張惠妹', '4'], ['105', 'しわあわせ', 'Vaundy', '5'], ['106', 'Dynamite', '防彈少年團', '6'], ['107', '別の歌', '米津玄師', '7']].map(([id, t, a, ai]) => ({ id, t, a, ai, art: '', h: 'Pop' }));
+    await S(page, () => { DB.hol = true; /* no question about Christmas songs in December */ DB.taste = []; window.__us = []; const L = [['101', 'ヒロイン', 'back number', '1'], ['102', '高気圧ガール', '山下達郎', '2'], ['103', 'It’s Me', 'ILLIT', '3'], ['104', '不該', '周杰倫 & 張惠妹', '4'], ['105', 'しわあわせ', 'Vaundy', '5'], ['106', 'Dynamite', '防彈少年團', '6'], ['107', '別の歌', '米津玄師', '7']].map(([id, t, a, ai]) => ({ id, t, a, ai, art: '', h: 'Pop' }));
       chartOf = async c => c === 'jp' ? L : []; const was = itq.add.bind(itq);
       itq.add = (u, h) => { const jp = /lookup\?id=(\d+)&country=JP/.exec(u), x = jp && L.find(y => y.id === jp[1]); if (x) return Promise.resolve({ results: [{ wrapperType: 'track', kind: 'song', trackId: +x.id, trackName: x.t, artistName: x.a, artistId: +x.ai, previewUrl: 'https://audio.test/' + x.id + '.wav', primaryGenreName: 'J-Pop', trackTimeMillis: 2e5, releaseDate: '2020-01-01' }] }); if (!/country=us&id=/.test(u)) return was(u, h); __us.push(u.split('id=')[1]); return Promise.resolve({ results: u.includes('101') ? [{ trackId: 101, trackName: 'Heroine', artistName: 'back number' }, { trackId: 106, trackName: 'Dynamite', artistName: 'BTS' }, { trackId: 107, trackName: 'Another Song', artistName: 'Kenshi Yonezu' }, { trackId: 555, trackName: 'Lemon', artistName: 'Kenshi Yonezu' }] : [{ wrapperType: 'artist', artistId: 2, artistName: 'Tatsuro Yamashita' }] }); };
       /* saved before: a liked song and a blocked artist under the old names */
@@ -7934,6 +7945,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
           out('Let It Go', 'Idina Menzel', 'Christmas: A Season of Love'), out('River', 'Someone', 'Have Yourself a Merry Little Holiday'), out('Petit Papa', 'Tino', 'Chansons', 'Fêtes'), out('Noche', 'Coro', 'Villancicos', 'Época festiva'), out('Hallelujah', 'P', 'x', 'ホリデー')].map(Number).join(''),
         play: [out('Ballad of the Mighty I', 'Noel Gallagher', "Noel Gallagher's High Flying Birds", 'Alternative'), out('Strange Fruit', 'Billie Holiday', 'The Best of Billie Holiday', 'Jazz'), bare('Joy to the World', 'Three Dog Night'), out('Holiday', 'Madonna', 'Madonna'), out('Maria', 'Santana', 'Santana'), out('Natal Nights', 'A Band', 'Natal'), out('Forbidden Colours', 'David Sylvian', 'Merry Christmas Mr. Lawrence'), out("What's This?", 'Danny Elfman', 'The Nightmare Before Christmas')].map(Number).join('') }; });
     eq(w.hol + ' ' + w.play, '11111111111111 00000000', 'world7: holiday songs are known in other languages and by their album; Noel Gallagher, Billie Holiday and Three Dog Night still play');
+    await ctx.close();
+  };
+  tests['27 Dec: the UK chart of a real December plays no Christmas song: words, a few names, and the US shelf once a day'] = async () => {
+    const { ctx, page } = await open(), F = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/chart-gb-dec.json'), 'utf8'));
+    const o = await S(page, async F => { const o = {}, get = getJSON, add = itq.add.bind(itq), pm = playMix, at = d => { TEST.clockSkew = new Date(2026, d, 27, 12) - Date.now(); }; let n = 0, T = [];
+      getJSON = (u, x) => /api\/v2\/gb\//.test(u) ? Promise.resolve({ feed: { results: F.chart.map(([id, name, artistName, g, gn]) => ({ id, name, artistName, genres: g.map((genreId, i) => ({ genreId, name: gn[i] })) })) } }) : get(u, x);
+      itq.add = (u, h) => /country=us&id=/.test(u) ? (n++, Promise.resolve({ results: F.us.map(([trackId, trackName, artistName, collectionName, primaryGenreName]) => ({ trackId, trackName, artistName, collectionName, primaryGenreName })) })) : add(u, h);
+      playMix = (sk, nm, L) => { T = L; };
+      const X = ['Fairytale', 'Underneath the Tree', 'Wonderful Time', 'Sleep', 'Only Wish', '2000 Miles', 'Boy Child', 'Deck the Hall', 'Somewhere Only', 'Saint Nick', 'Child Is Born', 'Happy Holiday', 'Cavalry', 'Christmastime', 'Stay Another Day', 'Spaceman'], left = () => T.filter(t => X.some(x => t.t.includes(x))).map(t => t.t).join('; ');
+      DB.hol = false; at(11); await playWorld('gb'); o.dec = left(); o.n = T.length; o.keep = ['Mr. Brightside', 'Man I Need', 'Hallelujah'].every(x => T.some(t => t.t === x)); await playWorld('gb'); o.asked = n;
+      CACHE.mem.chol = {}; CACHE.mem.chart4 = {}; at(6); await playWorld('gb'); o.july = n; CACHE.mem.chart4 = {}; DB.hol = true; at(11); await playWorld('gb'); o.on = T.length + '/' + n;
+      getJSON = get; itq.add = add; playMix = pm; TEST.clockSkew = 0; DB.hol = false; return o; }, F);
+    eq(o.dec, '', 'none of the sixteen that used to get through'); ok(o.n >= 24 && o.keep, 'the ordinary songs stay: ' + o.n); eq([o.asked, o.july].join(), '1,1', 'the US store is asked once a day, and only from November to January'); eq(o.on, '100/1', 'with holiday songs on, everything plays and nothing is asked');
     await ctx.close();
   };
   tests['9.9: On the air stations: a shelf on Explore, three on Home, one song in two from the night\'s list'] = async () => {

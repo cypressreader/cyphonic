@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-UfNBWdr5+zoQ+N/sSWxoSx4P8bhryVc8ahkxXT0Q2q0=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-iRQNEY7Kk3FEUwU3x0lXwMX2W9jt6vJUMWGtgsoYYmU=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1479,7 +1479,7 @@ try{const n=JSON.parse(localStorage.getItem('cyphonic.now')||'null');if(n&&isObj
 /* 25 Dec review: once for every station (st.vm), also one that comes from an older Cyren through the account or a backup: artists you added in Tune get a mark (v), by what each
    kind of station starts with, and its kind and language are learned again from its own songs (the table of music kinds changed) */
 function vMark(L){try{if(!DB.gm){DB.gm=1;for(const n of ['rs','tag3'])localStorage.removeItem('cyphonic.c.'+n)}}catch(e){}
- for(const st of L||DB.stations)try{if(!isObj(st)||st.vm||st.kind==='playlist')continue;st.vm=1;delete st.g;delete st.lang;const sk=String(st.sk||''),tA=Array.isArray(st.tagA)?st.tagA:[];
+ for(const st of L||DB.stations)try{if(isObj(st)&&st.vm===1){st.vm=2;delete st.lang}/* world2: Cantonese songs had counted as Korean: the language is learned once more */if(!isObj(st)||st.vm||st.kind==='playlist')continue;st.vm=2;delete st.g;delete st.lang;const sk=String(st.sk||''),tA=Array.isArray(st.tagA)?st.tagA:[];
   if(!Array.isArray(st.seeds)||st.blend||st.trail||st.built||st.go||/^(liked$|mood:|mix:|shuffle$|gems$|next:|roots:|scene:|air:)/.test(sk))continue;
   st.seeds.forEach((s,i)=>{if(i&&isObj(s)&&s.type!=='song'&&(!sk||/^[sal]\||^plst:/.test(sk)||/^tag:/.test(sk)&&(i>=5||tA.length<30&&!tA.includes(artistKey(s.a)))||/^wd:/.test(sk)&&i>=6))s.v=1})}catch(e){}}
 vMark();
@@ -1553,7 +1553,7 @@ const CACHE={caps:{dzrel:120,bal:1500,atag:2000,pop:3000,md:3000,key:3000,simrec
  drop(){for(const n of this.names())localStorage.removeItem('cyphonic.c.'+n);this.mem={};this.dirty.clear()}
 };
 /* the bulky kinds that had only the common limit of 200 */
-Object.assign(CACHE.caps,{ytl:600,ytq:900,dzx:3000,itx:200,dzg:1500,len:4000,brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart4:20});
+Object.assign(CACHE.caps,{ytl:600,ytq:900,dzx:3000,itx:200,dzg:1500,len:4000,brief:100,dztop:80,dzrad:60,dzsim:120,live2:12,chart4:30});
 /* note books only older versions wrote or read */
 try{for(const n of ['lrc','cred','cred2','tag','tag2','chart','chart2','live'])localStorage.removeItem('cyphonic.c.'+n)}catch(e){}
 /* 'nothing found' is remembered only when the service really said so: a busy or failed answer is an error, and is asked again next time */
@@ -1664,12 +1664,14 @@ function itRecent(aid){return itq.add(IT+'/lookup?id='+aid+'&entity=song&sort=re
 /* 9.6 (David, 20 Dec: the Canada chart was 38 Christmas songs out of 50): a holiday song is one Apple files under Holiday or
    Christmas, or one whose title says so (Rock and Pop copies of Christmas songs carry no Holiday tag). Off unless Settings,
    Playback, 'Holiday songs' is on (DB.hol) */
-const HOLT=/\b(christmas|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad|feliz natal|natale|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide|first noel|baby,? it.?s cold outside|do you hear what i hear|carol of the bells|god rest ye|all ye faithful|nanita|burrito (de )?bel[eé]n|arbolito|navidades)\b|クリスマス|크리스마스|圣诞|聖誕|サンタ|ジングル|白い恋人達|メリクリ|눈사람/i;
+const HOLT=/\b(christmas( ?time)?|holidays are coming|underneath the tree|most wonderful time of the year|happy holidays?|silver bells|little saint nick|mary['’]?s boy child|fairytale of new york|stop the cavalry|xmas|x-mas|santa( claus|'s)?|sleigh|jingle|rudolph|reindeer|mistletoe|no[eë]l|navidad|feliz natal|natale|weihnacht\w*|snowman|let it snow|winter wonderland|silent night|holy night|deck the halls?|little drummer|auld lang syne|hanukk?ah|chanukk?ah|nutcracker|yuletide|first noel|baby,? it.?s cold outside|do you hear what i hear|carol of the bells|god rest ye|all ye faithful|nanita|burrito (de )?bel[eé]n|arbolito|navidades)\b|クリスマス|크리스마스|圣诞|聖誕|サンタ|ジングル|白い恋人達|メリクリ|눈사람/i;
 /* world7: the shelf's name in the countries' own words (names of a shelf only, never of a song: Natal is also a city) */
 const holG=g=>/holiday|christmas|ホリデー|クリスマス|홀리데이|크리스마스|節慶|節日|圣诞|聖誕|f[eê]tes|festividades|época festiva|natale?\b|navidad|weihnacht/i.test(String(g||''));
 /* and the album's name: only words that can mean nothing else, so Noel Gallagher, Billie Holiday and 'Happy Holiday' albums that are not about Christmas still play */
 const HOLA=/\b(christmas(?!,? mr)|xmas|x-mas|santa claus|jingle bells?|navidad|navideñ\w*|weihnacht\w*|feliz natal|buon natale|joyeux no[eë]l|merry little|winter wonderland|silent night|holiday (songs|hits|classics|favou?rites|spirit|collection))\b|クリスマス|크리스마스|圣诞|聖誕/i;
-const holT=c=>HOLT.test(String(c.t||''))||(/\bjoy to the world\b/i.test(c.t||'')&&!/three dog night/i.test(c.a||''));
+/* world1 (27 Dec: 16 Christmas songs left in the UK chart): a few whose titles say nothing, by title and artist */
+const HOLK=/^(stay another day\|east 17|a spaceman came travell?ing\|chris de burgh|one more sleep\|leona lewis|my only wish\b.*\|britney|2000 miles\|(the )?pretenders|when a child is born\b.*\|johnny mathis)/i;
+const holT=c=>HOLT.test(String(c.t||''))||HOLK.test((c.t||'')+'|'+(c.a||''))||(/\bjoy to the world\b/i.test(c.t||'')&&!/three dog night/i.test(c.a||''));
 const holA=it=>!!it&&HOLA.test(String(it.alb||'').replace(/nightmare before christmas/i,''));
 /* gid 8: Apple's holiday shelf on a chart, the same number in every country */
 const isHol=c=>!!c&&(holT(c)||+c.gid===8||holG(c.h)||holG(c.it&&c.it.g)||holA(c.it));
@@ -2402,16 +2404,17 @@ const baseT=t=>norm(String(t||'').replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace
 const bpmD=(a,b)=>Math.min(Math.abs(a-b),Math.abs(2*a-b),Math.abs(a-2*b));
 /* G5: the language a song is most likely sung in, from Apple's genre and the letters of its title */
 function langOf(c){if(c.lz&&c.lz[0]===c.it)return c.lz[1];const r=langOf0(c);if(c.it)try{Object.defineProperty(c,'lz',{value:[c.it,r],writable:true,configurable:true})}catch(e){}return r}
+/* world2 (27 Dec): 'Cantopop/HK-Pop' holds the letters of K-Pop; only the whole word is Korean */
 function langOf0(c){const x=(c.t||'')+' '+(c.a||''),g=(c.it&&c.it.g)||'';
- if(/[\uac00-\ud7af]/.test(x)||/k-?pop/i.test(g))return 'ko';if(/[\u3040-\u30ff]/.test(x)||/j-?pop|anime|enka/i.test(g))return 'ja';
- if(/[\u4e00-\u9fff]/.test(x)||/c-?pop|mandopop|cantopop/i.test(g))return 'zh';if(/[\u0400-\u04ff]/.test(x)||/russian/i.test(g))return 'ru';if(/[\u0600-\u06ff]/.test(x)||/arabic|north african|maghreb|\brai\b/i.test(g))return 'ar';
+ if(/[\uac00-\ud7af]/.test(x)||/\bk-?pop/i.test(g))return 'ko';if(/[\u3040-\u30ff]/.test(x)||/j-?pop|anime|enka/i.test(g))return 'ja';
+ if(/[\u4e00-\u9fff]/.test(x)||/c-?pop|mandopop|cantopop|hk-?pop|tai-?pop|chinese/i.test(g))return 'zh';if(/[\u0400-\u04ff]/.test(x)||/russian/i.test(g))return 'ru';if(/[\u0600-\u06ff]/.test(x)||/arabic|north african|maghreb|\brai\b/i.test(g))return 'ar';
  if(/[\u0b80-\u0bff]/.test(x)||/tamil/i.test(g))return 'ta';if(/[ğıİ]/.test(x)||/turkish|\bhalk\b|arabesk/i.test(g))return 'tr';
  if(/[\u0900-\u0a7f]/.test(x)||/bollywood|indian|punjabi/i.test(g))return 'hi';if(/brazil|brasil|\bmpb\b|sertanejo|pagode|forr[oó]|\bsamba\b|(?:baile|carioca) ?funk|funk carioca|portugu|\bfado\b/i.test(g))return 'pt';
  if(fam(g)==='latin'&&!/bossa/i.test(g)||/flamenco|y alternativo|spanish|espa[nñ]ol/i.test(g))return 'es';
  if(/french|chanson|variété/i.test(g))return 'fr';if(/afro(?! house)|highlife|african|amapiano/i.test(g)||fam(g)==='african')return 'af';return ''}
 /* 25 Dec review (Kendrick Lamar third on Bad Bunny radio): the language an artist sings in, from their songs in the pool, or else the fans' style words.
    null when nothing says, so nobody is held back on a guess; '' is English or unknown to Apple's kinds */
-const LTAG=[['pt',/brazil|brasil|bossa|samba|\bmpb|sertanejo|pagode|forr[oó]|baile funk|funk carioca|portugu|\bfado/],['es',/latin|reggaet|spanish|español|bachata|salsa|merengue|cumbia|corrido|norteñ|mariachi|flamenco|bolero|dembow|regional mexican|m[uú]sica mexicana/],['ta',/tamil|kollywood/],['tr',/turkish|türk|anatolian/],['ko',/k ?pop|korean/],['ja',/j ?(pop|rock)|japanese|city pop|enka/],['zh',/c ?pop|mandopop|cantopop|chinese/],['hi',/bollywood|hindi|filmi|punjabi|indian pop/],['fr',/french|chanson|francophone/],['af',/afro|highlife|amapiano|african/],['ar',/arab|\bra[iï]$/],['ru',/russian/]];
+const LTAG=[['pt',/brazil|brasil|bossa|samba|\bmpb|sertanejo|pagode|forr[oó]|baile funk|funk carioca|portugu|\bfado/],['es',/latin|reggaet|spanish|español|bachata|salsa|merengue|cumbia|corrido|norteñ|mariachi|flamenco|bolero|dembow|regional mexican|m[uú]sica mexicana/],['ta',/tamil|kollywood/],['tr',/turkish|türk|anatolian/],['ko',/\bk ?pop|korean/],['ja',/j ?(pop|rock)|japanese|city pop|enka/],['zh',/c ?pop|mandopop|cantopop|hk ?pop|chinese/],['hi',/bollywood|hindi|filmi|punjabi|indian pop/],['fr',/french|chanson|francophone/],['af',/afro|highlife|amapiano|african/],['ar',/arab|\bra[iï]$/],['ru',/russian/]];
 function langOfA(st,ak){const rt=rtOf(st),sig=TAGV+'/'+rt.cands.size;if(rt.lgN!==sig){rt.lgN=sig;rt.lg=new Map()}if(rt.lg.has(ak))return rt.lg.get(ak);
  if(!rt.lgA||rt.lgAN!==rt.cands.size){rt.lgAN=rt.cands.size;rt.lgA=new Map();for(const c of rt.cands.values()){const a=artistKey(c.a),l=langOf(c);if(!c.it&&!l)continue;const m=rt.lgA.get(a)||{};m[l]=(m[l]||0)+1;rt.lgA.set(a,m)}}
  const m=rt.lgA.get(ak),T=CACHE.get('atag',ak);let r=null;
@@ -3018,7 +3021,7 @@ async function playTrack(st,tr,o){
  if(NET.wait){NET.wait=false;clearTimeout(NET.t)}if(!o.auto&&NET.k!==tr.k)NET.n=NET.g0=0;
  /* remember what was playing, so Previous can go back to it */
  if(st.now&&st.now.k!==tr.k&&!o.back){st.past=st.past||[];st.past.push(st.now);if(st.past.length>20)st.past.shift()}
- if(!st.now||st.now.k!==tr.k){if(!st.plays)st.vm=1;sitTick();st.plays=(st.plays||0)+1;lsStart(st,tr);if(st.trail&&tr.hop&&tr.hop!==st.trail[st.trail.length-1])rabbitStep(st,tr.hop);else if(st.trail&&st.plays-(st.hop||0)>HOP+3)rabbitNext(st)}
+ if(!st.now||st.now.k!==tr.k){if(!st.plays)st.vm=2;sitTick();st.plays=(st.plays||0)+1;lsStart(st,tr);if(st.trail&&tr.hop&&tr.hop!==st.trail[st.trail.length-1])rabbitStep(st,tr.hop);else if(st.trail&&st.plays-(st.hop||0)>HOP+3)rabbitNext(st)}
  if(o.back)rhTok=my;
  st.now=tr;st.when=nowMs();DB.cur=st.id;delete st.cov;
  /* a little into the song, find out quietly whether other artists recorded it too (the More menu offers them) */
@@ -8343,6 +8346,10 @@ async function usNames(c,L,hi){
  const as=[...new Set(X.filter(x=>x.ai&&!m[x.id]&&NLAT.test(x.a)&&!/[,&、]|feat/i.test(x.a)).map(x=>String(x.ai)))].filter(i=>m['a'+i]===undefined).slice(0,100);
  if(as.length){await ask(as,r=>{if(r.wrapperType==='artist')m['a'+r.artistId]=r.artistName});as.forEach(i=>{if(!m['a'+i])m['a'+i]=0});CACHE.set('chus',c,m)}
  return m}
+/* world1 (27 Dec): Apple's UK and Irish charts leave the holiday mark off many Christmas songs that its US store files under Holiday. From November to January, with holiday songs off,
+   the US store is asked once a day about the songs that look innocent; the numbers of the ones it knows better come back */
+const holUS=(c,L,hi)=>{const X=L.filter(x=>x.id&&!isHol(x)),mo=new Date(nowMs()).getMonth();return DB.hol||c==='us'||mo>0&&mo<10||!X.length?Promise.resolve([]):cached('chol',c,DAY,async()=>{
+ const j=await itq.add(IT+'/lookup?country=us&id='+X.map(x=>x.id).join(','),hi);return ((j&&j.results)||[]).filter(r=>holG(r.primaryGenreName)||holA({alb:r.collectionName})).map(r=>String(r.trackId))})};
 /* one chart song's readable names, the ones it had kept as t2 and a2; no readable title: the title stays, the artist changes when it can */
 function usName(x,m){const u=m[x.id]||0,t=u&&NLAT.test(x.t)&&!NLAT.test(u[0])?u[0]:x.t,b=u?u[1]:x.ai&&m['a'+x.ai]||'',a=b&&NLAT.test(x.a)&&!NLAT.test(b)?b:x.a;return {t,a,...(t!==x.t?{t2:x.t}:{}),...(a!==x.a?{a2:x.a}:{})}}
 /* what was saved under the old name moves to the new one: the like, the dislike, History, and the artist's own weight and block. The stronger one of two stays; the old ones are kept aside */
@@ -8361,11 +8368,11 @@ async function worldLoad(){if(worldLoad.on)return;worldLoad.on=1;await sleep(150
 async function playWorld(c){
  const w=WORLD.find(x=>x[0]===c);if(!w)return;let L=[];
  try{L=await chartOf(c)}catch(e){}
- const m=await Promise.race([usNames(c,L,true),sleep(4500)]).catch(()=>0)||{};
+ const wait=p=>Promise.race([p,sleep(4500)]).catch(()=>0),[m0,h0]=await Promise.all([wait(usNames(c,L,true)),wait(holUS(c,L,true))]),m=m0||{},hol=new Set(h0||[]);
  for(const x of L)if(m[x.id]||m['a'+x.ai]){const u=usName(x,m);if(u.t2||u.a2)usMove(x.t,x.a,u.t,u.a)}
  for(const k in DB.liked){const l=DB.liked[k],i=l.sid==='world:'+c&&NLAT.test(l.t+l.a)&&(/[?&]i=(\d+)/.exec(l.url)||[])[1];if(i&&m[i]){const u=usName({t:l.t,a:l.a,id:i},m);if(u.t2||u.a2)usMove(l.t,l.a,u.t,u.a)}}
  const noA=new Set(Object.keys(DB.banned).map(k=>(DB.artists[k]||{}).id).filter(Boolean).map(String));/* a blocked artist under any spelling: Apple's number for them */
- const T=L.map((x,i)=>({...x,r:i+1,o:x.t,oa:x.a})).filter(x=>(DB.hol||!isHol(x))&&!noA.has(String(x.ai))).map(x=>({...x,...usName(x,m)})).map(x=>mkTrack(x.t,x.a,{...(x.t2?{t2:x.t2}:{}),...(x.a2?{a2:x.a2}:{}),art:x.art,iid:x.id||'',cc:c.toUpperCase(),src:'world',why:`#${x.r} in ${w[1]}`})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]&&!BADVER.test(t.t));
+ const T=L.map((x,i)=>({...x,r:i+1,o:x.t,oa:x.a})).filter(x=>(DB.hol||!isHol(x)&&!hol.has(String(x.id)))&&!noA.has(String(x.ai))).map(x=>({...x,...usName(x,m)})).map(x=>mkTrack(x.t,x.a,{...(x.t2?{t2:x.t2}:{}),...(x.a2?{a2:x.a2}:{}),art:x.art,iid:x.id||'',cc:c.toUpperCase(),src:'world',why:`#${x.r} in ${w[1]}`})).filter(t=>!DB.banned[artistKey(t.a)]&&!DB.disliked[t.k]&&!BADVER.test(t.t));
  if(!T.length){toast(`Apple didn’t send the ${w[1]} chart just now. Try again in a moment.`);return}
  playMix('world:'+c,'Top songs in '+w[1],spreadArt(T),'','Updated every day');
 }
