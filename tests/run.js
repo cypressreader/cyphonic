@@ -693,6 +693,40 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('#pickB .on').count() === 2 && await S(page, () => !window.__cy.DB.stations.length), 'no signal: back on Home with the first two still picked');
     await ctx.close();
   };
+  tests['27 Dec: names tapped on the first page are kept, and count when music starts another way'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } }); await page.waitForSelector('#pickB [data-pk]');
+    const tap = async L => { for (const n of L) { const [x, y] = await mid(page, '#pickB [data-pk="' + n + '"]'); await tapAt(page, x, y); await sleep(80); } }, on = () => page.locator('#pickB .on').allInnerTexts();
+    await tap(['Drake', 'SZA', 'Bread', 'Bread'].slice(0, 2)); await S(page, () => saveNow()); await page.reload(); await page.waitForSelector('#pickB [data-pk]'); await sleep(300);
+    eq((await on()).join(), 'Drake,SZA', 'closed after two taps: they are still marked'); eq(await text(page, '#pkSub'), '1 more and the music starts.', 'and it still says how many are left');
+    await tap(['SZA']); eq((await on()).join(), 'Drake', 'a second tap takes one away'); await tap(['SZA']);
+    await startSong(page, 'dreams', 'Dreams'); const w = () => S(page, () => { const A = DB.artists; return ['drake', 'sza'].map(k => (A[k] || {}).w).join() + '|' + (DB.pkl || '') + '|' + DB.stations.length; });
+    eq(await w(), '1,1||1', 'a song started instead: both count as artists you like, once'); ok(!/Drake|SZA/.test(await toastText(page)), 'without a message');
+    await page.goto(BASE + '#start'); await sleep(300); ok(await page.locator('#pickB').isHidden() && await w() === '1,1||1', 'and back on Home nothing is counted twice'); await ctx.close();
+    /* Not now forgets them */
+    const b = await open({ mock: { audioSeconds: 60 } }); await b.page.waitForSelector('#pickB [data-pk]'); await b.page.locator('#pickB [data-pk=Drake]').click(); await b.page.click('[data-pkno]'); await startSong(b.page, 'dreams', 'Dreams');
+    ok(await S(b.page, () => !DB.pkl && !(DB.artists.drake || {}).w), 'Not now: nothing is counted'); await b.ctx.close();
+  };
+  tests['27 Dec: a new person can bring in playlists from Library and from the first page'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 } }); await page.waitForSelector('#pickB [data-pkbr]');
+    const r = await S(page, () => { const e = document.querySelector('#pickB .pkbr'), b = e.querySelector('button').getBoundingClientRect(); return { t: e.textContent, h: b.height, below: e.getBoundingClientRect().top >= document.querySelector('#pickB .chips').getBoundingClientRect().bottom }; });
+    ok(r.t === 'Coming from another app? Bring your playlists' && r.h >= 44 && r.below, 'one quiet line under the twelve names: ' + JSON.stringify(r));
+    await page.click('#pickB [data-pkbr]'); await page.waitForSelector('#sheet.show #brT'); await page.click('#sheetClose'); await sleep(300);
+    await page.goto(BASE + '#stations'); await page.click('#lib0 [data-newpl]'); await page.waitForSelector('#sheet.show #brT'); eq(await S(page, () => sheetKind), 'bring', 'the empty Library opens the same page');
+    await S(page, () => { closeSheet(); DB.playlists.push({ id: 'p1', name: 'Mine', kind: 'mine', ts: 1, tracks: [{ t: 'Dreams', a: 'Fleetwood Mac' }] }); renderStations(); location.hash = 'start'; renderPick(); }); await sleep(300);
+    ok(await page.locator('#pickB').isHidden() && await S(page, () => document.getElementById('lib0').hidden), 'with a playlist brought in, both lines are gone'); await noOverflow(page, 'Home'); await ctx.close();
+  };
+  tests['27 Dec: the day after your first station, Home offers two more from artists you heard to the end'] = async () => {
+    const Y = Date.now() - 864e5, h = (a, t, e, x) => ({ k: a.toLowerCase() + '|' + t.toLowerCase(), t, a, sid: 's1', sn: 'Dreams radio', ts: Y, e, art: 'https://is1-ssl.mzstatic.com/image/thumb/' + t + '/100x100bb.jpg', ...x });
+    const now = { k: 'fleetwood mac|dreams', t: 'Dreams', a: 'Fleetwood Mac', it: { art: '' } }, st = (id, a) => ({ id, sk: 'a|' + a.toLowerCase(), name: a + ' radio', seeds: [{ type: 'artist', a }], mode: 'familiar', energy: 3, when: Y, now, past: [], queue: [], saved: true });
+    const hist = [h('Now Playing', 'Fresh', 'f', { ts: Date.now() - 6e4 }), h('Eagles', 'Desperado', 'f'), h('Toto', 'Africa', 's', { p: 12, ts: Y - 6e5 }), h('Toto', 'Rosanna', 'f'), h('Bread', 'If', 'f'), h('Fleetwood Mac', 'Sara', 'f'), h('Hall & Oates', 'Maneater', 'f'), h('Led Zeppelin', 'Kashmir', 'f'), h('Heart', 'Alone', 'f')];
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, store: { v: 1, stations: [st('s1', 'Fleetwood Mac')], hist, liked: {}, artists: {}, disliked: { 'bread|make it with you': Y } } }); await page.waitForSelector('#jbiTiles .jt');
+    const L = () => S(page, () => [...document.querySelectorAll('#jbiTiles [data-nxst]')].map(b => b.querySelector('b').textContent + ': ' + b.querySelector('small').textContent).join(' / '));
+    eq(await L(), 'Eagles radio: You heard them yesterday / Led Zeppelin radio: You heard them yesterday', 'two at most: not the station’s own artist, one skipped, one disliked, a duo’s half or what just played');
+    ok(await S(page, () => DB.stations.length === 1), 'nothing is saved yet');
+    await S(page, s => { DB.stations.push(s); renderHome(); }, st('s2', 'Queen')); eq((await L()).split(' / ').length, 1, 'with two stations there is room for one');
+    await S(page, s => { DB.stations.push(s); renderHome(); }, st('s3', 'Nirvana')); eq(await L(), '', 'and with three they are gone');
+    await S(page, () => { DB.stations.length = 1; renderHome(); }); await page.locator('#jbiTiles [data-nxst]').first().click(); await page.waitForFunction(() => curSt() && curSt().name === 'Eagles radio' && curSt().now, null, { timeout: 9000 }); ok(true, 'a tap starts it'); await ctx.close();
+  };
 
   tests['start4: Home is whole from the first moment, waits for a tap, and is right when you come back'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 } }); await page.waitForFunction(() => AIRD);
@@ -791,6 +825,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/^elephant x\d$/.test(r.tame) && r.later === 'elephant' && /^rumours x/.test(r.song), 'a station wears the cover it was started from, whatever is playing: ' + r.tame + ', ' + r.song);
     ok(/^solitude x/.test(r.two), 'a second station by the same artist takes the next cover: ' + r.two); ok(/^kdot x/.test(r.new) && !r.savedNew, 'nothing by its artist yet: what plays, and nothing is written down: ' + r.new);
     ok(/^ x/.test(r.p0) && /^c0 x/.test(r.p1) && /^c0 x/.test(r.p3) && /^c0,c1,c2,c3 x\d/.test(r.p4) && r.page === 'c0,c1,c2,c3' && /^hist x/.test(r.old), 'playlists: four covers, or the first one: ' + JSON.stringify([r.p0, r.p1, r.p3, r.p4, r.page, r.old]));
+    await ctx.close();
+  };
+  tests['27 Dec: an old station that wears another artist gets its own cover, and a right one is never lost'] = async () => {
+    const A = n => 'https://is1-ssl.mzstatic.com/image/thumb/' + n + '/100x100bb.jpg', T0 = Date.now(), K = (t, a) => a.toLowerCase() + '|' + t.toLowerCase(), tr = (t, a, n) => ({ k: K(t, a), t, a, it: { art: A(n) } }), oth = [tr('Nowhere', 'Vandellas', 'vandellas'), tr('Shame', 'Tyrese', 'tyrese'), tr('Smile', 'Lily', 'lily')];
+    const st = (id, art, cvr, x) => Object.assign({ id, sk: id, name: id + ' radio', mode: 'familiar', energy: 3, when: T0, queue: [], past: oth, seeds: [{ type: 'artist', a: art }], saved: true, now: oth[0] }, cvr ? { cvr: A(cvr) } : {}, x);
+    const h = (t, a, sid, n) => ({ k: K(t, a), t, a, sid, sn: sid, ts: T0 - 9e5, ...(n ? { art: A(n) } : {}) });
+    const song = (id, t, cvr) => st(id, 'Fleetwood Mac', cvr, { seeds: [{ type: 'song', t, a: 'Fleetwood Mac', it: { art: A('rumours') } }] });
+    /* the newest 200 plays keep their picture, the older ones lost it when the phone saved */
+    const hist = [...Array.from({ length: 210 }, (_, i) => h('Filler ' + i, 'Someone', 'x', 'filler' + i)), h('Sexual Healing', 'Marvin Gaye', 'marvin'), h('Kiss Me More', 'SZA', 'sza'), h('Alison', 'Slowdive', 'slow', 'souvlaki')];
+    const liked = { 'marvin gaye|sexual healing': { t: 'Sexual Healing', a: 'Marvin Gaye', art: A('midnightlove'), ts: T0 }, 'eagles|desperado': { t: 'Desperado', a: 'Eagles', art: A('desperado'), ts: T0 }, 'vandellas|nowhere': { t: 'Nowhere', a: 'Vandellas', art: A('vandellas'), ts: T0 } };
+    const { ctx, page } = await open({ store: { v: 1, stations: [st('marvin', 'Marvin Gaye', 'vandellas'), st('sza', 'SZA', 'tyrese'), st('slow', 'Slowdive', 'souvlaki'), st('miles', 'Miles Davis', 'kindofblue'), st('dishes', 'Fleetwood Mac', 'rumours', { seeds: [{ type: 'artist', a: 'Fleetwood Mac' }, { type: 'artist', a: 'Eagles' }] }), song('dreams', 'Dreams', 'desperado'), st('new', 'Nobody Yet', '')], hist, liked, artists: {} } });
+    const see = () => S(page, () => { location.hash = 'stations'; stAll = true; renderStations(); const o = {}; for (const s of DB.stations) { const e = document.querySelector('#stList [data-st="' + s.id + '"] img'); o[s.id] = (e ? e.getAttribute('src').split('/').slice(-2)[0] : '-') + (s.cvo ? '!' : ''); } return o; });
+    let r = await see();
+    eq(r.marvin, 'midnightlove!', 'a saved cover by another artist gives way to the artist’s own, found among the likes');
+    ok(!/!/.test(r.sza) && r.sza !== '-', 'nothing by the artist is known: another cover shows for now, and it is not kept: ' + r.sza);
+    ok(r.slow === 'souvlaki!' && r.miles === 'kindofblue', 'a right cover stays, and so does one nobody can place: ' + r.slow + ', ' + r.miles);
+    ok(r.dreams === 'rumours!' && r.dishes === 'desperado!', 'a station made from a song has that song’s cover, the other one takes its next: ' + r.dreams + ', ' + r.dishes);
+    await S(page, () => { saveNow(); }); await page.reload(); await page.waitForSelector('#v-stations.on'); r = await see();
+    ok(r.marvin === 'midnightlove!' && r.slow === 'souvlaki!' && r.miles === 'kindofblue' && r.dreams === 'rumours!', 'the same after a restart: ' + JSON.stringify(r));
+    /* its own artist is heard: now it has its cover, and keeps it */
+    await S(page, a => { const s = DB.stations.find(x => x.id === 'sza'), k = keyOf('Kill Bill', 'SZA'); s.now = { k, t: 'Kill Bill', a: 'SZA', it: { art: a[0] } }; DB.hist.unshift({ k, t: 'Kill Bill', a: 'SZA', sid: 'sza', art: a[0], ts: Date.now() }); s.now = Object.assign({}, a[1]); }, [A('sos'), oth[0]]); r = await see();
+    eq(r.sza, 'sos!', 'the artist’s own cover takes over as soon as it is known'); eq(r.miles, 'kindofblue', 'and nobody else’s picture moves');
+    ok(!(await S(page, () => syMark(DB.stations[0]))).cvo, 'a cover found on one device does not count as a change to the station');
     await ctx.close();
   };
 
@@ -6196,6 +6253,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     }
     ok(!/device-posture/.test(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').split('<style')[0]), 'on the web the laptop layout asks for a fold line from left to right');
   };
+  tests['27 Dec: half open, a menu opens under the crease and leaves the song in sight'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 884, height: 904 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await S(page, () => { hideToast(); cyFold({ top: 440, bottom: 464 }); }); await sleep(300);
+    const box = () => S(page, () => { const s = document.getElementById('sheet'), b = s.getBoundingClientRect(); return { k: sheetKind, top: b.top, bottom: b.bottom, on: [...s.querySelectorAll('button,input')].filter(e => { const r = e.getBoundingClientRect(); return e.checkVisibility() && r.top < 464 && r.bottom > 440; }).length, more: s.scrollHeight - s.clientHeight, seen: document.elementFromPoint(300, 200) !== null && !s.contains(document.elementFromPoint(300, 200)) }; });
+    const tap = async q => { const [x, y] = await mid(page, q); await tapAt(page, x, y); await page.waitForSelector('#sheet.show'); await sleep(350); };
+    for (const [q, k] of [['#opts', 'options'], ['#artist', 'artist'], ['#stBtn', 'switch']]) { await tap(q); const r = await box(); ok(r.k === k && r.top >= 464 && r.bottom <= 904 && !r.on && r.seen, k + ': wholly under the crease, the cover stays in sight: ' + JSON.stringify(r)); await page.click('#sheetClose'); await sleep(300); }
+    await tap('#opts'); { const [x, y] = await mid(page, '#sheet'); await finger(page, [[x, y + 100], [x, y - 60]], 200); await sleep(400); } ok(await S(page, () => document.getElementById('sheet').scrollTop) > 40, 'a finger scrolls the menu there');
+    await S(page, () => cyFold(null)); await sleep(300); const f = await box(); ok(f.top < 440 && f.bottom > 464, 'flat again: the panel stands in the middle: ' + JSON.stringify(f)); await S(page, () => cyFold({ top: 440, bottom: 464 }));
+    /* the keyboard takes the lower half */ await page.setViewportSize({ width: 884, height: 540 }); await sleep(300); const kb = await box(); ok(kb.top >= 0 && kb.bottom <= 540 && kb.bottom - kb.top >= 260, 'with the keyboard up it moves to where there is room: ' + JSON.stringify(kb)); await page.setViewportSize({ width: 884, height: 904 });
+    await page.click('#sheetClose'); await sleep(300); await tap('#npSet'); const t = await box(); ok(t.top === 0 && t.bottom === 904, 'Tune is still a full page'); await ctx.close();
+  };
+  tests['27 Dec: a phone on its side shows music on Home, Explore and Library, with the menu at the left edge'] = async () => {
+    const st = (i, a) => ({ id: 's' + i, sk: 'a|' + a.toLowerCase(), name: a + ' radio', seeds: [{ type: 'artist', a }], mode: 'familiar', energy: 3, when: 9 - i, now: { k: a.toLowerCase() + '|x', t: 'X', a, it: { art: 'https://is1-ssl.mzstatic.com/image/thumb/' + i + '/100x100bb.jpg' } }, past: [], queue: [], saved: true });
+    for (const [w, h] of [[844, 390], [960, 411]]) {
+      const { ctx, page } = await open({ viewport: { width: w, height: h }, mock: { audioSeconds: 60 }, store: { v: 1, stations: ['Queen', 'Nirvana', 'Slowdive', 'Eagles'].map((a, i) => st(i, a)), pins: ['s0', 's1', 's2'] } }); const L = w + ' by ' + h; await page.waitForSelector('#v-start.on'); await S(page, () => openStation(DB.stations[0])); await page.waitForFunction(() => curSt().now && !au.paused, null, { timeout: 9000 });
+      for (const v of ['start', 'explore', 'stations']) { await S(page, v => { hideToast(); location.hash = v; }, v); await page.waitForSelector('#v-' + v + '.on'); await sleep(350); if (v === 'explore') await page.waitForSelector('#airTiles [data-air]');
+        const r = await S(page, v => { scrollTo(0, 0); const B = e => e.getBoundingClientRect(), m = B(document.getElementById('mini')), n = B(document.querySelector('nav')), q = B(document.getElementById('q')), t = B(document.querySelector('#v-' + v + ' .greet h1') || document.querySelector('#v-' + v + ' h1')), g = B(document.getElementById('gear')), V = document.getElementById('v-' + v);
+          return { c: [...V.querySelectorAll('.cov')].filter(e => { const b = B(e); return e.checkVisibility() && b.width > 90 && b.top >= 0 && b.bottom <= m.top && b.left >= n.right && b.right <= innerWidth; }).length, menu: n.left === 0 && n.right < 80 && n.height === innerHeight && [...document.querySelectorAll('nav a')].map(a => a.textContent.trim()).join() === 'Home,Explore,Library', under: [...V.querySelectorAll('button,h1,h2,input')].filter(e => e.checkVisibility() && B(e).width > 2 && B(e).left < n.right).length, mini: m.left > n.right && innerHeight - m.bottom < 12, line: v === 'stations' || Math.abs((q.top + q.bottom) / 2 - (t.top + t.bottom) / 2) < 8 && q.left > t.right && q.right <= document.querySelector('.top .gear:not([hidden])').getBoundingClientRect().left && g.top < 20, wide: document.scrollingElement.scrollWidth - innerWidth }; }, v);
+        ok((v === 'explore' ? r.c >= 1 : r.c >= 3) && r.menu && !r.under && r.mini && r.line && r.wide <= 0, L + ', ' + v + ': covers wholly in view, one line at the top, nothing under the menu: ' + JSON.stringify(r)); }
+      ok(await S(page, () => parseFloat(document.documentElement.style.scrollPaddingBottom)) < 120, L + ': the page still knows where the small player stands');
+      const [x, y] = await mid(page, 'nav a[href="#start"]'); await tapAt(page, x, y); await page.waitForSelector('#v-start.on'); await S(page, () => toast('A message')); await sleep(300); ok(await S(page, () => { const t = document.getElementById('toast').getBoundingClientRect(), m = document.getElementById('mini').getBoundingClientRect(); return t.bottom <= m.top && t.left > 72; }), L + ': a message stands above the small player'); await ctx.close();
+    }
+    /* the open Fold with its keyboard up is low for a moment: the menu does not jump to the side */
+    const b = await open({ viewport: { width: 884, height: 500 }, ctx: { screen: { width: 884, height: 904 } }, mock: { audioSeconds: 60 } }); await b.page.waitForSelector('#v-start.on'); ok(await S(b.page, () => document.querySelector('nav').getBoundingClientRect().width === innerWidth), 'the open Fold keeps its menu at the bottom while you type'); await b.ctx.close();
+  };
   tests['fold4: Library gets its two columns back when the phone is flattened'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 884, height: 904 }, hash: '#start' }); await startSong(page, 'dreams', 'Dreams');
     const go = async h => { await S(page, h => { location.hash = h; }, h); await sleep(300); }, secs = () => S(page, () => document.getElementById('v-stations').classList.contains('secs'));
@@ -6463,7 +6544,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['your listening, month by month'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
     await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
-    ok(await page.locator('#lib0').isVisible() && /^Nothing here yet\. Your stations and playlists will live here\.\s*Start a station\s*Bring in a playlist$/.test((await text(page, '#lib0')).trim()) && await page.locator('#statsBtn').isHidden(), 'an empty Library is one line and two buttons'); await page.click('#lib0 [data-newpl]'); await page.waitForSelector('#sheet.show #brT'); ok(true, 'one of them brings in a playlist'); await page.click('#sheetClose'); await sleep(300);
+    ok(await page.locator('#lib0').isVisible() && /^Nothing here yet\. Your stations and playlists will live here\.\s*Start a station\s*Bring in a playlist\s*From Pandora, Spotify or a list you paste\.$/.test((await text(page, '#lib0')).trim()) && await page.locator('#statsBtn').isHidden(), 'an empty Library is one line and two buttons'); await page.click('#lib0 [data-newpl]'); await page.waitForSelector('#sheet.show #brT'); ok(true, 'one of them brings in a playlist'); await page.click('#sheetClose'); await sleep(300);
     await page.goto(page.url().split('#')[0] + '#start'); await page.fill('#q', 'dreams');
     await page.locator('#results .row[data-ty=song]').first().click();
     await page.waitForFunction(() => !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: 8000 });
@@ -6478,6 +6559,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/Top artists[\s\S]*Fleetwood Mac/.test(b) && /Top songs[\s\S]*Dreams/.test(b) && /Top stations[\s\S]*Dreams radio/.test(b), 'top artists, songs and stations');
     await shot(page, 'listening');
     await ctx.close();
+  };
+  tests['27 Dec: Your listening, saved radio, groups and Your taste look finished'] = async () => {
+    const A = n => 'https://is1-ssl.mzstatic.com/image/thumb/' + n + '/100x100bb.jpg', tr = (id, name) => ({ id, sk: id, name, seeds: [{ type: 'artist', a: 'Queen' }], mode: 'familiar', energy: 3, when: 1, now: { k: 'queen|x', t: 'X', a: 'Queen', it: { art: A('q') } }, past: [], queue: [], saved: true });
+    const { ctx, page } = await open({ viewport: { width: 411, height: 960 }, mock: { audioSeconds: 60 }, store: { v: 1, stations: [tr('a', 'Short'), tr('b', 'A station with quite a long name'), tr('c', 'Third')], groups: [{ id: 'g', name: 'Morning', ids: ['a', 'b', 'c'] }], playlists: [{ id: 'r', name: 'Your radio stations', kind: 'radio', ts: 1, tracks: [{ t: 'Harbor Jazz 91', a: 'Live radio', live: 1, src: 'x', cc: 'US', tags: 'jazz' }] }], artists: Object.fromEntries(['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map(n => [n.toLowerCase(), { n, w: 2 }])), hist: [{ k: 'slowdive|alison', t: 'Alison', a: 'Slowdive', sid: 'a', ts: 1, art: A('souvlaki') }] } });
+    await S(page, () => { const m = lsMonth(); m.n = 1; m.m = 90; m.d = { slowdive: ['Slowdive', 'Alison', 'x', Date.now()], nobody: ['Nobody Yet', 'Zed', 'x', 1] }; location.hash = 'stations'; renderStations(); }); await page.waitForSelector('.gcard');
+    const g = await S(page, () => [...document.querySelectorAll('.gcard .cov')].map(e => Math.round(e.getBoundingClientRect().top))); ok(g.length === 3 && new Set(g).size === 1, 'the covers of a group hang in one line: ' + g);
+    await S(page, () => { statM = ''; openSheet('Your listening', statsSheet(), null, 'stats'); }); await page.waitForSelector('#sheet.show [data-o=dart]');
+    const d = await S(page, () => { const b = document.querySelector('[data-o=dart]'), t = b.querySelector('.thumb'); return { n: document.querySelectorAll('[data-o=dart]').length, pic: (b.querySelector('img') || { src: '' }).src.includes('souvlaki'), round: getComputedStyle(t).borderRadius === '50%', h: b.getBoundingClientRect().height, gap: b.querySelector('.meta').getBoundingClientRect().left - t.getBoundingClientRect().right }; });
+    ok(d.n === 2 && d.pic && d.round && d.h >= 56 && d.gap >= 10, 'each artist you discovered has a round picture and room: ' + JSON.stringify(d));
+    await page.locator('[data-o=dart]').first().click(); await page.waitForFunction(() => sheetKind === 'artist' && AP.a === 'Slowdive'); ok(true, 'and a tap opens the artist’s page');
+    const o = await S(page, () => { closeSheet(); plOpen = 'r'; openSheet('Your radio stations', playlistSheet(DB.playlists[0]), null, 'playlist'); const r = document.querySelector('#plList .thumb'), a = !!r.querySelector('.lvc img') && !r.querySelector('svg text'); closeSheet(); tOpen(''); openSheet('Your taste', tasteSheet(), null, 'taste'); return [a, getComputedStyle(document.querySelector('.likes+.srow')).borderBottomWidth]; });
+    ok(o[0], 'a saved radio station wears its drawing in the list too'); eq(o[1], '0px', 'no stray line under See all'); await ctx.close();
   };
   tests['look2: Your listening wears the covers of what you played'] = async () => {
     const { ctx, page, m } = await open({ mock: { audioSeconds: 30 } }); await page.waitForSelector('#v-start.on');
@@ -8180,10 +8273,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.addInitScript(() => { window.__w = 0; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'cyphonic.v1') window.__w++; return o.call(this, k, v); }; });
     await page.goto(BASE + '#start'); await page.waitForFunction(() => window.__cy && DB.fresh, null, { timeout: 20000 }); await sleep(1500);
     /* the rows fill one after the other, as answers come in: this week's songs, the covers chosen for stations */
-    const a = await S(page, async () => { const w = ms => new Promise(r => setTimeout(r, ms)), o = { open: __w }; __w = 0; delete DB.fresh; await loadFresh(); await w(600); for (const s of DB.stations.slice(0, 3)) { delete s.cvr; s.past = [{ k: 'queen|z', t: 'Z', a: 'Queen', it: { art: 'https://art.test/' + s.id + '.jpg' } }]; stCover(s); await w(600); } o.w = __w; o.rows = [!!DB.fresh, DB.stations.filter(s => s.cvr).length]; return o; });
+    const a = await S(page, async () => { const w = ms => new Promise(r => setTimeout(r, ms)), o = { open: __w }; __w = 0; delete DB.fresh; await loadFresh(); await w(600); for (const s of DB.stations.slice(0, 3)) { delete s.cvo; s.past = [{ k: 'queen|z', t: 'Z', a: 'Queen', it: { art: 'https://art.test/' + s.id + '.jpg' } }]; stCover(s); await w(600); } o.w = __w; o.rows = [!!DB.fresh, DB.stations.filter(s => s.cvo).length]; return o; });
     ok(a.rows[0] && a.rows[1] >= 3 && a.open <= 1 && a.w <= 1, 'the rows of Home fill, and the whole record is written once at most, not once a row: ' + JSON.stringify(a));
-    await S(page, () => window.dispatchEvent(new Event('pagehide'))); ok(await S(page, () => { const j = JSON.parse(localStorage.getItem('cyphonic.v1')); return !!(j.fresh && j.stations.some(s => s.cvr)); }), 'leaving Cyren writes them');
-    const w0 = await S(page, () => { const w = __w; stCover(Object.assign(DB.stations[5], { past: [{ k: 'queen|q', t: 'Q', a: 'Queen', it: { art: 'https://art.test/q.jpg' } }], cvr: '' })); DB.liked['queen|y'] = { t: 'Y', a: 'Queen', ts: 6 }; save(); return w; }); await sleep(900); ok(await S(page, w => __w > w && /"queen\|y"/.test(localStorage.getItem('cyphonic.v1')), w0), 'a like is saved at once, also with such a save waiting');
+    await S(page, () => window.dispatchEvent(new Event('pagehide'))); ok(await S(page, () => { const j = JSON.parse(localStorage.getItem('cyphonic.v1')); return !!(j.fresh && j.stations.some(s => s.cvo)); }), 'leaving Cyren writes them');
+    const w0 = await S(page, () => { const w = __w; stCover(Object.assign(DB.stations[5], { past: [{ k: 'queen|q', t: 'Q', a: 'Queen', it: { art: 'https://art.test/q.jpg' } }], cvo: '' })); DB.liked['queen|y'] = { t: 'Y', a: 'Queen', ts: 6 }; save(); return w; }); await sleep(900); ok(await S(page, w => __w > w && /"queen\|y"/.test(localStorage.getItem('cyphonic.v1')), w0), 'a like is saved at once, also with such a save waiting');
     /* the bar */
     const draws = (id, ms) => S(page, ([id, ms]) => new Promise(r => { const c = document.getElementById(id).getContext('2d'), o = c.clearRect; let n = 0, f = 0, on = 1; const t = () => { f++; if (on) requestAnimationFrame(t); }; requestAnimationFrame(t); c.clearRect = function () { n++; return o.apply(c, arguments); }; setTimeout(() => { on = 0; c.clearRect = o; r([n * 1000 / ms, f * 1000 / ms].map(Math.round)); }, ms); }), [id, ms]);
     const going = () => page.waitForFunction(() => !au.paused && !holding() && !loadingNow && BEAT.raf, null, { timeout: 15000 });
@@ -8602,12 +8695,14 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
   tests['programs4: On the air plays one new song in five, opens from its list, names who is new, and takes each new list in full'] = async () => {
     const { ctx, page } = await open({ hash: '#explore', mock: { audioSeconds: 60 }, test: { fast: true } });
     await page.waitForSelector('#airTiles [data-air=S01]', { timeout: 8000 });
-    const tile = () => S(page, () => { renderAir(); const e = document.querySelector('#airTiles [data-air=S01] small'); return e.className + '|' + e.textContent; });
+    const tile = () => S(page, () => { renderAir(); const e = [...document.querySelectorAll('#airTiles [data-air=S01] small')]; return e.map(x => x.className + '|' + x.textContent).join(' / '); });
     eq(await tile(), '|Night-drive synths from the 80s', 'a list without nights (from an older job) shows the usual line');
     /* tonight's list: every fourth song is new, one of them by an artist who is not on the list otherwise */
     await S(page, () => { const n = Math.floor(nowMs() / DAY), d = AIRD.st.S01; AIRD.day = n; AIRD.at = new Date(nowMs()).toISOString(); d.s = d.s.map((x, i) => [x[0], x[1], x[2], '', 1984, i % 4 === 2 ? n : n - 1]); d.s[10] = ['Fresh One', 'Fazer <b>Daze', 'p', '', 1984, n]; CACHE.set('onair', 'v', AIRD); window.L0 = d.s.map(x => x[0]); });
-    eq(await tile(), 'nt|New tonight: ' + await S(page, () => { const d = AIRD.st.S01.s, n = AIRD.day, old = new Set(d.filter(x => x[5] !== n).map(x => lead1(x[1]))); return d.find(x => x[5] === n && !/,/.test(x[1]) && !old.has(lead1(x[1])))[1]; }), 'the small line names an artist who joined tonight');
-    ok(await S(page, () => { const m = AIRD.st.S01.s.map(x => x[5]); AIRD.st.S01.s.forEach((x, i) => { if (i !== 10) x[5] = AIRD.day - 1; }); renderAir(); const e = document.querySelector('#airTiles [data-air=S01] small'), r = e.textContent === 'New tonight: Fazer <b>Daze' && !e.querySelector('b') && getComputedStyle(e).whiteSpace !== 'nowrap'; AIRD.st.S01.s.forEach((x, i) => { x[5] = m[i]; }); return r; }), 'a name from outside is only ever words');
+    eq(await tile(), '|Night-drive synths from the 80s / nt|New: ' + await S(page, () => { const d = AIRD.st.S01.s, n = AIRD.day, old = new Set(d.filter(x => x[5] !== n).map(x => lead1(x[1]))); return d.find(x => x[5] === n && !/,/.test(x[1]) && !old.has(lead1(x[1])))[1]; }), 'the kind of music stays, and a small line under it names an artist who joined tonight');
+    { const w = await S(page, () => { const keep = AIRD.st; AIRD.st = Object.assign({}, keep); for (const r of ONAIR) if (r[0] !== 'S01') AIRD.st[r[0]] = { s: keep.S01.s.map((x, i) => i === 10 ? ['Fresh', 'Newcomers of a Long Name Hall'.slice(0, 28), 'p', '', 1984, AIRD.day] : [x[0], x[1], x[2], '', 1984, AIRD.day - 1]) }; renderAir(); const n = q => [...document.querySelectorAll(q + ' [data-air]')].map(e => (e.querySelector('small:not(.nt)') ? 'k' : '-') + (e.querySelector('.nt') ? 'n' : '')); location.hash = 'explore'; const c = [...document.querySelectorAll('#airTiles .nt')].every(e => e.getBoundingClientRect().height < 24 && getComputedStyle(e).overflow === 'hidden'); setTimeout(() => { AIRD.st = keep; }); return [n('#airHomeT').join(), n('#airTiles').join(), c]; });
+      ok(w[0] === 'kn,kn,k' && /^kn(,kn)+$/.test(w[1]) && w[2], 'every tile says its kind of music; on Home two at most name who is new; the green line stays one line: ' + w.join(' / ')); }
+    ok(await S(page, () => { const m = AIRD.st.S01.s.map(x => x[5]); AIRD.st.S01.s.forEach((x, i) => { if (i !== 10) x[5] = AIRD.day - 1; }); renderAir(); const e = document.querySelector('#airTiles [data-air=S01] small.nt'), r = e.textContent === 'New: Fazer <b>Daze' && !e.querySelector('b'); AIRD.st.S01.s.forEach((x, i) => { x[5] = m[i]; }); return r; }), 'a name from outside is only ever words');
     await page.click('#airTiles [data-air=S01]');
     await page.waitForFunction(() => { const s = curSt(); return s && s.sk === 'air:S01' && s.now && s.queue.length >= 10; }, null, { timeout: 10000 }); await settled(page);
     const o = await S(page, () => { const st = curSt(), o = {}, L = [st.now].concat(st.queue); o.open = L.slice(0, 3).map(x => x.src).join(); o.first = !!L[0].nw;
