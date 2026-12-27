@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-iRQNEY7Kk3FEUwU3x0lXwMX2W9jt6vJUMWGtgsoYYmU=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-5IKsZXMFL0Vkooj3baZMjKPrVWMVdjfG+TA8vsqVG/U=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -311,7 +311,7 @@ nav a[aria-current=page] svg{color:var(--acc)}
 .tck{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:48px;cursor:pointer}.tck input{width:22px;height:22px;flex:none;accent-color:var(--mint)}.tck span{flex:1;min-width:0}.tck b{font-weight:600;display:block}
 .tn{font-weight:400;color:var(--soft);margin-left:4px}
 .tact{position:sticky;bottom:0;display:flex;gap:8px;flex-wrap:wrap;padding:10px 0;background:var(--sheet)}.tact:empty{display:none}.tact .btn{flex:1 1 auto}
-.likes li small{color:var(--soft);display:block;font-size:15px}
+.likes li small{color:var(--soft);display:block;font-size:15px}.likes li small.nt{font-size:14px;line-height:1.35;margin-top:3px;opacity:.9}
 .pl{list-style:decimal;margin:0;padding:0 0 0 1.9em}
 .pl li{padding:7px 0;border-bottom:1px solid var(--line);font-size:17px}
 .pl li small{color:var(--soft);display:block;font-size:15px}
@@ -2378,7 +2378,7 @@ const compFull=n=>{const k=artistKey(n);return COMPS.find(x=>{const f=artistKey(
 const CATNO=/\b(BWV|KV?|Op|RV|HWV|D|Hob|WoO|TWV|Wq|S|L|B|SV|Z)\.? ?\d+/i,CATOF={bach:'bwv',mozart:'k,kv',vivaldi:'rv,op',handel:'hwv,op',haydn:'hob,op',schubert:'d,op',telemann:'twv',scarlatti:'k,kv,l',beethoven:'op,woo',debussy:'l',liszt:'s',purcell:'z',monteverdi:'sv',dvorak:'op,b'};
 function byComp(x,ln){const t=norm(x.t),al=norm(x.alb),m=CATNO.exec(x.t);if(m&&!(CATOF[ln]||'op').split(',').includes(m[1].toLowerCase()))return false;if(m||t.includes(ln))return true;
  return (al+' '+norm(x.a)).includes(ln)&&!COMPS.some(c=>{const l=norm(c).split(' ').pop();return l!==ln&&(t+' '+al).split(' ').includes(l)})}
-const compOf=c=>{if(!isClass(c))return '';const m=/^([A-Z][^:]{2,40}?):\s/.exec(c.it.alb||'')||/^([A-Z][^:]{2,40}?):\s/.exec(c.t||'');const n=m?m[1].trim():'';return n&&artistKey(n)!==artistKey(c.a)&&!/\d|symphon|concert|sonat|works|complete|best|essential/i.test(n)?n:''};
+const compOf=c=>{if(c&&c.t30&&c.t30[4])return c.t30[4];if(!isClass(c))return '';const m=/^([A-Z][^:]{2,40}?):\s/.exec(c.it.alb||'')||/^([A-Z][^:]{2,40}?):\s/.exec(c.t||'');const n=m?m[1].trim():'';return n&&artistKey(n)!==artistKey(c.a)&&!/\d|symphon|concert|sonat|works|complete|best|essential/i.test(n)?n:''};
 const artLine=tr=>{const c=compOf(tr);return c?c+' · '+tr.a:tr.a};
 function albumOf(cid){return cached('alb',String(cid),30*DAY,async()=>{const j=await itq.add(IT+'/lookup?id='+cid+'&entity=song&limit=200&country='+cc(),true);
  return ((j&&j.results)||[]).filter(r=>r.wrapperType==='track'&&r.kind==='song'&&r.trackName).sort((a,b)=>(a.discNumber||1)-(b.discNumber||1)||(a.trackNumber||0)-(b.trackNumber||0)).map(itTrim)})}
@@ -4010,7 +4010,9 @@ function whyDraw(){const st=curSt(),tr=st&&st.now,e=$('why');if(!tr||!HOLD.s&&!a
  if(aw){const k=aw.join('|'),b=e.querySelector('button');if(e.dataset.a!==k||!b){e.dataset.a=k;e.innerHTML=`<span role="status">${esc(aw[0])}</span><button data-aw="${aw[2]}">${aw[1]}</button>`}return}
  if(tipFor(st,tr)){e.innerHTML=svgSpark+'<span>Want it closer to your taste? <button data-tune4="1">Judge four short clips.</button></span>';return}
  if(st.kind!=='playlist'&&!tr.live&&!(tr.wy&&tr.wy[2]===st.id))tr.wy=whyPick(st,tr);
- const hw=st.kind!=='playlist'&&!tr.live&&!tr.t30?heardWhy(st,tr):'';if(!hw&&!whyText(st,tr)){e.innerHTML='';return}e.innerHTML=(tr.t30?icMoon:svgSpark)+'<span>'+esc(whyText(st,tr))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'+(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'')}
+ const hw=tr.t30?au.song===tr.k&&au.currentTime>=30?'':tr.t30[3]||'':st.kind!=='playlist'&&!tr.live?heardWhy(st,tr):'';if(!hw&&!whyText(st,tr)){e.innerHTML='';return}e.innerHTML=(tr.t30?icMoon:svgSpark)+'<span>'+esc(whyText(st,tr))+(hw?'<span class="hw">'+esc(hw)+'</span>':'')+'</span>'+(tr.nu&&st.kind!=='playlist'?'<span class="nd" role="img" aria-label="New to you"></span>':'')}
+/* programs3: what to listen for goes after the first half minute; the cover takes the room back */
+au.addEventListener('timeupdate',()=>{const tr=(curSt()||{}).now;if(tr&&tr.t30&&tr.t30[3]&&au.song===tr.k&&au.currentTime>=30&&$('why').querySelector('.hw')){whyDraw();fitArt()}});
 /* ---------- full songs are away (survival2, 25 Dec) ----------
    n: the artists of the songs in a row that YouTube refused or failed. Five of them by three artists, with everything else coming through: full songs are away (DB.ytBad). A song that simply
    has no upload does not count. Then one song every 10 minutes tries again. from: the station to go back to from live radio */
@@ -8453,223 +8455,312 @@ function playDisc(){
    Learn to love a kind of music: for thirty evenings one song of it slips into the station you are playing, the first ones gentle, well known and near what you already like, each next
    one a small step deeper. Written by hand, without strong language: title|artist|year|energy 1-10|how deep in 1-5|how it feels|which other kinds it is near to.
    DB.t30: {k: the kind, n: nights done, s: the place in the list, day: the last evening, ask: songs played, kept: what you liked or heard through} */
-const NIGHTS={jazz:`Blue in Green|Miles Davis|1959|2|1|dark,melancholy,late-night|rock
-What a Wonderful World|Louis Armstrong|1967|2|1|hopeful,peaceful,nostalgic|pop soul country
-Don't Know Why|Norah Jones|2002|2|1|cozy,chill,late-night|pop country
-Take Five|The Dave Brubeck Quartet|1959|5|1|playful,late-night|rock dance hiphop
-Feeling Good|Nina Simone|1965|5|1|empowering,dark|soul rock hiphop
-Cry Me a River|Julie London|1955|2|1|heartbreak,late-night,dark|pop country
-The Girl from Ipanema|Stan Getz & João Gilberto|1964|2|1|summer,chill,dreamy|latin pop
-My Baby Just Cares for Me|Nina Simone|1959|5|1|playful,happy|pop soul
-Dream a Little Dream of Me|Ella Fitzgerald & Louis Armstrong|1950|2|1|romantic,dreamy,cozy|pop country
-So What|Miles Davis|1959|4|2|chill,late-night|rock hiphop dance
-Fly Me to the Moon|Frank Sinatra|1964|6|2|romantic,happy|pop
-Autumn Leaves|Cannonball Adderley|1958|3|2|melancholy,late-night|rock
-Georgia on My Mind|Ray Charles|1960|3|2|nostalgic,melancholy|soul country
-The Look of Love|Diana Krall|2001|3|2|romantic,sensual,late-night|pop soul
-My Funny Valentine|Chet Baker|1954|2|2|melancholy,romantic,sad|pop rock
-Summertime|Ella Fitzgerald & Louis Armstrong|1957|2|2|summer,sleepy,nostalgic|soul pop
-Cantaloupe Island|Herbie Hancock|1964|5|2|chill,playful|hiphop dance soul
-Mercy, Mercy, Mercy|Cannonball Adderley|1966|4|2|happy,chill|soul hiphop
-God Bless the Child|Billie Holiday|1941|2|3|melancholy,late-night|soul rock
-In a Sentimental Mood|Duke Ellington & John Coltrane|1963|2|2|romantic,dreamy,peaceful|classical pop
-Peace Piece|Bill Evans|1958|1|2|peaceful,dreamy|classical dance
-Waltz for Debby|Bill Evans|1962|3|3|nostalgic,peaceful|classical
-Naima|John Coltrane|1960|2|3|spiritual,peaceful,dreamy|classical soul
-Song for My Father|Horace Silver|1965|5|3|chill,nostalgic|latin rock
-Sidewinder|Lee Morgan|1964|6|3|upbeat,playful|soul hiphop dance
-Breezin'|George Benson|1976|5|2|summer,chill|soul pop
-Birdland|Weather Report|1977|7|4|upbeat,euphoric|rock dance
-Goodbye Pork Pie Hat|Charles Mingus|1959|2|3|melancholy,late-night,nostalgic|rock soul
-Chameleon|Herbie Hancock|1973|6|4|gritty,playful|soul hiphop dance
-'Round Midnight|Thelonious Monk|1957|2|3|late-night,dark,melancholy|classical rock
-Blue Train|John Coltrane|1958|6|4|late-night,gritty|rock
-Moanin'|Art Blakey & The Jazz Messengers|1959|6|3|playful,gritty,late-night|soul rock
-Night in Tunisia|Dizzy Gillespie|1946|7|4|playful|latin
-Freddie Freeloader|Miles Davis|1959|4|3|chill,late-night|rock soul
-Footprints|Wayne Shorter|1967|5|4|dark,late-night|rock hiphop
-Maiden Voyage|Herbie Hancock|1965|4|4|dreamy,peaceful|dance rock
-Stolen Moments|Oliver Nelson|1961|4|4|late-night,chill|hiphop soul
-Take the "A" Train|Duke Ellington|1941|6|3|happy,nostalgic|pop
-Afro Blue|John Coltrane|1964|8|5|spiritual,tense|african rock
-Acknowledgement|John Coltrane|1965|6|5|spiritual,epic|rock
-Spain|Chick Corea|1973|7|5|upbeat,playful|latin rock`,
- classical:`Suite Bergamasque - III. Clair de Lune|Walter Gieseking|1905|1|1|dreamy,peaceful,romantic|pop dance
-Gymnopédie No. 1|Reinbert de Leeuw|1888|1|1|melancholy,peaceful,chill|hiphop rock dance
-Cello Suite No. 1 in G Major, BWV 1007: I. Prélude|Yo-Yo Ma|1983|2|1|hopeful,peaceful|country rock
-Canon in D|Boston Pops Orchestra & John Williams|1680|2|1|romantic,hopeful,peaceful|pop
-Piano Sonata No. 14 in C-Sharp Minor, Op. 27 No. 2 "Moonlight": I. Adagio sostenuto|Murray Perahia|1801|1|1|dark,melancholy,late-night|rock metal
-Nocturnes, Op. 9: No. 2 in E-Flat Major|Arthur Rubinstein|1832|1|1|romantic,nostalgic,peaceful|jazz pop
-Bagatelle No. 25 in A Minor, WoO 59 "Für Elise"|Lang Lang|1810|2|1|melancholy,nostalgic|pop
-Bach: Air on the G String|Royal Philharmonic Orchestra & Frank Shipway|1731|1|1|peaceful,spiritual|soul rock
-Spiegel im Spiegel|Nicola Benedetti & Alexei Grynyuk|1978|1|1|peaceful,sleepy,spiritual|dance rock
-Carnival of the Animals: XIII. The Swan|Yo-Yo Ma & Kathryn Stott|1886|1|1|romantic,peaceful,dreamy|pop
-Gnossienne No. 1|Raphael Dubouis|1890|1|2|dark,dreamy,late-night|rock hiphop
-Prélude in E Minor, Op. 28 No. 4|Dagmar Krug|1839|1|2|sad,melancholy,rainy-day|rock jazz
-Adagio for Strings, Op. 11|Leonard Bernstein & New York Philharmonic|1936|2|2|sad,epic|rock metal dance
-Peer Gynt Suite No. 1, Op. 46: I. Morning Mood|London Philharmonic Orchestra & David Parry|1875|2|1|hopeful,peaceful|country pop
-The Four Seasons "Spring": Allegro|Capella Istropolitana, Stephen Gunzenhauser & Takako Nishizaki|1725|5|1|happy,upbeat|pop dance
-The Four Seasons, Concerto No. 4 in F Minor, RV 297 "Winter": I. Allegro non molto|London Philharmonic Orchestra & Itzhak Perlman|1725|6|2|tense,epic|metal rock
-Peer Gynt Suite No. 1, Op. 46: IV. In the Hall of the Mountain King|London Philharmonic Orchestra & David Parry|1875|7|2|playful,tense|metal rock hiphop
-Dance of the Sugar Plum Fairy|London Symphony Orchestra & Don Jackson|1892|3|2|playful,dreamy|dance hiphop
-Pavane, Op. 50|Boston Symphony Orchestra, Seiji Ozawa & Tanglewood Festival Chorus|1887|2|2|melancholy,romantic|jazz soul
-Thais - Act II: "Meditation"|Royal Philharmonic Orchestra & Frank Shipway|1894|2|2|romantic,spiritual|pop
-Liebestraum No. 3|Arthur Rubinstein|1850|3|2|romantic,dreamy|pop jazz
-Arabesque No. 1|François-Joël Thiollier|1891|2|2|dreamy,peaceful|dance jazz
-The Lark Ascending|Hilary Hahn, London Symphony Orchestra & Sir Colin Davis|1921|2|2|peaceful,nostalgic|country
-Piano Concerto No. 2 in C Minor, Op. 18: II. Adagio sostenuto|Khatia Buniatishvili, Paavo Järvi & Czech Philharmonic|1901|2|2|romantic,melancholy|pop rock
-Piano Concerto No. 21 in C Major, K. 467: II. Andante|Friedrich Gulda, Vienna Philharmonic & Claudio Abbado|1785|2|2|peaceful,romantic|soul pop
-Nimrod|Royal Philharmonic Orchestra|1899|2|3|epic,nostalgic|rock
-Romance No. 2, Op. 50, in F|Jascha Heifetz, William Steinberg & RCA Victor Symphony Orchestra|1798|2|3|romantic|country
-Swan Lake, Op. 20, Act II: No. 10, Scene (Moderato)|André Previn & London Symphony Orchestra|1877|4|3|dark,romantic,epic|metal rock
-Boléro|Berlin Philharmonic Orchestra & Herbert von Karajan|1928|4|3|sensual,epic|latin dance hiphop
-Hungarian Dance No. 5|Leonard Bernstein & New York Philharmonic|1869|6|3|playful,upbeat|country
-Symphony No. 7 in A Major, Op. 92: II. Allegretto|Vienna Philharmonic & Carlos Kleiber|1812|3|3|dark,epic,melancholy|rock metal
-Requiem, K. 626: Lacrimosa Dies Illa|London Philharmonic Orchestra, David Parry & London Philharmonic Choir|1791|3|3|dark,spiritual,sad|metal soul
-The Planets - Suite For Orchestra, H. 125, Op. 32: Jupiter - The Bringer of Jollity|Mike Batt & Royal Philharmonic Orchestra|1918|6|3|epic,happy|rock pop
-Danse Macabre|Leopold Stokowski & National Philharmonic Orchestra|1874|6|3|dark,playful|metal hiphop
-Symphony No. 5: IV. Adagietto|London Philharmonic Orchestra & David Parry|1902|2|4|romantic,melancholy|pop rock
-New World Symphony - Largo|The International Concert Orchestra|1893|2|3|nostalgic,peaceful|country soul
-Rhapsody in Blue|Leonard Bernstein & Columbia Symphony Orchestra|1924|6|3|playful,nostalgic|jazz pop
-The Well-Tempered Clavier, Book 1, Prelude and Fugue No. 1 in C Major, BWV 846: I. Prelude|Alexandre Tharaud|1722|2|2|peaceful,hopeful|dance pop
-String Quartet No. 8 in C Minor, Op. 110: II. Allegro molto|Emerson String Quartet|1960|4|5|dark,tense|metal rock
-The Moldau from Má Vlast (My Country)|James Levine & Vienna Philharmonic|1874|4|4|nostalgic,epic|country
-The Firebird: Finale|Cincinnati Pops Orchestra & Erich Kunzel|1910|6|5|epic,hopeful|rock
-Goldberg Variations, BWV 988 (1955 Recording): Aria|Glenn Gould|1982|1|3|peaceful,chill|jazz hiphop`,
- country:`Jolene|Dolly Parton|1973|5|1|heartbreak,nostalgic|rock pop
-Tennessee Whiskey|Chris Stapleton|2015|4|1|romantic,late-night|soul rock
-Take Me Home, Country Roads|John Denver|1971|5|1|nostalgic,road-trip,happy|pop rock
-Crazy|Patsy Cline|1961|2|1|heartbreak,late-night,romantic|jazz pop
-Rainbow|Kacey Musgraves|2018|2|1|hopeful,peaceful|pop
-Always on My Mind|Willie Nelson|1982|2|1|romantic,sad,nostalgic|soul pop
-Ring of Fire|Johnny Cash|1963|6|1|romantic,playful|rock latin
-Need You Now|Lady A|2009|5|1|late-night,heartbreak|pop
-Landslide|The Chicks|2002|3|1|nostalgic,melancholy|rock
-Hurt|Johnny Cash|2002|3|2|dark,sad,melancholy|rock metal
-I Walk the Line|Johnny Cash|1956|4|1|romantic|rock
-Blue Eyes Crying in the Rain|Willie Nelson|1975|2|2|rainy-day,sad,nostalgic|jazz
-The Gambler|Kenny Rogers|1978|5|1|nostalgic,road-trip|hiphop pop rock
-You're Still the One|Shania Twain|1998|4|1|romantic,happy|pop
-Burning House|Cam|2015|2|2|sad,dreamy,heartbreak|pop dance
-Wichita Lineman|Glen Campbell|1968|4|2|melancholy,road-trip,nostalgic|rock pop
-Harvest Moon|Neil Young|1992|3|2|romantic,peaceful,cozy|rock
-I Will Always Love You|Dolly Parton|1974|2|2|heartbreak,romantic|soul pop
-Coat of Many Colors|Dolly Parton|1971|3|2|nostalgic,hopeful|soul
-Amarillo by Morning|George Strait|1983|5|2|road-trip,nostalgic|rock
-The House That Built Me|Miranda Lambert|2009|3|2|nostalgic,sad|pop
-Traveller|Chris Stapleton|2015|5|2|road-trip|rock soul
-Slow Burn|Kacey Musgraves|2018|3|2|chill,dreamy|dance pop hiphop
-Forever and Ever, Amen|Randy Travis|1987|5|2|romantic,happy|pop
-Mama Tried|Merle Haggard|1968|6|3|nostalgic,gritty|rock hiphop
-Folsom Prison Blues|Johnny Cash|1955|6|3|gritty|rock hiphop
-Pancho and Lefty|Townes Van Zandt|1972|3|3|melancholy,road-trip|rock
-Boulder to Birmingham|Emmylou Harris|1975|3|3|sad,spiritual|rock soul
-Check Yes or No|George Strait|1990|6|3|party,playful|pop rock
-Behind Closed Doors|Charlie Rich|1973|4|3|romantic,sensual|soul jazz
-Strawberry Wine|Deana Carter|1996|4|3|nostalgic,summer|pop
-Cover Me Up|Jason Isbell|2013|3|3|romantic,heartbreak|rock
-Coal Miner's Daughter|Loretta Lynn|1970|5|3|nostalgic,empowering|soul
-Seven Spanish Angels|Willie Nelson & Ray Charles|1984|4|3|epic,sad|latin soul
-If I Needed You|Emmylou Harris|1981|3|3|romantic,cozy|jazz
-Turtles All the Way Down|Sturgill Simpson|2014|4|4|spiritual,dreamy|rock dance
-He Stopped Loving Her Today|George Jones|1980|3|4|sad,heartbreak|soul
-I'm So Lonesome I Could Cry|Hank Williams|1949|2|4|sad,melancholy|jazz rock
-Will the Circle Be Unbroken|The Carter Family|1935|4|5|spiritual,nostalgic|gospel
-Man of Constant Sorrow|The Soggy Bottom Boys|2000|5|3|melancholy,gritty|rock
-Foggy Mountain Breakdown|Flatt & Scruggs|1949|8|5|upbeat,playful|metal dance`,
- reggae:`Three Little Birds|Bob Marley & The Wailers|1977|5|1|happy,hopeful,chill|pop country
-Is This Love|Bob Marley & The Wailers|1978|5|1|romantic,summer|soul pop
-Redemption Song|Bob Marley & The Wailers|1980|2|1|hopeful,spiritual|country rock
-I Can See Clearly Now|Johnny Nash|1972|5|1|hopeful,happy|pop soul
-Many Rivers to Cross|Jimmy Cliff|1969|3|1|sad,spiritual,hopeful|soul gospel rock
-Red Red Wine|UB40|1983|4|1|heartbreak,chill|pop
-You Can Get It If You Really Want|Jimmy Cliff|1970|6|1|hopeful,upbeat|soul pop
-Waiting in Vain|Bob Marley & The Wailers|1977|4|1|romantic,chill|soul jazz
-Israelites|Desmond Dekker|1968|6|2|nostalgic,playful|rock
-Pressure Drop|Toots & The Maytals|1969|6|2|upbeat,gritty|rock soul
-54-46 Was My Number|Toots & The Maytals|1968|6|2|gritty,upbeat|rock soul hiphop
-No Woman, No Cry|Bob Marley & The Wailers|1975|4|1|nostalgic,hopeful|rock soul
-The Tide Is High|The Paragons|1967|4|2|romantic,summer|pop
-Rivers of Babylon|The Melodians|1970|4|2|spiritual,peaceful|gospel country
-Night Nurse|Gregory Isaacs|1982|4|2|late-night,romantic,sensual|soul jazz
-Money in My Pocket|Dennis Brown|1972|5|2|heartbreak|soul pop
-Here I Come|Barrington Levy|1985|5|3|playful|hiphop dance
-Silly Games|Janet Kay|1979|4|2|romantic,late-night|soul pop
-Could You Be Loved|Bob Marley & The Wailers|1980|7|2|upbeat,party,hopeful|dance latin
-Stir It Up|Johnny Nash|1972|4|2|romantic,summer|pop jazz
-Cherry Oh Baby|Eric Donaldson|1971|5|3|romantic|rock
-Everything I Own|Ken Boothe|1974|4|2|heartbreak,nostalgic|soul country
-I'm Still in Love with You|Alton Ellis|1967|4|2|romantic,nostalgic|soul
-Satta Massagana|The Abyssinians|1976|4|3|spiritual,chill|soul jazz
-Police and Thieves|Junior Murvin|1976|5|3|dark,chill|rock dance hiphop
-Marcus Garvey|Burning Spear|1975|5|4|spiritual,gritty|soul rock
-Fade Away|Junior Byles|1975|4|4|spiritual,dark|dance
-King Tubby Meets Rockers Uptown|Augustus Pablo|1976|4|4|dark,chill,late-night|dance hiphop jazz
-Sweet and Dandy|Toots & The Maytals|1969|6|3|happy,playful|country
-Love Is Overdue|Gregory Isaacs|1974|4|3|heartbreak,romantic|soul
-Affairs of the Heart|Damian Marley|2012|4|3|romantic,happy|hiphop soul
-Bam Bam|Sister Nancy|1982|6|3|playful,summer|hiphop dance
-Uptown Top Ranking|Althea & Donna|1977|6|2|playful,party|pop hiphop
-Sponji Reggae|Black Uhuru|1981|5|4|chill|dance rock
-War Ina Babylon|Max Romeo|1976|5|4|dark,spiritual|rock hiphop
-Chase the Devil|Max Romeo|1976|5|3|playful,dark|dance hiphop
-Untold Stories|Buju Banton|1995|2|3|melancholy,hopeful|country soul
-Here Comes Trouble|Chronixx|2013|6|4|upbeat|hiphop
-Toast|Koffee|2018|6|3|happy,party,hopeful|hiphop dance
-Armagideon Time|Willie Williams|1979|5|4|dark|rock
-Two Sevens Clash|Culture|1977|5|5|spiritual|rock soul
-Ghost Town|The Specials|1981|5|3|dark,tense|rock`,
- electronic:`Porcelain|Moby|1999|3|1|dreamy,melancholy,chill|rock pop classical
-Teardrop|Massive Attack|1998|3|1|dark,dreamy,late-night|rock soul hiphop
-An Ending (Ascent)|Brian Eno|1983|1|1|peaceful,dreamy,spiritual|classical rock
-Midnight City|M83|2011|7|1|euphoric,late-night,nostalgic|rock pop
-La femme d'argent|Air|1998|3|1|chill,dreamy|jazz rock
-Glory Box|Portishead|1994|3|1|sensual,dark,late-night|soul jazz rock
-Something About Us|Daft Punk|2001|4|1|romantic,late-night|soul pop
-At the River|Groove Armada|1997|2|1|summer,chill,nostalgic|jazz country
-A Walk|Tycho|2011|4|1|chill,dreamy,summer|rock classical
-Says|Nils Frahm|2013|3|2|epic,peaceful|classical jazz
-Kiara|Bonobo|2010|5|2|chill,dreamy|hiphop jazz
-Strobe|deadmau5|2009|5|2|dreamy,euphoric|classical rock
-Eple|Röyksopp|2001|4|1|playful,dreamy|pop
-Enjoy the Silence|Depeche Mode|1990|6|1|dark,romantic|rock pop metal
-Blue Monday|New Order|1983|7|2|dark,party|rock
-Autobahn|Kraftwerk|1974|4|3|road-trip,playful|rock classical
-Oxygène, Pt. 4|Jean-Michel Jarre|1976|4|2|dreamy,nostalgic|classical pop
-Six Days|DJ Shadow|2002|5|2|dark,melancholy|hiphop rock
-Roygbiv|Boards of Canada|1998|4|2|nostalgic,dreamy|hiphop rock
-Aerodynamic|Daft Punk|2001|7|2|epic,upbeat|metal rock
-Finally Moving|Pretty Lights|2006|5|1|hopeful,chill|soul hiphop
-Two Thousand and Seventeen|Four Tet|2017|3|2|peaceful,dreamy|jazz classical latin
-Open Eye Signal|Jon Hopkins|2013|7|4|tense,euphoric|rock metal
-Archangel|Burial|2007|5|3|dark,late-night,rainy-day|soul hiphop
-Never Come Back|Caribou|2020|7|2|euphoric,party|pop soul
-Xtal|Aphex Twin|1992|4|2|dreamy,peaceful|rock classical
-Halcyon and On and On|Orbital|1993|5|2|dreamy,euphoric|pop classical
-Innerbloom|RÜFÜS DU SOL|2015|5|2|dreamy,romantic|pop rock
-Lady (Hear Me Tonight)|Modjo|2000|7|1|happy,party|soul pop latin
-Ain't Nobody (Loves Me Better)|Felix Jaehn|2015|7|1|summer,party|soul pop latin
-Lebanese Blonde|Thievery Corporation|2000|4|2|chill,summer|latin jazz african
-Little Fluffy Clouds|The Orb|1990|5|3|dreamy,playful|country
-Flim|Aphex Twin|1997|4|4|dreamy,nostalgic,playful|jazz rock
-Avril 14th|Aphex Twin|2001|1|1|peaceful,nostalgic|classical jazz
-Unfinished Sympathy|Massive Attack|1991|5|1|heartbreak,epic|soul hiphop
-Around the World|Daft Punk|1997|7|2|party,playful|soul pop
-Born Slippy (Nuxx)|Underworld|1996|8|5|euphoric,tense|rock metal
-Go|The Chemical Brothers|2015|8|4|upbeat,party|hiphop rock
-Gosh|Jamie xx|2015|6|4|euphoric|hiphop rock
-Moments in Love|Art of Noise|1985|3|2|romantic,dreamy,sleepy|soul jazz
-Inspector Norse|Todd Terje|2012|7|3|playful,happy|latin pop`};
-const NKIND={jazz:['Jazz','jazz','Miles Davis, Nina Simone, Norah Jones'],classical:['Classical','classical','Debussy, Satie, Bach'],country:['Country','country','Dolly Parton, Johnny Cash, Patsy Cline'],reggae:['Reggae','reggae','Bob Marley, Jimmy Cliff, Desmond Dekker'],electronic:['Electronic','dance','Moby, Air, Daft Punk']};
+const NIGHTS={jazz:`Blue in Green|Miles Davis|1959|2|1|dark,melancholy,late-night|rock|The trumpet is muted and held close to the microphone. Hear how long he waits between phrases.
+What a Wonderful World|Louis Armstrong|1967|2|1|hopeful,peaceful,nostalgic|pop soul country|A rough voice over soft strings. Wait for his low, happy “oh yeah” at the very end.
+Don't Know Why|Norah Jones|2002|2|1|cozy,chill,late-night|pop country|Piano, guitar, bass and light drums all stay under her voice. Nobody ever plays louder than she sings.
+Take Five|The Dave Brubeck Quartet|1959|5|1|playful,late-night|rock dance hiphop|Count five beats, not four. The piano keeps that lopsided step going even under the drum solo.
+Feeling Good|Nina Simone|1965|5|1|empowering,dark|soul rock hiphop|She starts with no band at all. Wait for the brass to come marching in underneath her.
+Cry Me a River|Julie London|1955|2|1|heartbreak,late-night,dark|pop country|Just one guitar and one bass behind her. She sings so close that it is almost a whisper.
+The Girl from Ipanema|Stan Getz & João Gilberto|1964|2|1|summer,chill,dreamy|latin pop|Two voices take turns, his in Portuguese and hers in English. Then comes a breathy saxophone.
+My Baby Just Cares for Me|Nina Simone|1959|5|1|playful,happy|pop soul|The bass strolls along like a walk in the park. In the middle, her piano turns almost classical.
+Dream a Little Dream of Me|Ella Fitzgerald & Louis Armstrong|1950|2|1|romantic,dreamy,cozy|pop country|One smooth voice, one rough one. Listen to Louis murmur nonsense syllables around her tune.
+So What|Miles Davis|1959|4|2|chill,late-night|rock hiphop dance|The bass asks a question. The rest of the band answers with two notes that seem to say: so what.
+Fly Me to the Moon|Frank Sinatra|1964|6|2|romantic,happy|pop|That is Count Basie's band. Notice how the brass waits, then jumps in between his lines.
+Autumn Leaves|Cannonball Adderley|1958|3|2|melancholy,late-night|rock|Miles Davis plays the tune first on a muted trumpet. Then the saxophone comes in, warm and busy.
+Georgia on My Mind|Ray Charles|1960|3|2|nostalgic,melancholy|soul country|The choir and strings are smooth as cream. His voice slides, cracks and takes its time on top.
+The Look of Love|Diana Krall|2001|3|2|romantic,sensual,late-night|pop soul|A soft bossa nova beat under a whole string orchestra. She is never in a rush to get to the next word.
+My Funny Valentine|Chet Baker|1954|2|2|melancholy,romantic,sad|pop rock|He hardly decorates a note. It is close to plain speaking, and that is why it hurts.
+Summertime|Ella Fitzgerald & Louis Armstrong|1957|2|2|summer,sleepy,nostalgic|soul pop|Louis plays the tune on his trumpet first. Then Ella sings it, and he answers in his own rough voice.
+Cantaloupe Island|Herbie Hancock|1964|5|2|chill,playful|hiphop dance soul|One piano pattern repeats from start to finish. The horn is free to fly because the piano stays put.
+Mercy, Mercy, Mercy|Cannonball Adderley|1966|4|2|happy,chill|soul hiphop|An electric piano plays the tune. Hear the crowd shout back, as if this were a church.
+God Bless the Child|Billie Holiday|1941|2|3|melancholy,late-night|soul rock|She sings a little behind the beat, as if thinking it over, and bends the ends of her lines.
+In a Sentimental Mood|Duke Ellington & John Coltrane|1963|2|2|romantic,dreamy,peaceful|classical pop|The piano figure at the start keeps coming back, like light rain. The saxophone sings over it.
+Peace Piece|Bill Evans|1958|1|2|peaceful,dreamy|classical dance|The left hand rocks between the same two chords from beginning to end. Only the right hand wanders off.
+Waltz for Debby|Bill Evans|1962|3|3|nostalgic,peaceful|classical|It starts as a gentle waltz, one-two-three, then slides into swing. The bass talks back to the piano.
+Naima|John Coltrane|1960|2|3|spiritual,peaceful,dreamy|classical soul|The bass holds on to one note while the chords above it change. The saxophone hardly raises its voice.
+Song for My Father|Horace Silver|1965|5|3|chill,nostalgic|latin rock|The bass and piano tap out a bossa nova step. Steely Dan opened a hit of their own much like this.
+Sidewinder|Lee Morgan|1964|6|3|upbeat,playful|soul hiphop dance|Piano and bass lock into one funky pattern. The trumpet and saxophone play the tune side by side on top.
+Breezin'|George Benson|1976|5|2|summer,chill|soul pop|The guitar sings the tune the way a voice would, with strings floating behind it. No hurry anywhere.
+Birdland|Weather Report|1977|7|4|upbeat,euphoric|rock dance|The high, whistling tune near the start is not a guitar. It is a bass, played by Jaco Pastorius.
+Goodbye Pork Pie Hat|Charles Mingus|1959|2|3|melancholy,late-night,nostalgic|rock soul|A farewell to the saxophonist Lester Young, who wore that hat. The two saxophones share one long sigh.
+Chameleon|Herbie Hancock|1973|6|4|gritty,playful|soul hiphop dance|The bass line is played on a synthesizer, and it repeats for minutes. New parts climb on one by one.
+'Round Midnight|Thelonious Monk|1957|2|3|late-night,dark,melancholy|classical rock|He leaves odd gaps and leans on notes that sound wrong, then right. The silence is part of the tune.
+Blue Train|John Coltrane|1958|6|4|late-night,gritty|rock|The horns call, the piano and drums answer. After that, Coltrane's saxophone bursts out of the gate.
+Moanin'|Art Blakey & The Jazz Messengers|1959|6|3|playful,gritty,late-night|soul rock|The piano asks and the horns answer “amen.” It is a church call and reply, played by a jazz band.
+Night in Tunisia|Dizzy Gillespie|1946|7|4|playful|latin|Under the tune, the bass rocks back and forth on a pattern that leans toward Cuba more than New York.
+Freddie Freeloader|Miles Davis|1959|4|3|chill,late-night|rock soul|A plain, good-humored blues. Each player takes a turn to speak, and the piano goes first.
+Footprints|Wayne Shorter|1967|5|4|dark,late-night|rock hiphop|It is a blues, but it sways in six. The bass keeps the same steps while the saxophone floats.
+Maiden Voyage|Herbie Hancock|1965|4|4|dreamy,peaceful|dance rock|One gentle, rocking rhythm runs under everything, like a boat on calm water.
+Stolen Moments|Oliver Nelson|1961|4|4|late-night,chill|hiphop soul|The horns rise together like a slow curtain. Then each player takes one calm turn, a flute among them.
+Take the "A" Train|Duke Ellington|1941|6|3|happy,nostalgic|pop|A short piano opening, a tune everyone can whistle, then the trumpet solo other bands learned by heart.
+Afro Blue|John Coltrane|1964|8|5|spiritual,tense|african rock|That high, sharp horn is a soprano saxophone. The drums roll and crash under it like surf.
+Acknowledgement|John Coltrane|1965|6|5|spiritual,epic|rock|The bass plays four notes again and again. Near the end, voices chant them: a love supreme.
+Spain|Chick Corea|1973|7|5|upbeat,playful|latin rock|It opens with the slow tune of a famous Spanish guitar concerto. Then come hand claps, flute and speed.`,
+ classical:`Suite Bergamasque - III. Clair de Lune|Walter Gieseking|1905|1|1|dreamy,peaceful,romantic|pop dance|The first notes hang in the air, still. Halfway through, the left hand starts to ripple and it all flows.|Claude Debussy
+Gymnopédie No. 1|Reinbert de Leeuw|1888|1|1|melancholy,peaceful,chill|hiphop rock dance|Low note, soft chord, low note, soft chord. That slow swing never stops under the tune.|Erik Satie
+Cello Suite No. 1 in G Major, BWV 1007: I. Prélude|Yo-Yo Ma|1983|2|1|hopeful,peaceful|country rock|One cello, mostly one note at a time. Yet you can hear a low voice and a high voice talking.|Johann Sebastian Bach
+Canon in D|Boston Pops Orchestra & John Williams|1680|2|1|romantic,hopeful,peaceful|pop|The low strings repeat the same eight notes all the way through. Everything else is built on top of them.|Johann Pachelbel
+Piano Sonata No. 14 in C-Sharp Minor, Op. 27 No. 2 "Moonlight": I. Adagio sostenuto|Murray Perahia|1801|1|1|dark,melancholy,late-night|rock metal|Groups of three notes rise again and again, very softly. The tune above them barely moves at first.|Ludwig van Beethoven
+Nocturnes, Op. 9: No. 2 in E-Flat Major|Arthur Rubinstein|1832|1|1|romantic,nostalgic,peaceful|jazz pop|The left hand rocks gently. Each time the tune comes back, it wears a little more jewelry.|Frédéric Chopin
+Bagatelle No. 25 in A Minor, WoO 59 "Für Elise"|Lang Lang|1810|2|1|melancholy,nostalgic|pop|Two neighboring notes sway back and forth like a question. After every detour, they return.|Ludwig van Beethoven
+Bach: Air on the G String|Royal Philharmonic Orchestra & Frank Shipway|1731|1|1|peaceful,spiritual|soul rock|The violins hold one very long note while the bass walks slowly down the stairs beneath it.|Johann Sebastian Bach
+Spiegel im Spiegel|Nicola Benedetti & Alexei Grynyuk|1978|1|1|peaceful,sleepy,spiritual|dance rock|Listen for the piano: it plays only three notes at a time, like a slow clock.|Arvo Pärt
+Carnival of the Animals: XIII. The Swan|Yo-Yo Ma & Kathryn Stott|1886|1|1|romantic,peaceful,dreamy|pop|The cello is the swan. The rippling piano is the water it glides on.|Camille Saint-Saëns
+Gnossienne No. 1|Raphael Dubouis|1890|1|2|dark,dreamy,late-night|rock hiphop|The left hand stays home while the tune curls around it like smoke. The page has no bar lines at all.|Erik Satie
+Prélude in E Minor, Op. 28 No. 4|Dagmar Krug|1839|1|2|sad,melancholy,rainy-day|rock jazz|The tune hardly leaves two notes. Listen lower: the chords sink a little further with every step.|Frédéric Chopin
+Adagio for Strings, Op. 11|Leonard Bernstein & New York Philharmonic|1936|2|2|sad,epic|rock metal dance|The line climbs step by step to one very high, very loud chord. Then there is silence.|Samuel Barber
+Peer Gynt Suite No. 1, Op. 46: I. Morning Mood|London Philharmonic Orchestra & David Parry|1875|2|1|hopeful,peaceful|country pop|A flute and an oboe hand the tune back and forth, until the whole orchestra wakes up.|Edvard Grieg
+The Four Seasons "Spring": Allegro|Capella Istropolitana, Stephen Gunzenhauser & Takako Nishizaki|1725|5|1|happy,upbeat|pop dance|After the cheerful opening, three violins trill like birds. A short thunderstorm comes later.|Antonio Vivaldi
+The Four Seasons, Concerto No. 4 in F Minor, RV 297 "Winter": I. Allegro non molto|London Philharmonic Orchestra & Itzhak Perlman|1725|6|2|tense,epic|metal rock|Those short, icy repeated notes are people shivering. The solo violin is the wind cutting in.|Antonio Vivaldi
+Peer Gynt Suite No. 1, Op. 46: IV. In the Hall of the Mountain King|London Philharmonic Orchestra & David Parry|1875|7|2|playful,tense|metal rock hiphop|One sneaky little tune, again and again. It starts on tiptoe in the low strings and ends in a stampede.|Edvard Grieg
+Dance of the Sugar Plum Fairy|London Symphony Orchestra & Don Jackson|1892|3|2|playful,dreamy|dance hiphop|The tinkling sound is a celesta, a small keyboard that strikes metal bars. It was almost brand new then.|Pyotr Ilyich Tchaikovsky
+Pavane, Op. 50|Boston Symphony Orchestra, Seiji Ozawa & Tanglewood Festival Chorus|1887|2|2|melancholy,romantic|jazz soul|A flute opens over plucked strings that sound like a guitar. In this version a choir joins in.|Gabriel Fauré
+Thais - Act II: "Meditation"|Royal Philharmonic Orchestra & Frank Shipway|1894|2|2|romantic,spiritual|pop|One violin sings over a harp. In the opera, a woman is quietly deciding to change her whole life.|Jules Massenet
+Liebestraum No. 3|Arthur Rubinstein|1850|3|2|romantic,dreamy|pop jazz|The tune first sits low, in the middle of the piano, while soft notes ripple all around it.|Franz Liszt
+Arabesque No. 1|François-Joël Thiollier|1891|2|2|dreamy,peaceful|dance jazz|One hand plays in threes while the other plays in twos. That gentle blur is why it seems to float.|Claude Debussy
+The Lark Ascending|Hilary Hahn, London Symphony Orchestra & Sir Colin Davis|1921|2|2|peaceful,nostalgic|country|The violin is the lark. At the end it climbs, all alone, until you can hardly hear it.|Ralph Vaughan Williams
+Piano Concerto No. 2 in C Minor, Op. 18: II. Adagio sostenuto|Khatia Buniatishvili, Paavo Järvi & Czech Philharmonic|1901|2|2|romantic,melancholy|pop rock|The piano ripples while a flute, then a clarinet, takes the tune. “All by Myself” borrowed from it.|Sergei Rachmaninoff
+Piano Concerto No. 21 in C Major, K. 467: II. Andante|Friedrich Gulda, Vienna Philharmonic & Claudio Abbado|1785|2|2|peaceful,romantic|soul pop|The strings are muted, and a soft pulse of threes never stops. The tune seems to float over it.|Wolfgang Amadeus Mozart
+Nimrod|Royal Philharmonic Orchestra|1899|2|3|epic,nostalgic|rock|It starts almost too softly to hear. Do not turn it up: it grows until the whole orchestra stands tall.|Edward Elgar
+Romance No. 2, Op. 50, in F|Jascha Heifetz, William Steinberg & RCA Victor Symphony Orchestra|1798|2|3|romantic|country|The violin sings the tune first and the orchestra repeats it, like a polite conversation.|Ludwig van Beethoven
+Swan Lake, Op. 20, Act II: No. 10, Scene (Moderato)|André Previn & London Symphony Orchestra|1877|4|3|dark,romantic,epic|metal rock|A lonely oboe sings over shivering strings and a harp. Then the horns take the tune, and it darkens.|Pyotr Ilyich Tchaikovsky
+Boléro|Berlin Philharmonic Orchestra & Herbert von Karajan|1928|4|3|sensual,epic|latin dance hiphop|A snare drum taps the same rhythm from first to last. Only the instruments and the loudness change.|Maurice Ravel
+Hungarian Dance No. 5|Leonard Bernstein & New York Philharmonic|1869|6|3|playful,upbeat|country|It keeps slamming on the brakes, then speeding off again. That teasing is the fun of it.|Johannes Brahms
+Symphony No. 7 in A Major, Op. 92: II. Allegretto|Vienna Philharmonic & Carlos Kleiber|1812|3|3|dark,epic,melancholy|rock metal|Long, short-short, long, long. The low strings start that rhythm, and it hardly ever leaves.|Ludwig van Beethoven
+Requiem, K. 626: Lacrimosa Dies Illa|London Philharmonic Orchestra, David Parry & London Philharmonic Choir|1791|3|3|dark,spiritual,sad|metal soul|The violins sigh two notes at a time before the choir enters. Mozart died before he could finish it.|Wolfgang Amadeus Mozart
+The Planets - Suite For Orchestra, H. 125, Op. 32: Jupiter - The Bringer of Jollity|Mike Batt & Royal Philharmonic Orchestra|1918|6|3|epic,happy|rock pop|After the racing start, wait for the broad, slow tune in the middle. In Britain it became a hymn.|Gustav Holst
+Danse Macabre|Leopold Stokowski & National Philharmonic Orchestra|1874|6|3|dark,playful|metal hiphop|Twelve soft strokes: midnight. The violin is Death tuning up, and the xylophone is rattling bones.|Camille Saint-Saëns
+Symphony No. 5: IV. Adagietto|London Philharmonic Orchestra & David Parry|1902|2|4|romantic,melancholy|pop rock|Only the strings and one harp play. The rest of the big orchestra sits still and listens.|Gustav Mahler
+New World Symphony - Largo|The International Concert Orchestra|1893|2|3|nostalgic,peaceful|country soul|That homesick tune is written for an English horn, a deeper cousin of the oboe.|Antonín Dvořák
+Rhapsody in Blue|Leonard Bernstein & Columbia Symphony Orchestra|1924|6|3|playful,nostalgic|jazz pop|It begins with a clarinet sliding up like a siren. After that, jazz club and concert hall take turns.|George Gershwin
+The Well-Tempered Clavier, Book 1, Prelude and Fugue No. 1 in C Major, BWV 846: I. Prelude|Alexandre Tharaud|1722|2|2|peaceful,hopeful|dance pop|There is no tune to find. It is one gently broken chord after another, and the changes tell the story.|Johann Sebastian Bach
+String Quartet No. 8 in C Minor, Op. 110: II. Allegro molto|Emerson String Quartet|1960|4|5|dark,tense|metal rock|Only four players, and it sounds like a machine that will not stop. The attack comes without warning.|Dmitri Shostakovich
+The Moldau from Má Vlast (My Country)|James Levine & Vienna Philharmonic|1874|4|4|nostalgic,epic|country|Two flutes are two little springs. They run together and grow into a wide river.|Bedřich Smetana
+The Firebird: Finale|Cincinnati Pops Orchestra & Erich Kunzel|1910|6|5|epic,hopeful|rock|A lone horn plays the tune very softly. The same tune ends as loud as an orchestra can be.|Igor Stravinsky
+Goldberg Variations, BWV 988 (1955 Recording): Aria|Glenn Gould|1741|1|3|peaceful,chill|jazz hiphop|Follow the left hand. Bach built thirty variations on those low notes, not on the tune above them.|Johann Sebastian Bach`,
+ country:`Jolene|Dolly Parton|1973|5|1|heartbreak,nostalgic|rock pop|The quick, picked guitar never lets go. She says the name four times before she asks for anything.
+Tennessee Whiskey|Chris Stapleton|2015|4|1|romantic,late-night|soul rock|He bends one word through many notes, the way soul singers do. The band mostly rocks between two chords.
+Take Me Home, Country Roads|John Denver|1971|5|1|nostalgic,road-trip,happy|pop rock|Wait for the chorus, when the other voices join him. A banjo and a steel guitar answer quietly.
+Crazy|Patsy Cline|1961|2|1|heartbreak,late-night,romantic|jazz pop|A tinkling piano answers every line. Notice how she slides from note to note instead of landing on them.
+Rainbow|Kacey Musgraves|2018|2|1|hopeful,peaceful|pop|Almost nothing but a piano and her voice. It leaves the words nowhere to hide.
+Always on My Mind|Willie Nelson|1982|2|1|romantic,sad,nostalgic|soul pop|He sings a little off the beat, almost talking. It sounds like an apology made up on the spot.
+Ring of Fire|Johnny Cash|1963|6|1|romantic,playful|rock latin|Those bright trumpets come from Mexican mariachi bands. In country music they were a surprise.
+Need You Now|Lady A|2009|5|1|late-night,heartbreak|pop|She sings a verse, he sings a verse, each alone at night. The chorus puts them in the same room.
+Landslide|The Chicks|2002|3|1|nostalgic,melancholy|rock|Three voices in close harmony, where the original has one. There are no drums to push it along.
+Hurt|Johnny Cash|2002|3|2|dark,sad,melancholy|rock metal|One piano note is struck again and again, harder each time, while his voice stays tired and close.
+I Walk the Line|Johnny Cash|1956|4|1|romantic|rock|He hums before the verses to find his next note, because the key keeps changing.
+Blue Eyes Crying in the Rain|Willie Nelson|1975|2|2|rainy-day,sad,nostalgic|jazz|Little more than a guitar and a voice. It proves how little a great song needs.
+The Gambler|Kenny Rogers|1978|5|1|nostalgic,road-trip|hiphop pop rock|Treat it like a short film: a train at night, two strangers, one piece of advice. The chorus is the moral.
+You're Still the One|Shania Twain|1998|4|1|romantic,happy|pop|It starts with her speaking softly. In the chorus, listen for the voices that answer her.
+Burning House|Cam|2015|2|2|sad,dreamy,heartbreak|pop dance|It is mostly one picked guitar and her voice. The song came from a dream she really had.
+Wichita Lineman|Glen Campbell|1968|4|2|melancholy,road-trip,nostalgic|rock pop|High strings hum like the wind in telephone wires. The guitar solo is low, plain and lonely.
+Harvest Moon|Neil Young|1992|3|2|romantic,peaceful,cozy|rock|The drums are one soft sweep, like a broom on a porch. A steel guitar shines behind him.
+I Will Always Love You|Dolly Parton|1974|2|2|heartbreak,romantic|soul pop|Near the end she stops singing and simply speaks, wishing him well. That is the bravest part.
+Coat of Many Colors|Dolly Parton|1971|3|2|nostalgic,hopeful|soul|A picked guitar and a true story: her mother sewed the coat from rags. Hear how proud she is.
+Amarillo by Morning|George Strait|1983|5|2|road-trip,nostalgic|rock|A fiddle opens it, and the fiddle gets the last word too.
+The House That Built Me|Miranda Lambert|2009|3|2|nostalgic,sad|pop|Quiet acoustic guitars, and she never raises her voice. The sadness is all in the small details.
+Traveller|Chris Stapleton|2015|5|2|road-trip|rock soul|The harmony voice close behind his belongs to his wife, Morgane.
+Slow Burn|Kacey Musgraves|2018|3|2|chill,dreamy|dance pop hiphop|It opens with a lone acoustic guitar, and the rest takes its time to arrive. She means the title.
+Forever and Ever, Amen|Randy Travis|1987|5|2|romantic,happy|pop|Hear how low his voice sits, and how it slides and curls at the end of a line.
+Mama Tried|Merle Haggard|1968|6|3|nostalgic,gritty|rock hiphop|A picked acoustic guitar begins, then a sharp electric one cuts in. He really did turn 21 in prison.
+Folsom Prison Blues|Johnny Cash|1955|6|3|gritty|rock hiphop|There is no drummer. The chugging train is only guitars and a bass.
+Pancho and Lefty|Townes Van Zandt|1972|3|3|melancholy,road-trip|rock|He sings it almost flat, like an old story told once too often. He never quite says who betrayed whom.
+Boulder to Birmingham|Emmylou Harris|1975|3|3|sad,spiritual|rock soul|She wrote it in grief for her singing partner, Gram Parsons. The voices in the chorus hold her up.
+Check Yes or No|George Strait|1995|6|3|party,playful|pop rock|A schoolyard note turns into a marriage by the last verse. The fiddle grins the whole way.
+Behind Closed Doors|Charlie Rich|1973|4|3|romantic,sensual|soul jazz|Learn the little piano phrase at the start: it keeps coming back. He holds his big voice in until later.
+Strawberry Wine|Deana Carter|1996|4|3|nostalgic,summer|pop|It sways in threes, like a slow waltz. The chorus opens wide, the way a memory does.
+Cover Me Up|Jason Isbell|2013|3|3|romantic,heartbreak|rock|It starts with little more than a guitar. Then his voice breaks open as the chorus climbs.
+Coal Miner's Daughter|Loretta Lynn|1970|5|3|nostalgic,empowering|soul|Every line is a true detail from her childhood. A banjo keeps it bright and proud.
+Seven Spanish Angels|Willie Nelson & Ray Charles|1984|4|3|epic,sad|latin soul|One grand, rough voice and one thin, dry one take turns. Notice how different and how right they sound.
+If I Needed You|Emmylou Harris|1981|3|3|romantic,cozy|jazz|Two voices, one high and one low, hardly pushing at all. The low one is Don Williams.
+Turtles All the Way Down|Sturgill Simpson|2014|4|4|spiritual,dreamy|rock dance|Listen for the wobbly, dreamy keyboard: a sound from psychedelic rock inside a country song.
+He Stopped Loving Her Today|George Jones|1980|3|4|sad,heartbreak|soul|Late in the song he stops singing and speaks. The strings behind him rise like a held breath.
+I'm So Lonesome I Could Cry|Hank Williams|1949|2|4|sad,melancholy|jazz rock|A slow waltz. Listen for the tiny break in his voice as it jumps up, like a small sob.
+Will the Circle Be Unbroken|The Carter Family|1935|4|5|spiritual,nostalgic|gospel|Maybelle Carter picks the tune on the low strings and brushes chords above it. Everyone copied her.
+Man of Constant Sorrow|The Soggy Bottom Boys|2000|5|3|melancholy,gritty|rock|One man sings and the others echo the end of the verse. The guitar run between lines is the hook.
+Foggy Mountain Breakdown|Flatt & Scruggs|1949|8|5|upbeat,playful|metal dance|Three fingers on a banjo, faster than you can count. That rolling style was Earl Scruggs's own.`,
+ reggae:`Three Little Birds|Bob Marley & The Wailers|1977|5|1|happy,hopeful,chill|pop country|Tap your foot. The guitar and keyboard chop in the gaps between your taps. That is reggae.
+Is This Love|Bob Marley & The Wailers|1978|5|1|romantic,summer|soul pop|Listen to the bass: it is a second tune under the tune. Three women's voices answer him.
+Redemption Song|Bob Marley & The Wailers|1980|2|1|hopeful,spiritual|country rock|No band, no drums, no bass. Just him and an acoustic guitar.
+I Can See Clearly Now|Johnny Nash|1972|5|1|hopeful,happy|pop soul|In the middle the chords climb and climb, and the sky opens: “look all around.”
+Many Rivers to Cross|Jimmy Cliff|1969|3|1|sad,spiritual,hopeful|soul gospel rock|An organ, a choir and a very tired voice. This is closer to a church than to a beach.
+Red Red Wine|UB40|1983|4|1|heartbreak,chill|pop|Neil Diamond wrote it as a slow, sad song. UB40 kept the sadness and gave it this soft bounce.
+You Can Get It If You Really Want|Jimmy Cliff|1970|6|1|hopeful,upbeat|soul pop|Bright horns start it like a parade, and they keep answering him all the way through.
+Waiting in Vain|Bob Marley & The Wailers|1977|4|1|romantic,chill|soul jazz|A soft guitar solo wanders through the middle. The rest stays steady, like the man who waits.
+Israelites|Desmond Dekker|1968|6|2|nostalgic,playful|rock|The words say he works hard and stays broke. The guitar clips along as if it had not heard.
+Pressure Drop|Toots & The Maytals|1969|6|2|upbeat,gritty|rock soul|Three voices trade short lines like a gospel group, over one springy, fast-stepping beat.
+54-46 Was My Number|Toots & The Maytals|1968|6|2|gritty,upbeat|rock soul hiphop|He tells the band how many times to hit, and they obey: one time, two times, more.
+No Woman, No Cry|Bob Marley & The Wailers|1975|4|1|nostalgic,hopeful|rock soul|The organ makes it feel like a hymn. He repeats “everything's gonna be all right” until you believe it.
+The Tide Is High|The Paragons|1967|4|2|romantic,summer|pop|Blondie made it famous later. This is the first one, with three soft voices and a sweet violin.
+Rivers of Babylon|The Melodians|1970|4|2|spiritual,peaceful|gospel country|The words come from the Bible, from the Psalms. Three voices sing them with hardly any band in the way.
+Night Nurse|Gregory Isaacs|1982|4|2|late-night,romantic,sensual|soul jazz|They called him the Cool Ruler. Hear how little he pushes, and how much space the bass gets.
+Money in My Pocket|Dennis Brown|1972|5|2|heartbreak|soul pop|A happy bounce under a sad line: he has the money but not the love.
+Here I Come|Barrington Levy|1985|5|3|playful|hiphop dance|“Broader than Broadway,” he boasts, then rolls his voice around the beat. Bass and drums do the rest.
+Silly Games|Janet Kay|1979|4|2|romantic,late-night|soul pop|Wait for the very high note she climbs to. Whole dance floors have tried to follow her, and failed.
+Could You Be Loved|Bob Marley & The Wailers|1980|7|2|upbeat,party,hopeful|dance latin|The picked guitar and steady kick lean toward disco. Midway, the women singers take over.
+Stir It Up|Johnny Nash|1972|4|2|romantic,summer|pop jazz|Bob Marley wrote it, before the world knew his name. Nash sings it as light and smooth as a pop song.
+Cherry Oh Baby|Eric Donaldson|1971|5|3|romantic|rock|His voice is thin and eager over a beat that hops. The Rolling Stones and UB40 both sang it later.
+Everything I Own|Ken Boothe|1974|4|2|heartbreak,nostalgic|soul country|The song was a soft rock hit for the band Bread. In his voice it turns into a quiet prayer.
+I'm Still in Love with You|Alton Ellis|1967|4|2|romantic,nostalgic|soul|Remember this bass line. Ten years later it came back under the hit Uptown Top Ranking.
+Satta Massagana|The Abyssinians|1976|4|3|spiritual,chill|soul jazz|Slow as a procession, with three voices in harmony. The title is in Amharic, a language of Ethiopia.
+Police and Thieves|Junior Murvin|1976|5|3|dark,chill|rock dance hiphop|He sings about fighting in the streets in a soft, high, almost ghostly voice.
+Marcus Garvey|Burning Spear|1975|5|4|spiritual,gritty|soul rock|Horns open it like an announcement. The voice chants more than it sings, as if giving a speech.
+Fade Away|Junior Byles|1975|4|4|spiritual,dark|dance|A high, lonely voice with a warning: whoever only chases riches will fade away.
+King Tubby Meets Rockers Uptown|Augustus Pablo|1976|4|4|dark,chill,late-night|dance hiphop jazz|This is dub: a finished song taken apart. Bits of a voice appear, then vanish in echo.
+Sweet and Dandy|Toots & The Maytals|1969|6|3|happy,playful|country|A country wedding in three minutes: the nerves, the cake, the guests. The beat can hardly stand still.
+Love Is Overdue|Gregory Isaacs|1974|4|3|heartbreak,romantic|soul|The band stays dry and simple, so that every sigh in his voice is easy to hear.
+Affairs of the Heart|Damian Marley|2012|4|3|romantic,happy|hiphop soul|Bob Marley's youngest son in a gentle mood: quick, rough speech over an old-style bounce.
+Bam Bam|Sister Nancy|1982|6|3|playful,summer|hiphop dance|If her voice sounds familiar, that is because hip-hop has been borrowing it for years.
+Uptown Top Ranking|Althea & Donna|1977|6|2|playful,party|pop hiphop|Two teenagers talk-sing about their clothes and their walk, as if the band were not there.
+Sponji Reggae|Black Uhuru|1981|5|4|chill|dance rock|Bass and drums are the stars here. Sly and Robbie play so tightly that it sounds like one machine.
+War Ina Babylon|Max Romeo|1976|5|4|dark,spiritual|rock hiphop|Producer Lee Perry blurs the edges of everything. Listen past the voice, to what moves far behind it.
+Chase the Devil|Max Romeo|1976|5|3|playful,dark|dance hiphop|“I'm gonna put on an iron shirt.” The Prodigy borrowed that line for a dance hit years later.
+Untold Stories|Buju Banton|1995|2|3|melancholy,hopeful|country soul|No dance beat here: an acoustic guitar, and a rough voice doing its best to stay gentle.
+Here Comes Trouble|Chronixx|2013|6|4|upbeat|hiphop|New reggae with an old heart: a heavy, marching bass and voices calling out a warning.
+Toast|Koffee|2018|6|3|happy,party,hopeful|hiphop dance|She was 18 when this came out. Under the fun it is a thank-you song: she counts her blessings.
+Armagideon Time|Willie Williams|1979|5|4|dark|rock|The music is older than the song: an instrumental called Real Rock, with a new voice placed on top.
+Two Sevens Clash|Culture|1977|5|5|spiritual|rock soul|Written around a prophecy for July 7, 1977. The three voices ring like a warning bell.
+Ghost Town|The Specials|1981|5|3|dark,tense|rock|An eerie organ, ghostly wails, an empty town. It was number one in Britain during the 1981 riots.`,
+ electronic:`Porcelain|Moby|1999|3|1|dreamy,melancholy,chill|rock pop classical|The swelling strings are an old film score played backward. The drums and his quiet voice come after.
+Teardrop|Massive Attack|1998|3|1|dark,dreamy,late-night|rock soul hiphop|It begins like a heartbeat. Then comes a harpsichord, and Elizabeth Fraser's voice floating above it.
+An Ending (Ascent)|Brian Eno|1983|1|1|peaceful,dreamy,spiritual|classical rock|No beat and no tune to follow. The chords swell and fade like breathing. It was made for a Moon film.
+Midnight City|M83|2011|7|1|euphoric,late-night,nostalgic|rock pop|The yelping hook at the start is his own voice, bent out of shape. Wait for the saxophone at the end.
+La femme d'argent|Air|1998|3|1|chill,dreamy|jazz rock|Follow the bass guitar. It strolls through all seven minutes while the keyboards drift past.
+Glory Box|Portishead|1994|3|1|sensual,dark,late-night|soul jazz rock|The slow loop of strings and bass comes from an Isaac Hayes record. Then the guitar starts to growl.
+Something About Us|Daft Punk|2001|4|1|romantic,late-night|soul pop|The voice goes through a machine and still sounds shy. A soft guitar says the rest.
+At the River|Groove Armada|1997|2|1|summer,chill,nostalgic|jazz country|The singer is Patti Page, lifted from a 1950s record about Cape Cod. A lazy trombone joins her.
+A Walk|Tycho|2011|4|1|chill,dreamy,summer|rock classical|Every sound is a little soft at the edges, like an old photograph left in the sun.
+Says|Nils Frahm|2013|3|2|epic,peaceful|classical jazz|For minutes one small pattern circles in place. Near the end it opens up all at once. Wait for it.
+Kiara|Bonobo|2010|5|2|chill,dreamy|hiphop jazz|It opens with strings, slow and wide. Then a beat arrives, chops them up and makes them dance.
+Strobe|deadmau5|2009|5|2|dreamy,euphoric|classical rock|The beat holds off for minutes. When it comes at last, the little tune you learned is still there.
+Eple|Röyksopp|2001|4|1|playful,dreamy|pop|One bubbly little tune, start to finish. The title means “apple” in Norwegian.
+Enjoy the Silence|Depeche Mode|1990|6|1|dark,romantic|rock pop metal|It was written as a slow, sad ballad. The dance beat and the ringing guitar line came later.
+Blue Monday|New Order|1983|7|2|dark,party|rock|A stuttering drum machine starts alone. The singer waits about two minutes before he says a word.
+Autobahn|Kraftwerk|1974|4|3|road-trip,playful|rock classical|A car door, an engine, a horn, and off you go. Listen for traffic passing you, made on synthesizers.
+Oxygène, Pt. 4|Jean-Michel Jarre|1976|4|2|dreamy,nostalgic|classical pop|Made at home on a handful of machines. Under the tune, listen for sounds like wind and spray.
+Six Days|DJ Shadow|2002|5|2|dark,melancholy|hiphop rock|The voice comes from a forgotten 1971 song about a war. The beat under it is new.
+Roygbiv|Boards of Canada|1998|4|2|nostalgic,dreamy|hiphop rock|The title spells the colors of the rainbow. The deep, wobbling tune sounds like an old school film.
+Aerodynamic|Daft Punk|2001|7|2|epic,upbeat|metal rock|Bells toll, a funk loop runs, and then comes a solo that sounds like heavy metal guitar.
+Finally Moving|Pretty Lights|2006|5|1|hopeful,chill|soul hiphop|The voice is Etta James, from 1962. A few years later Avicii built a hit on the same old record.
+Two Thousand and Seventeen|Four Tet|2017|3|2|peaceful,dreamy|jazz classical latin|One plucked string instrument repeats like falling water. A slow beat keeps it from floating away.
+Open Eye Signal|Jon Hopkins|2013|7|4|tense,euphoric|rock metal|One growling pattern runs for almost eight minutes. Listen to it open up, bit by bit.
+Archangel|Burial|2007|5|3|dark,late-night,rainy-day|soul hiphop|The crackle is on purpose, like rain or old vinyl. The voice is bent until it is neither man nor woman.
+Never Come Back|Caribou|2020|7|2|euphoric,party|pop soul|One line is sung over and over while the chords keep moving under it, so it never means the same.
+Xtal|Aphex Twin|1992|4|2|dreamy,peaceful|rock classical|A soft voice without clear words hides behind the drums, slightly blurred, like a memory.
+Halcyon and On and On|Orbital|1993|5|2|dreamy,euphoric|pop classical|The floating voice is played backward. That is why you almost understand her.
+Innerbloom|RÜFÜS DU SOL|2015|5|2|dreamy,romantic|pop rock|It is almost ten minutes long, and it saves its biggest moment. Give it time.
+Lady (Hear Me Tonight)|Modjo|2000|7|1|happy,party|soul pop latin|The guitar loop is a few seconds of an old Chic record. Everything else dances around it.
+Ain't Nobody (Loves Me Better)|Felix Jaehn|2015|7|1|summer,party|soul pop latin|A 1983 hit by Rufus and Chaka Khan, made light as an afternoon by the sea.
+Lebanese Blonde|Thievery Corporation|2000|4|2|chill,summer|latin jazz african|The buzzing strings are a sitar. Horns, a slow bass and a cool voice pull it toward a late bar.
+Little Fluffy Clouds|The Orb|1990|5|3|dreamy,playful|country|The talking voice is Rickie Lee Jones, remembering the skies of her childhood.
+Flim|Aphex Twin|1997|4|4|dreamy,nostalgic,playful|jazz rock|A music-box tune on top, tiny nervous drums below. They ignore each other, and it works.
+Avril 14th|Aphex Twin|2001|1|1|peaceful,nostalgic|classical jazz|Just a piano. Listen closely and you can hear the keys and pedals move.
+Unfinished Sympathy|Massive Attack|1991|5|1|heartbreak,epic|soul hiphop|Real orchestra strings over a skipping beat. She sings as if the machines were not there.
+Around the World|Daft Punk|1997|7|2|party,playful|soul pop|The same three words again and again. What changes is everything around them.
+Born Slippy (Nuxx)|Underworld|1996|8|5|euphoric,tense|rock metal|Huge echoing chords, a voice rambling like someone leaving a bar, and then the beat hits hard.
+Go|The Chemical Brothers|2015|8|4|upbeat,party|hiphop rock|The rapper is Q-Tip. Listen for the thick bass that jumps in between his lines.
+Gosh|Jamie xx|2015|6|4|euphoric|hiphop rock|For minutes it is drums and a shout. Then one high, wandering synthesizer changes everything.
+Moments in Love|Art of Noise|1985|3|2|romantic,dreamy,sleepy|soul jazz|That soft voice is a recording played like a keyboard. The song never grows and never hurries.
+Inspector Norse|Todd Terje|2012|7|3|playful,happy|latin pop|A rubbery bass and a silly, happy tune. It adds one small thing at a time, like stacking blocks.`,
+ metal:`Nothing Else Matters|Metallica|1991|3|1|romantic,melancholy,late-night|rock classical pop|The opening is only open strings, picked slowly. An orchestra slips in so quietly you may miss it.
+The Sound of Silence|Disturbed|2015|3|1|melancholy,epic,dark|rock pop country|A piano and a deep, gentle voice. Each verse climbs a little, until he is roaring the same tune.
+Planet Caravan|Black Sabbath|1970|1|1|dreamy,peaceful,late-night|jazz rock dance|The band that invented heavy metal, playing softly. The watery voice went through an organ speaker.
+Changes|Black Sabbath|1972|1|1|sad,heartbreak,melancholy|pop soul rock|No heavy guitar and no drums. Just a piano, a string-like keyboard, and Ozzy with a broken heart.
+Silent Lucidity|Queensrÿche|1990|3|1|dreamy,peaceful,hopeful|rock classical|A lullaby about dreaming, with a real orchestra. Near the middle, spoken voices drift past.
+Wind of Change|Scorpions|1990|3|1|hopeful,nostalgic|pop rock|Someone whistles the tune before anyone sings. It was written after a trip to Moscow as the Cold War ended.
+My Immortal|Evanescence|2003|1|1|sad,melancholy,late-night|pop classical|Piano and voice carry nearly all of it. This is the quiet heart of a very loud album.
+The Bard's Song - In the Forest|Blind Guardian|1992|2|1|nostalgic,cozy|country classical|Acoustic guitars, like a campfire. At concerts the crowd sings it, and the band hardly needs to.
+Windowpane|Opeth|2003|2|1|melancholy,rainy-day,dreamy|jazz rock|A band known for growling puts all the noise away. Listen for the long, soft guitar lines.
+Mary On a Cross|Ghost|2019|5|1|playful,nostalgic|pop rock|Take away the spooky costumes and this is a sweet 1960s pop tune, organ and all.
+Ohne dich|Rammstein|2004|3|2|sad,romantic|pop classical|The title is German for “without you.” Hear him roll his R's, and how long the guitars hold back.
+The Unforgiven|Metallica|1991|5|2|melancholy,dark|rock country|Most rock songs have soft verses and a loud chorus. This one turns it around.
+So Far Away|Avenged Sevenfold|2010|4|2|nostalgic,sad|rock country|It became a goodbye to their drummer, who had just died. The guitar solo sings instead of racing.
+Snuff|Slipknot|2008|4|2|heartbreak,dark|rock pop|A band known for masks and noise picks up an acoustic guitar. The drums wait a long time.
+Kaiowas|Sepultura|1993|5|2|spiritual,gritty|latin african|No singer and no electric guitars: acoustic strings and hand drums, named after a people of Brazil.
+Nemo|Nightwish|2004|6|2|epic,melancholy|classical pop|A small piano tune starts it. The singer trained in classical music, and you can hear it in every line.
+Aerials|System of a Down|2001|5|2|epic,melancholy|rock|Two voices move close together over slow, heavy guitars. The band's Armenian roots show in the tune.
+Iron Man|Black Sabbath|1970|5|2|gritty,dark|rock|The guitar and the voice share the very same tune, slow as heavy footsteps.
+Paranoid|Black Sabbath|1970|7|2|gritty,tense|rock punk|Written in a hurry to fill the album, they say. One short riff that never slows down.
+Enter Sandman|Metallica|1991|7|2|dark,late-night|rock|A clean guitar begins and the band joins piece by piece. In the middle, a child says a bedtime prayer.
+Breaking the Law|Judas Priest|1980|7|2|gritty,playful|rock punk|Two and a half minutes and no showing off. Listen for the police siren in the middle.
+Crazy Train|Ozzy Osbourne|1980|7|2|upbeat,gritty|rock|The guitarist, Randy Rhoads, loved classical music. Hear how neatly that galloping riff is built.
+Holy Diver|Dio|1983|5|2|epic,gritty|rock|First the wind, then a slow, marching riff. He sings like a man telling a legend by the fire.
+Epic|Faith No More|1989|7|2|playful,gritty|hiphop rock|Rapped verses, a huge sung chorus, and then a lone piano to close the door.
+Symphony of Destruction|Megadeth|1992|6|3|gritty,dark|rock|The riff stops, starts, stops, starts. The gaps are what make it heavy.
+Mr. Crowley|Ozzy Osbourne|1980|5|3|dark,epic|classical rock|A keyboard alone opens it like a church organ. There are two guitar solos; the last one is the prize.
+Orion|Metallica|1986|5|3|epic,dreamy|classical jazz|Nobody sings. In the slow middle part, the bass of Cliff Burton leads the way.
+Love You to Death|Type O Negative|1996|4|3|romantic,dark,late-night|rock pop|A very low voice, a piano, and guitars as slow as candle smoke.
+Stargazer|Rainbow|1976|6|3|epic,dark|rock classical|A drum roll, a riff with an Eastern bend, and a real orchestra. It builds for more than eight minutes.
+Fear of the Dark|Iron Maiden|1992|6|3|dark,epic|rock|It tiptoes, then it bolts. In concert the crowd sings the guitar part itself.
+Hallowed Be Thy Name|Iron Maiden|1982|7|3|epic,tense|rock classical|A slow bell, then the last thoughts of a prisoner. Later two guitars play the tune side by side.
+Lateralus|TOOL|2001|6|4|spiritual,epic|rock dance|Count the syllables in the verse: 1, 1, 2, 3, 5, 8. They follow a famous row of numbers.
+Oblivion|Mastodon|2009|7|4|epic,dreamy|rock|Several members take turns singing. The first voice you hear is the drummer's.
+The Trooper|Iron Maiden|1983|8|4|epic,upbeat|rock|Bass and drums gallop like horses. The song is about a cavalry charge, and it sounds like one.
+Silvera|Gojira|2016|8|4|gritty,empowering|rock|High, flickering guitar notes dance over a heavy riff. The words ask you to change yourself first.
+Master of Puppets|Metallica|1986|8|4|gritty,epic|rock|Hold on for the calm middle, where two guitars play a slow, sad tune. Then the storm comes back.
+Twilight of the Thunder God|Amon Amarth|2008|8|4|epic,empowering|rock|The voice is all growl, but the guitars play a tune you could whistle.
+Ace of Spades|Motörhead|1980|9|5|gritty,upbeat|rock punk|The growling, clattering sound that starts it is a bass, not a guitar.
+Dream House|Deafheaven|2013|8|5|euphoric,dreamy|dance rock|The screams sit far back, like weather. In front, the guitars glow and shimmer.
+The Drapery Falls|Opeth|2001|6|5|dark,melancholy,epic|classical jazz|One singer, two voices: a soft, clear one and a deep growl. Hear how he moves between them.
+Flying Whales|Gojira|2005|7|5|epic,spiritual|dance classical|A quiet guitar and sounds like whale calls. When the weight finally lands, it is enormous.
+Through the Fire and Flames|DragonForce|2006|10|5|euphoric,epic|dance rock|Two guitars race at cartoon speed. It is the happiest noise in metal, close to a video game.
+Painkiller|Judas Priest|1990|10|5|gritty,epic|rock|The drums start alone, at full speed. Then the singer goes to the top of his voice and stays there.`,
+ reggaeton:`Reggaetón Lento (Bailemos)|CNCO|2016|6|1|romantic,party|latin pop|Learn the beat here: boom, ch-boom, chick. It is called dembow, and nearly every song ahead uses it.
+Despacito|Luis Fonsi|2017|6|1|romantic,summer,sensual|latin pop|A small Puerto Rican guitar, the cuatro, opens it. The beat brakes just as he sings the title: slowly.
+Danza Kuduro|Don Omar|2010|8|1|party,happy,summer|latin dance|Two languages trade places: Don Omar in Spanish, Lucenzo in Portuguese. Kuduro is a dance from Angola.
+Bailando|Enrique Iglesias|2014|6|1|happy,romantic,summer|latin pop|Quick Spanish guitar, and voices from Cuba: Descemer Bueno and Gente de Zona sing it with him.
+El Perdón|Nicky Jam|2015|6|1|heartbreak,nostalgic|latin pop|Enrique Iglesias shares this one. It is a sad song, and the beat dances anyway.
+Me Rehúso|Danny Ocean|2016|5|1|romantic,nostalgic,chill|latin pop|The beat almost whispers. He sings to a love left behind when he moved away from Venezuela.
+Mon Amour|Zzoilo|2020|6|1|happy,summer,romantic|latin pop|Light as a beach radio: a soft voice, a short, sunny tune, and the beat turned down low.
+Con Calma|Daddy Yankee|2019|7|1|party,playful,happy|latin reggae hiphop|Sounds familiar? It rebuilds Informer, a 1992 hit, and Snow himself comes along to sing.
+Provenza|KAROL G|2022|5|2|summer,chill|latin dance|Named after a corner of Medellín full of cafes and bars. The beat stays as light as air.
+Ginza|J Balvin|2015|6|2|chill,party|latin dance|He almost murmurs. Notice how few sounds there are: a beat, a bass, one small tune.
+Ay Vamos|J Balvin|2014|6|2|romantic,playful|latin pop|A couple bickers and makes up, all in a soft voice. Older reggaeton shouted; this one smiles.
+Chantaje|Shakira|2016|6|2|playful,sensual|latin pop|Shakira and Maluma trade lines like a game nobody wants to end.
+Travesuras|Nicky Jam|2014|6|2|romantic,chill|latin pop|This song brought him back. The voice is soft and sung, where his early songs were rapped.
+Hasta el Amanecer|Nicky Jam|2016|6|2|romantic,late-night|latin pop|The title means “until sunrise.” One small tune circles all the way through, and he never raises his voice.
+Con Altura|ROSALÍA|2019|7|2|party,playful|latin dance|Rosalía trained in flamenco. Here she tips her hat to the raw reggaeton of the early 2000s.
+Ojitos Lindos|Bad Bunny|2022|5|2|romantic,dreamy,chill|latin dance|His deep voice meets the bright one of Li Saumet, from Bomba Estéreo, over a slow, sandy beat.
+El Farsante|Ozuna|2017|5|2|heartbreak,sad|latin pop soul|Ozuna's voice is high and sweet, and here he mostly pleads. The title means “the faker.”
+LA CANCIÓN|J Balvin|2019|4|2|nostalgic,heartbreak,late-night|latin jazz|They hear an old song and the old love comes back. A slow beat and a lonely trumpet.
+Qué Más Pues?|J Balvin|2021|6|2|playful,party|latin pop|The title is how people in Medellín say hello. He is from Colombia; Maria Becerra is from Argentina.
+China|Anuel AA|2019|7|2|party,playful|latin reggae|That tune is It Wasn't Me, Shaggy's hit from 2000. Five stars take turns over it.
+Otra Vez|Zion & Lennox|2016|6|2|romantic,nostalgic|latin pop|Two voices made to fit: one high and sweet, one lower and rougher. J Balvin drops in.
+Gasolina|Daddy Yankee|2004|9|3|party,upbeat|latin hiphop|The song that took reggaeton around the world. Listen for the woman shouting back: more gasoline!
+Mi Gente|J Balvin|2017|7|2|party,upbeat|latin dance|The hook is not sung. It is one short, crooked little sound, looped until you cannot sit still.
+Reggaeton Latino|Don Omar|2005|8|3|party,empowering|latin hiphop|This is reggaeton singing about itself, proudly, just as the world began to listen.
+Quiero Bailar|Ivy Queen|2003|7|3|empowering,party|latin hiphop|Ivy Queen makes the rules: she wants to dance, and that is all she is promising. Hear that deep voice.
+Lo Que Pasó, Pasó|Daddy Yankee|2004|8|3|party,playful|latin hiphop|It means “what happened, happened.” Quick verses, then a chorus made for a whole room to sing.
+Dile|Don Omar|2003|7|3|romantic,tense|latin hiphop|Mostly sung, hardly rapped: early proof that reggaeton could be romantic.
+Pobre Diabla|Don Omar|2003|7|3|sad,romantic|latin hiphop|He sings to a woman crying over a man who is not worth it. Sad tune, hard beat.
+Ella y Yo|Aventura|2005|5|3|heartbreak,tense|latin|Bachata meets reggaeton. Follow the story: two men slowly learn that they love the same woman.
+Down|R.K.M & Ken-Y|2006|6|3|romantic,heartbreak|latin pop|Soft, boyish singing over a hard beat. Much of today's romantic reggaeton sounds like its grandchild.
+Permítame|Tony Dize|2009|7|3|romantic,party|latin hiphop|The title means “allow me.” The beat knocks hard, but the voice asks politely.
+Te He Querido, Te He Llorado|Ivy Queen|2005|6|3|heartbreak,sad|latin|Listen to the guitar: that is bachata, from the Dominican Republic, woven into the reggaeton beat.
+Tu Príncipe|Daddy Yankee|2004|6|3|romantic|latin pop|The man who shouted Gasolina in a tender mood. Zion & Lennox sing the sweetest parts.
+Angelito|Don Omar|2006|5|3|sad,dark|latin hiphop|A serious story about one night and its price. The music stays calm while he tells it.
+Yo Voy|Zion & Lennox|2004|7|3|party,romantic|latin hiphop|Sweet singing from the duo, quick-fire rap from Daddy Yankee. That mix became a recipe.
+Perdóname|La Factoría|2006|6|3|heartbreak,nostalgic|latin reggae|From Panama, where singing reggae in Spanish began. A woman and a man share one long apology.
+Es un Secreto|Plan B|2010|7|3|late-night,sensual|latin hiphop|It means “it's a secret,” and they keep it low: two voices, a beat and not much more.
+No Me Dejes Solo|Daddy Yankee|2004|8|4|party,gritty|latin hiphop|Daddy Yankee and the duo Wisin & Yandel trade fast lines. Every voice finds its own rhythm.
+Cosa Buena|Tego Calderón|2004|6|4|chill,playful|latin hiphop reggae|Tego never rushes. He raps low and lazy, a little behind the beat, and it swings all the more.
+Felina|Héctor & Tito|2002|7|4|party,gritty|latin hiphop|Raw and early: a hard drum loop, two voices and little else. Today's hits grew out of this.
+Métele Sazón|Tego Calderón|2003|8|5|party,gritty|latin hiphop|The title means “add some seasoning.” The same lazy voice, with a louder party behind it.
+Te Ves Buena|El General|1990|7|5|party,playful|latin reggae hiphop|Years before the word reggaeton caught on: a singer from Panama, in Spanish, over a Jamaican beat.`};
+const NKIND={jazz:['Jazz','jazz','Miles Davis, Nina Simone, Norah Jones'],classical:['Classical','classical','Debussy, Satie, Bach'],country:['Country','country','Dolly Parton, Johnny Cash, Patsy Cline'],reggae:['Reggae','reggae','Bob Marley, Jimmy Cliff, Desmond Dekker'],electronic:['Electronic','dance','Moby, Air, Daft Punk'],metal:['Metal','r-metal','Metallica, Black Sabbath, Iron Maiden'],reggaeton:['Reggaeton','air-S11','Daddy Yankee, Ivy Queen, J Balvin']};
+/* programs3 (27 Dec): the eighth piece of a row is what to listen for, written by hand (110 letters at most); the ninth, for classical, is who wrote the music */
+const nightRow=(k,t,a)=>(NIGHTS[k]||'').split('\n').map(l=>l.split('|')).find(r=>r[0]===t&&r[1]===a)||[];
 const FEADJ={dark:'dark',dreamy:'dreamy',sad:'sad',melancholy:'wistful',hopeful:'hopeful',romantic:'romantic',peaceful:'peaceful',playful:'playful',happy:'happy',nostalgic:'nostalgic',chill:'easygoing',tense:'tense',gritty:'raw',spiritual:'soulful','late-night':'late-night',epic:'grand'};
 const icMoon='<svg class="ico moon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
 /* the songs you like, as far as Cyren knows them: kind, energy, decade, feel */
 function t30Taste(){return Object.entries(DB.liked).filter(([,l])=>l&&l.t&&!l.so).sort((a,b)=>b[1].ts-a[1].ts).slice(0,150).map(([k,l])=>{const c={k,t:l.t,a:l.a,r:l.r||'',it:l.it||CACHE.get('it',k)||null},s=sndOf(c),X=esx(k);return {a:l.a,g:c.it&&c.it.g?fam(c.it.g):'',en:s?s.en:0,sure:!!(s&&!s.est),y:yearOf(c),f:X?X.f:[]}})}
-/* the list in the order of the nights: how deep a song goes, and how far it is from your likes (the five nearest of them); by: the like it is honest to name */
-function t30List(k){const T=t30Taste();return NIGHTS[k].split('\n').map((l,i)=>{const [t,a,y,en,d,f,kin]=l.split('|'),F=f.split(','),K=kin.split(' ').concat(k==='electronic'?'dance':k),o={t,a,y:+y,en:+en,d:+d,f:F,i,by:''};let b=0;
+/* the list in the order of the nights: how deep a song goes, and how far it is from your likes (the five nearest of them); by: the like it is honest to name, one artist three times at most */
+function t30List(k){const T=t30Taste(),L=NIGHTS[k].split('\n').map((l,i)=>{const [t,a,y,en,d,f,kin,nt,co]=l.split('|'),F=f.split(','),K=kin.split(' ').concat({electronic:'dance',reggaeton:'latin'}[k]||k),o={t,a,y:+y,en:+en,d:+d,f:F,i,nt,co,by:'',B:[]};
   const N=T.map(x=>{const sh=x.f.filter(z=>F.includes(z)),v=(x.g&&K.includes(x.g)?1:0)+(x.en?Math.max(0,1-Math.abs(x.en-o.en)/4):0)+Math.min(1,sh.length/2)+(x.y&&Math.abs(x.y-o.y)<=10?.3:0),w=sh.filter(z=>FEADJ[z]);
-   if(w.length&&x.sure&&Math.abs(x.en-o.en)<=1&&v>b&&artistKey(x.a)!==artistKey(a)){b=v;o.by=x.a;o.w=w}return v}).sort((p,q)=>q-p).slice(0,5);
-  o.v=o.d+(3.3-(N.length?N.reduce((p,q)=>p+q,0)/N.length:1.6))*.9;return o}).filter(o=>!DB.banned[artistKey(o.a)]&&!DB.disliked[keyOf(o.t,o.a)]&&(!DB.liked[keyOf(o.t,o.a)]||((DB.t30||{}).ask||[]).includes(keyOf(o.t,o.a)))).sort((p,q)=>p.v-q.v||p.i-q.i)}
+   if(w.length&&x.sure&&Math.abs(x.en-o.en)<=1&&v>0&&artistKey(x.a)!==artistKey(a))o.B.push([v,x.a,w]);return v}).sort((p,q)=>q-p).slice(0,5);
+  o.v=o.d+(3.3-(N.length?N.reduce((p,q)=>p+q,0)/N.length:1.6))*.9;return o}).filter(o=>!DB.banned[artistKey(o.a)]&&!DB.disliked[keyOf(o.t,o.a)]&&(!DB.liked[keyOf(o.t,o.a)]||((DB.t30||{}).ask||[]).includes(keyOf(o.t,o.a)))).sort((p,q)=>p.v-q.v||p.i-q.i),n={};
+ for(const o of L){const h=o.B.sort((p,q)=>q[0]-p[0]).find(x=>(n[artistKey(x[1])]||0)<3);if(h){n[artistKey(h[1])]=(n[artistKey(h[1])]||0)+1;o.by=h[1];o.w=h[2]}}
+ return L}
 function t30Pick(){const T=DB.t30,L=t30List(T.k),la=T.ask.slice(-3).map(k=>k.split('|')[0]);let b=null,bd=99;
  L.forEach((o,i)=>{const k=keyOf(o.t,o.a);if(T.ask.includes(k))return;const d=Math.abs(i-T.s)+(la.includes(artistKey(o.a))?6:0)+(i<T.s?.1:0);if(d<bd){bd=d;b=o}});return b}
 function t30Words(o){const N=NKIND[DB.t30.k][0];if(!o.by)return N;const w=o.w.slice(0,2).map(z=>FEADJ[z]);if(w.length<2)w.unshift(o.en<=3?'slow':o.en>=7?'lively':'');return `${N}, ${w.filter(Boolean).join(' and ')} like the ${o.by.replace(/^the /i,'')} you like`}
@@ -8679,7 +8770,7 @@ const t30Due=st=>{const T=DB.t30;return !!(T&&T.k&&st&&st.kind!=='playlist'&&st.
 function t30Add(st){const T=DB.t30;if(st.queue.some(q=>q.t30)){const due=t30Due(st);st.queue=st.queue.filter(q=>!q.t30||(due&&q.t30[0]===T.n+1&&q.t30[2]===T.k))}
  if(!t30Due(st)||curSt()!==st||(st.now&&st.now.t30)||st.queue.some(q=>q.t30)||st.queue.length<4)return;const o=t30Pick();if(!o)return;const dt=dialT(st);if(/^(focus|wind)$/.test(moodId(st))&&dt!=null&&Math.abs(o.en-dt)>2)return;
  const h=DB.hist.filter(x=>x.ts>+dayAt()+18*36e5).length,i=clamp(4-h+(T.n%4),1,Math.min(7,st.queue.length));
- st.queue=st.queue.filter(q=>q.k!==keyOf(o.t,o.a));st.queue.splice(i,0,mkTrack(o.t,o.a,{src:'t30',pin:1,t30:[T.n+1,t30Words(o),T.k]}))}
+ st.queue=st.queue.filter(q=>q.k!==keyOf(o.t,o.a));st.queue.splice(i,0,mkTrack(o.t,o.a,{src:'t30',pin:1,t30:[T.n+1,t30Words(o),T.k,o.nt||'',o.co||'']}))}
 /* how it went: a like takes a bigger step, hearing it through one, a skip goes one back and tries another artist. A song that never sounded does not count as an evening */
 function t30Done(tr,out){const T=DB.t30;if(!tr.t30||!T||!T.k||T.k!==tr.t30[2]||T.ask.includes(tr.k))return;const lk=!!DB.liked[tr.k];if(lk)out='l';T.n++;T.day=dayKey();T.ask.push(tr.k);T.s=Math.max(0,T.s+(out==='l'?1.5:out==='f'?1:-1));if(out!=='s')T.kept.push({t:tr.t,a:tr.a,l:lk?1:0});save();if(T.n>=30)t30End()}
 function t30End(){const T=DB.t30,N=NKIND[T.k][0],liked=k=>!!DB.liked[keyOf(k.t,k.a)],K=T.kept.filter(liked).concat(T.kept.filter(k=>!liked(k))),seeds=[];for(const o of K.concat(t30List(T.k)))if(seeds.length<Math.max(5,Math.min(12,K.length))&&!seeds.some(s=>s.t===o.t))seeds.push({type:'song',t:o.t,a:o.a});
@@ -8688,7 +8779,7 @@ function t30End(){const T=DB.t30,N=NKIND[T.k][0],liked=k=>!!DB.liked[keyOf(k.t,k
 function t30Dots(n,on){return `<div class="tdots n30" aria-hidden="true">${Array.from({length:30},(_,i)=>`<i${on&&i===n?' class="on"':i<n?' class="was"':''}></i>`).join('')}</div>`}
 function t30Sheet(){const T=DB.t30||{};if(!T.k)return `<p class="sub">Pick a kind of music you never got into. For thirty evenings, one song of it slips into the station you’re playing, starting close to what you already like.</p>${Object.entries(NKIND).map(([k,n])=>`<button class="wrow" data-o="t30go" data-k="${k}"><span class="thumb" aria-hidden="true"><img src="covers/${n[1]}.webp" alt="" loading="lazy"></span><span><b>${n[0]}</b><small>${(T.done||{})[k]?'You finished this one':esc(n[2])}</small></span></button>`).join('')}`;
  const N=NKIND[T.k][0],w=T.day===dayKey()?'Tonight’s song has played. The next one comes tomorrow after 6 PM.':'Tonight’s song comes after 6 PM, a few songs into any station you play.';
- return `<section><h3>${T.n?`${T.n} of 30 nights of ${N.toLowerCase()}`:`Thirty nights of ${N.toLowerCase()}`}</h3>${t30Dots(T.n,T.day!==dayKey())}<p class="sub">${w} Miss an evening and nothing is lost.</p>${T.kept.length?`<h4 class="avh">What you’ve heard</h4><ul class="likes">${T.kept.slice().reverse().map(k=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(k.t)}" data-pa="${esc(k.a)}"><span><b>${esc(k.t)}</b><small>${esc(k.a)}${DB.liked[keyOf(k.t,k.a)]?' ♥<span class="vh"> Liked</span>':''}</small></span></button></li>`).join('')}</ul>`:''}<div class="btns" style="margin-top:14px"><button class="btn" data-o="t30stop">Stop</button></div></section>`}
+ return `<section><h3>${T.n?`${T.n} of 30 nights of ${N.toLowerCase()}`:`Thirty nights of ${N.toLowerCase()}`}</h3>${t30Dots(T.n,T.day!==dayKey())}<p class="sub">${w} Miss an evening and nothing is lost.</p>${T.kept.length?`<h4 class="avh">What you’ve heard</h4><ul class="likes">${T.kept.slice().reverse().map(k=>[k,...nightRow(T.k,k.t,k.a).slice(7)]).map(([k,nt,co])=>`<li><button class="opt" style="padding:4px 0;min-height:48px;border:0;flex:1;min-width:0" data-play="${esc(k.t)}" data-pa="${esc(k.a)}"><span><b>${esc(k.t)}</b><small>${co?esc(co)+' · ':''}${esc(k.a)}${DB.liked[keyOf(k.t,k.a)]?' ♥<span class="vh"> Liked</span>':''}</small>${nt?`<small class="nt">${esc(nt)}</small>`:''}</span></button></li>`).join('')}</ul>`:''}<div class="btns" style="margin-top:14px"><button class="btn" data-o="t30stop">Stop</button></div></section>`}
 function t30Act(act,o){const T=DB.t30||{};
  if(act==='t30go'){const k=o.dataset.k;DB.t30={k,n:0,s:0,day:'',ask:[],kept:[],done:T.done};save();const st=curSt();if(st){fillQueue(st);renderUpNext()}resheet(t30Sheet());renderExplore();return true}
  if(act==='t30stop'){const drop=()=>{const st=curSt();if(st&&st.kind!=='playlist'){st.queue=(st.queue||[]).filter(q=>!q.t30);fillQueue(st);renderUpNext()}renderExplore()};DB.t30=T.done?{done:T.done}:null;drop();save();closeSheet();toast('Thirty Nights stopped.',()=>{DB.t30=T;save();drop()});return true}}
