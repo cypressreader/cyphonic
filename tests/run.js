@@ -139,7 +139,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const names = count, before = names();
       C.set('es', 'one more', 'y'.repeat(30000)); C.flush();
       const g = (n, k) => { C.mem = {}; return C.get(n, k) !== undefined; };
-      const out = { before, after: names(), saved: g('es', 'one more'), heard: g('es', 'song'), video: g('yt', 'song'), lyrics: g('ly5', 'ly459'), newest: g('brief', 'brief99'), oldest: g('brief', 'brief0') };
+      const out = { before, after: names(), saved: g('es', 'one more'), heard: g('es', 'song'), video: g('yt', 'song'), lyrics: g('ly5', 'ly559'), newest: g('brief', 'brief99'), oldest: g('brief', 'brief0') };
       /* the main save: bigger than what is left; stations, likes and history all fit after a little more is let go of */
       window.__cy.DB.liked.zz = { t: 'z'.repeat(150000), a: 'z', ts: 1 }; document.getElementById('toastMsg').textContent = ''; window.__cy.saveNow();
       const D = JSON.parse(ls.getItem('cyphonic.v1')); out.db = !!D.liked.zz && D.stations.length > 0 && D.hist.length > 0; out.told = /is full/.test(document.getElementById('toastMsg').textContent); out.left = names(); out.heard2 = g('es', 'song');
