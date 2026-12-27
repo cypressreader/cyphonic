@@ -793,6 +793,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(/^ x/.test(r.p0) && /^c0 x/.test(r.p1) && /^c0 x/.test(r.p3) && /^c0,c1,c2,c3 x\d/.test(r.p4) && r.page === 'c0,c1,c2,c3' && /^hist x/.test(r.old), 'playlists: four covers, or the first one: ' + JSON.stringify([r.p0, r.p1, r.p3, r.p4, r.page, r.old]));
     await ctx.close();
   };
+  tests['27 Dec: an old station that wears another artist gets its own cover, and a right one is never lost'] = async () => {
+    const A = n => 'https://is1-ssl.mzstatic.com/image/thumb/' + n + '/100x100bb.jpg', T0 = Date.now(), K = (t, a) => a.toLowerCase() + '|' + t.toLowerCase(), tr = (t, a, n) => ({ k: K(t, a), t, a, it: { art: A(n) } }), oth = [tr('Nowhere', 'Vandellas', 'vandellas'), tr('Shame', 'Tyrese', 'tyrese'), tr('Smile', 'Lily', 'lily')];
+    const st = (id, art, cvr, x) => Object.assign({ id, sk: id, name: id + ' radio', mode: 'familiar', energy: 3, when: T0, queue: [], past: oth, seeds: [{ type: 'artist', a: art }], saved: true, now: oth[0] }, cvr ? { cvr: A(cvr) } : {}, x);
+    const h = (t, a, sid, n) => ({ k: K(t, a), t, a, sid, sn: sid, ts: T0 - 9e5, ...(n ? { art: A(n) } : {}) });
+    const song = (id, t, cvr) => st(id, 'Fleetwood Mac', cvr, { seeds: [{ type: 'song', t, a: 'Fleetwood Mac', it: { art: A('rumours') } }] });
+    /* the newest 200 plays keep their picture, the older ones lost it when the phone saved */
+    const hist = [...Array.from({ length: 210 }, (_, i) => h('Filler ' + i, 'Someone', 'x', 'filler' + i)), h('Sexual Healing', 'Marvin Gaye', 'marvin'), h('Kiss Me More', 'SZA', 'sza'), h('Alison', 'Slowdive', 'slow', 'souvlaki')];
+    const liked = { 'marvin gaye|sexual healing': { t: 'Sexual Healing', a: 'Marvin Gaye', art: A('midnightlove'), ts: T0 }, 'eagles|desperado': { t: 'Desperado', a: 'Eagles', art: A('desperado'), ts: T0 }, 'vandellas|nowhere': { t: 'Nowhere', a: 'Vandellas', art: A('vandellas'), ts: T0 } };
+    const { ctx, page } = await open({ store: { v: 1, stations: [st('marvin', 'Marvin Gaye', 'vandellas'), st('sza', 'SZA', 'tyrese'), st('slow', 'Slowdive', 'souvlaki'), st('miles', 'Miles Davis', 'kindofblue'), st('dishes', 'Fleetwood Mac', 'rumours', { seeds: [{ type: 'artist', a: 'Fleetwood Mac' }, { type: 'artist', a: 'Eagles' }] }), song('dreams', 'Dreams', 'desperado'), st('new', 'Nobody Yet', '')], hist, liked, artists: {} } });
+    const see = () => S(page, () => { location.hash = 'stations'; stAll = true; renderStations(); const o = {}; for (const s of DB.stations) { const e = document.querySelector('#stList [data-st="' + s.id + '"] img'); o[s.id] = (e ? e.getAttribute('src').split('/').slice(-2)[0] : '-') + (s.cvo ? '!' : ''); } return o; });
+    let r = await see();
+    eq(r.marvin, 'midnightlove!', 'a saved cover by another artist gives way to the artist’s own, found among the likes');
+    ok(!/!/.test(r.sza) && r.sza !== '-', 'nothing by the artist is known: another cover shows for now, and it is not kept: ' + r.sza);
+    ok(r.slow === 'souvlaki!' && r.miles === 'kindofblue', 'a right cover stays, and so does one nobody can place: ' + r.slow + ', ' + r.miles);
+    ok(r.dreams === 'rumours!' && r.dishes === 'desperado!', 'a station made from a song has that song’s cover, the other one takes its next: ' + r.dreams + ', ' + r.dishes);
+    await S(page, () => { saveNow(); }); await page.reload(); await page.waitForSelector('#v-stations.on'); r = await see();
+    ok(r.marvin === 'midnightlove!' && r.slow === 'souvlaki!' && r.miles === 'kindofblue' && r.dreams === 'rumours!', 'the same after a restart: ' + JSON.stringify(r));
+    /* its own artist is heard: now it has its cover, and keeps it */
+    await S(page, a => { const s = DB.stations.find(x => x.id === 'sza'), k = keyOf('Kill Bill', 'SZA'); s.now = { k, t: 'Kill Bill', a: 'SZA', it: { art: a[0] } }; DB.hist.unshift({ k, t: 'Kill Bill', a: 'SZA', sid: 'sza', art: a[0], ts: Date.now() }); s.now = Object.assign({}, a[1]); }, [A('sos'), oth[0]]); r = await see();
+    eq(r.sza, 'sos!', 'the artist’s own cover takes over as soon as it is known'); eq(r.miles, 'kindofblue', 'and nobody else’s picture moves');
+    ok(!(await S(page, () => syMark(DB.stations[0]))).cvo, 'a cover found on one device does not count as a change to the station');
+    await ctx.close();
+  };
 
   tests['21 Dec: covers in Up next and History: never an empty square, and every song gets one'] = async () => {
     const { ctx, page, m } = await open({ mock: { audioSeconds: 300, covers: true, bad: { 'coverartarchive.org': 3000 } } });

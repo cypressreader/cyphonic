@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-TsiQKIZlBzr+ImfYmk/shrnWGaJoX4WO2yiJjk16rTw=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-zhmezvhHJaLLVxANBGk4eOUNCxVIHmdMesEIUiBTUFs=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -4706,7 +4706,7 @@ const syFp=(k,v)=>k==='stations'?fpr(syPart(v)):fpr(v);
 /* safety1: a station is joined piece by piece. SYPLAY is what listening alone changes (what plays, what is next, counters, things worked out from the songs): never a
    change to the station, it stays with the device that has the station open, else goes with the device that played it last. SYSET are the lessons, joined one by one.
    Everything else (name, energy, years, mix) follows the device where it was changed. */
-const SYPLAY=new Set(['now','queue','past','when','plays','day','hop','trail','plan','trip','gem','hn','os','wl','tl','used','remix','sl','vb','shuf','back','sub','drop','ex','ai','thr','rc','pn','hwK','feH','tint','g','lang','fp','br','fresh','cov','lu','cvr','tip']),SYSET=new Set(['aw','no','ban','skp','kw','fe','tp','dk']);
+const SYPLAY=new Set(['now','queue','past','when','plays','day','hop','trail','plan','trip','gem','hn','os','wl','tl','used','remix','sl','vb','shuf','back','sub','drop','ex','ai','thr','rc','pn','hwK','feH','tint','g','lang','fp','br','fresh','cov','lu','cvr','cvo','tip']),SYSET=new Set(['aw','no','ban','skp','kw','fe','tp','dk']);
 const syMark=s=>{const m={w:s.when||0};for(const f in s)if(!SYPLAY.has(f)&&f!=='id'){if(SYSET.has(f)&&isObj(s[f])){m[f]={};for(const i in s[f])m[f][i]=fpr(s[f][i])}else m[f]=syFv(f,s[f])}return m};
 /* a starting song also carries notes Cyren looked up: they are not a change */
 const seedK=x=>[x&&x.type,x&&x.t||'',x&&x.a].join('|'),syFv=(f,v)=>f==='seeds'&&Array.isArray(v)?fpr(v.map(seedK)):fpr(v);
@@ -7053,13 +7053,32 @@ function artFor(k){const l=DB.liked[k],h0=DB.hist[0]||{},key=DB.hist.length+'|'+
  if(ARTM.k!==key){const m=new Map();for(const h of DB.hist)if(h.art&&!m.has(h.k))m.set(h.k,h.art);ARTM={k:key,m}}return ARTM.m.get(k)||(CACHE.get('it',k)||{}).art||''}
 const trArt=t=>t.it&&t.it.art||t.art||artFor(t.k||keyOf(t.t,t.a));
 function plArts(p){const out=[];for(const t of plTracks(p)){const a=trArt(t);if(a&&!out.includes(a)&&out.push(a)>=4)break}return out}
-/* a station's own cover, chosen once and kept: the song it started from, or the first song by its artist; never one another station wears already */
-function stCover(st){if(st.cvr)return st.cvr;const id=a=>artAt(a,300),used=new Set(DB.stations.filter(s=>s!==st&&s.cvr).map(s=>id(s.cvr))),C=[],add=a=>{if(a)C.push(a)};
- for(const sd of st.seeds){if(sd.type==='song'){add(sd.it&&sd.it.art);add(artFor(keyOf(sd.t,sd.a)))}
-  const k=artistKey(sd.a),own=t=>t&&artistKey(t.a)===k;for(let i=DB.hist.length-1;i>=0;i--){const h=DB.hist[i];if(h.sid===st.id&&own(h))add(h.art)}
-  for(const t of [...(st.past||[]),st.now,...(st.queue||[])])if(own(t))add(t.it&&t.it.art);for(const t of CACHE.get('top',k)||[])add(t.art)}
- let c=C.find(a=>!used.has(id(a)))||C[0];if(!c){const o=covArts(st);c=o.find(a=>!used.has(id(a)))||o[0]||'';if((st.past||[]).length<3)return c}
- if(c&&DB.stations.includes(st)&&!st.tuning){st.cvr=c;save()}return c}
+/* every cover this phone knows, by artist (B) and the other way round (O): likes, history (whose old rows lost their picture to save room: artFor finds it again), what
+   Apple answered, and what each station holds. Built again only when something was played or liked */
+let ARTX={k:'',B:null,O:null};
+function artIdx(){const h0=DB.hist[0]||{},L=Object.keys(DB.liked),key=[DB.hist.length,h0.ts,h0.art,L.length,DB.stations.length].join('|');if(ARTX.k===key)return ARTX;
+ const B=new Map(),O=new Map(),put=(M,k,v)=>{let e=M.get(k);if(!e)M.set(k,e=new Set());e.add(v)},add=(k,a)=>{const i=k?k.indexOf('|'):0;if(i>0&&a){const w=k.slice(0,i);put(B,w,a);put(O,artAt(a,300),w)}};
+ for(const k of L)add(k,DB.liked[k].art);for(const h of DB.hist)add(h.k,h.art||artFor(h.k));
+ for(const s of DB.stations)for(const t of [s.now,...(s.past||[]),...(s.queue||[])])if(t)add(t.k,t.it&&t.it.art);
+ const m=CACHE.ns('it');for(const k in m)add(k,m[k][1]&&m[k][1].art);
+ return ARTX={k:key,B,O}}
+/* a station's own cover, chosen once and kept (cvo): the song it started from, or a song by its artist; never one another station wears already, except that a song's own
+   station comes first. With no cover by its artist known yet it shows another one for now, and that is not written down.
+   27 Dec: until 10.2 such a borrowed cover was kept for good (cvr). Each old one is looked at once: right stays, another artist's goes, and one nobody can place gives way
+   only to a cover that is surely right */
+const cvSong=s=>{const d=s.seeds&&s.seeds[0];return d&&d.type==='song'?d:null},cvOf=d=>d.it&&d.it.art||artFor(keyOf(d.t,d.a));
+function stCover(st){if(st.cvo)return st.cvo;const id=a=>artAt(a,300),C=[],add=a=>{if(a&&!C.includes(a))C.push(a)},sg=cvSong(st),X=artIdx(),K=(st.seeds||[]).map(d=>artistKey(d.a)),keep=c=>{if(DB.stations.includes(st)&&!st.tuning){st.cvo=c;delete st.cvr;if(sg)for(const s of DB.stations)if(s.cvo&&!cvSong(s)&&id(s.cvo)===id(c))delete s.cvo;save()}return c};
+ const used=new Set();for(const s of DB.stations)if(s!==st){const d=cvSong(s),a=s.cvo||(d?!sg&&cvOf(d):!sg&&s.cvr);if(a&&(d||!sg))used.add(id(a))}
+ st.seeds.forEach((sd,i)=>{const k=K[i],own=t=>t&&artistKey(t.a)===k;if(sd.type==='song')add(cvOf(sd));
+  for(let i=DB.hist.length-1;i>=0;i--){const h=DB.hist[i];if(h.sid===st.id&&own(h))add(h.art||artFor(h.k))}
+  for(const t of [...(st.past||[]),st.now,...(st.queue||[])])if(own(t))add(t.it&&t.it.art);for(const t of CACHE.get('top',k)||[])add(t.art)});
+ for(const k of K)for(const a of X.B.get(k)||[])add(a);
+ const free=C.find(a=>!used.has(id(a))),old=st.cvr,want=sg&&cvOf(sg);
+ if(old){const by=[...(X.O.get(id(old))||[])],mine=C.some(a=>id(a)===id(old))||by.some(w=>K.some(k=>k&&(' '+w+' ').includes(' '+k+' ')));
+  if(mine&&!(want&&id(want)!==id(old)&&!used.has(id(want)))&&!(used.has(id(old))&&free)||/^tag:/.test(st.sk||''))return keep(old);
+  if(!mine&&by.length)delete st.cvr;else if(!C.length)return old}
+ if(C.length)return keep(free||C[0]);
+ const o=covArts(st),c=o.find(a=>!used.has(id(a)))||o[0]||'';/* a kind of music has no artist of its own: any song it played will do */return c&&/^tag:/.test(st.sk||'')&&(st.past||[]).length>2?keep(c):c}
 /* 9.4.2: covers for the mixes (David picked H: a sign for each kind, drawn for Cyren). One picture per kind of mix;
    on Home the name is written over it in the app's own font, in lists the name is already beside it */
 const MIXC={wk:'weekly',gems:'gems',forgot:'forgot',fresh:'fresh','mix:all':'daily'};for(const f of ['rock','pop','hiphop','soul','country','dance','jazz','classical','latin','reggae','gospel'])MIXC['mix:'+f]=f;for(const f of ['wind','chill','focus','happy','drive','workout','deep','new'])MIXC['mood:'+f]=f;
