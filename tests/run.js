@@ -118,7 +118,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const why = await S(page, () => { const st = { id: 'x', name: 'Rabbit hole', seeds: [{ type: 'artist', a: 'Khruangbin' }], trail: ['Mac DeMarco', 'Khruangbin'], adv: 50, queue: [] }, T = (t, a, o) => mkTrack(t, a, o);
       const rh = [T('August 10', 'Khruangbin', { src: 'own' }), T('Kept Song', 'Mac Fan', { src: 'fans', by: 'Chamber of Reflection', sa: artistKey('Mac DeMarco') }), T('New Song', 'A Friend', { src: 'sim', by: 'August 10', sa: artistKey('Khruangbin') })].map(c => whyText(st, c));
       const s2 = { id: 'y', name: 'Taylor', seeds: [{ type: 'artist', a: 'Taylor Swift' }], adv: 50, queue: [] }, it = (t, n) => ({ t, a: 'Taylor Swift', alb: 'reputation', d: '2017-11-10', n });
-      const big = T('Delicate', 'Taylor Swift', { src: 'own', rank: 16, dc: 1, r: 'mbid-delicate', it: it('Delicate') }); CACHE.set('pop', 'mbid-delicate', 717369); const deep = T('Dress', 'Taylor Swift', { src: 'own', rank: 30, dc: 1, it: it('Dress') });
+      const big = T('Delicate', 'Taylor Swift', { src: 'own', rank: 16, dc: 1, r: 'mbid-delicate', it: it('Delicate') }); CACHE.set('pop', 'mbid-delicate', 5.9); const deep = T('Dress', 'Taylor Swift', { src: 'own', rank: 30, dc: 1, r: 'mbid-dress', it: it('Dress') }); CACHE.set('pop', 'mbid-dress', 5.1); addCand(s2, big);
       return [...rh, whyText(s2, big), whyText(s2, deep)]; });
     eq(why.join(' | '), 'Rabbit hole · from Khruangbin | Rabbit hole · from Mac DeMarco | Rabbit hole · from Khruangbin | From reputation (2017) | Deep cut from reputation (2017)', 'a stop is an artist, never a song title; a big song is not a deep cut');
     /* the station runs dry with no internet: the button in the message opens Tune */
@@ -1824,7 +1824,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['25 Dec review: a kind of music starts from the artists who define it, and the 50s are the 50s'] = async () => {
     const { ctx, page } = await open({ test: { fast: true }, mock: { audioSeconds: 60 } });
     /* a made-up ListenBrainz: 0-15 is what everyone plays, 60-100 almost nobody. One famous band is only a little bit of the kind */
-    const r = await S(page, async () => { const o = { asks: [] }, W = [['Famous A', 9e6, .5, 5], ['Famous B', 8e6, .5, 5], ['Famous C', 7e6, .5, 5], ['Stones', 4e7, .05, 5], ['Small D', 5e5, .8, 30], ['Small E', 4e5, .8, 30], ['Techno Nobody', 40, .9, 80]], g0 = getJSON, f0 = window.fetch;
+    const r = await S(page, async () => { delete TAGTOP.shoegaze; /* as a kind without a list */ const o = { asks: [] }, W = [['Famous A', 9e6, .5, 5], ['Famous B', 8e6, .5, 5], ['Famous C', 7e6, .5, 5], ['Stones', 4e7, .05, 5], ['Small D', 5e5, .8, 30], ['Small E', 4e5, .8, 30], ['Techno Nobody', 40, .9, 80]], g0 = getJSON, f0 = window.fetch;
       getJSON = async (u, x) => { if (/lb-radio\/tags/.test(u)) { const q = new URL(u).searchParams, lo = +q.get('pop_begin'), hi = +q.get('pop_end'); o.asks.push(lo + '-' + hi); return W.map((w, i) => [w, i]).filter(([w]) => w[3] >= lo && w[3] < hi).map(([, i]) => ({ recording_mbid: 'r' + i })); }
         if (/metadata\/recording/.test(u)) { const out = {}; for (const id of new URL(u).searchParams.get('recording_mbids').split(',')) { const w = W[+id.slice(1)]; if (w) out[id] = { artist: { artists: [{ name: w[0], artist_mbid: 'm' + w[0] }] }, recording: { first_release_date: '1965' }, tag: { artist: [{ tag: 'shoe-gaze', count: Math.round(w[2] * 100), artist_mbid: 'm' + w[0] }, { tag: 'thinkind', count: Math.round(w[2] * 100), artist_mbid: 'm' + w[0] }, { tag: 'pop', count: Math.round(200 - w[2] * 200), artist_mbid: 'm' + w[0] }] } }; } return out; }
         return g0(u, x); };
@@ -2283,6 +2283,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await noOverflow(page, 'station sheet'); await shot(page, 'phone-save-choices');
     await ctx.close();
   };
+  tests['27 Dec: a number one hit is never called a deep cut, and an album of No. 1\u2019s gives a song no year'] = async () => {
+    const { ctx, page } = await open({}); await page.waitForSelector('#v-start.on');
+    /* what the services said on 27 Dec: title, album, year, place among the artist's songs, dc, plays (log10) */
+    const r = await S(page, () => { const say = (a, big, L) => { const st = { id: 'dp' + a, name: a + ' radio', seeds: [{ type: 'artist', a }], adv: 0, queue: [], energy: 3 }, mk = ([t, alb, y, rank, dc, pop]) => { const r = 'dp-' + a + t; if (pop) CACHE.set('pop', r, pop); const c = addCand(st, mkTrack(t, a, { src: 'own', rank, r: pop ? r : '', it: { t, a, alb, d: y + '-02-01', n: 3, g: 'Soul' } })); if (dc != null) c.dc = dc; return c; }; mk(['Their Biggest', 'Big Album', 1990, 0, 0, big]); return L.map(x => whyText(st, mk(x))); };
+      return { kl: say('Kendrick Lamar', 6.5, [['All The Stars', 'Black Panther: The Album', 2018, 7, 0, 2.4], ['Alright', 'To Pimp a Butterfly', 2015, 17, 0, 5.3], ['PRIDE.', 'DAMN.', 2017, 8, 0, 3.3], ['squabble up', 'GNX', 2024, 5, 0, 4.9], ['King Kunta', 'To Pimp a Butterfly', 2015, 12, 0, 5.2]]),
+        su: say('The Supremes', 5.3, [['Stop! In the Name of Love', 'More Hits by The Supremes', 1965, 17, 0, 2.8], ['You Keep Me Hangin\u2019 On', 'Diana Ross & The Supremes: The No. 1\u2019s', 1997, 13, 0, 5]]),
+        rh: say('Radiohead', 6.4, [['Decks Dark', 'A Moon Shaped Pool', 2016, 37, 0, 4.8]]), bm: say('Bob Marley', 6, [['Forever Loving Jah', 'Uprising', 1980, 25, 1, 5], ['Zimbabwe', 'Survival', 1979, 22, 1, 5]]),
+        /* one sign only: nobody counted it; or everything of theirs is about as little played */
+        one: say('Cassandra Jenkins', 3.7, [['Uncounted', 'Some Album', 2021, 30, 1, 0], ['As Played As The Rest', 'Some Album', 2021, 30, 1, 3.4]]) }; });
+    ok(![...r.kl, ...r.su, ...r.one].some(x => /Deep cut/i.test(x)), 'hits, and songs with only one sign, are not called deep cuts: ' + JSON.stringify(r));
+    ok(/^(Track 3 of|From) To Pimp a Butterfly \(2015\)$/.test(r.kl[1]), 'the plain line names the album and year: ' + r.kl[1]);
+    ok([...r.rh, ...r.bm].every(x => /^Deep cut from /.test(x)), 'true deep cuts keep the words: ' + JSON.stringify([r.rh, r.bm]));
+    ok(/1965/.test(r.su[0]) && !/1997|No\. 1/.test(r.su[1]), 'More Hits is a normal album with its year; The No. 1\u2019s gives neither: ' + JSON.stringify(r.su));
+    await ctx.close();
+  };
   tests['25 Dec review: deep cuts are deep, hits are hits, a small station spreads its artists, and one song by two names is one song'] = async () => {
     const { ctx, page } = await open({ test: { fast: true, noBrief: true, noDzTop: true }, mock: { audioSeconds: 60 } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await settled(page);
@@ -2568,6 +2583,31 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /* a saved station learns its kind again, once */
     const o2 = await open({ store: { v: 1, stations: [{ id: 'g1', sk: 'a|grupo', name: 'Grupo', g: 'música mexicana', lang: '', seeds: [{ type: 'artist', a: 'Grupo' }], adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] }] } });
     ok(await S(o2.page, () => DB.stations[0].g === undefined && DB.stations[0].lang === undefined && DB.gm === 1), 'a station saved with the old table learns its kind and language again'); await o2.ctx.close();
+  };
+  tests['27 Dec: when Apple says a waiting song is of a far kind, it is swapped before it plays'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const r = await S(page, async () => { const st = curSt(), rt = rtOf(st), o = {}; TEST.noRandom = true; st.g = 'hiphop'; st.lang = ''; st.plays = 9; rt.dzK = new Set(['named act']);
+      const T = (a, L) => { CACHE.set('atag', artistKey(a), L.map((x, i) => [x, 5 - i])); TAGV++; }, K = { 'Bar Song': 'Country', 'Danish One': 'Electronic', 'Named Country': 'Country', 'Liked Country': 'Country', 'Placed Country': 'Country', 'Soul One': 'R&B/Soul', 'Rap One': 'Hip-Hop/Rap', 'Film One': 'Soundtrack' };
+      const real = ensureIT; let asked = 0; ensureIT = async c => { if (c.it) return c.it; asked++; c.it = { t: c.t, a: c.a, g: K[c.t] || 'Hip-Hop/Rap', alb: '', art: '', d: '2024-01-01' }; return c.it; };
+      const mk = (t, a, x) => { T(a, ['hip hop', 'pop rap', 'trap']); return addCand(st, mkTrack(t, a, Object.assign({ src: 'fans', rank: 3, by: 'Dreams' }, x))); }, one = async c => { const q0 = Array.from({ length: 12 }, (x, i) => mk('Fine ' + i, 'Rapper ' + i)); st.queue = [c, ...q0]; await kindAhead(st, tok); return st.queue.includes(c); };
+      for (const s of rt.cands.values()) if (s.src === 'own' || s.src === 'seed') s.it = { t: s.t, a: s.a, g: 'Hip-Hop/Rap', alb: '', art: '' };
+      const danish = mk('Danish One', 'Future 3'); CACHE.set('atag', artistKey('Future 3'), [['dance and electronica', 2]]); TAGV++;
+      const bar = mk('Bar Song', 'Crossover Act');
+      o.bar = await one(bar); o.full = st.queue.length; o.back = scoreC(st, bar, { ex: new Set(), last: '', cnt: {}, relax: false }); o.danish = await one(danish);
+      o.stay = [await one(mk('Named Country', 'Named Act')), await one(Object.assign(mk('Placed Country', 'Placed Act'), { pin: 1 })), await one(mk('Soul One', 'Soul Act')), await one(mk('Rap One', 'Rap Act')), await one(mk('Film One', 'Film Act'))];
+      const lk = mk('Liked Country', 'Liked Act'); DB.liked[lk.k] = { t: lk.t, a: lk.a, ts: 1, sid: 'elsewhere', so: 1 }; o.stay.push(await one(lk));
+      /* a like on that artist here brings them back; so does a station whose own artist plays both kinds */
+      st.kp = { [artistKey('Crossover Act')]: 1 }; o.after = scoreC(st, bar, { ex: new Set(), last: '', cnt: {}, relax: false }) > 0; delete st.kp;
+      const own = [...rt.cands.values()].filter(c => c.src === 'own').slice(0, 2); own.forEach(c => { c.it = Object.assign({}, c.it, { g: 'Country' }); }); o.cross = kindFar(st, bar);
+      asked = 0; for (let i = 0; i < 12; i++) st.queue[i] = mk('Fresh ' + i, 'New Rapper ' + i); await kindAhead(st, tok); o.asked = asked;
+      ensureIT = real; TEST.noRandom = false; return o; });
+    eq([r.bar, r.danish].join(), 'false,false', 'a country hit, and an electronic act few people have tagged, leave before they play');
+    ok(r.full >= 12 && r.back < 0, 'another song takes the place, and the same one does not come straight back: ' + JSON.stringify([r.full, r.back]));
+    eq(r.stay.join(), 'true,true,true,true,true,true', 'one a service names as similar, one you placed, a near kind, the same kind, a film song and one you like all stay');
+    ok(r.after === true && r.cross === false, 'a like on that artist brings them back, and a station whose own artist plays that kind keeps it');
+    eq(r.asked, 3, 'only the next three songs are looked up');
+    await ctx.close();
   };
   tests['25 Dec review: a station that sings in one language stays in it, asks for more songs in it, and never leans on one album'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
@@ -3391,7 +3431,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(deep.filter(x => (x.src === 'own' && x.rank >= 10) || (x.src === 'fans' && x.rank >= 35) || (x.src === 'sim' && x.rank >= 8)).length >= 5, 'Deep cuts picks lesser-played songs: ' + deep.map(x => x.src + x.rank).join(' '));
     ok(/Deep cuts · /.test(await modeLine(page)), 'mode line updates');
     const own = deep.find(x => x.src === 'own');
-    if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); Object.assign(st.queue[0], { dc: 1, rank: 20 }); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
+    if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); Object.assign(st.queue[0], { dc: 1, rank: 20, r: 'mode-deep' }); CACHE.set('pop', 'mode-deep', 4); const big = [...rtOf(st).cands.values()].find(c => c.src === 'own' && c.k !== k); big.r = big.r || 'mode-big'; CACHE.set('pop', big.r, 5.5); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
       ok(/^Deep cut$/.test(await text(page, '#why')), 'deep cut why line: ' + await text(page, '#why')); await openSt(page); await page.waitForSelector('#sheet.show'); }
     /* Discovery */
     await page.click('#pop [data-v="1"]');
@@ -3403,7 +3443,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.click('#pop [data-v="2"]');
     ok(await S(page, () => !window.__cy.curSt().deep && !window.__cy.curSt().hits) && /^Mixed: /.test(await toastText(page)), 'Mixed: neither');
     await page.click('#adv [data-v="100"]');
-    ok(/Surprise me: About 8 new artists an hour/.test(await toastText(page)), 'slider toast: ' + await toastText(page));
+    ok((await toastText(page)).startsWith('Surprise me: ' + await S(page, () => advSub(curSt()))) && await S(page, () => lineNew(curSt()) >= 6), 'slider toast counts the new line: ' + await toastText(page));
     const disc = await queue(page);
     const known = await S(page, () => Object.entries(window.__cy.DB.artists).filter(([k, a]) => a.p >= 2 || a.w > 0).map(x => x[0]));
     ok(disc.filter(x => !known.includes(mock.norm(x.a).replace(/^the /, ''))).length >= 5, 'Discovery brings artists you have not played');
@@ -5458,6 +5498,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const wk = await S(page, () => { closeSheet(); const st = curSt(), T = () => ({ n: 26, s: 13, t: { 'g:hiphop': [14, 11], 'g:rock': [12, 2] } }), go = (d, q) => { ASK = null; st.tl = T(); DB.asked = { t: nowMs() - d * DAY, q: { [st.id + 'g:hiphop']: nowMs() - q * DAY } }; askOpen(st); const r = !!ASK; ASK = null; askDraw(); return r; }; return [go(3, 99), go(8, 30), go(8, 61)].join(); });
     eq(wk, 'false,false,true', 'one question a week, the same one not again for 60 days'); await ctx.close();
   };
+  tests['27 Dec: a station you skip most of is asked about: a pattern found earlier is not forgotten, and without one Cyren offers Try four songs'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
+    await search(page, 'Fleetwood Mac'); await page.locator('#results .row').first().click(); await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.now && s.queue.length >= 5; }, null, { timeout: 9000 }); await sleep(600);
+    /* Fleetwood Mac radio on 27 Dec: every 70s song skipped, 12 of the first 20, then 21 of 34 */
+    const o = await S(page, () => { const st = curSt(), o = {}, mk = d => ({ k: 'x' + Math.random(), t: 'T', a: 'Zed', it: { g: 'Rock', d, t: 'T', a: 'Zed' } }), hear = (d, n, s) => { for (let i = 0; i < n; i++) tally(st, mk(d), !!s); }, ask = () => { ASK = null; askOpen(st); const r = ASK && ASK.q.w; ASK = null; askDraw(); return r || '-'; }, zero = () => { delete st.tl; delete st.tq; DB.asked = null; }; st.g = 'rock'; delete st.kw; delete st.dk;
+      zero(); hear('1977-01-01', 12, 1); hear('1994-01-01', 4); hear('1985-01-01', 4); hear('1977-01-01', 9, 1); hear('1994-01-01', 5); o.n = [st.tl.n, st.tl.t['d:1970'][1]].join(); o.kept = ask(); o.again = ask();
+      zero(); hear('1977-01-01', 12, 1); hear('1994-01-01', 4); hear('1985-01-01', 4); hear('1977-01-01', 34, 0); o.over = ask();
+      zero(); hear('1977-01-01', 15, 1); hear('1985-01-01', 14, 1); hear('1994-01-01', 1); o.fix = ask(); hear('1977-01-01', 30, 1); o.week = ask(); if (!DB.asked) return o; DB.asked.t -= 8 * DAY; o.sixty = ask(); DB.asked.q[st.id + 'x:fix'] -= 61 * DAY; o.later = ask();
+      zero(); hear('1977-01-01', 5, 1); hear('1985-01-01', 5, 1); hear('1994-01-01', 10); o.half = ask(); zero(); hear('1977-01-01', 9, 1); hear('1985-01-01', 10, 1); o.few = ask();
+      zero(); hear('1977-01-01', 15, 1); hear('1985-01-01', 14, 1); st.kind = 'playlist'; o.list = ask(); delete st.kind; return o; });
+    eq(o.n, '34,21', 'the count is the one David’s panel saw'); eq([o.kept, o.again].join(), 'd:1970,-', 'the pattern found at song 20 is asked about, once');
+    eq(o.over, '-', 'not when you have come round to those songs since');
+    eq([o.fix, o.week, o.sixty, o.later].join(), 'x:fix,-,-,x:fix', 'with no pattern the question is about the station; one a week, the same one not again for 60 days');
+    eq([o.half, o.few, o.list].join(), '-,-,-', 'not for half the songs, not before 20 songs, never on a playlist');
+    await S(page, () => { const st = curSt(); st.tl = { n: 20, s: 14, t: {}, l: '11111011110110110101' }; delete st.tq; DB.asked = null; ASK = null; openStation(st, true); }); await page.waitForSelector('#askC:not([hidden])'); await sleep(300);
+    eq((await text(page, '#askC')).replace(/\s+/g, ' ').trim(), 'This station is not landing. Want to fix it? Try four songs It’s fine', 'one plain question');
+    for (const [w, h, f] of [[411, 960, 'fold-closed'], [884, 1000, 'fold-open'], [390, 844, 'phone']]) { await page.setViewportSize({ width: w, height: h }); await sleep(400); ok(await S(page, () => { const r = e => document.querySelector(e).getBoundingClientRect(), a = r('#askC'), c = r('#art'); return a.left >= c.left - 1 && a.right <= c.right + 1 && a.bottom <= c.bottom && a.top >= c.top - 1 && [...document.querySelectorAll('#askC button')].every(b => b.offsetHeight >= 44); }), 'the card sits on the cover at ' + w); await shot(page, 'askfix-' + f); }
+    await page.click('#askC .yes'); await page.waitForSelector('#sheet.show #tuneList'); ok(await page.locator('#askC').isHidden(), 'yes opens Try four songs'); await page.click('#sheetClose'); await sleep(300);
+    const q0 = await S(page, () => { const st = curSt(); DB.asked = null; st.tl = { n: 20, s: 14, t: {}, l: '11111011110110110101' }; ASK = null; askOpen(st); return JSON.stringify([st.kw, st.dk, st.energy, st.queue.map(q => q.k)]); }); await page.click('#askC [data-ask=no]');
+    ok(await S(page, q => document.getElementById('askC').hidden && !document.querySelector('#sheet.show') && JSON.stringify([curSt().kw, curSt().dk, curSt().energy, curSt().queue.map(x => x.k)]) === q, q0), 'It’s fine changes nothing');
+    await ctx.close();
+  };
   tests['wild3: Thirty Nights: one song of a new kind each evening, a step deeper when you like it, and a station of your own at the end'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
     const L = await S(page, () => { const o = {}, W = /\b(fuck|shit|bitch|nigg|hoe|ass|damn)/i; for (const k in NIGHTS) { DB.t30 = { k }; const R = NIGHTS[k].split('\n').map(l => l.split('|')); o[k] = [R.length >= 40, R.every(r => r.length === 7 && +r[3] >= 1 && +r[3] <= 10 && r[5].split(',').every(f => FEELS.includes(f)) && !W.test(r[0])), new Set(R.map(r => keyOf(r[0], r[1]))).size === R.length, t30List(k).slice(0, 6).every(x => x.d === 1)].join(); }
@@ -6779,7 +6841,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.fill('#q', 'drive');
     const now = await rows();
     ok(now[0] === '#Yours' && now[1] === 'Night Drive' && now.includes('#On Cyren') === await S(page, () => moodSeeds().length >= 2), 'your station is there before any answer: ' + JSON.stringify(now));
-    await page.fill('#q', 'nigt drive'); eq((await rows())[1], 'Night Drive', 'one wrong letter is forgiven');
+    await page.fill('#q', 'nigt drive'); ok(!(await rows()).includes('Night Drive'), 'a wrong letter waits for the answer'); await page.waitForSelector('#results:not([aria-busy]) [data-loc]'); eq((await rows())[1], 'Night Drive', 'one wrong letter is forgiven when nothing fits better');
     await page.fill('#q', 'mid'); eq((await rows()).slice(0, 2).join(), '#On Cyren,Midnight Silk', 'an On the air station by the start of a word');
     await page.fill('#q', 'nitn'); ok(!(await rows()).includes('Midnight Silk'), 'two wrong letters are not');
     await page.fill('#q', 'japa'); ok((await rows()).includes('Japan'), 'a country');
@@ -6795,6 +6857,51 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.fill('#q', 'night'); await page.click('#results [data-loc]'); await page.waitForFunction(id => curView === 'playing' && window.__cy.curSt().id === id, was);
     eq(await S(page, () => document.getElementById('q').value), '', 'the box is empty again');
     await S(page, () => { cyMedia('pause'); location.hash = 'start'; }); await page.waitForSelector('#v-start.on'); await page.fill('#q', 'night'); await page.click('#results [data-loc]'); await page.waitForFunction(() => curView === 'playing' && !au.paused, null, { timeout: 8000 }); ok(true, 'and one that was paused starts to sound again');
+    await ctx.close();
+  };
+  /* the server's Deezer answers: artist(q) gives [name, followers] */
+  const deezer = (ctx, artist) => ctx.route(/\/Cyren\/api\/dz\/search\/(artist|album)/, r => { const u = new URL(r.request().url()), L = /album/.test(u.pathname) ? [] : (artist(u.searchParams.get('q')) || []).map(([name, nb_fan], i) => ({ id: 900 + i, name, nb_fan })); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ data: L }) }); });
+  const srRows = page => S(page, () => [...document.querySelectorAll('#results>li')].map(l => l.querySelector('h3') ? '#' + l.textContent.trim() : (l.querySelector('[data-pick]') ? l.querySelector('[data-pick]').dataset.ty + ':' : 'loc:') + (l.querySelector('.meta b') || l).textContent.trim() + (l.querySelector('[data-ty=song] small') ? '/' + l.querySelector('small').textContent : '')));
+  tests['27 Dec: a famous song is on top, not a nobody of the same name, and the singer who made it famous comes first'] = async () => {
+    const { ctx, page } = await open({ store: { v: 1, stations: [], tok: 't' } });
+    /* what Apple and Deezer said on 27 Dec */
+    const IT = { 'mr brightside': [['Mr. Brightside', 'Sydney Rose'], ['Mr. Brightside', 'The Killers'], ['Mr. Brightside', 'The Whiskey Brothers']], 'blinding lights': [['Blinding Lights (Remix)', 'The Weeknd & ROSALÍA'], ['Blinding Lights', 'Teddy Swims'], ['Blinding Lights', 'KIDZ BOP Kids'], ['Blinding Lights', 'The Weeknd']], wonderwal: [['Wonderwall', 'Oasis'], ['Wonderwall', 'Ryan Adams']], 'shape of you': [['Shape of You', 'Ed Sheeran']], air: [['Air', 'Men I Trust']], fazerdaz: [['Lucky Girl', 'Other Act']], low: [['Low', 'Flo Rida']] };
+    const DZ = { 'mr brightside': [['The Killers', 2255415], ['Mr. Brightside', 107], ['Mr brightside', 2]], 'blinding lights': [['The Weeknd', 14905091], ['Blinding Lights', 1446]], wonderwal: [['Wonderwall', 4527]], 'shape of you': [['Ed Sheeran', 21021910], ['State Of You', 40]], air: [['Air', 346000]], fazerdaz: [['Fazerdaze', 5665]], low: [['Low', 23055], ['Flo Rida', 4755332]] };
+    await apple(ctx, q => IT[q]); await deezer(ctx, q => DZ[q]); await page.waitForSelector('#v-start.on');
+    const top = async q => { await search(page, q); return (await srRows(page)).filter(x => /^(artist|song)/.test(x)); };
+    let L = await top('mr brightside'); eq(L[0], 'song:Mr. Brightside/The Killers', 'Mr. Brightside: the song, by The Killers'); eq(L[L.length - 1], 'artist:Mr. Brightside', 'the act of that name waits below the songs'); await shot(page, 'search-brightside');
+    L = await top('blinding lights'); eq(L[0], 'song:Blinding Lights/The Weeknd', 'Blinding Lights: The Weeknd before Teddy Swims');
+    eq((await top('wonderwal')).filter(x => /^artist/.test(x)).length, 0, 'a nobody called like the song you meant is not offered'); eq((await top('shape of you'))[0], 'song:Shape of You/Ed Sheeran', 'nor is State Of You');
+    eq((await top('air'))[0], 'artist:Air', 'a band many people follow stays on top of a song of that name'); eq((await top('fazerdaz'))[0], 'artist:Fazerdaze', 'a small band spelled wrong still shows, when no song has that name'); eq((await top('low'))[0], 'artist:Low', 'Low too');
+    /* an artist with no songs at all is not blamed on the connection */
+    ok(/Try a song, or another artist/.test(fs.readFileSync(path.join(__dirname, '../www/index.html'), 'utf8')), 'nothing found says so');
+    await ctx.close();
+  };
+  tests['27 Dec: everyday words lead to what Cyren has for them, and a real hit of that name stays on top'] = async () => {
+    const used = { v: 1, tok: 't', stations: [], artists: { queen: { n: 'Queen', w: 2, p: 5 }, abba: { n: 'ABBA', w: 2, p: 5 }, muse: { n: 'Muse', w: 1, p: 5 } } };
+    const WANT = [['music for studying', 'Focus,Rainy Window Beats', 'Rainy Window Beats'], ['study', 'Focus,Rainy Window Beats', 'Rainy Window Beats'], ['homework', 'Focus,Rainy Window Beats', 'Rainy Window Beats'], ['chill', 'Easy going', 'Gold Thread'], ['coffee shop music', 'Easy going', 'Gold Thread'], ['sleep', 'Wind down', 'Rainy Window Beats'], ['bedtime', 'Wind down', 'Rainy Window Beats'], ['gym', 'Workout', 'Chrome Heart Club'], ['running playlist', 'Workout', 'Chrome Heart Club'], ['road trip', 'Drive', 'Afterglow Freeway'], ['party', 'Chrome Heart Club', 'Chrome Heart Club'], ['dinner party jazz', 'Blue Hour Room', 'Blue Hour Room'], ['jazz night', 'Blue Hour Room', 'Blue Hour Room'], ['rainy day', 'Rainy Window Beats', 'Rainy Window Beats'], ['sad songs', '', ''], ['songs to cry to', '', '']];
+    for (const [i, store] of [[1, used], [2, { v: 1, tok: 't', stations: [] }]]) {
+      const { ctx, page } = await open({ store }); await deezer(ctx, q => q === 'party' ? [['Exam Party', 12]] : q === 'happy' ? [['Pharrell Williams', 3000000]] : []);
+      await apple(ctx, q => q === 'happy' ? [['Happy', 'Someone Else'], ['Happy', 'Pharrell Williams']] : [['Rainy Day', 'Exam Study'], ['Study Time', 'Study Piano']]); await page.waitForSelector('#v-start.on');
+      const got = []; for (const w of WANT) { await search(page, w[0]); const L = await srRows(page), a = L.indexOf('#On Cyren'), b = L.indexOf('#All music'); got.push([w[0], a < 0 ? '' : L.slice(a + 1, b < 0 ? undefined : b).map(x => x.slice(4)).join(), a > 0 || L.findIndex(x => /^build/.test(x)) > L.findIndex(x => /^song/.test(x)) || !L.some(x => /^build/.test(x)) ? 'order' : ''].join('|')); if (i === 1 && w[0] === 'study') await shot(page, 'search-study'); }
+      eq(got.join('; '), WANT.map(w => [w[0], w[i], ''].join('|')).join('; '), i === 1 ? 'each word finds its mood or station on top, the offer to build one before the songs' : 'and for a new listener an On the air station stands in');
+      await search(page, 'happy'); const H = await srRows(page); eq(H[0], 'song:Happy/Pharrell Williams', 'a known hit of that very name stays on top'); ok(H[1] === '#On Cyren' && /^loc:/.test(H[2]), 'the mood right below it: ' + JSON.stringify(H.slice(0, 4)));
+      eq(await S(page, () => ['party in the usa', 'work from home', 'running up that hill', 'sleep on the floor', 'rain on me', 'fast car', 'dancing queen', 'coffee and tv', 'summer of 69', 'dreams'].filter(q => wishOf(q)).join()), '', 'a title is left alone');
+      if (i === 1) { await search(page, 'study'); await page.click('#results [data-ty=loc]'); await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'mood:focus'; }, null, { timeout: 8000 }); ok(!(await S(page, () => DB.recent)).includes(undefined), 'a tap opens the mood'); }
+      await ctx.close();
+    }
+  };
+  tests['27 Dec: an artist typed in their own alphabet is offered, and three slips in the list are gone'] = async () => {
+    const { ctx, page } = await open({ store: { v: 1, tok: 't', stations: [], liked: { 'someone|kinda love it': { t: 'Kinda Love It', a: 'Someone', ts: 1, sid: '' } } } }); await deezer(ctx, () => []);
+    const n = (k, a) => Array.from({ length: k }, (_, i) => ['Song ' + i, a]);
+    await apple(ctx, q => q === '宇多田ヒカル' ? [...n(5, 'Hikaru Utada'), ['First Love', 'Cover Act'], ['Automatic', 'Other']] : q === '夜空' ? [...n(4, 'One Act'), ...n(4, 'Two Act')] : q === 'acdc' ? n(3, 'AC/DC') : /^rage/.test(q) ? n(3, 'Rage Against the Machine') : q === 'bieber' ? [['10,000 Hours', 'Dan + Shay & Justin Bieber'], ['Sorry', 'Justin Bieber']] : q === 'marley' ? [['Jamming', 'Bob Marley & The Wailers'], ['Turn Your Lights', 'Bob Marley']] : q === 'kino' ? n(2, 'Kino') : q === 'kimda' ? [['Else', 'Else']] : null);
+    await page.waitForSelector('#v-start.on'); const see = async q => { await search(page, q); return srRows(page); };
+    await see('宇多田ヒカル'); eq((await page.locator('#results .net .row').first().innerText()).replace(/\s+/g, ' ').trim().replace(/^HU /, ''), 'Hikaru Utada Artist station. Showing Hikaru Utada', 'the artist comes first'); await shot(page, 'search-utada');
+    ok(!(await see('夜空')).some(x => /^artist/.test(x)), 'a title two acts sing brings no artist');
+    ok(!(await see('acdc')).some(x => /^build/.test(x)) && !(await see('rage against the machine')).some(x => /^build/.test(x)), 'no offer to build a station when the artist typed is on top');
+    eq((await see('bieber')).filter(x => /^artist/.test(x)).join(), 'artist:Justin Bieber', 'two artists together are not one'); eq((await see('marley')).filter(x => /^artist/.test(x)).length, 2, 'a band and its singer both stay');
+    let K = await see('kino'); eq(K[0], 'artist:Kino', 'the band Kino, not a liked song with nearly those letters: ' + JSON.stringify(K)); K = await see('kimda'); ok(K.includes('loc:Kinda Love It'), 'a slip in your own things is still forgiven when nothing fits better'); 
+    eq(await S(page, () => [wordFit('Kinda Love It', 'minda'), wordFit('Kinda Love It', 'kimda')].join()), '9,5', 'but the first letter must be right');
     await ctx.close();
   };
   tests['search5: play one searched song next, or add it to the station, without leaving it'] = async () => {
@@ -6845,11 +6952,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.fill('#kindQ', 'shoeg'); await page.click('#kindL [data-kind=Shoegaze]'); ok(await page.evaluate(() => curView === 'playing' || location.hash === '#playing'), 'a tap opens the player');
     await ctx.close();
   };
+  tests['27 Dec: a kind of music starts at once from its well-known artists, and the lesser-known join when their list arrives'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    const none = await S(page, () => TAGS.filter(t => kindTop(t, '').length < 3)); eq(none.join(), '', 'every kind on Explore has its artists');
+    ok(await S(page, () => TAGS.every(t => { const L = kindTop(t, '').map(artistKey); return new Set(L).size === L.length; })), 'none named twice');
+    /* the list is slow, as on a poor connection */
+    await S(page, () => { TAGTOP.shoegaze = ['Fleetwood Mac', 'Oasis', 'Radiohead', 'Coldplay', 'The Killers']; window.__go = 0; const g = getJSON; getJSON = async (u, o) => { if (/lb-radio\/tags/.test(u)) while (!window.__go) await sleep(30); return g(u, o); };
+    });
+    await page.waitForSelector('#v-start.on'); await S(page, () => { tagStation('Shoegaze', ''); });
+    await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'tag:shoegaze' && s.now && !s.tuning; }, null, { timeout: 6000 }).catch(() => {});
+    const a = await S(page, () => { const s = window.__cy.curSt(); return { go: window.__go, now: s && s.now && s.now.k, seeds: s ? s.seeds.map(x => x.a).join() : '' }; }); ok(a.go === 0 && a.now, 'the first song is there before the list: ' + JSON.stringify(a)); eq(a.seeds, 'Fleetwood Mac,Oasis,Radiohead', 'from three well-known artists');
+    await waitQueue(page, 3); await page.waitForFunction(() => !rtOf(window.__cy.curSt()).loading, null, { timeout: 8000 }); const q0 = await S(page, () => window.__cy.curSt().queue[0].k);
+    await S(page, () => { window.__go = 1; }); await page.waitForFunction(() => window.__cy.curSt().seeds.length === 5, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => !rtOf(window.__cy.curSt()).loading, null, { timeout: 8000 }); await page.waitForTimeout(400);
+    const b = await S(page, () => { const s = window.__cy.curSt(); return { n: s.seeds.length, now: s.now.k, q0: s.queue[0].k, pin: !!s.queue[0].pin, kind: (s.tagA || []).length, all: s.seeds.every(x => s.tagA.includes(artistKey(x.a))), tags: s.seeds.map((x, i) => seedTag(s, i)).join('') }; });
+    ok(b.n === 5 && b.all && !b.tags, 'then two more join, as artists of the kind: ' + JSON.stringify(b)); ok(b.now === a.now && b.q0 === q0 && !b.pin, 'the song playing and the next one stay: ' + JSON.stringify([a.now, b.now, q0, b.q0, b.pin])); ok(b.kind > 5, 'the kind knows all its artists');
+    await ctx.close();
+  };
   tests['search8: a kind opens the player at once, one row a song, albums, recents that play'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 4); const was = await S(page, () => window.__cy.curSt().id);
     /* the answer is slow: the player is there meanwhile, and its buttons do nothing */
-    await S(page, () => { const g = getJSON; window.__go = 0; getJSON = async (u, o) => { if (/lb-radio\/tags/.test(u)) while (!window.__go) await sleep(30); return g(u, o); }; });
+    await S(page, () => { const g = getJSON; window.__go = 0; /* two kinds without a list of their own, so they wait for the answer */ delete TAGTOP.shoegaze; delete TAGTOP.vaporwave; getJSON = async (u, o) => { if (/lb-radio\/tags/.test(u)) while (!window.__go) await sleep(30); return g(u, o); }; });
     await page.goto(page.url().split('#')[0] + '#start'); await search(page, 'shoegaze'); await page.click('#results [data-ty=tag]');
     await page.waitForFunction(() => curView === 'playing' && document.getElementById('title').textContent === 'Tuning in…', null, { timeout: 1500 }); eq(await page.locator('#stName').innerText(), 'Shoegaze radio', 'the player opens before the answer, named'); await shot(page, 'tuning-in');
     const snap = () => S(page, () => JSON.stringify([Object.keys(window.__cy.DB.liked).length, window.__cy.DB.hist.length, window.__cy.curSt().queue.length, document.getElementById('sheet').classList.contains('show')]));
@@ -6877,11 +7001,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await o.ctx.route(/\/Cyren\/api\/dz\//, r => { const u = r.request().url(); if (/search\/album/.test(u)) return old ? r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: 'Not found' }) : J(r, { data: /rumours/i.test(u) ? [{ id: 9, title: 'Rumours (Super Deluxe)', artist: { id: 3, name: 'Fleetwood Mac' }, cover_medium: '' }] : /slide/.test(u) ? [{ id: 8, title: 'Slide', artist: { id: 4, name: 'Unknown' } }] : [] });
       if (/search\/artist/.test(u)) return J(r, { data: [{ id: 3, name: 'Fleetwood Mac', nb_fan: 5e6 }, { id: 4, name: 'Unknown', nb_fan: 12 }] }); if (/album\/9/.test(u)) return J(r, { id: 9, title: 'Rumours', release_date: '1977-02-04', artist: { id: 3, name: 'Fleetwood Mac' }, tracks: { data: ['Second Hand News', 'Dreams', 'Never Going Back Again'].map((t, i) => ({ id: 50 + i, title: t, readable: true, preview: 'x', artist: { id: 3, name: 'Fleetwood Mac' }, track_position: i + 1, duration: 200 })) } }); return J(r, { data: [] }); });
     await o.ctx.route(/\/api\/dzp\//, r => r.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: mock.wav(60) }));
-    await apple(o.ctx, q => /rumours|slide|rainy/i.test(q) ? [['Rumours', 'Someone'], ['Rumours of Glory', 'Bruce Cockburn']] : null);
+    await apple(o.ctx, q => /rumours|slide|rainy|purple/i.test(q) ? [['Rumours', 'Someone'], ['Rumours of Glory', 'Bruce Cockburn']] : null);
     await o.page.waitForSelector('#v-start.on'); await search(o.page, 'rumours'); await o.page.waitForSelector('#results [data-ty=album]');
     ok(/Album\. Fleetwood Mac, 1977/.test(await o.page.locator('#results [data-ty=album]').innerText()), 'the album row says who and when');
     await search(o.page, 'slide'); ok(!await o.page.locator('#results [data-ty=album]').count(), 'an album nobody knows is not offered');
-    await search(o.page, 'rainy sunday jazz'); eq(await o.page.locator('#results .net .row').last().locator('b').innerText(), 'Build a station from these words', 'words that name nothing offer to build a station, last'); await shot(o.page, 'search-build');
+    await search(o.page, 'rainy sunday jazz'); eq(await o.page.locator('#results .net .row').first().locator('b').innerText(), 'Build a station from these words', 'mood words offer to build a station, first'); await search(o.page, 'purple wooden bicycles'); eq(await o.page.locator('#results .net .row').last().locator('b').innerText(), 'Build a station from these words', 'words that name nothing offer it last'); await shot(o.page, 'search-build');
     old = true; await search(o.page, 'rumours of glory'); ok(await o.page.locator('#results [data-ty=song]').count() > 0 && !await o.page.locator('#results [data-ty=album]').count(), 'an older server: the songs come all the same');
     old = false; await search(o.page, 'rumours'); await o.page.click('#results [data-ty=album]'); await o.page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.id === 'album' && s.now; }, null, { timeout: 8000 });
     eq(await S(o.page, () => window.__cy.curSt().now.t + '|' + window.__cy.curSt().name), 'Second Hand News|Rumours (Super Deluxe)', 'a tap plays it from the first song');
@@ -7305,6 +7429,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(o.rain, '12,true,false,From Rainy Window Beats', 'Focus: up to one song in three from Rainy Window Beats');
     await ctx.close();
   };
+  tests['27 Dec: a mood on Familiar plays your own favorites: one song in four, never two liked in a row, and Tune counts the new artists in line'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } }); await page.waitForSelector('#v-start.on'); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await settled(page);
+    const o = await S(page, async () => { const o = {}, N = nowMs(); DB.liked = {}; DB.artists = {}; const real = loadSound;
+      const like = (t, a, en, r) => { const k = keyOf(t, a); DB.liked[k] = { t, a, r: r || 'lk-' + t, ts: N - 9 * DAY, sid: 'other' }; touchArtist(a).w = 1; if (en) CACHE.set('snd', 'lk-' + t, [90, en]); return k; };
+      for (let i = 0; i < 12; i++) like('Calm ' + i, 'Friend ' + i, 2 + i % 2); const loud = [like('Loud 1', 'Loud Friend', 9), like('Loud 2', 'Loud Friend', 8)], heard = like('Heard Yesterday', 'Friend 99', 2); DB.hist.unshift({ k: heard, t: 'Heard Yesterday', a: 'Friend 99', sid: 'x', ts: N - DAY, e: 'f' }); playN.n = -1; save();
+      const mk = (id, mood, x) => { const st = Object.assign({ id, sk: 'mood:' + mood, name: mood, energy: mood === 'workout' ? 5 : 1, mode: 'familiar', seeds: [{ type: 'artist', a: 'Friend 0' }], queue: [], past: [], aw: {}, now: null, plays: 9 }, x); DB.stations.push(st); RT[id] = Object.assign({}, rtOf(curSt()), { cands: new Map(), done: new Set(['x']), sim: [], two: new Set(), rel: null, relN: '', loading: 0, expanding: true, simDone: new Set() });
+        for (let i = 0; i < 60; i++) { const c = addCand(st, mkTrack('Famous ' + i, 'Stranger ' + i, { src: 'fans', rank: i, by: 'x', r: 'st-' + mood + i })); c.nv = 3; CACHE.set('snd', c.r, [mood === 'workout' ? 140 : 90, mood === 'workout' ? 9 : 2]); } return st; };
+      const see = st => { const q = st.queue, l = q.map(c => +!!DB.liked[c.k]), m = q.map(c => +isMine(c)); let gap = 0, worst = 0; for (const x of m) { gap = x ? 0 : gap + 1; worst = Math.max(worst, gap); } return { n: q.length, mine: m.reduce((a, b) => a + b, 0), worst, twin: l.some((x, i) => x && l[i + 1]), loud: q.some(c => loud.includes(c.k)), heard: q.some(c => c.k === heard) }; };
+      const w = mk('mw', 'wind'); moodLiked(w); fillQueue(w, 24); o.wind = see(w); o.sub = advSub(w); const nu = new Set(w.queue.map(c => artistKey(c.a)).filter(k => /stranger/.test(k))).size; o.true = `About ${Math.round(nu * 15 / w.queue.length)} new artists an hour.`;
+      const g = mk('mg', 'workout'); moodLiked(g); fillQueue(g, 12); o.gym = see(g);
+      const h = mk('mh', 'wind', { hits: 1 }), d = mk('md', 'new', { adv: 90, energy: 3 }); o.own = [moodLiked(h), moodLiked(d), mineDue(h), mineDue(d)].join();
+      /* the likes' sound arrives after the mood has opened: the line takes them in, the next song stays */
+      const later = mk('ml', 'wind'); for (let i = 0; i < 12; i++) CACHE.set('snd', 'lk-Calm ' + i, 0); moodLiked(later); fillQueue(later, 12); o.before = see(later).mine; const first = later.queue[0].k; DB.cur = 'ml'; loadSound = async ids => { for (const r of ids) if (/lk-Calm/.test(r)) CACHE.set('snd', r, [90, 3]); }; await moodLoad(later); loadSound = real; o.later = [see(later).mine >= 3, later.queue[0].k === first, see(later).twin].join();
+      return o; });
+    ok(o.wind.n === 24 && o.wind.mine >= 6 && o.wind.mine <= 12 && o.wind.worst <= 3, 'at least every fourth song is one you liked or by an artist you like: ' + JSON.stringify(o.wind));
+    ok(!o.wind.twin && !o.wind.loud && !o.wind.heard, 'never two liked in a row, never a loud one on Wind down, never one heard yesterday: ' + JSON.stringify(o.wind));
+    ok(o.gym.loud, 'Workout takes the lively ones: ' + JSON.stringify(o.gym)); eq(o.own, '0,0,false,false', 'Hits and Something new keep their own mix');
+    eq(o.before + '|' + o.later, '0|true,true,false', 'likes measured a moment later still join the line'); eq(o.sub, o.true, 'Tune counts what is in line');
+    await ctx.close();
+  };
   tests['order2: energy follows how a song feels, old numbers go, every waiting song is measured, a mood holds its mood and opens with a measured song'] = async () => {
     /* real readings of four songs */
     const ab = { nosur: { bpm: 154.31, loud: .941, dn: .995, on: 3.059, relax: .964, acou: .933, aggr: 0, sad: .485, happy: .531 }, take: { bpm: 166.65, loud: .87, dn: 1.246, on: 4.665, relax: .003, acou: .055, aggr: .088, sad: .221, happy: .758 }, roads: { bpm: 152.1, loud: .923, dn: 1.132, on: 3.769, relax: .842, acou: .888, aggr: .004, sad: .591, happy: .546 }, slayer: { bpm: 90.6, loud: .96, dn: 1.103, on: 2.005, relax: .809, acou: .096, aggr: 0, sad: .07, happy: .34 } };
@@ -7399,7 +7543,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const R = (c, W) => Math.round(sc(c, { want: W }) / sc(c) * 100) / 100; C[1].dc = 1; C[0].dc = 0;
       o.roles = [R(C[0], 'own'), R(peer, 'own'), R(peer, 'peer'), R(C[0], 'peer'), R(C[1], 'deep'), R(C[0], 'deep'), R(root, 'root'), R(peer, 'root'), R(heir, 'heir'), R(wild, 'wild'), R(peer, 'wild')].join();
       /* C6 */
-      const W = c => whyText(st, c); o.why = [W(root), W(heir), W(peer), W(C[1]), W(C[0]), W(own('Long One', 1980, { it: { t: 'Long One', a: 'Era Band', d: '1980-01-01', alb: 'An Album With A Very Long Name Indeed, Volume Two', n: 2 }, rank: 3 })), W(own('Hits One', 1981, { it: { t: 'Hits One', a: 'Era Band', d: '1981-01-01', alb: 'Greatest Hits', n: 2 }, rank: 30 }))].join(' | ');
+      const W = c => whyText(st, c); C[1].r = 'c6-low'; C[0].r = 'c6-big'; CACHE.set('pop', 'c6-low', 4); CACHE.set('pop', 'c6-big', 5.5); o.why = [W(root), W(heir), W(peer), W(C[1]), W(C[0]), W(own('Long One', 1980, { it: { t: 'Long One', a: 'Era Band', d: '1980-01-01', alb: 'An Album With A Very Long Name Indeed, Volume Two', n: 2 }, rank: 3 })), W(own('Hits One', 1981, { it: { t: 'Hits One', a: 'Era Band', d: '1981-01-01', alb: 'Greatest Hits', n: 2 }, rank: 30 }))].join(' | ');
       CACHE.set('facts2', artistKey('Peer Act'), [['From', 'Seattle, Washington']]); CACHE.set('facts2', artistKey('Town Mate'), [['From', 'Seattle, Washington']]); delete st.br.peers[artistKey('Peer Act')];
       const mate = mkTrack('Mate Song', 'Town Mate', { src: 'fans', rank: 5, it: { t: 'Mate Song', a: 'Town Mate', d: '1991-05-01' } }); peer.it = { t: 'Peer Song', a: 'Peer Act', d: '1992-01-01' }; st.queue = [mate, peer]; o.place = W(peer); st.queue = [peer]; o.noPlace = W(peer);
       Object.assign(st, keep); rt.relN = '';
