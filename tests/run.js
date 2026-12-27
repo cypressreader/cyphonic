@@ -5800,6 +5800,41 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     r = await go(5, 1, 30); ok(/Your January, counted down/.test(await text(r.page, '#cdRow')), 'on February 5 it is January’s'); await r.ctx.close();
     r = await go(31, 0, 8); ok(await r.page.locator('#cdRow').isHidden(), 'a month of too few songs has no card'); await r.ctx.close();
   };
+  tests['27 Dec: Everyone here: two to six people on one phone, fair turns, songs for two in between, a name passes its song, and nothing is kept or sent (wild5)'] = async () => {
+    const lib = fullLib(); lib.cur = ''; const { ctx, page } = await open({ store: lib, mock: { audioSeconds: 60 }, test: { fast: true, noRandom: true } }); await page.waitForSelector('#v-start.on');
+    const own = () => S(page, () => JSON.stringify([Object.entries(DB.artists).filter(([, a]) => a.w || a.p), DB.hist, Object.values(DB.sd || {}).filter(m => m.m || m.n), DB.disliked, DB.liked])), before = await own();
+    const add = async (n, q, pick) => { await page.fill('#rmNm', n); await page.fill('#rmQ', q); await page.locator('#rmR [data-rmp]', { hasText: pick }).first().click(); };
+    /* the way in, and the people */
+    await S(page, () => openSheet('Blend with a friend', blendSheet(), null, 'blend')); await page.click('[data-o="rmopen"]'); ok(await page.locator('[data-o="rmgo"]').isDisabled(), 'one person is no room: Start waits for two');
+    await add('Maya', 'Fleetwood', 'Fleetwood Mac'); await page.waitForSelector('.rml li'); await add('Dad', 'Queen', 'Queen'); await page.waitForFunction(() => document.querySelectorAll('.rml li').length === 2); await shot(page, 'rm-sheet'); await noOverflow(page, 'Everyone here');
+    await page.fill('#rmNm', 'Kim'); await page.fill('#rmQ', 'zzqqxx nobody'); await sleep(900); ok(await page.locator('.rml li').count() === 2 && (await text(page, '#rmW') || await page.locator('#rmR').isVisible()), 'a name nobody knows is said, and adds nobody');
+    await add('maya', 'Toto', 'Toto'); ok(/is in already/.test(await text(page, '#rmW')), 'two people of one name are told apart'); await page.fill('#rmNm', 'Kim'); await page.keyboard.press('Enter'); await page.waitForFunction(() => document.querySelectorAll('.rml li').length === 3);
+    /* turns */
+    await page.click('[data-o="rmgo"]'); await page.waitForFunction(() => { const s = curSt(); return s && s.room && s.now && !loadingNow && s.queue.length >= 9 && !rtOf(s).loading; }, null, { timeout: 15000 }); await sleep(400);
+    const T = () => S(page, () => { const s = curSt(), L = [s.now, ...s.queue].slice(0, 12), n = Array(s.room.length).fill(0); L.forEach(q => (q.rm || []).forEach(i => n[i] += 1 / q.rm.length)); return { n, two: L.filter(q => (q.rm || []).length > 1).length, wild: L.filter(q => (q.rm || []).length === 1 && !rmWho(s, q).includes(q.rm[0])).length, un: L.filter(q => !q.rm).length, run: L.some((q, i) => i > 1 && q.rm && q.rm.length === 1 && [1, 2].every(d => (L[i - d].rm || []).join() === q.rm.join())) }; });
+    let t = await T(); ok(Math.max(...t.n) - Math.min(...t.n) <= 1.5 && !t.wild && !t.un && !t.run, 'three people get as many songs each, and each turn is really theirs: ' + JSON.stringify(t));
+    ok(/^(Maya’s|Dad’s|Kim’s) turn$|^For \w+ and \w+$/.test(await text(page, '#why')), 'the line says whose turn it is: ' + await text(page, '#why')); eq(await page.locator('#trail .rmn[data-rm]').count(), 4, 'their names stand under the song'); eq(await page.locator('#trail .rmn.on').count(), await S(page, () => curSt().now.rm.length), 'with a light on whose turn it is');
+    await page.click('#npUp'); await sleep(300); ok(/turn/.test(await text(page, '#upnext')), 'and Up next says whose song each is'); await shot(page, 'rm-up'); await S(page, () => scrollTo(0, 0)); await shot(page, 'rm-now'); await noOverflow(page, 'the player');
+    /* a tapped name */
+    const was = await S(page, () => ({ k: curSt().now.k, rm: curSt().now.rm })); await page.click(`#trail [data-rm="${was.rm[0]}"]`); await page.waitForFunction(k => curSt().now.k !== k && !loadingNow, was.k, { timeout: 9000 });
+    ok(await S(page, w => { const s = curSt(); return s.now.rm.includes(w.rm[0]) && !(s.no && s.no[w.k]) && !DB.disliked[w.k] && !(s.aw && Object.values(s.aw).some(v => v < 0)); }, was), 'the name with the light passes over its song: another of theirs plays, and nothing is held against anyone');
+    const oth = await S(page, () => { const s = curSt(), i = s.room.findIndex((p, i) => !s.now.rm.includes(i)), q = s.queue.find(q => (q.rm || []).includes(i)); return { i, k: q.k, now: s.now.k, n: s.queue.length }; }); await page.click(`#trail [data-rm="${oth.i}"]`); await sleep(300);
+    ok(await S(page, o => { const s = curSt(), q = s.queue.find(q => (q.rm || []).includes(o.i)); return s.now.k === o.now && q && q.k !== o.k && !s.queue.some(x => x.k === o.k); }, oth), 'another name changes their next song, and the one playing plays on');
+    /* strong language */
+    await page.click('#trail [data-rm="m"]'); ok(/Keep strong language out/.test(await text(page, '#sheetBody')), 'one switch keeps strong language out'); await shot(page, 'rm-more'); await page.click('[name="rmclean"]'); await sleep(300);
+    ok(await S(page, () => { const s = curSt(), x = { k: 'a|b', t: 'A', a: 'B', it: { id: 1, t: 'A', a: 'B', x: 1, prev: 'p' } }; return s.clean === 1 && !DB.clean && !fits(s, x) && fits(DB.stations.find(y => y.id !== s.id && y.kind !== 'playlist' && !y.era), x); }), 'on this station only');
+    /* nothing is kept or sent */
+    await S(page, () => { LS.tr = curSt().now; LS.sid = DB.cur; LS.ms = 60000; lsCommit(); saveNow(); }); eq(await own(), before, 'the evening leaves nothing in your taste, History or listening');
+    ok(await S(page, () => { const s = curSt(), o = JSON.stringify(syPart(s)); return !/Maya|"Dad"|Kim/.test(o) && !/Maya|"Dad"|Kim/.test(JSON.stringify(typeof aiCtx === 'function' ? aiCtx(s) || {} : {})); }), 'and the names are in nothing that leaves the phone');
+    /* kept under a name */
+    await page.fill('#rmS', 'Friday dinner'); await page.click('[data-o="rmsave"]'); ok(await S(page, () => { const s = curSt(), id = s.id; tmpTidy(''); return s.name === 'Friday dinner' && !s.tmp && DB.stations.some(x => x.id === id && x.room.length === 3); }), 'saved, it stays');
+    /* two and six people, one seed twice; then stopped */
+    for (const R of [[['Ann', 'Queen'], ['Bo', 'Queen']], [['A', 'Queen'], ['B', 'Toto'], ['C', 'Fleetwood Mac'], ['D', 'Slowdive'], ['E', 'Low'], ['F', 'Zz Unknown Zz']]]) {
+      await S(page, R => { RM = { L: R.map(([n, a]) => ({ n, type: 'artist', a })), clean: false, p: null, F: [] }; rmAct('rmgo', { dataset: {} }); }, R); await page.waitForFunction(n => { const s = curSt(); return s.room.length === n && s.now && !loadingNow && !rtOf(s).loading && s.queue.length >= 8; }, R.length, { timeout: 20000 }); await sleep(300);
+      t = await T(); const z = t.n.slice(0, R.length > 2 ? 5 : 2); ok(Math.max(...z) - Math.min(...z) <= 1.6 && !t.wild, R.length + ' people: ' + JSON.stringify(t)); if (R.length > 2) { await shot(page, 'rm-six'); await noOverflow(page, 'six names'); }
+    }
+    await page.click('#trail [data-rm="m"]'); await page.click('[data-o="rmstop"]'); await sleep(200); ok(await S(page, () => !curSt() && !DB.stations.some(s => s.room && s.tmp) && au.paused), 'stopped, it is gone'); await ctx.close();
+  };
   tests['programs8: blocked artists open nothing, the earlier of two years, composers, and a fair blend for a new friend'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, viewport: { width: 390, height: 844 } }); await page.waitForSelector('#v-start.on');
     const o = await S(page, () => { const o = {}, Y = (yr, d, a) => { CACHE.set('yr', 'yy', yr); return yearOf({ r: 'yy', a: a || 'Otis Redding', it: { d } }); }; CACHE.set('facts', 'late born', [['Born', '1990']]);
