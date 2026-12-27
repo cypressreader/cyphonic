@@ -4910,7 +4910,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     for (const calm of [0, 1]) {
       const { ctx, page } = await open({ mock: { audioSeconds: 60 }, ctx: calm ? { reducedMotion: 'reduce' } : {} }), at = calm ? 'reduced motion: ' : '';
       const end = () => page.__cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8); await page.waitForFunction(() => !au.paused && au.currentTime > .3);
+      await giveWords(ctx); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8); await page.waitForFunction(() => !au.paused && au.currentTime > .3);
       /* 1: every button of the player answers a finger */
       if (!calm) for (const id of ['next', 'down', 'up', 'lyBtn']) {
 
