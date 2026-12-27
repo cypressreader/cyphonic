@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-Anhr4tFQqgsJamWseIXEj/Qg3YXDghOqDiPrrNuRCOM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-uSiinPNWNG1L99UXl2KVdr/j3zaApjkZN483LF6YGKE=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -640,7 +640,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 .mycard .mybg::after{background:linear-gradient(90deg,rgb(12 14 15/.92) 30%,rgb(12 14 15/.35))}
 .mycard .eyeb{color:#4DE6A6;opacity:1;letter-spacing:.06em}.mycard b{font-size:34px;text-shadow:none}
 #mycMoods [data-mym=chill]::before{content:'≈' / ''}#mycMoods [data-mym=happy]::before{content:'☀' / ''}#mycMoods [data-mym=deep]::before{content:'◇' / ''}#mycMoods [data-mym=new]::before{content:'✧' / ''}
-.pkbr{margin:10px 0 0}.pkbr button{min-height:44px;padding:0 4px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px}
+.pkbr,#lib0br{margin:10px 0 0;color:var(--soft);font-size:14px}#jbiTiles [data-nxst] small{color:var(--soft)}.pkbr button{min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px}
 /* Recently played: covers you swipe through */
 #jbiTiles{display:grid;grid-auto-flow:column;grid-auto-columns:120px;grid-template-columns:none;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}#jbiTiles::-webkit-scrollbar{display:none}
 #jbiTiles .jt{flex-direction:column;align-items:stretch;gap:7px;background:none;padding:0;min-height:0;border-radius:0;overflow:visible}
@@ -960,11 +960,33 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
  :where(:root:not(.seg)) #v-playing .info{grid-row:1;grid-column:2;align-self:end;margin:0;max-width:none}:where(:root:not(.seg)) #v-playing .why{grid-row:2;grid-column:2;align-self:start;margin:6px 0 0}
  :where(:root:not(.seg)) #v-playing .preview{margin-top:6px;max-width:none}:where(:root:not(.seg)) #v-playing .controls,:where(:root:not(.seg)) #v-playing .npbar{max-width:440px;justify-self:center;margin-top:4px}:where(:root:not(.seg)) #v-playing .pp{width:60px;height:60px}#v-playing #stSum{display:none}
 }
+/* fold3 (27 Dec): the other pages on a phone held sideways: Home, Explore and Library stand in a slim column at the left edge, same order and signs, the small player is alone
+   at the bottom, and the title, the search box and the round buttons share the top line. Only on a screen that is low itself: a keyboard on the open Fold changes nothing */
+@media(min-width:680px) and (max-height:520px) and (max-device-height:600px){
+ :root{--rl:calc(72px + env(safe-area-inset-left,0px));--rr:env(safe-area-inset-right,0px);--tb:64px}.app:has(#carBtn:not([hidden])){--tb:118px}
+ nav{top:0;right:auto;width:var(--rl);box-sizing:border-box;padding:var(--st) 0 var(--sb) env(safe-area-inset-left,0px);border-top:0;border-right:1px solid var(--line)}
+ nav .in{grid-template-columns:1fr;align-content:center;gap:8px;height:100%}
+ .mini{position:fixed;left:calc(var(--rl) + 8px);right:calc(var(--rr) + 8px);bottom:calc(8px + var(--sb))}
+ body:has(#mini:not([hidden])) nav::before{position:fixed;left:var(--rl);bottom:0;height:calc(104px + var(--sb))}
+ .app:not(.playing){padding:0 var(--rr) calc(16px + var(--sb)) var(--rl)}.app.hasmini:not(.playing){padding-bottom:calc(88px + var(--sb))}
+ .app:not(.playing)~.toast{left:calc(50% + 36px);bottom:calc(16px + var(--sb))}.app.hasmini:not(.playing)~.toast{bottom:calc(84px + var(--sb))}
+ .app:not(.playing) .top{position:absolute;top:var(--st);right:var(--rr);z-index:2;padding:8px 20px 0 0}.app:not(.playing) .brand{display:none}
+ .view:not(#v-playing){padding-top:calc(4px + var(--st))}
+ #v-start .startgrid>div:first-child,#v-explore.on{display:flex;flex-wrap:wrap;align-items:center;column-gap:20px}#v-start .startgrid>div:first-child>*,#v-explore>*{flex:0 0 100%;min-width:0;box-sizing:border-box}
+ #v-start .startgrid>div:first-child>:is(.hero,.greet),#v-explore>.lhead{flex:0 1 auto;margin:0;padding:0}.hero p,#greetT{display:none}.hero h1,.greet h1,.lhead h1{font-size:26px}
+ #v-start .startgrid>div:first-child>#findB,#v-explore>#findB{flex:1 1 200px;margin-right:calc(var(--tb) - 20px)}#findB .search,#v-start.warm #findB .search{margin:4px 0}
+ #v-start .block{margin-top:12px}#v-explore .block{margin-top:14px}.sec{margin-bottom:8px}#v-explore #airB .wsub{margin-bottom:6px}
+ #libNav>.lhead,.lhead{padding-top:6px}#v-stations.on.secs #libSecH{padding-top:6px;font-size:26px}#v-stations .block{margin-top:14px}#v-stations .pins{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+}
 .sdx{display:none}
 .sheet.page{top:0;bottom:0;left:0;right:0;max-width:none;max-height:none;height:100dvh;box-sizing:border-box;border:0;border-radius:0;padding:var(--st) max(20px,calc((100% - 640px)/2)) calc(32px + var(--sb));transform:translateX(100%);opacity:1;pointer-events:auto}
 .sheet.page.show{transform:none}.sheet.page .grab{display:none}
 .sheet.page header{position:sticky;top:calc(0px - var(--st));z-index:2;background:var(--bg);padding-top:calc(var(--st) + 8px);margin-top:calc(0px - var(--st));padding-bottom:8px}
 .sheet.page #sheetTitle{font-size:30px}
+/* fold1 (27 Dec): with the Fold standing half open a short panel opens under the crease, on the half you touch, and scrolls there; the cover and the song stay in sight and
+   undimmed above it. Full pages stay full. While the keyboard is up (a much lower window) there is no room there, and the panel stands in the middle as always */
+@media(min-width:680px) and (min-height:680px){.seg .sheet:not(.page,.col){top:calc(var(--hb,50dvh) + 8px);max-height:calc(100dvh - var(--hb,50dvh) - 16px);box-sizing:border-box;transform:translateY(24px)}.seg .sheet.show:not(.page,.col){transform:none}
+ .seg .scrim:has(~.sheet:not(.page,.col)){background:linear-gradient(transparent var(--hy,50dvh),rgb(0 0 0/.6) var(--hb,50dvh))}}
 .sheet .sgh{font-family:inherit;font-size:14px;font-weight:600!important;letter-spacing:.02em;color:var(--soft);margin:26px 4px 8px}.sheet .sgh:first-child{margin-top:10px}
 .sheet .sgh+section{margin-top:0}
 .srow .sic{width:38px;height:38px;border-radius:11px;background:var(--el);display:grid;place-items:center;color:var(--ink);flex:none}.srow .sic svg{color:inherit;width:20px;height:20px}
@@ -1336,7 +1358,7 @@ h4.avh,.avh h4{font-size:15px;font-weight:600;margin:0}h4.avh{margin-top:18px}
   <div class="lhead"><h1 id="h-st">Library</h1><button class="lplay" data-shuffle="1" id="libFab" aria-label="Play My Cyren"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play<span class="lpw"> My Cyren</span></button><button class="ib" id="libFind" aria-label="Search your library" aria-expanded="false" aria-controls="libFindRow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="ib" data-newpl="2" aria-label="Add a playlist" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
   <p class="fine" id="offL" role="status" style="margin:4px 0 14px" hidden>You’re offline. Music plays when you’re back online.</p>
   <h2 id="libSecH"></h2>
-  <div id="lib0" hidden><p class="empty" style="margin:8px 0 14px">Nothing here yet. Your stations and playlists will live here.</p><div class="btns"><a class="btn solid" href="#start" style="text-decoration:none">Start a station</a><button class="btn" data-newpl="bring" aria-haspopup="dialog" aria-describedby="lib0br">Bring in a playlist</button></div><p class="sub" id="lib0br" style="margin:10px 0 0">From Pandora, Spotify or a list you paste.</p></div>
+  <div id="lib0" hidden><p class="empty" style="margin:8px 0 14px">Nothing here yet. Your stations and playlists will live here.</p><div class="btns"><a class="btn solid" href="#start" style="text-decoration:none">Start a station</a><button class="btn" data-newpl="bring" aria-haspopup="dialog" aria-describedby="lib0br">Bring in a playlist</button></div><p class="sub" id="lib0br">From Pandora, Spotify or a list you paste.</p></div>
   <div class="libbar">
    <div class="lsrow" id="libFindRow" hidden><label for="libQ" class="vh">Search your songs, stations and playlists</label><div class="lsearch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="libQ" type="search" autocomplete="off" placeholder="Songs, stations, playlists" enterkeyhint="search"></div></div>
    <div class="lfil"><div class="chips" role="group" aria-label="Show" id="libF"></div></div>
@@ -5689,7 +5711,7 @@ function fitMini(){const m=$('mini');m.classList.remove('one');if(m.offsetHeight
 function miniDraw(){requestAnimationFrame(()=>{if(!BEAT.raf)eqDraw()})}
 addEventListener('resize',()=>{miniOrder();fitMini();miniDraw()});
 /* access7: the button a keyboard reaches is always scrolled clear of the small player and the tabs */
-function padFit(){const m=$('mini'),i=document.querySelector('nav .in'),t=m.offsetHeight?m.offsetParent.getBoundingClientRect().top+m.offsetTop:i.offsetHeight?i.getBoundingClientRect().top:innerHeight;ROOT.style.scrollPaddingBottom=t<innerHeight?innerHeight-t+16+'px':''}
+function padFit(){const m=$('mini'),t=m.offsetHeight?(m.offsetParent?m.offsetParent.getBoundingClientRect().top:0)+m.offsetTop:navTop();ROOT.style.scrollPaddingBottom=t<innerHeight?innerHeight-t+16+'px':''}
 if(window.ResizeObserver){const o=new ResizeObserver(padFit);o.observe($('mini'));o.observe(document.querySelector('nav .in'))}
 const npTop=()=>scrollTo({top:0,behavior:calm()?'auto':'smooth'});
 {const m=$('mini');let x0=null,y0=0,dx=0,side=false,swiped=0;
@@ -7064,28 +7086,28 @@ function artFor(k){const l=DB.liked[k],h0=DB.hist[0]||{},key=DB.hist.length+'|'+
  if(ARTM.k!==key){const m=new Map();for(const h of DB.hist)if(h.art&&!m.has(h.k))m.set(h.k,h.art);ARTM={k:key,m}}return ARTM.m.get(k)||(CACHE.get('it',k)||{}).art||''}
 const trArt=t=>t.it&&t.it.art||t.art||artFor(t.k||keyOf(t.t,t.a));
 function plArts(p){const out=[];for(const t of plTracks(p)){const a=trArt(t);if(a&&!out.includes(a)&&out.push(a)>=4)break}return out}
-/* every cover this phone knows, by artist (B) and the other way round (O): likes, history (whose old rows lost their picture to save room: artFor finds it again), what
+/* every cover this phone knows, by artist (B) and the other way round (O), and the album it belongs to (D: two releases of one album have two addresses and one picture): likes, history (whose old rows lost their picture to save room: artFor finds it again), what
    Apple answered, and what each station holds. Built again only when something was played or liked */
-let ARTX={k:'',B:null,O:null};
+let ARTX={k:'',B:null,O:null,D:null};
 function artIdx(){const h0=DB.hist[0]||{},L=Object.keys(DB.liked),key=[DB.hist.length,h0.ts,h0.art,L.length,DB.stations.length].join('|');if(ARTX.k===key)return ARTX;
- const B=new Map(),O=new Map(),put=(M,k,v)=>{let e=M.get(k);if(!e)M.set(k,e=new Set());e.add(v)},add=(k,a)=>{const i=k?k.indexOf('|'):0;if(i>0&&a){const w=k.slice(0,i);put(B,w,a);put(O,artAt(a,300),w)}};
- for(const k of L)add(k,DB.liked[k].art);for(const h of DB.hist)add(h.k,h.art||artFor(h.k));
- for(const s of DB.stations)for(const t of [s.now,...(s.past||[]),...(s.queue||[])])if(t)add(t.k,t.it&&t.it.art);
- const m=CACHE.ns('it');for(const k in m)add(k,m[k][1]&&m[k][1].art);
- return ARTX={k:key,B,O}}
+ const B=new Map(),O=new Map(),D=new Map(),put=(M,k,v)=>{let e=M.get(k);if(!e)M.set(k,e=new Set());e.add(v)},add=(k,a,al)=>{const i=k?k.indexOf('|'):0;if(i>0&&a){const w=k.slice(0,i),d=artAt(a,300);put(B,w,a);put(O,d,w);if(al&&!D.has(d))D.set(d,w+'|'+norm(al.replace(/\s*[([].*|\s+-\s+(single|ep)$/i,'')))}};
+ for(const k of L)add(k,DB.liked[k].art,DB.liked[k].alb);for(const h of DB.hist)add(h.k,h.art||artFor(h.k),h.alb);
+ for(const s of DB.stations)for(const t of [s.now,...(s.past||[]),...(s.queue||[])])if(t&&t.it)add(t.k,t.it.art,t.it.alb);
+ const m=CACHE.ns('it');for(const k in m)if(m[k][1])add(k,m[k][1].art,m[k][1].alb);
+ return ARTX={k:key,B,O,D}}
 /* a station's own cover, chosen once and kept (cvo): the song it started from, or a song by its artist; never one another station wears already, except that a song's own
    station comes first. With no cover by its artist known yet it shows another one for now, and that is not written down.
    27 Dec: until 10.2 such a borrowed cover was kept for good (cvr). Each old one is looked at once: right stays, another artist's goes, and one nobody can place gives way
    only to a cover that is surely right */
 const cvSong=s=>{const d=s.seeds&&s.seeds[0];return d&&d.type==='song'?d:null},cvOf=d=>d.it&&d.it.art||artFor(keyOf(d.t,d.a));
-function stCover(st){if(st.cvo)return st.cvo;const id=a=>artAt(a,300),C=[],add=a=>{if(a&&!C.includes(a))C.push(a)},sg=cvSong(st),X=artIdx(),K=(st.seeds||[]).map(d=>artistKey(d.a)),keep=c=>{if(DB.stations.includes(st)&&!st.tuning){st.cvo=c;delete st.cvr;if(sg)for(const s of DB.stations)if(s.cvo&&!cvSong(s)&&id(s.cvo)===id(c))delete s.cvo;save()}return c};
+function stCover(st){if(st.cvo)return st.cvo;const id=a=>{const d=artAt(a,300);return artIdx().D.get(d)||d},C=[],add=a=>{if(a&&!C.includes(a))C.push(a)},sg=cvSong(st),X=artIdx(),K=(st.seeds||[]).map(d=>artistKey(d.a)),keep=c=>{if(DB.stations.includes(st)&&!st.tuning){st.cvo=c;delete st.cvr;if(sg)for(const s of DB.stations)if(s.cvo&&!cvSong(s)&&id(s.cvo)===id(c))delete s.cvo;save()}return c};
  const used=new Set();for(const s of DB.stations)if(s!==st){const d=cvSong(s),a=s.cvo||(d?!sg&&cvOf(d):!sg&&s.cvr);if(a&&(d||!sg))used.add(id(a))}
  st.seeds.forEach((sd,i)=>{const k=K[i],own=t=>t&&artistKey(t.a)===k;if(sd.type==='song')add(cvOf(sd));
   for(let i=DB.hist.length-1;i>=0;i--){const h=DB.hist[i];if(h.sid===st.id&&own(h))add(h.art||artFor(h.k))}
   for(const t of [...(st.past||[]),st.now,...(st.queue||[])])if(own(t))add(t.it&&t.it.art);for(const t of CACHE.get('top',k)||[])add(t.art)});
  for(const k of K)for(const a of X.B.get(k)||[])add(a);
  const free=C.find(a=>!used.has(id(a))),old=st.cvr,want=sg&&cvOf(sg);
- if(old){const by=[...(X.O.get(id(old))||[])],mine=C.some(a=>id(a)===id(old))||by.some(w=>K.some(k=>k&&(' '+w+' ').includes(' '+k+' ')));
+ if(old){const by=[...(X.O.get(artAt(old,300))||[])],mine=C.some(a=>id(a)===id(old))||by.some(w=>K.some(k=>k&&(' '+w+' ').includes(' '+k+' ')));
   if(mine&&!(want&&id(want)!==id(old)&&!used.has(id(want)))&&!(used.has(id(old))&&free)||/^tag:/.test(st.sk||''))return keep(old);
   if(!mine&&by.length)delete st.cvr;else if(!C.length)return old}
  if(C.length)return keep(free||C[0]);
