@@ -2584,6 +2584,31 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const o2 = await open({ store: { v: 1, stations: [{ id: 'g1', sk: 'a|grupo', name: 'Grupo', g: 'música mexicana', lang: '', seeds: [{ type: 'artist', a: 'Grupo' }], adv: 30, energy: 3, when: 1, aw: {}, now: null, queue: [] }] } });
     ok(await S(o2.page, () => DB.stations[0].g === undefined && DB.stations[0].lang === undefined && DB.gm === 1), 'a station saved with the old table learns its kind and language again'); await o2.ctx.close();
   };
+  tests['27 Dec: when Apple says a waiting song is of a far kind, it is swapped before it plays'] = async () => {
+    const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
+    await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);
+    const r = await S(page, async () => { const st = curSt(), rt = rtOf(st), o = {}; TEST.noRandom = true; st.g = 'hiphop'; st.lang = ''; st.plays = 9; rt.dzK = new Set(['named act']);
+      const T = (a, L) => { CACHE.set('atag', artistKey(a), L.map((x, i) => [x, 5 - i])); TAGV++; }, K = { 'Bar Song': 'Country', 'Danish One': 'Electronic', 'Named Country': 'Country', 'Liked Country': 'Country', 'Placed Country': 'Country', 'Soul One': 'R&B/Soul', 'Rap One': 'Hip-Hop/Rap', 'Film One': 'Soundtrack' };
+      const real = ensureIT; let asked = 0; ensureIT = async c => { if (c.it) return c.it; asked++; c.it = { t: c.t, a: c.a, g: K[c.t] || 'Hip-Hop/Rap', alb: '', art: '', d: '2024-01-01' }; return c.it; };
+      const mk = (t, a, x) => { T(a, ['hip hop', 'pop rap', 'trap']); return addCand(st, mkTrack(t, a, Object.assign({ src: 'fans', rank: 3, by: 'Dreams' }, x))); }, one = async c => { const q0 = Array.from({ length: 12 }, (x, i) => mk('Fine ' + i, 'Rapper ' + i)); st.queue = [c, ...q0]; await kindAhead(st, tok); return st.queue.includes(c); };
+      for (const s of rt.cands.values()) if (s.src === 'own' || s.src === 'seed') s.it = { t: s.t, a: s.a, g: 'Hip-Hop/Rap', alb: '', art: '' };
+      const danish = mk('Danish One', 'Future 3'); CACHE.set('atag', artistKey('Future 3'), [['dance and electronica', 2]]); TAGV++;
+      const bar = mk('Bar Song', 'Crossover Act');
+      o.bar = await one(bar); o.full = st.queue.length; o.back = scoreC(st, bar, { ex: new Set(), last: '', cnt: {}, relax: false }); o.danish = await one(danish);
+      o.stay = [await one(mk('Named Country', 'Named Act')), await one(Object.assign(mk('Placed Country', 'Placed Act'), { pin: 1 })), await one(mk('Soul One', 'Soul Act')), await one(mk('Rap One', 'Rap Act')), await one(mk('Film One', 'Film Act'))];
+      const lk = mk('Liked Country', 'Liked Act'); DB.liked[lk.k] = { t: lk.t, a: lk.a, ts: 1, sid: 'elsewhere', so: 1 }; o.stay.push(await one(lk));
+      /* a like on that artist here brings them back; so does a station whose own artist plays both kinds */
+      st.kp = { [artistKey('Crossover Act')]: 1 }; o.after = scoreC(st, bar, { ex: new Set(), last: '', cnt: {}, relax: false }) > 0; delete st.kp;
+      const own = [...rt.cands.values()].filter(c => c.src === 'own').slice(0, 2); own.forEach(c => { c.it = Object.assign({}, c.it, { g: 'Country' }); }); o.cross = kindFar(st, bar);
+      asked = 0; for (let i = 0; i < 12; i++) st.queue[i] = mk('Fresh ' + i, 'New Rapper ' + i); await kindAhead(st, tok); o.asked = asked;
+      ensureIT = real; TEST.noRandom = false; return o; });
+    eq([r.bar, r.danish].join(), 'false,false', 'a country hit, and an electronic act few people have tagged, leave before they play');
+    ok(r.full >= 12 && r.back < 0, 'another song takes the place, and the same one does not come straight back: ' + JSON.stringify([r.full, r.back]));
+    eq(r.stay.join(), 'true,true,true,true,true,true', 'one a service names as similar, one you placed, a near kind, the same kind, a film song and one you like all stay');
+    ok(r.after === true && r.cross === false, 'a like on that artist brings them back, and a station whose own artist plays that kind keeps it');
+    eq(r.asked, 3, 'only the next three songs are looked up');
+    await ctx.close();
+  };
   tests['25 Dec review: a station that sings in one language stays in it, asks for more songs in it, and never leans on one album'] = async () => {
     const { ctx, page } = await open({ mock: { audioSeconds: 60 }, test: { fast: true, noBrief: true, noDzTop: true } });
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 12); await settled(page);

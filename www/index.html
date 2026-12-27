@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-NEbZslTH2OoW7ZM7npyVURtRdqMBRlR4FekRXXpSHPM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-lc3EY1Cil6Je3Q/vzLf7MZIPuSJ7InjP3dUydFdeT9w=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -2396,8 +2396,17 @@ function langOfA(st,ak){const rt=rtOf(st),sig=TAGV+'/'+rt.cands.size;if(rt.lgN!=
 const offLang=(st,c)=>{if(!st.lang||c.tag||rng(st)>=5)return false;const ak=artistKey(c.a);if(st.seeds.some(s=>artistKey(s.a)===ak)||(st.br&&st.br.peers&&st.br.peers[ak])||likedHere(st,ak))return false;
  if((c.it||langOf(c))&&langOf(c)===st.lang)return false;const l=langOfA(st,ak);return l===st.lang?false:c.it?true:l!=null};
 /* style words arrive after the line was made: a song in it that turns out not to belong gives its place away, once; the one playing next too only while the station is new */
-function tagVet(st){if(!st||st.kind==='playlist'||isAuto(st)||rng(st)>=5)return;const bad=(st.queue||[]).filter((q,i)=>(i||(st.plays||0)<2)&&q.tag!=='variety'&&!q.pin&&!q.vetd&&q.src!=='seed'&&(stray(st,q)||offLang(st,q)));
- if(!bad.length)return;bad.forEach(q=>q.vetd=1);const was=st.queue;st.queue=was.filter(q=>!bad.includes(q));fillQueue(st);if(curSt()===st)renderUpNext()}
+/* 27 Dec review (a country hit fourth on Kendrick Lamar radio): Apple says a song's kind only once it is in line. A kind far from the station's then gives its place away too,
+   unless a service names the artist as similar, you like it, or the station's own artist has songs of that kind. Dance and rap are neighbors only when the artist's style words fit
+   (Future 3 is not Future); a soundtrack, or a kind Cyren has no family for, is not judged */
+const NEARK=[['pop','rock','soul','dance','folk','african','latin'],['rock','folk','country','metal','punk','jazz','gospel'],['soul','hiphop','jazz','gospel','reggae','african'],['pop','gospel'],['dance','hiphop']];
+function kindFar(st,q){const g=q.it&&q.it.g||'',ak=artistKey(q.a);let f=famOf(q);if(!f||!st.g||rng(st)>=4||!offKind(st.g,f)||/soundtrack|score/i.test(g)||!GFAM.some(x=>x[1]===f)||!GFAM.some(x=>x[1]===st.g))return false;
+ if(q.src==='own'||q.src==='seed'||q.src==='liked'||q.tag==='thumb'||DB.liked[q.k]||named(st,ak))return false;
+ if(f==='country'&&!/country|americana|bluegrass/i.test(g))f='folk';
+ if(NEARK.some(n=>n.includes(f)&&n.includes(st.g))&&!((f==='dance'&&st.g==='hiphop'||f==='hiphop'&&st.g==='dance')&&!(styleOf(st,ak)>=.2)))return false;
+ let n=0;for(const c of rtOf(st).cands.values())if((c.src==='own'||c.src==='seed')&&famOf(c)===famOf(q)&&++n>1)return false;return true}
+function tagVet(st,now){if(!st||st.kind==='playlist'||isAuto(st)||rng(st)>=5)return;const far=new Set(),bad=(st.queue||[]).filter((q,i)=>(i||now||(st.plays||0)<2)&&q.tag!=='variety'&&!q.pin&&!q.vetd&&q.src!=='seed'&&((i||!now||(st.plays||0)<2)&&(stray(st,q)||offLang(st,q))||kindFar(st,q)&&far.add(q)));
+ if(!bad.length)return;bad.forEach(q=>q.vetd=far.has(q)?2:1);const was=st.queue;st.queue=was.filter(q=>!bad.includes(q));fillQueue(st);if(curSt()===st)renderUpNext()}
 /* G6: a metal or punk song still belongs on a rock station; on a metal or punk station, plain rock is off the kind */
 const offKind=(sg,cf)=>cf!==sg&&!(sg==='rock'&&(cf==='metal'||cf==='punk'))&&!(sg==='african'&&/^(dance|reggae|soul)$/.test(cf));/* African music has neighbors, or its stations would be too narrow */
 /* S1: which kind of pick (the artist's own songs, artists like them, what fans also play) earns likes or skips here */
@@ -2438,7 +2447,7 @@ function scoreC(st,c,ctx){
  /* R3: a song heard on any station rests six hours (three on your Liked songs, or when little else fits) */
  if(c.dead||DB.disliked[k]||DB.tired[k]>t||t-(DB.lastPlay[k]||0)<(ctx.relax||st.sk==='liked'?H3:2*H3)||ctx.ex.has(k))return -1;
  const sm=plays30().same.get(sameK(c));if(sm&&t-sm[0]<(ctx.relax||st.sk==='liked'?H3:2*H3))return -1;
- const ak=artistKey(c.a);if(!ctx.relax&&ak===ctx.last)return -1;
+ const ak=artistKey(c.a);if(!ctx.relax&&(ak===ctx.last||c.vetd===2&&kindFar(st,c)))return -1;
  /* the station's own artist: theirs only in this place, or not here; and nobody else plays more often than they do */
  const mine=!!ctx.star&&byStar(ctx.star,c);
  if(ctx.star&&!ctx.relax&&((ctx.must!=null&&ctx.must!==mine)||(!mine&&c.tag!=='thumb'&&ctx.sn&&(ctx.sn.get(ak)||0)>=Math.max(1,ctx.sn.n))))return -1;
@@ -3304,7 +3313,10 @@ function bgGo(){
  if(off){clearInterval(BGA.i);set(0);C.add('bgrest')}
  else if(!rest){C.remove('bgrest');if(BGA.n<10)glide(10)}
  else if(!C.contains('bgrest'))BGA.t=setTimeout(()=>glide(0),3000)}
+/* the next three songs are looked up as the one before them starts, so one of a far kind is swapped before anyone hears it */
+async function kindAhead(st,my){for(let i=0,n=0;i<3&&n<6;n++){const q=(st.queue||[])[i];if(!q||my!==tok||PWR||dsv())return;if(!q.it&&!q.file)try{await ensureIT(q,false)}catch(e){return}if(my!==tok)return;tagVet(st,1);if((st.queue||[])[i]===q)i++}}
 async function measureAhead(st,my){
+ await kindAhead(st,my);
  for(const q of (st.queue||[]).slice(0,3)){if(my!==tok||PWR||dsv())return;dzGain(q);if(q.file||sndReal(q)&&(moodId(st)!=='workout'||CACHE.get('snd2',q.k)))continue;
   let it=q.it;if(!it){try{it=await ensureIT(q,false)}catch(e){return}}
   if(it&&it.prev&&my===tok){await beatLoad(it.prev,q.k,q.r);sounded(st)}}}
