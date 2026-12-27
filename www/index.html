@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-qi97mR0eSLLe4HKtkyMBVOp7oXxo439cfLextbL7c2Q=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-NEbZslTH2OoW7ZM7npyVURtRdqMBRlR4FekRXXpSHPM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1679,7 +1679,7 @@ function verGap(t,s){const A=verOf(t),B=verOf(s.t,s.alb),mild=x=>/\b(mono|edit)\
  return A.size!==B.size||mild(t)!==mild(s.t)?1:0}
 const verCut=t=>String(t||'').replace(/\s*[(\[][^)\]]*[)\]]|\s[-–—]\s.*$/g,'').trim()||t;
 const verName=s=>{const B=verOf(s.t,s.alb),v=VERK.find(v=>B.has(v[0]));return v?v[2]:'Original version'};
-const REDO=/\b(re-?recorded|re-?recording|remaster(ed)?|\d{4} version)\b/i, HITSALB=/\b(greatest hits|best of|the hits|collection|essentials?|anthology|now that.s what)\b/i;
+const REDO=/\b(re-?recorded|re-?recording|remaster(ed)?|\d{4} version)\b/i, HITSALB=/\b(greatest hits|best of|the hits|collection|essentials?|anthology|now that.s what)\b|(?:\b(?:no\.?|number) ?|#)(?:1|one)['’]?s\b/i;
 /* ---------- what a station may play: era, how far it roams, clean lyrics, blocked artists ---------- */
 /* 25 Dec review (world4): Apple's names today. First match wins, so the rows whose names carry another kind's word come first: Modern Dancehall is not dance,
    Baile Funk is not funk, Afro-Pop is not pop. Alte, a Nigerian style, is a whole word only: it also starts Alternative */
@@ -2099,6 +2099,11 @@ const WIDE=5.3;
 const popIx=c=>{const ak=artistKey(c.a),T=CACHE.get('dztop',ak),b=baseT(c.t);if(T&&T.length)return T.findIndex(x=>baseT(x[0])===b);const L=CACHE.get('top',ak);return L?L.findIndex(x=>baseT(x.t)===b):-1};
 const top5=c=>{if(c.src==='own'||c.src==='seed')return c.rank<5;const i=popIx(c);return i>=0&&i<5};
 const deepOf=c=>{const v=c.r&&CACHE.get('pop',c.r)||0;if(v>WIDE||top5(c))return false;return v>0||c.dc===1?true:c.dc===0?false:null};
+/* 27 Dec review (Stop! In the Name of Love, a number one, was a 'Deep cut'): the words need two signs, since a play count often belongs to a rarer copy of the song. It is
+   outside the artist's 15 best known (when only a lesser album says so, Deezer itself must place it 30th to 50th), and its count is a fifth or less of their biggest one */
+const deepSay=(st,c)=>{const v=c.r&&CACHE.get('pop',c.r)||0,ak=artistKey(c.a);if(!v||!deepOf(c)||HITSALB.test(c.it&&c.it.alb||''))return false;
+ const i=c.src==='own'?c.rank:popIx(c);if(!(c.dc===1||c.dc===0?c.dc===1||i>=30&&i<50:i>=15))return false;
+ let top=0;for(const x of rtOf(st).cands.values())if(x.r&&artistKey(x.a)===ak)top=Math.max(top,CACHE.get('pop',x.r)||0);return v<=top-.7};
 const dcOf=c=>{const d=deepOf(c);return d==null?!/^(fans|sim)$/.test(c.src)&&c.rank>=10:d};
 /* P5, C1 (20 Dec review): the station's written brief: asked once per starting artist or song, kept for everyone on Cyren's server. Its peers count as the
    station's own artists, its "does not belong" list is held back like a stray, its essentials join the picks once Apple confirms them */
@@ -3743,12 +3748,12 @@ function whyLines(st,tr){
   if(tr.rl&&sdA)add('rl',tr.rl==='root'?`An influence on ${sdA}`:`Influenced by ${sdA}`);
   if(B&&B.peers[ak]&&B.peers[ak][1]&&tr.src!=='own')add('note',B.peers[ak][1]);
   {const q=st.queue||[],i=q.findIndex(x=>x.k===tr.k),pv=i>0?q[i-1]:i===0?st.now:st.now===tr?pastOf(st).pop():null,fa=CACHE.get('facts2',ak),fb=pv&&artistKey(pv.a)!==ak&&CACHE.get('facts2',artistKey(pv.a)),pl=f=>((f||[]).find(x=>x[0]==='From')||[])[1],py=pv&&yearOf(pv);
-   if(pl(fa)&&pl(fa)===pl(fb)&&y&&py&&Math.abs(y-py)<=4)add('pl',`${pl(fa).split(',')[0]}, ${y}, like the song before`)}
-  const own=tr.src==='own';if(own){if(deepOf(tr)&&alb&&alb.length<=30)add('deep',`Deep cut from ${alb}${y?` (${y})`:''}`);else if(modeOf(st)==='deep'&&deepOf(tr))add('deep','Deep cut');
+   if(pl(fa)&&pl(fa)===pl(fb)&&y&&(!HITSALB.test(tr.it&&tr.it.alb||'')||tr.r&&CACHE.get('yr',tr.r))&&py&&Math.abs(y-py)<=4)add('pl',`${pl(fa).split(',')[0]}, ${y}, like the song before`)}
+  const own=tr.src==='own';if(own){if(deepSay(st,tr)&&alb&&alb.length<=30)add('deep',`Deep cut from ${alb}${y?` (${y})`:''}`);else if(modeOf(st)==='deep'&&deepSay(st,tr))add('deep','Deep cut');
    if(alb&&alb.length<=28&&tr.it.n&&!HITSALB.test(tr.it.alb)&&norm(alb)!==norm(baseT(tr.t)))add('alb',`Track ${tr.it.n} of ${alb}${y?` (${y})`:''}`);
    else if(tr.rank>=5&&alb&&alb.length<=30&&!HITSALB.test(tr.it.alb)&&norm(alb)!==norm(baseT(tr.t)))add('alb',`From ${alb}${y?` (${y})`:''}`);
    if(tr.rank<12&&(tr.rank<5||modeOf(st)!=='deep'))add('fav','A fan favorite')}
-  else if(tr.src==='sim'&&modeOf(st)==='deep'&&deepOf(tr))add('deep','Deep cut');
+  else if(tr.src==='sim'&&modeOf(st)==='deep'&&deepSay(st,tr))add('deep','Deep cut');
   /* the year is the song's first release where that is known; a hits album or a new edition carries its own year, so it gets none and no album line */
   const yr=tr.r&&CACHE.get('yr',tr.r),raw=tr.it&&tr.it.alb||'',ay=tr.it&&tr.it.d?+tr.it.d.slice(0,4)||0:0,re=HITSALB.test(raw)||/\b(box|number (1|one)['’]?s|ultimate|definitive|complete|singles|gold|hits)\b/i.test(raw)||(yr?ay&&Math.abs(yr-ay)>1:/remaster|anniversary|deluxe|expanded|legacy|edition|reissue/i.test(raw)),
    S=styOf(ak).concat(String(tr.it&&tr.it.g||'').split('/').map(t=>[styName(t),0]).filter(t=>t[0])).filter(x=>!said.toLowerCase().includes(x[0].toLowerCase())),f=fansOf(st,tr,S);

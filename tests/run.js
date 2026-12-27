@@ -118,7 +118,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const why = await S(page, () => { const st = { id: 'x', name: 'Rabbit hole', seeds: [{ type: 'artist', a: 'Khruangbin' }], trail: ['Mac DeMarco', 'Khruangbin'], adv: 50, queue: [] }, T = (t, a, o) => mkTrack(t, a, o);
       const rh = [T('August 10', 'Khruangbin', { src: 'own' }), T('Kept Song', 'Mac Fan', { src: 'fans', by: 'Chamber of Reflection', sa: artistKey('Mac DeMarco') }), T('New Song', 'A Friend', { src: 'sim', by: 'August 10', sa: artistKey('Khruangbin') })].map(c => whyText(st, c));
       const s2 = { id: 'y', name: 'Taylor', seeds: [{ type: 'artist', a: 'Taylor Swift' }], adv: 50, queue: [] }, it = (t, n) => ({ t, a: 'Taylor Swift', alb: 'reputation', d: '2017-11-10', n });
-      const big = T('Delicate', 'Taylor Swift', { src: 'own', rank: 16, dc: 1, r: 'mbid-delicate', it: it('Delicate') }); CACHE.set('pop', 'mbid-delicate', 717369); const deep = T('Dress', 'Taylor Swift', { src: 'own', rank: 30, dc: 1, it: it('Dress') });
+      const big = T('Delicate', 'Taylor Swift', { src: 'own', rank: 16, dc: 1, r: 'mbid-delicate', it: it('Delicate') }); CACHE.set('pop', 'mbid-delicate', 5.9); const deep = T('Dress', 'Taylor Swift', { src: 'own', rank: 30, dc: 1, r: 'mbid-dress', it: it('Dress') }); CACHE.set('pop', 'mbid-dress', 5.1); addCand(s2, big);
       return [...rh, whyText(s2, big), whyText(s2, deep)]; });
     eq(why.join(' | '), 'Rabbit hole · from Khruangbin | Rabbit hole · from Mac DeMarco | Rabbit hole · from Khruangbin | From reputation (2017) | Deep cut from reputation (2017)', 'a stop is an artist, never a song title; a big song is not a deep cut');
     /* the station runs dry with no internet: the button in the message opens Tune */
@@ -2281,6 +2281,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await page.locator('[data-o="savelikes"]').isDisabled(), 'thumbs from another station are not counted here');
     await sleep(500); await S(page, () => document.querySelector('[data-o="savelikes"]').closest('section').scrollIntoView());
     await noOverflow(page, 'station sheet'); await shot(page, 'phone-save-choices');
+    await ctx.close();
+  };
+  tests['27 Dec: a number one hit is never called a deep cut, and an album of No. 1\u2019s gives a song no year'] = async () => {
+    const { ctx, page } = await open({}); await page.waitForSelector('#v-start.on');
+    /* what the services said on 27 Dec: title, album, year, place among the artist's songs, dc, plays (log10) */
+    const r = await S(page, () => { const say = (a, big, L) => { const st = { id: 'dp' + a, name: a + ' radio', seeds: [{ type: 'artist', a }], adv: 0, queue: [], energy: 3 }, mk = ([t, alb, y, rank, dc, pop]) => { const r = 'dp-' + a + t; if (pop) CACHE.set('pop', r, pop); const c = addCand(st, mkTrack(t, a, { src: 'own', rank, r: pop ? r : '', it: { t, a, alb, d: y + '-02-01', n: 3, g: 'Soul' } })); if (dc != null) c.dc = dc; return c; }; mk(['Their Biggest', 'Big Album', 1990, 0, 0, big]); return L.map(x => whyText(st, mk(x))); };
+      return { kl: say('Kendrick Lamar', 6.5, [['All The Stars', 'Black Panther: The Album', 2018, 7, 0, 2.4], ['Alright', 'To Pimp a Butterfly', 2015, 17, 0, 5.3], ['PRIDE.', 'DAMN.', 2017, 8, 0, 3.3], ['squabble up', 'GNX', 2024, 5, 0, 4.9], ['King Kunta', 'To Pimp a Butterfly', 2015, 12, 0, 5.2]]),
+        su: say('The Supremes', 5.3, [['Stop! In the Name of Love', 'More Hits by The Supremes', 1965, 17, 0, 2.8], ['You Keep Me Hangin\u2019 On', 'Diana Ross & The Supremes: The No. 1\u2019s', 1997, 13, 0, 5]]),
+        rh: say('Radiohead', 6.4, [['Decks Dark', 'A Moon Shaped Pool', 2016, 37, 0, 4.8]]), bm: say('Bob Marley', 6, [['Forever Loving Jah', 'Uprising', 1980, 25, 1, 5], ['Zimbabwe', 'Survival', 1979, 22, 1, 5]]),
+        /* one sign only: nobody counted it; or everything of theirs is about as little played */
+        one: say('Cassandra Jenkins', 3.7, [['Uncounted', 'Some Album', 2021, 30, 1, 0], ['As Played As The Rest', 'Some Album', 2021, 30, 1, 3.4]]) }; });
+    ok(![...r.kl, ...r.su, ...r.one].some(x => /Deep cut/i.test(x)), 'hits, and songs with only one sign, are not called deep cuts: ' + JSON.stringify(r));
+    ok(/^(Track 3 of|From) To Pimp a Butterfly \(2015\)$/.test(r.kl[1]), 'the plain line names the album and year: ' + r.kl[1]);
+    ok([...r.rh, ...r.bm].every(x => /^Deep cut from /.test(x)), 'true deep cuts keep the words: ' + JSON.stringify([r.rh, r.bm]));
+    ok(/1965/.test(r.su[0]) && !/1997|No\. 1/.test(r.su[1]), 'More Hits is a normal album with its year; The No. 1\u2019s gives neither: ' + JSON.stringify(r.su));
     await ctx.close();
   };
   tests['25 Dec review: deep cuts are deep, hits are hits, a small station spreads its artists, and one song by two names is one song'] = async () => {
@@ -7198,7 +7213,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const R = (c, W) => Math.round(sc(c, { want: W }) / sc(c) * 100) / 100; C[1].dc = 1; C[0].dc = 0;
       o.roles = [R(C[0], 'own'), R(peer, 'own'), R(peer, 'peer'), R(C[0], 'peer'), R(C[1], 'deep'), R(C[0], 'deep'), R(root, 'root'), R(peer, 'root'), R(heir, 'heir'), R(wild, 'wild'), R(peer, 'wild')].join();
       /* C6 */
-      const W = c => whyText(st, c); o.why = [W(root), W(heir), W(peer), W(C[1]), W(C[0]), W(own('Long One', 1980, { it: { t: 'Long One', a: 'Era Band', d: '1980-01-01', alb: 'An Album With A Very Long Name Indeed, Volume Two', n: 2 }, rank: 3 })), W(own('Hits One', 1981, { it: { t: 'Hits One', a: 'Era Band', d: '1981-01-01', alb: 'Greatest Hits', n: 2 }, rank: 30 }))].join(' | ');
+      const W = c => whyText(st, c); C[1].r = 'c6-low'; C[0].r = 'c6-big'; CACHE.set('pop', 'c6-low', 4); CACHE.set('pop', 'c6-big', 5.5); o.why = [W(root), W(heir), W(peer), W(C[1]), W(C[0]), W(own('Long One', 1980, { it: { t: 'Long One', a: 'Era Band', d: '1980-01-01', alb: 'An Album With A Very Long Name Indeed, Volume Two', n: 2 }, rank: 3 })), W(own('Hits One', 1981, { it: { t: 'Hits One', a: 'Era Band', d: '1981-01-01', alb: 'Greatest Hits', n: 2 }, rank: 30 }))].join(' | ');
       CACHE.set('facts2', artistKey('Peer Act'), [['From', 'Seattle, Washington']]); CACHE.set('facts2', artistKey('Town Mate'), [['From', 'Seattle, Washington']]); delete st.br.peers[artistKey('Peer Act')];
       const mate = mkTrack('Mate Song', 'Town Mate', { src: 'fans', rank: 5, it: { t: 'Mate Song', a: 'Town Mate', d: '1991-05-01' } }); peer.it = { t: 'Peer Song', a: 'Peer Act', d: '1992-01-01' }; st.queue = [mate, peer]; o.place = W(peer); st.queue = [peer]; o.noPlace = W(peer);
       Object.assign(st, keep); rt.relN = '';
