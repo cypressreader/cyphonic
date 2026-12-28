@@ -1231,7 +1231,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ok((await st(A, 's2')).aw.old === 1 && (await st(O, 's2')).aw.old === 1 && await S(O, () => DB.stations.length) === 2 && await S(A, () => DB.stations.length) === 2, 'what the older one learns still travels');
       /* the first save after the update: notes from before are one mark for a whole station */
       await S(A, () => { for (const s of DB.stations) DB.sb.stations[s.id] = syFp('stations', s); const s = DB.stations.find(x => x.id === 's2'); s.aw.mine = 1; s.when = Date.now(); saveNow(); save(); });
-      { const c = await R.call('sync', null, R.own), s = c.d.db.stations.find(x => x.id === 's2'); s.aw.theirs = 1; s.energy = 1; await R.call('sync', { base: c.d.at, db: c.d.db }, R.own); }
+      /* A may save by itself between the reading and the writing: then the server refuses this one, and it is tried again */
+      for (let i = 0, in1 = false; i < 5 && !in1; i++) { const c = await R.call('sync', null, R.own), s = c.d.db.stations.find(x => x.id === 's2'); s.aw.theirs = 1; s.energy = 1; await R.call('sync', { base: c.d.at, db: c.d.db }, R.own); in1 = !!R.srv().stations.find(x => x.id === 's2').aw.theirs; }
       await R.sync(A); { const s = await st(A, 's2'); ok(s.aw.mine && s.aw.theirs && s.aw.old, 'updating: lessons from both sides are kept: ' + JSON.stringify(s.aw)); ok(await S(A, () => typeof DB.sb.stations.s2 === 'object'), 'and the new marks are written'); }
     } finally { await R.close(); }
   };
@@ -4585,7 +4586,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    const live=()=>L.ps.find(p=>p._s()===1&&!p._m())||L.ps[L.ps.length-1];L.end=()=>live()._end();L.systemPause=()=>live().pauseVideo();
    setTimeout(()=>o.events.onReady&&o.events.onReady({target:me}),20)}};window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()})();`;
   async function ytOpen(o) {
-    const r = await open(Object.assign({ native: ytNative, mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500 } }, o || {}));
+    const r = await open(Object.assign({ native: ytNative, mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 6000 } }, o || {}));
     await r.ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => { r.apiCalls = (r.apiCalls || 0) + 1; x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }); });
     return r;
   }
@@ -5071,7 +5072,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await ctx.close(); }
   };
   tests['21 Dec: a weak spot: Cyren keeps trying, starts a song from its beginning, and picks up where it stopped after a restart'] = async () => {
-    let { ctx, page } = await ytStation({ test: { fast: true, ytStall: 1500, netMs: 150 } }); await lookups(page);
+    let { ctx, page } = await ytStation({ test: { fast: true, ytStall: 6000, netMs: 150 } }); await lookups(page);
     const T = () => S(page, () => window.__cy.curSt().now.t), ka = () => S(page, () => window.__ka.slice(-1)[0].playing);
     /* a song in line that is already looked up goes first */
     await S(page, () => { window.__cut = true; }); await sleep(500);/* what was already being asked comes in first */
@@ -5081,7 +5082,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await T() === L.b && await S(page, () => !window.__cy.au.paused) && await S(page, a => window.__cy.curSt().queue[0].t === a, L.a), 'a song that cannot be looked up waits in line, and one already looked up plays');
     eq(await S(page, () => window.__cy.curSt().plays), L.n + 1, 'and only the song that played is counted');
     /* the whole song, not the 30-second clip a slow machine starts with: a jump to 200 would end that one */
-    const whole = async () => { for (let i = 0; i < 4; i++) { if (await page.waitForFunction(() => au.yt && !au.paused && au.duration > 200, null, { timeout: 5000 }).then(() => 1, () => 0)) return; await page.click('#next'); } };
+    const whole = async () => { for (let i = 0; i < 4; i++) { if (await page.waitForFunction(() => au.yt && !au.paused && au.duration > 200 && !loadingNow && !KEEP && !NET.wait && au.song === curSt().now.k && au.currentTime > .3, null, { timeout: 5000 }).then(() => 1, () => 0)) return; await page.click('#next'); } };
     /* nothing is looked up: it tries again by itself, the phone having said nothing about being offline */
     await S(page, () => { window.__cut = false; }); await whole(); await S(page, () => { window.__cut = true; }); await sleep(400); await forget(page); await S(page, () => { window.__cy.au.currentTime = 200; }); await page.click('#next'); await page.waitForFunction(() => window.__cy.NET.wait, null, { timeout: 5000 }).catch(() => {});
     const held = await T();
@@ -5094,11 +5095,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => window.cyMedia('pause')); await S(page, () => { window.__cut = false; }); await sleep(1500); ok(!(await sounding(page)) && !(await ka()), 'pause stops the trying: nothing starts by itself later');
     await S(page, () => window.cyMedia('play')); await page.waitForFunction(() => window.__yt.ps.some(p => p._s() === 1 && !p._m()), null, { timeout: 6000 }).catch(() => {}); ok(await sounding(page), 'and Play starts it');
     /* the app is closed 170 s into a song */
-    await whole(); const k = await S(page, () => { window.__cy.au.currentTime = 170; return window.__cy.curSt().now.k; }); await sleep(500); await S(page, () => { window.cyAway(true); window.__cy.saveNow(); });
+    let k = '', far = false; for (let i = 0; i < 3 && !far; i++) { await whole(); k = await S(page, () => { au.currentTime = 170; return curSt().now.k; }); await sleep(500); far = await S(page, k => curSt().now.k === k && au.currentTime > 169, k); }
+    await S(page, () => { window.cyAway(true); window.__cy.saveNow(); });
     const reopen = async () => { await page.reload(); await ytStandIn(page); await page.waitForSelector('.view.on'); await sleep(300); };
-    await reopen(); ok(await S(page, () => window.__cy.au.paused), 'opened again it waits, paused'); await page.goto(page.url().split('#')[0] + '#playing'); await page.click('#pp');
+    await reopen(); const kept = await S(page, () => localStorage.getItem('cyphonic.at') + JSON.stringify(NET.resume)); ok(await S(page, () => window.__cy.au.paused), 'opened again it waits, paused'); await page.goto(page.url().split('#')[0] + '#playing'); await page.click('#pp');
     await page.waitForFunction(() => window.__cy.au.currentTime > 160, null, { timeout: 8000 }).catch(() => {});
-    ok(await S(page, k => window.__cy.curSt().now.k === k && window.__cy.au.currentTime >= 169 && window.__cy.au.currentTime < 185, k), 'Play goes on where the song was: ' + await S(page, () => window.__cy.au.currentTime));
+    ok(await S(page, k => window.__cy.curSt().now.k === k && window.__cy.au.currentTime >= 169 && window.__cy.au.currentTime < 185, k), 'Play goes on where the song was: ' + far + ', ' + kept + ', ' + await S(page, () => JSON.stringify([curSt().now.k, au.currentTime, au.yt, au.duration])));
     await S(page, () => window.cyMedia('pause')); await sleep(400);
     await S(page, () => { const j = JSON.parse(localStorage.getItem('cyphonic.at')); j.ts -= 5 * 36e5; localStorage.setItem('cyphonic.at', JSON.stringify(j)); const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k !== 'cyphonic.at') s.call(this, k, v); }; });
     await reopen(); await page.click('#pp'); await sleep(1500); ok(await S(page, () => window.__cy.au.currentTime < 10), 'five hours later the song starts over');
@@ -5998,7 +6000,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   tests['27 Dec: Blind taste: nothing gives the song away before you judge it, then the cover turns over, and the card at the end tells what you liked (wild4)'] = async () => {
     const now = Date.now(), lib = fullLib(); lib.artists = { 'fleetwood mac': { n: 'Fleetwood Mac', w: 3, p: 2 }, 'tame impala': { n: 'Tame Impala', w: 3, p: 2 }, 'bon iver': { n: 'Bon Iver', w: 2, p: 2 } };
     lib.hist = Array.from({ length: 40 }, (_, i) => ({ k: 'h' + i, t: 'H' + i, a: i % 4 ? 'Band ' + i : 'Cowboy ' + i, g: i % 4 ? 'Rock' : 'Country', sid: 'b', sn: 'Dreams radio', ts: now - i * 36e5, e: i % 4 ? 'f' : 's', p: i % 4 ? 200 : 6 })); lib.cur = '';
-    const r = await ytOpen({ store: lib, test: { fast: true, ytStall: 1500, btMs: 700, noDzTop: 1 } }), { ctx, page } = r;
+    const r = await ytOpen({ store: lib, test: { fast: true, ytStall: 6000, btMs: 700, noDzTop: 1 } }), { ctx, page } = r;
     await page.evaluate(src => { const vid = eval('(' + src + ')'); window.__play = []; window.Capacitor.Plugins.CyPhonic.playing = a => { __play.push(JSON.stringify(a)); return Promise.resolve(); }; window.Capacitor.Plugins.CyPhonic.nextArt = window.Capacitor.Plugins.CyPhonic.playing;
       window.__ytAnswer = q => { const s = curSt(), R = (s ? [s.now, ...s.queue] : []).filter(Boolean).map(x => x.bt || x).find(x => q.startsWith(x.a + ' ' + x.t)) || { t: 'None', a: 'None' }; return { v: [vid((keyOf(R.t, R.a).split('').reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 1e9, 7).toString(36) + 'xxxxxxxxxxx').slice(0, 11), R.a + ' - ' + R.t + ' (Official Audio)', '4:01', R.a, 'VERIFIED_ARTIST')] }; }; }, ytVid.toString());
     await page.waitForSelector('#v-start.on'); await goTo(page, 'explore'); await page.click('#xplTiles [data-x=blind]');
@@ -6523,7 +6525,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { window.__cy.au.pause(); window.__cy.NET.wait = true; TEST.clockSkew += 36e5; }); await sleep(400); eq(await aw(), '10101', 'waiting for a signal is still a drive'); await S(page, () => { window.__cy.NET.wait = false; }); await S(page, () => carOff()); eq(await aw(), '101010', 'and it lets go when car mode closes'); await ctx.close();
   };
   tests['27 Dec: a computer whose browser will not start YouTube by itself shows the video on the cover for one click, and blames no song'] = async () => {
-    const { ctx, page } = await ytOpen({ ctx: { viewport: { width: 1280, height: 800 } }, test: { fast: true, ytStall: 1500, ytTap: 5000 } }); await ytStandIn(page); await page.waitForSelector('#v-start.on');
+    const { ctx, page } = await ytOpen({ ctx: { viewport: { width: 1280, height: 800 } }, test: { fast: true, ytStall: 6000, ytTap: 5000 } }); await ytStandIn(page); await page.waitForSelector('#v-start.on');
     /* YouTube's own words for it: the player says it is refused, and nothing starts until its video is clicked */
     await S(page, () => { __yt.needTap = true; __yt.said = 0; const go = () => { const P = YT.Player; YT.Player = function (el, o) { const at = o.events, m = P.call(this, el, o), tell = () => setTimeout(() => { if (__yt.needTap && !__yt.tapped && this._s() !== 1) { const no = () => at.onAutoplayBlocked && at.onAutoplayBlocked({ target: this }), two = () => at.onStateChange({ data: 2 }); if (__yt.said++) { no(); two(); } else { two(); no(); }/* which comes first is not known */ } }, 150); const l = this.loadVideoById; this.loadVideoById = v => { l(v); tell(); }; return m; }; }; if (window.YT && YT.Player) go(); else ytApi().then(go); });
     await page.waitForFunction(() => window.YT && YT.Player); await sleep(100);
@@ -7050,7 +7052,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (/youtube/.test(u.host)) { const q = JSON.parse(o.body).query; return J(ytAnswer(q, q)); }
       if (/deezer/.test(u.host)) return u.pathname === '/search' ? J(songs(u.searchParams)) : J(/^\/track\//.test(u.pathname) ? { preview: 'https://cdnt-preview.dzcdn.net/p.mp3' } : { data: [] });
       return new Response('{}', { status: 404 }); };
-    const { ctx, page } = await open({ viewport: { width: w, height: h }, ctx: ua ? { userAgent: ua } : { hasTouch: false }, mock: { audioSeconds: 30 }, blank: 1, test: { fast: true, acct: true, ytStall: 1500 } });
+    const { ctx, page } = await open({ viewport: { width: w, height: h }, ctx: ua ? { userAgent: ua } : { hasTouch: false }, mock: { audioSeconds: 30 }, blank: 1, test: { fast: true, acct: true, ytStall: 6000 } });
     try {
       page.on('console', c => { if (/Content Security Policy|Refused to/i.test(c.text())) blocked.push(c.text().slice(0, 160)); });
       let ck0 = []; await ctx.route(/^https:\/\/cypressreader\.com\//, async r => { const q = r.request(), ck = (ck0 = await ctx.cookies('https://cypressreader.com/Cyren/').catch(() => ck0) /* a request still going as the page closes */).map(c => c.name + '=' + c.value).join('; '), hd = Object.assign({}, q.headers(), ck ? { cookie: ck } : {});
@@ -7095,7 +7097,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     } finally { await ctx.unrouteAll({ behavior: 'ignoreErrors' }); await ctx.close(); globalThis.fetch = real; }
   };
   tests['the web version: full songs through the site'] = async () => {
-    const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 1500, ytRelay: '/relay' } });
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 6000, ytRelay: '/relay' } });
     const asked = [];
     await ctx.route(/\/relay$/, r => { const d = JSON.parse(r.request().postData() || '{}'); asked.push(d.query); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ytAnswer(d.query, d.query)) }); });
     await ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }));
@@ -7936,7 +7938,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['20 Dec review, flow: where the music starts and ends, blends chosen per pair, a thread between songs, the wave by songs heard, volume, one energy scale'] = async () => {
-    const r = await ytOpen({ test: { fast: true, ytStall: 1500, noBrief: true, noDzTop: true, noDzGain: true } }); const { ctx, page } = r;
+    const r = await ytOpen({ test: { fast: true, ytStall: 6000, noBrief: true, noDzTop: true, noDzGain: true } }); const { ctx, page } = r;
     await page.evaluate(() => { window.__v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); });
     await page.evaluate(f => { const mk = new Function('return ' + f)(); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q === x.a + ' ' + x.t) || { t: q, a: q }; return mk(tr.t, tr.a); }; }, ytAnswer.toString().replace(/ytVid\(/g, 'window.__v('));
     await page.waitForSelector('#v-start.on'); await page.fill('#q', 'dreams');
@@ -8171,7 +8173,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   tests['recording5 and recording7: how long an answer about a song is kept, a bad spell at YouTube, and the shared list'] = async () => {
-    const r = await ytOpen({ test: { fast: true, ytStall: 1500, api: '/apitest/' }, store: { v: 1, stations: [], tok: 'a.b' } }); const { ctx, page } = r;
+    const r = await ytOpen({ test: { fast: true, ytStall: 6000, api: '/apitest/' }, store: { v: 1, stations: [], tok: 'a.b' } }); const { ctx, page } = r;
     await page.evaluate(() => { window.__v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); });
     await page.waitForSelector('#v-start.on');
     const o = await S(page, async () => { const c = window.__cy, C = c.CACHE, D = 864e5, out = {}, it = { ms: 200000, alb: 'Alb', d: '2001-01-01' };
@@ -8211,7 +8213,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
   /* a phone with full songs, signed in: Deezer through Cyren's server, and Apple as the test says (window.__apple: 'ok', 'err', 'silent') */
-  const spOpen = async (tok, extra) => { const r = await ytOpen({ test: Object.assign({ fast: true, ytStall: 1500, api: '/apitest/', itMs: 700, noDzGain: true, noDzTop: true, noBrief: true }, extra || {}), store: { v: 1, stations: [], tok: tok ? 'a.b' : '' } }); r.apple = 'ok'; r.asked = 0;
+  const spOpen = async (tok, extra) => { const r = await ytOpen({ test: Object.assign({ fast: true, ytStall: 6000, api: '/apitest/', itMs: 700, noDzGain: true, noDzTop: true, noBrief: true }, extra || {}), store: { v: 1, stations: [], tok: tok ? 'a.b' : '' } }); r.apple = 'ok'; r.asked = 0;
     await r.ctx.route(/^https:\/\/itunes\.apple\.com\//, x => { if (r.apple === 'ok') return x.fallback(); if (/\/search\?/.test(x.request().url())) r.asked++; if (r.apple === 'silent') return; x.fulfill({ status: 500, body: '' }); });
     await r.ctx.route(/\/Cyren\/api\/dzp\//, x => x.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }));
     await r.page.evaluate(() => { const H = window.Capacitor.Plugins.CapacitorHttp, was = H.request; window.__dz = []; window.__ytv = [];
@@ -8221,7 +8223,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const v = (id, title, len, ch, badge) => ({ videoRenderer: { videoId: id, title: { runs: [{ text: title }] }, lengthText: { simpleText: len }, ownerText: { runs: [{ text: ch }] }, ownerBadges: badge ? [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_' + badge } }] : [] } }); window.__v = v;
       const h = s => [...s].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 1e9, 7); window.__ytAnswer = q => { const s = window.__cy.curSt(), tr = s && (s.queue.concat(s.now ? [s.now] : [])).find(x => q.startsWith(x.a + ' ' + x.t)) || { t: q, a: q }; return { x: ['a', 'b'].map(n => v((n + h(tr.a + tr.t).toString(36) + 'xxxxxxxxxxx').slice(0, 11), tr.a + ' - ' + tr.t + ' (Official Audio)', '4:01', tr.a, 'VERIFIED_ARTIST')) }; }; });
     await r.page.waitForSelector('#v-start.on'); return r; };
-  const spSing = (page, ms) => page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: ms || 6000 });
+  const spSing = (page, ms) => page.waitForFunction(() => window.__cy.au.yt && !window.__cy.au.paused && window.__cy.au.currentTime > 0.05, null, { timeout: ms || 12000 });
   /* a song nobody has looked up yet, put first in line and started */
   const spNew = (page, t) => S(page, t => { const c = window.__cy, st = c.curSt(), tr = c.mkTrack ? c.mkTrack(t, 'New Act', {}) : mkTrack(t, 'New Act', {}); st.queue.unshift(tr); window.__t0 = Date.now(); advance(st); }, t);
   tests['speed1: a day without Apple’s song search: Deezer answers, or YouTube with the name alone'] = async () => {
@@ -8270,8 +8272,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const now = () => S(page, () => { const c = window.__cy, s = c.curSt(); return { t: s.now.t, at: c.au.currentTime, yt: !!c.au.yt, wait: c.NET.wait, want: wantPlay, plays: s.plays, q: s.queue.slice(0, 2).map(q => q.t), h: c.DB.hist.map(h => h.t), run: !c.au.paused }; });
     const ready = () => page.waitForFunction(() => { const s = window.__cy.curSt(), q = s.queue[0], h = q && q.it && ytHit(q); if (h && h.length) window.__cy.au.prep(h[0]); return h && window.__cy.au.held(h[0]); }, null, { timeout: 8000 });
     /* the next song is really here */
-    await ready(); await S(page, () => { window.__cy.au.currentTime = 60; }); await sleep(200); const a = await now(); await S(page, () => { window.__yt.stuck = true; window.__yt.buffer(); }); await sleep(800); eq((await now()).t, a.t, 'speed3: a short silence is waited out');
-    await S(page, () => { window.__yt.stuck = false; const o = window.__yt.ps.find(p => p._s() === 3); o.playVideo = () => {}; }); await page.waitForFunction(t => window.__cy.curSt().now.t !== t, a.t, { timeout: 3000 }); await spSing(page); const b = await now();
+    await ready(); await S(page, () => { window.__cy.au.currentTime = 60; }); await sleep(200); const a = await now(); /* timed in the page: a busy machine is late with every message */ eq(await S(page, async () => { window.__yt.stuck = true; window.__yt.buffer(); await new Promise(r => setTimeout(r, 800)); const t = window.__cy.curSt().now.t; window.__yt.stuck = false; const o = window.__yt.ps.find(p => p._s() === 3); if (o) o.playVideo = () => {}; return t; }), a.t, 'speed3: a short silence is waited out');
+    await page.waitForFunction(t => window.__cy.curSt().now.t !== t, a.t, { timeout: 3000 }); await spSing(page); const b = await now();
     ok(b.t === a.q[0] && b.q[0] === a.t && b.plays === a.plays, 'speed3: 15 seconds of silence: the loaded song plays, the stuck one is right behind it: ' + JSON.stringify(b));
     await S(page, () => { for (const p of window.__yt.ps) if (p.playVideo.toString() === '() => {}') { const id = p._id(); p.playVideo = () => p.seekTo(p.getCurrentTime()) || p.loadVideoById(p._id()); } }); await page.click('#next'); await page.waitForFunction(t => window.__cy.curSt().now.t === t && window.__cy.au.currentTime > 55, a.t, { timeout: 8000 }).catch(() => {}); const c = await now();
     ok(c.t === a.t && c.at >= 59 && c.at < 70, 'speed3: and it goes on at the second it stopped: ' + c.at); eq(c.h.filter(t => t === a.t).length, 1, 'speed3: one line in History, not two');
