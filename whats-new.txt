@@ -1,5 +1,6 @@
 10.7
 - Your Island has its own picture on Explore.
+- A panel no longer moves the keyboard's place to Close if you already tapped something in it.
 
 10.6
 - Your Island: the list under the map is now its index. Towns are grouped by kind of music, each with its own light and a small map that shows where they are.
