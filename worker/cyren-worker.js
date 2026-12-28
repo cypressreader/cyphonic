@@ -641,7 +641,7 @@ button{margin-top:24px;width:100%;min-height:50px;border-radius:99px;border:0;ba
 <script>
 const K='cyphonic.v1';let db={};try{const w=localStorage.getItem(K);try{db=JSON.parse(w||'{}')||{}}catch(x){localStorage.setItem(K+'.bad',w);k.textContent='Your saved data on this device couldn’t be read. Sign in to load your account’s copy.';k.hidden=false}}catch(x){}
 /* a link someone sent: only its kind is read, never a name in it; it opens after signing in */
-{const t={'#pl=':'a playlist','#st=':'a station','#bl=':'an invitation to blend tastes'}[location.hash.slice(0,4)];if(t){k.textContent='Someone sent you '+t+'. Sign in to open it.';k.hidden=false}}
+{const t={'#pl=':'a playlist','#st=':'a station','#bl=':'an invitation to blend tastes','#lt=':'an invitation to listen together'}[location.hash.slice(0,4)];if(t){k.textContent='Someone sent you '+t+'. Sign in to open it.';k.hidden=false}}
 let dk='';try{dk=localStorage.getItem('cyphonic.dev')||''}catch(x){}const dev=db.dev||dk||(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));
 const ua=navigator.userAgent,dn=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android phone':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows computer':'A device';
 const post=(b,t)=>fetch('api/acct',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{'X-Cyren-Token':t}:{}),body:JSON.stringify(b)}).then(async r=>({s:r.status,d:await r.json().catch(()=>({}))}),()=>({s:0,d:{}}));
@@ -698,6 +698,119 @@ async function file(req, rest, env) {
   return new Response(r.body, { headers: h });
 }
 
+/* ---------- 10.9, Listen together: a room up to six people share over the internet ----------
+   One Durable Object a room (the free plan has them, with SQLite storage). A person signed in to Cyren opens it (op new) and sends a link; each link lets one person in, for an hour.
+   Whoever came in holds a key of their own for the room (it goes in the socket's protocol, so it is in no address), and can come back with it. The room keeps first names, the line of
+   songs, the song that is on with the moment it started, and up to ten favorite artists of each person, which only the phone that fills the gaps is told. No song files, no history.
+   Erased ten minutes after the last person left, two hours after the last phone lost touch, and after a day in any case. Phones talk only when something happens: the clock of the
+   song does the rest */
+const RMAX = 6, RID = /^[A-Za-z0-9_-]{22}$/, rtok = () => b64(crypto.getRandomValues(new Uint8Array(16)));
+const NEWS = new Map();
+async function room(req, env, p, u) {
+  if (!env.ROOM) return json({ error: 'off' }, 503);
+  const at = id => env.ROOM.get(env.ROOM.idFromName(id));
+  if (p === '/ws') {
+    const r = u.searchParams.get('r') || '';
+    if (!RID.test(r) || req.method !== 'GET' || (req.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return new Response('Not found', { status: 404 });
+    return at(r).fetch(req);
+  }
+  if (req.method !== 'POST') return new Response('Not found', { status: 404 });
+  const me = await who(req, env); if (!me) return json({ error: 'signin' }, 401);
+  let b; try { b = JSON.parse((await req.text()).slice(0, 3000)); } catch (e) { return json({ error: 'bad' }, 400); }
+  if (!b || b.op !== 'new' && b.op !== 'join') return json({ error: 'bad' }, 400);
+  /* twenty rooms or tries to come in an hour */
+  const k = ukey(me.n), L = recent(NEWS.get(k), Date.now()); if (L.length >= 20) return json({ error: 'wait' }, 429); if (NEWS.size > 2000) NEWS.clear(); NEWS.set(k, L.concat(Date.now()));
+  const r = b.op === 'new' ? rtok() : String(b.r || ''); if (!RID.test(r)) return json({ error: 'bad' }, 400);
+  const x = await at(r).fetch('https://room/' + b.op, { method: 'POST', body: JSON.stringify({ n: b.n || me.n, i: b.i, now: b.now }) }), d = await x.json();
+  return json(x.status === 200 ? { ...d, r } : d, x.status);
+}
+const rs = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
+/* a song as a phone sends it: words, a length, and a cover only from Apple's or Deezer's picture servers */
+const rsong = (x, by) => { const t = rs(x && x.t, 200), a = rs(x && x.a, 200), ms = Math.round(+(x && x.ms)) || 0, art = String(x && x.art || ''); if (!t || !a) return null;
+  return { t, a, by, ms: ms > 2e4 && ms < 36e5 ? ms : 0, art: art.length < 300 && /^https:\/\/([\w-]+\.)*(mzstatic\.com|dzcdn\.net)\/[^\s"'<>\\]+$/.test(art) ? art : '', ...(x.say && by ? { say: rs(x.say, 60) } : {}) }; };
+const same = (x, y) => x && y && (x.t + '|' + x.a).toLowerCase() === (y.t + '|' + y.a).toLowerCase();
+/* the line in turns: first whoever comes after the person whose song is on, then round and round; each person's own songs keep their order, Cyren's own come last */
+export function roomTurns(S) {
+  const ids = S.m.map(m => m.id), i = S.now ? ids.indexOf(S.now.by) : -1, ord = ids.slice(i + 1).concat(ids.slice(0, i + 1)), by = ord.map(id => S.q.filter(x => x.by === id)), out = [];
+  while (by.some(l => l.length)) for (const l of by) if (l.length) out.push(l.shift());
+  S.q = out.concat(S.q.filter(x => !x.by));
+}
+export class Room {
+  constructor(state, env) { this.st = state; this.S = undefined; this.rate = new Map(); try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) {} }
+  async load() { if (this.S === undefined) this.S = await this.st.storage.get('s') || null; return this.S; }
+  socks() { return this.st.getWebSockets(); }
+  id(ws) { return ws.deserializeAttachment(); }
+  on() { const out = this.S ? this.S.m.filter(m => m.out).map(m => m.id) : []; return new Set(this.socks().filter(w => w.readyState === 1).map(w => this.id(w)).filter(id => !out.includes(id))); }
+  /* what everybody is told: all of the room, but no keys; the favorite artists only to the phone that fills the gaps, the first one here */
+  say(ev, only) {
+    const S = this.S, on = this.on(), f = (S.m.find(m => on.has(m.id)) || {}).id;
+    for (const w of this.socks()) { if (only && w !== only) continue; const id = this.id(w);
+      const o = { t: 's', at: Date.now(), you: id, m: S.m.map(m => ({ id: m.id, n: m.n, c: m.c, ...(on.has(m.id) ? { on: 1 } : {}), ...(m.out ? { out: 1 } : {}) })), now: S.now, q: S.q, ...(S.m.some(m => m.cl && !m.out) ? { cl: 1 } : {}) };
+      if (ev) o.ev = ev; if (id === f) o.fill = S.m.filter(m => on.has(m.id)).map(m => ({ id: m.id, a: m.a || [] }));
+      try { w.send(JSON.stringify(o)); } catch (e) {} }
+  }
+  async keep(ev) { await this.st.storage.put('s', this.S); this.say(ev); }
+  next() { const S = this.S; roomTurns(S); const x = S.q.shift() || null; S.now = x && { ...x, s: Date.now() + 700, on: 1 }; S.bad = []; roomTurns(S); }
+  person(n) { const S = this.S, c = [0, 1, 2, 3, 4, 5].find(i => !S.m.some(m => m.c === i && !m.out)) || 0, m = { id: ++S.id, k: rtok(), n: rs(n, 30) || 'A friend', c, a: [] }; S.m.push(m); return m; }
+  async alarm() { const S = await this.load(); if (!S) return; const now = Date.now(), here = this.on().size;
+    if (now - S.made > 24 * HOUR || !here && now >= (S.end || 0)) { for (const w of this.socks()) try { w.close(4004, 'closed'); } catch (e) {} await this.st.storage.deleteAll(); this.S = null; return; }
+    await this.st.storage.setAlarm(here ? S.made + 24 * HOUR + 1000 : S.end); }
+  /* nobody here: how long the room waits for somebody to come back */
+  async empty() { const S = this.S; if (!S || this.on().size) return; S.end = Date.now() + (S.m.every(m => m.out) ? 6e5 : 2 * HOUR); await this.st.storage.put('s', S); await this.st.storage.setAlarm(S.end); }
+  async fetch(req) {
+    const u = new URL(req.url), S = await this.load(), now = Date.now();
+    if (u.pathname === '/new') { if (S) return json({ error: 'bad' }, 409); const b = await req.json();
+      this.S = { made: now, id: 0, sid: 0, m: [], inv: {}, now: null, q: [], bad: [], end: now + 6e5 }; const m = this.person(b.n), x = rsong(b.now, m.id);
+      if (x) this.S.now = { ...x, id: ++this.S.sid, s: now - Math.min(36e5, Math.max(0, +b.now.pos || 0) * 1000), on: 1 };
+      await this.st.storage.put('s', this.S); await this.st.storage.setAlarm(this.S.end); return json({ k: m.k, id: m.id }); }
+    if (!S) return json({ error: 'closed' }, 404);
+    if (u.pathname === '/join') { const b = await req.json(), i = String(b.i || ''), e = Object.prototype.hasOwnProperty.call(S.inv, i) && S.inv[i];
+      if (!e || e < now) return json({ error: 'used' }, 410);
+      if (S.m.filter(m => !m.out).length >= RMAX || S.m.length > 40) return json({ error: 'full' }, 409);
+      delete S.inv[i]; const m = this.person(b.n); await this.keep(); return json({ k: m.k, id: m.id }); }
+    /* the socket: only for somebody who holds a key */
+    const pr = (req.headers.get('sec-websocket-protocol') || '').split(',').map(x => x.trim()), m = pr[0] === 'cyren' && S.m.find(m => m.k === pr[1]);
+    if (!m) return json({ error: 'closed' }, 403);
+    if (m.out && S.m.filter(x => !x.out).length >= RMAX) return json({ error: 'full' }, 409);
+    for (const w of this.socks()) if (this.id(w) === m.id) try { w.close(4001, 'moved'); } catch (e) {}
+    const back = m.out || !m.seen, here = this.on().size; m.seen = 1; delete m.out;
+    const [a, z] = Object.values(new WebSocketPair()); this.st.acceptWebSocket(z); z.serializeAttachment(m.id);
+    /* nobody was listening while the song ran out: the next one starts now */
+    if (!here && S.now && S.now.on && S.now.ms && now - S.now.s > S.now.ms + 15e3) this.next();
+    await this.st.storage.setAlarm(S.made + 24 * HOUR + 1000); await this.keep(back ? { k: 'in', by: m.id } : null);
+    return new Response(null, { status: 101, webSocket: a, headers: { 'sec-websocket-protocol': 'cyren' } });
+  }
+  async webSocketClose(ws) { const S = await this.load(); if (S) { this.say(); await this.empty(); } }
+  async webSocketError(ws) { return this.webSocketClose(ws); }
+  async webSocketMessage(ws, d) {
+    const S = await this.load(), id = this.id(ws), me = S && S.m.find(m => m.id === id); if (!me || me.out) { try { ws.close(4004, 'closed'); } catch (e) {} return; }
+    if (typeof d !== 'string' || d.length > 6000) return;
+    /* forty messages in ten seconds is no person */
+    const now = Date.now(), R = (this.rate.get(id) || []).filter(t => now - t < 1e4); R.push(now); this.rate.set(id, R); if (R.length > 40) { if (R.length > 200) ws.close(4008, 'slow down'); return; }
+    let b; try { b = JSON.parse(d); } catch (e) { return; } if (!b || typeof b !== 'object') return; const N = S.now, tell = o => { try { ws.send(JSON.stringify(o)); } catch (e) {} };
+    if (b.t === 'clock') return tell({ t: 'clock', c: +b.c || 0, s: now });
+    if (b.t === 'heart') { if (N && b.id === N.id) this.say({ k: 'heart', by: id }); return; }
+    if (b.t === 'me') { me.a = (Array.isArray(b.a) ? b.a : []).slice(0, 10).map(x => rs(x, 80)).filter(Boolean); me.cl = b.cl ? 1 : 0; return this.keep(); }
+    if (b.t === 'inv') { for (const k in S.inv) if (S.inv[k] < now) delete S.inv[k]; const L = Object.keys(S.inv); if (L.length >= 10) delete S.inv[L[0]]; const i = rtok(); S.inv[i] = now + HOUR; await this.st.storage.put('s', S); return tell({ t: 'inv', i, n: b.n }); }
+    if (b.t === 'add') { const x = rsong(b.x, id); if (!x) return; if (S.q.filter(q => q.by === id).length >= 30) return tell({ t: 'no', w: 'many' });
+      if (S.q.some(q => q.by && same(q, x))) return tell({ t: 'no', w: 'dup', x: x.t }); S.q = S.q.filter(q => q.by || !same(q, x)); x.id = ++S.sid; S.q.push(x); if (!N) this.next(); else roomTurns(S); return this.keep({ k: 'add', by: id, x: x.t }); }
+    if (b.t === 'fill') { const on = this.on(), f = S.m.find(m => on.has(m.id)); if (!f || f.id !== id) return; for (const y of (Array.isArray(b.l) ? b.l : []).slice(0, 5)) { const x = rsong(y, 0); if (x && S.q.length < 5 && !S.q.some(q => same(q, x)) && !same(N, x)) S.q.push({ ...x, id: ++S.sid }); } if (!N && S.q.length) this.next(); return this.keep(); }
+    const q = S.q.find(q => q.id === b.id);
+    if (b.t === 'rm') { if (!q || q.by && q.by !== id) return; S.q = S.q.filter(x => x !== q); roomTurns(S); return this.keep(); }
+    if (b.t === 'note') { const y = q || N && N.id === b.id && N; if (!y || y.by !== id) return; y.say = rs(b.say, 60); if (!y.say) delete y.say; return this.keep(); }
+    if (b.t === 'ord') { const L = Array.isArray(b.l) ? b.l : [], at = x => { const i = L.indexOf(x.id); return i < 0 ? 1e3 : i; }, mine = S.q.filter(x => x.by === id).sort((a, c) => at(a) - at(c)); S.q = S.q.map(x => x.by === id ? mine.shift() : x); roomTurns(S); return this.keep(); }
+    if (b.t === 'out') { me.out = 1; ws.close(1000, 'bye'); delete me.a; await this.st.storage.put('s', S); this.say({ k: 'out', by: id }); return this.empty(); }
+    if (!N || b.id !== N.id) return; /* about a song that is over: somebody was quicker */
+    if (b.t === 'play' && !N.on) { N.on = 1; N.s = now + 300 - (N.at || 0); delete N.at; return this.keep({ k: 'play', by: id }); }
+    if (b.t === 'pause' && N.on) { N.at = Math.max(0, now - N.s); N.on = 0; return this.keep({ k: 'pause', by: id }); }
+    if (b.t === 'next') { this.next(); return this.keep({ k: 'skip', by: id, x: N.t }); }
+    /* the first phone whose song ran out moves the room on, but not one that hardly played it (a wrong upload): that phone could not play it */
+    const gone = now - N.s;
+    if (b.t === 'end' && N.on && gone > Math.min(6e4, N.ms ? N.ms / 2 : 3e4)) { this.next(); return this.keep(); }
+    if (b.t === 'end' || b.t === 'bad') { if (!S.bad.includes(id)) S.bad.push(id); if ([...this.on()].every(x => S.bad.includes(x))) { this.next(); return this.keep({ k: 'bad', x: N.t }); } return this.st.storage.put('s', S); }
+  }
+}
+
 export default {
   /* a save the day's limit refuses is said plainly ('full'), never a crash */
   async fetch(req, env) {
@@ -717,6 +830,7 @@ async function route(req, env) {
     if (m[2] === 'api/sync') return req.method === 'GET' || req.method === 'POST' ? sync(req, env || {}) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/hist') return req.method === 'GET' || req.method === 'POST' ? hist(req, env || {}, u) : new Response('Not found', { status: 404 });
     if (/^api\/snd(\/(queue|put|want|feel))?$/.test(m[2])) return snd(req, env || {}, m[2].slice(8), u);
+    if (/^api\/room(\/ws)?$/.test(m[2])) return room(req, env || {}, m[2].slice(8), u);
     if (m[2] === 'api/ytv') return ytv(req, env || {}, u);
     /* 7.7: whether Google accepts the Gemini key (GEMINI_API_KEY, saved by David on Cloudflare): only the answer's status, never the key */
     if (m[2] === 'api/gm/ping') { if (!await who(req, env || {})) return json({ error: 'signin' }, 401); if (!env.GEMINI_API_KEY) return json({ key: false });
