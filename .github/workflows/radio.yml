@@ -1,0 +1,35 @@
+# The radio globe's stations (scripts/radio/build.js). Once a week, gathers the open station lists, tries every address that is not known to play, and
+# publishes small files on the 'radio' branch, where the app reads them. A work branch publishes to 'radio-test', which the app never reads.
+# To start it from a work branch: change scripts/radio/RUN.
+name: Radio stations
+on:
+  schedule:
+    - cron: '23 7 * * 2'
+  workflow_dispatch:
+  push:
+    branches: ['claude/**', 'main']
+    paths: ['scripts/radio/**', '.github/workflows/radio.yml']
+permissions:
+  contents: write
+concurrency: { group: radio, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm i --no-save --ignore-scripts --no-audit --no-fund all-the-cities@3.1.0
+      - name: Gather and try the stations
+        run: |
+          mkdir -p prev; git fetch -q --depth 1 origin radio && git archive FETCH_HEAD world.json | tar x -C prev || true
+          PREV=prev OUT=$PWD/out/radio node scripts/radio/build.js
+      - name: Publish
+        env:
+          URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          TO=radio-test; [ "$GITHUB_REF" != refs/heads/main ] || TO=radio
+          cd out/radio; git init -q -b "$TO"; git config user.name 'Cyren stations'; git config user.email 'actions@users.noreply.github.com'
+          git add -A; git commit -q -m "Radio stations, $(TZ=America/Los_Angeles date '+%b %-d %Y, %-I:%M %p') PT"; git push -q -f "$URL" "HEAD:refs/heads/$TO"
+          cat report.json
