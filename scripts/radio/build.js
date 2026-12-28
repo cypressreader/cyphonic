@@ -3,7 +3,7 @@
      world.json   every place and how many stations it has (the first thing the globe needs)
      names.json   the stations' names by place, for the search box
      c/<0-f>.json stations that are not in radio-browser.info, by id (a listening party sends only the id)
-     s/<n>.json   the stations themselves, a few hundred to a file: { "<place>": [[name, address, kinds, picture, id], ...] }
+     s/<n>.json   the stations themselves, a few hundred to a file (a place with more than 500 goes on in the files after its first): { "<place>": [[name, address, kinds, picture, id], ...] }
    Lists: radio-browser.info (public domain), IPRD (iprd-org), Wikidata (CC0) and extra.json here (stations found by hand; "must" ones have to play or the job says so).
    OUT=folder (default out/radio); LIMIT=n tries only n of the uncertain addresses; PREV=folder with the last published files; RB=file, the first list from a file */
 const fs=require('fs'),path=require('path'),crypto=require('crypto');const OUT=process.env.OUT||'out/radio',LIMIT=+process.env.LIMIT||1e9,HERE=__dirname;
@@ -25,8 +25,8 @@ const rgn=new Intl.DisplayNames(['en'],{type:'region'}),cn=c=>{try{return rgn.of
  let RBL;if(process.env.RB)RBL=JSON.parse(fs.readFileSync(process.env.RB));else for(const h of ['de1','fi1','at1','de2'])try{RBL=await get(`https://${h}.api.radio-browser.info/json/stations?hidebroken=true&limit=200000`);break}catch(e){say('list server',h,e.message)}
  if(!RBL||RBL.length<30000)throw Error('radio-browser gave '+(RBL&&RBL.length)+' stations; nothing is written');
  const IP=(await get('https://iprd-org.github.io/iprd/site_data/metadata/catalog.json').catch(e=>(say('IPRD:',e.message),{stations:[]}))).stations||[];
- const wq='SELECT ?sLabel ?u ?cc ?c WHERE { ?s wdt:P963 ?u . ?s wdt:P17 ?k. ?k wdt:P297 ?cc . OPTIONAL{?s wdt:P159 ?l. ?l wdt:P625 ?c} SERVICE wikibase:label { bd:serviceParam wikibase:language "en,es,de,fr,pt,it,mul". } }';
- const WD=await get('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(wq)).then(j=>j.results.bindings,e=>(say('Wikidata:',e.message),[]));
+ const wq='SELECT ?sLabel ?u ?cc ?c WHERE { ?s wdt:P963 ?u . OPTIONAL{?s wdt:P17 ?k. ?k wdt:P297 ?cc} OPTIONAL{?s wdt:P159 ?loc. OPTIONAL{?loc wdt:P625 ?c}} SERVICE wikibase:label { bd:serviceParam wikibase:language "en,es,de,fr,pt,it,mul". } }';
+ const WD=(await get('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(wq),'json',60000).then(j=>j.results.bindings,e=>(say('Wikidata:',e.message),[]))).filter(w=>w.cc);
  say('radio-browser',RBL.length,'IPRD',IP.length,'Wikidata',WD.length);
  const XT=JSON.parse(fs.readFileSync(path.join(HERE,'extra.json')));
  /* 2. sure ones, and ones to try */
@@ -70,7 +70,7 @@ const rgn=new Intl.DisplayNames(['en'],{type:'region'}),cn=c=>{try{return rgn.of
  const mix=L=>{const n={},a=[],z=[];for(const s of L){const k=nn(s.n).replace(/ /g,'').slice(0,5);(n[k]=(n[k]||0)+1)<=6?a.push(s):z.push(s)}return a.concat(z)};
  const PL=[...Object.values(P).map(p=>({...p,la:p.x/p.s.length,lo:p.y/p.s.length})),...Object.values(V)].filter(p=>cn(p.cc)&&cn(p.cc)!==p.cc);for(const p of PL)p.s=mix(p.s);PL.sort((a,b)=>b.s.length-a.s.length);
  /* 4. the files: a country's places go together, about 500 stations to a file; a longer list is a file of its own */
- const iso=[...new Set(PL.map(p=>p.cc))].sort(),F=[];let cur=null;for(const cc of iso)for(const p of PL.filter(p=>p.cc===cc)){if(!cur||cur.cc!==cc&&cur.n>150||cur.n+p.s.length>500&&cur.n){cur={cc,n:0,o:{}};F.push(cur)}p.f=F.length-1;cur.n+=p.s.length;cur.o[PL.indexOf(p)]=p.s.map(s=>[s.n,s.u,s.k,s.f.length<=120?s.f:'',s.id])}
+ const iso=[...new Set(PL.map(p=>p.cc))].sort(),F=[];let cur=null;for(const cc of iso)for(const p of PL.filter(p=>p.cc===cc)){const ix=PL.indexOf(p),row=s=>[s.n,s.u,s.k,s.f.length<=120?s.f:'',s.id];/* a long list: 500 to a file, one after the other */if(p.s.length>500){p.f=F.length;for(let i=0;i<p.s.length;i+=500)F.push({cc,n:500,o:{[ix]:p.s.slice(i,i+500).map(row)}});cur=null;continue}if(!cur||cur.cc!==cc&&cur.n>150||cur.n+p.s.length>500&&cur.n){cur={cc,n:0,o:{}};F.push(cur)}p.f=F.length-1;cur.n+=p.s.length;cur.o[ix]=p.s.map(row)}
  const book={};for(const p of PL)for(const s of p.s)if(s.id.startsWith('c-')){const k=s.id.slice(5,6);(book[k]=book[k]||{})[s.id]=[s.n,s.u,cn(s.cc),s.g.split(',').filter(Boolean).slice(0,3).join(', ')]}
  const total=PL.reduce((a,p)=>a+p.s.length,0),AR=PL.filter(p=>p.cc==='AR').reduce((a,p)=>a+p.s.length,0);
  fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT+'/s',{recursive:true});const w=(f,o)=>{fs.writeFileSync(`${OUT}/${f}`,JSON.stringify(o));return fs.statSync(`${OUT}/${f}`).size>>10};
