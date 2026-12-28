@@ -1,3 +1,8 @@
+10.8
+- Liked songs radio is a real station now, built on every song you like. It mixes your likes with new songs like them.
+- It picks up where you left it, keeps its own Tune, and new likes join by themselves.
+- New from your artists lists only songs that are really new, not old ones on a new compilation.
+
 10.7
 - Your Island has its own picture on Explore.
 - A panel no longer moves the keyboard's place to Close if you already tapped something in it.

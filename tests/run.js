@@ -3145,6 +3145,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(await S(page, () => window.__cy.DB.stations.filter(s => s.sk === 'liked').length), 1, 'one Liked songs radio is kept');
     await page.goto(home + '#stations'); await page.locator('[data-likedradio]').click(); await page.waitForSelector('#v-playing.on');
     eq(await S(page, () => window.__cy.DB.stations.filter(s => s.sk === 'liked').length), 1, 'opening it again reuses the same station');
+    /* 28 Dec (David: 'It should function the same way a station does just based on all the liked songs') */
+    const R = await S(page, () => {
+      const C = window.__cy, st = C.curSt(), D = C.DB, had = Object.keys(D.liked).length, r = {};
+      r.kept = st.now && st.now.t;
+      for (let i = 0; i < 60; i++) { const t = 'Kept Song ' + i, a = 'Kept Artist ' + i, k = C.keyOf(t, a); D.liked[k] = { t, a, ts: Date.now() - i * 1000 }; }
+      const seen = new Set(), n = had + 60; for (let i = 0; i < n; i++) seen.add(C.lkNext(st, 1).map(l => C.keyOf(l.t, l.a))[0]); r.round = [seen.size, new Set(Object.values(D.liked).map(l => l.a)).size, n];
+      st.queue = []; C.fillQueue(st); const M = C.RT[st.id].cands; r.pool = Object.keys(D.liked).every(k => M.has(k));
+      const L = [st.now, ...st.queue].map(q => !!D.liked[q.k]); r.likes = L.filter(Boolean).length; r.len = L.length; r.row = L.some((x, i) => x && L[i + 1]);
+      const gone = C.keyOf('Kept Song 7', 'Kept Artist 7'); delete D.liked[gone]; st.queue = st.queue.filter(q => q.k !== gone); C.fillQueue(st); r.off = M.has(gone);
+      r.fp = !!C.fpOf(st); const w = JSON.stringify(D.artists); C.stTaste(st, 'kept artist 3', -.2); r.own = !!st.aw && w === JSON.stringify(D.artists);
+      return r;
+    });
+    eq(R.round[0], R.round[2], 'one round asks about every song you like, each once'); ok(R.pool, 'every song you like is in its pool');
+    ok(R.likes >= 3 && R.likes < R.len, `likes and other songs share the line (${R.likes} of ${R.len})`); ok(!R.row, 'never two liked songs in a row while there are others');
+    ok(!R.off, 'a like taken off leaves the pool'); ok(!R.fp, 'no single like sets its years and energy'); ok(R.own, 'a skip there counts there, not on your other stations');
+    const at = await S(page, () => { const s = window.__cy.curSt(); s.energy = 4; s.seeds.push({ type: 'artist', a: 'Kept Artist 1', v: 1 }); window.__cy.saveNow(); return [s.id, s.now.k, (s.past || []).length, s.queue.slice(0, 3).map(q => q.k).join()]; });
+    await page.goto(home + '#stations'); await page.locator('[data-likedradio]').click(); await page.waitForSelector('#v-playing.on');
+    const bk = await S(page, () => { const s = window.__cy.curSt(); return [s.id, s.now.k, (s.past || []).length, s.queue.slice(0, 3).map(q => q.k).join(), s.energy, s.seeds.some(x => x.v)]; });
+    eq(JSON.stringify(bk.slice(0, 4)), JSON.stringify(at), 'it goes on where you left it'); eq(bk[4], 4, 'and keeps its own Tune'); ok(bk[5], 'and the artist you added');
+    await page.click('#npSet'); await page.waitForSelector('#sheet.show #variety');
+    ok(/Built on every song you like, 6\d songs so far/.test(await text(page, '#sheetBody')), 'Tune says it is built on every song you like');
+    await noOverflow(page, 'Tune on Liked songs radio');
     await ctx.close();
   };
   tests['your own playlists: add a song, edit, history, sizes, add them one by one'] = async () => {
@@ -4247,16 +4269,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const r = await S(page, async D => { const c = window.__cy, B = c.DB, asked = [], out = {}; const song = (t, a, d) => ({ t, a, d, prev: 'http://audio.test/x', art: '', aid: 1, ms: 2e5 });
       for (let i = 0; i < 95; i++) B.artists['band ' + i] = { n: 'Band ' + i, w: 100 - i, id: 1000 + i, p: 1 };
       itRecent = async id => { asked.push(id - 1000); const a = 'Band ' + (id - 1000); if (asked.off) throw 0;
-        return { 0: [song('Zero New', a, D[3])], 1: [song('Old Hit', a, D[2])], 2: [song('Reissued (2026 Mix)', a, D[1]), song('Reissued', a, D[400])], 3: [song('Too Old', a, D[70])], 4: [song('Not Yet', a, D[-3])], 5: [song('Five New', a, D[10])] }[id - 1000] || []; };
+        return { 0: [song('Zero New', a, D[3])], 1: [song('Old Hit', a, D[2])], 2: [song('Reissued (2026 Mix)', a, D[1]), song('Reissued', a, D[400])], 3: [song('Too Old', a, D[70])], 4: [song('Not Yet', a, D[-3])], 5: [song('Five New', a, D[10])], 6: [Object.assign(song('Six Old', a, D[1]), { va: 1 }), song('Six Too (feat. B) [Mixed]', a, D[1]), song('Six Three', a, D[2])] }[id - 1000] || []; };
+      const itS0 = itSearch; itSearch = async (q, ...x) => /Six Three/.test(q) ? [song('Six Three (Live)', 'Band 6', D[400])] : /Stored/.test(q) ? [song('Stored', 'Band 7', D[400])] : itS0(q, ...x);
       B.liked[keyOf('Old Hit', 'Band 1')] = { t: 'Old Hit', a: 'Band 1', ts: 1 };
       const go = async () => { asked.length = 0; delete (B.news || {}).day; await loadNews(); return asked.slice(); };
       out.d1 = await go(); out.items = B.news.items.map(n => n.t).join(); out.d2 = await go(); out.keep = B.news.items.map(n => n.t).join();
       const all = new Set([...out.d1, ...out.d2]); let days = 2; while (all.size < 95 && days < 40) { (await go()).forEach(x => all.add(x)); days++; } out.days = days;
+      { const n0 = B.news.items.length; B.news.items.push({ t: 'Stored', a: 'Band 7', d: D[1], it: {} }); asked.length = 0; await loadNews(); out.st = B.news.items.length === n0 && !asked.length; }
       asked.off = 1; await go(); out.off = B.news.items.length; asked.off = 0; const q = itq.n;
       B.news.items.push({ t: 'Ancient', a: 'Band 9', d: D[61], it: {} }); await go(); out.pruned = !B.news.items.some(n => n.t === 'Ancient');
       out.row = document.getElementById('newRow').innerText.replace(/\s+/g, ' '); out.want = 'New from Band 0 Zero New Out ' + new Date(D[3] + 'T12:00:00').toLocaleDateString([], { weekday: 'long' }); return out; }, Object.fromEntries([-3, 1, 2, 3, 10, 61, 70, 400].map(n => [n, D(n)])));
     ok(r.d1.join() === '0,1,2,3,4,5,6,7' && r.d2.join() === '0,1,2,8,9,10,11,12' && r.days <= 20, 'the top three every day and the next five in turn, everyone inside three weeks: ' + r.days + ' days');
     ok(r.items === 'Zero New,Five New' && r.keep === r.items && r.off === 2 && r.pruned, 'only songs that are really new, kept from day to day and through a day with no signal, gone after 60 days: ' + r.items);
+    ok(r.st, 'an old song already on the list from before is taken off, the same day'); eq(await S(page, () => itSongs({ results: [{ wrapperType: 'track', kind: 'song', trackName: 'Give It Away', artistName: 'Red Hot Chili Peppers', collectionArtistName: 'Various Artists' }, { wrapperType: 'track', kind: 'song', trackName: 'X', artistName: 'Eagles', collectionArtistName: 'Eagles' }] }).map(x => x.va || 0).join()), '1,0', 'a compilation is told from an artist’s own album');
     eq(r.row.trim().replace(/^B0 /, ''), r.want, 'one row on Home'); await noOverflow(page, 'Home with a new song'); await shot(page, 'new-row');
     const g = await S(page, () => { const B = window.__cy.DB, row = () => { newsRow(); return document.getElementById('newRow').hidden ? '' : document.querySelector('#newRow b').textContent; }, out = {}; window.__CYTEST.clockSkew = 8 * 864e5; out.week = row(); window.__CYTEST.clockSkew = 0; for (const k in B.news.sh) if (/five/.test(k)) delete B.news.sh[k]; B.hist.unshift({ k: keyOf('Zero New', 'Band 0'), t: 'Zero New', a: 'Band 0', ts: Date.now() }); out.heard = row(); B.news.items = []; out.none = row();
       B.fresh = { week: fridayKey(), tracks: [{ k: 'a|b', t: 'b', a: 'a', it: {} }] }; renderMfy(); out.f1 = !!document.querySelector('[data-mfy=fresh]'); B.fresh.week = 'old'; renderMfy(); out.f2 = !!document.querySelector('[data-mfy=fresh]'); return out; });
