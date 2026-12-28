@@ -1,4 +1,4 @@
-Change this line and push to a claude/ branch to run the device test: 11
+Change this line and push to a claude/ branch to run the device test: 12
 25 Dec: waves 1 and 2 of the review so far, before 10.2, try 3
 10.2 final 08:42
 10.2 final, the test waits for the phone to fold back
@@ -7,3 +7,4 @@ Change this line and push to a claude/ branch to run the device test: 11
 28 Dec, 10.3 final
 28 Dec, 10.4
 28 Dec, 11.0 the radio globe
+28 Dec, 11.0 with the whole station list
