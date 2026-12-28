@@ -6,13 +6,15 @@
      s/<n>.json   the stations themselves, a few hundred to a file (a place with more than 500 goes on in the files after its first): { "<place>": [[name, address, kinds, picture, id], ...] }
    Lists: radio-browser.info (public domain), IPRD (iprd-org), Wikidata (CC0) and extra.json here (stations found by hand; "must" ones have to play or the job says so).
    OUT=folder (default out/radio); LIMIT=n tries only n of the uncertain addresses; PREV=folder with the last published files; RB=file, the first list from a file */
+/* names are looked up on Node's helper threads, four of them unless told: a few dead names then held up everybody else's (28 Dec 2026: 33 of 35,603 played). Said before anything uses them */
+process.env.UV_THREADPOOL_SIZE='256';process.env.RES_OPTIONS='timeout:3 attempts:2';
 const fs=require('fs'),path=require('path'),crypto=require('crypto');const OUT=process.env.OUT||'out/radio',LIMIT=+process.env.LIMIT||1e9,HERE=__dirname;
 const cities=require('all-the-cities');const UA='Mozilla/5.0 (Linux; Android 15) station-list-check';
 const get=async(u,type='json',ms=180000)=>{for(let i=0;;i++)try{const r=await fetch(u,{headers:{'user-agent':'station-list-check/1.0',accept:type==='csv'?'text/csv':'*/*'},signal:AbortSignal.timeout(ms)});if(!r.ok)throw Error(r.status+' '+u);return type==='json'?await r.json():await r.text()}catch(e){if(i>=3)throw e;await new Promise(r=>setTimeout(r,8000*(i+1)))}};
 const bare=u=>String(u||'').trim().replace(/^https?:\/\//i,'').replace(/\/;?$/,'').toLowerCase(),nn=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim();
-const SOUND=/mp3|aac|mpeg/i;
+const SOUND=/mp3|aac|mpeg/i,SLOW=new Set();
 /* does this address send sound? the first few bytes are enough */
-async function plays(u,hops=0){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),11000);try{const r=await fetch(u,{headers:{'user-agent':UA},signal:ac.signal,redirect:'follow'});if(!r.ok||!/^https:/.test(r.url))return null;const ct=(r.headers.get('content-type')||'').toLowerCase(),rd=r.body.getReader();let b=Buffer.alloc(0);while(b.length<900){const {value,done}=await rd.read();if(done)break;b=Buffer.concat([b,Buffer.from(value)])}ac.abort();
+async function plays(u,hops=0){const ac=new AbortController(),t=setTimeout(()=>{SLOW.add(u);ac.abort()},11000);try{const r=await fetch(u,{headers:{'user-agent':UA},signal:ac.signal,redirect:'follow'});if(!r.ok||!/^https:/.test(r.url))return null;const ct=(r.headers.get('content-type')||'').toLowerCase(),rd=r.body.getReader();let b=Buffer.alloc(0);while(b.length<900){const {value,done}=await rd.read();if(done)break;b=Buffer.concat([b,Buffer.from(value)])}ac.abort();
   const s=b.toString('latin1');if(/#EXTM3U/.test(s)&&/#EXT-X-/.test(s))return /RESOLUTION=/.test(s)?null:{u,h:1};
   if(/#EXTM3U|\[playlist\]/i.test(s)||/x-scpls|x-mpegurl/.test(ct)&&/https?:\/\//.test(s)){const m=s.match(/https?:\/\/[^\s"']+/);return m&&hops<2?plays(m[0].replace(/^http:/,'https:'),hops+1):null}
   if(b.length<300||/html|json|text\/plain|video/.test(ct))return null;const mp=b.slice(0,3).toString()==='ID3'||b.some((x,i)=>x===255&&(b[i+1]&0xe0)===0xe0);return /audio\/(mpeg|mp3|aac|aacp|x-aac|x-mpeg)|octet-stream/.test(ct)&&mp?{u}:null}catch(e){return null}finally{clearTimeout(t);ac.abort()}}
@@ -43,8 +45,10 @@ const rgn=new Intl.DisplayNames(['en'],{type:'region'}),cn=c=>{try{return rgn.of
  say('sure',S.length,'to try',TRY.length,'(IPRD new',a+')');
  /* the same sound server many times over is asked gently: the list is mixed, so one server's stations are far apart */
  const X=TRY.slice(0,XT.length).concat(TRY.slice(XT.length).map(t=>[crypto.createHash('md5').update(t[1][0]).digest('hex'),t]).sort((p,q)=>p[0]<q[0]?-1:1).map(t=>t[1])).slice(0,LIMIT+XT.length);
- let ok=0,done=0;const bad=[];await pool(X,Math.min(180,X.length),async([o,L])=>{let r=null;for(const u of L)if((r=await plays(u)))break;if(!r&&o.must)for(let i=0;i<3&&!r;i++){await new Promise(q=>setTimeout(q,6000));r=await plays(L[0])}
-  if(++done%4000===0)say('tried',done,'play',ok);if(!r){if(o.must){bad.push(o.n);o.u=L[0];S.push(o)}return}ok++;o.u=r.u;if(r.h)o.h=1;S.push(o)});
+ let ok=0,done=0;const bad=[];const late=[],one=async([o,L],i,again)=>{let r=null;for(const u of L)if((r=await plays(u)))break;if(!r&&o.must)for(let i=0;i<3&&!r;i++){await new Promise(q=>setTimeout(q,6000));r=await plays(L[0])}
+  if(++done%4000===0)say('tried',done,'play',ok,'slow',late.length);if(!r){if(!again&&!o.must&&L.some(u=>SLOW.has(u)))late.push([o,L]);if(o.must){bad.push(o.n);o.u=L[0];S.push(o)}return}ok++;o.u=r.u;if(r.h)o.h=1;S.push(o)};await pool(X,Math.min(180,X.length),one);
+ /* who took too long gets a second try, with fewer at once */
+ const ok1=ok;await pool(late.slice(),120,(x,i)=>one(x,i,1));say('second try',late.length,'play',ok-ok1);if(X.length>2000&&ok<X.length*.1)throw Error(`Only ${ok} of ${X.length} played: something is wrong with the trying, not with the stations`);
  say('tried',X.length,'play',ok);
  /* 3. a place for each: its position, else the town or state its listing names, else a town in its own name, else only the country */
  const KM=(a,b,c,d)=>{const r=Math.PI/180;return Math.hypot((d-b)*r*Math.cos((a+c)/2*r),(c-a)*r)*6371},G={},TW={};
