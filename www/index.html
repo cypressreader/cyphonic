@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-aWLayL4/BEuhisF4PdH3MFV4xKRGcaavKYexhAfG8w4=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-i1FywIfSriujPhQUfEoJAWntaUmjoFXbxLpE/dcBP7w=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1000,6 +1000,11 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 /* Your Island: a night map, so it is dark in both looks */
 .sheet.page[data-k=island]{padding-left:max(20px,calc((100% - 900px)/2));padding-right:max(20px,calc((100% - 900px)/2))}
 .isl{position:relative;border-radius:20px;overflow:hidden;background:#0a100d;height:max(300px,calc(100dvh - var(--st) - var(--sb) - 210px))}.isl canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.isli{margin-top:18px;border-radius:20px;background:#0a100d;color:#eef3ee}.sheet .isli section{display:grid;gap:4px 20px;margin:0;padding:14px 0;background:none;border:0;border-radius:0;box-shadow:none}.isli .ih{display:flex;align-items:center;gap:14px}.isli canvas{width:52px;height:64px;flex:none}.isli h3{font-family:var(--display);font-weight:500;font-size:22px;line-height:1.15;margin:0;color:#f4f7f2}.isli small{color:#9fb0a5;font-size:13px}
+.isli ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9.2rem),1fr));gap:0 12px;align-content:center}.isli li{min-width:0;margin:0}.isli button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:4px 0;border:0;background:none;color:rgb(238 243 238/calc(.72 + var(--q)*.28));font-size:15px;line-height:1.25;text-align:left}.isli button span{min-width:0;overflow-wrap:anywhere}
+.isli i{flex:none;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#fff3da calc(12% + var(--q)*12%),rgb(255 210 135/calc(.14 + var(--q)*.4)) calc(20% + var(--q)*14%),transparent 70%)}@media(hover:hover){.isli button:hover span{text-decoration:underline;text-underline-offset:3px}}
+@media(min-width:680px){.sheet .isli section{grid-template-columns:226px 1fr;padding:12px 0}.isli canvas{width:84px;height:72px}}
+:root[data-look=light] .isli{padding:4px 18px}
 .islb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:76px}.islb p{flex:1 1 180px;min-width:0;margin:0;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.islb p small{display:block;color:var(--soft);font-size:13px}.islb .btn{flex:none}
 .sheet.page header{position:sticky;top:calc(0px - var(--st));z-index:2;background:var(--bg);padding-top:calc(var(--st) + 8px);margin-top:calc(0px - var(--st));padding-bottom:8px}
 .sheet.page #sheetTitle{font-size:30px}
@@ -1482,7 +1487,7 @@ $('oopsA').onclick=()=>{if(navigator.onLine===false){say('Connect to the interne
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    What it learns is kept on the device (localStorage) and, joined, with the listener's account (syncRun). */
-const APP_LABEL='10.5';
+const APP_LABEL='10.6';
 /* what is new in this version, line by line: filled in from whats-new.txt when the Android app is built (scripts/prepare_android.py) */
 const NEWS=[];
 const CP_REPO='';/* the Android build fills this in with owner/repo */
@@ -9339,7 +9344,9 @@ function t30Act(act,o){const T=DB.t30||{};
    another is a trip between the two (Artist to artist). The rings in the sea are artists fans of yours also like, not heard here yet. Nothing moves until it is touched */
 const ISF={rock:[.38,.72],dream:[.12,.5],soul:[.78,.24],hiphop:[.84,.62],jazz:[.55,.14],dance:[.2,.16],country:[.36,.98],latin:[.95,.9],pop:[.52,.52],reggae:[.97,.45],african:[.93,.75],metal:[.12,.86],punk:[.24,.8],classical:[.38,.04],gospel:[.92,.08]};
 let ISL=null;/* what is on screen: T towns, U the unmet, on: the chosen town, road: waiting for the other end */
-function islArts(){const L=warmArtists().map(([k,a])=>({k,n:a.n,w:a.w})),S=new Set(L.map(x=>x.k));for(const [k,m] of famArtists())if(!S.has(k)&&m.n)L.push({k,n:m.n,w:.8});return L.filter(x=>!DB.banned[x.k])}
+/* a town is one artist: a guest on the song does not go on the sign */
+const islNm=n=>String(n).split(/\s+(?:feat\.?|ft\.?|featuring)\s+/i)[0];
+function islArts(){const L=warmArtists().map(([k,a])=>({k,n:islNm(a.n),w:a.w})),S=new Set(L.map(x=>x.k));for(const [k,m] of famArtists())if(!S.has(k)&&m.n)L.push({k,n:islNm(m.n),w:.8});return L.filter(x=>!DB.banned[x.k])}
 /* what an artist sounds like: the fans' style words, or else the kind Apple files their songs under. null: nothing is known yet */
 function islVec(k,G){const T=CACHE.get('atag',k),W=T&&T.length?T:Object.entries(G[k]||{});if(!W.length)return null;const w={},f={},s=W.reduce((a,x)=>a+x[1],0);
  for(const [g,c] of W){const n=g.toLowerCase(),q=/shoegaze|dream ?pop|slowcore|psychedel|ethereal/.test(n)?'dream':fam(n);w[n]=(w[n]||0)+c/s;if(ISF[q])f[q]=(f[q]||0)+c/s}return {w,f}}
@@ -9370,14 +9377,26 @@ const islSay=()=>{const I=ISL;if(!I)return '';const t=I.on,nw=I.all.filter(x=>x.
 function islBar(){const t=ISL&&ISL.on;if(!$('islS'))return;$('islS').innerHTML=islSay();$('islX').innerHTML=!t?'':ISL.road?'<button class="btn" data-o="isloff">Cancel</button>':`<button class="btn solid" data-o="islplay" aria-label="Play ${esc(t.n)}">Play</button>${t.u?'':`<button class="btn" data-o="islroad" aria-label="A road from ${esc(t.n)}">Road from here</button>`}`}
 function islSheet(){const A=islArts();if(A.length<5)return '<section><p class="sub">Your island shows once you like songs by five artists. Each one becomes a town, and similar music lies close together.</p></section>';
  requestAnimationFrame(islShow);
- return `<div class="isl" id="isl"><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas></div><div class="islb"><p id="islS" role="status">Drawing your island…</p><div id="islX" style="display:flex;gap:8px"></div></div><h3 class="sgh">All towns, the brightest first</h3><div class="chips" id="islL"></div>`}
+ return `<div class="isl" id="isl"><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas></div><div class="islb"><p id="islS" role="status">Drawing your island…</p><div id="islX" style="display:flex;gap:8px"></div></div><div class="isli" id="islL"></div>`}
+/* the map's index: the towns by the part of the island they lie in, each with its own light. A kind with a single town joins the next one that fits its towns */
+const ISN={...FAMN,dream:'Dream pop',trip:'Trip hop',indie:'Indie',alt:'Alternative',dance:'Electronic',metal:'Metal',punk:'Punk',own:'On their own'},ISUP={trip:'dance',indie:'rock',alt:'rock',dream:'indie',metal:'rock',punk:'rock'};
+function islKinds(T){const sc=t=>{const o={};if(t.v)for(const n in t.v.w){const q=/shoegaze|dream ?pop|slowcore|psychedel|ethereal/.test(n)?'dream':/trip ?hop|downtempo/.test(n)?'trip':/indie/.test(n)?'indie':/alternative|grunge/.test(n)?'alt':fam(n);if(ISN[q])o[q]=(o[q]||0)+t.v.w[n]*(/^(rock|pop|electronic)$/.test(n)?.5:1)}return Object.entries(o).sort((a,b)=>b[1]-a[1]).map(x=>x[0])},
+ K=T.map(sc),n={};for(const k of K)if(k[0])n[k[0]]=(n[k[0]]||0)+1;const big=k=>n[k]>1,R={};
+ T.forEach((t,i)=>{const k=K[i];let q=k.find(big);if(!q)for(q=k[0];q&&!big(q);)q=ISUP[q];q=q||'own';(R[q]=R[q]||[]).push(t)});
+ return Object.entries(R).sort((a,b)=>(a[0]==='own')-(b[0]==='own')||b[1].reduce((s,t)=>s+t.w,0)-a[1].reduce((s,t)=>s+t.w,0))}
+function islIndex(){const I=ISL,top=Math.max(...I.all.map(t=>t.w));I.R=islKinds(I.all);
+ $('islL').innerHTML=I.R.map(([k,L])=>`<section><div class="ih"><canvas aria-hidden="true"></canvas><div><h3>${ISN[k]}</h3><small>${L.length===1?'1 town':L.length+' towns'}</small></div></div><ul>${L.map(t=>`<li><button data-o="islpick" data-k="${esc(t.k)}" style="--q:${clamp(Math.sqrt(t.w/top),.2,1).toFixed(2)}"><i></i><span>${esc(t.n)}</span></button></li>`).join('')}</ul></section>`).join('');islMini()}
+/* where on the island: the same coast, small, with only this group's lights on */
+function islMini(){const I=ISL,C=$('islL').querySelectorAll('canvas'),D=I.D;if(!I.coast)return;I.R.forEach(([,L],i)=>{const c=C[i],bw=c.clientWidth,bh=c.clientHeight;if(!bw)return;c.width=bw*D;c.height=bh*D;const g=c.getContext('2d'),z=Math.min(bw/I.W,bh/I.H)*D;
+  g.translate((c.width-I.W*z)/2,(c.height-I.H*z)/2);g.scale(z,z);g.fillStyle='rgba(77,230,166,.1)';g.fill(I.coast);g.strokeStyle='rgba(77,230,166,.6)';g.lineWidth=D/z;g.stroke(I.coast);
+  for(const t of L){const [X,Y]=t.X===undefined?I.at(t):[t.X,t.Y],r=5*D/z,q=g.createRadialGradient(X,Y,0,X,Y,r);q.addColorStop(0,'#fff3da');q.addColorStop(.28,'rgba(255,214,140,.85)');q.addColorStop(1,'rgba(255,205,130,0)');g.fillStyle=q;g.beginPath();g.arc(X,Y,r,0,7);g.fill()}})}
 function islOpen(from){ISL=null;openSheet('Your Island',islSheet(),from,'island')}
 /* before the very first map: the style words of artists nobody asked about yet, five seconds at most, because a place is for good */
 async function islShow(){if(sheetKind!=='island'||!$('isl'))return;const all=islArts().slice(0,60);
  const L=Object.values(DB.liked),miss=all.filter(t=>!(DB.isl||{})[t.k]&&!CACHE.get('atag',t.k)).map(t=>L.find(l=>l.r&&artistKey(l.a)===t.k)).filter(Boolean);
  if(miss.length&&navigator.onLine!==false){await Promise.race([loadTags(miss).catch(()=>{}),sleep(TEST.fast?600:5000)]);if(sheetKind!=='island'||!$('isl'))return}
  islPlace(all);ISL={all,T:all,U:islUnmet(all),on:null,road:false};islDraw();islBar();
- $('islL').innerHTML=ISL.all.map(t=>`<button class="chip" data-o="islpick" data-k="${esc(t.k)}">${esc(t.n)}</button>`).join('');
+ islIndex();
  const c=$('isl').lastChild,at=e=>{const r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let b=null,bd=30;for(const t of ISL.T.concat(ISL.U)){if(t.X===undefined)continue;const l=t.B,d=l&&x>=l[0]&&x<=l[2]&&y>=l[1]&&y<=l[3]?8:Math.hypot(t.X-x,t.Y-y);if(d<bd){bd=d;b=t}}return {b,x,y}};
  let D=null;/* a finger that starts on a town draws; anywhere else it scrolls the page */
  c.addEventListener('touchstart',e=>{if(e.touches.length===1&&(at(e.touches[0]).b||{u:1}).u===undefined&&e.cancelable)e.preventDefault()},{passive:false});
@@ -9412,7 +9431,7 @@ function islDraw(){const w=$('isl'),I=ISL;if(!w||!I)return;const W=w.clientWidth
   const key=q=>Math.round(q[0]*1e3)*1e7+Math.round(q[1]*1e3),K=new Map(),used=new Set();G.forEach((s,i)=>s.forEach(q=>{const k=key(q);(K.get(k)||K.set(k,[]).get(k)).push(i)}));
   G.forEach((s,i)=>{if(used.has(i))return;used.add(i);const L=[s[0],s[1]];for(;;){const k=key(L[L.length-1]),n=(K.get(k)||[]).find(q=>!used.has(q));if(n===undefined)break;used.add(n);const t=G[n];L.push(key(t[0])===k?t[1]:t[0])}if(L.length<14)return;
    const m=(a,b)=>px([(a[0]+b[0])/2,(a[1]+b[1])/2]);p.moveTo(...m(L[0],L[1]));for(let k=1;k<L.length-1;k++)p.quadraticCurveTo(...px(L[k]),...m(L[k],L[k+1]));if(key(L[0])===key(L[L.length-1]))p.closePath()});return p}
- const coast=iso(.42);g.lineWidth=1;for(const [l,o] of [[.3,.2],[.2,.12],[.125,.07]]){g.strokeStyle=`rgba(143,184,255,${o})`;g.stroke(iso(l))}
+ const coast=I.coast=iso(.42);I.at=t=>[mx+t.x*(W-2*mx),my+t.y*(H-2*my)];g.lineWidth=1;for(const [l,o] of [[.3,.2],[.2,.12],[.125,.07]]){g.strokeStyle=`rgba(143,184,255,${o})`;g.stroke(iso(l))}
  g.fillStyle='rgba(77,230,166,.055)';g.fill(coast);for(const [l,o] of [[.72,.2],[1.02,.17],[1.34,.15]]){g.strokeStyle=`rgba(77,230,166,${o})`;g.stroke(iso(l))}
  for(const [l,o] of [[1.72,.34],[2.1,.45]]){g.strokeStyle=`rgba(232,196,120,${o})`;g.stroke(iso(l))}
  g.save();g.shadowColor='#4de6a6';g.shadowBlur=14*D;g.strokeStyle='rgba(77,230,166,.9)';g.lineWidth=1.5;g.stroke(coast);g.restore();
@@ -9428,7 +9447,7 @@ function islDraw(){const w=$('isl'),I=ISL;if(!w||!I)return;const W=w.clientWidth
   for(const [x,y] of [[t.X+t.r+10,t.Y],[t.X-t.r-10-tw,t.Y],[t.X-tw/2,t.Y+t.r+14],[t.X-tw/2,t.Y-t.r-14],[t.X+4,t.Y+t.r+14],[t.X-tw-4,t.Y+t.r+14],[t.X+4,t.Y-t.r-14],[t.X-tw-4,t.Y-t.r-14]]){const b=[x-2,y-h/2,x+tw+2,y+h/2];if(b[0]<6||b[2]>W-6||b[1]<4||b[3]>H-4||B.some(q=>!(q[2]<b[0]||q[0]>b[2]||q[3]<b[1]||q[1]>b[3])))continue;
    B.push(b);t.B=b;g.lineWidth=4;g.strokeStyle='rgba(10,16,13,.75)';g.strokeText(t.n,x,y);g.fillStyle=big?'#f4f7f2':'#b9c6bd';g.fillText(t.n,x,y);break}});islOver()}
 /* folded, opened or turned: drawn again for the new size; every town keeps its place on the map */
-addEventListener('resize',()=>requestAnimationFrame(()=>{const w=$('isl');if(sheetKind==='island'&&w&&ISL&&(w.clientWidth!==ISL.W||w.clientHeight!==ISL.H)){islDraw();if(ISL.on&&ISL.on.X===undefined){ISL.on=null;ISL.road=false}islBar()}}));
+addEventListener('resize',()=>requestAnimationFrame(()=>{const w=$('isl');if(sheetKind==='island'&&w&&ISL&&(w.clientWidth!==ISL.W||w.clientHeight!==ISL.H)){islDraw();if(ISL.on&&ISL.on.X===undefined){ISL.on=null;ISL.road=false}islBar();islMini()}}));
 /* the Start screen's discovery shelves. Tiles show only when they have something behind them. */
 const DI={wk:MOODI('<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/>'),
  rabbit:MOODI('<path d="M12 12a1 1 0 1 1 1-1 3 3 0 0 1-3 3 5 5 0 0 1-5-5 7 7 0 0 1 7-7 9 9 0 0 1 9 9"/>'),gems:MOODI('<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6z"/>'),
