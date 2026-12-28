@@ -1,3 +1,7 @@
+10.5
+- On the open Fold, the cover no longer jumps between two sizes while a song plays.
+- The gray band over the cover is gone when the big player opens and closes.
+
 10.4
 * Your Island: a night map of your music. Every artist you like is a town with a light, and similar music lies close together. | See your island | island
 - Tap a town to hear it, or draw a line from one to another and Cyren plays the road between them.
