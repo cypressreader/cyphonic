@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Listen together</title>
+<meta name="claude:search" content="A working sample of Listen together for the Cyren radio app: two phones side by side play the same line of songs over the internet. Send an invitation, join, add songs that take turns, send hearts, skip and leave, then mark each part Build, With changes or Skip. Dark plum page with coral accents. Also called a listening party, jam or shared queue mock-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Fraunces:wght@500;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0c10;--pan:#18151b;--line:#2c2731;--ink:#f1ecf4;--soft:#b3a9ba;--acc:#ff5d73;--ok:#7fdca4;--amb:#f2c66d;--hd:"Archivo",system-ui,sans-serif;--alex:#4DE6A6;--sam:#ffb37a;--cy:#a9b6ad}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding-inline:max(5vw,16px)}
+header{padding-top:28px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
+h1{font:800 clamp(34px,5vw,50px)/1.05 var(--hd);margin:0 0 10px}header p{margin:0;color:var(--soft);max-width:60ch}
+svg.rec{width:clamp(80px,12vw,130px)}main{padding-block:20px 120px}
+h2{font:800 26px/1.15 var(--hd);margin:44px 0 6px;text-wrap:balance}h3{font:700 19px/1.25 var(--hd);margin:0}
+.sub{margin:0 0 16px;color:var(--soft);max-width:62ch}
+button{font:600 15px "Inter",sans-serif;color:inherit;cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#221e26}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.steps [aria-pressed=true]{background:var(--acc);color:#1a0509;border-color:var(--acc)}
+#hint{margin:0 0 18px;font-size:17px;min-height:3.1em;max-width:62ch}
+.duo{display:flex;gap:28px;justify-content:center}
+.duo figure{margin:0;flex:0 1 352px}.duo figcaption{text-align:center;color:var(--soft);font-size:14px;margin-bottom:8px}
+/* the phone */
+.ph{--bg:#0b100d;--el:#1f2823;--ln:#243029;--ink:#eef3ee;--soft:#a9b6ad;--mint:#4DE6A6;color:var(--ink);height:704px;border-radius:40px;border:8px solid #29242e;overflow:clip;position:relative;background:var(--bg);isolation:isolate}
+.ph .wash{position:absolute;inset:-20%;background-size:cover;background-position:center;filter:blur(50px) brightness(.42) saturate(1.2);z-index:-1;transition:background-image .6s}
+.ph button{background:none;border:0;border-radius:12px;padding:0}
+.scr{position:absolute;inset:0;padding:16px 18px 18px;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:8px;height:44px}.top p{flex:1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:14px;color:var(--soft)}.top b{color:var(--ink)}
+.top button{width:44px;display:grid;place-items:center}
+.av{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:700 12px "Inter";color:#0b100d;background:var(--c);flex:none}.av+.av{margin-left:-7px;box-shadow:0 0 0 2px #16201b}
+.cv{position:relative;margin-top:6px}.cv img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px;display:block;box-shadow:0 18px 40px #0007}
+.by{position:absolute;left:10px;bottom:10px;background:#0b100dd9;border-radius:99px;padding:5px 12px 5px 6px;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600}
+.ti{font:600 25px/1.15 "Fraunces",Georgia,serif;margin:16px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ar{margin:3px 0 0;color:var(--soft);font-size:15px}
+.say{margin:7px 0 0;font-size:14px;min-height:21px;color:var(--c)}
+.pr{height:5px;border-radius:9px;background:#ffffff2b;margin-top:12px;overflow:hidden}.pr i{display:block;height:100%;background:var(--mint)}
+.tm{display:flex;justify-content:space-between;font-size:12.5px;color:var(--soft);margin-top:6px;font-variant-numeric:tabular-nums}
+.ct{display:flex;justify-content:space-between;align-items:center;margin-top:6px}.ct button{width:52px;height:52px;display:grid;place-items:center}.ct .pl{width:66px;height:66px;border-radius:50%;background:var(--mint);color:#08180b}
+.nx{margin-top:auto;display:flex;align-items:center;gap:10px;text-align:left;width:100%;background:#ffffff14!important;border-radius:14px!important;padding:8px 12px 8px 8px!important}
+.nx img,.rw img{width:44px;height:44px;border-radius:9px;object-fit:cover;flex:none}.nx span,.rw .m{flex:1;font-size:14px;line-height:1.35}.nx small,.rw small{display:block;color:var(--soft);font-size:13px;font-weight:400}
+.sh{position:absolute;inset:auto 0 0;background:#141b17;border-radius:24px 24px 0 0;padding:14px 18px 20px;max-height:88%;overflow:auto;box-shadow:0 -20px 60px #000a}
+.dim{position:absolute;inset:0;background:#0009;width:100%;border-radius:0!important}
+.sh h4{font:600 22px/1.2 "Fraunces",serif;margin:0;flex:1}.sh .hd{display:flex;align-items:center;gap:10px;min-height:44px}.sh p{margin:4px 0 12px;font-size:14.5px;color:var(--soft)}
+.sh .hd button{color:var(--mint);padding:0 6px}
+.rw{display:flex;align-items:center;gap:11px;padding:7px 0;border-top:1px solid var(--ln);width:100%;text-align:left}.rw .m b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who{font-size:12.5px;font-weight:600;color:var(--c);display:flex;align-items:center;gap:6px;flex:none}.who::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.go{background:var(--mint)!important;color:#08180b;width:100%;border-radius:99px!important;margin-top:12px;min-height:50px!important}.go2{width:100%;border:1px solid #4b5a51!important;border-radius:99px!important;margin-top:10px}
+.opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;min-height:58px!important;font-size:15px}.opt small{display:block;color:var(--soft);font-weight:400;font-size:13px}.opt svg{color:var(--soft);flex:none}.opt.hot svg{color:var(--mint)}
+.lk{border:1px dashed #4b5a51;border-radius:14px;padding:12px;text-align:center;font-size:15px;margin-top:4px}
+.mid{margin:auto 0;text-align:center}.mid h4{font:600 28px/1.15 "Fraunces",serif;margin:18px 0 8px}.mid p{color:var(--soft);margin:0 0 6px;font-size:15px}.mid .av{width:64px;height:64px;font-size:26px}
+.lock{position:absolute;inset:auto 14px 40px;background:#242b27;border-radius:20px;padding:14px;display:flex;gap:12px;align-items:center;text-align:left;width:calc(100% - 28px)}
+.toast{position:absolute;left:18px;right:18px;top:66px;background:#eef3ee;color:#0b100d;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;text-align:center;z-index:3;margin:0}
+.ht{position:absolute;bottom:200px;z-index:4;font-size:0;pointer-events:none}.ht svg{width:46px;height:46px}
+@media(prefers-reduced-motion:no-preference){svg.rec{animation:sp 14s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}.ht{animation:up 1.9s ease-out both}@keyframes up{from{transform:translateY(40px) scale(.4);opacity:0}25%{opacity:1;transform:translateY(-20px) scale(1.15)}to{transform:translateY(-300px) scale(.9);opacity:0}}.sh.in{animation:sl .25s ease-out}@keyframes sl{from{transform:translateY(60%)}}}
+.know{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px 28px}.know p{margin:0;color:var(--soft)}.know b{display:block;color:var(--ink);font:700 18px/1.3 var(--hd);margin-bottom:3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+article{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+article.y{border-color:var(--ok)}article.c{border-color:var(--amb)}article.n{opacity:.65}article p{margin:0;font-size:15px;color:var(--soft)}article p b{color:var(--ink)}
+.act{display:flex;gap:6px;margin-top:auto}.act button{flex:1 1 auto;padding:0 8px}
+.act .y[aria-pressed=true]{background:var(--ok);color:#0e1a12}.act .c[aria-pressed=true]{background:var(--amb);color:#1c1503}.act .n[aria-pressed=true]{background:#5a4f62}
+textarea{width:100%;min-height:60px;border-radius:10px;border:1px solid var(--line);background:#120f14;color:var(--ink);font:16px/1.4 "Inter",sans-serif;padding:10px}
+.bar{position:fixed;inset:auto 0 0;background:#141117;border-top:1px solid var(--line);padding:10px max(5vw,16px);display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:9}
+.bar button{border:0;background:var(--acc);color:#1a0509;font:700 15px var(--hd);flex:none}#cnt{color:var(--soft);font-size:14px}
+@media(max-width:719px){.duo{overflow-x:auto;scroll-snap-type:x mandatory;justify-content:flex-start;gap:14px;margin-inline:calc(-1*max(5vw,16px));padding-inline:max(5vw,16px);scrollbar-width:none}.duo figure{flex:0 0 min(86vw,352px);scroll-snap-align:center}}
+@media(max-width:600px){svg.rec{display:none}header{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><div><h1>Listen together</h1><p>Two people, two places, one line of songs. This is a working sample: tap anything on either phone and watch the other one follow. The songs, names and pictures are made up.</p></div>
+<svg class="rec" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#1c181f"/><g fill="none" stroke="#2f2934"><circle cx="100" cy="100" r="84"/><circle cx="100" cy="100" r="72"/><circle cx="100" cy="100" r="60"/><circle cx="100" cy="100" r="48"/></g><path d="M100 4a96 96 0 0 1 83 48" stroke="#ff5d7355" stroke-width="10" fill="none"/><circle cx="100" cy="100" r="30" fill="#ff5d73"/><circle cx="100" cy="100" r="5" fill="#0e0c10"/></svg></header>
+<main>
+<div class="steps" id="steps" role="group" aria-label="Jump to a moment"></div>
+<p id="hint" role="status"></p>
+<div class="duo" id="duo" tabindex="0" aria-label="The two phones"><figure><figcaption>Alex’s phone, at home</figcaption><div class="ph" id="alex"></div></figure><figure><figcaption>Sam’s phone, somewhere else</figcaption><div class="ph" id="sam"></div></figure></div>
+<h2>Mark each part</h2><p class="sub">Build, With changes or Skip. Add a note anywhere. Your marks are saved as you go.</p><div class="grid" id="g"></div>
+<h2>Good to know</h2><div class="know"><p><b>About a second apart</b>The two phones aim for the same moment. From two places you won’t notice. Side by side you would hear an echo.</p><p><b>Your friend signs in</b>They need a Cyren sign-in for full songs. Without one they hear 30-second previews.</p><p><b>Different copies</b>If a song won’t play on one phone, it finds another copy, so that song may be a little off.</p><p><b>What the room holds</b>First names, the songs and any notes. It’s erased when you have both left.</p><p><b>Still free</b>It needs a small shared room on your server. The free plan should cover it. That gets checked before anything is built.</p></div>
+</main>
+<div class="bar"><span id="cnt" role="status"></span><button type="button" id="cp">Copy my picks</button></div>
+<script>
+{
+const ART=/*ART*/[];
+const $=i=>document.getElementById(i),I=(d,s=24,f='none')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const HP='<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z"/>',ic={heart:I(HP),down:I('<path d="m6 9 6 6 6-6"/>'),dots:I('<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>',24,'currentColor'),play:I('<path d="M8 5v14l11-7z"/>',30,'currentColor'),pause:I('<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>',30,'currentColor'),next:I('<path d="M6 5v14l9-7zM17 5h2v14h-2z"/>',26,'currentColor'),plus:I('<path d="M12 5v14M5 12h14"/>'),two:I('<circle cx="8" cy="9" r="3.2"/><circle cx="16.5" cy="9" r="2.6"/><path d="M2.5 19c.6-3.4 2.8-5 5.5-5s4.900 1.600 5.500 5M15 14.200c3-.4 5.500 1 6.300 4.300"/>'),radio:I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>'),moon:I('<path d="M20 14.500A8 8 0 1 1 9.500 4a6.500 6.500 0 0 0 10.500 10.500Z"/>'),out:I('<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>'),save:I('<path d="M4 6h11M4 11h11M4 16h7M18 13v7M14.500 16.500h7"/>')};
+/* title, artist, picture, length */
+const SG=[['Night Swim','Paper Lanterns',0,214],['Copper Sky','June Alder',1,198],['Slow Elevator','The Commuters',2,241],['Lemon Trees','Marisol Vega',3,187],['Satellite Heart','Glass Harbor',4,226],['Kitchen Radio','Otis Grove',5,203],['Long Way Down','Northbound',6,252],['Velvet Hour','Imani Rhodes',7,219],['Good Bones','Wren & Co.',8,195],['Harbor Lights','Theo Lark',9,233]];
+const N={alex:'Alex',sam:'Sam'},oth=w=>w==='alex'?'sam':'alex',col=b=>`--c:var(--${b})`,av=b=>`<span class="av" style="${col(b)}" aria-hidden="true">${N[b][0]}</span>`,mm=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const lab=(b,me)=>b==='cy'?'Cyren':b===me?'You':N[b];
+let S,step=0,cyN=7,still=matchMedia('(prefers-reduced-motion:reduce)');
+const one=(i,by,say)=>({i,by,say:say||''});
+/* picks take turns, starting with whoever did not pick the song that is on; Cyren's own come after them */
+const turns=()=>{const A=S.q.filter(x=>x.by==='alex'),B=S.q.filter(x=>x.by==='sam'),C=S.q.filter(x=>x.by==='cy'),o=[];let t=S.now.by==='alex'?B:A;while(A.length||B.length){if(!t.length)t=t===A?B:A;o.push(t.shift());t=t===A?B:A}const used=new Set(o.concat(C).map(x=>x.i).concat(S.now.i));while(o.length+C.length<5){let k=0;while(used.has(cyN%SG.length)&&k++<SG.length)cyN++;used.add(cyN%SG.length);C.push(one(cyN++%SG.length,'cy'))}S.q=o.concat(C).slice(0,8)};
+const HINT=['Alex is listening alone. Open the three dots on Alex’s phone and tap <b>Listen together</b>.','Sam gets a link. Tap <b>Join</b> on Sam’s phone.','They’re together. Try a <b>heart</b>, <b>pause</b> or <b>next</b> on one phone and look at the other.','Add a song on either phone with <b>Add a song</b>. The picks take turns, each marked with who chose it.','Sam has left. Alex’s music goes on, and the night can be kept as a playlist.'],STEP=['Start','Invite','Listen','Pick songs','Leave'];
+function jump(n){step=n;S={stage:['solo','link','on','on','left'][n],sh:{alex:n===1?'inv':n===3?'q':'',sam:n===3?'add':''},now:one(0,n?'alex':'cy'),q:[one(1,'sam','Our drive to the coast'),one(4,'alex'),one(5,'sam')],p:.18,play:true,ts:{},ht:null,played:n===4?9:1};if(n<2)S.q=[];if(n===2)S.now=one(3,'sam','You need this one today');turns();all()}
+const toast=(w,t)=>{S.ts[w]=t;const k=S;clearTimeout(toast[w]);toast[w]=setTimeout(()=>{if(S===k&&S.ts[w]===t){S.ts[w]='';draw(w)}},2600)};
+const go=(from)=>{const was=S.now;S.now=S.q.shift();S.p=0;S.play=true;S.played++;turns();if(from&&S.stage==='on'){toast(oth(from),`${N[from]} skipped ${SG[was.i][0]}`)}all()};
+function sheet(w){const h=S.sh[w];if(!h)return '';let b='';
+ if(h==='menu')b=S.stage==='on'?`<div class="hd"><h4>Listening with ${N[oth(w)]}</h4></div><button class="opt" data-a="like">${ic.heart}<span>Like this song<small>Adds it to your Liked songs</small></span></button><button class="opt" data-a="save">${ic.save}<span>Keep tonight as a playlist<small>${S.played+3} songs so far</small></span></button><button class="opt" data-a="leave">${ic.out}<span>Leave<small>${N[oth(w)]} can keep listening</small></span></button>`:`<div class="hd"><h4>${SG[S.now.i][0]}</h4></div><button class="opt hot" data-a="invite">${ic.two}<span>Listen together<small>Share one line of songs with a friend, anywhere</small></span></button><button class="opt" data-a="no">${ic.radio}<span>Start a station from this song</span></button><button class="opt" data-a="no">${ic.moon}<span>Sleep timer</span></button>`;
+ if(h==='inv')b=`<div class="hd"><h4>Invite a friend</h4></div><p>Send the link however you like. It works once, and for one hour.</p><div class="lk">Alex’s room is open</div><button class="go" data-a="send">Send the link</button><button class="go2" data-a="cancel">Cancel</button><p style="margin:14px 0 0;text-align:center">Waiting for your friend…</p>`;
+ if(h==='q')b=`<div class="hd"><h4>Up next, together</h4><button data-a="add">Add a song</button></div><p>Your picks take turns.</p>${S.q.map(x=>`<div class="rw"><img src="${ART[SG[x.i][2]]}" alt=""><span class="m"><b>${SG[x.i][0]}</b><small>${x.say?`“${x.say}”`:SG[x.i][1]}</small></span><span class="who" style="${col(x.by)}">${lab(x.by,w)}</span></div>`).join('')}`;
+ if(h==='add'){const has=new Set(S.q.filter(x=>x.by!=='cy').map(x=>x.i).concat(S.now.i));b=`<div class="hd"><h4>Add a song</h4><button data-a="q">Done</button></div><p>Search, or pick from songs you like.</p>${SG.map((s,i)=>has.has(i)?'':`<button class="rw" data-pick="${i}"><img src="${ART[s[2]]}" alt=""><span class="m"><b>${s[0]}</b><small>${s[1]}</small></span><span style="${col(w)};color:var(--c)">${ic.plus}</span></button>`).join('')}`}
+ return `<button class="dim" data-a="close" aria-label="Close"></button><div class="sh${S.fresh===w?' in':''}">${b}</div>`}
+function draw(w){const el=$(w),s=SG[S.now.i],u=`<div class="wash" style="background-image:url(${ART[s[2]]})"></div>`,to=S.ts[w]?`<p class="toast" role="status">${S.ts[w]}</p>`:'';
+ const sc=el.querySelector('.sh'),y=sc?sc.scrollTop:0,f=document.activeElement&&el.contains(document.activeElement)?document.activeElement.dataset:null,fa=f&&(f.a?`[data-a="${f.a}"]`:f.pick?`[data-pick="${f.pick}"]`:'');
+ let h='';
+ if(w==='sam'&&S.stage==='solo')h=`<div class="scr"><div class="mid"><h4>9:41</h4><p>Nothing yet. Sam’s phone is in a pocket.</p></div></div>`;
+ else if(w==='sam'&&S.stage==='link')h=u+`<div class="scr"><div class="mid">${av('alex')}<h4>Alex wants to listen with you</h4><p>Playing now: ${s[0]}</p><p>You both add songs and hear them at the same time.</p><button class="go" data-a="join">Join</button><button class="go2" data-a="cancel">Not now</button></div></div>`;
+ else if(w==='sam'&&S.stage==='left')h=`<div class="scr"><div class="mid"><h4>You left</h4><p>You heard ${S.played+3} songs with Alex.</p><button class="go" data-a="save">Keep them as a playlist</button><button class="go2" data-a="again">Go back in</button></div></div>`;
+ else{const on=S.stage==='on',n=S.q[0],by=S.now.by;
+  h=u+`<div class="scr"><div class="top"><button aria-label="Close the player" data-a="no">${ic.down}</button>${on?`<span>${av(w)}${av(oth(w))}</span>`:''}<p${on?' style="text-align:left"':''}>${on?`Listening with <b>${N[oth(w)]}</b>`:'Playing from <b>Night radio</b>'}</p><button data-a="menu" aria-label="More">${ic.dots}</button></div>
+  <div class="cv"><img src="${ART[s[2]]}" alt="">${on||S.stage==='left'&&by!=='cy'?`<span class="by">${by==='cy'?'':av(by)}<span${by==='cy'?' style="padding-left:6px"':''}>${by==='cy'?'For you both':by===w?'Your pick':N[by]+'’s pick'}</span></span>`:''}</div>
+  <p class="ti">${s[0]}</p><p class="ar">${s[1]}</p><p class="say" style="${col(by)}">${on&&S.now.say?`“${S.now.say}”`:on&&by==='cy'?'From music you both like':''}</p>
+  <div class="pr"><i style="width:${S.p*100}%"></i></div><div class="tm"><span class="t0">${mm(S.p*s[3])}</span><span>${mm(s[3])}</span></div>
+  <div class="ct"><button data-a="heart" aria-label="${on?'Send a heart':'Like'}" style="color:${on?'#ff7d90':'inherit'}">${ic.heart}</button><button class="pl" data-a="pp" aria-label="${S.play?'Pause':'Play'}">${S.play?ic.pause:ic.play}</button><button data-a="next" aria-label="Next song">${ic.next}</button></div>
+  <button class="nx" data-a="q"><img src="${ART[SG[n.i][2]]}" alt=""><span>${SG[n.i][0]}<small>Up next${on?' · '+(n.by==='cy'?'for you both':n.by===w?'your pick':N[n.by]+'’s pick'):''}</small></span>${ic.plus}</button></div>`+sheet(w)}
+ el.innerHTML=h+to+(S.ht&&S.stage==='on'?`<span class="ht" style="${S.ht.w===w?'left:24px':'right:40px'}">${`<svg viewBox="0 0 24 24" fill="#ff5d73" aria-hidden="true">${HP}</svg>`}</span>`:'');
+ const s2=el.querySelector('.sh');if(s2)s2.scrollTop=y;if(fa){const b=el.querySelector(fa);if(b)b.focus({preventScroll:true})}}
+function all(){draw('alex');draw('sam');S.fresh='';$('steps').innerHTML=STEP.map((x,i)=>`<button type="button" data-s="${i}" aria-pressed="${i===step}">${x}</button>`).join('');$('hint').innerHTML=HINT[step]}
+const see=w=>{const d=$('duo');if(d.scrollWidth>d.clientWidth+4)d.scrollTo({left:w==='sam'?d.scrollWidth:0,behavior:still.matches?'auto':'smooth'})};
+const open=(w,h)=>{S.sh[w]=h;S.fresh=w;all()};
+$('steps').onclick=e=>{const b=e.target.closest('[data-s]');if(b){jump(+b.dataset.s);$('steps').children[step].focus({preventScroll:true});see(step===1||step===4?'sam':'alex')}};
+for(const w of ['alex','sam'])$(w).onclick=e=>{const b=e.target.closest('button');if(!b)return;const o=oth(w),a=b.dataset.a;
+ if(b.dataset.pick){S.q=S.q.filter(x=>x.i!==+b.dataset.pick);S.q.push(one(+b.dataset.pick,w));turns();toast(o,`${N[w]} added ${SG[b.dataset.pick][0]}`);toast(w,'Added');step=3;all();return}
+ if(a==='menu')open(w,'menu');else if(a==='close'){S.sh[w]='';all()}
+ else if(a==='invite'){step=1;open(w,'inv')}
+ else if(a==='send'){S.stage='link';toast('alex','Link sent to Sam');all();setTimeout(()=>see('sam'),700)}
+ else if(a==='cancel')jump(0);
+ else if(a==='join'){const p=S.p;jump(2);S.now=one(0,'alex');S.p=p;turns();toast('alex','Sam joined');toast('sam','You’re in');all()}
+ else if(a==='q'||a==='add'){if(S.stage==='on')step=3;open(w,S.stage==='on'?a:a==='add'?'':'q')}
+ else if(a==='pp'){S.play=!S.play;if(S.stage==='on')toast(o,`${N[w]} ${S.play?'pressed play':'paused for you both'}`);all()}
+ else if(a==='next')go(w);
+ else if(a==='heart'){if(S.stage!=='on'){toast(w,'Liked');all();return}S.ht={w};toast(o,`${N[w]} loves this one`);all();const k=S.ht;setTimeout(()=>{if(S.ht===k){S.ht=null;all()}},1900)}
+ else if(a==='like'){S.sh[w]='';toast(w,'Added to your Liked songs');all()}
+ else if(a==='save'){S.sh[w]='';toast(w,'Saved as a playlist');all()}
+ else if(a==='again'){jump(2);toast('alex','Sam is back');all()}
+ else if(a==='leave'){if(w==='alex'){S.sh.alex='';toast('alex','In the app you would leave here. Try it on Sam’s phone.');all()}else{const n=S.now,p=S.p,c=S.played,q=S.q;jump(4);S.now=n;S.p=p;S.played=c;S.q=q;turns();toast('alex','Sam left. Your music goes on.');all()}}};
+/* ---- marks ---- */
+const O=[['room','The shared room','Two phones, one line of songs, the same song at about the same moment. Everything below needs this one.','Needs a small change to your server and a test with two real phones.'],['door','Where it starts','In the three dots on the player, and beside Blend with a friend on Explore. The link works once, for one hour.','Your friend can open it in the app or in a browser.'],['turns','Picks take turns','If you add five songs and your friend adds one, theirs is next. Nobody takes over the line.','You can still drag your own picks into another order.'],['both','Pause and next work for both','Either of you can pause or skip, and the other sees who did it. A skip in a room never counts against a song in your taste.','The other way would be that only the person who picked a song can skip it.'],['hearts','Hearts','One tap and a heart floats up both screens, so your friend knows you love their pick.','A heart is only a hello. To put the song in your Liked songs, use Like in the three dots.'],['note','A few words with a song','Add a short note to a pick, like “Our drive to the coast”. It shows under the name while the song plays.','Up to 60 characters.'],['fill','Cyren fills the gaps','When neither of you has added anything, Cyren plays songs you would both like, marked “For you both”.','Uses the same idea as Blend with a friend.'],['keep','Keep the night','When you leave, one tap saves every song as a playlist. The other person’s music goes on.','The room itself is erased when you have both left.'],['group','Up to six people','The same thing for a small group, with a color for each person.','My advice: get two people right first, then add this.']];
+const K='cyren-together-v1',LAB={y:'Build',c:'With changes',n:'Skip'};let M={},db=null;try{M=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+const Q={},keep=(id,sync)=>{try{localStorage.setItem(K,JSON.stringify(M))}catch(e){}if(sync&&db){const m=M[id],o=O.find(x=>x[0]===id);Q[id]=(Q[id]||Promise.resolve()).then(()=>db.doc('decisions/'+id).set({title:o[1],choice:m.c||'',note:m.n||''})).catch(()=>{})}};
+const marks=()=>{let n=0,b=0;for(const o of O){const a=$('a-'+o[0]),m=M[o[0]]||{};a.className=m.c||'';for(const x of a.querySelectorAll('[data-v]'))x.setAttribute('aria-pressed',x.dataset.v===m.c);if(m.c)n++;if(m.c==='y')b++}$('cnt').textContent=n?`${n} of ${O.length} marked, ${b} to build`:'Nothing marked yet'};
+$('g').innerHTML=O.map(o=>`<article id="a-${o[0]}"><h3>${o[1]}</h3><p>${o[2]}</p><p>${o[3]}</p><textarea id="n-${o[0]}" data-n="${o[0]}" aria-label="Note about ${o[1]}" placeholder="Note (optional)"></textarea><div class="act" role="group" aria-label="${o[1]}">${Object.keys(LAB).map(v=>`<button type="button" class="${v}" data-id="${o[0]}" data-v="${v}">${LAB[v]}</button>`).join('')}</div></article>`).join('');
+for(const o of O)$('n-'+o[0]).value=(M[o[0]]||{}).n||'';
+$('g').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const m=M[b.dataset.id]=M[b.dataset.id]||{};m.c=m.c===b.dataset.v?'':b.dataset.v;keep(b.dataset.id,1);marks()};
+$('g').addEventListener('input',e=>{const i=e.target.dataset.n;if(i){(M[i]=M[i]||{}).n=e.target.value;keep(i)}});$('g').addEventListener('change',e=>{if(e.target.dataset.n)keep(e.target.dataset.n,1)});
+$('cp').onclick=async e=>{const t='Listen together picks\n'+O.filter(o=>(M[o[0]]||{}).c||(M[o[0]]||{}).n).map(o=>`${o[1]}: ${LAB[M[o[0]].c]||'no mark'}${M[o[0]].n?'. '+M[o[0]].n:''}`).join('\n');try{await navigator.clipboard.writeText(t);e.target.textContent='Copied'}catch(_){e.target.textContent='Tell me “picks are in”'}setTimeout(()=>e.target.textContent='Copy my picks',2500)};
+jump(2);marks();
+/* a song runs about four times faster than a real one */
+setInterval(()=>{if(!S.play||document.hidden)return;S.p+=.25*4/SG[S.now.i][3];if(S.p>=1){go();return}for(const w of ['alex','sam']){const i=$(w).querySelector('.pr i'),t=$(w).querySelector('.t0');if(i){i.style.width=S.p*100+'%';t.textContent=mm(S.p*SG[S.now.i][3])}}},250);
+(async()=>{try{db=await(window.claude&&claude.use?claude.use('db'):null)}catch(e){}if(!db)return;try{const s=await db.collection('decisions').get();for(const d of s.docs){const v=d.data();if(!O.some(o=>o[0]===d.id))continue;M[d.id]={c:LAB[v.choice]?v.choice:'',n:String(v.note||'')};const t=$('n-'+d.id);if(document.activeElement!==t)t.value=M[d.id].n}marks()}catch(e){}})();
+}
+</script></body></html>
