@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-zGFQ9aYy8e4ovCq2JjKucyz4bWUEmZd5IygjdNuESLc=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-Zyy0S36KvNaAT46weVNm3zGN6IflOK5nvC23BXihzmg=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -997,6 +997,10 @@ nav a[aria-current=page]{color:var(--acc);font-weight:600}
 .sdx{display:none}
 .sheet.page{top:0;bottom:0;left:0;right:0;max-width:none;max-height:none;height:100dvh;box-sizing:border-box;border:0;border-radius:0;padding:var(--st) max(20px,calc((100% - 640px)/2)) calc(32px + var(--sb));transform:translateX(100%);opacity:1;pointer-events:auto}
 .sheet.page.show{transform:none}.sheet.page .grab{display:none}
+/* Your Island: a night map, so it is dark in both looks */
+.sheet.page[data-k=island]{padding-left:max(20px,calc((100% - 900px)/2));padding-right:max(20px,calc((100% - 900px)/2))}
+.isl{position:relative;border-radius:20px;overflow:hidden;background:#0a100d;height:max(300px,calc(100dvh - var(--st) - var(--sb) - 210px))}.isl canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.islb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:76px}.islb p{flex:1 1 180px;min-width:0;margin:0;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.islb p small{display:block;color:var(--soft);font-size:13px}.islb .btn{flex:none}
 .sheet.page header{position:sticky;top:calc(0px - var(--st));z-index:2;background:var(--bg);padding-top:calc(var(--st) + 8px);margin-top:calc(0px - var(--st));padding-bottom:8px}
 .sheet.page #sheetTitle{font-size:30px}
 /* fold1 (27 Dec): with the Fold standing half open a short panel opens under the crease, on the half you touch, and scrolls there; the cover and the song stay in sight and
@@ -1478,7 +1482,7 @@ $('oopsA').onclick=()=>{if(navigator.onLine===false){say('Connect to the interne
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    What it learns is kept on the device (localStorage) and, joined, with the listener's account (syncRun). */
-const APP_LABEL='10.3';
+const APP_LABEL='10.4';
 /* what is new in this version, line by line: filled in from whats-new.txt when the Android app is built (scripts/prepare_android.py) */
 const NEWS=[];
 const CP_REPO='';/* the Android build fills this in with owner/repo */
@@ -4855,7 +4859,7 @@ au.addEventListener('pause',()=>{if(ACT.out)setTimeout(()=>{if(ACT.out&&au.pause
    what changed here wins over what didn't, something new on either side is added, something removed on one side goes.
    Things that belong to the device stay on it: the sign-in, the ListenBrainz key, downloads, the alarm, caches. */
 const SYNCOFF=new Set(['tok','dev','tokAt','me','own','lbt','lbq','cur','dl','abk','a2hs','wake','wk','small','rise','lbpl','fullLog','news','fresh','ytBad','sb','sat','sme','sw','hs','sno','sok','b4','sdk','ver','nuSaid','sv','gm','op','airo','slp','bs','pkl']);
-const SYMAP=new Set(['liked','disliked','tired','skipped','artists','lastPlay','banned','stats','gp','gone','sd','lyo']),SYID=new Set(['stations','playlists','groups']);
+const SYMAP=new Set(['liked','disliked','tired','skipped','artists','lastPlay','banned','stats','gp','gone','sd','lyo','isl']),SYID=new Set(['stations','playlists','groups']);
 const fpr=v=>{const s=JSON.stringify(v===undefined?null:v)||'';let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+s.length.toString(36)};
 /* safety3: a station not played for 14 days goes to the account without its songs: its name, starting artists, settings, what it learned and 4 covers (cov). Opened again it
    finds fresh songs. Playlists, the station playing and Cyren's own mixes go as they are */
@@ -5200,12 +5204,12 @@ let opener=null,opPl=null,sheetKind='';
 let shTok=0;
 /* a sheet opened from another sheet remembers it: the arrow at the top (and the phone's Back) goes back to it (David, 15 Dec) */
 let shStack=[],shPop=false;
-let shX=null;const SHRE={artist:()=>apHtml(),about:()=>aboutSheet(),station:()=>curSt()&&stationSheet(),options:()=>curSt()&&curSt().now&&optionsSheet(),switch:()=>switchSheet(),taste:()=>tasteSheet(),history:()=>histSheet(1),liked:()=>likedSheet(),playlist:()=>{const p=DB.playlists.find(x=>x.id===plOpen);return p&&playlistSheet(p)},pladd:()=>plAddSheet(),bring:()=>brSheet()};
+let shX=null;const SHRE={artist:()=>apHtml(),about:()=>aboutSheet(),station:()=>curSt()&&stationSheet(),options:()=>curSt()&&curSt().now&&optionsSheet(),switch:()=>switchSheet(),taste:()=>tasteSheet(),island:()=>islSheet(),history:()=>histSheet(1),liked:()=>likedSheet(),playlist:()=>{const p=DB.playlists.find(x=>x.id===plOpen);return p&&playlistSheet(p)},pladd:()=>plAddSheet(),bring:()=>brSheet()};
 function shBack(){const b=$('sheetBody').querySelector('.sback');if(b){b.click();return}const p=shStack.pop();if(!p){closeSheet();return}
  if(p.x){if(p.kind==='srmore'){srC=p.x;srA=srC.a}else if(p.kind==='artist')AP=p.x}
  shPop=true;openSheet(p.title,(SHRE[p.kind]&&SHRE[p.kind]())||p.html,p.from,p.kind);shPop=false;if(p.kind==='about')abkFill();$('sheet').scrollTop=p.y;if(p.kind==='playlist')fitDraw();if(p.kind==='pladd'&&paQs)paFind()}
 /* 9.2 (David: 'doesn't look like a professional settings and tuning set up'): Settings and a station's Tune are pages of their own */
-const PAGEK=['about','station','taste','tune'];
+const PAGEK=['about','station','taste','tune','island'];
 /* fold2 (27 Dec review): on the open Fold a playlist and Your listening stand in Library's right-hand column instead of a box over it. It is the same panel, laid there, so its buttons, its list and Back
    work as they do on the phone; what opens from it (a song's menu, an artist) stays in the column too. Only from Library itself, and only where the sections fit beside it without scrolling */
 const COLK=['playlist','stats','pladd'],colOn=()=>sheetOpen()&&$('sheet').classList.contains('col');let colY=0;
@@ -7599,7 +7603,7 @@ const nuNew=()=>!!NU&&NU.code>NU.cur,nuOld=()=>!NU||nowMs()-NU.at>6*36e5,nuLook=
 /* words1 (27 Dec review): What's new starts with a few things to try, each with a button that goes there; the rest waits behind one row, in groups. NEWS comes from whats-new.txt:
    a line of text, {h} the name of a group, or {t,b,a} a thing to try: its text, its button, and one of these. A name not known here gets no button */
 const newsPlay=(fn,why)=>()=>{if(!songOf((curSt()||{}).now)){toast(why);return}closeSheet();location.hash='playing';setTimeout(fn,350)};
-const NEWSA={t30:()=>openSheet('Thirty Nights',t30Sheet(),null,'nights'),bring:()=>brOpen(),liked:()=>lkOpen(),
+const NEWSA={island:()=>islOpen(),t30:()=>openSheet('Thirty Nights',t30Sheet(),null,'nights'),bring:()=>brOpen(),liked:()=>lkOpen(),
  alarm:()=>{openSheet('Wake up to a station',wakeSheet(),null,'wake');wakeNote()},
  lyrics:newsPlay(()=>{if(sideWide())tabGo('Ly',true);else lyOn(true)},'Play a song first. Its lyrics open from the player.'),upnext:newsPlay(()=>tabGo('Up',true),'Play a song first. Up next is under the player.')};
 function newsHtml(){const T=NEWS.filter(x=>x.t),R=NEWS.filter(x=>!x.t);let L='',G='';const end=()=>{if(L)G+=`<ul class="news">${L}</ul>`;L=''};
@@ -7708,7 +7712,7 @@ function tasteSheet(){
  if(tPg&&TP[tPg])return tList(TP[tPg],`<button class="sback" data-o="tpg" data-pg="">${svgBack}Your taste</button>`,tPg==='more'||tPg==='less'?[['top','Strongest'],['az','A to Z']]:tScope==='st'?[['new','Newest'],['az','A to Z']]:[['new','Newest'],['az','A to Z'],['st','By station']]);
  const card=pg=>{const L=D[pg],mx=pg==='more'||pg==='less'?tMax(D):0;
   return `<section><h3>${TP[pg]}${L.length?` <small class="tn">${L.length.toLocaleString()}</small>`:''}</h3><ul class="likes" id="${TID[pg]}">${L.slice(0,5).map(x=>tRow(x,'',mx,pg==='less')).join('')||`<li class="empty">${TEMPTY[pg]}</li>`}</ul>${L.length?`<button class="srow nav" data-o="tpg" data-pg="${pg}"><b>${L.length>5?'See all '+L.length.toLocaleString():'Edit'}</b>${svgChev}</button>`:''}</section>`};
- return `${canSt?`<div class="chips" role="group" aria-label="Taste for" style="margin:0 0 12px"><button class="chip${tScope==='all'?' on':''}" data-o="tscope" data-s="all" aria-pressed="${tScope==='all'}">Everywhere</button><button class="chip${tScope==='st'?' on':''}" data-o="tscope" data-s="st" aria-pressed="${tScope==='st'}">This station</button></div>`:''}${['more','less','ban','no'].map(card).join('')}`}
+ return `${canSt?`<div class="chips" role="group" aria-label="Taste for" style="margin:0 0 12px"><button class="chip${tScope==='all'?' on':''}" data-o="tscope" data-s="all" aria-pressed="${tScope==='all'}">Everywhere</button><button class="chip${tScope==='st'?' on':''}" data-o="tscope" data-s="st" aria-pressed="${tScope==='st'}">This station</button></div>`:''}${tScope==='all'&&islArts().length>=5?`<section><button class="srow nav" data-o="islopen"><b>See it as a map: Your Island</b>${svgChev}</button></section>`:''}${['more','less','ban','no'].map(card).join('')}`}
 /* every taste change can be taken back: keep what it touches, and put it back on Undo */
 const tSnap=()=>JSON.stringify([DB.artists,DB.banned,DB.disliked,DB.dl,DB.skipped,DB.stations.map(x=>[x.id,x.ban||{},x.no||{},x.aw||{},x.skp||{}])]);
 const tBack=j=>{const [a,b,d,l,k,S]=JSON.parse(j);DB.artists=a;DB.banned=b;DB.disliked=d;DB.dl=l;DB.skipped=k;S.forEach(([id,bn,no,aw])=>{const x=DB.stations.find(y=>y.id===id);if(x){x.ban=bn;x.no=no;x.aw=aw}})};
@@ -8382,6 +8386,7 @@ function discAct(act,o){
  if(/^rm/.test(act)&&rmAct(act,o))return true;
  if(act==='btmore'){closeSheet();btMore();return true}
  if(/^t30/.test(act)&&t30Act(act,o))return true;
+ if(/^isl/.test(act)&&islAct(act,o))return true;
  if(act==='album'){playAlbum();return true}
  if(act==='versions'){playVersions();return true}
  if(act==='wnow'){closeSheet();playWorld(o.dataset.c);return true}
@@ -9327,10 +9332,106 @@ function t30Sheet(){const T=DB.t30||{};if(!T.k)return `<p class="sub">Pick a kin
 function t30Act(act,o){const T=DB.t30||{};
  if(act==='t30go'){const k=o.dataset.k;DB.t30={k,n:0,s:0,day:'',ask:[],kept:[],done:T.done};save();const st=curSt();if(st){fillQueue(st);renderUpNext()}resheet(t30Sheet());renderExplore();return true}
  if(act==='t30stop'){const drop=()=>{const st=curSt();if(st&&st.kind!=='playlist'){st.queue=(st.queue||[]).filter(q=>!q.t30);fillQueue(st);renderUpNext()}renderExplore()};DB.t30=T.done?{done:T.done}:null;drop();save();closeSheet();toast('Thirty Nights stopped.',()=>{DB.t30=T;save();drop()});return true}}
+/* ---------- Your Island (28 Dec): a night map of your music ----------
+   Every artist you like, or often hear to the end, is a town with a light: the more you like them, the brighter. Similar music lies close together. A town gets its place once and keeps it
+   (DB.isl: artist key -> [x, y, when it came], 0 to 1 across the map), so you learn your way around; the land grows around new ones. Tap a town for its station; a line from one town to
+   another is a trip between the two (Artist to artist). The rings in the sea are artists fans of yours also like, not heard here yet. Nothing moves until it is touched */
+const ISF={rock:[.38,.72],dream:[.12,.5],soul:[.78,.24],hiphop:[.84,.62],jazz:[.55,.14],dance:[.2,.16],country:[.36,.98],latin:[.95,.9],pop:[.52,.52],reggae:[.97,.45],african:[.93,.75],metal:[.12,.86],punk:[.24,.8],classical:[.38,.04],gospel:[.92,.08]};
+let ISL=null;/* what is on screen: T towns, U the unmet, on: the chosen town, road: waiting for the other end */
+function islArts(){const L=warmArtists().map(([k,a])=>({k,n:a.n,w:a.w})),S=new Set(L.map(x=>x.k));for(const [k,m] of famArtists())if(!S.has(k)&&m.n)L.push({k,n:m.n,w:.8});return L.filter(x=>!DB.banned[x.k])}
+/* what an artist sounds like: the fans' style words, or else the kind Apple files their songs under. null: nothing is known yet */
+function islVec(k,G){const T=CACHE.get('atag',k),W=T&&T.length?T:Object.entries(G[k]||{});if(!W.length)return null;const w={},f={},s=W.reduce((a,x)=>a+x[1],0);
+ for(const [g,c] of W){const n=g.toLowerCase(),q=/shoegaze|dream ?pop|slowcore|psychedel|ethereal/.test(n)?'dream':fam(n);w[n]=(w[n]||0)+c/s;if(ISF[q])f[q]=(f[q]||0)+c/s}return {w,f}}
+const islCos=(a,b)=>{let d=0,x=0,y=0;for(const i in a){x+=a[i]*a[i];if(b[i])d+=a[i]*b[i]}for(const i in b)y+=b[i]*b[i];return x&&y?d/Math.sqrt(x*y):0},islLike=(a,b)=>a&&b?(islCos(a.w,b.w)+islCos(a.f,b.f))/2:0;
+const islRnd=k=>{let h=2166136261;for(let i=0;i<k.length;i++)h=Math.imul(h^k.charCodeAt(i),16777619);return ()=>{h=Math.imul(h^h>>>15,2246822507)+0x9e3779b9|0;return ((h^h>>>13)>>>0)/4294967296}};
+/* places for the towns that have none. The first time they all settle together; later the old ones stand still and each new one finds its spot among those it sounds like */
+function islPlace(T){const P=DB.isl||{},first=!T.some(t=>P[t.k]),G={},add=(a,g,n)=>{if(!g)return;const o=G[artistKey(a)]=G[artistKey(a)]||{};o[g]=(o[g]||0)+n};
+ for(const k in DB.liked){const l=DB.liked[k];for(const g of l.gk||(l.g?[l.g]:[]))add(l.a,g,2)}for(const h of DB.hist)add(h.a,h.g,1);
+ for(const t of T){t.v=islVec(t.k,G);if(P[t.k]){[t.x,t.y,t.at]=P[t.k];t.fix=1}}
+ const old=T.filter(t=>t.fix),N=T.filter(t=>!t.fix);if(!N.length)return;
+ for(const t of N){const R=islRnd(t.k);let x=0,y=0,s=0;if(t.v)for(const o of old){const l=islLike(t.v,o.v);if(l>.45){const w=l**6;x+=o.x*w;y+=o.y*w;s+=w}}
+  if(!s&&t.v)for(const f in t.v.f){const w=t.v.f[f]**3;x+=ISF[f][0]*w;y+=ISF[f][1]*w;s+=w}
+  t.x=(s?x/s:.5)+(R()-.5)*(s?.06:.5);t.y=(s?y/s:.5)+(R()-.5)*(s?.06:.5)}
+ for(let i=0;i<300;i++){for(const a of N){let fx=0,fy=0;for(const b of T)if(a!==b){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)+1e-4,l=islLike(a.v,b.v);let f=0;if(d<.095)f=(d-.095)*3;else if(l>.55)f=(d-.075-.75*(1-l))*.05*l;fx+=f*dx/d;fy+=f*dy/d}a.dx=fx;a.dy=fy}
+  for(const a of N){a.x+=a.dx*.3;a.y+=a.dy*.3;if(!first){a.x=clamp(a.x,0,1);a.y=clamp(a.y,0,1)}}}
+ /* the first map fills the frame as far as its number of towns deserves, and leaves sea to grow into */
+ if(first){const f=Math.min(1,.45+N.length*.018);for(const c of ['x','y']){const V=N.map(t=>t[c]),lo=Math.min(...V),n=Math.max(...V)-lo||1;for(const t of N)t[c]=.5+((t[c]-lo)/n-.5)*f}}
+ const now=first?0:nowMs();let any=0;for(const t of N){t.at=now;if(t.v){P[t.k]=[Math.round(t.x*1e3)/1e3,Math.round(t.y*1e3)/1e3,now];any=1}}/* one nothing is known about is drawn, but gets its own place only later */
+ if(any){DB.isl=P;save()}}
+/* artists that fans of yours also like, from answers already on this device */
+function islUnmet(T){const have=new Set(T.map(t=>t.k)),n={},m=CACHE.ns('simart');for(const id in m)if(id!=='~1')for(const x of (m[id][1]||[]).slice(0,25)){const k=artistKey(x[0]);if(!k||have.has(k)||DB.artists[k]||DB.banned[k]||/^various/i.test(x[0]))continue;(n[k]=n[k]||{k,n:x[0],c:0}).c++}
+ return Object.values(n).sort((a,b)=>b.c-a.c||(a.k<b.k?-1:1)).slice(0,9)}
+const islSay=()=>{const I=ISL;if(!I)return '';const t=I.on,nw=I.all.filter(x=>x.at&&nowMs()-x.at<7*DAY);
+ if(I.road&&t)return `<b>${esc(t.n)}</b><small>Now tap the town where the road ends.</small>`;
+ if(t&&t.u)return `<b>${esc(t.n)}</b><small>Not heard here yet. Fans of artists you like play them too.</small>`;
+ if(t){const n=tCnt(DB.liked,t.k);return `<b>${esc(t.n)}</b><small>${n?n===1?'1 liked song':n+' liked songs':t.w<1?'You often play them to the end':'One of your artists'}</small>`}
+ return `${I.all.length} towns${I.T.length<I.all.length?`, the ${I.T.length} brightest on the map`:''}.${nw.length?` <b>${esc(nw[0].n)}</b> ${nw.length>1?`and ${nw.length-1} more are`:'is'} new this week.`:''}<small>Tap a town to hear it, or draw a line from one to another.</small>`};
+function islBar(){const t=ISL&&ISL.on;if(!$('islS'))return;$('islS').innerHTML=islSay();$('islX').innerHTML=!t?'':ISL.road?'<button class="btn" data-o="isloff">Cancel</button>':`<button class="btn solid" data-o="islplay" aria-label="Play ${esc(t.n)}">Play</button>${t.u?'':`<button class="btn" data-o="islroad" aria-label="A road from ${esc(t.n)}">Road from here</button>`}`}
+function islSheet(){const A=islArts();if(A.length<5)return '<section><p class="sub">Your island shows once you like songs by five artists. Each one becomes a town, and similar music lies close together.</p></section>';
+ requestAnimationFrame(islShow);
+ return `<div class="isl" id="isl"><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas></div><div class="islb"><p id="islS" role="status">Drawing your island…</p><div id="islX" style="display:flex;gap:8px"></div></div><h3 class="sgh">All towns, the brightest first</h3><div class="chips" id="islL"></div>`}
+function islOpen(from){ISL=null;openSheet('Your Island',islSheet(),from,'island')}
+/* before the very first map: the style words of artists nobody asked about yet, five seconds at most, because a place is for good */
+async function islShow(){if(sheetKind!=='island'||!$('isl'))return;const all=islArts().slice(0,60);
+ const L=Object.values(DB.liked),miss=all.filter(t=>!(DB.isl||{})[t.k]&&!CACHE.get('atag',t.k)).map(t=>L.find(l=>l.r&&artistKey(l.a)===t.k)).filter(Boolean);
+ if(miss.length&&navigator.onLine!==false){await Promise.race([loadTags(miss).catch(()=>{}),sleep(TEST.fast?600:5000)]);if(sheetKind!=='island'||!$('isl'))return}
+ islPlace(all);ISL={all,T:all,U:islUnmet(all),on:null,road:false};islDraw();islBar();
+ $('islL').innerHTML=ISL.all.map(t=>`<button class="chip" data-o="islpick" data-k="${esc(t.k)}">${esc(t.n)}</button>`).join('');
+ const c=$('isl').lastChild,at=e=>{const r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let b=null,bd=30;for(const t of ISL.T.concat(ISL.U)){if(t.X===undefined)continue;const l=t.B,d=l&&x>=l[0]&&x<=l[2]&&y>=l[1]&&y<=l[3]?8:Math.hypot(t.X-x,t.Y-y);if(d<bd){bd=d;b=t}}return {b,x,y}};
+ let D=null;/* a finger that starts on a town draws; anywhere else it scrolls the page */
+ c.addEventListener('touchstart',e=>{if(e.touches.length===1&&(at(e.touches[0]).b||{u:1}).u===undefined&&e.cancelable)e.preventDefault()},{passive:false});
+ c.onpointerdown=e=>{const q=at(e);D={a:q.b,x:q.x,y:q.y,go:0};if(q.b&&!q.b.u)try{c.setPointerCapture(e.pointerId)}catch(x){}};
+ c.onpointermove=e=>{if(!D||!D.a||D.a.u)return;const q=at(e);if(!D.go&&Math.hypot(q.x-D.x,q.y-D.y)<12)return;if(!D.go){D.go=1;ISL.on=null;ISL.road=false;islBar()}D.b=q.b&&!q.b.u&&q.b!==D.a?q.b:null;islOver([D.a,D.b||{X:q.x,Y:q.y}])};
+ c.onpointerup=e=>{const d=D;D=null;if(!d)return;if(d.go){if(d.b)islRoad(d.a,d.b);else islOver();return}if(Math.hypot(at(e).x-d.x,at(e).y-d.y)<12)islPick(d.a)};c.onpointercancel=()=>{D=null;islOver()}}
+function islPick(t){const I=ISL;if(!I)return;if(I.road&&I.on&&t&&!t.u&&t!==I.on)return islRoad(I.on,t);if(!I.road||!t){I.on=t;I.road=false}islOver();islBar()}
+function islRoad(a,b){ISL.on=null;ISL.road=false;openSheet('Artist to artist',tripSheet(),null,'trip');$('tripA').value=a.n;$('tripB').value=b.n;tripStart(a.n,b.n)}
+function islAct(act,o){if(act==='islopen'){islOpen(o);return true}const I=ISL;if(!I)return true;
+ if(act==='islpick'){const t=I.all.find(x=>x.k===o.dataset.k);if(t){islPick(t);if(sheetKind==='island'){$('sheet').scrollTop=0;const b=$('islX').querySelector('.solid')||$('islX').firstChild;if(b)b.focus({preventScroll:true})}}}
+ else if(act==='islroad'){I.road=true;islBar();$('islX').firstChild.focus({preventScroll:true})}
+ else if(act==='isloff'){I.road=false;I.on=null;islOver();islBar()}
+ else if(act==='islplay'&&I.on){const a=I.on.n;closeSheet();startStation({type:'artist',a})}
+ return true}
+/* the layer above the map: the chosen town and the road under the finger */
+function islOver(R){const w=$('isl');if(!w||!ISL)return;const c=w.lastChild,g=c.getContext('2d'),D=ISL.D;g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,c.width,c.height);g.strokeStyle='#4de6a6';
+ const ring=t=>{g.lineWidth=2;g.beginPath();g.arc(t.X,t.Y,(t.r||3.5)+7,0,7);g.stroke()};if(ISL.on&&ISL.on.X!==undefined)ring(ISL.on);
+ if(R){const [a,b]=R,mx=(a.X+b.X)/2+(b.Y-a.Y)*.12,my=(a.Y+b.Y)/2-(b.X-a.X)*.12;g.save();g.shadowColor='#4de6a6';g.shadowBlur=10*D;g.lineWidth=3;g.lineCap='round';g.beginPath();g.moveTo(a.X,a.Y);g.quadraticCurveTo(mx,my,b.X,b.Y);g.stroke();g.restore();ring(a);if(b.n)ring(b)}}
+function islDraw(){const w=$('isl'),I=ISL;if(!w||!I)return;const W=w.clientWidth,H=w.clientHeight;if(!W||!H)return;const D=I.D=Math.min(3,devicePixelRatio||1),ph=W<600;I.W=W;I.H=H;
+ for(const c of w.children){c.width=W*D;c.height=H*D}const c=w.firstChild,g=c.getContext('2d');g.scale(D,D);
+ /* the oldest towns first: when two stand too close for this screen, the newer one gives way */
+ const P=DB.isl||{},ks=Object.keys(P),rank=new Map(ks.map((k,i)=>[k,i])),T=I.T=I.all.slice(0,clamp(Math.floor(W*H/(ph?7200:11e3)),12,ph?30:60)),mx=ph?58:110,my=Math.min(ph?92:135,H*.17),gap=ph?44:48,S0=T.slice().sort((a,b)=>(rank.get(a.k)??1e9)-(rank.get(b.k)??1e9)),top=Math.max(...T.map(t=>t.w)),done=[];
+ for(const t of I.all)delete t.X;for(const t of S0){t.q=clamp(Math.sqrt(t.w/top),.2,1);t.r=1.8+t.q*3.6;t.X=mx+t.x*(W-2*mx);t.Y=my+t.y*(H-2*my);
+  for(let i=0;i<40;i++){let hit=0;for(const o of done){let dx=t.X-o.X,dy=t.Y-o.Y,d=Math.hypot(dx,dy);if(d<gap){if(d<1){dx=1;dy=i+1;d=Math.hypot(dx,dy)}t.X+=dx/d*(gap-d+1);t.Y+=dy/d*(gap-d+1);hit=1}}t.X=clamp(t.X,ph?34:60,W-(ph?34:60));t.Y=clamp(t.Y,36,H-36);if(!hit)break}done.push(t)}
+ /* the height of the land: it rises near towns, and a little unevenness makes a coast */
+ const S=5,M=120,nx=Math.ceil((W+2*M)/S)+1,ny=Math.ceil((H+2*M)/S)+1,sg=ph?33:55,F=new Float32Array(nx*ny),R=Math.ceil(sg*3.6/S);
+ for(const t of T){const ci=Math.round((t.X+M)/S),cj=Math.round((t.Y+M)/S);for(let j=Math.max(0,cj-R);j<=Math.min(ny-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(nx-1,ci+R);i++)F[j*nx+i]+=Math.exp(-((t.X-i*S+M)**2+(t.Y-j*S+M)**2)/(2*sg*sg))*(.6+t.q*.5)}
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=i*S-M,y=j*S-M;F[j*nx+i]*=1+1.4*(Math.sin(x*.021+1.3)*.1+Math.sin(y*.027+.4)*.09+Math.sin((x+y)*.047)*.06+Math.sin((x-y)*.071+2)*.045+Math.sin(x*.13+y*.05)*.022+Math.sin(y*.15-x*.07)*.02)}
+ const px=q=>[q[0]*S-M,q[1]*S-M];
+ function iso(l){const p=new Path2D(),v=(i,j)=>F[j*nx+i]-l,G=[],ip=(s,t)=>s/(s-t);for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=v(i,j),b=v(i+1,j),q=v(i+1,j+1),d=v(i,j+1);if(a>0===b>0&&b>0===q>0&&q>0===d>0)continue;const e=[];
+   if(a>0!==b>0)e.push([i+ip(a,b),j]);if(b>0!==q>0)e.push([i+1,j+ip(b,q)]);if(q>0!==d>0)e.push([i+1-ip(q,d),j+1]);if(d>0!==a>0)e.push([i,j+1-ip(d,a)]);for(let k=0;k+1<e.length;k+=2)G.push([e[k],e[k+1]])}
+  const key=q=>Math.round(q[0]*1e3)*1e7+Math.round(q[1]*1e3),K=new Map(),used=new Set();G.forEach((s,i)=>s.forEach(q=>{const k=key(q);(K.get(k)||K.set(k,[]).get(k)).push(i)}));
+  G.forEach((s,i)=>{if(used.has(i))return;used.add(i);const L=[s[0],s[1]];for(;;){const k=key(L[L.length-1]),n=(K.get(k)||[]).find(q=>!used.has(q));if(n===undefined)break;used.add(n);const t=G[n];L.push(key(t[0])===k?t[1]:t[0])}if(L.length<14)return;
+   const m=(a,b)=>px([(a[0]+b[0])/2,(a[1]+b[1])/2]);p.moveTo(...m(L[0],L[1]));for(let k=1;k<L.length-1;k++)p.quadraticCurveTo(...px(L[k]),...m(L[k],L[k+1]));if(key(L[0])===key(L[L.length-1]))p.closePath()});return p}
+ const coast=iso(.42);g.lineWidth=1;for(const [l,o] of [[.3,.2],[.2,.12],[.125,.07]]){g.strokeStyle=`rgba(143,184,255,${o})`;g.stroke(iso(l))}
+ g.fillStyle='rgba(77,230,166,.055)';g.fill(coast);for(const [l,o] of [[.72,.2],[1.02,.17],[1.34,.15]]){g.strokeStyle=`rgba(77,230,166,${o})`;g.stroke(iso(l))}
+ for(const [l,o] of [[1.72,.34],[2.1,.45]]){g.strokeStyle=`rgba(232,196,120,${o})`;g.stroke(iso(l))}
+ g.save();g.shadowColor='#4de6a6';g.shadowBlur=14*D;g.strokeStyle='rgba(77,230,166,.9)';g.lineWidth=1.5;g.stroke(coast);g.restore();
+ /* the unmet: from the middle straight out to sea, each in its own direction */
+ const hgt=(x,y)=>F[clamp(Math.round((y+M)/S),0,ny-1)*nx+clamp(Math.round((x+M)/S),0,nx-1)],B=[];
+ for(const u of I.U){u.u=1;delete u.X;const a0=islRnd(u.k)()*6.283;for(let k=0;k<12&&u.X===undefined;k++){const a=a0+k*.52;let x=W/2,y=H/2,last=null;for(let d=0;;d+=6){x=W/2+Math.cos(a)*d;y=H/2+Math.sin(a)*d;if(x<16||y<16||x>W-16||y>H-16)break;if(hgt(x,y)>.17)last=null;else if(!last)last=[x+Math.cos(a)*8,y+Math.sin(a)*8]}
+   if(last&&last[0]>14&&last[0]<W-14&&last[1]>14&&last[1]<H-14&&!I.U.some(o=>o!==u&&o.X!==undefined&&Math.hypot(o.X-last[0],o.Y-last[1])<56))[u.X,u.Y]=last}
+  if(u.X===undefined)continue;g.strokeStyle='rgba(169,182,173,.6)';g.lineWidth=1.2;g.beginPath();g.arc(u.X,u.Y,3.5,0,7);g.stroke()}
+ const O=T.slice().sort((a,b)=>b.w-a.w);for(const t of O){const {X,Y,r}=t,q=g.createRadialGradient(X,Y,0,X,Y,r*6);q.addColorStop(0,`rgba(255,226,170,${.2+t.q*.4})`);q.addColorStop(.35,`rgba(255,205,130,${.05+t.q*.13})`);q.addColorStop(1,'rgba(255,205,130,0)');g.fillStyle=q;g.beginPath();g.arc(X,Y,r*6,0,7);g.fill();g.fillStyle='#fff3da';g.beginPath();g.arc(X,Y,r,0,7);g.fill();
+  if(t.at&&nowMs()-t.at<7*DAY){g.strokeStyle='#4de6a6';g.lineWidth=1.5;g.beginPath();g.arc(X,Y,r+5,0,7);g.stroke()}B.push([X-r-3,Y-r-3,X+r+3,Y+r+3])}
+ /* names where there is room, the most loved first; a town without one shows it when tapped */
+ const ff=getComputedStyle(document.body).fontFamily;g.textBaseline='middle';g.lineJoin='round';O.forEach((t,i)=>{t.B=null;const big=i<Math.max(3,O.length*.22),fs=big?15:13;g.font=`${big?600:400} ${fs}px ${ff}`;const tw=g.measureText(t.n).width,h=fs+3;
+  for(const [x,y] of [[t.X+t.r+10,t.Y],[t.X-t.r-10-tw,t.Y],[t.X-tw/2,t.Y+t.r+14],[t.X-tw/2,t.Y-t.r-14],[t.X+4,t.Y+t.r+14],[t.X-tw-4,t.Y+t.r+14],[t.X+4,t.Y-t.r-14],[t.X-tw-4,t.Y-t.r-14]]){const b=[x-2,y-h/2,x+tw+2,y+h/2];if(b[0]<6||b[2]>W-6||b[1]<4||b[3]>H-4||B.some(q=>!(q[2]<b[0]||q[0]>b[2]||q[3]<b[1]||q[1]>b[3])))continue;
+   B.push(b);t.B=b;g.lineWidth=4;g.strokeStyle='rgba(10,16,13,.75)';g.strokeText(t.n,x,y);g.fillStyle=big?'#f4f7f2':'#b9c6bd';g.fillText(t.n,x,y);break}});islOver()}
+/* folded, opened or turned: drawn again for the new size; every town keeps its place on the map */
+addEventListener('resize',()=>requestAnimationFrame(()=>{const w=$('isl');if(sheetKind==='island'&&w&&ISL&&(w.clientWidth!==ISL.W||w.clientHeight!==ISL.H)){islDraw();if(ISL.on&&ISL.on.X===undefined){ISL.on=null;ISL.road=false}islBar()}}));
 /* the Start screen's discovery shelves. Tiles show only when they have something behind them. */
 const DI={wk:MOODI('<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/>'),
  rabbit:MOODI('<path d="M12 12a1 1 0 1 1 1-1 3 3 0 0 1-3 3 5 5 0 0 1-5-5 7 7 0 0 1 7-7 9 9 0 0 1 9 9"/>'),gems:MOODI('<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6z"/>'),
- next:MOODI('<path d="M4 12h14M13 6l6 6-6 6"/>'),blend:MOODI('<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>'),lb:MOODI('<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="3"/>')};
+ next:MOODI('<path d="M4 12h14M13 6l6 6-6 6"/>'),isl:MOODI('<path d="M12 3c5-1 9 2 9 6 0 3-2 4-2 7 0 4-5 6-9 5-5-1-7-5-7-9 0-3 3-3 4-5 1-3 2-4 5-4z"/><circle cx="10" cy="10" r=".8"/><circle cx="15" cy="8" r=".8"/><circle cx="13" cy="15" r=".8"/>'),blend:MOODI('<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>'),lb:MOODI('<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="3"/>')};
 const GT=(attr,name,sub,c1,c2,ic)=>`<button class="stile mood" ${attr} style="--m1:${c1};--m2:${c2}"><span class="cov" aria-hidden="true">${ic}</span><span><b>${esc(name)}</b>${sub?`<small>${esc(sub)}</small>`:''}</span></button>`;
 const XI=n=>`<img src="covers/x-${n}.webp" alt="" loading="lazy" decoding="async">`;
 function renderExplore(){
@@ -9338,6 +9439,7 @@ function renderExplore(){
  part(()=>{const h=[],rs=rabbitSeed(),warm2=warmArtists().length>=2;
  if(rs)h.push(GT('data-x="rabbit"','Rabbit hole','Starts somewhere you know, then wanders','#c06aa0','#4f1d45',XI('rabbit')));
  for(const d of nextDoor())h.push(GT(`data-x="next:${d.g}"`,FAMN[d.g],`Next door to ${FAMN[d.f]}`,'#3a9fb0','#123f4a',XI('next')));
+ if(islArts().length>=5)h.push(GT('data-x="island"','Your Island','A night map of your music','#2f8f6a','#0a100d',DI.isl));
  if(rs)h.push(GT('data-x="trip"','Artist to artist','A trip from one to another','#5a9a6a','#1c4a2a',XI('trip')));
  h.push(GT('data-x="nights"','Thirty Nights',(DB.t30||{}).k?`${NKIND[DB.t30.k][0]}, ${DB.t30.n} of 30`:'Learn to love a kind of music','#7f77c8','#2a2466','<img src="covers/r-ambient.webp" alt="" loading="lazy" decoding="async">'));
  if(warm2)h.push(GT('data-x="blend"','Blend with a friend','Your taste plus theirs','#7a6cd0','#2a2466',XI('blend')));
@@ -9373,6 +9475,7 @@ const worldTiles=L=>L.map(w=>`<button class="stile mood world" data-world="${w[0
 $('xplTiles').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const v=b.dataset.x;
  if(v==='rabbit'){const s=rabbitSeed();if(s)rabbitStart(s);return}
  if(v==='blind'){blindStart();return}
+ if(v==='island'){islOpen(b);return}
  if(v==='nights'){openSheet('Thirty Nights',t30Sheet(),b,'nights');return}
  if(v==='trip'){openSheet('Artist to artist',tripSheet(),b,'trip');return}
  if(v==='blend'){openSheet('Blend with a friend',blendSheet(),b,'blend');return}
