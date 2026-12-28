@@ -1,3 +1,6 @@
+10.7
+- Your Island has its own picture on Explore.
+
 10.6
 - Your Island: the list under the map is now its index. Towns are grouped by kind of music, each with its own light and a small map that shows where they are.
 - A guest on a song no longer shows in a town's name.
