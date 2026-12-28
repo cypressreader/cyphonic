@@ -9236,6 +9236,83 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     await ctx.close();
   };
 
+  tests['10.9: Listen together, the server alone: one use per link, turns, one skip for two taps, six at most, and nothing told that should not be'] = async () => {
+    const H = await require('./room.js')(), T = H.tok, conn = (k, r = R.r) => H.conn(k, r), post = async (p, b, t) => { const r = await H.call(p, b, t); return [r.status, JSON.parse(r.body)]; };
+    ok((await post('room', { op: 'new' }))[0] === 401, 'signed out: no room');
+    const now = { t: 'Dreams', a: 'Fleetwood Mac', ms: 250000, art: 'https://is1-ssl.mzstatic.com/a/100x100bb.jpg', pos: 40 };
+    const [s1, R] = await post('room', { op: 'new', n: 'Alex', now }, T); ok(s1 === 200 && R.r && R.k, 'a room opens', R);
+    ok(await conn('nope') === 403, 'a wrong key stays out'); ok(await conn(R.k, 'A'.repeat(22)) === 404, 'no such room');
+    const a = await conn(R.k); ok(a.s && a.s.now.t === 'Dreams' && Math.abs(a.s.at - a.s.now.s - 40000) < 1500, 'the song goes on where it was', a.s);
+    a.send({ t: 'inv' }); await sleep(50); const i = a.inv.i;
+    const [s2, J] = await post('room', { op: 'join', r: R.r, i, n: 'Sam' }, T); ok(s2 === 200, 'the link lets one in', J); ok((await post('room', { op: 'join', r: R.r, i, n: 'Eve' }, T))[0] === 410, 'and only one');
+    ok((await post('room', { op: 'join', r: R.r, i: 'constructor', n: 'Eve' }, T))[0] === 410, 'odd invitation');
+    const b = await conn(J.k); ok(a.ev.some(e => e.k === 'in' && e.by === 2) && a.s.m.length === 2, 'Alex hears of it', a.ev); ok(!JSON.stringify(b.L).includes(R.k) && !b.s.fill && a.s.fill, 'no keys told; one phone fills', b.s);
+    const add = (c, t, say) => c.w.send(JSON.stringify({ t: 'add', x: { t, a: 'Band', ms: 200000, say } }));
+    add(a, 'A1'); add(a, 'A2'); add(a, 'A3', 'hey'); await sleep(50); add(b, 'B1', 'x'.repeat(90)); await sleep(80);
+    ok(b.s.q.map(q => q.t).join() === 'B1,A1,A2,A3', 'turns', b.s.q); ok(b.s.q[0].say.length === 60, 'sixty letters');
+    add(b, 'a1'); await sleep(40); ok(b.no && b.no.w === 'dup', 'the same song once', b.no);
+    a.send({ t: 'ord', l: [a.s.q.find(q => q.t === 'A3').id] }); await sleep(50); ok(b.s.q.map(q => q.t).join() === 'B1,A3,A1,A2', 'own order', b.s.q);
+    b.send({ t: 'rm', id: b.s.q[1].id }); await sleep(40); ok(b.s.q.length === 4, 'not somebody else’s');
+    b.send({ t: 'pause', id: b.s.now.id }); await sleep(50); ok(a.s.now.on === 0 && a.s.now.at > 39000 && a.s.ev.k === 'pause' && a.s.ev.by === 2, 'pause for both', a.s.now);
+    a.send({ t: 'play', id: a.s.now.id }); await sleep(50); ok(b.s.now.on === 1 && Math.abs(b.s.at - b.s.now.s - 40000) < 2500, 'and play', b.s);
+    a.send({ t: 'heart', id: a.s.now.id }); await sleep(40); ok(b.ev.at(-1).k === 'heart', 'heart');
+    const id = a.s.now.id; a.send({ t: 'next', id }); b.send({ t: 'next', id }); await sleep(60); ok(b.s.now.t === 'B1' && b.s.q[0].t === 'A3', 'two taps, one skip', b.s);
+    b.send({ t: 'end', id: b.s.now.id }); await sleep(40); ok(b.s.now.t === 'B1', 'too early to end'); a.send({ t: 'bad', id: b.s.now.id }); await sleep(40); ok(b.s.now.t === 'A3', 'nobody can play it: on', b.s.now);
+    a.send({ t: 'me', a: ['Queen', 'ABBA'] }); b.send({ t: 'me', a: ['Dido'], cl: 1 }); await sleep(50); ok(a.s.fill.length === 2 && a.s.cl === 1, 'tastes for the filler', a.s.fill);
+    b.send({ t: 'fill', l: [{ t: 'Z', a: 'Z' }] }); a.send({ t: 'fill', l: [{ t: 'F1', a: 'Q' }, { t: 'F1', a: 'Q' }] }); await sleep(50); ok(b.s.q.map(q => q.t).join() === 'A1,A2,F1' && b.s.q[2].by === 0, 'gap filled once, by the right phone', b.s.q);
+    a.send({ t: 'clock', c: 5 }); a.w.send('ping'); await sleep(40); ok(a.clock.c === 5 && Math.abs(a.clock.s - Date.now()) < 200 && a.pong, 'clock', a.clock);
+    b.w.close(1000, 'x'); await sleep(80); ok(a.s.m.length === 2 && !a.s.m[1].on, 'lost touch', a.s.m); const b2 = await conn(J.k); ok(b2.s && b2.s.m[1].on && a.s.ev === undefined, 'and back, quietly', a.s);
+    for (let k = 0; k < 4; k++) { a.send({ t: 'inv' }); await sleep(30); await post('room', { op: 'join', r: R.r, i: a.inv.i, n: 'P' + k }, T); } a.send({ t: 'inv' }); await sleep(30); const full = await post('room', { op: 'join', r: R.r, i: a.inv.i, n: 'P9' }, T); ok(full[0] === 409, 'six at most', full); ok(new Set(a.s.m.map(m => m.c)).size === 6, 'six colors');
+    b2.send({ t: 'out' }); await sleep(80); ok(a.ev.at(-1).k === 'out' && b2.closed, 'leaving', a.ev.at(-1)); for (let k = 0; k < 60; k++) a.w.send('{"t":"heart","id":' + a.s.now.id + '}'); await sleep(80); ok(a.ev.filter(e => e.k === 'heart').length < 60, 'a flood is cut');
+    ok((await post('room', { op: 'is', r: R.r, k: R.k }, T))[0] === 200 && (await post('room', { op: 'is', r: R.r, k: 'nope' }, T))[0] === 404, 'is it still there: only for who has a key');
+  };
+
+  tests['10.9: Listen together: a room for two phones: one line in turns, the same second of the same song, pause and next for both, and the way out and back'] = async () => {
+    const R = await require('./room.js')(), phone = async (nm, o) => { const x = await ytOpen(Object.assign({ hash: '#start', test: { fast: true } }, o)); await R.join(x.ctx); await x.page.reload(); await ytStandIn(x.page); await x.page.waitForSelector('#v-start.on'); await S(x.page, n => { DB.blName = n; __yt.durs = {}; const p = apiPost; apiPost = (q, b, ...r) => q === 'room' ? __room(b) : p(q, b, ...r); }, nm); return x; };
+    const a = await phone('Alex'), b = await phone('Sam', { colorScheme: 'light' }), P = a.page, Q = b.page, C = mock.CAT;
+    const on = (page, t) => page.waitForFunction(t => { const s = curSt(); return s && s.id === 'together' && s.now && s.now.t === t && au.yt && !au.paused && !loadingNow && au.song === s.now.k; }, t, { timeout: 12000 }).then(() => 1, () => 0);
+    const says = (page, t) => page.waitForFunction(t => document.getElementById('toastMsg').textContent.includes(t), t, { timeout: 5000 }).then(() => 1, () => 0), now = page => S(page, () => curSt().now.t), up = page => S(page, () => curSt().queue.filter(q => q.by).map(q => q.t).join('|'));
+    await search(P, 'dreams'); await P.locator('#results .row', { hasText: 'Dreams' }).first().click(); await P.waitForFunction(() => curSt() && curSt().now && au.yt && !au.paused && !loadingNow && au.currentTime > .05 && au.duration > 0 && au.song === curSt().now.k && curSt().queue.length > 5, null, { timeout: 15000 }); await S(P, () => { au.currentTime = 30; }); await P.waitForFunction(() => au.currentTime > 30, null, { timeout: 5000 }); await S(P, () => { window.__plays = 0; const p = playTrack; playTrack = function () { __plays++; return p.apply(this, arguments); }; }); const first = await now(P);
+    /* the invitation */
+    await P.click('#opts'); await P.click('#sheetBody [data-o=ltopen]'); await P.waitForSelector('#ltName'); eq(await S(P, () => $('ltName').value), 'Alex', 'your name is there already'); await shot(P, 'lt-invite');
+    await P.click('#sheetBody [data-o=ltsend]'); await P.waitForFunction(() => /#lt=/.test(window.__lastShare || ''), null, { timeout: 9000 }); const link = await S(P, () => window.__lastShare.match(/#lt=\S+/)[0]);
+    const went = [await on(P, first), await S(P, () => [__plays, Math.round(au.currentTime), LT.on, au.dur || au.duration, curSt().now.t].join())]; ok(went[0] && /^0,(29|[3-9]\d),/.test(went[1]), 'the song goes on without a break: ' + went); eq(await text(P, '#stName'), 'Waiting for your friend', 'and the player says who is missing');
+    ok(await P.waitForFunction(() => curSt().queue.length >= 3, null, { timeout: 9000 }).then(() => 1, () => 0), 'the line is never empty');
+    await S(Q, l => { location.hash = l; }, link); await Q.waitForSelector('#sheetBody [data-o=ltjoin]'); ok(/Alex wants to listen with you/.test(await text(Q, '#sheetBody')), 'the friend sees who asks'); await shot(Q, 'lt-join'); await Q.click('#sheetBody [data-o=ltjoin]');
+    ok(await on(Q, first), 'the friend hears the same song'); ok(await says(P, 'Sam is here.'), 'Alex is told'); await sleep(900); const t = async () => { const x = await Promise.all([P, Q].map(p => S(p, () => au.currentTime))); return x[0] - x[1]; }; ok(Math.abs(await t()) < 1.6, 'at the same second: ' + await t());
+    eq(await text(P, '#stName') + '|' + await text(Q, '#stName'), 'Sam|Alex', 'each player names the other'); ok(await S(P, () => ['up', 'down', 'prev', 'npSet'].every(i => !$(i).offsetWidth) && $('ltHeart').offsetWidth >= 44), 'three buttons: a heart, play, next'); await shot(P, 'lt-player'); await shot(Q, 'lt-player-light');
+    /* picks take turns */
+    const add = (page, i) => S(page, x => ltPut(x), { t: C[i].t, a: C[i].a, ms: 200000 }); await add(P, 40); await add(P, 41); await add(P, 42); await sleep(150); await add(Q, 50); await sleep(400);
+    eq(await up(P), [50, 40, 41, 42].map(i => C[i].t).join('|'), 'the friend’s one song comes before the second and third of yours'); eq(await up(Q), await up(P), 'the same line on both phones'); ok(await says(P, 'Sam added ' + C[50].t), 'and says who added what');
+    await add(Q, 50); ok(await says(Q, 'is in line already'), 'a song is in line once');
+    await S(P, k => ltMove(k, '', -1), C[42].a && await S(P, t => curSt().queue.find(q => q.t === t).k, C[42].t)); await sleep(300); eq(await up(Q), [50, 40, 42, 41].map(i => C[i].t).join('|'), 'your own songs can change places');
+    const rows = await S(P, () => ({ own: document.querySelectorAll('#upnext .unq').length, mine: curSt().queue.filter(q => q.by === ltMe()).length, nest: !!document.querySelector('#upnext button button'), who: [...document.querySelectorAll('#upnext .ltw')].slice(0, 2).map(e => e.innerText.trim()) })); ok(rows.own === rows.mine && !rows.nest && /Sam’s pick/.test(rows.who[0]) && /Your pick/.test(rows.who[1]), 'only your own have a menu: ' + JSON.stringify(rows));
+    for (const [w, h, f] of [[884, 1000, 'fold'], [390, 844, 'phone']]) { await P.setViewportSize({ width: w, height: h }); await sleep(500); const g = await S(P, () => { const r = e => { const b = document.querySelector(e).getBoundingClientRect(); return b.left + b.width / 2; }; return { off: Math.abs(r('#pp') - (r('#ltHeart') + r('#next')) / 2), wide: document.documentElement.scrollWidth - innerWidth }; }); ok(g.off < 2 && g.wide <= 0, f + ': Play sits in the middle: ' + JSON.stringify(g)); if (f === 'phone') { await S(P, () => $('npUp').click()); await sleep(500); } await shot(P, 'lt-line-' + f); }
+    await S(P, () => { $('opts').click(); }); await sleep(300); await shot(P, 'lt-menu'); await P.keyboard.press('Escape'); await S(P, () => $('stBtn').click()); await sleep(300); await shot(P, 'lt-who'); await P.keyboard.press('Escape'); await sleep(100);
+    const m0 = await S(P, () => { const w = LT.ws, f = w.send.bind(w); window.__sent = 0; w.send = d => { __sent++; f(d); }; return 1; }); await sleep(1500); ok(m0 && await S(P, () => __sent) < 4, 'a full line is quiet: nothing is sent over and over');
+    /* a song through the panel, with a few words */
+    await Q.click('#npUp'); await sleep(300); await Q.click('[data-ltadd]'); await Q.fill('#ltQ', 'bohemian'); await Q.waitForSelector('#ltR [data-lta]'); await Q.locator('#ltR [data-lta]').first().click(); await Q.waitForSelector('#ltR .ltn input'); await Q.fill('#ltR .ltn input', 'Our drive <b>home</b>'); await shot(Q, 'lt-add'); await Q.keyboard.press('Enter'); await sleep(400);
+    ok(await S(P, () => curSt().queue.some(q => q.say === 'Our drive <b>home</b>') && !document.querySelector('#upnext small b')), 'the words arrive as they were written'); await Q.keyboard.press('Escape');
+    /* pause, play, next, hearts: for both */
+    await P.click('#pp'); ok(await Q.waitForFunction(() => au.paused && !wantPlay, null, { timeout: 5000 }).then(() => 1, () => 0) && await says(Q, 'Alex paused for you both'), 'pause stops both'); await Q.click('#pp'); ok(await on(P, first) && await on(Q, first), 'play starts both'); await sleep(700); ok(Math.abs(await t()) < 1.6, 'still together: ' + await t());
+    const likes = await S(P, () => JSON.stringify([DB.artists, DB.disliked, DB.skipped])); await S(P, () => npTop()); await P.click('#ltHeart'); ok(await says(Q, 'Alex loves this one'), 'a heart arrives'); ok(await S(P, () => !DB.liked[curSt().now.k]), 'and is no like');
+    await S(P, () => $('next').click()); ok(await on(P, C[50].t) && await on(Q, C[50].t), 'next moves both on'); ok(await says(Q, 'Alex skipped ' + first), 'and says who did it'); eq(await S(P, () => JSON.stringify([DB.disliked, DB.skipped])), JSON.stringify(JSON.parse(likes).slice(1)), 'a skip counts against nobody’s song'); ok(/Sam’s pick/.test(await text(P, '#why')), 'the line under the artist says whose song it is'); await sleep(900); ok(Math.abs(await t()) < 1.6, 'and both are at the same second: ' + await t());
+    /* paused by a call on one phone only */
+    await S(Q, () => window.cyMedia('pause')); await sleep(400); ok(await S(P, () => !au.paused), 'a call on one phone leaves the other alone'); await S(Q, () => window.cyMedia('play')); ok(await on(Q, C[50].t), 'and it comes back in');
+    await sleep(700); ok(Math.abs(await t()) < 1.8, 'at the right place: ' + await t());
+    /* the end of a song moves both on */
+    const rm = [...R.rooms.values()][0].R; rm.S.now.s -= 6e5; await S(P, () => songDone(curSt(), 0)); ok(await on(P, C[40].t) && await on(Q, C[40].t), 'a song that ends moves both on');
+    /* the line breaks and heals */
+    R.cut(); await sleep(300); ok(await S(P, () => !au.paused && /Getting back/.test($('why').innerText)), 'without the internet the music goes on, and it says so'); R.back(); ok(await P.waitForFunction(() => ltLive() && LT.d.m.filter(m => m.on).length === 2, null, { timeout: 8000 }).then(() => 1, () => 0), 'and both find their way back');
+    /* leaving */
+    await S(Q, () => { hideToast(); $('stBtn').click(); }); await Q.click('#sheetBody [data-o=ltleave]'); ok(await says(P, 'Sam left. Your music goes on.') && await S(P, () => !au.paused), 'one leaves, the other’s music goes on'); await shot(Q, 'lt-left'); await Q.waitForFunction(() => au.paused, null, { timeout: 3000 }).catch(() => {}); eq((await text(Q, '#sheetBody')).split('\n')[0] + await S(Q, () => au.paused), 'You heard 3 songs with Alex.true', 'and is told what they heard');
+    await Q.click('#sheetBody [data-o=ltsave]'); eq(await S(Q, () => DB.playlists[0].tracks.length + DB.playlists[0].name.slice(0, 9)), '3With Alex', 'the night is a playlist'); await S(Q, () => { location.hash = 'playing'; }); await Q.click('#pp'); ok(await on(Q, C[40].t) && await says(P, 'Sam is here.'), 'Play goes back in');
+    /* a link works once; another station leaves the room */
+    await S(Q, l => { ltOut(); ltIn = ltParse(l); ltOffer(ltIn); }, link); await Q.click('#sheetBody [data-o=ltjoin]'); ok(await says(Q, 'That link was used already'), 'a link works once'); await S(P, () => { const s = DB.stations.find(s => s.kind !== 'playlist'); openStation(s); }); ok(await P.waitForFunction(() => !LT.on, null, { timeout: 9000 }).then(() => 1, () => 0) && await says(P, 'You left the room.'), 'another station leaves the room'); ok(rm.S.m.every(m => m.out) && [...R.rooms.values()][0].st.alarm <= Date.now() + 601e3, 'and the empty room is erased ten minutes later');
+    await rm.alarm(); ok(!!rm.S, 'not sooner'); rm.S.end = 1; await rm.alarm(); ok(!rm.S && ![...R.rooms.values()][0].data.size, 'then nothing is left of it'); await S(P, () => ltBack()); ok(await says(P, 'That room has closed.'), 'and the way back says so');
+    await a.ctx.close(); await b.ctx.close();
+  };
+
   for (const [i, [name, fn]] of Object.entries(tests).entries()) {
     if (ONLY ? !name.toLowerCase().includes(ONLY.toLowerCase()) : i % PARTSN !== PART - 1) continue;
     console.log('\n• ' + name);

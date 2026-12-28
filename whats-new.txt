@@ -1,3 +1,9 @@
+10.9
+- Listen together: you and a friend hear the same songs at the same time, wherever you each are. Start it from the three dots on the player, or from Explore.
+- Picks take turns, Cyren fills the gaps, and Pause and Next work for everyone. Up to six people.
+- Send a heart, or a few words with a song. Keep the songs as a playlist when you're done.
+- Your friend needs a Cyren sign-in. A link lets one person in, and works for one hour.
+
 10.8
 - Liked songs radio is a real station now, built on every song you like. It mixes your likes with new songs like them.
 - It picks up where you left it, keeps its own Tune, and new likes join by themselves.

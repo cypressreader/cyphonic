@@ -717,7 +717,9 @@ async function room(req, env, p, u) {
   if (req.method !== 'POST') return new Response('Not found', { status: 404 });
   const me = await who(req, env); if (!me) return json({ error: 'signin' }, 401);
   let b; try { b = JSON.parse((await req.text()).slice(0, 3000)); } catch (e) { return json({ error: 'bad' }, 400); }
-  if (!b || b.op !== 'new' && b.op !== 'join') return json({ error: 'bad' }, 400);
+  if (!b || !['new', 'join', 'is'].includes(b.op)) return json({ error: 'bad' }, 400);
+  /* is the room still there, for somebody who holds a key? */
+  if (b.op === 'is') return RID.test(String(b.r)) ? at(String(b.r)).fetch('https://room/is', { method: 'POST', body: JSON.stringify({ k: b.k }) }) : json({ error: 'closed' }, 404);
   /* twenty rooms or tries to come in an hour */
   const k = ukey(me.n), L = recent(NEWS.get(k), Date.now()); if (L.length >= 20) return json({ error: 'wait' }, 429); if (NEWS.size > 2000) NEWS.clear(); NEWS.set(k, L.concat(Date.now()));
   const r = b.op === 'new' ? rtok() : String(b.r || ''); if (!RID.test(r)) return json({ error: 'bad' }, 400);
@@ -761,9 +763,10 @@ export class Room {
     const u = new URL(req.url), S = await this.load(), now = Date.now();
     if (u.pathname === '/new') { if (S) return json({ error: 'bad' }, 409); const b = await req.json();
       this.S = { made: now, id: 0, sid: 0, m: [], inv: {}, now: null, q: [], bad: [], end: now + 6e5 }; const m = this.person(b.n), x = rsong(b.now, m.id);
-      if (x) this.S.now = { ...x, id: ++this.S.sid, s: now - Math.min(36e5, Math.max(0, +b.now.pos || 0) * 1000), on: 1 };
+      if (x) this.S.now = { ...x, id: ++this.S.sid, s: now - Math.min(36e5, Math.max(0, +b.now.pos || 0) * 1000), on: 1, bg: 1 };
       await this.st.storage.put('s', this.S); await this.st.storage.setAlarm(this.S.end); return json({ k: m.k, id: m.id }); }
     if (!S) return json({ error: 'closed' }, 404);
+    if (u.pathname === '/is') { const k = (await req.json()).k; return S.m.some(m => m.k === k) ? json({ ok: 1 }) : json({ error: 'closed' }, 404); }
     if (u.pathname === '/join') { const b = await req.json(), i = String(b.i || ''), e = Object.prototype.hasOwnProperty.call(S.inv, i) && S.inv[i];
       if (!e || e < now) return json({ error: 'used' }, 410);
       if (S.m.filter(m => !m.out).length >= RMAX || S.m.length > 40) return json({ error: 'full' }, 409);
@@ -794,7 +797,7 @@ export class Room {
     if (b.t === 'inv') { for (const k in S.inv) if (S.inv[k] < now) delete S.inv[k]; const L = Object.keys(S.inv); if (L.length >= 10) delete S.inv[L[0]]; const i = rtok(); S.inv[i] = now + HOUR; await this.st.storage.put('s', S); return tell({ t: 'inv', i, n: b.n }); }
     if (b.t === 'add') { const x = rsong(b.x, id); if (!x) return; if (S.q.filter(q => q.by === id).length >= 30) return tell({ t: 'no', w: 'many' });
       if (S.q.some(q => q.by && same(q, x))) return tell({ t: 'no', w: 'dup', x: x.t }); S.q = S.q.filter(q => q.by || !same(q, x)); x.id = ++S.sid; S.q.push(x); if (!N) this.next(); else roomTurns(S); return this.keep({ k: 'add', by: id, x: x.t }); }
-    if (b.t === 'fill') { const on = this.on(), f = S.m.find(m => on.has(m.id)); if (!f || f.id !== id) return; for (const y of (Array.isArray(b.l) ? b.l : []).slice(0, 5)) { const x = rsong(y, 0); if (x && S.q.length < 5 && !S.q.some(q => same(q, x)) && !same(N, x)) S.q.push({ ...x, id: ++S.sid }); } if (!N && S.q.length) this.next(); return this.keep(); }
+    if (b.t === 'fill') { const on = this.on(), f = S.m.find(m => on.has(m.id)); if (!f || f.id !== id) return; const n0 = S.sid; for (const y of (Array.isArray(b.l) ? b.l : []).slice(0, 5)) { const x = rsong(y, 0); if (x && S.q.length < 5 && !S.q.some(q => same(q, x)) && !same(N, x)) S.q.push({ ...x, id: ++S.sid }); } if (S.sid === n0) return; if (!N) this.next(); return this.keep(); }
     const q = S.q.find(q => q.id === b.id);
     if (b.t === 'rm') { if (!q || q.by && q.by !== id) return; S.q = S.q.filter(x => x !== q); roomTurns(S); return this.keep(); }
     if (b.t === 'note') { const y = q || N && N.id === b.id && N; if (!y || y.by !== id) return; y.say = rs(b.say, 60); if (!y.say) delete y.say; return this.keep(); }
@@ -803,6 +806,8 @@ export class Room {
     if (!N || b.id !== N.id) return; /* about a song that is over: somebody was quicker */
     if (b.t === 'play' && !N.on) { N.on = 1; N.s = now + 300 - (N.at || 0); delete N.at; return this.keep({ k: 'play', by: id }); }
     if (b.t === 'pause' && N.on) { N.at = Math.max(0, now - N.s); N.on = 0; return this.keep({ k: 'pause', by: id }); }
+    /* the first phone on which the song sounds sets the clock, so nobody loses its beginning to a slow start */
+    if (b.t === 'began') { const at = +b.at; if (!N.on || N.bg || !(at >= 0 && at < 30)) return; N.bg = 1; N.s = now - at * 1000; return this.keep(); }
     if (b.t === 'next') { this.next(); return this.keep({ k: 'skip', by: id, x: N.t }); }
     /* the first phone whose song ran out moves the room on, but not one that hardly played it (a wrong upload): that phone could not play it */
     const gone = now - N.s;
