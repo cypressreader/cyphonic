@@ -42,9 +42,11 @@ for g,r in zip(shp(a),dbf(b,['area_sqkm'])):
         if len(q)>4:C.append(enc(q))
 save('cities',C);print(len(C),sum(map(len,C))//2)
 save('shore',{'c':[enc(q) for g in shp(f('coastline')[0]) for l in g for q in [dp(l,.008)] if len(q)>3],'b':[enc(dp(l,.008)) for g in shp(f('admin_0_boundary_lines_land')[0]) for l in g]})
-N=[]
-for r in dbf('ne/ne_50m_admin_0_countries/ne_50m_admin_0_countries.dbf',['name','min_label','label_x','label_y','labelrank']):N.append([r['name'],0,round(num(r['label_y']),2),round(num(r['label_x']),2),num(r['min_label'],5)])
-for r in dbf(f('admin_1_states_provinces')[1],['name','name_en','min_label','latitude','longitude','adm0_a3']):
+N=[];AL=[]
+for r in dbf('ne/ne_50m_admin_0_countries/ne_50m_admin_0_countries.dbf',['name','min_label','label_x','label_y','labelrank','iso_a2_eh']):N.append([r['name'],0,round(num(r['label_y']),2),round(num(r['label_x']),2),num(r['min_label'],5),r['iso_a2_eh']])
+for r in dbf(f('admin_1_states_provinces')[1],['name','name_en','name_alt','min_label','latitude','longitude','adm0_a3','iso_a2']):
     n=r['name_en'] or r['name'];m=num(r['min_label'],9)
-    if n and m<=8.5 and num(r['latitude'],99)!=99:N.append([n,1,round(num(r['latitude']),2),round(num(r['longitude']),2),m])
-N.sort(key=lambda r:(r[4],r[1]));save('names',N);print(len(N),N[:3],[x for x in N if x[1]][:3])
+    if n: AL.append([r['iso_a2'],n,r['name'],r['name_alt']])
+    if n and m<=11 and num(r['latitude'],99)!=99:N.append([n,1,round(num(r['latitude']),2),round(num(r['longitude']),2),min(m,8.8),r['iso_a2']])
+json.dump(AL,open('admin.json','w'));N.sort(key=lambda r:(r[4],r[1]));save('names',N);print(len(N),N[:3],[x for x in N if x[1]][:3])
+save('land',[enc(q) for g in shp(f('land')[0]) for l in g for q in [dp(l[:len(l)//2+1],.008)[:-1]+dp(l[len(l)//2:],.008)] if len(q)>4])
