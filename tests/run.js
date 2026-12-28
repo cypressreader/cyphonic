@@ -4574,7 +4574,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         return new Promise(r => setTimeout(() => r({ status: 200, data: JSON.stringify(window.__ytAnswer(o.data.query)) }), 30)); } } } };
   };
   /* YouTube's player, in miniature: the same calls and the same state numbers (-1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued) */
-  const ytFakeApi = `(function(){window.YT={Player:function(el,o){const me=this,L=window.__yt;let s=-1,t0=0,base=0,id=o.videoId,cur='',muted=false,vol=100;L.ps=L.ps||[];L.ps.push(me);const f=document.createElement('iframe');f.src='about:blank';f.width=o.width;f.height=o.height;el.replaceWith(f);
+  const ytFakeApi = `(function(){window.YT={Player:function(el,o){const me=this,L=window.__yt,late=L.late||20;let s=-1,t0=0,base=0,id=o.videoId,cur='',muted=false,vol=100;L.ps=L.ps||[];L.ps.push(me);const f=document.createElement('iframe');f.src='about:blank';f.width=o.width;f.height=o.height;el.replaceWith(f);
    const set=n=>{s=n;setTimeout(()=>o.events.onStateChange&&o.events.onStateChange({data:n}),0)};
    const load=(v,play)=>{const at=v&&v.startSeconds||0;v=v&&v.videoId||v;id=v;base=at;t0=0;(muted?(L.preps=L.preps||[]):L.loads).push(v);L.current=v;cur=v;set(play?3:5);if(L.blocked.has(v)||L.blocked.has('*')){setTimeout(()=>o.events.onError&&o.events.onError({data:150}),20);return}if(play&&!(L.needTap&&!L.tapped))setTimeout(()=>{if(cur===v){t0=Date.now();set(1)}},40)};
    me.loadVideoById=v=>load(v,true);me.cueVideoById=v=>load(v,false);me.getIframe=()=>f;L.tap=()=>{L.tapped=true;L.ps[L.ps.length-1].playVideo()};
@@ -4584,7 +4584,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    me.getCurrentTime=()=>s===1?base+(Date.now()-t0)/1000:base;me.getDuration=()=>s===-1||s===5&&!base?0:(L.durs&&L.durs[id]||241);
    me.mute=()=>{muted=true};me.unMute=()=>{muted=false};me.setVolume=v=>{vol=v;L.vol=L.vol||new Map();L.vol.set(me,v)};me._s=()=>s;me._m=()=>muted;me._v=()=>vol;me._id=()=>id;me._err=()=>o.events.onError&&o.events.onError({data:2});me._end=()=>{base=241;set(0)};
    const live=()=>L.ps.find(p=>p._s()===1&&!p._m())||L.ps[L.ps.length-1];L.end=()=>live()._end();L.systemPause=()=>live().pauseVideo();
-   setTimeout(()=>o.events.onReady&&o.events.onReady({target:me}),20)}};window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()})();`;
+   me._ready=()=>o.events.onReady&&o.events.onReady({target:me});setTimeout(me._ready,Math.min(late,2e9))}};window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()})();`;
   async function ytOpen(o) {
     const r = await open(Object.assign({ native: ytNative, mock: { audioSeconds: 30 }, test: { fast: true, ytStall: 6000 } }, o || {}));
     await r.ctx.route(/^https:\/\/www\.youtube\.com\/iframe_api/, x => { r.apiCalls = (r.apiCalls || 0) + 1; x.fulfill({ status: 200, contentType: 'text/javascript', body: ytFakeApi }); });
@@ -4721,7 +4721,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.fill('#libQ', 'mac demarco'); await sleep(350); ok(await page.locator('#stH').isVisible() && await page.locator('#stList .row').count() === 1 && await page.locator('.lsort').isHidden(), 'the station is under it, and the sort line is away');
     await page.fill('#libQ', 'road'); await sleep(350); ok(await page.locator('#plH').isVisible() && await page.locator('#stBox').isHidden(), 'a playlist by its name');
     await page.fill('#libQ', 'beyonce'); await sleep(350); ok(await S(page, () => !document.querySelector('#libHits .meta b b, #libHits .meta small b') && document.querySelectorAll('#libHits .row').length === 1), 'a song only in a playlist, accents or not, and its names stay plain text');
-    await page.fill('#libQ', 'someone 7'); await sleep(400); eq(await page.locator('#libHits .row').count(), 5, 'five songs at first'); ok(/heard today/.test((await rows())[0]), 'and when it was heard: ' + (await rows())[0]);
+    await page.fill('#libQ', 'someone 7'); await sleep(400); eq(await page.locator('#libHits .row').count(), 5, 'five songs at first'); /* seven hours ago: yesterday, when the test runs in the small hours */ ok((new Date(now - 7 * 36e5).getDate() === new Date().getDate() ? /heard today/ : /heard yesterday/).test((await rows())[0]), 'and when it was heard: ' + (await rows())[0]);
     await page.click('[data-sgall]'); eq(await page.locator('#libHits .row').count(), 100, 'See all shows the rest, a hundred at a time');
     ok(await S(page, () => { const t = performance.now(); LX = null; libSongs('someone 7'); return performance.now() - t; }) < 250, 'three thousand songs are looked through quickly');
     await page.fill('#libQ', 'zzzz'); await sleep(350); eq(await S(page, () => [...document.querySelectorAll('#v-stations .empty, #v-stations li')].filter(e => e.offsetHeight && /match/.test(e.textContent)).length), 1, 'nothing found is said once');
@@ -8986,6 +8986,11 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     /* a song that starts cold: the same rule when the player says it plays */
     const { ctx, page } = await ytStation(); const cold = ms => S(page, async ms => { const n = curSt().now, id = au.yid.id; n.it.ms = ms; CACHE.set('sb', id, [17.1, 0]); __yt.seeks = []; au.useYt([id], '', n.k); au.play(); await new Promise(r => setTimeout(r, 500)); return __yt.seeks.join(); }, ms);
     eq(await cold(242000) + '|' + await cold(224000), '|17.1', 'and the same for a song that was not loaded ahead'); await ctx.close();
+  };
+  tests['28 Dec: a player that says it is ready only after the song began does not send it back to its beginning'] = async () => {
+    const { ctx, page } = await ytOpen(); await ctx.addInitScript(() => { window.__yt.late = 1e9; }); await page.reload(); await ytStandIn(page); await page.waitForSelector('#v-start.on'); await page.waitForFunction(() => (__yt.ps || []).length === 1, null, { timeout: 8000 });/* loaded ahead by Home, not ready yet */ await page.fill('#q', 'dreams'); await page.locator('#results .row[data-ty=song]').first().click();
+    await page.waitForFunction(() => au.yt && !au.paused && au.currentTime > .05, null, { timeout: 8000 }); const L0 = await S(page, async () => { au.currentTime = 100; for (const p of __yt.ps) p._ready(); await new Promise(r => setTimeout(r, 1500)); return [au.currentTime, __yt.loads.length]; });
+    ok(L0[0] > 101 && L0[1] === 1, 'it plays on, loaded once: ' + JSON.stringify(L0)); await ctx.close();
   };
   tests['full songs from YouTube'] = async () => {
     /* 1: choosing the right video from a search answer */
