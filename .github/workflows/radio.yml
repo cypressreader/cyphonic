@@ -21,6 +21,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: npm i --no-save --ignore-scripts --no-audit --no-fund all-the-cities@3.1.0
+      # the very first time: the work branch's finished list goes out at once, so the globe is not empty while this run tries the stations
+      - name: Something to read meanwhile
+        if: github.ref == 'refs/heads/main'
+        env:
+          URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          if ! git ls-remote --exit-code origin refs/heads/radio >/dev/null && git fetch -q --depth 1 origin radio-test; then git push -q "$URL" FETCH_HEAD:refs/heads/radio; echo 'the practice list is out'; fi
       - name: Gather and try the stations
         run: |
           mkdir -p prev; git fetch -q --depth 1 origin radio && git archive FETCH_HEAD world.json | tar x -C prev || true
