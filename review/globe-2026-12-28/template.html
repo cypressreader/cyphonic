@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radio globe</title>
+<meta name="claude:search" content="A glowing green globe of live radio stations you can spin and pinch to zoom. Every light is a real place; tap one to see its stations. Lights gather when far away and split apart up close. Below it, ten parts of the idea to mark Build, With changes or Skip. Dark plum page with coral accents. Also called world radio map or a Radio Garden style globe.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Fraunces:wght@600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0c10;--pan:#18151b;--line:#2c2731;--ink:#f1ecf4;--soft:#b3a9ba;--acc:#ff5d73;--ok:#7fdca4;--amb:#f2c66d;--hd:"Archivo",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding-inline:max(4vw,16px)}
+header{padding-top:24px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
+h1{font:800 clamp(32px,5vw,50px)/1.05 var(--hd);margin:0 0 8px;text-wrap:balance}header p{margin:0;color:var(--soft);max-width:62ch}
+svg.rec{width:clamp(80px,10vw,110px)}main{padding-block:18px 120px}
+h2{font:800 26px/1.1 var(--hd);margin:36px 0 6px}h3{font:700 19px/1.25 var(--hd);margin:0}.sub{margin:0 0 16px;color:var(--soft)}
+button{font:600 15px "Inter",sans-serif;color:inherit;cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#221e26}
+button:focus-visible,textarea:focus-visible,canvas:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* the app itself, in its own colors */
+.app{--g:#4fe3a3;background:#08100c;border:8px solid #29242e;border-radius:34px;overflow:hidden;position:relative;color:#eef3ee;display:grid;grid-template-columns:minmax(0,1fr)}
+.globe{position:relative;height:min(74vh,620px);min-height:430px}.globe canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}
+.app button{background:#16241d;border-color:#274035}.top{position:absolute;inset:0 0 auto;padding:12px 14px;pointer-events:none;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.top button{pointer-events:auto;flex:none;border-radius:99px;font-size:14px;background:#16241dd9}
+.top [aria-pressed=true]{background:var(--g);color:#08100c;border-color:var(--g)}
+.ctl{position:absolute;right:12px;bottom:12px;display:grid;gap:8px}.ctl button{width:46px;height:46px;padding:0;font-size:22px;border-radius:50%;background:#16241dd9}
+.go{position:absolute;left:12px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100% - 80px)}.go button{background:#16241dd9}.go .s{background:var(--g);color:#08100c;border:0}.go [aria-pressed=true]{border-color:var(--g);color:var(--g)}
+.pan{background:#0d1712;border-top:1px solid #1f3329;display:flex;flex-direction:column;height:330px}
+.ph{padding:14px 16px 8px}.ph h3{font:600 22px/1.2 "Fraunces",Georgia,serif}.ph p{margin:2px 0 0;font-size:14px;color:#a9b3aa}
+.ls{overflow-y:auto;padding:0 8px 10px;flex:1;margin:0;list-style:none}.ls li{display:flex;align-items:center;border-top:1px solid #1a2a22}.ls li>button{border:0;background:none;text-align:left;flex:1;padding:8px;font-weight:600;overflow-wrap:anywhere}.ls small{display:block;font-weight:400;font-size:13px;color:#a9b3aa}.ls .h{flex:none;width:44px;text-align:center;color:#a9b3aa;padding:0}.ls .h[aria-pressed=true]{color:#ff7d90}.ls .on{color:var(--g)}
+.now{border-top:1px solid #1f3329;padding:8px 10px 8px 16px;display:flex;gap:10px;align-items:center;background:#122019}.now div{flex:1;line-height:1.3;font-weight:600}.now small{display:block;color:#a9b3aa;font-weight:400}
+.back{min-height:36px;padding:0 12px;margin:0 0 6px;font-size:14px}
+@media(min-width:760px){.app{grid-template-columns:minmax(0,1fr) 320px}.pan{height:auto;max-height:min(74vh,620px);min-height:430px;border:0;border-left:1px solid #1f3329}}
+.note{font-size:14px;color:var(--soft);margin:10px 4px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+article{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+article.y{border-color:var(--ok)}article.c{border-color:var(--amb)}article.n{opacity:.6}article p{margin:0;font-size:15px;color:var(--soft)}
+.tag{font:400 13px "Inter";border:1px solid var(--acc);color:var(--acc);border-radius:99px;padding:1px 9px;margin-left:8px;white-space:nowrap}
+.act{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}.act button{flex:1 1 auto;padding:0 8px}
+.act .y[aria-pressed=true]{background:var(--ok);color:#0e1a12}.act .c[aria-pressed=true]{background:var(--amb);color:#1c1503}.act .n[aria-pressed=true]{background:#5a4f62}
+textarea{width:100%;min-height:56px;border-radius:10px;border:1px solid var(--line);background:#120f14;color:var(--ink);font:16px/1.4 "Inter",sans-serif;padding:10px}
+.bar{position:fixed;inset:auto 0 0;background:#141117;border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:9}
+.bar button{padding:0 18px;border:0;background:var(--acc);color:#1a0509;font:700 15px var(--hd);flex:none}#cnt{color:var(--soft);font-size:14px}
+@media(prefers-reduced-motion:no-preference){svg.rec{animation:sp 14s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}}
+@media(max-width:600px){svg.rec{display:none}header{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><div><h1>Radio around the world</h1><p>Spin the globe, pinch to get closer, and tap a light. The places and station names are real, from the free list Cyren already uses.</p></div>
+<svg class="rec" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#1c181f"/><g fill="none" stroke="#2f2934"><circle cx="100" cy="100" r="84"/><circle cx="100" cy="100" r="72"/><circle cx="100" cy="100" r="60"/><circle cx="100" cy="100" r="48"/></g><path d="M100 4a96 96 0 0 1 83 48" stroke="#ff5d7355" stroke-width="10" fill="none"/><circle cx="100" cy="100" r="30" fill="#ff5d73"/><circle cx="100" cy="100" r="5" fill="#0e0c10"/></svg></header>
+<main>
+<section class="app" id="app" aria-label="The radio globe"><div class="globe"><canvas id="cv" tabindex="0" role="application" aria-label="Globe of radio stations. Arrow keys turn it, plus and minus zoom, Enter opens the light in the middle."></canvas><div class="top" id="kinds" role="group" aria-label="Kind of music"></div>
+<div class="go"><button type="button" class="s" id="sup">Surprise me</button><button type="button" id="day" aria-pressed="false">Daylight</button></div><div class="ctl"><button type="button" id="zi" aria-label="Closer">+</button><button type="button" id="zo" aria-label="Farther">−</button></div></div>
+<div class="pan"><div class="ph" id="ph"><h3>Loading the stations…</h3></div><ul class="ls" id="ls" tabindex="-1"></ul><div class="now" id="now" hidden><div id="nt" role="status"></div><button type="button" id="nx">Next</button></div></div></section>
+<p class="note">This page can’t play sound, so a station only shows as playing here. In Cyren it would start. Gold lights are places. Hollow rings are stations known only by country or state. Stations from radio-browser.info, town names from GeoNames, coastlines from Natural Earth.</p>
+<h2>What’s in it</h2><p class="sub">“Show me” moves the globe above.</p><div class="grid" id="g"></div></main>
+<div class="bar"><span id="cnt" role="status"></span><button id="cp" type="button">Copy my picks</button></div>
+<script>
+{
+const $=i=>document.getElementById(i),RAD=Math.PI/180,still=matchMedia('(prefers-reduced-motion:reduce)'),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+/* ---- the globe ---- */
+const cv=$('cv'),c=cv.getContext('2d');let W=0,H=0,R=100,D=1,lo=-100,la=30,z=1,tz=1,vx=0,vy=0,fly=null,moving=false,dirty=true,db=null;
+let X=null,coast=null,kind=-1,day=false,sel=null,saved=new Set(),CL=[],CLk='',play=null;const ZM=26;
+const vec=(a,l)=>{const k=Math.cos(a*RAD);return[k*Math.cos(l*RAD),k*Math.sin(l*RAD),Math.sin(a*RAD)]};
+const lines=L=>L.map(r=>{const n=r.length/2,v=new Float32Array(n*3);let sx=0,sy=0,sz=0;for(let i=0;i<n;i++){const q=vec(r[i*2+1],r[i*2]);v.set(q,i*3);sx+=q[0];sy+=q[1];sz+=q[2]}const m=Math.hypot(sx,sy,sz)||1,o=[sx/m,sy/m,sz/m];let d=1;for(let i=0;i<n;i++)d=Math.min(d,v[i*3]*o[0]+v[i*3+1]*o[1]+v[i*3+2]*o[2]);return{v,n,o,r:Math.acos(Math.max(-1,Math.min(1,d)))}});
+let M;const cam=()=>{const a=la*RAD,l=lo*RAD,sa=Math.sin(a),ca=Math.cos(a),sl=Math.sin(l),cl=Math.cos(l);M=[-sl,cl,0,-sa*cl,-sa*sl,ca,ca*cl,ca*sl,sa]};
+const pr=(x,y,w)=>[W/2+R*z*(M[0]*x+M[1]*y),H/2-R*z*(M[3]*x+M[4]*y+M[5]*w),M[6]*x+M[7]*y+M[8]*w];
+const reach=()=>Math.asin(Math.min(1,Math.hypot(W,H)/2/(R*z)));
+const trace=L=>{const far=reach();c.beginPath();for(const r of L){const d=r.o[0]*M[6]+r.o[1]*M[7]+r.o[2]*M[8];if(Math.acos(Math.max(-1,Math.min(1,d)))>far+r.r)continue;let on=0,v=r.v;for(let i=0;i<r.n;i++){const x=v[i*3],y=v[i*3+1],w=v[i*3+2];if(M[6]*x+M[7]*y+M[8]*w<=0){on=0;continue}const px=W/2+R*z*(M[0]*x+M[1]*y),py=H/2-R*z*(M[3]*x+M[4]*y+M[5]*w);on?c.lineTo(px,py):c.moveTo(px,py);on=1}}};
+/* lights near each other are one light, until there is room for them */
+const count=p=>kind<0?p.m:p.kn[kind];
+const gather=()=>{const q=Math.round(Math.log2(z)*2),k=q+'|'+kind+'|'+R;if(k===CLk)return;CLk=k;const zz=2**(q/2),deg=(zz<2?25:19)/(R*zz)/RAD,g=new Map(),o=[];for(const p of X.P){const m=count(p);if(!m)continue;const a=Math.floor(p.la/deg),w=Math.max(1,Math.floor(360*Math.cos(Math.min(89,Math.abs(p.la))*RAD)/deg)),b=Math.floor((p.lo+180)/360*w);let hit=null;if(!p.v&&zz<ZM*.85)for(let i=-1;i<2&&!hit;i++)for(let j=-1;j<2;j++)for(const s of g.get((a+i)+','+(b+j))||[])if(Math.acos(Math.min(1,s.p.x*p.x+s.p.y*p.y+s.p.w*p.w))/RAD<deg){hit=s;break}
+ if(hit){hit.m+=m;hit.l.push(p)}else{const s={p,m,l:[p]};o.push(s);if(!p.v){const h=a+','+b;(g.get(h)||g.set(h,[]).get(h)).push(s)}}}CL=o};
+const glow=(col,n)=>{const e=document.createElement('canvas');e.width=e.height=64;const x=e.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff8e6');g.addColorStop(.16,col);g.addColorStop(.3,col+'88');g.addColorStop(1,col+'00');x.fillStyle=g;x.fillRect(0,0,64,64);return e},GO=glow('#ffc979'),CO=glow('#ff5d73');
+const sunAt=()=>{const d=new Date(),n=(d-Date.UTC(d.getUTCFullYear(),0,1))/864e5,h=d.getUTCHours()+d.getUTCMinutes()/60;return vec(-23.44*Math.cos((n+10)/365.25*2*Math.PI),(12-h)*15)};
+const draw=()=>{cam();gather();const rr=R*z,cx=W/2,cy=H/2;c.setTransform(D,0,0,D,0,0);c.fillStyle='#08100c';c.fillRect(0,0,W,H);
+ if(rr*1.2<Math.hypot(W,H)){const g=c.createRadialGradient(cx,cy,rr*.95,cx,cy,rr*1.2);g.addColorStop(0,'#2f8f6a60');g.addColorStop(1,'#2f8f6a00');c.fillStyle=g;c.fillRect(0,0,W,H)}
+ const s=Math.min(rr,2000);let g=c.createRadialGradient(cx-s*.25,cy-s*.35,s*.05,cx,cy,rr);g.addColorStop(0,'#133327');g.addColorStop(1,'#091510');c.fillStyle=g;c.beginPath();c.arc(cx,cy,rr,0,7);c.fill();
+ if(day){const n=sunAt(),q=pr(...n),dx=(q[0]-cx)/rr,dy=(q[1]-cy)/rr;c.save();c.beginPath();c.arc(cx,cy,rr,0,7);c.clip();const l=Math.hypot(dx,dy)||1e-6,ux=dx/l,uy=dy/l,off=-q[2];/* the edge of day is half an ellipse */c.translate(cx,cy);c.rotate(Math.atan2(uy,ux));c.beginPath();c.arc(0,0,rr+1,-Math.PI/2,Math.PI/2);c.ellipse(0,0,Math.abs(q[2])*rr+.01,rr+1,0,Math.PI/2,-Math.PI/2,q[2]<0);c.fillStyle='#ffe2a81f';c.fill();c.strokeStyle='#ffe2a855';c.lineWidth=1.5;c.beginPath();c.ellipse(0,0,Math.abs(q[2])*rr+.01,rr,0,Math.PI/2,-Math.PI/2,q[2]<0);c.stroke();c.restore()}
+ c.lineJoin='round';const L=z>2.2&&coast&&!(moving&&z<4)?coast:X.land;if(z>1.5){trace(X.borders);c.strokeStyle='#4fe3a340';c.lineWidth=1;c.stroke()}trace(L);if(!moving){c.strokeStyle='#4fe3a31c';c.lineWidth=7;c.stroke();c.strokeStyle='#4fe3a336';c.lineWidth=3.5;c.stroke()}c.strokeStyle='#4fe3a3e0';c.lineWidth=1.3;c.stroke();
+ const seen=[];for(const s of CL){const q=pr(s.p.x,s.p.y,s.p.w);s.s=null;if(q[2]<.06||q[0]<-20||q[1]<-20||q[0]>W+20||q[1]>H+20)continue;s.s=q;const f=Math.min(1,.35+q[2]),e=(2.4+Math.log2(1+s.m)*1.05)*(.6+.4*q[2])*(kind<0?1:1.1);c.globalAlpha=f;if(s.p.v){c.strokeStyle='#ffc979b0';c.lineWidth=1.4;c.beginPath();c.arc(q[0],q[1],Math.max(3,e*.6),0,7);c.stroke()}else{const h=e*(z<2?1.75:2.1),has=s.l.some(p=>p.sv);c.drawImage(has?CO:GO,q[0]-h,q[1]-h,h*2,h*2)}seen.push(s)}c.globalAlpha=1;
+ if(sel){const q=pr(sel.x,sel.y,sel.w);if(q[2]>0){c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(q[0],q[1],13,0,7);c.stroke()}}
+ if(!moving||z>3){const max=z<1.4?5:z<3?9:16,B=[];c.font='600 13px Inter,system-ui,sans-serif';c.textBaseline='middle';seen.sort((a,b)=>b.m-a.m);for(const s of seen){if(B.length>=max)break;if(s.p.v||!s.p.n||s.s[2]<.35)continue;const w=c.measureText(s.p.n).width,x=s.s[0]+11,y=s.s[1],b=[x-13,y-10,x+w+4,y+10];if(b[2]>W-6||b[0]<4||b[1]<60||b[3]>H-64||B.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;B.push(b);c.lineWidth=3.5;c.strokeStyle='#08100ce0';c.strokeText(s.p.n,x,y);c.fillStyle='#eef3ee';c.fillText(s.p.n,x,y)}}};
+let idle=0;const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2,ang=d=>((d+540)%360)-180;
+const go=(a,l,Z,ms)=>{vx=vy=0;if(still.matches||ms===0){la=a;lo=l;z=tz=Z;fly=null;dirty=true;return}fly={a0:la,l0:lo,z0:Math.log(z),a,dl:ang(l-lo),z:Math.log(Z),t:performance.now(),ms:ms||1100}};
+const clampLa=()=>{la=Math.max(-85,Math.min(85,la))};
+const tick=t=>{requestAnimationFrame(tick);if(!X||!W)return;if(fly){const k=Math.min(1,(t-fly.t)/fly.ms),e=ease(k),far=Math.min(1,Math.abs(fly.dl)/90+Math.abs(fly.a-fly.a0)/90);la=fly.a0+(fly.a-fly.a0)*e;lo=fly.l0+fly.dl*e;z=Math.exp(fly.z0+(fly.z-fly.z0)*e-Math.sin(Math.PI*e)*far*Math.max(0,Math.min(fly.z0,fly.z))*.9);tz=z;dirty=moving=true;if(k===1)fly=null;idle=t}
+ else if(!pts.size&&(Math.abs(vx)+Math.abs(vy)>.004)){lo+=vx;la+=vy;clampLa();vx*=.94;vy*=.94;dirty=moving=true;idle=t}else if(Math.abs(tz-z)>z*.002){z+=(tz-z)*.25;dirty=moving=true;idle=t}
+ if(moving&&!fly&&!pts.size&&t-idle>130){moving=false;dirty=true}if(dirty){dirty=false;draw()}};
+const size=()=>{const r=cv.getBoundingClientRect();W=r.width;H=r.height;D=Math.min(2.5,devicePixelRatio||1);cv.width=W*D;cv.height=H*D;R=Math.min(W*.46,(H-110)*.47);dirty=true};const ro=new ResizeObserver(size);ro.observe(cv);
+/* one finger turns, two fingers pinch and turn */
+const pts=new Map();let down=null,pin=null,last=0;const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const turn=(dx,dy)=>{const k=1/(R*z*RAD);const a=-dx*k/Math.max(.3,Math.cos(la*RAD)),b=dy*k;lo+=a;la+=b;clampLa();return[a,b]};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,at(e));fly=null;vx=vy=0;tz=z;if(pts.size===1)down={p:at(e),t:performance.now(),m:0};else{down=null;pin=null}});
+cv.addEventListener('pointermove',e=>{const o=pts.get(e.pointerId);if(!o)return;const n=at(e);if(pts.size===1){const dx=n[0]-o[0],dy=n[1]-o[1];if(down&&(down.m+=Math.hypot(dx,dy))<6&&e.pointerType!=='mouse'){pts.set(e.pointerId,n);return}const v=turn(dx,dy);const w=performance.now(),g=Math.max(8,w-last);last=w;vx=vx*.6+v[0]*16/g*.4;vy=vy*.6+v[1]*16/g*.4;pts.set(e.pointerId,n)}
+ else{pts.set(e.pointerId,n);const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(pin){const nz=Math.max(.8,Math.min(ZM,z*d/pin.d));const fx=m[0]-W/2,fy=m[1]-H/2,k=1-nz/z;z=tz=nz;if(z>1)turn(m[0]-pin.m[0]+fx*k,m[1]-pin.m[1]+fy*k);else turn(m[0]-pin.m[0],m[1]-pin.m[1])}pin={d,m}}dirty=moving=true;idle=performance.now()});
+const up=e=>{if(!pts.delete(e.pointerId))return;pin=null;if(performance.now()-last>70)vx=vy=0;if(down&&e.type==='pointerup'&&down.m<8&&performance.now()-down.t<500)tap(at(e));if(pts.size===0)down=null;idle=performance.now();dirty=true};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();fly=null;tz=Math.max(.8,Math.min(ZM,tz*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016))))},{passive:false});
+const zoom=f=>{const n=Math.max(.8,Math.min(ZM,tz*f));fly=null;tz=n;if(still.matches){z=n;dirty=true}};$('zi').onclick=()=>zoom(1.7);$('zo').onclick=()=>zoom(1/1.7);
+cv.addEventListener('keydown',e=>{const s=12/z,k={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,s],ArrowDown:[0,-s]}[e.key];if(k){e.preventDefault();lo+=k[0];la+=k[1];clampLa();dirty=true}else if(e.key==='+'||e.key==='=')zoom(1.5);else if(e.key==='-')zoom(1/1.5);else if(e.key==='Enter')tap([W/2,H/2],1e4)});
+const tap=(p,far=30)=>{let b=null,bd=far;for(const s of CL)if(s.s){const d=Math.hypot(s.s[0]-p[0],s.s[1]-p[1])-(s.p.v?0:Math.min(6,Math.log2(1+s.m)));if(d<bd){bd=d;b=s}}if(!b)return;if(b.l.length>1&&z<ZM*.8){around(b);go(b.p.la,b.p.lo,Math.min(ZM,z*2.6),800)}else openP(b.p)};
+/* ---- the panel ---- */
+const st=n=>n+(n===1?' station':' stations'),where=p=>p.v?'Somewhere in '+p.n:p.n?p.n:'A quiet spot',ctry=p=>p.v?'Their exact town isn’t known':p.c;
+let view=null;const items=p=>p.s.map((n,i)=>[n,p.k[i],i]).filter(x=>kind<0||x[1]>>kind&1);
+const list=()=>{const b=view;if(!b)return;if(b.l){const L=b.l.filter(count).sort((x,y)=>count(y)-count(x));$('ph').innerHTML=`<h3>Around ${esc(where(b.p))}</h3><p>${L.length} places, ${st(L.reduce((a,p)=>a+count(p),0))}. Pinch closer, or choose one.</p>`;$('ls').innerHTML=L.slice(0,60).map(p=>`<li><button type="button" data-p="${p.i}">${esc(where(p))}<small>${esc(p.c)} · ${st(count(p))}</small></button></li>`).join('');return}
+ const p=b.p,I=items(p),m=count(p);$('ph').innerHTML=(b.from?'<button type="button" class="back" id="bk">Back</button>':'')+`<h3>${esc(where(p))}</h3><p>${esc(ctry(p))} · ${st(m)}${kind<0?'':' of this kind'}${m>I.length?`, the ${I.length} most played here`:''}</p>`;$('ls').innerHTML=I.map(([n,k,i])=>`<li><button type="button" data-s="${i}" ${play&&play.p===p&&play.i===i?'class="on"':''}>${esc(n)}<small>${esc(X.kinds.filter((_,j)=>k>>j&1).slice(0,2).join(', ')||'Live radio')}</small></button><button type="button" class="h" data-h="${i}" aria-pressed="${saved.has(p.i+'.'+i)}" aria-label="Save ${esc(n)}">${saved.has(p.i+'.'+i)?'♥':'♡'}</button></li>`).join('');if($('bk'))$('bk').onclick=()=>{view=b.from;sel=null;dirty=true;list()}};
+const around=b=>{view={p:b.p,l:b.l};sel=null;list();$('ls').scrollTop=0},openP=(p,from)=>{view={p,from};sel=p;dirty=true;list();$('ls').scrollTop=0};
+const start=(p,i)=>{play={p,i};$('now').hidden=false;$('nt').innerHTML=`${esc(p.s[i])}<small>${esc(where(p))}${p.v?'':', '+esc(p.c)}</small>`;list()};
+const heart=(p,i,on)=>{const k=p.i+'.'+i;on??=!saved.has(k);on?saved.add(k):saved.delete(k);p.sv=p.s.some((_,j)=>saved.has(p.i+'.'+j));dirty=true;list()};
+$('ls').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p){const p=X.P[b.dataset.p],f=view&&view.l?view:null;go(p.la,p.lo,Math.max(z,5),900);openP(p,f)}else if(b.dataset.s)start(view.p,+b.dataset.s);else heart(view.p,+b.dataset.h)};
+/* Next: the next station here, then the nearest place */
+let been=new Set();const next=()=>{if(!play)return;const {p,i}=play,I=items(p),j=I.findIndex(x=>x[2]===i);if(j>=0&&j<Math.min(I.length,4)-1){start(p,I[j+1][2]);return}been.add(p);let b=null,bd=-2;for(const q of X.P){if(q.v||been.has(q)||!items(q).length)continue;const d=q.x*p.x+q.y*p.y+q.w*p.w;if(d>bd){bd=d;b=q}}if(b){go(b.la,b.lo,Math.max(3,z),900);openP(b);start(b,items(b)[0][2])}};$('nx').onclick=next;
+const surprise=()=>{const by={};for(const p of X.P)if(!p.v&&p.n&&items(p).length)(by[p.c]=by[p.c]||[]).push(p);const C=Object.keys(by),L=by[C[Math.floor(Math.random()*C.length)]],p=L[Math.floor(Math.random()*L.length)];been=new Set();go(p.la,p.lo,4,1900);openP(p);start(p,items(p)[0][2])};$('sup').onclick=surprise;
+const setDay=v=>{day=v;$('day').setAttribute('aria-pressed',v);dirty=true};$('day').onclick=()=>setDay(!day);
+const setKind=k=>{kind=k;for(const b of $('kinds').children)b.setAttribute('aria-pressed',+b.dataset.k===k);dirty=true;if(view&&!count(view.p)&&!view.l){view=null;sel=null;hello()}else list()};
+const hello=()=>{$('ph').innerHTML=`<h3>Tap a light</h3><p>${X.P.filter(p=>!p.v).length.toLocaleString('en-US')} places, ${X.tot.toLocaleString('en-US')} stations. Pinch or use + to get closer, or start with one of these.</p>`;$('ls').innerHTML=['Paris','New York City','Nairobi','São Paulo','Tokyo','Reykjavík','Kingston','Athens','Mumbai','Dublin'].map(find).filter(Boolean).slice(0,8).map(p=>`<li><button type="button" data-p="${p.i}">${esc(p.n)}<small>${esc(p.c)} · ${st(p.m)}</small></button></li>`).join('')};
+const home=()=>{lo=-new Date().getTimezoneOffset()/4;la=34;const n=new Date().getFullYear(),j=-new Date(n,0,1).getTimezoneOffset()/4;/* summer time is not a place */if(Math.abs(j)<=180&&j<lo)lo=j;if(lo<-60)lo+=20;return[la,lo]};
+const find=n=>X.P.find(p=>p.n===n);
+const boot=async()=>{const j=await(await fetch('world.json')).json();const P=[...j.places.map(a=>({n:a[0],c:j.cc[a[1]]||'',a})),...j.vague.map(a=>({n:a[0],c:a[0],v:1,a}))].map(o=>{const a=o.a,[x,y,w]=vec(a[2],a[3]),kn=j.kinds.map((_,i)=>a[6].filter(k=>k>>i&1).length);return{n:o.n,c:o.c,v:o.v,la:a[2],lo:a[3],m:a[4],s:a[5],k:a[6],kn,x,y,w}}).sort((a,b)=>b.m-a.m);P.forEach((p,i)=>p.i=i);X={P,kinds:j.kinds,land:lines(j.land),borders:lines(j.borders),tot:P.reduce((a,p)=>a+p.m,0)};
+ $('kinds').innerHTML=['All',...j.kinds].map((k,i)=>`<button type="button" data-k="${i-1}" aria-pressed="${!i}">${esc(k)}</button>`).join('');$('kinds').onclick=e=>{const b=e.target.closest('button');if(b)setKind(+b.dataset.k)};home();hello();size();requestAnimationFrame(tick);fetch('coast.json').then(r=>r.json()).then(l=>{coast=lines(l);dirty=true}).catch(()=>{});
+ window.__g={get z(){return z},get la(){return la},get lo(){return lo},get CL(){return CL},X,draw,go,find,set(a,b,d){la=a;lo=b;z=tz=d;fly=null;dirty=true}}};
+boot().catch(()=>{$('ph').innerHTML='<h3>The stations didn’t load</h3><p>Reload the page to try again.</p>'});
+/* ---- the parts ---- */
+const O=[['globe','A globe for live radio','It opens from Live radio on Explore, in the green lines of your island.',()=>{const h=home();go(20,h[1],1,900)}],
+['pinch','Pinch to get closer','Far away, a crowded area is one light. Pinch in and it splits into cities and towns. Plus and minus do the same.',()=>{go(50.5,6,1,0);setTimeout(()=>go(50.5,6,14,3200),500)},'You asked'],
+['place','Tap a light','A list of that place’s stations. Tap one to play it.',()=>{const p=find('Paris');go(p.la,p.lo,6,1300);openP(p)}],
+['some','“Somewhere in Germany”','About half the stations only say their country or state. They get a hollow ring and an honest name, never a made-up town.',()=>{const p=X.P.find(p=>p.v&&p.n==='Germany');go(p.la,p.lo,4,1300);openP(p)}],
+['sup','Surprise me','Spins to a random country and starts a station there.',surprise,'My favorite'],
+['kind','Choose a kind of music','Only the lights with that kind stay lit.',()=>{setKind(2);go(25,-60,1,1100)}],
+['next','Next travels','Next plays another station in that place, then moves on to the nearest town.',()=>{const p=find('Lisbon')||X.P[0];been=new Set();go(p.la,p.lo,4,1200);openP(p);start(p,items(p)[0][2]);setTimeout(()=>{for(let i=0;i<4;i++)if(play.p===p)next()},1900)}],
+['mine','Your stations in coral','Stations you save turn their light coral, so your own map grows.',()=>{for(const n of ['London','Madrid','Berlin','Athens']){const p=find(n);if(p&&!p.sv)heart(p,0,true)}go(46,8,2,1200)}],
+['day','Daylight','Shows where it is day right now, so you can look for morning shows or late-night music.',()=>{setDay(true);go(10,lo,1,900)}],
+['start','Starts on your side of the world','It guesses from the phone’s clock. Cyren still never asks where you are.',()=>{const h=home();go(h[0],h[1],1.4,900)}]];
+/* ---- marks ---- */
+const K='cyren-globe-v1',LAB={y:'Build',c:'With changes',n:'Skip'};let MK={};try{MK=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+const Q={},keep=(id,sync)=>{try{localStorage.setItem(K,JSON.stringify(MK))}catch(e){}if(sync&&db){const m=MK[id],o=O.find(x=>x[0]===id);Q[id]=(Q[id]||Promise.resolve()).then(()=>db.doc('decisions/'+id).set({title:o[1],choice:m.c||'',note:m.n||''})).catch(()=>{})}};
+const marks=()=>{let n=0,b=0;for(const o of O){const a=$('a-'+o[0]),m=MK[o[0]]||{};a.className=m.c||'';for(const x of a.querySelectorAll('[data-v]'))x.setAttribute('aria-pressed',x.dataset.v===m.c);if(m.c)n++;if(m.c==='y')b++}$('cnt').textContent=n?`${n} of ${O.length} marked, ${b} to build`:'Nothing marked yet'};
+$('g').innerHTML=O.map(o=>`<article id="a-${o[0]}"><h3>${o[1]}${o[4]?`<span class="tag">${o[4]}</span>`:''}</h3><p>${o[2]}</p><button type="button" data-show="${o[0]}" aria-label="Show me: ${o[1]}">Show me</button><textarea id="n-${o[0]}" data-n="${o[0]}" aria-label="Note about ${o[1]}" placeholder="Note (optional)"></textarea><div class="act" role="group" aria-label="${o[1]}">${Object.keys(LAB).map(v=>`<button type="button" class="${v}" data-id="${o[0]}" data-v="${v}">${LAB[v]}</button>`).join('')}</div></article>`).join('');
+for(const o of O)$('n-'+o[0]).value=(MK[o[0]]||{}).n||'';marks();
+$('g').addEventListener('click',e=>{const s=e.target.closest('[data-show]');if(s){if(!X)return;const o=O.find(x=>x[0]===s.dataset.show);if(o[0]!=='kind'&&kind>=0)setKind(-1);if(o[0]!=='day')setDay(false);$('app').scrollIntoView({block:'start',behavior:still.matches?'auto':'smooth'});setTimeout(o[3],still.matches?0:450);return}
+ const b=e.target.closest('[data-v]');if(!b)return;const m=MK[b.dataset.id]=MK[b.dataset.id]||{};m.c=m.c===b.dataset.v?'':b.dataset.v;keep(b.dataset.id,1);marks()});
+$('g').addEventListener('input',e=>{const i=e.target.dataset.n;if(i){(MK[i]=MK[i]||{}).n=e.target.value;keep(i)}});$('g').addEventListener('change',e=>{if(e.target.dataset.n)keep(e.target.dataset.n,1)});
+$('cp').onclick=async e=>{const t='Radio globe picks\n'+O.filter(o=>(MK[o[0]]||{}).c||(MK[o[0]]||{}).n).map(o=>`${o[1]}: ${LAB[MK[o[0]].c]||'no mark'}${MK[o[0]].n?'. '+MK[o[0]].n:''}`).join('\n');try{await navigator.clipboard.writeText(t);e.target.textContent='Copied'}catch(x){e.target.textContent='Could not copy'}setTimeout(()=>e.target.textContent='Copy my picks',1800)};
+(async()=>{try{db=await(window.claude&&claude.use?claude.use('db'):null)}catch(e){}if(!db)return;try{const s=await db.collection('decisions').get();for(const d of s.docs){const v=d.data();if(!O.some(o=>o[0]===d.id))continue;MK[d.id]={c:LAB[v.choice]?v.choice:'',n:String(v.note||'')};const t=$('n-'+d.id);if(document.activeElement!==t)t.value=MK[d.id].n}marks()}catch(e){}})();
+}
+</script></body></html>
