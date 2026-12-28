@@ -89,5 +89,14 @@
  "covers/x-blind.webp": "a556178835d1",
  "covers/x-count.webp": "d24d9b44d79f",
  "covers/x-island.webp": "994a961ec7a0",
- "covers/x-together.webp": "f903f0ced33c"
+ "covers/x-together.webp": "f903f0ced33c",
+ "covers/x-globe.webp": "817674983b9c",
+ "globe/base-1.json": "af7256f1733e",
+ "globe/borders-1.json": "a684df42fb9a",
+ "globe/cities-1.json": "781629a87cc1",
+ "globe/coast-1.json": "a968d5752b80",
+ "globe/land-1.json": "45c2a46353cc",
+ "globe/names-1.json": "26d00f6eeb71",
+ "globe/shore-1.json": "14772fede1e3",
+ "globe/states-1.json": "3be6089000e3"
 }

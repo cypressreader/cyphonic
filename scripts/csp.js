@@ -10,7 +10,7 @@ const stamp = h => {
   return h.replace(/(http-equiv="Content-Security-Policy" content="script-src)(?: '(?:sha256-[^']*|self|nonce-[^']*)')*/, (m, a) => a + ' ' + sums.join(' '));
 };
 const LIST = path.join(__dirname, 'names.json');
-const names = () => { const now = {}, www = path.dirname(PAGE); for (const d of ['fonts', 'covers', '.']) for (const f of fs.readdirSync(path.join(www, d)).sort()) if (d !== '.' || /^logo-\d/.test(f)) { const n = path.posix.join(d, f); now[n] = crypto.createHash('sha256').update(fs.readFileSync(path.join(www, n))).digest('hex').slice(0, 12); }
+const names = () => { const now = {}, www = path.dirname(PAGE); for (const d of ['fonts', 'covers', 'globe', '.']) for (const f of fs.readdirSync(path.join(www, d)).sort()) if (d !== '.' || /^logo-\d/.test(f)) { const n = path.posix.join(d, f); now[n] = crypto.createHash('sha256').update(fs.readFileSync(path.join(www, n))).digest('hex').slice(0, 12); }
   const old = fs.existsSync(LIST) ? JSON.parse(fs.readFileSync(LIST, 'utf8')) : {}; return { now, old, bad: Object.keys(now).filter(n => old[n] && old[n] !== now[n]), add: Object.keys(now).filter(n => !old[n]) }; };
 module.exports = { stamp, names };
 if (require.main === module) {

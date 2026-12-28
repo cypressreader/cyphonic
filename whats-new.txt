@@ -1,3 +1,10 @@
+11.0
+* A globe for live radio: stations from all over the world, each place a light. Pinch to get closer and tap one to listen. | Spin the globe | globe
+- Find a country, a city or a station by name, choose a kind of music, or tap Surprise me.
+- Stations you save turn their light coral. The shadow shows where it is night right now.
+- Listen together works with live radio too: send a link while a station is on and you both hear it. Next takes you back to your songs.
+- A Chat button in the room. Messages are erased when the room closes, and you can delete your own or mute someone.
+
 10.9.1
 - Listen together has its own picture on Explore, like the others.
 
