@@ -1,0 +1,50 @@
+# What the world's radio stations play (scripts/radio/songs.js). Every four hours each station on the globe is asked once for the name of the song that is on;
+# only names are read, no sound is kept. Each look is kept 15 days as a file of the run, and the last 14 days together go out as small files on the 'radio-songs'
+# branch, once a day (a work branch: every time, to 'radio-songs-test'). To start it from a work branch: change scripts/radio/SONGS.
+name: Radio songs
+on:
+  schedule:
+    - cron: '41 1,5,9,13,17,21 * * *'
+  workflow_dispatch:
+  push:
+    branches: ['claude/**', 'main']
+    paths: ['scripts/radio/songs.js', 'scripts/radio/SONGS', '.github/workflows/songs.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency: { group: radio-songs, cancel-in-progress: false }
+jobs:
+  songs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Ask every station once
+        run: |
+          mkdir -p rd sweeps/now; git fetch -q --depth 1 origin radio; git archive FETCH_HEAD world.json s | tar x -C rd
+          node scripts/radio/songs.js sweep rd "sweeps/now/$(date -u +%Y%m%d%H%M).gz"
+      - uses: actions/upload-artifact@v4
+        with: { name: radio-look, path: sweeps/now, retention-days: 15, compression-level: 0 }
+      - name: The last two weeks together
+        id: merge
+        run: |
+          TO=radio-songs-test; [ "$GITHUB_REF" != refs/heads/main ] || TO=radio-songs
+          echo "to=$TO" >> "$GITHUB_OUTPUT"
+          # once a day is enough for the app
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && git fetch -q --depth 1 origin "$TO" && [ $(( $(date +%s) - $(git show -s --format=%ct FETCH_HEAD) )) -lt 72000 ]; then echo 'published today already'; exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=radio-look&per_page=100" --jq '.artifacts[]|select(.expired|not)|.id' > ids
+          < ids xargs -P 8 -I{} sh -c 'mkdir -p sweeps/{} && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/{}/zip" > {}.zip && unzip -q -o {}.zip -d sweeps/{} && rm {}.zip || echo "look {} not read"'
+          # this run's own look may be in both
+          rm -rf sweeps/now
+          node scripts/radio/songs.js merge rd sweeps out/songs; echo "go=1" >> "$GITHUB_OUTPUT"
+      - name: Publish
+        if: steps.merge.outputs.go
+        env:
+          URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          cd out/songs; git init -q -b x; git config user.name 'Cyren stations'; git config user.email 'actions@users.noreply.github.com'
+          git add -A; git commit -q -m "Radio songs, $(TZ=America/Los_Angeles date '+%b %-d %Y, %-I:%M %p') PT"; git push -q -f "$URL" "HEAD:refs/heads/${{ steps.merge.outputs.to }}"

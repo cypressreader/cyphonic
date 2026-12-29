@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**', 'main']
-    paths: ['scripts/radio/**', '.github/workflows/radio.yml']
+    paths: ['scripts/radio/**', '!scripts/radio/songs.js', '!scripts/radio/SONGS', '.github/workflows/radio.yml']
 permissions:
   contents: write
 concurrency: { group: radio, cancel-in-progress: false }
