@@ -1,3 +1,10 @@
+11.0.1
+- Closing the player takes you back to the globe, right where you left it.
+- Places on the globe no longer say their stations didn't load when a new list comes out.
+- Stations that don't answer are left out of the globe.
+- A live station that never sends song names says so on the player. More stations show the right artist and title.
+- The globe's close button can be seen in the light look.
+
 11.0
 * A globe for live radio: stations from all over the world, each place a light. Pinch to get closer and tap one to listen. | Spin the globe | globe
 - Find a country, a city or a station by name, choose a kind of music, or tap Surprise me.
