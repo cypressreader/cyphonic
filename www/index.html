@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-/7yXUoMfKY7ta0vFW0eWfa8usH5Z4bTbNt4tqK30skA=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-Kgxfrh2a6N0rmYnslOQxp1c5BzAPblG3lllWye3RBuU=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1510,7 +1510,7 @@ $('oopsA').onclick=()=>{if(navigator.onLine===false){say('Connect to the interne
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    What it learns is kept on the device (localStorage) and, joined, with the listener's account (syncRun). */
-const APP_LABEL='11.0.1';
+const APP_LABEL='11.1';
 /* what is new in this version, line by line: filled in from whats-new.txt when the Android app is built (scripts/prepare_android.py) */
 const NEWS=[];
 const CP_REPO='';/* the Android build fills this in with owner/repo */
@@ -4063,7 +4063,7 @@ function renderPreview(){
  if($('v-playing').classList.contains('keep')!==!!KEEP){$('v-playing').classList.toggle('keep',!!KEEP);for(const i of ['up','down'])$(i).disabled=!!KEEP}
  /* 5.7: with full songs on, the first moment before the full song arrives says so, not "30-second preview" */
  /* 21 Dec: the song's length; words only for what is unusual. Before the full song is loaded (after a restart) the album's length */
- const ln=d&&au.yt?d:((tn.it||{}).ms||0)/1000,lb=tn.lv&&au.yt&&!loadingNow?'Live':au.yt||(!au.getAttribute('src')&&ytWanted()&&!tn.live&&!tn.file&&ytLooking!==tn.k)?(ln?fmt(ln):''):tn.live?(NET.wait||(NET.n&&au.readyState<3&&wantPlay)?'Reconnecting…':'Live'):tn.file?'Live recording':ytLooking&&ytLooking===tn.k?'Getting the full song…':'30-second preview',P=$('plabel'),pb=lb==='30-second preview'&&pvCan(tn);if(P.textContent!==lb||!!P.firstElementChild!==pb){P.textContent=lb;if(pb)P.innerHTML='<button type="button" aria-label="30-second preview. About full songs">'+lb+'</button>';P.classList.toggle('onair',lb==='Live')}pvDraw();
+ const ln=d&&au.yt?d:((tn.it||{}).ms||0)/1000,lb=tn.lv&&au.yt&&!loadingNow?'On now':au.yt||(!au.getAttribute('src')&&ytWanted()&&!tn.live&&!tn.file&&ytLooking!==tn.k)?(ln?fmt(ln):''):tn.live?(NET.wait||(NET.n&&au.readyState<3&&wantPlay)?'Reconnecting…':'Live'):tn.file?'Live recording':ytLooking&&ytLooking===tn.k?'Getting the full song…':'30-second preview',P=$('plabel'),pb=lb==='30-second preview'&&pvCan(tn);if(P.textContent!==lb||!!P.firstElementChild!==pb){P.textContent=lb;if(pb)P.innerHTML='<button type="button" aria-label="30-second preview. About full songs">'+lb+'</button>';P.classList.toggle('onair',lb==='Live')}pvDraw();
  /* recording1: another version than the one asked for says so; the full song, found by its own title, needs no note */
  {const v=!au.yt&&!ytLooking&&!loadingNow&&(tn.it||{}).ov||'',e=$('artist');if((e.dataset.v||'')!==v){if(v)e.dataset.v=v;else delete e.dataset.v}}
  if(!BEAT.raf||BEAT.slow&&EQ.drag!=null)eqDraw();$('ptime').textContent=fmt(p);
@@ -4462,13 +4462,13 @@ function skipNow(){
  /* 6.3 (David: "What does this even mean?"): say what happened, in plain words, with the artist who really comes next */
  if(old)toast(`Lots of skips, so Cyren changed what’s next, starting with ${st.now.a}.`,noLate(()=>{st.queue=old.filter(q=>q.k!==st.now.k&&q.k!==tr.k);fillQueue(st);renderUpNext();save()}));else ask();
 };
+/* the song a live station is playing: a like is for the song, not the station */
+function likeAir(st){const s2=st&&st.now&&st.now.live&&st.now.song;if(!s2)return;const ar=touchArtist(s2.a),i=s2.it||{};
+  if(DB.liked[s2.k]){likeOff(s2.k,ar,null,renderPlaying);return}
+  DB.liked[s2.k]={t:s2.t,a:s2.a,r:'',art:i.art||s2.art||'',url:i.url||'',alb:i.alb||'',ts:nowMs(),lp:nowMs(),sid:st.id};ar.w=Math.max(ar.w,0)+1;toast(`Liked ${s2.t}. It’s with your liked songs.`);save();renderPlaying()}
 $('up').onclick=async()=>{
  const st=curSt();if(!st||!st.now)return;if(ltOn()){ltLike();return}UNDO.at=0;btLike(st);
- /* on live radio the like is for the song on air, not the station */
- if(st.now.live){const s2=st.now.song;if(!s2)return;const ar=touchArtist(s2.a);
-  if(DB.liked[s2.k]){likeOff(s2.k,ar,null,renderPlaying);return}
-  else{DB.liked[s2.k]={t:s2.t,a:s2.a,r:'',art:'',url:'',alb:'',ts:nowMs(),lp:nowMs(),sid:st.id};ar.w=Math.max(ar.w,0)+1;toast(`Liked ${s2.t}. It’s with your liked songs.`)}
-  save();renderPlaying();return}
+ if(st.now.live){likeAir(st);return}
  const tr=st.now,k=tr.k,a=tr.a,ar=touchArtist(a,tr.it);
  if(DB.liked[k]){likeOff(k,ar,tr.gst?null:st,renderPlaying);return}
  DB.liked[k]={t:tr.t,a,r:tr.r||'',art:tr.it?tr.it.art:'',url:tr.it?tr.it.url:'',alb:tr.it?tr.it.alb:'',ts:nowMs(),lp:nowMs(),sid:st.id,...(st.solo&&!tr.gst?{so:1}:{})};delete DB.disliked[k];delete DB.dl[k];if(st.no)delete st.no[k];unskip(k);if(DB.hist[0]&&DB.hist[0].k===k&&DB.hist[0].sid===st.id)DB.hist[0].l=1;
@@ -6227,7 +6227,7 @@ function stationSheet0(){
  <div class="btns" style="margin-top:12px"><button class="btn" data-o="saveheard">Save songs I’ve heard here</button><button class="btn" data-o="save">Save the next ${saveN} songs</button></div>
  
  <p class="fine" style="margin-top:10px">Either one becomes a list you can add to ${appName()}.</p></section>`;
- if(st.id===LIVEA)return `<section><h3>${esc(st.name)}, live</h3><p class="sub">Everyone who taps Live hears the same song at about the same time. Nobody can go back, and nothing is sent about who listens. Next plays your own version.</p><div class="btns"><button class="btn solid" data-o="sendst">Send it to a friend</button><button class="btn" data-o="airown">Play your own version</button></div></section>`;
+ if(st.id===LIVEA)return `<section><h3>${esc(st.name)}, on now</h3><p class="sub">Everyone who taps Tune in hears the same song at about the same time. Nobody can go back, and nothing is sent about who listens. Next plays your own version.</p><div class="btns"><button class="btn solid" data-o="sendst">Send it to a friend</button><button class="btn" data-o="airown">Play your own version</button></div></section>`;
  if(st.kind==='playlist'&&st.id!=='fresh'){const p=DB.playlists.find(x=>'pl_'+x.id===st.id);return `<section><h3>${esc(st.name)}</h3><p class="sub">Playing your playlist${st.shuf?', shuffled':', in order'}.</p>${p?`<div class="btns"><button class="btn" data-o="plstation" data-id="${esc(p.id)}">Start a station from it</button></div>`:''}</section>`}
  if(stPg==='save')return `<button class="sback" data-o="stp" data-pg="">${svgBack}Tune</button>${save}`;
  if(st.kind==='playlist')return `<section><h3>Fresh finds</h3><p class="sub">A new mix every Friday, from artists you like and artists like them.</p></section>${save}`;
@@ -6287,7 +6287,7 @@ function optionsSheet(){
  ${CACHE.get('ver',tr.k)&&st.id!=='versions'?o('versions',icList,verLab(tr),'The same song by other artists'):''}
  <p class="ogrp">${pl&&st.id!==LIVEA?'This playlist':'This station'}</p>
  ${remixable(st)?o('remix',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>`,'Make a new one','A fresh set, none of the same songs'):''}
- ${o('station',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>`,st.id===LIVEA?'About Live':pl?'Playlist details':'Tune this station','')}
+ ${o('station',`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>`,st.id===LIVEA?'About tuning in':pl?'Playlist details':'Tune this station','')}
  ${pl?'':o('sendst',icShare,'Send this station','')}
  <p class="ogrp">Cyren</p>
  ${spk()}
@@ -7555,7 +7555,7 @@ function switchSheet(){
  /* 21 Dec (David picked it): this panel is for changing station, so the stations come first; the one quick row he uses and the way to Tune sit under them */
  return `<div class="field" style="margin-top:6px"><input id="swQ" type="search" autocomplete="off" value="${esc(($('swQ')||{}).value||'')}" placeholder="Search your stations" aria-label="Search your stations and playlists" style="flex:1 1 auto"></div><div id="swList">${body}</div>
  ${st&&st.kind!=='playlist'?`<div class="slbl"><span>This station</span></div><div class="modes" id="swPop" role="group" aria-label="Hits or deep cuts" style="display:flex;flex-wrap:wrap;margin:0">${popBtns(st)}</div>`:''}
- ${st?`<button class="opt" data-o="station">${icTune}<span><b>${st.id===LIVEA?'About Live':st.kind==='playlist'?'Playlist details':'Tune this station'}</b></span></button>`:''}
+ ${st?`<button class="opt" data-o="station">${icTune}<span><b>${st.id===LIVEA?'About tuning in':st.kind==='playlist'?'Playlist details':'Tune this station'}</b></span></button>`:''}
  <div class="btns" style="margin-top:18px"><button class="btn" data-o="golib">Open your whole library</button></div>`;
 }
 function renderMoods(){const warmM=moodSeeds().length>=2;$('moods').hidden=!DB.stations.length&&!warmM;
@@ -8750,19 +8750,19 @@ function airLine(st){const P=airPlan(st.air),n=st.now,c=n&&n.lv,t=nowMs();if(!P)
  const T=airTr(P,airAt(P,c&&c.e-t>2e4&&!airOk([n.t,n.a])?Math.max(t,c.s+1):Math.max(t+1e4,c?c.e+1:0))),q=(st.queue||[])[0];if(q&&q.k===T.k){q.lv=T.lv;st.queue=[q]}else st.queue=[T]}
 async function airLive(id){const me=++airAsk,c=curSt();if(c&&c.id===LIVEA&&c.air===id&&c.now&&c.now.lv&&wantPlay&&!au.paused&&!loadingNow){location.hash='playing';return}
  if(!AIRD)toast('Tuning in…');await Promise.race([airData(6e5),sleep(AIRD?4000:15000)]);/* everyone on tonight's list */if(me!==airAsk)return;const P=airPlan(id);
- if(!P){if(AIRD&&AIRD.st[id]){toast(ytWanted()?'Live isn’t ready just now. This is your own version.':'Live needs full songs. This is your own version.');playAir(id)}else toast('That station isn’t ready just now. Try again in a moment.');return}
+ if(!P){if(AIRD&&AIRD.st[id]){toast(ytWanted()?'Tune in isn’t ready just now. This is your own version.':'Tune in needs full songs. This is your own version.');playAir(id)}else toast('That station isn’t ready just now. Try again in a moment.');return}
  let S=airAt(P,nowMs());if(S.e-nowMs()<12e3)S=airAt(P,S.e+1);/* nearly over: the next one, from its start */const T=airTr(P,S);T.lv.j=1;
- let st=DB.stations.find(s=>s.id===LIVEA);if(st){st.air=id;st.now=null}playMix(LIVEA,P.name,[T],'','Live');st=curSt();st.air=id;st.seeds=(AIRD.st[id].a||[]).slice(0,4).map(a=>({type:'artist',a}));if(!st.seeds.length)st.seeds=[{type:'artist',a:T.a}];
+ let st=DB.stations.find(s=>s.id===LIVEA);if(st){st.air=id;st.now=null}playMix(LIVEA,P.name,[T],'','Tuned in');st=curSt();st.air=id;st.seeds=(AIRD.st[id].a||[]).slice(0,4).map(a=>({type:'artist',a}));if(!st.seeds.length)st.seeds=[{type:'artist',a:T.a}];
  airLine(st);renderUpNext();whyDraw();save()}
 /* Next on Live: your own version of the station, and one tap back */
-function airOwn(st){const id=st.air;histEnd(st,'s');au.pause();wantPlay=true;playAir(id);toast('Your own version now.',null,{label:'Back to Live',fn:()=>airLive(id)})}
+function airOwn(st){const id=st.air;histEnd(st,'s');au.pause();wantPlay=true;playAir(id);toast('Your own version now.',null,{label:'Tune back in',fn:()=>airLive(id)})}
 const airTime=t=>new Date(t-(TEST.clockSkew||0)).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-function airThen(st){if(!(st.queue||[])[0])airLine(st);const q=(st.queue||[])[0];return q&&q.lv?`Then: ${q.t}, at ${airTime(q.lv.s)}`:'Live'}
+function airThen(st){if(!(st.queue||[])[0])airLine(st);const q=(st.queue||[])[0];return q&&q.lv?`Then: ${q.t}, at ${airTime(q.lv.s)}`:'On now'}
 function airUp(st){const q=(st.queue||[])[0];$('upHint').hidden=true;
- $('upnext').innerHTML=(q&&q.lv?`<li><span class="row"><span class="thumb">${thumbOf(q)}</span><span class="meta"><small>Then, at ${esc(airTime(q.lv.s))}</small><b>${esc(q.t)}</b><small>${esc(q.a)}</small></span></span></li>`:'')+'<li class="empty">Live is the same for everyone. Next plays your own version.</li>'}
+ $('upnext').innerHTML=(q&&q.lv?`<li><span class="row"><span class="thumb">${thumbOf(q)}</span><span class="meta"><small>Then, at ${esc(airTime(q.lv.s))}</small><b>${esc(q.t)}</b><small>${esc(q.a)}</small></span></span></li>`:'')+'<li class="empty">Everyone tuned in hears the same songs. Next plays your own version.</li>'}
 /* what is on now, under each station: filled in after the tiles are drawn and again every 20 seconds while they can be seen */
-const airBtn=r=>`<button class="airv" data-airlive="${r[0]}" data-n="${esc(r[1])}" hidden><span><b>Live</b><small></small></span></button>`;
-function airTell(){for(const b of document.querySelectorAll('[data-airlive]')){const P=airPlan(b.dataset.airlive);b.hidden=!P;if(!P)continue;const x=P.L[airAt(P,nowMs()).i],s='Now: '+x[0],e=b.querySelector('small');if(e.textContent!==s){e.textContent=s;b.setAttribute('aria-label',`Live: ${b.dataset.n}. ${s} by ${x[1]}`)}}}
+const airBtn=r=>`<button class="airv" data-airlive="${r[0]}" data-n="${esc(r[1])}" hidden><span><b>Tune in</b><small></small></span></button>`;
+function airTell(){for(const b of document.querySelectorAll('[data-airlive]')){const P=airPlan(b.dataset.airlive);b.hidden=!P;if(!P)continue;const x=P.L[airAt(P,nowMs()).i],s='Now: '+x[0],e=b.querySelector('small');if(e.textContent!==s){e.textContent=s;b.setAttribute('aria-label',`Tune in: ${b.dataset.n}. ${s} by ${x[1]}`)}}}
 setInterval(()=>{if(!hid()&&(curView==='start'||curView==='explore'))airTell()},2e4);
 
 /* 6. Rising artists: artists your fans play whose first songs came out in the last two years. Checked once a week,
@@ -9216,10 +9216,10 @@ function ltUp(st){const me=ltMe(),on=LT.on,f=document.activeElement,U=$('upnext'
 $('upnext').addEventListener('click',e=>{const b=e.target.closest('[data-ltadd]');if(b)ltAdd(b);else if(e.target.closest('[data-ltsongs]'))ltNext()});
 /* the three dots in a room */
 function ltOpts(o,spk,slp){const tr=curSt().now,lk=!!DB.liked[tr.k],on=LT.on;return `<div><p class="ogrp">${on?esc(ltNames()?'Listening with '+ltNames():'Listening together'):'Listening together'}</p>
- ${tr.live?o('radiofav',svgPlusBig,radioFav(tr)?'Remove from your radio stations':'Save to your radio stations',''):o('ltlike',icLtH,lk?'In your Liked songs':'Like this song',lk?'Tap to take it out':'Adds it to your Liked songs')}${on?o('ltadd',icPlAdd,'Add a song','It takes its turn in the line')+o('ltshow',icTwo,'Who’s here','Invite someone, or see the room')+o('ltsave',svgPlusBig,'Keep these songs as a playlist',`${(curSt().lth||[]).length} so far`)+o('ltleave',icNo,'Leave',ltOthers().length?`${esc(ltNames())} can keep listening`:'The room closes'):o('ltback',icTwo,'Go back in','')}
+ ${tr.live?(songOf(tr)&&on?o('ltsong',icLtH,DB.liked[tr.song.k]?'In your Liked songs':'Like this song',DB.liked[tr.song.k]?'Tap to take it out':'Adds it to your Liked songs')+o('seedgo',icTune,'Leave and start a station from this song',''):'')+o('radiofav',svgPlusBig,radioFav(tr)?'Remove from your radio stations':'Save to your radio stations',''):o('ltlike',icLtH,lk?'In your Liked songs':'Like this song',lk?'Tap to take it out':'Adds it to your Liked songs')}${on?o('ltadd',icPlAdd,'Add a song','It takes its turn in the line')+o('ltshow',icTwo,'Who’s here','Invite someone, or see the room')+o('ltsave',svgPlusBig,'Keep these songs as a playlist',`${(curSt().lth||[]).length} so far`)+o('ltleave',icNo,'Leave',ltOthers().length?`${esc(ltNames())} can keep listening`:'The room closes'):o('ltback',icTwo,'Go back in','')}
  ${tr.live?'':`<p class="ogrp">This song</p>${o('addpl',svgPlusBig,'Add to a playlist','')}${o('abart',icArt,'About '+esc(mainA(tr.a)),'')}${o('sendsong',icShare,'Send this song','')}`}<p class="ogrp">Cyren</p>${spk()}${slp()}${o('settings',icGear,'Settings','')}</div>`}
 function ltAct(act,o){if(!/^lt/.test(act||''))return false;
- if(act==='ltopen'||act==='ltshow')ltShow($('opts'));else if(act==='ltsend')ltInvite();else if(act==='ltjoin')ltJoin(o);else if(act==='ltno'){ltIn=null;closeSheet()}else if(act==='ltadd')ltAdd($('opts'));else if(act==='ltsave')ltSave();else if(act==='ltleave')ltLeave();
+ if(act==='ltopen'||act==='ltshow')ltShow($('opts'));else if(act==='ltsend')ltInvite();else if(act==='ltsong'){closeSheet();likeAir(curSt())}else if(act==='ltjoin')ltJoin(o);else if(act==='ltno'){ltIn=null;closeSheet()}else if(act==='ltadd')ltAdd($('opts'));else if(act==='ltsave')ltSave();else if(act==='ltleave')ltLeave();
  else if(act==='ltback'){closeSheet();ltBack()}else if(act==='ltst'){closeSheet();const s=DB.stations.find(s=>s.id===LT.back);if(s)openStation(s)}else if(act==='ltlike'){closeSheet();ltLike()}else if(act==='ltput'){closeSheet();ltPut(srC);toast(`${srC.t} is in line.`)}
  else if(act==='ltrm'){ltSend({t:'rm',id:+o.dataset.id});closeSheet()}return true}
 

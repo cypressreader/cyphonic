@@ -1,3 +1,7 @@
+11.1
+- In a room on a live station, the three dots can like the song that's on, or start a station from it (that leaves the room). Both show when the station sends song names.
+- Live under Basement Sunday and the other On the air stations is now called Tune in, so Live always means real radio.
+
 11.0.1
 - Closing the player takes you back to the globe, right where you left it.
 - Places on the globe no longer say their stations didn't load when a new list comes out.
