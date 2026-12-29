@@ -51,7 +51,8 @@ setTimeout(() => { console.log('  FAIL ran out of time'); try { fs.writeFileSync
     console.log('  ' + sh(`pm get-app-links ${PKG}`).replace(/\s+/g, ' ').slice(0, 300));
     await home(); view(U); ok(await offer(), 'tapped while Cyren runs: the invitation opens in the app'); await shot('link-warm'); await page.evaluate(() => document.getElementById('sheetClose').click());
     await home(); await cyren(); ok(!await page.evaluate(() => sheetOpen()), 'coming back later does not open it again');
-    sh(`am force-stop ${PKG}`); await sleep(3000); view(U); await until(() => front().includes(PKG)); await attach(); ok(await offer(), 'and when Cyren was closed'); await shot('link-cold'); await page.evaluate(() => document.getElementById('sheetClose').click()); await sleep(1000) }
+    sh(`am force-stop ${PKG}`); await sleep(3000); view(U); await until(() => front().includes(PKG)); await attach(); ok(await offer(), 'and when Cyren was closed'); await shot('link-cold'); await sleep(2500); ok(await page.evaluate(() => { const f = window.cyShare; window.__sh = 0; window.cyShare = x => { __sh++; return f(x) }; return true }) && (await sleep(2500), await page.evaluate(() => __sh) === 0), 'handed over once, not again and again');
+    sh(`am force-stop ${PKG}`); await sleep(3000); sh(`am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://cypressreader.com/Cyren/#lt=${'c'.repeat(22)}.${'d'.repeat(22)}.RGF2ZQ' ${PKG}`); await until(() => front().includes(PKG)); await attach(); ok(await offer(), 'something shared to Cyren while it was closed arrives too'); await page.evaluate(() => document.getElementById('sheetClose').click()); await sleep(1000) }
 
   console.log('turning it on');
   const toPlayback = () => page.evaluate(() => { if (!document.getElementById('fltSw')) { document.getElementById('gear').click(); document.querySelector('[data-pg=play]').click() } });

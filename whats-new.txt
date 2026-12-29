@@ -2,6 +2,7 @@
 - A link a friend sends now opens in the Cyren app on Android: Listen together, playlists, blends and stations. Before, it always opened the website.
 - In Listen together, anyone can take out the songs Cyren adds: tap the X, or slide the song away. It won’t pick the same one again.
 - Holiday songs stay out of Listen together too, unless you switched them on.
+- Sharing a song to Cyren from another app now works when Cyren was closed, not only when it was running.
 - If a link does open the website on Android, it has a button for the app: Open in the Cyren app.
 
 11.1

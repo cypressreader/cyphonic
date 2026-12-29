@@ -146,11 +146,21 @@ public class MainActivity extends BridgeActivity {
         shared = all;
         if (!running) return;
         try {
-            WebView wv = getBridge().getWebView();
-            if (wv != null) wv.evaluateJavascript("window.cyShare&&window.cyShare(" + org.json.JSONObject.quote(takeShared()) + ")", null);
+            handShare(getBridge().getWebView());
         } catch (Throwable e) {
             // the page asks for it when it starts
         }
+    }
+
+    /** As with a command (hand): let go of only when the page has taken it. Capacitor calls onNewIntent while the app starts too, long before there is a page. */
+    private static void handShare(final WebView wv) {
+        final String s = shared;
+        if (s == null || wv == null) return;
+        wv.evaluateJavascript("window.cyUp?(window.cyShare(" + org.json.JSONObject.quote(s) + "),true):false", v -> {
+            if (!s.equals(shared)) return;
+            if ("true".equals(v)) shared = null;
+            else wv.postDelayed(() -> handShare(wv), 1000);
+        });
     }
 
     /** The alarm or the widget opened Cyren. The wake-up alarm also lights the screen and shows over the lock screen. */
