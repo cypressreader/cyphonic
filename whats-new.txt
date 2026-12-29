@@ -1,3 +1,9 @@
+11.1.1
+- A link a friend sends now opens in the Cyren app on Android: Listen together, playlists, blends and stations. Before, it always opened the website.
+- In Listen together, anyone can take out the songs Cyren adds: tap the X, or slide the song away. It won’t pick the same one again.
+- Holiday songs stay out of Listen together too, unless you switched them on.
+- If a link does open the website on Android, it has a button for the app: Open in the Cyren app.
+
 11.1
 * The globe can show where your music lives. Tap Plays my music: the brighter a town's light, the more its stations play artists you like. | See where | globe
 - Take this station with you: a live station's three dots can make you your own version of it, from the songs it has been playing, with no ads.

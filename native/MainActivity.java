@@ -127,9 +127,16 @@ public class MainActivity extends BridgeActivity {
     };
 
     private void readShare(Intent i, boolean running) {
-        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
+        if (i == null) return;
+        boolean link = Intent.ACTION_VIEW.equals(i.getAction());
+        if (!link && !Intent.ACTION_SEND.equals(i.getAction())) return;
         if ((i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
-        String t = i.getStringExtra(Intent.EXTRA_TEXT), sub = i.getStringExtra(Intent.EXTRA_SUBJECT);
+        String t = link ? i.getDataString() : i.getStringExtra(Intent.EXTRA_TEXT), sub = link ? null : i.getStringExtra(Intent.EXTRA_SUBJECT);
+        if (link) {
+            // a link a friend sent, tapped in another app: only Cyren's own page, and only with something in it to open
+            i.setData(null);
+            if (t == null || !t.matches("https://cypressreader\\.com/Cyren/?#(lt|bl|st|pl)=[^\\s]+")) t = null;
+        }
         String all = ((sub == null ? "" : sub + "\n") + (t == null ? "" : t)).trim();
         i.setAction(Intent.ACTION_MAIN);
         if (all.isEmpty()) return;

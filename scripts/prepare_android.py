@@ -143,12 +143,21 @@ if 'android.intent.action.SEND' not in man:
              '            <category android:name="android.intent.category.DEFAULT" />\n'
              '            <data android:mimeType="text/plain" />\n        </intent-filter>\n        ')
     man = man.replace('</activity>', share + '</activity>', 1)
+# 11.1.1: a link a friend sent (https://cypressreader.com/Cyren/#lt=... and the playlist, blend and station links) opens in the app. Only the app's own
+# page, never anything under it. autoVerify makes Android check https://cypressreader.com/.well-known/assetlinks.json (in the CyPress repo,
+# docs/.well-known) against the signing key; without that the link opens the website, as before.
+if 'android.intent.action.VIEW' not in man:
+    links = ('    <intent-filter android:autoVerify="true">\n            <action android:name="android.intent.action.VIEW" />\n'
+             '            <category android:name="android.intent.category.DEFAULT" />\n            <category android:name="android.intent.category.BROWSABLE" />\n'
+             '            <data android:scheme="https" />\n            <data android:host="cypressreader.com" />\n'
+             '            <data android:path="/Cyren/" />\n            <data android:path="/Cyren" />\n        </intent-filter>\n        ')
+    man = man.replace('</activity>', links + '</activity>', 1)
 if 'enableOnBackInvokedCallback' not in man:
     man, n = re.subn(r'<application\b', '<application\n        android:enableOnBackInvokedCallback="true"', man, count=1)
     if n != 1:
         die('Could not find <application> in AndroidManifest.xml.')
 open(MANIFEST, 'w', encoding='utf-8').write(man)
-for need in ('android.intent.action.SEND', 'REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'com.cyphonic.app.PlayService', 'com.cyphonic.app.CyWidget', 'com.cyphonic.app.CyAlarm', 'com.cyphonic.app.CyRing', 'com.cyphonic.app.CyReceiver', 'ACCESS_NETWORK_STATE', 'USE_EXACT_ALARM', 'SYSTEM_ALERT_WINDOW', '.fileprovider'):
+for need in ('android.intent.action.SEND', 'android:autoVerify="true"', 'REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'com.cyphonic.app.PlayService', 'com.cyphonic.app.CyWidget', 'com.cyphonic.app.CyAlarm', 'com.cyphonic.app.CyRing', 'com.cyphonic.app.CyReceiver', 'ACCESS_NETWORK_STATE', 'USE_EXACT_ALARM', 'SYSTEM_ALERT_WINDOW', '.fileprovider'):
     if need not in man:
         die('AndroidManifest.xml is missing %s after preparing it.' % need)
 say('manifest prepared')

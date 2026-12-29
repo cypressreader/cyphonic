@@ -45,6 +45,14 @@ setTimeout(() => { console.log('  FAIL ran out of time'); try { fs.writeFileSync
   for (let i = 0; i < 4 && !await answers(); i++) { console.log('  Android rebuilt the screen: starting Cyren again'); sh(`am force-stop ${PKG}`); await sleep(4000); await cyren(); await attach(); await sleep(3000) }
   ok(await answers(), 'Cyren is up and answers');
 
+  console.log('a link a friend sent');
+  { const U = 'https://cypressreader.com/Cyren/#lt=' + 'a'.repeat(22) + '.' + 'b'.repeat(22) + '.RGF2ZQ', view = u => sh(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '${u}' ${PKG}`), offer = () => until(() => page.evaluate(() => /Dave wants/.test(document.getElementById('sheetBody').innerText)).catch(() => false), 15000);
+    const who = u => sh(`cmd package query-activities --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '${u}'`); ok(who('https://cypressreader.com/Cyren/').includes(PKG), 'Android knows Cyren opens its links'); ok(!who('https://cypressreader.com/Cyren/api/acct').includes(PKG) && !who('https://cypressreader.com/s/x').includes(PKG), 'and nothing else on the site');
+    console.log('  ' + sh(`pm get-app-links ${PKG}`).replace(/\s+/g, ' ').slice(0, 300));
+    await home(); view(U); ok(await offer(), 'tapped while Cyren runs: the invitation opens in the app'); await shot('link-warm'); await page.evaluate(() => document.getElementById('sheetClose').click());
+    await home(); await cyren(); ok(!await page.evaluate(() => sheetOpen()), 'coming back later does not open it again');
+    sh(`am force-stop ${PKG}`); await sleep(3000); view(U); await until(() => front().includes(PKG)); await attach(); ok(await offer(), 'and when Cyren was closed'); await shot('link-cold'); await page.evaluate(() => document.getElementById('sheetClose').click()); await sleep(1000) }
+
   console.log('turning it on');
   const toPlayback = () => page.evaluate(() => { if (!document.getElementById('fltSw')) { document.getElementById('gear').click(); document.querySelector('[data-pg=play]').click() } });
   await toPlayback(); await page.waitForSelector('#fltSw', { state: 'attached' });
