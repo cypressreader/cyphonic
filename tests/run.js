@@ -4404,7 +4404,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const nat = fs.readdirSync(path.join(__dirname, '..', 'native')).filter(f => /\.java$/.test(f)).map(f => fs.readFileSync(path.join(__dirname, '..', 'native', f), 'utf8')).join('\n'), html = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
     const has = new Set([...nat.matchAll(/@PluginMethod[^;{]*?public\s+void\s+(\w+)\s*\(/g)].map(m => m[1])); ok(has.size > 10, 'the Android side offers ' + has.size + ' calls');
     const used = new Set([...html.matchAll(/(?:\bn|\bN\(\))(?:&&|\|\|)!?(?:n|N\(\))\.(\w+)\b/g)].map(m => m[1])), miss = [...used].filter(x => !has.has(x) && !/^(length|k|s|offsetHeight|live|lv|tg)$/.test(x) /* those are of other things called n */); ok(used.size > 10 && !miss.length, `every call the page makes exists there (${used.size} checked)` + (miss.length ? ': missing ' + miss.join(', ') : ''));
-    const back = [...new Set([...nat.matchAll(/window\.(cy[A-Z]\w*)&&/g)].map(m => m[1]))], lost = back.filter(x => !new RegExp('window\\.' + x + '\\s*=').test(html)); ok(back.length >= 5 && !lost.length, 'and everything Android calls exists in the page: ' + back.join(', ') + (lost.length ? '; missing ' + lost.join(', ') : ''));
+    const back = [...new Set([...nat.matchAll(/window\.(cy[A-Z]\w*)(?:&&|\()/g)].map(m => m[1]))], lost = back.filter(x => !new RegExp('window\\.' + x + '\\s*=').test(html)); ok(back.length >= 6 && !lost.length, 'and everything Android calls exists in the page: ' + back.join(', ') + (lost.length ? '; missing ' + lost.join(', ') : ''));
   };
   tests['Android app pieces: updates, Apple Music, share, back button'] = async () => {
     const nativeInit = () => {
