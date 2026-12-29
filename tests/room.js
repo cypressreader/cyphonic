@@ -10,7 +10,7 @@ module.exports = async () => {
   globalThis.Response = class extends RealR { constructor(b, o) { if (o && o.status === 101) { super(null, { status: 200 }); this.webSocket = o.webSocket; } else super(b, o); } };
   const mk = id => { const data = new Map(), S = []; let R; const st = { getWebSockets: () => S.filter(w => w.readyState === 1), setWebSocketAutoResponse() {}, acceptWebSocket(w) { S.push(w); w.onmsg = d => { if (d === 'ping') { w.send('pong'); return; } R.webSocketMessage(w, d); }; w.onend = c => { w.readyState = 3; R.webSocketClose(w, c); }; },
       storage: { get: async k => data.has(k) ? JSON.parse(data.get(k)) : undefined, put: async (k, v) => { data.set(k, JSON.stringify(v)); }, deleteAll: async () => { data.clear(); }, setAlarm: async t => { st.alarm = t; } } };
-    globalThis.WebSocketRequestResponsePair = globalThis.WebSocketRequestResponsePair || class {}; R = new W.Room(st, {}); return { R, st, data }; };
+    globalThis.WebSocketRequestResponsePair = globalThis.WebSocketRequestResponsePair || class {}; R = new W.Room(st, env); return { R, st, data }; };
   const env = { ROOM: { idFromName: n => n, get: n => { if (!rooms.has(n)) rooms.set(n, mk(n)); return { fetch: (u, o) => rooms.get(n).R.fetch(u instanceof Request ? u : new Request(u, o)) }; } },
     CY: { get: async (k, t) => { const v = store.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); } } };
   const call = async (p, body, tok) => { const r = await W.default.fetch(new Request('https://cypressreader.com/Cyren/api/' + p, { method: 'POST', headers: { 'x-cyren-token': tok || '' }, body: JSON.stringify(body) }), env); return { status: r.status, body: await r.text() }; };

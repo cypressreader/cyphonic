@@ -1,3 +1,10 @@
+11.2
+- Listen together links are about half as long.
+- Take turns: a new switch in Up next while you listen together. On works as before. Off lets either of you move any song, your friend's and Cyren's too.
+- With Take turns off, tap a song for Play next, Move up and Move down.
+- In Listen together, sliding away one of Cyren's songs works now, and its X shows on an open Fold too.
+- Everyone in the room needs this version for the short links and the switch.
+
 11.1.1
 - A link a friend sends now opens in the Cyren app on Android: Listen together, playlists, blends and stations. Before, it always opened the website.
 - In Listen together, anyone can take out the songs Cyren adds: tap the X, or slide the song away. It won’t pick the same one again.

@@ -706,6 +706,9 @@ async function file(req, rest, env) {
    song does the rest */
 const RMAX = 6, RID = /^[A-Za-z0-9_-]{22}$/, rtok = () => b64(crypto.getRandomValues(new Uint8Array(16)));
 const NEWS = new Map();
+/* 11.2: a short link: ten letters and figures that stand for a room and one invitation to it, kept an hour in an object of their own */
+const CODE = /^[A-Za-z0-9]{10}$/, ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const rcode = () => { let s = ''; while (s.length < 10) for (const x of crypto.getRandomValues(new Uint8Array(16))) if (x < 248 && s.length < 10) s += ABC[x % 62]; return s; };
 async function room(req, env, p, u) {
   if (!env.ROOM) return json({ error: 'off' }, 503);
   const at = id => env.ROOM.get(env.ROOM.idFromName(id));
@@ -717,11 +720,16 @@ async function room(req, env, p, u) {
   if (req.method !== 'POST') return new Response('Not found', { status: 404 });
   const me = await who(req, env); if (!me) return json({ error: 'signin' }, 401);
   let b; try { b = JSON.parse((await req.text()).slice(0, 3000)); } catch (e) { return json({ error: 'bad' }, 400); }
-  if (!b || !['new', 'join', 'is'].includes(b.op)) return json({ error: 'bad' }, 400);
+  if (!b || !['new', 'join', 'is', 'look'].includes(b.op)) return json({ error: 'bad' }, 400);
   /* is the room still there, for somebody who holds a key? */
   if (b.op === 'is') return RID.test(String(b.r)) ? at(String(b.r)).fetch('https://room/is', { method: 'POST', body: JSON.stringify({ k: b.k }) }) : json({ error: 'closed' }, 404);
   /* twenty rooms or tries to come in an hour */
-  const k = ukey(me.n), L = recent(NEWS.get(k), Date.now()); if (L.length >= 20) return json({ error: 'wait' }, 429); if (NEWS.size > 2000) NEWS.clear(); NEWS.set(k, L.concat(Date.now()));
+  const k = (b.op === 'look' ? 'l|' : '') + ukey(me.n), L = recent(NEWS.get(k), Date.now()); if (L.length >= (b.op === 'look' ? 40 : 20)) return json({ error: 'wait' }, 429); if (NEWS.size > 2000) NEWS.clear(); NEWS.set(k, L.concat(Date.now()));
+  /* a short link: what it stands for. Look only tells who sent it, for the panel */
+  if (b.c != null && b.op !== 'new') { if (!CODE.test(String(b.c))) return json({ error: 'bad' }, 400);
+    const y = await at('c:' + b.c).fetch('https://room/link', { method: 'POST' }); if (y.status !== 200) return json({ error: 'used' }, 410); const d = await y.json(); b.r = d.r; b.i = d.i;
+    if (b.op === 'look') { const z = await at(d.r).fetch('https://room/look', { method: 'POST', body: JSON.stringify({ i: d.i }) }); return z.status === 200 ? json({ r: d.r, n: d.n }) : json(await z.json(), z.status); } }
+  if (b.op === 'look') return json({ error: 'bad' }, 400);
   const r = b.op === 'new' ? rtok() : String(b.r || ''); if (!RID.test(r)) return json({ error: 'bad' }, 400);
   const x = await at(r).fetch('https://room/' + b.op, { method: 'POST', body: JSON.stringify({ n: b.n || me.n, i: b.i, now: b.now, live: b.live }) }), d = await x.json();
   return json(x.status === 200 ? { ...d, r } : d, x.status);
@@ -735,12 +743,13 @@ const same = (x, y) => x && y && (x.t + '|' + x.a).toLowerCase() === (y.t + '|' 
 const rlive = x => { const id = String(x && x.id || ''), n = rs(x && x.n, 60); return /^[\w-]{6,60}$/.test(id) && n ? { id, n } : null; };
 /* the line in turns: first whoever comes after the person whose song is on, then round and round; each person's own songs keep their order, Cyren's own come last */
 export function roomTurns(S) {
+  if (S.free) return; /* 11.2: 'Take turns' is off: the line is as people left it */
   const ids = S.m.map(m => m.id), i = S.now ? ids.indexOf(S.now.by) : -1, ord = ids.slice(i + 1).concat(ids.slice(0, i + 1)), by = ord.map(id => S.q.filter(x => x.by === id)), out = [];
   while (by.some(l => l.length)) for (const l of by) if (l.length) out.push(l.shift());
   S.q = out.concat(S.q.filter(x => !x.by));
 }
 export class Room {
-  constructor(state, env) { this.st = state; this.S = undefined; this.rate = new Map(); this.told = new Map(); try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) {} }
+  constructor(state, env) { this.st = state; this.env = env || {}; this.S = undefined; this.rate = new Map(); this.told = new Map(); try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) {} }
   async load() { if (this.S === undefined) { this.C = await this.st.storage.get('c') || { n: 0, l: [] }; this.S = await this.st.storage.get('s') || null; } return this.S; }
   socks() { return this.st.getWebSockets(); }
   id(ws) { return ws.deserializeAttachment(); }
@@ -749,7 +758,7 @@ export class Room {
   say(ev, only) {
     const S = this.S, on = this.on(), f = (S.m.find(m => on.has(m.id)) || {}).id;
     for (const w of this.socks()) { if (only && w !== only) continue; const id = this.id(w);
-      const o = { t: 's', at: Date.now(), you: id, m: S.m.map(m => ({ id: m.id, n: m.n, c: m.c, ...(on.has(m.id) ? { on: 1 } : {}), ...(m.out ? { out: 1 } : {}) })), now: S.now, q: S.q, ...(S.live ? { live: S.live } : {}), ...(S.m.some(m => m.cl && !m.out) ? { cl: 1 } : {}) };
+      const o = { t: 's', at: Date.now(), you: id, m: S.m.map(m => ({ id: m.id, n: m.n, c: m.c, ...(on.has(m.id) ? { on: 1 } : {}), ...(m.out ? { out: 1 } : {}) })), now: S.now, q: S.q, ...(S.live ? { live: S.live } : {}), ...(S.free ? { free: 1 } : {}), ...(S.m.some(m => m.cl && !m.out) ? { cl: 1 } : {}) };
       if (ev) o.ev = ev; if (id === f) o.fill = S.m.filter(m => on.has(m.id)).map(m => ({ id: m.id, a: m.a || [] }));
       try { w.send(JSON.stringify(o)); } catch (e) {} }
   }
@@ -757,7 +766,7 @@ export class Room {
   async keep(ev) { await this.st.storage.put('s', this.S); this.say(ev); }
   next() { const S = this.S; roomTurns(S); const x = S.q.shift() || null; S.now = x && { ...x, s: Date.now() + 700, on: 1 }; S.bad = []; roomTurns(S); }
   person(n) { const S = this.S, c = [0, 1, 2, 3, 4, 5].find(i => !S.m.some(m => m.c === i && !m.out)) || 0, m = { id: ++S.id, k: rtok(), n: rs(n, 30) || 'A friend', c, a: [], j: this.C.n }; S.m.push(m); return m; }
-  async alarm() { const S = await this.load(); if (!S) return; const now = Date.now(), here = this.on().size;
+  async alarm() { const S = await this.load(); if (!S) return this.st.storage.deleteAll(); /* a short link whose hour is over */ const now = Date.now(), here = this.on().size;
     if (now - S.made > 24 * HOUR || !here && now >= (S.end || 0)) { for (const w of this.socks()) try { w.close(4004, 'closed'); } catch (e) {} await this.st.storage.deleteAll(); this.S = null; this.C = { n: 0, l: [] }; return; }
     await this.st.storage.setAlarm(here ? S.made + 24 * HOUR + 1000 : S.end); }
   /* nobody here: how long the room waits for somebody to come back */
@@ -769,7 +778,10 @@ export class Room {
       if (x) this.S.now = { ...x, id: ++this.S.sid, s: now - Math.min(36e5, Math.max(0, +b.now.pos || 0) * 1000), on: 1, bg: 1 };
       const l = rlive(b.live); if (l) this.S.live = { ...l, i: ++this.S.sid, by: m.id };
       await this.st.storage.put('s', this.S); await this.st.storage.setAlarm(this.S.end); return json({ k: m.k, id: m.id }); }
+    if (u.pathname === '/code') { if (S || await this.st.storage.get('l')) return json({ error: 'bad' }, 409); await this.st.storage.put('l', { ...await req.json(), end: now + HOUR }); await this.st.storage.setAlarm(now + HOUR); return json({ ok: 1 }); }
+    if (u.pathname === '/link') { const l = await this.st.storage.get('l'); return l && l.end > now ? json(l) : json({ error: 'used' }, 410); }
     if (!S) return json({ error: 'closed' }, 404);
+    if (u.pathname === '/look') { const i = String((await req.json()).i || ''); return Object.prototype.hasOwnProperty.call(S.inv, i) && S.inv[i] > now ? json({ ok: 1 }) : json({ error: 'used' }, 410); }
     if (u.pathname === '/is') { const k = (await req.json()).k; return S.m.some(m => m.k === k) ? json({ ok: 1 }) : json({ error: 'closed' }, 404); }
     if (u.pathname === '/join') { const b = await req.json(), i = String(b.i || ''), e = Object.prototype.hasOwnProperty.call(S.inv, i) && S.inv[i];
       if (!e || e < now) return json({ error: 'used' }, 410);
@@ -804,12 +816,18 @@ export class Room {
       const m = { i: ++this.C.n, by: id, x, at: now }; this.C.l = this.C.l.concat(m).slice(-100); await this.st.storage.put('c', this.C); return this.all({ t: 'c', m }); }
     if (b.t === 'del') { const m = this.C.l.find(m => m.i === b.i); if (!m || m.by !== id) return; this.C.l = this.C.l.filter(x => x !== m); await this.st.storage.put('c', this.C); return this.all({ t: 'cd', i: m.i }); }
     if (b.t === 'me') { me.a = (Array.isArray(b.a) ? b.a : []).slice(0, 10).map(x => rs(x, 80)).filter(Boolean); me.cl = b.cl ? 1 : 0; me.v = +b.v || 0; return this.keep(); }
-    if (b.t === 'inv') { for (const k in S.inv) if (S.inv[k] < now) delete S.inv[k]; const L = Object.keys(S.inv); if (L.length >= 10) delete S.inv[L[0]]; const i = rtok(); S.inv[i] = now + HOUR; await this.st.storage.put('s', S); return tell({ t: 'inv', i, n: b.n }); }
+    if (b.t === 'inv') { for (const k in S.inv) if (S.inv[k] < now) delete S.inv[k]; const L = Object.keys(S.inv); if (L.length >= 10) delete S.inv[L[0]]; const i = rtok(); S.inv[i] = now + HOUR; await this.st.storage.put('s', S);
+      /* an app that knows short links gives the room's name along */
+      let c = ''; if (b.s && RID.test(String(b.r)) && this.env.ROOM) try { c = rcode(); const y = await this.env.ROOM.get(this.env.ROOM.idFromName('c:' + c)).fetch('https://room/code', { method: 'POST', body: JSON.stringify({ r: b.r, i, n: me.n }) }); if (y.status !== 200) c = ''; } catch (e) { c = ''; }
+      return tell({ t: 'inv', i, n: b.n, ...(c ? { c } : {}) }); }
+    if (b.t === 'turns') { const f = b.on ? 0 : 1; if (f === (S.free ? 1 : 0)) return; if (f) S.free = 1; else { delete S.free; roomTurns(S); } return this.keep({ k: 'turns', by: id, x: b.on ? 1 : 0 }); }
     if (b.t === 'add') { const x = rsong(b.x, id); if (!x) return; if (S.q.filter(q => q.by === id).length >= 30) return tell({ t: 'no', w: 'many' });
-      if (S.q.some(q => q.by && same(q, x))) return tell({ t: 'no', w: 'dup', x: x.t }); S.q = S.q.filter(q => q.by || !same(q, x)); x.id = ++S.sid; S.q.push(x); if (!N && !S.live) this.next(); else roomTurns(S); return this.keep({ k: 'add', by: id, x: x.t }); }
+      if (S.q.some(q => q.by && same(q, x))) return tell({ t: 'no', w: 'dup', x: x.t }); S.q = S.q.filter(q => q.by || !same(q, x)); x.id = ++S.sid; if (S.free) S.q.splice(S.q.reduce((n, q, i) => q.by ? i + 1 : n, 0), 0, x); /* after what people picked, before Cyren's */ else S.q.push(x); if (!N && !S.live) this.next(); else roomTurns(S); return this.keep({ k: 'add', by: id, x: x.t }); }
     if (b.t === 'fill') { const on = this.on(), f = S.m.find(m => on.has(m.id)); if (!f || f.id !== id) return; const n0 = S.sid; for (const y of (Array.isArray(b.l) ? b.l : []).slice(0, 5)) { const x = rsong(y, 0); if (x && S.q.length < 5 && !S.q.some(q => same(q, x)) && !same(N, x)) S.q.push({ ...x, id: ++S.sid }); } if (S.sid === n0) return; if (!N && !S.live) this.next(); return this.keep(); }
     const q = S.q.find(q => q.id === b.id);
     if (b.t === 'rm') { if (!q || q.by && q.by !== id) return; S.q = S.q.filter(x => x !== q); roomTurns(S); return this.keep(); }
+    /* with 'Take turns' off anybody moves any song: this one goes in front of that one, or last */
+    if (b.t === 'mv') { if (!S.free || !q || b.b === q.id) return this.say(null, ws); const L = S.q.filter(x => x !== q), i = L.findIndex(x => x.id === b.b); if (b.b && i < 0) return this.say(null, ws); L.splice(b.b ? i : L.length, 0, q); S.q = L; return this.keep(); }
     if (b.t === 'note') { const y = q || N && N.id === b.id && N; if (!y || y.by !== id) return; y.say = rs(b.say, 60); if (!y.say) delete y.say; return this.keep(); }
     if (b.t === 'ord') { const L = Array.isArray(b.l) ? b.l : [], at = x => { const i = L.indexOf(x.id); return i < 0 ? 1e3 : i; }, mine = S.q.filter(x => x.by === id).sort((a, c) => at(a) - at(c)); S.q = S.q.map(x => x.by === id ? mine.shift() : x); roomTurns(S); return this.keep(); }
     if (b.t === 'out') { me.out = 1; ws.close(1000, 'bye'); delete me.a; await this.st.storage.put('s', S); this.say({ k: 'out', by: id }); return this.empty(); }
