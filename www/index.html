@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-RiqVMv3LgZ926suZMKf+4XZtmBNMQKgNxq9WviJqaKQ=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-6zBMi3oLTEZLIMvsiNTwyLymwXG1qlorjuSL9ppLDWg=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -3871,15 +3871,19 @@ function soundsAs(tr){let t=tr&&tr.t||'';const g=tr&&tr.it&&tr.it.g||'';
 function sub2(tr){const sh=shown(tr),e=$('title2'),s=sh.t2?'':soundsAs(sh);e.hidden=!(sh.t2||s);e.textContent=sh.t2||s;e.lang=s?'zh-Latn':WLANG[(tr.cc||'').toLowerCase()]||''}
 /* the song to look words up for and start a station from: on live radio only one Apple has under the same title and artist (a station may send an ad as the song) */
 const songOf=tr=>tr&&tr.bt?null:tr&&tr.live?tr.song&&tr.song.it?tr.song:null:tr;
-const icySplit=x=>{const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(String(x||'').trim());if(!m)return null;const a=m[1].trim(),t=m[2].trim();
+const icySplit=x=>{const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(String(x||'').replace(/[\u0000-\u001f]/g,' ').trim());if(!m)return null;const a=m[1].trim(),t=(/^text="(.*?)"/.exec(m[2])||[0,m[2]])[1].trim();if(!t||/^ad\|/i.test(a))return null;
  if(a.length>80||t.length>120||/^(unknown|advert|commercial|station id|jingle)\b/i.test(a)||/^(unknown|advert)/i.test(t))return null;return {k:keyOf(t,a),t,a}};
 let icyT=0;
 function icyPoll(now){clearTimeout(icyT);const st=curSt(),tr=st&&st.now,n=N();if(!tr||!tr.live||!n||!n.icy)return;
  icyT=setTimeout(icyPoll,TEST.fast?600:25000);if(!now&&(au.paused||PWR))return;
  n.icy({url:tr.file}).then(r=>{const s2=curSt();if(!s2||s2.now!==tr)return;const p=icySplit(r&&r.title);
-  if((p&&p.k)===(tr.song&&tr.song.k))return;if(p){tr.song=p;p.look=1}else delete tr.song;renderPlaying();if(curView==='start'||curView==='explore')renderExplore();mediaMeta(tr,tr.it);
+  /* two looks and never a name: the player says so (28 Dec: 'Do the radio stations show artist, song and album art because I'm not seeing it') */
+  if(p)tr.ns=-1e9;else if((tr.ns=(tr.ns||0)+1)===2)renderPlaying();
+  if((p&&p.k)===(tr.song&&(tr.song.rk||tr.song.k)))return;if(p){tr.song=p;p.look=1}else delete tr.song;renderPlaying();if(curView==='start'||curView==='explore')renderExplore();mediaMeta(tr,tr.it);
   /* 5.4: the cover of the song on air, when Apple has it */
-  if(p)itSearch(p.t+' '+p.a,3).then(L=>{const x=(L||[]).find(x=>x.art&&artistKey(x.a)===artistKey(p.a));if(x&&tr.song===p)p.art=x.art;const nt=x=>norm(lyrClean(x.t)),y=(L||[]).find(x=>artistKey(x.a)===artistKey(p.a)&&nt(x)===nt(p));if(y)p.it=y}).catch(()=>{}).then(()=>{delete p.look;if(tr.song===p&&(curSt()||{}).now===tr)renderPlaying()})}).catch(()=>{})}
+  if(p)itSearch(p.t+' '+p.a,3).then(L=>{const x=(L||[]).find(x=>x.art&&artistKey(x.a)===artistKey(p.a));if(x&&tr.song===p)p.art=x.art;const nt=x=>norm(lyrClean(x.t)),y=(L||[]).find(x=>artistKey(x.a)===artistKey(p.a)&&nt(x)===nt(p));if(y)p.it=y;
+   /* 'Title - Artist', the wrong way round: turned when Apple knows it only so */
+   else if(tr.song===p){const z=(L||[]).find(x=>artistKey(x.a)===artistKey(p.t)&&nt(x)===norm(lyrClean(p.a)));if(z)Object.assign(p,{rk:p.k,k:keyOf(p.a,p.t),t:p.a,a:p.t,it:z,art:z.art||''})}}).catch(()=>{}).then(()=>{delete p.look;if(tr.song===p&&(curSt()||{}).now===tr)renderPlaying()})}).catch(()=>{})}
 /* 5.8 (David: "radio should automatically tell me what's playing if it's a station I favorited"): your saved stations
    say what is on air on Home and Explore without being played. Every 3 minutes, for the stations in view, one
    short read of each stream (the plugin hangs up after the first note); never in the background, on saver or Data Saver */
@@ -3966,7 +3970,7 @@ function whyPick(st,tr){
  const c=L.find(x=>ok(x)&&!P.some(p=>p[1]===x[1]))||L.find(ok)||L.find(x=>x[0]==='sy')||L.find(x=>x[0]==='alb')||L.find(x=>x[0]==='sg')||L[L.length-1];return [c[0],c[1],st.id]}
 function whyNow(st,tr){
  const a=tr.a;
- if(tr.live)return tr.song?'Live on '+tr.t:tr.why||'Live';
+ if(tr.live)return tr.song?'Live on '+tr.t:tr.ns>1?'Live · This station doesn’t send song names':tr.why||'Live';
  if(tr.lv)return airThen(st);
  if(tr.gst)return 'You put this one next';
  if(tr.bt&&tr.bk)return btSay(st);
@@ -5313,7 +5317,7 @@ addEventListener('pointerdown',()=>{delete ROOT.dataset.kb},true);
 const MOUSE=matchMedia('(hover:hover) and (pointer:fine)');if(MOUSE.matches)for(const[i,t]of[['next','Next (Shift + right arrow)'],['miniNext','Next (Shift + right arrow)'],['prev','Back (Shift + left arrow)']])$(i).title=t;
 /* Android's Back button (U7, 21 Dec review): closes a sheet, then the lyrics, then goes to the top of the player, then closes the player (to the page it came from, like the arrow);
    Explore and Library go to Home, and Home leaves the app with the music playing */
-window.cyBack=()=>{if(!$('car').hidden){if($('carPick').hidden)carOff();else carPick(false);return true}if(!$('sheet').hidden&&$('sheet').classList.contains('show')){if(shStack.length||$('sheetBody').querySelector('.sback'))shBack();else closeSheet();return true}if(curView==='playing'){if($('v-playing').classList.contains('lyon'))lyOn(false);else if(scrollY>innerHeight*.3&&!sideWide())npTop();else location.hash=lastV||'start';return true}if(curView&&curView!=='start'){location.hash='start';return true}return false};
+window.cyBack=()=>{if(!$('car').hidden){if($('carPick').hidden)carOff();else carPick(false);return true}if(!$('sheet').hidden&&$('sheet').classList.contains('show')){if(shStack.length||$('sheetBody').querySelector('.sback'))shBack();else closeSheet();return true}if(curView==='playing'){if($('v-playing').classList.contains('lyon'))lyOn(false);else if(scrollY>innerHeight*.3&&!sideWide())npTop();else npLeave();return true}if(curView&&curView!=='start'){location.hash='start';return true}return false};
 function backState(){const n=N();if(n&&n.backState)try{n.backState({open:!$('car').hidden||(!$('sheet').hidden&&sheetKind!=='')||(!!curView&&curView!=='start')}).catch(()=>{})}catch(e){}}
 
 /* ---------- volume: smooth song changes, the same volume for every song, and the sleep timer's fade-out.
@@ -5753,7 +5757,9 @@ function stSumFill(st){const e=$('stSum'),b=$('npSet');if(!e)return;const on=!!s
  b.hidden=!on;e.hidden=!on;if(!on)return;const t=[popTag(st),advName(st),ENERGY[(st.energy||3)-1]+' energy',(ERAS.find(x=>x[0]===(st.era||''))||ERAS[0])[1]].filter(Boolean).join(' • ');e.dataset.f=t;if(e.textContent!==t)e.textContent=t;fitSum()}
 /* on two lines? Then without 'Any year', which says nothing */
 function fitSum(){const e=$('stSum'),f=e.dataset.f||'';if(!/ • Any year$/.test(f)||!e.offsetHeight)return;e.textContent=f;if(e.offsetHeight>parseFloat(getComputedStyle(e).fontSize)*2.4)e.textContent=f.slice(0,-11)}addEventListener('resize',fitSum);
-let lastV='';$('npClose').onclick=()=>{location.hash=lastV||'start'};
+let lastV='';$('npClose').onclick=()=>npLeave();
+/* the player opened from the globe closes onto the globe, as it was left (David, 28 Dec) */
+let GBK=0;const npLeave=()=>{const g=GBK;GBK=0;if(g)addEventListener('hashchange',()=>gbOpen(null,1),{once:true});location.hash=lastV||'start'};
 
 $('lyr').onclick=()=>{const st=curSt();if(!st||!st.now||!LY.d)return;if(sideWide())return tabGo('Ly');lyOn(true)};
 
@@ -8907,7 +8913,7 @@ function sideOf(st,c){const s=bSide(st,c),b=st&&st.blend;return s==='b'?`You bot
    somebody first gets that close. Drawn on one canvas, and only when something moved. Made the first time it is opened; the same one opens again after that */
 const icGlobe='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/></svg>';
 const gbCard=()=>`<button class="gbcard" data-globe="1" aria-haspopup="dialog"><img src="covers/x-globe.webp" alt="" decoding="async"><span><b>Spin the globe</b><small>Live radio from every corner of the world</small></span></button>`;
-let GB=null;const gbOpen=from=>{openSheet('Radio around the world','',from||null,'globe');gbOn()},gbOn=()=>{(GB=GB||gbMake()).open()};
+let GB=null;const gbOpen=(from,keep)=>{openSheet('Radio around the world','',from||null,'globe');gbOn(keep)},gbOn=keep=>{(GB=GB||gbMake()).open(keep)};
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-globe]');if(b)gbOpen(b)});
 function gbMake(){const E=document.createElement('div');E.className='gb';E.innerHTML='<div class="gbm"><canvas id="gb_cv" tabindex="0" role="application" aria-label="Globe of radio stations. Arrow keys turn it, plus and minus zoom, Enter opens the light in the middle."></canvas><div class="gbk" id="gb_kinds" role="group" aria-label="Kind of music"></div><div class="gbg"><button type="button" class="gbs" id="gb_sup">Surprise me</button><button type="button" id="gb_day" aria-pressed="true" aria-label="Day and night"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button></div><div class="gbz"><button type="button" id="gb_all" aria-label="Whole globe" hidden>'+icGlobe+'</button><button type="button" id="gb_zi" aria-label="Closer"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="gb_zo" aria-label="Farther"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button></div></div><div class="gbp"><div class="gbq"><input id="gb_fq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Country, city or station" aria-label="Find a country, city or station"></div><div class="gbt" id="gb_ph"></div><ul class="gbl" id="gb_ls" tabindex="-1"></ul><div class="gbn" id="gb_now" hidden><button type="button" class="gbr" id="gb_nt"></button><button type="button" id="gb_nw" aria-label="Show it on the globe">'+icGlobe+'</button><button type="button" id="gb_np"></button></div></div>';const ID={};for(const e of E.querySelectorAll('[id]'))ID[e.id]=e;const G=i=>ID['gb_'+i],cv=G('cv'),c=cv.getContext('2d'),RAD=Math.PI/180;
 let W=0,H=0,R=100,D=1,lo=-100,la=30,z=1,tz=1,vx=0,vy=0,fly=null,moving=false,dirty=true,db=null;
@@ -8982,8 +8988,9 @@ let dt=[0,0,0];const tap=(p,far=30)=>{const now=performance.now();if(far===30&&n
 const st=n=>n.toLocaleString('en-US')+(n===1?' station':' stations'),where=p=>p.v?'Somewhere in '+p.n:p.n||'A quiet spot',full=p=>(p.v&&!p.l||!p.n?'':p.n+', ')+p.c,ctry=p=>p.v?(p.l?p.c+' · e':'E')+'xact town not known':p.c,pk=p=>p.w0+'|'+p.cc;
 const nm=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),HLS=!!au.canPlayType&&!!document.createElement('audio').canPlayType('application/vnd.apple.mpegurl'),KT=['pop','rock','jazz','classical','electronic','latin','country','news'];
 /* a place's stations come 500 at a time, from the weekly list on the 'radio' branch (scripts/radio/build.js). A list renewed meanwhile is read again from the start */
-const RURL=RADURL;let FL={};
-const part=async(p,n)=>{const f=p.f+n,o=await(FL[f]=FL[f]||getJSON(RURL+'s/'+f+'.json',{tries:3,timeout:20000}).catch(e=>{delete FL[f];throw e}));if(o.at!==X.at){FL={};X=null;setTimeout(boot,300);throw Error('new')}return o.p[p.i]||[]};
+const RURL=RADURL,DIR=()=>RURL+(X&&X.d||'');let FL={};
+/* each week's list has a folder of its own (v/...), and last week's stays: a phone never gets pieces of two lists. A folder that is gone means a list weeks old: a new one is fetched */
+const part=async(p,n)=>{const f=p.f+n,o=await(FL[f]=FL[f]||getJSON(DIR()+'s/'+f+'.json',{tries:3,timeout:20000}).catch(async e=>{delete FL[f];const j=X&&await getJSON(RURL+'world.json',{tries:1,timeout:20000}).catch(()=>0);if(j&&X&&j.at!==X.at)return{at:0};throw e}));if(!X||o.at!==X.at){FL={};X=null;setTimeout(boot,300);throw Error('new')}return o.p[p.i]||[]};
 const tr1=(p,r)=>{const g=KT.filter((_,j)=>r[2]>>j&1).slice(0,3).join(', ');return mkTrack(r[0],full(p),{k:'live|'+r[4],file:r[1],live:1,home:'',tags:g,pc:pk(p),it:{prev:r[1],art:r[3],ms:0},why:g?'Live · '+g:'Live'})};
 let view=null,lim=60,T=[],my=0;const RECK='cyphonic.radiolast',recs=()=>{try{return JSON.parse(localStorage.getItem(RECK)||'[]')}catch(e){return[]}};
 const mine=()=>(radioPl()||{tracks:[]}).tracks,onK=()=>{const n=(curSt()||{}).now;return n&&n.live?n.k:''};
@@ -8999,7 +9006,7 @@ const list=top=>{const q=G('fq').value.trim();if(q){search();return}const b=view
 const openP=(p,from)=>{G('fq').value='';lim=60;view={p,from};sel=p;dirty=true;list(1)},around=b=>{lim=60;G('fq').value='';view={p:b.p,l:b.l};sel=null;list(1)};
 const country=c=>{const cv0=X.P.find(p=>p.v&&!p.l&&p.c===c);G('fq').value='';const l=X.P.filter(p=>p.c===c);lim=60;view={p:l[0],l,t:c};sel=null;const n=NM&&NM.find(n=>!n.k&&n.cc===l[0].cc),la0=n?Math.asin(n.w)/RAD:l[0].la,lo0=n?Math.atan2(n.y,n.x)/RAD:l[0].lo,o=vec(la0,lo0),ds=l.filter(p=>!p.v).slice(0,60).map(p=>Math.acos(Math.min(1,p.x*o[0]+p.y*o[1]+p.w*o[2]))).sort((a,b)=>a-b),far=Math.max((ds[ds.length>>1]||0)*1.7,.03);go(la0,lo0,Math.max(1.7,Math.min(14,.75/far)),1300);list(1)};
 /* search: countries, cities, and every station's name (that list is fetched when the box is first used) */
-let ft=0,SN2=null;const names=()=>{if(SN2)return;SN2=[];getJSON(RURL+'names.json',{tries:3,timeout:40000}).then(o=>{if(!X||o.at!==X.at){SN2=null;return}SN2=o.p.map(t=>[t.split('\n'),nm(t).split('\n')]);if(G('fq').value.trim())search()}).catch(()=>{SN2=null})};
+let ft=0,SN2=null;const names=()=>{if(SN2)return;SN2=[];getJSON(DIR()+'names.json',{tries:3,timeout:40000}).then(o=>{if(!X||o.at!==X.at){SN2=null;return}SN2=o.p.map(t=>[t.split('\n'),nm(t).split('\n')]);if(G('fq').value.trim())search()}).catch(()=>{SN2=null})};
 const search=()=>{const q=nm(G('fq').value.trim());T=[];if(!q){list(1);return}if(!X)return;const at=t=>{const i=t.indexOf(q);return i<0?9:i===0?0:/[^\p{L}\d]/u.test(t[i-1])?1:q.length<4?9:2},best=(A,f,n)=>A.map(x=>[at(nm(f(x))),x]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]).slice(0,n).map(x=>x[1]);
  const C=best([...new Set(X.P.map(p=>p.c).filter(Boolean))],x=>x,4),L=best(X.P.filter(p=>!p.v&&p.n),p=>p.n,8),S=[];if(q.length>1&&SN2)for(const p of X.P){const x=SN2[p.i];if(x)x[1].forEach((n,i)=>{const a=at(n);if(a<2)S.push([a,p.v?1:0,p,i,x[0][i]])})}S.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
  const n=C.length+L.length+Math.min(20,S.length),w=q.length>1&&!(SN2&&SN2.length);head(n?'Found':w?'Looking…':'Nothing found',n||w?'':'Try a bigger city, or a country.');fill((C.length?gh('Countries')+C.map(c=>`<li><button type="button" class="gbr" data-c="${esc(c)}"><b>${esc(c)}</b><small>${st(X.P.filter(p=>p.c===c).reduce((a,p)=>a+p.m,0))}</small></button></li>`).join(''):'')+(L.length?gh('Cities')+L.map(row).join(''):'')+(S.length?gh('Stations')+S.slice(0,20).map(x=>srow({t:x[4],a:full(x[2]),p:x[2],i:x[3]})).join(''):''),1);if(!w)sayIt(n+' found')};
@@ -9018,7 +9025,7 @@ const setKind=k=>{kind=k;for(const b of G('kinds').children)b.setAttribute('aria
 const home=()=>{lo=-new Date().getTimezoneOffset()/4;la=34;const n=new Date().getFullYear(),j=-new Date(n,0,1).getTimezoneOffset()/4;/* summer time is not a place */if(Math.abs(j)<=180&&j<lo)lo=j;if(lo<-60)lo+=20;const c=X&&X.P.find(p=>!p.v&&p.cc===cc().toUpperCase());if(c&&c.la<0)la=-25;z=tz=1};
 let run=0,busy=0;const boot=async()=>{if(busy||X)return;busy=1;try{if(!X||!L1){const [j,g]=await Promise.all([getJSON(RURL+'world.json',{tries:3,timeout:25000}),file('base')]);
   const P=j.p.map((a,i)=>{const v=a.length<7,q=v?[0,0,0]:vec(a[5],a[6]);return{i,w0:a[0],n:EN[a[0]]||a[0],cc:j.iso[a[1]],c:j.cc[a[1]],m:a[2],m0:a[2],f:a[3],kn:a[4],v,l:v?a[5]:0,la:v?0:a[5],lo:v?0:a[6],x:q[0],y:q[1],w:q[2]}});
-  L1=lines(g.land,1);X={P,at:j.at,kinds:j.kinds,land:lines(g.land),borders:lines(g.borders),tot:j.n};CLk='';SN2=null;if(NM)ring()}
+  L1=lines(g.land,1);X={P,at:j.at,d:/^v\/[\w-]+\/$/.test(j.d||'')?j.d:'',kinds:j.kinds,land:lines(g.land),borders:lines(g.borders),tot:j.n};CLk='';SN2=null;if(NM)ring()}
  G('kinds').innerHTML=['All',...X.kinds].map((k,i)=>`<button type="button" class="chip" data-k="${i-1}" aria-pressed="${i-1===kind}">${esc(k)}</button>`).join('');home();marks();size();list(1);now();older();
  need('names',o=>{NM=o.map(a=>{const [x,y,w]=vec(a[2],a[3]),n=FULL[a[0]]||a[0];return{n:a[1]&&n==='Washington, D.C.'&&a[2]>40?'Washington':n,k:a[1],cc:a[5],m:TINY.test(n)?6.2:a[4],x,y,w}}).sort((a,b)=>a.m-b.m);ring()});need('borders',o=>{B5=lines(o)});need('coast',o=>{coast=lines(o);C5=lines(o,1)})}
  catch(e){head('The globe didn’t load','Check your internet and try again.');fill('<li><button type="button" class="gbr" data-m="0"><b>Try again</b></button></li>',1)}finally{busy=0}};
@@ -9032,10 +9039,10 @@ E.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;c
   else{const {p,i}=t;b.disabled=true;part(p,i/500|0).then(r=>{const x=r[i%500];if(!x)return;go(p.la,p.lo,Math.max(z,p.v?3:5),1100);const L=r.map(y=>tr1(p,y));openP(p);start(L[i%500],L)}).catch(()=>toast('That station didn’t load. Try again.')).finally(()=>{b.disabled=false})}}
  else if(D.h){const t=T[D.h];radioToggle(t);const f=radioFav(t);b.setAttribute('aria-pressed',f);b.querySelector('svg').setAttribute('fill',f?'currentColor':'none');marks()}});
 G('fq').onfocus=names;G('fq').oninput=()=>{names();clearTimeout(ft);ft=setTimeout(search,120)};G('fq').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
-G('nt').onclick=()=>{closeSheet();location.hash='playing'};G('np').onclick=()=>{togglePlay();now()};G('nw').onclick=()=>{const n=(curSt()||{}).now,p=n&&X.P.find(p=>pk(p)===n.pc);if(p){go(p.la,p.lo,Math.max(5,Math.min(z,20)),1100);openP(p)}};
+let lsY=0;G('nt').onclick=()=>{lsY=G('ls').scrollTop;GBK=1;closeSheet();location.hash='playing'};G('np').onclick=()=>{togglePlay();now()};G('nw').onclick=()=>{const n=(curSt()||{}).now,p=n&&X.P.find(p=>pk(p)===n.pc);if(p){go(p.la,p.lo,Math.max(5,Math.min(z,20)),1100);openP(p)}};
 G('all').onclick=()=>{go(Math.max(-35,Math.min(35,la)),lo,1,900);view=null;sel=null;G('fq').value='';list(1);cv.focus({preventScroll:true})};G('sup').onclick=surprise;G('day').onclick=()=>{day=!day;G('day').setAttribute('aria-pressed',day);dirty=true};
 setInterval(()=>{if(sheetKind==='globe'&&day&&!hid())dirty=true},60000);
-const open=()=>{$('sheetBody').replaceChildren(E);view=null;sel=null;G('fq').value='';if(!run){run=1;requestAnimationFrame(tick)}if(X){home();marks();list(1);now();size()}else{head('Loading the stations…');fill('',1);boot()}};
+const open=keep=>{$('sheetBody').replaceChildren(E);if(keep&&X){if(!run){run=1;requestAnimationFrame(tick)}marks();now();size();dirty=true;G('ls').scrollTop=lsY;return}view=null;sel=null;G('fq').value='';if(!run){run=1;requestAnimationFrame(tick)}if(X){home();marks();list(1);now();size()}else{head('Loading the stations…');fill('',1);boot()}};
 return{open,now,dirty:()=>{dirty=true},t:TEST.fast?{get z(){return z},get la(){return la},get lo(){return lo},get X(){return X},get CL(){return CL},get T(){return T},get view(){return view},get ready(){return!!(X&&NM&&coast)},get close(){return!!(ST&&SH&&CI&&LN)},set(a,b,d){la=a;lo=b;z=tz=d;fly=null;dirty=moving=true;idle=performance.now()},sun(h){sweep=h*36e5;dirty=true}}:0}}
 /* ---------- 10.9, Listen together ----------
    Up to six people, each on their own phone, hear one line of songs at the same moment (worker/cyren-worker.js, Room). The server keeps the line, the turns and when the song started;

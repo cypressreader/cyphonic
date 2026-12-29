@@ -12,9 +12,9 @@ const fs=require('fs'),path=require('path'),crypto=require('crypto');const OUT=p
 const cities=require('all-the-cities');const UA='Mozilla/5.0 (Linux; Android 15) station-list-check';
 const get=async(u,type='json',ms=180000)=>{for(let i=0;;i++)try{const r=await fetch(u,{headers:{'user-agent':'station-list-check/1.0',accept:type==='csv'?'text/csv':'*/*'},signal:AbortSignal.timeout(ms)});if(!r.ok)throw Error(r.status+' '+u);return type==='json'?await r.json():await r.text()}catch(e){if(i>=3)throw e;await new Promise(r=>setTimeout(r,8000*(i+1)))}};
 const bare=u=>String(u||'').trim().replace(/^https?:\/\//i,'').replace(/\/;?$/,'').toLowerCase(),nn=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim();
-const SOUND=/mp3|aac|mpeg/i,SLOW=new Set();
+const SOUND=/mp3|aac|mpeg/i,SLOW=new Set(),WHY=new Map();
 /* does this address send sound? the first few bytes are enough */
-async function plays(u,hops=0){const ac=new AbortController(),t=setTimeout(()=>{SLOW.add(u);ac.abort()},11000);try{const r=await fetch(u,{headers:{'user-agent':UA},signal:ac.signal,redirect:'follow'});if(!r.ok||!/^https:/.test(r.url))return null;const ct=(r.headers.get('content-type')||'').toLowerCase(),rd=r.body.getReader();let b=Buffer.alloc(0);while(b.length<900){const {value,done}=await rd.read();if(done)break;b=Buffer.concat([b,Buffer.from(value)])}ac.abort();
+async function plays(u,hops=0){const ac=new AbortController(),t=setTimeout(()=>{SLOW.add(u);ac.abort()},11000);WHY.set(u,'net');try{const r=await fetch(u,{headers:{'user-agent':UA},signal:ac.signal,redirect:'follow'});WHY.set(u,r.status);if(!r.ok||!/^https:/.test(r.url))return null;const ct=(r.headers.get('content-type')||'').toLowerCase(),rd=r.body.getReader();let b=Buffer.alloc(0);while(b.length<900){const {value,done}=await rd.read();if(done)break;b=Buffer.concat([b,Buffer.from(value)])}ac.abort();
   const s=b.toString('latin1');if(/#EXTM3U/.test(s)&&/#EXT-X-/.test(s))return /RESOLUTION=/.test(s)?null:{u,h:1};
   if(/#EXTM3U|\[playlist\]/i.test(s)||/x-scpls|x-mpegurl/.test(ct)&&/https?:\/\//.test(s)){const m=s.match(/https?:\/\/[^\s"']+/);return m&&hops<2?plays(m[0].replace(/^http:/,'https:'),hops+1):null}
   if(b.length<300||/html|json|text\/plain|video/.test(ct))return null;const mp=b.slice(0,3).toString()==='ID3'||b.some((x,i)=>x===255&&(b[i+1]&0xe0)===0xe0);return /audio\/(mpeg|mp3|aac|aacp|x-aac|x-mpeg)|octet-stream/.test(ct)&&mp?{u}:null}catch(e){return null}finally{clearTimeout(t);ac.abort()}}
@@ -50,6 +50,12 @@ const rgn=new Intl.DisplayNames(['en'],{type:'region'}),cn=c=>{try{return rgn.of
  /* who took too long gets a second try, with fewer at once */
  const ok1=ok;await pool(late.slice(),120,(x,i)=>one(x,i,1));say('second try',late.length,'play',ok-ok1);if(X.length>2000&&ok<X.length*.1)throw Error(`Only ${ok} of ${X.length} played: something is wrong with the trying, not with the stations`);
  say('tried',X.length,'play',ok);
+ /* radio-browser's own word that a station works can be days old, or true only from where it asked (28 Dec: LV26 Radio Río Tercero never played on David's phone). Each is asked here too;
+    only one that does not answer at all, twice and minutes apart, is left out. A refusal (401, 403) can mean 'only in our country', and an unusual kind of sound is still sound: those stay */
+ const gone=u=>{const w=WHY.get(u);return w==='net'||w===404||w===410||w>=500},Q=S.slice(0,S.length-ok-bad.length).filter(s=>!s.must).slice(0,LIMIT).map(s=>[crypto.createHash('md5').update(s.u).digest('hex'),s]).sort((p,q)=>p[0]<q[0]?-1:1).map(t=>t[1]);
+ let no=[];await pool(Q,180,async s=>{if(!await plays(s.u)&&gone(s.u))no.push(s)});say('asked again',Q.length,'silent',no.length);const n2=no;no=[];await pool(n2,100,async s=>{if(!await plays(s.u)&&gone(s.u))no.push(s)});
+ const RS={};for(const s of no){const w=SLOW.has(s.u)?'slow':WHY.get(s.u);RS[w]=(RS[w]||0)+1}say('left out',no.length,JSON.stringify(RS));if(Q.length>2000&&no.length>Q.length*.3)throw Error('too many are silent: something is wrong with the asking');
+ {const X2=new Set(no);for(let i=S.length;i--;)if(X2.has(S[i]))S.splice(i,1)}
  /* 3. a place for each: its position, else the town or state its listing names, else a town in its own name, else only the country */
  const KM=(a,b,c,d)=>{const r=Math.PI/180;return Math.hypot((d-b)*r*Math.cos((a+c)/2*r),(c-a)*r)*6371},G={},TW={};
  for(const c of cities){const [lo,la]=c.loc.coordinates;(G[Math.floor(la)+','+Math.floor(lo)]=G[Math.floor(la)+','+Math.floor(lo)]||[]).push([c.name,la,lo,c.population,c.country]);const w=nn(c.name),k=c.country+w;if(w.length>1&&(!TW[k]||TW[k].population<c.population))TW[k]=c}
@@ -79,10 +85,13 @@ const rgn=new Intl.DisplayNames(['en'],{type:'region'}),cn=c=>{try{return rgn.of
  const total=PL.reduce((a,p)=>a+p.s.length,0),AR=PL.filter(p=>p.cc==='AR').reduce((a,p)=>a+p.s.length,0);
  fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT+'/s',{recursive:true});const w=(f,o)=>{fs.writeFileSync(`${OUT}/${f}`,JSON.stringify(o));return fs.statSync(`${OUT}/${f}`).size>>10};
  const at=new Date().toISOString();const kc=p=>{const o=KIND.map((_,i)=>p.s.filter(s=>s.k>>i&1).length);while(o.length&&!o[o.length-1])o.pop();return o};
- const k1=w('world.json',{v:1,at,n:total,kinds:KIND.map(k=>k[0]),iso,cc:iso.map(cn),p:PL.map(p=>[p.n,iso.indexOf(p.cc),p.s.length,p.f,kc(p),...(p.la!=null?[+p.la.toFixed(2),+p.lo.toFixed(2)]:[p.l])])});
+ const d='v/'+at.slice(0,16).replace(/\D/g,'')+'/';
+ const k1=w('world.json',{v:1,at,d,n:total,kinds:KIND.map(k=>k[0]),iso,cc:iso.map(cn),p:PL.map(p=>[p.n,iso.indexOf(p.cc),p.s.length,p.f,kc(p),...(p.la!=null?[+p.la.toFixed(2),+p.lo.toFixed(2)]:[p.l])])});
  const k2=w('names.json',{at,p:PL.map(p=>p.s.map(s=>s.n).join('\n'))});F.forEach((f,i)=>w(`s/${i}.json`,{at,p:f.o}));fs.mkdirSync(OUT+'/c');for(const k in book)w(`c/${k}.json`,book[k]);
+ /* the same files in a folder of their own for this list; those at the top are for 11.0, which knows no folders. The workflow adds last week's folder */
+ fs.mkdirSync(`${OUT}/${d}`,{recursive:true});fs.cpSync(OUT+'/s',`${OUT}/${d}s`,{recursive:true});fs.copyFileSync(OUT+'/names.json',`${OUT}/${d}names.json`);
  say('stations',total,'places',PL.filter(p=>p.la!=null).length,'countries',iso.length,'Argentina',AR,'placed',JSON.stringify(how),'files',F.length,'world.json',k1+'KB','names.json',k2+'KB');
- const rep={at,total,argentina:AR,placed:how,tried:X.length,play:ok,mustFailed:bad};fs.writeFileSync(OUT+'/report.json',JSON.stringify(rep,null,1));
+ const rep={at,total,argentina:AR,leftOut:RS,placed:how,tried:X.length,play:ok,mustFailed:bad};fs.writeFileSync(OUT+'/report.json',JSON.stringify(rep,null,1));
  if(bad.length)console.log('::warning title=A wanted station did not answer::'+bad.join(', '));
  /* a bad day at one of the lists must not empty the globe */
  const old=process.env.PREV&&fs.existsSync(process.env.PREV+'/world.json')?JSON.parse(fs.readFileSync(process.env.PREV+'/world.json')).n:0;if(total<Math.max(30000,old*.8))throw Error(`only ${total} stations (last time ${old}); not published`);
