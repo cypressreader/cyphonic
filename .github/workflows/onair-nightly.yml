@@ -1,5 +1,5 @@
 # 9.9: 'On the air'. Every night, gathers what radio, Apple's chart and listeners' playlists are playing in each of Cyren's
-# 21 curated styles and publishes one file, onair.json, on the 'onair' branch (the app reads it from there). See scripts/onair/build.js.
+# 22 curated styles and publishes one file, onair.json, on the 'onair' branch (the app reads it from there). See scripts/onair/build.js.
 # Only the main version reaches listeners (the nightly schedule always runs main). A run from a work branch publishes to 'onair-test', which
 # the app never reads. The last 14 lists are kept in nights/ on the branch: to undo a bad night, run this by hand from main with its name.
 name: On the air

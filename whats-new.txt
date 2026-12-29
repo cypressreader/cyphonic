@@ -1,4 +1,7 @@
 11.1
+* The globe can show where your music lives. Tap Plays my music: the brighter a town's light, the more its stations play artists you like. | See where | globe
+- Take this station with you: a live station's three dots can make you your own version of it, from the songs it has been playing, with no ads.
+- A new On the air station: Island Vibes, Hawaiian and Pacific island reggae.
 - In a room on a live station, the three dots can like the song that's on, or start a station from it (that leaves the room). Both show when the station sends song names.
 - Live under Basement Sunday and the other On the air stations is now called Tune in, so Live always means real radio.
 

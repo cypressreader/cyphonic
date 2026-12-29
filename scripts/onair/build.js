@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 9.9 'On the air': the nightly job that fills Cyren's 21 curated stations. For each station it reads three kinds of free,
+/* 9.9 'On the air': the nightly job that fills Cyren's 22 curated stations. For each station it reads three kinds of free,
    public lists: what radio channels of that style played over the last day (xmplaylist's open log), Apple's US most-played
    chart filtered by Apple's own genre, and listeners' Deezer playlists of that style. A song counts for more the more lists name
    it; a song only one listener playlist names is left out. Playlists people follow are read first, each listener counts once, and an artist
@@ -48,6 +48,7 @@ const ST = {
   S20: { q: ['k-pop hits', 'jpop'], xm: ['siriusxmkpop'], ap: ['K-Pop', 'J-Pop'], l: 'ko ja', f: .22, w: ['j pop', 'j rock', 'japanese', 'k pop'] },
   X1: { q: ['reggae classics', 'dancehall', 'roots reggae'], xm: [], ap: ['Reggae'] },
   X3: { q: ['motown', '60s soul', 'classic soul'], xm: ['smokeyssoultown'], y: [1959, 1970, 0, 0] },
+  X4: { q: ['island reggae', 'hawaiian reggae', 'modern hawaiian', 'polynesian reggae', 'pacific reggae'], xm: [], core: /island|hawai|polynes|pacific|reggae|maori|samoa|tonga/ },
 };
 for (const d of Object.values(ST)) for (const h of Object.values(d.half || {})) { d.q = d.q.concat(h.q); if (h.ap) d.ap = (d.ap || []).concat(h.ap) }
 /* the app's own words for a holiday song (HOLT in www/index.html), so both sides always agree */
