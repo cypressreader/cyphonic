@@ -1,6 +1,10 @@
 11.1
 * The globe can show where your music lives. Tap Plays my music: the brighter a town's light, the more its stations play artists you like. | See where | globe
 - Take this station with you: a live station's three dots can make you your own version of it, from the songs it has been playing, with no ads.
+- Your twin town: the one town whose radio is most like your taste, with its local time. It shows up by the globe once Cyren has listened for a couple of days.
+- Only heard here: find a country on the globe and get a station of artists it plays all the time and hardly anyone else does.
+- What the world played, on Explore: a chart counted from thousands of real radio stations, updated daily.
+- Music through the ads: when a live station goes to ads or talk, Cyren can play songs it has played, then go back. Switch it on in Settings, Playback, or use Skip this talk or ad in the three dots. In the Android app.
 - A new On the air station: Island Vibes, Hawaiian and Pacific island reggae.
 - In a room on a live station, the three dots can like the song that's on, or start a station from it (that leaves the room). Both show when the station sends song names.
 - Live under Basement Sunday and the other On the air stations is now called Tune in, so Live always means real radio.
