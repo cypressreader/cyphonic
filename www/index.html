@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-ROdsRnyEriSEHXXwLI2nAwGMmcfoDLYysbNQNMaQdQw=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-ClaiTQO/jp6QxCurhzrEZiDod9SSno1RY9nYL0hNEjc=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -5248,7 +5248,7 @@ function plcFind(p){if(!p||!p.b.isConnected)return null;let x=p.id&&$(p.id);if(p
  if(p.ds!=='{}'){const L=[...p.b.querySelectorAll(p.tag)].filter(x=>JSON.stringify(Object.assign({},x.dataset))===p.ds&&plcOk(x));if(L.length)return L[p.n]||L[0]}
  const G=p.g>=0&&[...p.b.querySelectorAll(PLG)],g=G&&(G[p.g]||G[G.length-1]),L=g?[...g.querySelectorAll(PLF)].filter(plcOk):[];if(L.length)return L[Math.min(Math.max(0,p.i),L.length-1)];
  return p.b.id==='sheetBody'?$('sheetTitle'):p.b.id==='upnext'&&plcOk($('tabUp'))?$('tabUp'):null}
-function plcBack(){const a=document.activeElement;if(!PLC||a&&a!==document.body||plcOk(PLC.e)||PLC.typ||PLC.b.closest('[inert]'))return;const x=plcFind(PLC);if(x)x.focus({preventScroll:true})}
+function plcBack(){const a=document.activeElement;if(!PLC||a&&a!==document.body||PLC.typ||PLC.b.closest('[inert]'))return;/* one left on purpose is forgotten (focusout, below); one that was hidden for a moment is still it */const x=plcOk(PLC.e)?PLC.e:plcFind(PLC);if(x)x.focus({preventScroll:true})}
 document.addEventListener('focusin',e=>{PLC=plcOf(e.target)});
 document.addEventListener('focusout',e=>{const t=e.target;if(document.hasFocus())queueMicrotask(()=>{if(PLC&&PLC.e===t&&plcOk(t)&&document.activeElement===document.body)PLC=null})});
 new MutationObserver(plcBack).observe(document.body,{childList:true,subtree:true});
