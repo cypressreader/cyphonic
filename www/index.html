@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-mdH0kdyILWM8FoIXTwWyGrtM7y0cFKqDvze7pwdWGiU=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-/7yXUoMfKY7ta0vFW0eWfa8usH5Z4bTbNt4tqK30skA=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -3871,7 +3871,7 @@ function soundsAs(tr){let t=tr&&tr.t||'';const g=tr&&tr.it&&tr.it.g||'';
 function sub2(tr){const sh=shown(tr),e=$('title2'),s=sh.t2?'':soundsAs(sh);e.hidden=!(sh.t2||s);e.textContent=sh.t2||s;e.lang=s?'zh-Latn':WLANG[(tr.cc||'').toLowerCase()]||''}
 /* the song to look words up for and start a station from: on live radio only one Apple has under the same title and artist (a station may send an ad as the song) */
 const songOf=tr=>tr&&tr.bt?null:tr&&tr.live?tr.song&&tr.song.it?tr.song:null:tr;
-const icySplit=x=>{const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(String(x||'').replace(/[\u0000-\u001f]/g,' ').trim());if(!m)return null;const a=m[1].trim(),t=(/^text="(.*?)"/.exec(m[2])||[0,m[2]])[1].trim();if(!t||/^ad\|/i.test(a))return null;
+const icySplit=x=>{const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(String(x||'').replace(/[\u0000-\u001f]/g,' ').trim());if(!m)return null;const a=m[1].trim(),t=(/^text="(.*?)"/.exec(m[2])||[0,m[2]])[1].trim();if(!t||/^ad\|/i.test(a)||/ song_spot="T"/.test(m[2])||!/\p{L}/u.test(a+t))return null;
  if(a.length>80||t.length>120||/^(unknown|advert|commercial|station id|jingle)\b/i.test(a)||/^(unknown|advert)/i.test(t))return null;return {k:keyOf(t,a),t,a}};
 let icyT=0;
 function icyPoll(now){clearTimeout(icyT);const st=curSt(),tr=st&&st.now,n=N();if(!tr||!tr.live||!n||!n.icy)return;
