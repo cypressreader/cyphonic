@@ -3507,6 +3507,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await S(page, () => { const st = curSt(); for (const a of [st.seeds[0].a, st.now.a]) CACHE.set('atag', artistKey(a), [['soft rock', 5]]); TAGV++; renderSound(); });
     const snd = await text(page, '#sound');
     ok(/\d+ beats a minute/.test(snd) && /Energy \d+ of 10/.test(snd) && /Great match for this station/.test(snd), 'tempo, energy and how well it fits show: ' + snd.replace(/\n/g, ' | '));
+    eq(await S(page, () => { const f = sndOf; sndOf = () => ({ bpm: 120, en: 7.4 }); renderSound(); const t = $('sound').innerText; sndOf = () => ({ en: 6.6, est: 1 }); renderSound(); const u = $('sound').innerText; sndOf = f; renderSound(); return /Energy 7 of 10/.test(t) && /Energy about 7 of 10/.test(u); }), true, 'the energy is a whole number (real answers have decimals)');
     ok(m.lbCalls.some(c => /similar-recordings/.test(c)) && m.lbCalls.some(c => /recording-search/.test(c)), 'ListenBrainz was asked for similar songs');
     ok(m.itunesCalls.every(c => !/key=|token=/i.test(c)), 'no key is sent to Apple');
     await noOverflow(page, 'playing'); await shot(page, 'phone-playing');

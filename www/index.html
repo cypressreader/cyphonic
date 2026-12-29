@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-4HWlBnAcL2dytXrE/i3knZWkCHhRcYnjG6RRwg9KwF8=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-IIsopnH5rjo9QwYQhQ37iUBWs/hnzuEbcCA9AGCmPK0=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -4045,7 +4045,7 @@ function matchOf(st,tr){if(!st||!tr||st.kind==='playlist'||isAuto(st)&&!st.air)r
 function renderSound(){
  const st=curSt();if(!st||!st.now){$('sound').innerHTML='';return}
  const s=sndOf(st.now);let h='';
- if(s){if(s.bpm)h+=`<span>${s.own?'About ':''}${s.bpm} beats a minute</span>`;h+=s.est?`<span>Energy about ${s.en} of 10</span>`:`<span>Energy ${s.en} of 10</span>`;}
+ if(s){if(s.bpm)h+=`<span>${s.own?'About ':''}${s.bpm} beats a minute</span>`;h+=s.est?`<span>Energy about ${Math.round(s.en)} of 10</span>`:`<span>Energy ${Math.round(s.en)} of 10</span>`;}
  {const m=matchOf(st,st.now);if(m)h+=`<span class="m">${m}</span>`}
  $('sound').innerHTML=h;
 }
