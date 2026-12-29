@@ -1,7 +1,9 @@
 11.2.2
-- Listen together has thumbs up and thumbs down now, in place of the heart. They count as your own like or dislike, and your friend sees which one you gave.
-- One thumbs down doesn't stop the song for the others. When everyone in the room gives it a thumbs down, it moves on.
-- A thumbs up or down also steers what Cyren picks next for the room.
+- Listen together has thumbs up and thumbs down again. They're your own: thumbs up saves the song to your likes, thumbs down means you don't like it, and nobody else sees them.
+- Two new buttons are for this party only. The heart asks for more like this, and the No symbol says a song doesn't fit this party. Your friends see both.
+- When everybody taps the No symbol, the song ends and the next one plays.
+- Back works in a room now. It takes everyone to the song before, and the one that was on comes right after it.
+- The buttons have a few words under them, so it's clear what each one does.
 - Listen together starts with the song you chose, also when it's paused or still loading, and the songs after it go with that song.
 - A song's energy shows as a whole number, like 7 of 10.
 

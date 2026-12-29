@@ -1,10 +1,11 @@
 /* Listen together, tried without the internet: the server's own Room (worker/cyren-worker.js) runs here, with a stand-in for what Cloudflare gives it, and the pages'
    WebSocket is one that talks to it. */
 const path = require('path');
+let turn = 0; /* every test a server of its own: the limits (20 rooms an hour) are counted in it */
 module.exports = async () => {
   globalThis.WebSocketPair = globalThis.WebSocketPair || function () { const mk = () => ({ L: {}, readyState: 1, addEventListener(t, f) { (this.L[t] = this.L[t] || []).push(f); }, serializeAttachment(x) { this.x = x; }, deserializeAttachment() { return this.x; } }), a = mk(), b = mk();
     for (const [x, y] of [[a, b], [b, a]]) { let f = 0; const wait = []; Object.defineProperty(y, 'onmsg', { get: () => f, set: g => { f = g; for (const d of wait.splice(0)) g(d); } }); x.send = d => { if (y.readyState !== 1) return; if (f) f(String(d)); else wait.push(String(d)); }; x.close = (code, r) => { if (x.readyState !== 1) return; x.readyState = 3; y.onend(code || 1005); }; } return { 0: a, 1: b }; };
-  const W = await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js')), rooms = new Map(), down = { on: 0 }, socks = [], store = new Map();
+  const W = await import(path.join(__dirname, '..', 'worker', 'cyren-worker.js') + '?n=' + ++turn), rooms = new Map(), down = { on: 0 }, socks = [], store = new Map();
   const RealR = globalThis.Response;
   /* node's Response knows no 101 */
   globalThis.Response = class extends RealR { constructor(b, o) { if (o && o.status === 101) { super(null, { status: 200 }); this.webSocket = o.webSocket; } else super(b, o); } };

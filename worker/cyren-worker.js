@@ -745,9 +745,10 @@ const rlive = x => { const id = String(x && x.id || ''), n = rs(x && x.n, 60); r
 /* the line in turns: first whoever comes after the person whose song is on, then round and round; each person's own songs keep their order, Cyren's own come last */
 export function roomTurns(S) {
   if (S.free) return; /* 11.2: 'Take turns' is off: the line is as people left it */
-  const ids = S.m.map(m => m.id), i = S.now ? ids.indexOf(S.now.by) : -1, ord = ids.slice(i + 1).concat(ids.slice(0, i + 1)), by = ord.map(id => S.q.filter(x => x.by === id)), out = [];
+  const first = S.q[0] && S.q[0].bk ? S.q.shift() : null; /* the song that was on before somebody pressed Back is next, whoever's turn it is */
+  const ids = S.m.map(m => m.id), i = S.now ? ids.indexOf((first && first.by || S.now.by)) : -1, ord = ids.slice(i + 1).concat(ids.slice(0, i + 1)), by = ord.map(id => S.q.filter(x => x.by === id)), out = [];
   while (by.some(l => l.length)) for (const l of by) if (l.length) out.push(l.shift());
-  S.q = out.concat(S.q.filter(x => !x.by));
+  S.q = (first ? [first] : []).concat(out, S.q.filter(x => !x.by));
 }
 export class Room {
   constructor(state, env) { this.st = state; this.env = env || {}; this.S = undefined; this.rate = new Map(); this.told = new Map(); try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) {} }
@@ -762,13 +763,18 @@ export class Room {
       const o = { t: 's', at: Date.now(), you: id, m: S.m.map(m => ({ id: m.id, n: m.n, c: m.c, ...(on.has(m.id) ? { on: 1 } : {}), ...(m.out ? { out: 1 } : {}) })), now: S.now, q: S.q, ...(S.live ? { live: S.live } : {}), ...(S.free ? { free: 1 } : {}), ...(S.h && S.h.length ? { h: S.h } : {}), ...(S.m.some(m => m.cl && !m.out) ? { cl: 1 } : {}) };
       /* the favorite artists this person shares with somebody here; nobody is told the others */
       const mine = S.m.find(m => m.id === id), both = []; for (const x of (mine && mine.a) || []) { const w = S.m.find(m => m.id !== id && on.has(m.id) && (m.a || []).some(y => y.toLowerCase() === x.toLowerCase())); if (w) both.push([x, w.id]); } if (both.length) o.both = both;
-      /* a Cyren from before the thumbs (11.2.2) knows a heart */
+      /* a Cyren from before 11.2.2 knows only a heart */
       const e = ev && !(mine && mine.v >= 3) && /^(up|down)$/.test(ev.k) ? ev.k === 'up' ? { ...ev, k: 'heart' } : null : ev; if (e) o.ev = e; if (id === f) o.fill = S.m.filter(m => on.has(m.id)).map(m => ({ id: m.id, a: m.a || [] }));
       try { w.send(JSON.stringify(o)); } catch (e) {} }
   }
   all(o) { const d = JSON.stringify(o), on = this.on(); for (const w of this.socks()) if (on.has(this.id(w))) try { w.send(d); } catch (e) {} }
   async keep(ev) { await this.st.storage.put('s', this.S); this.say(ev); }
-  next(sk) { const S = this.S, o = S.now; const V = Object.values((o && o.v) || {}).reduce((x, y) => x + y, 0); /* more thumbs up than down, or the other way round */ if (o && sk !== 'bad') S.h = (S.h || []).concat({ t: o.t, a: o.a, by: o.by, ...(V > 0 ? { up: 1 } : sk || V < 0 ? { sk: 1 } : {}) }).slice(-12); roomTurns(S); const x = S.q.shift() || null; S.now = x && { ...x, s: Date.now() + 700, on: 1 }; S.bad = []; roomTurns(S); }
+  /* a song without what was only true while it was on */
+  plain(o) { const { s, on, at, bg, v, bk, ...x } = o; return x; }
+  /* 11.2.2, Back: the song before is on again, and this one waits right behind it. Both get new numbers, so every phone sees two new turns */
+  back() { const S = this.S, x = (S.z || []).pop(), o = S.now; if (!x) return false; const h = (S.h || []).at(-1); if (h && same(h, x)) S.h.pop();
+    S.q = S.q.filter(q => q.by || !same(q, x)); S.q.unshift({ ...this.plain(o), id: ++S.sid, bk: 1 }); S.now = { ...x, id: ++S.sid, s: Date.now() + 700, on: 1 }; S.bad = []; return true; }
+  next(sk) { const S = this.S, o = S.now; const V = Object.values((o && o.v) || {}).reduce((x, y) => x + y, 0); /* more hearts than Nos, or the other way round */ if (o && sk !== 'bad') S.h = (S.h || []).concat({ t: o.t, a: o.a, by: o.by, ...(V > 0 ? { up: 1 } : sk || V < 0 ? { sk: 1 } : {}) }).slice(-12); if (o && sk !== 'bad') S.z = (S.z || []).concat(this.plain(o)).slice(-12); roomTurns(S); const x = S.q.shift() || null; S.now = x && { ...x, s: Date.now() + 700, on: 1 }; S.bad = []; roomTurns(S); }
   /* 11.2.1: does anybody here not want this one? h: the marks of a song and its artist. What a person dislikes is kept as marks too, is told to nobody, and goes when they leave */
   hated(h) { const on = this.on(); return !!h && Object.entries(this.D).some(([id, L]) => on.has(+id) && h.some(x => L.includes(x))); }
   person(n) { const S = this.S, c = [0, 1, 2, 3, 4, 5].find(i => !S.m.some(m => m.c === i && !m.out)) || 0, m = { id: ++S.id, k: rtok(), n: rs(n, 30) || 'A friend', c, a: [], j: this.C.n }; S.m.push(m); return m; }
@@ -816,9 +822,9 @@ export class Room {
     const now = Date.now(), R = (this.rate.get(id) || []).filter(t => now - t < 1e4); R.push(now); this.rate.set(id, R); if (R.length > 40) { if (R.length > 200) ws.close(4008, 'slow down'); return; }
     let b; try { b = JSON.parse(d); } catch (e) { return; } if (!b || typeof b !== 'object') return; const N = S.now, tell = o => { try { ws.send(JSON.stringify(o)); } catch (e) {} };
     if (b.t === 'clock') return tell({ t: 'clock', c: +b.c || 0, s: now });
-    if (b.t === 'heart') { if (N && b.id === N.id || S.live) this.say({ k: 'heart', by: id }); return; }
-    /* 11.2.2: a thumb, or none any more. The room moves on when everybody here gave the song a thumbs down */
-    if (b.t === 'thumb') { const v = b.v > 0 ? 1 : b.v < 0 ? -1 : 0; if (S.live) { if (v > 0) this.say({ k: 'up', by: id }); return; } if (!N || b.id !== N.id || ((N.v || {})[id] || 0) === v) return;
+    if (b.t === 'heart') { if (S.live) this.say({ k: 'heart', by: id }); else if (N && b.id === N.id) { if ((N.v || {})[id] === 1) this.say({ k: 'heart', by: id }); else { N.v = { ...N.v, [id]: 1 }; return this.keep({ k: 'heart', by: id }); } } return; }
+    /* 11.2.2: a vote for this party (1 the heart, -1 the No, 0 taken back). The room moves on when everybody here said No. Anybody's own likes and dislikes are never sent */
+    if (b.t === 'thumb') { const v = b.v > 0 ? 1 : b.v < 0 ? -1 : 0; if (S.live || !N || b.id !== N.id || ((N.v || {})[id] || 0) === v) return;
       const V = { ...N.v }; if (v) V[id] = v; else delete V[id]; if (Object.keys(V).length) N.v = V; else delete N.v; if (v < 0 && [...this.on()].every(i => V[i] < 0)) { this.next(1); return this.keep({ k: 'down', by: id, x: N.t, all: 1 }); } return this.keep(v ? { k: v > 0 ? 'up' : 'down', by: id } : null); }
     /* the chat: the last hundred messages, kept with the room and erased with it */
     if (b.t === 'say') { const x = [...rs(b.x, 600)].slice(0, 300).join(''); if (!x) return; const L = (this.told.get(id) || []).filter(t => now - t < 5e3); if (L.length >= 5) return tell({ t: 'no', w: 'fast' }); L.push(now); this.told.set(id, L);
@@ -855,6 +861,7 @@ export class Room {
     /* the first phone on which the song sounds sets the clock, so nobody loses its beginning to a slow start */
     if (b.t === 'began') { const at = +b.at; if (!N.on || N.bg || !(at >= 0 && at < 30)) return; N.bg = 1; N.s = now - at * 1000; return this.keep(); }
     if (b.t === 'next') { this.next(now - N.s < (N.ms ? N.ms / 2 : 9e4) ? 1 : 0); /* skipped before its middle: not what they were after */ return this.keep({ k: 'skip', by: id, x: N.t }); }
+    if (b.t === 'back') { if (this.back()) return this.keep({ k: 'back', by: id, x: S.now.t }); if (N.on) N.s = now + 300; else { N.on = 1; N.s = now + 300; delete N.at; } return this.keep({ k: 'again', by: id }); }
     /* the first phone whose song ran out moves the room on, but not one that hardly played it (a wrong upload): that phone could not play it */
     const gone = now - N.s;
     if (b.t === 'end' && N.on && gone > Math.min(6e4, N.ms ? N.ms / 2 : 3e4)) { this.next(); return this.keep(); }
