@@ -1,4 +1,4 @@
-Change this line and push to a claude/ branch to run every test: 30
+Change this line and push to a claude/ branch to run every test: 31
 27 Dec, picks from panel 4, first half
 27 Dec, picks from panel 4, with world music
 27 Dec, picks from panel 4, eight groups
@@ -39,3 +39,4 @@ Change this line and push to a claude/ branch to run every test: 30
 28 Dec, 11.2.1: again, with the emulator test waiting for the Home Screen
 28 Dec, 11.2.1: no artist twice in a row after a like
 28 Dec, 11.2.1: again, one older check brought in line
+28 Dec, 11.2.1: again, the History check looks at whichever copy is newest

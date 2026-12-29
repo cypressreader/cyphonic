@@ -16,3 +16,4 @@ Change this line and push to a claude/ branch to run the device test: 13
 28 Dec, 11.2.1: again, with the emulator test waiting for the Home Screen
 28 Dec, 11.2.1: no artist twice in a row after a like
 28 Dec, 11.2.1: again, one older check brought in line
+28 Dec, 11.2.1: again, the History check looks at whichever copy is newest
