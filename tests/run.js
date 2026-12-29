@@ -3530,8 +3530,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
 
+  tests['11.2.1: a like brings songs like it sooner, never the same artist twice in a row'] = async () => {
+    const { page } = await open({ mock: { audioSeconds: 30 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6); await page.waitForFunction(() => !rtOf(curSt()).loading, null, { timeout: 15000 });
+    /* it happened after more than half of the likes, before */
+    const r = await S(page, () => { const st = curSt(), o = { n: 60, bad: 0, up: 0 }, same = (x, y) => artistKey(x.a) === artistKey(y.a); for (let n = 0; n < o.n; n++) { st.queue = []; st.vb = []; st.drop = []; fillQueue(st); const next = () => st.queue.findIndex(x => same(x, st.now)), was = next(); rethink(st, [[st.now, 1]]); const L = [st.now].concat(st.queue), now = next(); if (L.some((x, i) => i && same(x, L[i - 1]))) { o.bad++; o.ex = L.map(x => x.a).join(', '); } if (was > 1 && now >= 0 && now < was) o.up++; st.now = st.queue.shift(); } return o; });
+    ok(r.bad === 0, 'nobody plays twice in a row after a like: ' + JSON.stringify(r)); ok(r.up > 5, 'and the artist still comes sooner: ' + r.up + ' of 60');
+    const q = await S(page, () => { const T = (t, a, x) => mkTrack(t, a, x), g = (now, L) => { const st = { now, queue: L }; spread(st); return st.queue.map(x => x.t).join(''); }, n = T('0', 'A'); return [g(n, [T('1', 'A'), T('2', 'B'), T('3', 'B'), T('4', 'C')]), g(n, [T('1', 'A', { pin: 1 }), T('2', 'B')]), g(n, [T('1', 'A', { tag: 'thumb' }), T('2', 'B')]), g(n, [T('1', 'A', { wk: 1 }), T('2', 'B')]), g(n, [T('1', 'A'), T('2', 'A')])].join(' '); });
+    eq(q, '2134 12 12 12 12', 'a song you placed, the one promised next and the parts of a work stay; with nobody else there, nothing moves');
+  };
   tests['thumbs, skips, tired, undo'] = async () => {
-    const { ctx, page } = await open({ mock: { audioSeconds: 30 } });
+    const { ctx, page } = await open({ mock: { audioSeconds: 30 }, test: { likeMs: 6000 } });   /* a busy machine may need more than .3 s to find the next song's name */
     await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 6);
     /* skip early = soft no */
     await page.click('#next'); await waitTitleChange(page, 'Dreams');

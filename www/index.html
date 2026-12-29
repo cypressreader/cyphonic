@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-joFPHDwhB7JU/LRlCsulBpSzvhDdpaO/Jd5h6wePyHs=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-wOXKivEQ4mPgDkterxrjd8/nmVrT2iSKO42wFAHHNjs=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -2055,6 +2055,10 @@ function alikeP(p,c){if(!p||!c||c.k===p.k)return 0;const ak=artistKey(c.a);if(ak
  return m}
 /* the songs you changed lately on this station (6 at most, for 6 hours): Up next is picked again around them, and later picks lean the same way */
 const vbLive=st=>(st.vb||[]).filter(r=>nowMs()-r.ts<6*36e5);
+/* 11.2.1: a like moves songs like it up, and the most alike are the same artist's: they come sooner, but with somebody else between them.
+   A song you placed yourself, the one that was just promised to play next, and the parts of one work stay where they are */
+function spread(st){const q=st.queue||[];for(let i=0;i<q.length;i++){const p=i?q[i-1]:st.now,x=q[i];if(!p||x.pin||x.wk||(!i&&x.tag==='thumb')||artistKey(x.a)!==artistKey(p.a))continue;
+ const j=q.findIndex((y,n)=>n>i&&!y.pin&&!y.wk&&artistKey(y.a)!==artistKey(p.a));if(j<0)break;q.splice(i,0,q.splice(j,1)[0])}}
 function rethink(st,L){
  if(!st||st.kind==='playlist'||!L.length)return;
  const ks=new Set(L.map(([t])=>t.k));st.vb=vbLive(st).filter(r=>!ks.has(r.k)).concat(L.map(([t,d])=>({k:t.k,t:t.t,a:t.a,d,ts:nowMs()}))).slice(-6);
@@ -2067,7 +2071,7 @@ function rethink(st,L){
  /* a song you put first (Tune's pick, Play next) stays ahead of the ones that move up because they are like it */
  let n=0;while(rest[n]&&rest[n]===q[n]&&fixed(rest[n]))n++;
  st.queue=rest.slice(0,n).concat(up,rest.slice(n).filter(x=>fixed(x)||head.includes(x)));
- fillQueue(st);if(curSt()===st)renderUpNext();save()}
+ fillQueue(st);spread(st);if(curSt()===st)renderUpNext();save()}
 const unthink=(st,k)=>{if(st&&st.vb)st.vb=st.vb.filter(r=>r.k!==k)};
 const syCos=(sy,v)=>{let d=0,a=0;for(let i=0;i<sy.length;i+=2){a+=sy[i+1]*sy[i+1];d+=sy[i+1]*(v.v[sy[i]]||0)}return a&&v.n?d/Math.sqrt(a*v.n):0};
 function tasteOf(st){const rt=rtOf(st),t=nowMs(),sig=DB.hist.length+'/'+rt.cands.size;if(rt.ta&&t-rt.ta.t<120e3&&rt.ta.sig===sig)return rt.ta;
@@ -4491,7 +4495,7 @@ $('up').onclick=async()=>{
   const got=addFans(st,await simRec(r),tr.t,'thumb');got.forEach(c=>{if(c.tag==='thumb'&&!c.sa)c.sa=artistKey(a)});await Promise.race([got.tg,sleep(2500)]);/* their styles first, so the best fit can come next */
   const ex=new Set(st.queue.map(q=>q.k));ex.add(st.now?st.now.k:'');
   let pick=null,ps=0;for(const c of got)if(c.tag==='thumb'){const s=scoreC(st,c,{ex,last:st.now?artistKey(st.now.a):'',cnt:{},relax:false});if(s>ps){ps=s;pick=c}}
-  if(pick&&curSt()===st){st.queue=st.queue.filter(q=>q.k!==pick.k);st.queue.unshift(pick);renderUpNext();save();
+  if(pick&&curSt()===st){st.queue=st.queue.filter(q=>q.k!==pick.k);st.queue.unshift(pick);spread(st);renderUpNext();save();
    if(st.now===tr)tell(pick);ensureIT(pick,false).catch(()=>{})}
  }catch(e){}
 };

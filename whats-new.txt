@@ -1,6 +1,7 @@
 11.2.1
 - Listen together keeps the vibe going: Cyren's own picks now follow how the songs you've all been playing sound. Your picks count most, and skipped songs count against that sound.
 - Add a song now starts with three suggestions that fit what everyone has played, and says why each one is there.
+- After you like a song, more by that artist still comes sooner, but never two in a row.
 - Listen together: the songs Cyren adds now stay clear of what anyone in the room gave a thumbs down or blocked. Nobody is told what the others don't like.
 
 11.2
