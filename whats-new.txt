@@ -1,3 +1,6 @@
+11.2.1
+- Listen together: the songs Cyren adds now stay clear of what anyone in the room gave a thumbs down or blocked. Nobody is told what the others don't like.
+
 11.2
 - Listen together links are about half as long.
 - Take turns: a new switch in Up next while you listen together. On works as before. Off lets either of you move any song, your friend's and Cyren's too.

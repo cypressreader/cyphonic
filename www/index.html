@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-uZEhF564GkTreniksbTQ9cKezh8TmsDZMM6U9zwARsY=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-2Yqf4oHat4u7dUAgxfxHJOmIRHiuwdpFOXFi8op8QFI=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1512,7 +1512,7 @@ $('oopsA').onclick=()=>{if(navigator.onLine===false){say('Connect to the interne
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    What it learns is kept on the device (localStorage) and, joined, with the listener's account (syncRun). */
-const APP_LABEL='11.2';
+const APP_LABEL='11.2.1';
 /* what is new in this version, line by line: filled in from whats-new.txt when the Android app is built (scripts/prepare_android.py) */
 const NEWS=[];
 const CP_REPO='';/* the Android build fills this in with owner/repo */
@@ -9106,16 +9106,20 @@ function ltEnter(k,here){
  DB.cur=TG;if(sheetOpen())closeSheet();if(!n){++tok;au.pause();loadingNow=true;wantPlay=true}location.hash='playing';if(n)renderPlaying();else showFinding(st);save();ltOpen()}
 function ltShut(){const w=LT.ws;LT.ws=null;clearInterval(LT.p);clearTimeout(LT.t);if(w){w.onmessage=w.onclose=w.onopen=null;try{w.close(1000,'')}catch(e){}}}
 function ltOpen(){ltShut();if(!LT.on)return;let w,up=0;try{w=LT.ws=new WebSocket(ltUrl()+LT.key.r,['cyren',LT.key.k])}catch(e){LT.t=setTimeout(ltOpen,5000);return}
- w.onopen=()=>{up=1;LT.n=0;LT.pong=Date.now();ltSend({t:'me',v:2,a:myTop(),cl:CLN()?1:0});for(let i=0;i<4;i++)setTimeout(ltClock,i*400);clearInterval(LT.p);
+ w.onopen=()=>{up=1;LT.n=0;LT.pong=Date.now();ltSend({t:'me',v:2,a:myTop(),cl:CLN()?1:0});ltDis();for(let i=0;i<4;i++)setTimeout(ltClock,i*400);clearInterval(LT.p);
   /* the line is tried every 25 seconds: one that broke without a word is opened again */
   LT.p=setInterval(()=>{if(w!==LT.ws)return;if(Date.now()-LT.pong>4e4){ltDrop(0);return}try{w.send('ping')}catch(e){}if(++LT.ck%12===0)ltClock()},25000);LT.ck=0};
  w.onmessage=e=>{if(w!==LT.ws)return;LT.pong=Date.now();if(e.data==='pong')return;let d;try{d=JSON.parse(e.data)}catch(x){return}
   if(d.t==='clock'){const r=Date.now()-d.c;if(r>=0&&r<LT.rtt+50){LT.rtt=Math.min(LT.rtt,r);LT.off=d.s+r/2-nowMs();ltSync()}return}
   if(d.t==='inv'){const f=LT.inv;LT.inv=null;if(f)f(d);return}
+  /* somebody here does not want that one: another is looked for */if(d.t==='nope'){const k=LT.mk&&LT.mk[d.h];if(k)LT.gone.add(k);clearTimeout(LT.nt);LT.nt=setTimeout(ltFill,300);return}
   if(d.t==='no'){toast(d.w==='old'?'Someone in the room has an older Cyren. Ask them to update it, then try the station again.':d.w==='fast'?'That’s a lot of messages. Wait a few seconds.':d.w==='dup'?`${d.x} is in line already.`:'You have 30 songs in line. Let some of them play first.');return}
   if(/^c[ld]?$/.test(d.t)){ltChGot(d);return}
   if(d.t==='s')ltState(d)};
  w.onclose=e=>{if(w!==LT.ws)return;if(e.code===4001){ltShut();LT.on=0;wantPlay=false;au.pause();renderPlaying();toast('You opened this room on another screen.');return}if(e.code===4004){ltClosed();return}ltDrop(up)}}
+/* 11.2.1: the songs you gave a thumbs down and the artists you blocked, as short marks no one can read as names: the room's server keeps Cyren's own picks clear of them, for everybody */
+const ltMk=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.codePointAt(0),16777619);return (h>>>0).toString(36)},ltMks=c=>[ltMk(c.k),ltMk('a|'+artistKey(c.a))];
+function ltDis(){const L=Object.keys(DB.banned).slice(-600).map(k=>ltMk('a|'+k)).concat(Object.keys(DB.disliked).slice(-2400).map(ltMk));for(let i=0;!i||i<L.length;i+=600)ltSend({t:'dis',z:i?0:1,h:L.slice(i,i+600)})}
 const ltClock=()=>ltSend({t:'clock',c:Date.now()});
 /* the line broke: again after 1, 2, 4 ... 20 seconds; the songs already in line go on meanwhile. A room that let nobody in twice is asked whether it is still there */
 function ltDrop(up){ltShut();if(!LT.on)return;whyDraw();const n=LT.n++;const again=()=>{LT.t=setTimeout(ltOpen,TEST.fast?80:Math.min(20000,1000*2**n))};
@@ -9183,7 +9187,7 @@ $('sheetBody').addEventListener('click',e=>{const b=ltChOn()&&e.target.closest('
    artists, never kept. With Skip explicit songs on for anyone, none of these are explicit */
 async function ltFill(){if(LT.fb||!LT.d||!LT.d.fill)return;const d=LT.d,need=Math.min(3-d.q.filter(x=>!x.by).length,5-d.q.length),st=curSt();if(need<=0||!ltIs(st))return;LT.fb=1;
  try{const T=d.fill,out=[],no=new Set((st.lth||[]).concat(d.q,d.now||[]).map(x=>keyOf(x.t,x.a)).concat([...LT.gone])),bk=DB.stations.find(s=>s.id===LT.back),key=T.map(f=>f.id+':'+f.a.map(artistKey)).join('|');
-  const take=async c=>{if(!c||out.length>=need||c.bt||c.live||c.file||no.has(c.k)||DB.disliked[c.k]||DB.banned[artistKey(c.a)]||!DB.hol&&isHol(c))return;no.add(c.k);let it=null;try{it=await ensureIT(c,false)}catch(e){return}if(!it||d.cl&&expl(c,it)||!DB.hol&&isHol({t:c.t,a:c.a,it}))return;out.push({t:c.t,a:c.a,ms:it.ms||0,art:it.art||''})};
+  const take=async c=>{if(!c||out.length>=need||c.bt||c.live||c.file||no.has(c.k)||DB.disliked[c.k]||DB.banned[artistKey(c.a)]||!DB.hol&&isHol(c))return;no.add(c.k);let it=null;try{it=await ensureIT(c,false)}catch(e){return}if(!it||d.cl&&expl(c,it)||!DB.hol&&isHol({t:c.t,a:c.a,it}))return;const h=ltMks(c);(LT.mk=LT.mk||{})[h[0]]=c.k;out.push({t:c.t,a:c.a,ms:it.ms||0,art:it.art||'',h})};
   if(T.length<2&&bk&&bk.kind!=='playlist')for(const c of (bk.queue||[]).slice(0,12))await take(c);
   if(out.length<need){let X=LT.mix;if(!X||X.key!==key){const L=[];for(let i=0;i<3;i++)for(const f of T)if(f.a[i]&&!L.some(a=>artistKey(a)===artistKey(f.a[i])))L.push(f.a[i]);if(!L.length&&d.now)L.push(d.now.a);
     const me=(T.find(f=>f.id===d.you)||{a:[]}).a.map(artistKey);X=LT.mix={key,id:'ltmix',sk:'ltmix',name:'',seeds:L.slice(0,8).map(a=>({type:'artist',a})),blend:{n:'',a:T.filter(f=>f.id!==d.you).flatMap(f=>f.a.map(artistKey)),m:me},mode:'familiar',adv:30,aw:{},energy:3,near:3,when:nowMs(),now:null,queue:[],solo:1};delete RT.ltmix;

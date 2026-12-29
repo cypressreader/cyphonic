@@ -738,6 +738,7 @@ const rs = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u2
 /* a song as a phone sends it: words, a length, and a cover only from Apple's or Deezer's picture servers */
 const rsong = (x, by) => { const t = rs(x && x.t, 200), a = rs(x && x.a, 200), ms = Math.round(+(x && x.ms)) || 0, art = String(x && x.art || ''); if (!t || !a) return null;
   return { t, a, by, ms: ms > 2e4 && ms < 36e5 ? ms : 0, art: art.length < 300 && /^https:\/\/([\w-]+\.)*(mzstatic\.com|dzcdn\.net)\/[^\s"'<>\\]+$/.test(art) ? art : '', ...(x.say && by ? { say: rs(x.say, 60) } : {}) }; };
+const marks = (L, n) => (Array.isArray(L) ? L : []).slice(0, n).map(String).filter(x => /^[a-z0-9]{1,7}$/.test(x));
 const same = (x, y) => x && y && (x.t + '|' + x.a).toLowerCase() === (y.t + '|' + y.a).toLowerCase();
 /* 11.0: a live radio station a room can listen to instead of songs. Only its id and its name are sent on: every phone looks up the address by itself */
 const rlive = x => { const id = String(x && x.id || ''), n = rs(x && x.n, 60); return /^[\w-]{6,60}$/.test(id) && n ? { id, n } : null; };
@@ -750,7 +751,7 @@ export function roomTurns(S) {
 }
 export class Room {
   constructor(state, env) { this.st = state; this.env = env || {}; this.S = undefined; this.rate = new Map(); this.told = new Map(); try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) {} }
-  async load() { if (this.S === undefined) { this.C = await this.st.storage.get('c') || { n: 0, l: [] }; this.S = await this.st.storage.get('s') || null; } return this.S; }
+  async load() { if (this.S === undefined) { this.C = await this.st.storage.get('c') || { n: 0, l: [] }; this.S = await this.st.storage.get('s') || null; this.D = await this.st.storage.get('d') || {}; } return this.S; }
   socks() { return this.st.getWebSockets(); }
   id(ws) { return ws.deserializeAttachment(); }
   on() { const out = this.S ? this.S.m.filter(m => m.out).map(m => m.id) : []; return new Set(this.socks().filter(w => w.readyState === 1).map(w => this.id(w)).filter(id => !out.includes(id))); }
@@ -765,9 +766,11 @@ export class Room {
   all(o) { const d = JSON.stringify(o), on = this.on(); for (const w of this.socks()) if (on.has(this.id(w))) try { w.send(d); } catch (e) {} }
   async keep(ev) { await this.st.storage.put('s', this.S); this.say(ev); }
   next() { const S = this.S; roomTurns(S); const x = S.q.shift() || null; S.now = x && { ...x, s: Date.now() + 700, on: 1 }; S.bad = []; roomTurns(S); }
+  /* 11.2.1: does anybody here not want this one? h: the marks of a song and its artist. What a person dislikes is kept as marks too, is told to nobody, and goes when they leave */
+  hated(h) { const on = this.on(); return !!h && Object.entries(this.D).some(([id, L]) => on.has(+id) && h.some(x => L.includes(x))); }
   person(n) { const S = this.S, c = [0, 1, 2, 3, 4, 5].find(i => !S.m.some(m => m.c === i && !m.out)) || 0, m = { id: ++S.id, k: rtok(), n: rs(n, 30) || 'A friend', c, a: [], j: this.C.n }; S.m.push(m); return m; }
   async alarm() { const S = await this.load(); if (!S) return this.st.storage.deleteAll(); /* a short link whose hour is over */ const now = Date.now(), here = this.on().size;
-    if (now - S.made > 24 * HOUR || !here && now >= (S.end || 0)) { for (const w of this.socks()) try { w.close(4004, 'closed'); } catch (e) {} await this.st.storage.deleteAll(); this.S = null; this.C = { n: 0, l: [] }; return; }
+    if (now - S.made > 24 * HOUR || !here && now >= (S.end || 0)) { for (const w of this.socks()) try { w.close(4004, 'closed'); } catch (e) {} await this.st.storage.deleteAll(); this.S = null; this.C = { n: 0, l: [] }; this.D = {}; return; }
     await this.st.storage.setAlarm(here ? S.made + 24 * HOUR + 1000 : S.end); }
   /* nobody here: how long the room waits for somebody to come back */
   async empty() { const S = this.S; if (!S || this.on().size) return; S.end = Date.now() + (S.m.every(m => m.out) ? 6e5 : 2 * HOUR); await this.st.storage.put('s', S); await this.st.storage.setAlarm(S.end); }
@@ -816,6 +819,8 @@ export class Room {
       const m = { i: ++this.C.n, by: id, x, at: now }; this.C.l = this.C.l.concat(m).slice(-100); await this.st.storage.put('c', this.C); return this.all({ t: 'c', m }); }
     if (b.t === 'del') { const m = this.C.l.find(m => m.i === b.i); if (!m || m.by !== id) return; this.C.l = this.C.l.filter(x => x !== m); await this.st.storage.put('c', this.C); return this.all({ t: 'cd', i: m.i }); }
     if (b.t === 'me') { me.a = (Array.isArray(b.a) ? b.a : []).slice(0, 10).map(x => rs(x, 80)).filter(Boolean); me.cl = b.cl ? 1 : 0; me.v = +b.v || 0; return this.keep(); }
+    if (b.t === 'dis') { this.D[id] = (b.z ? [] : this.D[id] || []).concat(marks(b.h, 700)).slice(0, 3000); await this.st.storage.put('d', this.D);
+      const n = S.q.length; S.q = S.q.filter(q => q.by || !this.hated(q.h)); return S.q.length < n ? this.keep() : undefined; }
     if (b.t === 'inv') { for (const k in S.inv) if (S.inv[k] < now) delete S.inv[k]; const L = Object.keys(S.inv); if (L.length >= 10) delete S.inv[L[0]]; const i = rtok(); S.inv[i] = now + HOUR; await this.st.storage.put('s', S);
       /* an app that knows short links gives the room's name along */
       let c = ''; if (b.s && RID.test(String(b.r)) && this.env.ROOM) try { c = rcode(); const y = await this.env.ROOM.get(this.env.ROOM.idFromName('c:' + c)).fetch('https://room/code', { method: 'POST', body: JSON.stringify({ r: b.r, i, n: me.n }) }); if (y.status !== 200) c = ''; } catch (e) { c = ''; }
@@ -823,14 +828,14 @@ export class Room {
     if (b.t === 'turns') { const f = b.on ? 0 : 1; if (f === (S.free ? 1 : 0)) return; if (f) S.free = 1; else { delete S.free; roomTurns(S); } return this.keep({ k: 'turns', by: id, x: b.on ? 1 : 0 }); }
     if (b.t === 'add') { const x = rsong(b.x, id); if (!x) return; if (S.q.filter(q => q.by === id).length >= 30) return tell({ t: 'no', w: 'many' });
       if (S.q.some(q => q.by && same(q, x))) return tell({ t: 'no', w: 'dup', x: x.t }); S.q = S.q.filter(q => q.by || !same(q, x)); x.id = ++S.sid; if (S.free) S.q.splice(S.q.reduce((n, q, i) => q.by ? i + 1 : n, 0), 0, x); /* after what people picked, before Cyren's */ else S.q.push(x); if (!N && !S.live) this.next(); else roomTurns(S); return this.keep({ k: 'add', by: id, x: x.t }); }
-    if (b.t === 'fill') { const on = this.on(), f = S.m.find(m => on.has(m.id)); if (!f || f.id !== id) return; const n0 = S.sid; for (const y of (Array.isArray(b.l) ? b.l : []).slice(0, 5)) { const x = rsong(y, 0); if (x && S.q.length < 5 && !S.q.some(q => same(q, x)) && !same(N, x)) S.q.push({ ...x, id: ++S.sid }); } if (S.sid === n0) return; if (!N && !S.live) this.next(); return this.keep(); }
+    if (b.t === 'fill') { const on = this.on(), f = S.m.find(m => on.has(m.id)); if (!f || f.id !== id) return; const n0 = S.sid; for (const y of (Array.isArray(b.l) ? b.l : []).slice(0, 5)) { const x = rsong(y, 0), h = marks(y && y.h, 2); if (h.length && this.hated(h)) { tell({ t: 'nope', h: h[0] }); continue; } if (x && h.length) x.h = h; if (x && S.q.length < 5 && !S.q.some(q => same(q, x)) && !same(N, x)) S.q.push({ ...x, id: ++S.sid }); } if (S.sid === n0) return; if (!N && !S.live) this.next(); return this.keep(); }
     const q = S.q.find(q => q.id === b.id);
     if (b.t === 'rm') { if (!q || q.by && q.by !== id) return; S.q = S.q.filter(x => x !== q); roomTurns(S); return this.keep(); }
     /* with 'Take turns' off anybody moves any song: this one goes in front of that one, or last */
     if (b.t === 'mv') { if (!S.free || !q || b.b === q.id) return this.say(null, ws); const L = S.q.filter(x => x !== q), i = L.findIndex(x => x.id === b.b); if (b.b && i < 0) return this.say(null, ws); L.splice(b.b ? i : L.length, 0, q); S.q = L; return this.keep(); }
     if (b.t === 'note') { const y = q || N && N.id === b.id && N; if (!y || y.by !== id) return; y.say = rs(b.say, 60); if (!y.say) delete y.say; return this.keep(); }
     if (b.t === 'ord') { const L = Array.isArray(b.l) ? b.l : [], at = x => { const i = L.indexOf(x.id); return i < 0 ? 1e3 : i; }, mine = S.q.filter(x => x.by === id).sort((a, c) => at(a) - at(c)); S.q = S.q.map(x => x.by === id ? mine.shift() : x); roomTurns(S); return this.keep(); }
-    if (b.t === 'out') { me.out = 1; ws.close(1000, 'bye'); delete me.a; await this.st.storage.put('s', S); this.say({ k: 'out', by: id }); return this.empty(); }
+    if (b.t === 'out') { me.out = 1; ws.close(1000, 'bye'); delete me.a; if (this.D[id]) { delete this.D[id]; await this.st.storage.put('d', this.D); } await this.st.storage.put('s', S); this.say({ k: 'out', by: id }); return this.empty(); }
     /* a station goes on: the song that was on waits where it was. A phone whose Cyren does not know stations would be left in silence, so then it does not start */
     if (b.t === 'live') { const x = rlive(b.x), on = this.on(); if (!x || S.live && S.live.id === x.id) return; if (S.m.some(m => on.has(m.id) && !(m.v >= 2))) return tell({ t: 'no', w: 'old' });
       if (N && N.on) { N.at = Math.max(0, now - N.s); N.on = 0; } S.live = { ...x, i: ++S.sid, by: id }; return this.keep({ k: 'live', by: id, x: x.n }); }
