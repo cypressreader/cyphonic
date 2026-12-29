@@ -1,4 +1,4 @@
-Change this line and push to a claude/ branch to run every test: 21
+Change this line and push to a claude/ branch to run every test: 22
 27 Dec, picks from panel 4, first half
 27 Dec, picks from panel 4, with world music
 27 Dec, picks from panel 4, eight groups
@@ -30,3 +30,4 @@ Change this line and push to a claude/ branch to run every test: 21
 28 Dec, 11.1: a button hidden for a moment gets the keyboard place back
 28 Dec, 11.1: the new check waits for the browser to drop the place
 28 Dec, 11.1: the hidden button check does not race the app
+28 Dec, 11.1: a place left on purpose stays left, even when something is drawn in the same moment
