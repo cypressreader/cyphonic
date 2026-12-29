@@ -703,7 +703,7 @@ async function file(req, rest, env) {
    Whoever came in holds a key of their own for the room (it goes in the socket's protocol, so it is in no address), and can come back with it. The room keeps first names, the line of
    songs, the song that is on with the moment it started, and up to ten favorite artists of each person, which only the phone that fills the gaps is told. No song files, no history.
    Erased ten minutes after the last person left, two hours after the last phone lost touch, and after a day in any case. Phones talk only when something happens: the clock of the
-   song does the rest */
+   song does the rest. 11.2.1: also the last twelve songs (words only, and whether they were skipped), so what comes next goes with them; erased with the room */
 const RMAX = 6, RID = /^[A-Za-z0-9_-]{22}$/, rtok = () => b64(crypto.getRandomValues(new Uint8Array(16)));
 const NEWS = new Map();
 /* 11.2: a short link: ten letters and figures that stand for a room and one invitation to it, kept an hour in an object of their own */
@@ -759,13 +759,15 @@ export class Room {
   say(ev, only) {
     const S = this.S, on = this.on(), f = (S.m.find(m => on.has(m.id)) || {}).id;
     for (const w of this.socks()) { if (only && w !== only) continue; const id = this.id(w);
-      const o = { t: 's', at: Date.now(), you: id, m: S.m.map(m => ({ id: m.id, n: m.n, c: m.c, ...(on.has(m.id) ? { on: 1 } : {}), ...(m.out ? { out: 1 } : {}) })), now: S.now, q: S.q, ...(S.live ? { live: S.live } : {}), ...(S.free ? { free: 1 } : {}), ...(S.m.some(m => m.cl && !m.out) ? { cl: 1 } : {}) };
+      const o = { t: 's', at: Date.now(), you: id, m: S.m.map(m => ({ id: m.id, n: m.n, c: m.c, ...(on.has(m.id) ? { on: 1 } : {}), ...(m.out ? { out: 1 } : {}) })), now: S.now, q: S.q, ...(S.live ? { live: S.live } : {}), ...(S.free ? { free: 1 } : {}), ...(S.h && S.h.length ? { h: S.h } : {}), ...(S.m.some(m => m.cl && !m.out) ? { cl: 1 } : {}) };
+      /* the favorite artists this person shares with somebody here; nobody is told the others */
+      const mine = S.m.find(m => m.id === id), both = []; for (const x of (mine && mine.a) || []) { const w = S.m.find(m => m.id !== id && on.has(m.id) && (m.a || []).some(y => y.toLowerCase() === x.toLowerCase())); if (w) both.push([x, w.id]); } if (both.length) o.both = both;
       if (ev) o.ev = ev; if (id === f) o.fill = S.m.filter(m => on.has(m.id)).map(m => ({ id: m.id, a: m.a || [] }));
       try { w.send(JSON.stringify(o)); } catch (e) {} }
   }
   all(o) { const d = JSON.stringify(o), on = this.on(); for (const w of this.socks()) if (on.has(this.id(w))) try { w.send(d); } catch (e) {} }
   async keep(ev) { await this.st.storage.put('s', this.S); this.say(ev); }
-  next() { const S = this.S; roomTurns(S); const x = S.q.shift() || null; S.now = x && { ...x, s: Date.now() + 700, on: 1 }; S.bad = []; roomTurns(S); }
+  next(sk) { const S = this.S, o = S.now; if (o && sk !== 'bad') S.h = (S.h || []).concat({ t: o.t, a: o.a, by: o.by, ...(sk ? { sk: 1 } : {}) }).slice(-12); roomTurns(S); const x = S.q.shift() || null; S.now = x && { ...x, s: Date.now() + 700, on: 1 }; S.bad = []; roomTurns(S); }
   /* 11.2.1: does anybody here not want this one? h: the marks of a song and its artist. What a person dislikes is kept as marks too, is told to nobody, and goes when they leave */
   hated(h) { const on = this.on(); return !!h && Object.entries(this.D).some(([id, L]) => on.has(+id) && h.some(x => L.includes(x))); }
   person(n) { const S = this.S, c = [0, 1, 2, 3, 4, 5].find(i => !S.m.some(m => m.c === i && !m.out)) || 0, m = { id: ++S.id, k: rtok(), n: rs(n, 30) || 'A friend', c, a: [], j: this.C.n }; S.m.push(m); return m; }
@@ -821,6 +823,8 @@ export class Room {
     if (b.t === 'me') { me.a = (Array.isArray(b.a) ? b.a : []).slice(0, 10).map(x => rs(x, 80)).filter(Boolean); me.cl = b.cl ? 1 : 0; me.v = +b.v || 0; return this.keep(); }
     if (b.t === 'dis') { this.D[id] = (b.z ? [] : this.D[id] || []).concat(marks(b.h, 700)).slice(0, 3000); await this.st.storage.put('d', this.D);
       const n = S.q.length; S.q = S.q.filter(q => q.by || !this.hated(q.h)); return S.q.length < n ? this.keep() : undefined; }
+    /* songs Cyren would suggest: which of them somebody here dislikes (never who) */
+    if (b.t === 'chk') return tell({ t: 'chk', c: +b.c || 0, no: (Array.isArray(b.h) ? b.h : []).slice(0, 20).map((h, i) => this.hated(marks(h, 2)) ? i : -1).filter(i => i >= 0) });
     if (b.t === 'inv') { for (const k in S.inv) if (S.inv[k] < now) delete S.inv[k]; const L = Object.keys(S.inv); if (L.length >= 10) delete S.inv[L[0]]; const i = rtok(); S.inv[i] = now + HOUR; await this.st.storage.put('s', S);
       /* an app that knows short links gives the room's name along */
       let c = ''; if (b.s && RID.test(String(b.r)) && this.env.ROOM) try { c = rcode(); const y = await this.env.ROOM.get(this.env.ROOM.idFromName('c:' + c)).fetch('https://room/code', { method: 'POST', body: JSON.stringify({ r: b.r, i, n: me.n }) }); if (y.status !== 200) c = ''; } catch (e) { c = ''; }
@@ -846,11 +850,11 @@ export class Room {
     if (b.t === 'pause' && N.on) { N.at = Math.max(0, now - N.s); N.on = 0; return this.keep({ k: 'pause', by: id }); }
     /* the first phone on which the song sounds sets the clock, so nobody loses its beginning to a slow start */
     if (b.t === 'began') { const at = +b.at; if (!N.on || N.bg || !(at >= 0 && at < 30)) return; N.bg = 1; N.s = now - at * 1000; return this.keep(); }
-    if (b.t === 'next') { this.next(); return this.keep({ k: 'skip', by: id, x: N.t }); }
+    if (b.t === 'next') { this.next(now - N.s < (N.ms ? N.ms / 2 : 9e4) ? 1 : 0); /* skipped before its middle: not what they were after */ return this.keep({ k: 'skip', by: id, x: N.t }); }
     /* the first phone whose song ran out moves the room on, but not one that hardly played it (a wrong upload): that phone could not play it */
     const gone = now - N.s;
     if (b.t === 'end' && N.on && gone > Math.min(6e4, N.ms ? N.ms / 2 : 3e4)) { this.next(); return this.keep(); }
-    if (b.t === 'end' || b.t === 'bad') { if (!S.bad.includes(id)) S.bad.push(id); if ([...this.on()].every(x => S.bad.includes(x))) { this.next(); return this.keep({ k: 'bad', x: N.t }); } return this.st.storage.put('s', S); }
+    if (b.t === 'end' || b.t === 'bad') { if (!S.bad.includes(id)) S.bad.push(id); if ([...this.on()].every(x => S.bad.includes(x))) { this.next('bad'); return this.keep({ k: 'bad', x: N.t }); } return this.st.storage.put('s', S); }
   }
 }
 
