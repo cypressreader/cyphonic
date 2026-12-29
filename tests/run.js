@@ -3340,8 +3340,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(pl.join(), 'true,true,true,12', 'songs you place in Up next stay where you put them when a new station finishes loading');
     /* 21 Dec: after Tune, another song by the same artist could jump ahead of the one you picked */
     const tn = await S(page, () => { const st = window.__cy.curSt(), was = st.queue.slice(), c = st.queue[3], d = st.queue[5], tag = c.tag, da = d.a, vb = st.vb, dr = st.drop; d.a = c.a; c.tag = 'thumb'; st.queue = [c].concat(st.queue.filter(x => x !== c)); rethink(st, [[c, 1]]);
-      const o = [st.queue[0] === c, st.queue[1] === d]; d.a = da; if (tag === undefined) delete c.tag; else c.tag = tag; st.vb = vb; st.drop = dr; st.queue = was; renderUpNext(); return o; });
-    eq(tn.join(), 'true,true', 'the song you picked stays first, and one like it moves up right behind it');
+      const o = [st.queue[0] === c, st.queue.indexOf(d) === 2 && artistKey(st.queue[1].a) !== artistKey(c.a)]; d.a = da; if (tag === undefined) delete c.tag; else c.tag = tag; st.vb = vb; st.drop = dr; st.queue = was; renderUpNext(); return o; });
+    eq(tn.join(), 'true,true', 'the song you picked stays first, and one by the same artist moves up with one song between (11.2.1)');
     /* take a song out of Up next (looked at, so order4 leaves it alone) */
     await S(page, () => { const s = curSt(); LINE0.set(s.id, new Set(s.queue.map(q => q.k))); }); const q0 = await queue(page);
     const xb = await S(page, () => { const r = document.querySelector('#upnext [data-uqm]').getBoundingClientRect(); return { width: r.width, height: r.height }; }); ok(xb.width >= 44 && xb.height >= 44, 'the More button in Up next is big enough to tap');
