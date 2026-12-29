@@ -762,12 +762,13 @@ export class Room {
       const o = { t: 's', at: Date.now(), you: id, m: S.m.map(m => ({ id: m.id, n: m.n, c: m.c, ...(on.has(m.id) ? { on: 1 } : {}), ...(m.out ? { out: 1 } : {}) })), now: S.now, q: S.q, ...(S.live ? { live: S.live } : {}), ...(S.free ? { free: 1 } : {}), ...(S.h && S.h.length ? { h: S.h } : {}), ...(S.m.some(m => m.cl && !m.out) ? { cl: 1 } : {}) };
       /* the favorite artists this person shares with somebody here; nobody is told the others */
       const mine = S.m.find(m => m.id === id), both = []; for (const x of (mine && mine.a) || []) { const w = S.m.find(m => m.id !== id && on.has(m.id) && (m.a || []).some(y => y.toLowerCase() === x.toLowerCase())); if (w) both.push([x, w.id]); } if (both.length) o.both = both;
-      if (ev) o.ev = ev; if (id === f) o.fill = S.m.filter(m => on.has(m.id)).map(m => ({ id: m.id, a: m.a || [] }));
+      /* a Cyren from before the thumbs (11.2.2) knows a heart */
+      const e = ev && !(mine && mine.v >= 3) && /^(up|down)$/.test(ev.k) ? ev.k === 'up' ? { ...ev, k: 'heart' } : null : ev; if (e) o.ev = e; if (id === f) o.fill = S.m.filter(m => on.has(m.id)).map(m => ({ id: m.id, a: m.a || [] }));
       try { w.send(JSON.stringify(o)); } catch (e) {} }
   }
   all(o) { const d = JSON.stringify(o), on = this.on(); for (const w of this.socks()) if (on.has(this.id(w))) try { w.send(d); } catch (e) {} }
   async keep(ev) { await this.st.storage.put('s', this.S); this.say(ev); }
-  next(sk) { const S = this.S, o = S.now; if (o && sk !== 'bad') S.h = (S.h || []).concat({ t: o.t, a: o.a, by: o.by, ...(sk ? { sk: 1 } : {}) }).slice(-12); roomTurns(S); const x = S.q.shift() || null; S.now = x && { ...x, s: Date.now() + 700, on: 1 }; S.bad = []; roomTurns(S); }
+  next(sk) { const S = this.S, o = S.now; const V = Object.values((o && o.v) || {}).reduce((x, y) => x + y, 0); /* more thumbs up than down, or the other way round */ if (o && sk !== 'bad') S.h = (S.h || []).concat({ t: o.t, a: o.a, by: o.by, ...(V > 0 ? { up: 1 } : sk || V < 0 ? { sk: 1 } : {}) }).slice(-12); roomTurns(S); const x = S.q.shift() || null; S.now = x && { ...x, s: Date.now() + 700, on: 1 }; S.bad = []; roomTurns(S); }
   /* 11.2.1: does anybody here not want this one? h: the marks of a song and its artist. What a person dislikes is kept as marks too, is told to nobody, and goes when they leave */
   hated(h) { const on = this.on(); return !!h && Object.entries(this.D).some(([id, L]) => on.has(+id) && h.some(x => L.includes(x))); }
   person(n) { const S = this.S, c = [0, 1, 2, 3, 4, 5].find(i => !S.m.some(m => m.c === i && !m.out)) || 0, m = { id: ++S.id, k: rtok(), n: rs(n, 30) || 'A friend', c, a: [], j: this.C.n }; S.m.push(m); return m; }
@@ -780,7 +781,7 @@ export class Room {
     const u = new URL(req.url), S = await this.load(), now = Date.now();
     if (u.pathname === '/new') { if (S) return json({ error: 'bad' }, 409); const b = await req.json();
       this.S = { made: now, id: 0, sid: 0, m: [], inv: {}, now: null, q: [], bad: [], end: now + 6e5 }; const m = this.person(b.n), x = rsong(b.now, m.id);
-      if (x) this.S.now = { ...x, id: ++this.S.sid, s: now - Math.min(36e5, Math.max(0, +b.now.pos || 0) * 1000), on: 1, bg: 1 };
+      if (x) this.S.now = { ...x, id: ++this.S.sid, s: now - Math.min(36e5, Math.max(0, +b.now.pos || 0) * 1000), on: 1, ...(b.now.ld ? {} : { bg: 1 }) };
       const l = rlive(b.live); if (l) this.S.live = { ...l, i: ++this.S.sid, by: m.id };
       await this.st.storage.put('s', this.S); await this.st.storage.setAlarm(this.S.end); return json({ k: m.k, id: m.id }); }
     if (u.pathname === '/code') { if (S || await this.st.storage.get('l')) return json({ error: 'bad' }, 409); await this.st.storage.put('l', { ...await req.json(), end: now + HOUR }); await this.st.storage.setAlarm(now + HOUR); return json({ ok: 1 }); }
@@ -816,6 +817,9 @@ export class Room {
     let b; try { b = JSON.parse(d); } catch (e) { return; } if (!b || typeof b !== 'object') return; const N = S.now, tell = o => { try { ws.send(JSON.stringify(o)); } catch (e) {} };
     if (b.t === 'clock') return tell({ t: 'clock', c: +b.c || 0, s: now });
     if (b.t === 'heart') { if (N && b.id === N.id || S.live) this.say({ k: 'heart', by: id }); return; }
+    /* 11.2.2: a thumb, or none any more. The room moves on when everybody here gave the song a thumbs down */
+    if (b.t === 'thumb') { const v = b.v > 0 ? 1 : b.v < 0 ? -1 : 0; if (S.live) { if (v > 0) this.say({ k: 'up', by: id }); return; } if (!N || b.id !== N.id || ((N.v || {})[id] || 0) === v) return;
+      const V = { ...N.v }; if (v) V[id] = v; else delete V[id]; if (Object.keys(V).length) N.v = V; else delete N.v; if (v < 0 && [...this.on()].every(i => V[i] < 0)) { this.next(1); return this.keep({ k: 'down', by: id, x: N.t, all: 1 }); } return this.keep(v ? { k: v > 0 ? 'up' : 'down', by: id } : null); }
     /* the chat: the last hundred messages, kept with the room and erased with it */
     if (b.t === 'say') { const x = [...rs(b.x, 600)].slice(0, 300).join(''); if (!x) return; const L = (this.told.get(id) || []).filter(t => now - t < 5e3); if (L.length >= 5) return tell({ t: 'no', w: 'fast' }); L.push(now); this.told.set(id, L);
       const m = { i: ++this.C.n, by: id, x, at: now }; this.C.l = this.C.l.concat(m).slice(-100); await this.st.storage.put('c', this.C); return this.all({ t: 'c', m }); }

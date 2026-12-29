@@ -1,3 +1,9 @@
+11.2.2
+- Listen together has thumbs up and thumbs down now, in place of the heart. They count as your own like or dislike, and your friend sees which one you gave.
+- One thumbs down doesn't stop the song for the others. When everyone in the room gives it a thumbs down, it moves on.
+- A thumbs up or down also steers what Cyren picks next for the room.
+- Listen together starts with the song you chose, also when it's paused or still loading, and the songs after it go with that song.
+
 11.2.1
 - Listen together keeps the vibe going: Cyren's own picks now follow how the songs you've all been playing sound. Your picks count most, and skipped songs count against that sound.
 - Add a song now starts with three suggestions that fit what everyone has played, and says why each one is there.
