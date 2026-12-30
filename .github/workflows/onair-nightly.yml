@@ -1,5 +1,5 @@
 # 9.9: 'On the air'. Every night, gathers what radio, Apple's chart and listeners' playlists are playing in each of Cyren's
-# 22 curated styles and publishes one file, onair.json, on the 'onair' branch (the app reads it from there). See scripts/onair/build.js.
+# 33 curated styles and publishes one file, onair.json, on the 'onair' branch (the app reads it from there). See scripts/onair/build.js.
 # Only the main version reaches listeners (the nightly schedule always runs main). A run from a work branch publishes to 'onair-test', which
 # the app never reads. The last 14 lists are kept in nights/ on the branch: to undo a bad night, run this by hand from main with its name.
 name: On the air
@@ -21,7 +21,7 @@ concurrency: { group: onair, cancel-in-progress: false }
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 75   # the first night with years asks Apple about up to 300 songs, three seconds apart
+    timeout-minutes: 110   # 33 stations read about 40 radio channels, 60 pages per 15 minutes; the first night with years asks Apple about up to 300 songs, three seconds apart
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -8743,7 +8743,7 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
       const J = o => new Response(JSON.stringify(o), { status: 200 }), dead = process.env.DEAD, BIG = Array.from({ length: 60 }, (_, i) => 'Punk Band ' + i);
       const tr = (t, a) => ({ title: t, title_short: t, artist: { name: a } });
       globalThis.fetch = async (u, o) => { u = String(u);
-        if (/prev\\.json/.test(u)) return J(dead ? { at: 'x', st: Object.fromEntries('S01 S02 S03 S04 S05 S06 S07 S08 S09 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 X1 X3 X4'.split(' ').map(k => [k, { s: [['Old', 'Old Act', 'p']], a: ['Old Act'], n: 9 }])) } : { st: {} });
+        if (/prev\\.json/.test(u)) return J(dead ? { at: 'x', st: Object.fromEntries('S01 S02 S03 S04 S05 S06 S07 S08 S09 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 X1 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15'.split(' ').map(k => [k, { s: [['Old', 'Old Act', 'p']], a: ['Old Act'], n: 9 }])) } : { st: {} });
         if (dead) return new Response('', { status: 500 });
         if (/marketingtools/.test(u)) return J({ feed: { results: [] } });
         if (/xmplaylist/.test(u)) return J({ results: Array.from({ length: 160 }, (_, i) => ({ track: { title: 'Radio ' + i % 40, artists: ['Nobody Radio ' + i % 40] } }))/* each song four times: radio alone would fill half a list */, next: null });
@@ -8756,7 +8756,7 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
         return new Response('', { status: 404 }); };`);
     const run = env => spawnSync(process.execPath, ['-r', W + '/stub.js', path.join(R, 'scripts/onair/build.js')], { env: { ...process.env, PREV: 'http://x/prev.json', OUT: W + '/out/onair.json', ...env }, encoding: 'utf8', timeout: 60000 });
     const r = run(), j = r.status === 0 ? JSON.parse(fs.readFileSync(W + '/out/onair.json', 'utf8')) : { st: {} }, S19 = j.st.S19 || { s: [], g: [] }, T17 = ((j.st.S17 || {}).s || []).map(x => x[0]);
-    ok(r.status === 0 && Object.keys(j.st).length === 22, 'the job runs to the end for 22 stations: ' + (r.stderr || '').slice(0, 200));
+    ok(r.status === 0 && Object.keys(j.st).length === 33, 'the job runs to the end for 33 stations: ' + (r.stderr || '').slice(0, 200));
     ok(S19.s.length > 20 && !S19.s.some(x => x[1] === 'Metal Act') && S19.s.some(x => x[1] === 'Nobody Tagged') && S19.s.some(x => x[1] === 'Metal Act Everyone Names'), 'M9: an artist who shares almost none of the station\'s style is left off; one nobody tagged stays, and so does one a third of the playlists name');
     ok((S19.g || []).some(x => x[0] === 'pop punk' && x[1] > .9) && S19.f >= 0.1 && S19.f <= 0.3 && !S19.a.includes('Metal Act'), 'M1: the list carries the station\'s style words and its own limit: ' + JSON.stringify([S19.g, S19.f]));
     eq(((j.st.S14 || {}).s || []).filter(x => x[2] === 'r').length, 12, 'M9: radio fills a smaller share where its channel is broader than the station');

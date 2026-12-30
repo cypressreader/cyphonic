@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 9.9 'On the air': the nightly job that fills Cyren's 22 curated stations. For each station it reads three kinds of free,
+/* 9.9 'On the air': the nightly job that fills Cyren's 33 curated stations. For each station it reads three kinds of free,
    public lists: what radio channels of that style played over the last day (xmplaylist's open log), Apple's US most-played
    chart filtered by Apple's own genre, and listeners' Deezer playlists of that style. A song counts for more the more lists name
    it; a song only one listener playlist names is left out. Playlists people follow are read first, each listener counts once, and an artist
@@ -22,7 +22,7 @@ const KEEP = 60, NEW = 15, PER_ARTIST = 3, REST = 45, RADIO = 30, PAGES = 5, MIN
    by hand where the usual one turns away artists the station is about, l: the languages the station sings in, w: style words that belong whatever the count (J-pop is the smaller half of its station),
    y: its years (programs4): [from, to, share that may be older, share that may be newer]. NOW: the last five years, and one older classic in eight.
    half (programs2): the promise's parts by name, each [its share of the 60 songs, its own searches, Apple genres and years that prove it]; a song belongs to the part most of its lists
-   were found for, and a part with a year range takes only songs known to be of those years; max: the most songs it may have, those of unknown years with them. mood: what the first ten songs must not be. core: an artist with style words must have
+   were found for, and a part with a year range takes only songs known to be of those years; max: the most songs it may have, those of unknown years with them. few (Broadway): one show's singers, and the most songs they may have together. mood: what the first ten songs must not be. core: an artist with style words must have
    one of these among them, whatever else fits.
    A song whose year nobody knows stays in; under FLOOR songs the years give way, strongest first */
 const YR = new Date().getUTCFullYear(), NOW = [YR - 4, YR, 1 / 8, 0], FLOOR = 40, SIDE = 20;
@@ -49,6 +49,17 @@ const ST = {
   X1: { q: ['reggae classics', 'dancehall', 'roots reggae'], xm: [], ap: ['Reggae'] },
   X3: { q: ['motown', '60s soul', 'classic soul'], xm: ['smokeyssoultown'], y: [1959, 1970, 0, 0] },
   X4: { q: ['island reggae', 'hawaiian reggae', 'modern hawaiian', 'polynesian reggae', 'pacific reggae'], xm: [], core: /island|hawai|polynes|pacific|reggae|maori|samoa|tonga/ },
+  X5: { q: [], xm: ['oneworldradio', 'diplosrevolution'], half: { festival: { n: 42, q: ['edm', 'festival edm', 'edm hits'], xm: 'oneworldradio' }, bass: { n: 16, max: 20, q: ['dubstep', 'dubstep classics', 'future bass'] } }, core: /edm|electro|house|trance|dubstep|bass|dance|big room|techno/ },
+  X6: { q: ['classic rock', '70s rock', 'arena rock'], xm: ['classicrewind', 'classicvinyl'], y: [1965, 1989, 0, 0] },
+  X7: { q: ['corridos tumbados', 'regional mexicano', 'banda sinaloense', 'norteñas'], xm: ['aguila'], ap: ['Música Mexicana', 'Regional Mexicano'], l: 'es' },
+  X8: { q: ['funk classics', '70s funk', '80s r&b', '80s funk'], xm: ['thegroove'], y: [1970, 1989, 0, 0], core: /funk|soul|r ?(and|n)? ?b\b|disco|boogie|quiet storm|new jack/ },
+  X9: { q: [], xm: ['rumbonmusic'], l: 'es', half: { salsa: { n: 26, max: 28, q: ['salsa clasica', 'salsa romantica'], xm: 'rumbonmusic' }, bachata: { n: 18, max: 20, q: ['bachata', 'bachata romantica', 'bachata clasica'] }, merengue: { n: 14, max: 18, q: ['merengue', 'merengue clasico', 'merengue 90s'] } }, core: /salsa|bachata|merengue|tropical|son cubano|mambo|latin/ },
+  X10: { q: ['blues classics', 'chicago blues', 'electric blues', 'delta blues'], xm: ['bbkingsbluesville'], core: /blues/ },
+  X11: { q: ['bluegrass', 'bluegrass classics', 'newgrass'], xm: ['bluegrassjunction'], core: /bluegrass|newgrass|old ?time|americana|country|folk/ },
+  X12: { q: ['2000s pop', '2000s hits', 'y2k pop'], xm: ['pop2k'], y: [1999, 2010, 0, 0] },
+  X13: { q: ['chill electronic', 'downtempo', 'chillout electronic', 'trip hop'], xm: ['siriusxmchill'], core: /electro|downtempo|chill|trip ?hop|ambient|house|idm|dance/, mood: 'loud' },
+  X14: { q: ['broadway musicals', 'broadway', 'movie musicals', 'show tunes'], xm: ['onbroadway'], few: [/odom|miranda|phillipa soo|groff|goldsberry|christopher jackson|diggs|cephas|hamilton/i, 6] },
+  X15: { q: ['rock en español', 'rock latino', 'rock en tu idioma'], xm: ['lakueva'], l: 'es', core: /rock|punk|ska|new wave|alternativ/ },
 };
 for (const d of Object.values(ST)) for (const h of Object.values(d.half || {})) { d.q = d.q.concat(h.q); if (h.ap) d.ap = (d.ap || []).concat(h.ap) }
 /* the app's own words for a holiday song (HOLT in www/index.html), so both sides always agree */
@@ -236,7 +247,7 @@ async function main() {
   for (const [id, d] of Object.entries(ST)) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(id)) { if (prev.st[id]) out.st[id] = prev.st[id]; continue }  /* a trial of a few stations */
     const S = new Map(), add = (t, a, w, ty, cv, lg, tid, x = {}) => {
-      t = label(undup(String(t || '').replace(/\s*\(\d\d\)$/, ''))); a = credit(a);  /* radio logs write the year after a title: 'Cars (80)' */
+      t = label(undup(String(t || '').replace(/^#\d+\s+/, '').replace(/\s*\((\d\d|played by [^)]*)\)?$/i, ''))); a = credit(a);  /* radio logs write the year after a title, 'Cars (80)', and a countdown its place before it, '#1 Levels' */
       if (!t || !a || HOL.test(t) || (HOLA.test(t) && !/three dog night/i.test(a)) || BAD.test(t) || /live@/i.test(t + a) || /^(various( artists)?|anon(ymous)?|traditional)$/i.test(a) || (id !== 'S17' && /\b(philharmonic|symphony) orchestra\b/i.test(t))) return; const k = key(t, a); if (!k || k.startsWith('|')) return;
       const c = S.get(k) || { t, a, w: 0, by: {} }; c.w += w; c.by[ty] = (c.by[ty] || 0) + w; c.cv = c.cv || cv; c.tid = c.tid || tid; if (lg) { c.lg = c.lg || {}; c.lg[lg] = (c.lg[lg] || 0) + 1 } c.s = c.s || x.s; c.aid = c.aid || x.aid; if (x.half) { c.half = c.half || {}; c.half[x.half] = (c.half[x.half] || 0) + w } S.set(k, c);
     };
@@ -270,7 +281,7 @@ async function main() {
     if (ok.length < KEEP) ok.push(...all.filter(([, c]) => c.w < 2).slice(0, KEEP - ok.length));
     const P = prev.st[id] || {}, was = new Set((P.s || []).map(x => key(label(undup(x[0])), credit(x[1])))), rest = new Set(P.r || []);
     const ty = c => Object.entries(c.by).sort((a, b) => b[1] - a[1])[0][0];
-    const pick = [], got = new Set(), works = new Set(), per = {}, nh = {}; let nr = 0;
+    const pick = [], got = new Set(), works = new Set(), per = {}, nh = {}; let nr = 0, nw = 0;
     const home = c => (Object.entries(c.half || {}).sort((a, b) => b[1] - a[1])[0] || [''])[0];
     /* side: which side of the station's years a song falls on (0 inside or unknown); each side has its share. floor: fill to FLOOR whatever the year */
     const side = k => { const Y = yr.of(k, d.y !== NOW); return in1(d, Y) ? 0 : Y < d.y[0] ? 1 : 2 }, out1 = [0, 0, 0]; let floor = false;
@@ -278,8 +289,8 @@ async function main() {
     const lang = (c, k) => { if ((d.l || '').includes(' ')) return tongue(c, sw.tags[norm(lead(c.a))]); const p = home(c); if (!p) return ''; const Y = d.half[p].y; return !Y || (yr.of(k, true) >= Y[0] && yr.of(k, true) <= Y[1]) ? p : '' };
     const take = (L, max, cap = d.r || RADIO, only) => { for (const [k, c] of L) {
       if (pick.length >= max) return; const a = norm(lead(c.a)), r = ty(c) === 'r', o = side(k);
-      if (got.has(k) || works.has(work(c.t)) || (per[a] || 0) >= PER_ARTIST || (r && nr >= cap) || (only && !only(k, c))) continue; const h = home(c); if (h && nh[h] >= (d.half[h].max || KEEP)) continue;
-      if (o && !floor && out1[o] >= Math.round(KEEP * d.y[1 + o])) continue; out1[o]++;
+      if (got.has(k) || works.has(work(c.t)) || (per[a] || 0) >= PER_ARTIST || (r && nr >= cap) || (only && !only(k, c))) continue; const one = d.few && d.few[0].test(c.a); if (one && nw >= d.few[1]) continue; const h = home(c); if (h && nh[h] >= (d.half[h].max || KEEP)) continue;
+      if (o && !floor && out1[o] >= Math.round(KEEP * d.y[1 + o])) continue; out1[o]++; nw += one ? 1 : 0;
       got.add(k); works.add(work(c.t)); per[a] = (per[a] || 0) + 1; nr += r; nh[h] = (nh[h] || 0) + 1; pick.push([k, c]);
     } };
     /* about three quarters stay (the strongest of last night's that are still named somewhere), then new ones; a song that just left
