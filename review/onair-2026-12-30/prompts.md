@@ -26,22 +26,22 @@ A square album-cover illustration on a near-black background. One centered symbo
 
 A square album-cover illustration on a near-black background. One centered symbol: an old twin-bell alarm clock leaning against a resonator guitar, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: deep cobalt and pale ice blue, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
 
-## X11 Banjo Holler (suggested): Bluegrass
+## X11 Banjo Holler: Bluegrass
 
 A square album-cover illustration on a near-black background. One centered symbol: a banjo in front of two rolling mountain ridges, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: moss green and honey gold, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
 
-## X12 Flip Phone Summer (suggested): 2000s pop
+## X12 Flip Phone Summer: 2000s pop
 
 A square album-cover illustration on a near-black background. One centered symbol: an open early-2000s flip phone with a small sun rising from its screen, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: bubblegum pink and sky blue, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
 
-## X13 After the Afterparty (suggested): Chill electronic
+## X13 After the Afterparty: Chill electronic
 
 A square album-cover illustration on a near-black background. One centered symbol: a pair of over-ear headphones resting around a low rising sun, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: soft lavender and pale peach, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
 
-## X14 Curtain Up (suggested): Broadway and movie musicals
+## X14 Curtain Up: Broadway and movie musicals
 
 A square album-cover illustration on a near-black background. One centered symbol: a pair of theater curtains drawn open around a single spotlight beam, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: crimson and warm gold, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
 
-## X15 Grito Eléctrico (suggested): Latin rock
+## X15 Grito Eléctrico: Latin rock
 
 A square album-cover illustration on a near-black background. One centered symbol: an electric guitar crossed by a lightning bolt, with an agave plant growing from its base, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: hot red and electric green, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
