@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-VLxCy+VgYvZYDi4eg8Bsu8AwlSk49SlZNM500XKSD6w=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-IBiDlaL1EGaQv95+vDZaY14M0Q6lKQWyx2lv5QgbKNE=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1519,7 +1519,7 @@ $('oopsA').onclick=()=>{if(navigator.onLine===false){say('Connect to the interne
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    What it learns is kept on the device (localStorage) and, joined, with the listener's account (syncRun). */
-const APP_LABEL='11.2.2';
+const APP_LABEL='11.3';
 /* what is new in this version, line by line: filled in from whats-new.txt when the Android app is built (scripts/prepare_android.py) */
 const NEWS=[];
 const CP_REPO='';/* the Android build fills this in with owner/repo */
@@ -7147,7 +7147,7 @@ function wishOf(v){const q=norm(v),R=WISH.find(r=>r[0].test(q));if(!R)return nul
  let x=q;for(const r of WISH)x=x.replace(new RegExp(r[0].source,'g'),' ');if(!x.split(' ').every(w=>!w||WISHF.test(w)||tagRows(w).some(t=>norm(t.tag)===w)))return null;
  const m=R[1]&&moodSeeds().length>=2;return {bare:!q.includes(' '),rows:(m?[['mood',R[1]]]:[]).concat(R[2]&&(!m||R[3])?[['air',R[2]]]:[])}}
 const srPic=s=>()=>`<span class="cov"><img src="covers/${s}.webp" alt=""></span>`,
- wishRow=([k,id])=>{const x=(k==='mood'?MOODS:ONAIR).find(r=>r[0]===id);return {type:'loc',own:0,kind:k,id,name:x[1],sub:(k==='mood'?'A mood. '+x[3]:'On the air. '+x[2]),cov:srPic(k==='mood'?id:'air-'+id),x}};
+ wishRow=([k,id])=>{const x=(k==='mood'?MOODS:ONAIR).find(r=>r[0]===id);return {type:'loc',own:0,kind:k,id,name:x[1],sub:(k==='mood'?'A mood. '+x[3]:'On the air. '+x[2]),cov:srPic(k==='mood'?id:airCov(id)),x}};
 function srLoc(v,late){
  const q=norm(v),C=[];if(q.length<2){sLoc=[]}else{const W=wishOf(v);if(W&&!W.bare)W.rows.forEach((r,i)=>C.push(Object.assign(wishRow(r),{f:5+i})));
   const add=(own,kind,id,name,sub,cov,x,n,by)=>{const g=by?wordFit(by,q):9,f=Math.min(wordFit(name,q),g<9?Math.max(g,4):9);/* by: its artist fits, after every name that does */if(f<9)C.push({own,kind,id,name,sub,cov,x,f:f*10+n+(own?0:.5)})};
@@ -7156,7 +7156,7 @@ function srLoc(v,late){
    const n=plTracks(p).length;if(n)add(1,'pl',p.id,p.name,'Your playlist. '+(n===1?'1 song':n+' songs'),()=>covOf(p),p,1)}
   for(const k in DB.liked){const l=DB.liked[k];add(1,'like',k,l.t,l.a+'. You like it',()=>`<span class="cov">${thumbOf({a:l.a,art:l.art})}</span>`,l,4,l.a)}
   const pic=srPic;
-  for(const r of ONAIR)add(0,'air',r[0],r[1],'On the air. '+r[2],pic('air-'+r[0]),r,1);
+  for(const r of ONAIR)add(0,'air',r[0],r[1],'On the air. '+r[2],pic(airCov(r[0])),r,1);
   if(moodSeeds().length>=2)for(const m of MOODS)add(0,'mood',m[0],m[1],'A mood. '+m[3],pic(m[0]),m,1);
   for(const w of WORLD)add(0,'world',w[0],w[1],'Its top 100 today',pic('w-'+w[0]),w,2);
   /* a slip is only forgiven when nothing fits as typed: not here, and not in all music either, so it waits for that answer (late) */
@@ -7400,7 +7400,7 @@ function stCover(st){if(st.cvo)return st.cvo;const id=a=>{const d=artAt(a,300);r
 const MIXC={wk:'weekly',gems:'gems',forgot:'forgot',fresh:'fresh','mix:all':'daily'};for(const f of ['rock','pop','hiphop','soul','country','dance','jazz','classical','latin','reggae','gospel'])MIXC['mix:'+f]=f;for(const f of ['wind','chill','focus','happy','drive','workout','deep','new'])MIXC['mood:'+f]=f;
 const mixKey=x=>x.sk==='gems'?'gems':x.id==='forgot'||x.id==='wk'||x.id==='fresh'?x.id:x.sk||'';
 const mixImg=(k,cls,name)=>MIXC[k]?`<span class="${cls||'cov'} mixc" aria-hidden="true"><img src="covers/${MIXC[k]}.webp" alt="" loading="lazy" decoding="async">${name?`<b>${esc(name)}</b>`:''}</span>`:'';
-function symCov(x,cls){if(x.air)return `<span class="${cls||'cov'} mixc" aria-hidden="true"><img src="covers/air-${esc(x.air)}.webp" alt="" loading="lazy" decoding="async"></span>`;{const m=mixImg(mixKey(x),cls);if(m)return m}let sym=null;try{sym=x.sk&&/^mood:/.test(x.sk)?MOODC[x.sk.slice(5)]:x.sk==='gems'?['#d8b43c','#5a4410',DI.gems]:x.id==='forgot'?['#c98a5a','#5a2f14',DI.wk]:/^mix:/.test(x.sk||'')?['#3a9fb0','#123f4a',DI.next]:null}catch(e){}
+function symCov(x,cls){if(x.air)return `<span class="${cls||'cov'} mixc" aria-hidden="true"><img src="covers/${esc(airCov(x.air))}.webp" alt="" loading="lazy" decoding="async"></span>`;{const m=mixImg(mixKey(x),cls);if(m)return m}let sym=null;try{sym=x.sk&&/^mood:/.test(x.sk)?MOODC[x.sk.slice(5)]:x.sk==='gems'?['#d8b43c','#5a4410',DI.gems]:x.id==='forgot'?['#c98a5a','#5a2f14',DI.wk]:/^mix:/.test(x.sk||'')?['#3a9fb0','#123f4a',DI.next]:null}catch(e){}
  return sym&&sym[2]&&!(/^mix:/.test(x.sk||'')&&covArts(x).length>=4)?`<span class="${cls||'cov'} sym" style="--m1:${sym[0]};--m2:${sym[1]}" aria-hidden="true">${sym[2]}</span>`:''}
 function covArts(x){const seen=new Set(),arts=[];for(const t of [x.now,...(x.past||[]).slice().reverse(),...(x.queue||[])]){const a=t&&t.it&&t.it.art;if(a&&!seen.has(a)){seen.add(a);arts.push(a)}if(arts.length>=4)break}return arts.length||!Array.isArray(x.cov)?arts:x.cov.slice(0,4)}
 function covOf0(x){
@@ -8679,7 +8679,9 @@ async function nextDoorStation(g){
    playing in each style, gathered every night by scripts/onair/build.js (a GitHub job) into one public file; about a quarter of each
    list is new each night. A station plays one song in two from its list and the rest from music like it, tuned the usual way.
    Shown on Explore (all, yours first) and three on Home, chosen by the artists you play and like */
-const ONAIR=[['S01','Afterglow Freeway','Night-drive synths from the 80s'],['S02','Porch Light Static','Folk and dusty country rock'],['S03','Basement Sunday','90s alt-rock and the bands it raised'],['S04','Midnight Silk','Slow-burn R&B for after dark'],['S05','Chrome Heart Club','Dance-pop, house and disco'],['S06','Low Tide Radio','Dream pop and shoegaze'],['S07','Gold Thread','70s soft rock and songwriters'],['S08','Second Sun','Afrobeats and amapiano'],['S09','Concrete Choir','Today’s hip‑hop'],['S10','Cassette Cypher','90s and 2000s hip‑hop'],['S11','¡Tranquila Mami!','Reggaeton and Latin pop'],['S13','Tailgate Sunset','Today’s country'],['S14','Polaroid Pop','Bright indie pop'],['S15','Black Static','Metal and hard rock'],['S16','Blue Hour Room','Jazz after sunset'],['S17','Score & Strings','Classical and film scores'],['S18','Rainy Window Beats','Lo-fi beats to drift to'],['S19','Skate Park Heartbreak','Pop-punk and emo'],['S20','Pastel Arcade','K-pop and J-pop'],['X1','Welcome to Jamrock','Reggae, dub and dancehall'],['X3','Soul Glo','60s soul and Motown'],['X4','Island Vibes','Hawaiian and Pacific island reggae']];
+const ONAIR=[['S01','Afterglow Freeway','Night-drive synths from the 80s'],['S02','Porch Light Static','Folk and dusty country rock'],['S03','Basement Sunday','90s alt-rock and the bands it raised'],['S04','Midnight Silk','Slow-burn R&B for after dark'],['S05','Chrome Heart Club','Dance-pop, house and disco'],['S06','Low Tide Radio','Dream pop and shoegaze'],['S07','Gold Thread','70s soft rock and songwriters'],['S08','Second Sun','Afrobeats and amapiano'],['S09','Concrete Choir','Today’s hip‑hop'],['S10','Cassette Cypher','90s and 2000s hip‑hop'],['S11','¡Tranquila Mami!','Reggaeton and Latin pop'],['S13','Tailgate Sunset','Today’s country'],['S14','Polaroid Pop','Bright indie pop'],['S15','Black Static','Metal and hard rock'],['S16','Blue Hour Room','Jazz after sunset'],['S17','Score & Strings','Classical and film scores'],['S18','Rainy Window Beats','Lo-fi beats to drift to'],['S19','Skate Park Heartbreak','Pop-punk and emo'],['S20','Pastel Arcade','K-pop and J-pop'],['X1','Welcome to Jamrock','Reggae, dub and dancehall'],['X3','Sweet Soul Jukebox','60s soul and Motown'],['X4','Island Vibes','Hawaiian and Pacific island reggae'],['X5','Wait for the Drop','EDM anthems, bass and dubstep'],['X6','Lighters Up','Classic rock, 60s to 80s'],['X7','Botas y Luna','Corridos, banda and norteño'],['X8','Soul Glo','Funk and 80s R&B'],['X9','Azúcar Social','Salsa, bachata and merengue'],['X10','Woke Up This Morning','Blues, from the Delta to Chicago'],['X11','Banjo Holler','Bluegrass, old and new'],['X12','Flip Phone Summer','2000s pop hits'],['X13','After the Afterparty','Chill electronic and trip-hop'],['X14','Curtain Up','Broadway and movie musicals'],['X15','Grito Eléctrico','Latin rock, rock en español']];
+/* X3's picture went to X8 with its name (30 Dec): its new one has its own file name, or a browser would show the old one for a month */
+const airCov=id=>'air-'+(id==='X3'?'X3b':id);
 const AIRURL='https://raw.githubusercontent.com/cypressreader/cyphonic/onair/onair.json',AIRW={r:'On the radio this week',c:'On the charts now',p:'In listeners’ playlists',n:'New from an artist on the list'};
 let AIRD=null;
 /* a list from the night before is asked about again after an hour, so tonight's is not missed for six */
@@ -8693,10 +8695,10 @@ function airFit(id){const d=AIRD&&AIRD.st[id];if(!d)return -1;let f=0;const seen
 function airNew(id){const n=AIRD&&AIRD.day,S=n&&nowMs()/DAY-n<2&&(AIRD.st[id]||{}).s;if(!S||DB.stations.some(s=>s.sk==='air:'+id&&s.airAt===AIRD.at))return '';
  const old=new Set(S.filter(x=>x[5]!==n).map(x=>lead1(x[1]))),x=S.find(x=>x[5]===n&&x[1].length<29&&!/,|\bfeat|\bft\b/i.test(x[1])&&!old.has(lead1(x[1]))&&!DB.banned[artistKey(x[1])]&&!((DB.artists[artistKey(x[1])]||{}).w<0));return x?x[1]:''}
 /* look2, 27 Dec: the kind of music always, and under it who is new tonight */
-const airTile=(r,nu=airNew(r[0]))=>`<div class="airw"><button class="stile air" data-air="${r[0]}"><span class="cov" aria-hidden="true"><img src="covers/air-${r[0]}.webp" alt="" loading="lazy" decoding="async"></span><span><b>${esc(r[1])}</b><small>${esc(r[2])}</small>${nu?`<small class="nt">New: ${esc(nu)}</small>`:''}</span></button>${airBtn(r)}</div>`;
-const AIRWIDE=['S05','S09','S13','X3','S07','S03','S01','S04','S11','S14','X4','S16','X1'],wide5=()=>innerWidth>=680;let AIRL=[];
+const airTile=(r,nu=airNew(r[0]))=>`<div class="airw"><button class="stile air" data-air="${r[0]}"><span class="cov" aria-hidden="true"><img src="covers/${airCov(r[0])}.webp" alt="" loading="lazy" decoding="async"></span><span><b>${esc(r[1])}</b><small>${esc(r[2])}</small>${nu?`<small class="nt">New: ${esc(nu)}</small>`:''}</span></button>${airBtn(r)}</div>`;
+const AIRWIDE=['S05','S09','S13','X6','X12','X3','S07','S03','S01','S04','S11','X8','X5','S14','X4','S16','X1'],wide5=()=>innerWidth>=680;let AIRL=[];
 {let was=wide5();addEventListener('resize',()=>{if(wide5()!==was){was=wide5();renderExplore()}})}
-const airSheet=()=>`<ul class="list airl">${AIRL.map(r=>`<li><button class="row" data-air="${r[0]}"><span class="thumb"><img src="covers/air-${r[0]}.webp" alt="" loading="lazy" decoding="async"></span><span class="meta"><b>${esc(r[1])}</b><small>${esc(r[2])}</small></span>${svgPlay}</button>${airBtn(r)}</li>`).join('')}</ul>`;
+const airSheet=()=>`<ul class="list airl">${AIRL.map(r=>`<li><button class="row" data-air="${r[0]}"><span class="thumb"><img src="covers/${airCov(r[0])}.webp" alt="" loading="lazy" decoding="async"></span><span class="meta"><b>${esc(r[1])}</b><small>${esc(r[2])}</small></span>${svgPlay}</button>${airBtn(r)}</li>`).join('')}</ul>`;
 /* M11, start2: one optional step on a brand-new phone: tap three artists, and a station made from them starts. The twelve names are fixed (one for each of the
    widest styles, with the kinds of music each one sits near), so they are there from the first moment and never move. A tap counts as liking them, which orders On the
    air and opens the moods. Never shown once there is a station, a like or a play, or after 'Not now' */
@@ -8730,6 +8732,7 @@ function pickStart(){const L=PICK.slice(),near=(a,b)=>{const s=n=>PICKS.find(x=>
    page; after that it holds still until you come back to it */
 let AIRHOLD=false,airTo=0;for(const e of ['pointerdown','keydown'])addEventListener(e,()=>{if(curView==='start'||curView==='explore')AIRHOLD=true},{capture:true,passive:true});addEventListener('hashchange',()=>{AIRHOLD=false},true);
 function renderAir(){
+ for(const s of DB.stations)if(s.sk==='air:X3'&&s.name==='Soul Glo'){s.name='Sweet Soul Jukebox';saveLazy()}
  if(!AIRD||nowMs()-airTo>airTtl()){const first=!AIRD;airTo=nowMs();airData().then(j=>{$('v-start').classList.toggle('airoff',!j);if(!j)airTo=0;else renderAir()});
   if(first){const o=DB.airo||{},rank=r=>{const i=(o.l||AIRWIDE).indexOf(r[0]);return i<0?99:i};airDraw(ONAIR.slice().sort((a,b)=>rank(a)-rank(b)),!!o.k);renderPick();return}}
  /* speed8: a list more than 36 hours old says which night it is from, and a newer one is asked for */

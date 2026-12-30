@@ -8613,8 +8613,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForSelector('#airTiles [data-air]', { timeout: 8000 });
     const ids = await S(page, () => [...document.querySelectorAll('#airTiles [data-air]')].map(b => b.dataset.air));
     eq(ids.slice().sort().join(','), 'S01,X3', 'only stations the night\'s file has songs for show on Explore');
-    ok(await S(page, () => { const b = document.querySelector('#airTiles [data-air=X3]'); return b.textContent.includes('Soul Glo') && b.querySelector('img').getAttribute('src') === 'covers/air-X3.webp'; }), 'a tile has its name, its line and its picture');
+    ok(await S(page, () => { const b = document.querySelector('#airTiles [data-air=X3]'); return b.textContent.includes('Sweet Soul Jukebox') && b.querySelector('img').getAttribute('src') === 'covers/air-X3b.webp'; }), 'a tile has its name, its line and its picture');
     ok(await S(page, () => !document.getElementById('airHome').hidden && document.querySelectorAll('#airHomeT [data-air]').length === 2), 'Home shows the top picks (up to 3)');
+    { const w = await S(page, async () => { const miss = []; for (const r of ONAIR) { const im = new Image(); im.src = 'covers/' + airCov(r[0]) + '.webp'; await im.decode().catch(() => miss.push(r[0])); } const k = DB.stations; DB.stations = [{ id: 'q', sk: 'air:X3', air: 'X3', name: 'Soul Glo', seeds: [] }, { id: 'z', sk: 'air:X8', air: 'X8', name: 'Soul Glo', seeds: [] }]; renderAir(); const n = DB.stations.map(x => x.name).join(); DB.stations = k; return [ONAIR.length, new Set(ONAIR.map(r => r[1])).size, miss.join(), n]; });
+      eq(w.join('|'), '33|33||Sweet Soul Jukebox,Soul Glo', '33 stations, each with its own name and a picture that opens; a saved 60s soul station takes its new name'); }
     await page.click('#airTiles [data-air=S01]');
     await page.waitForFunction(() => { const s = window.__cy.curSt(); return s && s.sk === 'air:S01' && s.now && s.queue.length >= 8; }, null, { timeout: 10000 });
     const r = await S(page, () => { const s = window.__cy.curSt(), L = [s.now].concat(s.queue); return { name: s.name, air: L.filter(x => x.src === 'air').length, n: L.length, first: s.now.src, why: L.filter(x => x.src === 'air').map(x => whyText ? whyText(s, x) : '').slice(0, 3) }; });
