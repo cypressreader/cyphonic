@@ -14,9 +14,9 @@ A square album-cover illustration on a near-black background. One centered symbo
 
 A square album-cover illustration on a near-black background. One centered symbol: a single embroidered cowboy boot standing in front of a large crescent moon, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: warm gold and turquoise, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
 
-## X8 Velvet Bassline: Funk and 80s R&B
+## X3 Sweet Soul Jukebox: 60s soul and Motown (X8, funk and 80s R&B, is now Soul Glo with the picture X3 had)
 
-A square album-cover illustration on a near-black background. One centered symbol: a curvy electric bass guitar standing upright, its strings rippling into a smooth sound wave, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: deep purple and warm magenta, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
+A square album-cover illustration on a near-black background. One centered symbol: a classic rounded 1960s jukebox with a glowing arched top and a vinyl record visible inside, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: rose pink and champagne gold, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
 
 ## X9 Azúcar Social: Salsa, bachata and merengue
 
