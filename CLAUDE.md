@@ -11,6 +11,9 @@ push `HANDOFF.md` to `claude/next`, then give him ONE code block to paste, start
 
 `Cyren, the music app (repo cypressreader/cyphonic, NOT CyPress): add that repo if it isn't attached, checkout its branch claude/next, read its CLAUDE.md and HANDOFF.md, and Continue.`
 
+The chat it continues in is always titled exactly `Cyren` (David, 30 Dec 2026: 'make it so the chat is called Cyren when handing off so I don't get confused').
+A new chat checks its own title on its first turn and sets it with `set_session_title` if it is anything else.
+
 His third app is **Sketch Stack!**, a block game: repo `cypressreader/sketch-stack`, branch `main`. If he names that one or CyPress,
 attach its repo and follow its own CLAUDE.md; do not start work here.
 
