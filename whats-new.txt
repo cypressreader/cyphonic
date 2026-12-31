@@ -1,3 +1,6 @@
+11.5.1
+- In a listening party, Next, Back and Back to songs now work even when your phone's connection dropped without Cyren noticing. It reconnects and does what you tapped, once.
+
 11.5
 - Three new On the air stations, each with Tune in: Gold School (old school hip-hop, 1979 to 1992), Poppin' Eras (pop from the 80s to today) and School of Rock (rock and alternative from the 70s to today).
 - In a listening party, thumbs down plays you a different song until the party's next one starts. Only your phone changes, and nobody else is told. Tap Back to rejoin the party's song.
