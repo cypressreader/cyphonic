@@ -8758,7 +8758,7 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
         return new Response('', { status: 404 }); };`);
     const run = env => spawnSync(process.execPath, ['-r', W + '/stub.js', path.join(R, 'scripts/onair/build.js')], { env: { ...process.env, PREV: 'http://x/prev.json', OUT: W + '/out/onair.json', ...env }, encoding: 'utf8', timeout: 60000 });
     const r = run(), j = r.status === 0 ? JSON.parse(fs.readFileSync(W + '/out/onair.json', 'utf8')) : { st: {} }, S19 = j.st.S19 || { s: [], g: [] }, T17 = ((j.st.S17 || {}).s || []).map(x => x[0]);
-    ok(r.status === 0 && Object.keys(j.st).length === 33, 'the job runs to the end for 33 stations: ' + (r.stderr || '').slice(0, 200));
+    ok(r.status === 0 && Object.keys(j.st).length === 36, 'the job runs to the end for 36 stations: ' + (r.stderr || '').slice(0, 200));
     ok(S19.s.length > 20 && !S19.s.some(x => x[1] === 'Metal Act') && S19.s.some(x => x[1] === 'Nobody Tagged') && S19.s.some(x => x[1] === 'Metal Act Everyone Names'), 'M9: an artist who shares almost none of the station\'s style is left off; one nobody tagged stays, and so does one a third of the playlists name');
     ok((S19.g || []).some(x => x[0] === 'pop punk' && x[1] > .9) && S19.f >= 0.1 && S19.f <= 0.3 && !S19.a.includes('Metal Act'), 'M1: the list carries the station\'s style words and its own limit: ' + JSON.stringify([S19.g, S19.f]));
     eq(((j.st.S14 || {}).s || []).filter(x => x[2] === 'r').length, 12, 'M9: radio fills a smaller share where its channel is broader than the station');
@@ -8933,6 +8933,16 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     eq(JSON.stringify(r), JSON.stringify({ fit: 2, len: 10, old: null, key: 7, kept: 7, rank: '5,0,2' }), 'two dance songs that match get the long blend, a list without the numbers still works, and your own version keeps tonight’s ranking');
     eq(await S(page, () => { const was = CACHE.get('onair', 'v'), t = st => { CACHE.set('onair', 'v', { at: new Date(nowMs() - 36e5).toISOString(), st }); return airTtl() / 6e4; }, all = Object.fromEntries(ONAIR.map(r => [r[0], {}])), r = [t(all)]; delete all.X5; r.push(t(all)); CACHE.set('onair', 'v', was); return r.join(); }), '360,30', 'a phone whose list lacks a new station asks again after half an hour, not six');
     await ctx.close();
+  };
+  tests['30 Dec: Tune in from the list of all stations, with a station on: the list closes as it is, no other page shows in it'] = async () => {
+    const at = Date.now() - (3 * 240 + 100) * 1000, mk = (a, b) => ({ s: mock.CAT.slice(a, b).map(x => [x.t, x.a, 'p', '', 1984, 1, 240]), a: mock.CAT.slice(a, a + 6).map(x => x.a), n: 5 }), list = { at: new Date(at).toISOString(), day: Math.floor(at / 864e5), st: { S01: mk(30, 60), X3: mk(70, 100) } };
+    const { ctx, page } = await ytOpen({ hash: '#explore' }); await ctx.route(/onair\/onair\.json/, x => x.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(list) }));
+    await page.reload(); await ytStandIn(page); await page.waitForSelector('#airTiles [data-airlive=S01]'); await page.click('#airTiles [data-airlive=S01]'); await page.waitForFunction(() => curSt() && curSt().id === 'airlive' && curSt().air === 'S01' && curSt().now && !loadingNow, null, { timeout: 12000 });
+    await page.click('#npClose'); await page.waitForSelector('#v-explore.on'); await S(page, () => { const b = document.querySelector('[data-airall]'); b.hidden = false; b.click(); }); await page.waitForSelector('#sheet.show [data-airlive=X3]:not([hidden])');
+    ok(await S(page, () => document.querySelector('#sheetBody [data-airlive=X3]').getAttribute('aria-label').startsWith('Tune in: Sweet Soul Jukebox. Now: ')), 'the button says which station');
+    await S(page, () => { window.__sw = []; new MutationObserver(() => __sw.push($('sheetBody').innerText.slice(0, 80))).observe($('sheetBody'), { childList: true }); });
+    await page.click('#sheetBody [data-airlive=X3]'); await page.waitForFunction(() => curSt().air === 'X3' && curSt().now && !loadingNow, null, { timeout: 12000 }); await sleep(400);
+    eq(await S(page, () => JSON.stringify([__sw, saveN, sheetOpen()])), '[[],25,false]', 'the list slid away unchanged, and how many songs to save is as it was'); await ctx.close();
   };
   tests['27 Dec: Live on an On the air station joins the song that is on by the clock, the same on two phones, and Next plays your own version (wild2)'] = async () => {
     /* thirty songs of 240 seconds since the list was made; right now the fourth is 100 seconds in. X3 has no lengths, as in a list from an older job */

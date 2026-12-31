@@ -6386,7 +6386,7 @@ $('sheetBody').addEventListener('click',e=>{
  if(act==='lkplay'||act==='lkshuf'){likedPlay(act==='lkshuf');return}
  if(act==='saveall'){saveAllLiked();return}
  if(act==='saveheard'){savePlaylist(st,'heard');return}
- const sn=e.target.closest('[data-n]');if(sn&&st){saveN=+sn.dataset.n;resheet(stationSheet());return}
+ /* 30 Dec: only on the station's own page. A Tune in button in the list of stations once carried data-n too, and that page flashed up as the list closed */const sn=sheetKind==='station'&&e.target.closest('[data-n]');if(sn&&st){saveN=+sn.dataset.n;resheet(stationSheet());return}
  if(act==='lateundo'){lateDo();return}
  if(act==='dis'){const f=DIS&&DIS[o.dataset.f];closeSheet();if(f)f();return}
  if(act==='openam'){closeSheet();$('openAM').click();return}
@@ -8796,8 +8796,8 @@ function airThen(st){if(!(st.queue||[])[0])airLine(st);const q=(st.queue||[])[0]
 function airUp(st){const q=(st.queue||[])[0];$('upHint').hidden=true;
  $('upnext').innerHTML=(q&&q.lv?`<li><span class="row"><span class="thumb">${thumbOf(q)}</span><span class="meta"><small>Then, at ${esc(airTime(q.lv.s))}</small><b>${esc(q.t)}</b><small>${esc(q.a)}</small></span></span></li>`:'')+'<li class="empty">Everyone tuned in hears the same songs. Next plays your own version.</li>'}
 /* what is on now, under each station: filled in after the tiles are drawn and again every 20 seconds while they can be seen */
-const airBtn=r=>`<button class="airv" data-airlive="${r[0]}" data-n="${esc(r[1])}" hidden><span><b>Tune in</b><small></small></span></button>`;
-function airTell(){for(const b of document.querySelectorAll('[data-airlive]')){const P=airPlan(b.dataset.airlive);b.hidden=!P;if(!P)continue;const x=P.L[airAt(P,nowMs()).i],s='Now: '+x[0],e=b.querySelector('small');if(e.textContent!==s){e.textContent=s;b.setAttribute('aria-label',`Tune in: ${b.dataset.n}. ${s} by ${x[1]}`)}}}
+const airBtn=r=>`<button class="airv" data-airlive="${r[0]}" data-air-n="${esc(r[1])}" hidden><span><b>Tune in</b><small></small></span></button>`;
+function airTell(){for(const b of document.querySelectorAll('[data-airlive]')){const P=airPlan(b.dataset.airlive);b.hidden=!P;if(!P)continue;const x=P.L[airAt(P,nowMs()).i],s='Now: '+x[0],e=b.querySelector('small');if(e.textContent!==s){e.textContent=s;b.setAttribute('aria-label',`Tune in: ${b.dataset.airN}. ${s} by ${x[1]}`)}}}
 setInterval(()=>{if(!hid()&&(curView==='start'||curView==='explore'))airTell()},2e4);
 
 /* 6. Rising artists: artists your fans play whose first songs came out in the last two years. Checked once a week,

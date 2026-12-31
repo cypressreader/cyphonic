@@ -45,3 +45,15 @@ A square album-cover illustration on a near-black background. One centered symbo
 ## X15 Grito Eléctrico: Latin rock
 
 A square album-cover illustration on a near-black background. One centered symbol: an electric guitar crossed by a lightning bolt, with an agave plant growing from its base, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: hot red and electric green, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
+
+## X16 Gold School: old school hip-hop, 1979 to 1992
+
+A square album-cover illustration on a near-black background. One centered symbol: a large 1980s boombox with two round speakers and a thick rope chain draped over one corner, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: rich gold and electric red, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
+
+## X17 Poppin' Eras: pop from the 80s to today
+
+A square album-cover illustration on a near-black background. One centered symbol: a bubblegum bubble mid-pop, with a cassette tape floating inside it, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: hot pink and bright turquoise, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
+
+## X18 School of Rock: rock and alternative from the 70s to today
+
+A square album-cover illustration on a near-black background. One centered symbol: an electric guitar standing upright in front of a classroom chalkboard, with a small apple at its base, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: chalk white and fire-engine red, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
