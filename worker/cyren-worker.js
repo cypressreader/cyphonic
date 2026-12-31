@@ -739,12 +739,17 @@ async function room(req, env, p, u) {
   return json(x.status === 200 ? { ...d, r } : d, x.status);
 }
 /* what a room needs of the apps in it: the same number as LTV in the app. Put it up only once an app with that number can be downloaded */
-const RNEED = 4;
+const RNEED = 5;
 const rs = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
 /* a song as a phone sends it: words, a length, and a cover only from Apple's or Deezer's picture servers */
 const rsong = (x, by) => { const t = rs(x && x.t, 200), a = rs(x && x.a, 200), ms = Math.round(+(x && x.ms)) || 0, art = String(x && x.art || ''); if (!t || !a) return null;
   return { t, a, by, ms: ms > 2e4 && ms < 36e5 ? ms : 0, art: art.length < 300 && /^https:\/\/([\w-]+\.)*(mzstatic\.com|dzcdn\.net)\/[^\s"'<>\\]+$/.test(art) ? art : '', ...(x.say && by ? { say: rs(x.say, 60) } : {}) }; };
 const marks = (L, n) => (Array.isArray(L) ? L : []).slice(0, n).map(String).filter(x => /^[a-z0-9]{1,7}$/.test(x));
+/* 11.6: what somebody asked Cyren to play next, worked out by their phone: artists and songs to start from, a decade, energy, mood, kinds and feels. Only what is known, and short */
+const rplan = p => { p = p && typeof p === 'object' ? p : {}; const L = (l, n, m) => (Array.isArray(l) ? l : []).slice(0, n).map(x => typeof x === 'string' ? rs(x, m) : '').filter(Boolean), N = (v, a, b) => typeof v === 'number' && v >= a && v <= b ? Math.round(v * 100) / 100 : null, o = {};
+  const a = L(p.a, 8, 80), s = (Array.isArray(p.s) ? p.s : []).slice(0, 6).map(x => ({ t: rs(x && x.t, 120), a: rs(x && x.a, 120) })).filter(x => x.t && x.a), k = L(p.k, 3, 40), f = L(p.f, 3, 24), en = N(p.en, 0, 10), mo = N(p.mo, -1, 1);
+  if (a.length) o.a = a; if (s.length) o.s = s; if (k.length) o.k = k; if (f.length) o.f = f; if (en !== null) o.en = en; if (mo !== null) o.mo = mo; if (/^(new|19[5-9]0|20[0-2]0)$/.test(p.y)) o.y = String(p.y);
+  return o.a || o.s || o.en != null || o.mo != null ? o : null; };
 const same = (x, y) => x && y && (x.t + '|' + x.a).toLowerCase() === (y.t + '|' + y.a).toLowerCase();
 /* 11.0: a live radio station a room can listen to instead of songs. Only its id and its name are sent on: every phone looks up the address by itself */
 const rlive = x => { const id = String(x && x.id || ''), n = rs(x && x.n, 60); return /^[\w-]{6,60}$/.test(id) && n ? { id, n } : null; };
@@ -766,7 +771,7 @@ export class Room {
   say(ev, only) {
     const S = this.S, on = this.on(), f = (S.m.find(m => on.has(m.id)) || {}).id;
     for (const w of this.socks()) { if (only && w !== only) continue; const id = this.id(w);
-      const o = { t: 's', at: Date.now(), you: id, m: S.m.map(m => ({ id: m.id, n: m.n, c: m.c, ...(on.has(m.id) ? { on: 1 } : {}), ...(m.out ? { out: 1 } : {}) })), now: S.now, q: S.q, ...(S.live ? { live: S.live } : {}), ...(S.free ? { free: 1 } : {}), ...(S.h && S.h.length ? { h: S.h } : {}), ...(S.m.some(m => m.cl && !m.out) ? { cl: 1 } : {}) };
+      const o = { t: 's', at: Date.now(), you: id, m: S.m.map(m => ({ id: m.id, n: m.n, c: m.c, ...(on.has(m.id) ? { on: 1 } : {}), ...(m.out ? { out: 1 } : {}) })), now: S.now, q: S.q, ...(S.live ? { live: S.live } : {}), ...(S.free ? { free: 1 } : {}), ...(S.w ? { w: { i: S.w.i, by: S.w.by, x: S.w.x, ...(id === f ? { p: S.w.p } : {}) } } : {}), ...(S.h && S.h.length ? { h: S.h } : {}), ...(S.m.some(m => m.cl && !m.out) ? { cl: 1 } : {}) };
       /* the favorite artists this person shares with somebody here; nobody is told the others */
       const mine = S.m.find(m => m.id === id), both = []; for (const x of (mine && mine.a) || []) { const w = S.m.find(m => m.id !== id && on.has(m.id) && (m.a || []).some(y => y.toLowerCase() === x.toLowerCase())); if (w) both.push([x, w.id]); } if (both.length) o.both = both;
       /* a Cyren from before 11.2.2 knows only a heart */
@@ -850,7 +855,10 @@ export class Room {
     if (b.t === 'turns') { const f = b.on ? 0 : 1; if (f === (S.free ? 1 : 0)) return; if (f) S.free = 1; else { delete S.free; roomTurns(S); } return this.keep({ k: 'turns', by: id, x: b.on ? 1 : 0 }); }
     if (b.t === 'add') { const x = rsong(b.x, id); if (!x) return; if (S.q.filter(q => q.by === id).length >= 30) return tell({ t: 'no', w: 'many' });
       if (S.q.some(q => q.by && same(q, x))) return tell({ t: 'no', w: 'dup', x: x.t }); S.q = S.q.filter(q => q.by || !same(q, x)); x.id = ++S.sid; if (S.free) S.q.splice(S.q.reduce((n, q, i) => q.by ? i + 1 : n, 0), 0, x); /* after what people picked, before Cyren's */ else S.q.push(x); if (!N && !S.live) this.next(); else roomTurns(S); return this.keep({ k: 'add', by: id, x: x.t }); }
-    if (b.t === 'fill') { const on = this.on(), f = S.m.find(m => on.has(m.id)); if (!f || f.id !== id) return; const n0 = S.sid; for (const y of (Array.isArray(b.l) ? b.l : []).slice(0, 5)) { const x = rsong(y, 0), h = marks(y && y.h, 2); if (h.length && this.hated(h)) { tell({ t: 'nope', h: h[0] }); continue; } if (x && h.length) x.h = h; if (x && S.q.length < 5 && !S.q.some(q => same(q, x)) && !same(N, x)) S.q.push({ ...x, id: ++S.sid }); } if (S.sid === n0) return; if (!N && !S.live) this.next(); return this.keep(); }
+    /* 11.6: 'Tell Cyren what to play next'. The newest one counts, Cyren's own songs in line go, and what people picked stays. Without words it is over; none: the phone that chooses found nothing for it */
+    if (b.t === 'steer') { const x = rs(b.x, 80), p = x ? rplan(b.p) : null, was = S.w; if (x ? !p : !was || b.none && b.i !== was.i) return; if (x) S.w = { i: ++S.sid, by: id, x, p }; else delete S.w;
+      S.q = S.q.filter(q => q.by || q.bk); return this.keep({ k: 'steer', by: b.none ? 0 : id, x: x || was.x, ...(x ? {} : { off: 1 }), ...(b.none ? { none: 1 } : {}) }); }
+    if (b.t === 'fill') { const on = this.on(), f = S.m.find(m => on.has(m.id)); if (!f || f.id !== id) return; /* chosen for what was asked before */ if ((+b.w || 0) !== (S.w ? S.w.i : 0)) return; const n0 = S.sid; for (const y of (Array.isArray(b.l) ? b.l : []).slice(0, 5)) { const x = rsong(y, 0), h = marks(y && y.h, 2); if (h.length && this.hated(h)) { tell({ t: 'nope', h: h[0] }); continue; } if (x && h.length) x.h = h; if (x && S.q.length < 5 && !S.q.some(q => same(q, x)) && !same(N, x)) S.q.push({ ...x, id: ++S.sid }); } if (S.sid === n0) return; if (!N && !S.live) this.next(); return this.keep(); }
     const q = S.q.find(q => q.id === b.id);
     if (b.t === 'rm') { if (!q || q.by && q.by !== id) return; S.q = S.q.filter(x => x !== q); roomTurns(S); return this.keep(); }
     /* with 'Take turns' off anybody moves any song: this one goes in front of that one, or last */

@@ -1,3 +1,8 @@
+11.6
+- New in a listening party: Tell Cyren what to play next. It's at the top of Up next. Type or tap an idea, like "90s R&B", "more upbeat" or "songs like Dreams", and the songs Cyren adds change to match. Songs people pick stay in line.
+- Everyone sees what was asked for and by whom. The newest request counts, and the X takes Cyren back to what you've all been playing.
+- Everyone in the party needs this version. Cyren asks anyone who is behind to update first.
+
 11.5.1
 - In a listening party, Next, Back and Back to songs now work even when your phone's connection dropped without Cyren noticing. It reconnects and does what you tapped, once.
 
