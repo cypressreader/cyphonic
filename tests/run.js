@@ -3178,10 +3178,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(R.round[0], R.round[2], 'one round asks about every song you like, each once'); ok(R.pool, 'every song you like is in its pool');
     ok(R.likes >= 3 && R.likes < R.len, `likes and other songs share the line (${R.likes} of ${R.len})`); ok(!R.row, 'never two liked songs in a row while there are others');
     ok(!R.off, 'a like taken off leaves the pool'); ok(!R.fp, 'no single like sets its years and energy'); ok(R.own, 'a skip there counts there, not on your other stations');
-    const at = await S(page, () => { const s = window.__cy.curSt(); s.energy = 4; s.seeds.push({ type: 'artist', a: 'Kept Artist 1', v: 1 }); window.__cy.saveNow(); return [s.id, s.now.k, (s.past || []).length, s.queue.map(q => q.k)]; });
+    /* the dial turned the way Tune does it: the line is made again for it, and songs whose sound is still on its way settle first (a quiet one leaves a lively line when its number arrives) */
+    await S(page, () => { const s = window.__cy.curSt(); s.energy = 4; s.seeds.push({ type: 'artist', a: 'Kept Artist 1', v: 1 }); requeue(s); window.__qs = 0; });
+    await page.waitForFunction(() => { const s = window.__cy.curSt(), k = s.queue.map(q => q.k).join(); if (k === window.__qk) window.__qs++; else { window.__qk = k; window.__qs = 0; } return window.__qs > 9 && s.queue.length >= 6; }, null, { polling: 100, timeout: 10000 });
+    const at = await S(page, () => { const s = window.__cy.curSt(); window.__cy.saveNow(); return [s.id, s.now.k, (s.past || []).length, s.queue.map(q => q.k)]; });
     await page.goto(home + '#stations'); await page.locator('[data-likedradio]').click(); await page.waitForSelector('#v-playing.on');
     const bk = await S(page, () => { const s = window.__cy.curSt(); return [s.id, s.now.k, (s.past || []).length, s.queue.map(q => q.k), s.energy, s.seeds.some(x => x.v)]; });
-    eq(JSON.stringify(bk.slice(0, 3)), JSON.stringify(at.slice(0, 3)), 'it goes on where you left it'); /* the line may change its order for the sound, and lose a song that turns out not to fit */ ok(at[3].filter(k => bk[3].includes(k)).length >= at[3].length / 2, 'with the same line: ' + JSON.stringify([at[3], bk[3]])); eq(bk[4], 4, 'and keeps its own Tune'); ok(bk[5], 'and the artist you added');
+    eq(JSON.stringify(bk.slice(0, 3)), JSON.stringify(at.slice(0, 3)), 'it goes on where you left it'); /* the line may change its order for the sound, and lose a song that turns out not to fit */ ok(at[3].filter(k => bk[3].includes(k)).length >= at[3].length / 2, 'with the same line: ' + JSON.stringify([at[3], bk[3]])); if (process.env.KEPT) console.log('KEPT ' + at[3].filter(k => bk[3].includes(k)).length + '/' + at[3].length); eq(bk[4], 4, 'and keeps its own Tune'); ok(bk[5], 'and the artist you added');
     await page.click('#npSet'); await page.waitForSelector('#sheet.show #variety');
     ok(/Built on every song you like, 6\d songs so far/.test(await text(page, '#sheetBody')), 'Tune says it is built on every song you like');
     await noOverflow(page, 'Tune on Liked songs radio');
