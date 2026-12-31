@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-XhoWrFFQqkjtHcMS91JL0mDlIqLX5z+t+bk+y6WPYUM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-sooBCN4Srw8z3Ha3+W9sOfzs0rcINvk9c4ap2Hmnczo=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -1526,7 +1526,7 @@ $('oopsA').onclick=()=>{if(navigator.onLine===false){say('Connect to the interne
    Station picks: ListenBrainz (similar songs, similar artists) and AcousticBrainz (tempo, loudness). Free, no key.
    Playback: Apple's public iTunes Search API (no key) finds each song and its 30-second preview; in the Android app the whole song plays from YouTube when it is found there (no key).
    What it learns is kept on the device (localStorage) and, joined, with the listener's account (syncRun). */
-const APP_LABEL='11.6';
+const APP_LABEL='11.7';
 /* what is new in this version, line by line: filled in from whats-new.txt when the Android app is built (scripts/prepare_android.py) */
 const NEWS=[];
 const CP_REPO='';/* the Android build fills this in with owner/repo */
@@ -5539,6 +5539,8 @@ async function shareTitle(url){const H=natHttp();if(!H||!/^https:\/\//.test(url)
   return m?m[1].replace(/&amp;/g,'&').replace(/&#39;|&#x27;/g,"'").replace(/&quot;/g,'"'):''}catch(e){return ''}}
 window.cyShare=async text=>{
  {const l=ltParse(text);if(l){ltOffer(l);return}const b=blParse(text);if(b){blOffer(b);return}const x=stParse(text);if(x){stOffer(x);return}if(/#pl=/.test(text)){plGot(await plParse(text));return}
+  /* 11.7: a playlist's link. An album's still starts a station */
+  {const L=await inlFind(text);if(L&&L.k==='p'){location.hash='stations';brOpen(null,L.s==='am'||L.s==='dz'?inlUrl(L).replace('api.','www.'):L.s==='sp'?'https://open.spotify.com/playlist/'+L.id:'https://music.youtube.com/playlist?list='+L.id);return}}
   /* two songs or more: a list, so it opens the page that checks a list */
   if(/\n/.test(text)&&brParse(text).rows.length>1){location.hash='stations';brOpen(null,String(text));return}}
  const url=(String(text||'').match(/https?:\/\/\S+/)||[''])[0];let w=shareWords(text);
@@ -6961,18 +6963,61 @@ function brParse(txt){
  const seen=new Set(),many=o.pls.length>1;for(const [t,a,,pl] of R){let k=keyOf(t,a);if(k==='|'||!t||!a){o.skip++;continue}if(many)k+='\n'+pl;if(seen.has(k)){o.rep++;continue}seen.add(k);if(o.rows.length>=BRMAX){o.more++;continue}o.rows.push(many?[t,a,pl]:[t,a])}
  return o}
 const brRows=()=>{const seen=new Set();return BR.rows.map(([t,a,pl])=>Object.assign(BR.swap?{t:a,a:t}:{t,a},{pl})).filter(x=>brApart()||x.pl===undefined||!seen.has(keyOf(x.t,x.a))&&seen.add(keyOf(x.t,x.a)))},brApart=()=>BR.pls.length>1&&BR.apart;/* put together, a song on two of the playlists is there once */
-function brCheck(){const R=brRows(),n=R.length;if(!n)return BR.txt||BR.file?`<section><p class="sub">No songs found yet. Put the title and the artist on each line, like Holocene - Bon Iver.</p></section>`:'';
+function brCheck(){const R=brRows(),n=R.length;if(!n&&(BR.busy||BR.say))return `<section><p class="sub">${esc(BR.busy||BR.say)}</p></section>`;if(!n)return BR.txt||BR.file?`<section><p class="sub">No songs found yet. Put the title and the artist on each line, like Holocene - Bon Iver.</p></section>`:'';
  const sk=[BR.skip&&`${BR.skip===1?'1 line':BR.skip.toLocaleString()+' lines'} skipped`,BR.rep&&`${BR.rep===1?'1 repeat':BR.rep.toLocaleString()+' repeats'} left out`,BR.more&&`the first ${BRMAX.toLocaleString()} are kept`].filter(Boolean).join(', ');
- return `<section><p class="brn"><b>${n===1?'1 song':n.toLocaleString()+' songs'} found</b>${sk?`<small>${sk[0].toUpperCase()+sk.slice(1)}</small>`:''}</p><ul class="list lrows">${R.slice(0,5).map(x=>`<li class="lrow sgr"><span class="row"><span class="thumb">${thumbOf({k:keyOf(x.t,x.a),t:x.t,a:x.a})}</span><span class="meta"><b>${esc(x.t)}</b><small>${esc(x.a)}</small></span></span></li>`).join('')}</ul>
+ return `<section><p class="brn"><b>${n===1?'1 song':n.toLocaleString()+' songs'} found</b>${sk?`<small>${sk[0].toUpperCase()+sk.slice(1)}</small>`:''}${BR.say?`<small>${esc(BR.say)}</small>`:''}</p><ul class="list lrows">${R.slice(0,5).map(x=>`<li class="lrow sgr"><span class="row"><span class="thumb">${thumbOf({k:keyOf(x.t,x.a),t:x.t,a:x.a})}</span><span class="meta"><b>${esc(x.t)}</b><small>${esc(x.a)}</small></span></span></li>`).join('')}</ul>
  <div class="btns"><button class="btn" data-o="brswap" aria-pressed="${BR.swap}">Swap title and artist</button></div></section>
  ${BR.pls.length>1?`<section><label class="kv srow" style="cursor:pointer"><span><b>${BR.pls.length} playlists found. Keep them apart</b><small>${esc(BR.pls.slice(0,4).map(n=>n||'No name').join(', ')+(BR.pls.length>4?` and ${BR.pls.length-4} more`:''))}</small></span><input type="checkbox" role="switch" name="brap" ${BR.apart?'checked':''}></label></section>`:''}
  <div class="brk"${brApart()?' hidden':''}><label for="brN">Name</label><input id="brN" autocomplete="off" maxlength="60" placeholder="My playlist" value="${esc(BR.name)}"></div>
  <button class="btn solid brb" data-o="brteach">Keep and teach Cyren my taste</button><button class="btn brb" data-o="brkeep">${brApart()?`Keep as ${BR.pls.length} playlists`:'Keep as a playlist'}</button><p class="fine">Teaching counts gently, at most three songs by each artist, and you can take it back.</p>`}
-const brSheet=()=>`<section><label for="brT" class="sub" style="display:block;margin:0 0 8px">Paste songs, one on each line</label><textarea id="brT" class="aiT" rows="6" spellcheck="false" autocapitalize="off" placeholder="Holocene - Bon Iver&#10;Dreams - Fleetwood Mac">${esc(BR.txt)}</textarea>
- <div class="btns"><button class="btn" data-o="brfile">Choose a file</button><button class="btn quiet" data-o="brhelp">How do I get a file?</button></div><input type="file" id="brF" accept=".csv,.txt,.tsv,text/*,application/csv,application/vnd.ms-excel,application/octet-stream" aria-label="Choose a list of songs" hidden><p class="sub" id="brFn">${BR.file?'From '+esc(BR.file):''}</p></section><div id="brC" role="group" aria-label="What Cyren found">${brCheck()}</div><p class="vh" role="status" id="brS"></p>`;
-function brRead(txt,o){const p=brParse(txt),nm=BR.named?BR.name:p.name||(o&&o.name)||'';Object.assign(BR,p,{swap:false,apart:true,name:nm},o&&{file:o.file})}
-function brDraw(){if(!$('brC'))return;$('brC').innerHTML=brCheck();$('brFn').textContent=BR.file?'From '+BR.file:'';$('brS').textContent=BR.rows.length?`${BR.rows.length===1?'1 song':BR.rows.length+' songs'} found`:''}
-function brOpen(from,txt){brNew({txt:txt||''});if(txt)brRead(txt);openSheet('Bring in a playlist',brSheet(),from||null,'bring')}
+const brSheet=()=>`<section><label for="brT" class="sub" style="display:block;margin:0 0 8px">Paste a playlist link, or one song per line</label><textarea id="brT" class="aiT" rows="6" spellcheck="false" autocapitalize="off" placeholder="https://open.spotify.com/playlist/…&#10;or&#10;Holocene - Bon Iver&#10;Dreams - Fleetwood Mac">${esc(BR.txt)}</textarea>
+ <div class="btns"><button class="btn" data-o="brfile">Choose a file</button><button class="btn quiet" data-o="brhelp">How do I get a file?</button></div><p class="fine" style="margin-top:10px">Links work from Spotify, Apple Music, YouTube Music and Deezer, when the playlist is public.</p><input type="file" id="brF" accept=".csv,.txt,.tsv,text/*,application/csv,application/vnd.ms-excel,application/octet-stream" aria-label="Choose a list of songs" hidden><p class="sub" id="brFn">${BR.file?'From '+esc(BR.file):''}</p></section><div id="brC" role="group" aria-label="What Cyren found">${brCheck()}</div><p class="vh" role="status" id="brS"></p>`;
+function brRead(txt,o){BR.lk=null;BR.busy=BR.say='';const p=brParse(txt),nm=BR.named?BR.name:p.name||(o&&o.name)||'';Object.assign(BR,p,{swap:false,apart:true,name:nm},o&&{file:o.file})}
+function brDraw(){if(!$('brC'))return;$('brC').innerHTML=brCheck();$('brFn').textContent=BR.file?'From '+BR.file:'';$('brS').textContent=BR.busy||BR.say&&!BR.rows.length?BR.busy||BR.say:BR.rows.length?`${BR.rows.length===1?'1 song':BR.rows.length+' songs'} found`:''}
+function brOpen(from,txt){brNew({txt:txt||''});const l=brIsLink(txt);if(txt&&!l)brRead(txt);openSheet('Bring in a playlist',brSheet(),from||null,'bring');if(l)brGet(txt)}
+/* 11.7: a link to a playlist or an album (David: 'Bring your playlists in'). Each service's own public page says what is on it; the phone asks for that page itself, the web version through
+   the worker (api/pl). Only addresses built here from the link's own id are asked for, never the link as it came, except a short one, to see where it leads */
+const INLN={sp:'Spotify',am:'Apple Music',yt:'YouTube Music',dz:'Deezer'},INLSHORT=/https:\/\/(?:spotify\.link|link\.deezer\.com)\/[\w\/-]+/;
+function inlOf(x){x=String(x||'');let m;
+ if(m=x.match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(?:embed\/)?(?:user\/[^\/\s]+\/)?(playlist|album)\/([A-Za-z0-9]{22})(?![A-Za-z0-9])/))return {s:'sp',k:m[1][0],id:m[2]};
+ if(m=x.match(/music\.apple\.com\/([a-z]{2})\/playlist\/(?:[^\/\s?]+\/)?(pl\.[\w-]+)/))return {s:'am',k:'p',c:m[1],id:m[2]};
+ if((m=x.match(/music\.apple\.com\/([a-z]{2})\/album\/(?:[^\/\s?]+\/)?(\d{3,15})(\?\S*)?/))&&!/[?&]i=\d/.test(m[3]||''))return {s:'am',k:'a',c:m[1],id:m[2]};
+ if((m=x.match(/(?:music|www|m)\.youtube\.com\/playlist\?(?:\S*&)?list=([\w-]{10,80})/))&&!/^(RD|LM$|LL$|WL$)/.test(m[1]))return {s:'yt',k:'p',id:m[1]};
+ if(m=x.match(/www\.deezer\.com\/(?:[a-z]{2}\/)?(playlist|album)\/(\d{1,15})/))return {s:'dz',k:m[1][0],id:m[2]};
+ return null}
+const inlUrl=L=>L.s==='sp'?`https://open.spotify.com/embed/${L.k==='a'?'album':'playlist'}/${L.id}`:L.s==='am'?`https://music.apple.com/${L.c}/${L.k==='a'?'album':'playlist'}/x/${L.id}`:`https://api.deezer.com/${L.k==='a'?'album':'playlist'}/${L.id}`;
+/* the page as text. t: YouTube's mark for the next hundred */
+async function inlAsk(L,t){const H=natHttp();let r;
+ if(!H){const q=new URLSearchParams({s:L.s,k:L.k,id:L.id,...(L.c?{c:L.c}:{}),...(t?{t}:{})});r=await fetch(APIB+'pl?'+q,{headers:{'X-Cyren-Token':DB.tok||''},signal:AbortSignal.timeout(20000)}).then(async r=>({status:r.status,data:await r.text()}))}
+ else if(L.s==='yt')r=await H.request({url:'https://music.youtube.com/youtubei/v1/browse?prettyPrint=false',method:'POST',headers:{'Content-Type':'application/json'},connectTimeout:8000,readTimeout:15000,
+   data:{context:{client:{clientName:'WEB_REMIX',clientVersion:'1.'+new Date().toISOString().slice(0,7).replace('-','')+'01.01.00',hl:'en',gl:cc()}},...(t?{continuation:t}:{browseId:'VL'+L.id})}});
+ else r=await H.request({url:inlUrl(L),method:'GET',connectTimeout:8000,readTimeout:15000});
+ if(r.status===404||r.status===403||r.status===400)throw new Error('gone');if(!(r.status>=200&&r.status<300))throw new Error('busy');return typeof r.data==='string'?r.data:JSON.stringify(r.data)}
+const inlAll=(o,k,out=[])=>{if(o&&typeof o==='object')for(const a in o){if(a===k)out.push(o[a]);inlAll(o[a],k,out)}return out};
+/* what a page holds: its name, [title, first artist] of each song, how many it says there are (n), and YouTube's next mark */
+function inlPage(s,txt){const o={name:'',rows:[],n:0,next:''},add=(t,a)=>{t=brCut(t);a=brCut(a);if(t&&a)o.rows.push([t,a])};
+ if(s==='sp'){const m=txt.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/),e=m&&inlAll(JSON.parse(m[1]),'entity')[0];if(!e||!e.trackList)throw new Error('gone');o.name=e.name||e.title||'';
+  /* artists are joined by a comma and a hard space, so Tyler, The Creator stays whole */for(const x of e.trackList)if(x.entityType!=='episode')add(x.title,String(x.subtitle||'').split(',\u00a0')[0])}
+ else if(s==='am'){const m=txt.match(/id="serialized-server-data"[^>]*>([\s\S]*?)<\/script>/);if(!m)throw new Error('gone');const l=txt.match(/<script id="?schema:music-(?:playlist|album)"?[^>]*>([\s\S]*?)<\/script>/);let h={};try{h=JSON.parse(l[1])}catch(e){}o.name=h.name||'';o.n=+h.numTracks||0;
+  const by=h.byArtist&&(Array.isArray(h.byArtist)?h.byArtist[0]:h.byArtist)||{};for(const L of inlAll(JSON.parse(m[1]),'items'))if(Array.isArray(L)&&L.some(x=>x&&x.title&&/^track-lockup/.test(x.id||'')||x&&x.title&&x.artistName!==undefined&&x.duration)){for(const x of L)add(x.title,x.artistName||by.name);break}}
+ else if(s==='dz'){const j=JSON.parse(txt);if(j.error)throw new Error(j.error.code===4?'busy':'gone');o.name=j.title||'';o.n=j.nb_tracks||0;for(const x of(j.tracks||{}).data||[])add(x.title,(x.artist||{}).name)}
+ else{const j=JSON.parse(txt),sh=inlAll(j,'musicPlaylistShelfRenderer')[0]||inlAll(j,'appendContinuationItemsAction')[0];if(!sh)throw new Error('gone');const h=inlAll(j,'musicResponsiveHeaderRenderer')[0];o.name=h&&h.title&&h.title.runs?h.title.runs.map(x=>x.text).join(''):'';
+  for(const x of inlAll(sh,'musicResponsiveListItemRenderer')){const c=(x.flexColumns||[]).map(c=>((inlAll(c,'runs')[0])||[]).map(r=>r.text));let t=(c[0]||[]).join(''),a=(c[1]||[])[0]||'';
+   /* a video, not a song: its title often starts with the artist, and says that it is a video */
+   t=t.replace(/\s*[\[(](?:the\s+)?(?:official|oficial|video|lyrics?|letra|audio|visuali[sz]er|music video|hd|4k)\b[^\])]*[\])]/ig,'').replace(/\s*\|[^|]*\b(?:video|audio|visuali[sz]er)\b.*$/i,'').replace(/\s+(?:official|oficial)\s+(?:(?:music|lyrics?)\s+)?(?:video|audio)$/i,'').trim()||t;const m=t.match(/^(.+?)\s+[-–—]\s+(.+)$/);if(m&&(artistKey(m[1])===artistKey(a)||/vevo$|\btopic$|records$|music$|channel$|\btv$/i.test(a)||artistKey(m[1]).startsWith(artistKey(a)+' '))){a=m[1];t=m[2]}add(t,a.replace(/ - Topic$/,''))}
+  const c=inlAll(sh,'continuationCommand')[0];o.next=c&&c.token||''}
+ return o}
+async function inlFetch(L){const o=inlPage(L.s,await inlAsk(L));for(let i=0;o.next&&i<9&&o.rows.length<BRMAX;i++){let p;try{p=inlPage(L.s,await inlAsk(L,o.next))}catch(e){o.cut=1;break}if(!p.rows.length)break;o.rows.push(...p.rows);o.next=p.next}
+ if(!o.rows.length)throw new Error('gone');return o}
+/* where a short link leads */
+async function inlFind(x){const L=inlOf(x),m=!L&&String(x||'').match(INLSHORT),H=natHttp();if(!m||!H)return L;try{const r=await H.request({url:m[0],method:'GET',connectTimeout:8000,readTimeout:10000});return inlOf(r.url)||inlOf(String(r.data||'').slice(0,2e5))}catch(e){return null}}
+async function brGet(txt){const my=BR.lk={};Object.assign(BR,{rows:[],pls:[],skip:0,rep:0,more:0,swap:false,file:'',say:'',busy:'Getting the songs…'});brDraw();let L=null;
+ try{L=await inlFind(txt);if(BR.lk!==my)return;if(!L)throw new Error('what');BR.busy=`Getting the songs from ${INLN[L.s]}…`;brDraw();const p=await inlFetch(L);if(BR.lk!==my)return;
+  const seen=new Set();for(const [t,a] of p.rows){const k=keyOf(t,a);if(seen.has(k)){BR.rep++;continue}seen.add(k);if(BR.rows.length>=BRMAX)BR.more++;else BR.rows.push([t,a])}if(!BR.named)BR.name=p.name.slice(0,60);
+  const n=p.rows.length;BR.say=L.s==='sp'&&L.k==='p'&&n>=100?'Spotify gives the first 100 songs of a playlist by link. If yours is longer, bring in the rest with a file.':p.cut||p.n>n&&n<BRMAX?`${INLN[L.s]} gave ${n.toLocaleString()} songs${p.n>n?` of ${p.n.toLocaleString()}`:', and maybe not all of them'}. Bring in the rest with a file.`:''}
+ catch(e){if(BR.lk!==my)return;BR.say=!L?'Cyren couldn’t open that link. Open the playlist in your browser and copy the full address.':navigator.onLine===false?'You’re offline. Connect, then paste the link again.':e.message==='gone'?`${INLN[L.s]} doesn’t show that ${L.k==='a'?'album':'playlist'} to others. Make it public in ${INLN[L.s]} and paste the link again, or choose a file.`:`Couldn’t reach ${INLN[L.s]}. Paste the link again in a moment, or choose a file.`}
+ BR.busy='';brDraw()}
+const brIsLink=x=>{const v=String(x||'').trim();return !!(inlOf(v)||INLSHORT.test(v))&&brParse(v.replace(/https?:\/\/\S+/g,'')).rows.length<2};
 /* a file is judged by what is in it, not by its name: phones label these files oddly */
 async function brFile(f){if(f.size>3e6){toast('That file is too big to be a list of songs.');return}let s='';try{const b=new Uint8Array(await f.arrayBuffer()),dec=(e,x)=>new TextDecoder(e,x).decode(b);
   if(b[0]===0xff&&b[1]===0xfe)s=dec('utf-16le');else if(b[0]===0xfe&&b[1]===0xff)s=dec('utf-16be');else try{s=dec('utf-8',{fatal:true})}catch(e){s=dec('windows-1252')}}catch(e){toast('Couldn’t open that file. Try it again.');return}
@@ -6994,7 +7039,7 @@ function brKeep(teach){const R=brRows();if(!R.length)return;const now=nowMs(),ma
 /* a taught song counts for less than a like of your own; taking it back undoes every one of the batch still standing */
 const BRW=.4;
 function brUnteach(p){for(const k in DB.liked){const l=DB.liked[k];if(l.src!=='import'||l.bt!==p.bt)continue;delete DB.liked[k];for(const n of l.by||[l.a]){const ak=artistKey(n),ar=DB.artists[ak];if(ar){ar.w=Math.round((ar.w-BRW)*100)/100;if(!ar.w&&!ar.p)delete DB.artists[ak]}}}delete p.bt;save()}
-$('sheetBody').addEventListener('input',e=>{if(e.target.id==='brN'){BR.name=e.target.value;BR.named=true}if(e.target.id==='brT'){BR.txt=e.target.value;clearTimeout(brOpen.t);brOpen.t=setTimeout(()=>{if(!$('brT'))return;if(/#pl=[zj]/.test(BR.txt)){plParse(BR.txt).then(plGot);return}brRead(BR.txt,{file:'',name:''});brDraw()},TEST.fast?20:250)}});
+$('sheetBody').addEventListener('input',e=>{if(e.target.id==='brN'){BR.name=e.target.value;BR.named=true}if(e.target.id==='brT'){BR.txt=e.target.value;clearTimeout(brOpen.t);brOpen.t=setTimeout(()=>{if(!$('brT'))return;if(/#pl=[zj]/.test(BR.txt)){plParse(BR.txt).then(plGot);return}if(brIsLink(BR.txt)){brGet(BR.txt);return}brRead(BR.txt,{file:'',name:''});brDraw()},TEST.fast?20:250)}});
 $('sheetBody').addEventListener('change',e=>{if(e.target.name==='brap'){BR.apart=e.target.checked;brDraw();$('sheetBody').querySelector('[name=brap]').focus({preventScroll:true})}if(e.target.id==='brF'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)brFile(f)}});
 const brHelp=()=>`<section><p class="sub">Most music apps don’t give you a file themselves. TuneMyMusic, a free site, makes one from Pandora, Spotify and others.</p><ol class="brh"><li>Open TuneMyMusic and pick the app your music is in.</li><li>Sign in there. You sign in on that company’s site, never in Cyren.</li><li>Pick a playlist, or your liked songs.</li><li>For where it goes, choose to export to a file, as CSV or TXT.</li><li>Come back here and tap Choose a file.</li></ol><div class="btns"><button class="btn solid" data-am="https://www.tunemymusic.com/">Open TuneMyMusic</button></div></section>`;
 /* ---------- Pandora favorites: songs you type in ---------- */
@@ -7005,7 +7050,7 @@ function pandoraSheet(){
  <div class="field"><input id="pIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Try Holocene" enterkeyhint="done"><button class="btn" data-o="addp">Add</button></div>
  <ul class="sugg" id="pSug"></ul>
  <div class="chips" style="margin-top:14px">${pandora.map((x,i)=>`<span class="chip">${esc(x.a?x.t+' – '+x.a:x.t)}<button class="rm" data-rm="${i}" aria-label="Remove ${esc(x.t)}">${svgX}</button></span>`).join('')}</div></section>
- <section class="rows quiet"><button class="srow nav mi" data-o="bring">${icSave}<span><b>Bring in a playlist</b><small>Paste a list, or choose a file from another app</small></span></button></section>
+ <section class="rows quiet"><button class="srow nav mi" data-o="bring">${icSave}<span><b>Bring in a playlist</b><small>Paste a link or a list, or choose a file</small></span></button></section>
  <section><button class="btn solid" data-o="teach" ${pandora.length?'':'disabled'}>Save${pandora.length?` ${pandora.length} song${pandora.length>1?'s':''}`:''}</button></section>`;
 }
 function pandoraSuggest(v){
@@ -7690,7 +7735,7 @@ $('fresh').onclick=e=>{const b=e.target.closest('[data-fresh]');if(b)playFresh(b
 $('news').onclick=e=>{const b=e.target.closest('[data-news]');if(!b)return;const n=DB.news.items[+b.dataset.news];if(n)startStation({type:'song',t:n.t,a:n.a,it:n.it},{tmp:1})};
 $('likedAll').onclick=e=>{if(e.target.closest('[data-likedradio]')){likedRadio();return}const b=e.target.closest('[data-likes]');if(b)lkOpen(b)};
 $('v-stations').addEventListener('click',e=>{const b=e.target.closest('[data-newpl]');if(!b)return;if(b.dataset.newpl==='1')newPl(b);else if(b.dataset.newpl==='bring')brOpen(b);else
- openSheet('Add to your Library',`<section class="rows"><button class="srow nav mi" data-o="newpl">${icPlAdd}<span><b>New playlist</b><small>Start with a name, then add songs</small></span></button><button class="srow nav mi" data-o="bring">${icSave}<span><b>Bring in a playlist</b><small>Paste a list, or choose a file from another app</small></span></button></section>`,b,'libadd')});
+ openSheet('Add to your Library',`<section class="rows"><button class="srow nav mi" data-o="newpl">${icPlAdd}<span><b>New playlist</b><small>Start with a name, then add songs</small></span></button><button class="srow nav mi" data-o="bring">${icSave}<span><b>Bring in a playlist</b><small>Paste a link or a list, or choose a file</small></span></button></section>`,b,'libadd')});
 function newPl(b){openSheet('New playlist',`<section><label for="npMake" class="sub" style="display:block;margin:0">Playlist name</label><div class="field"><input id="npMake" autocomplete="off" maxlength="60" placeholder="Road trip" enterkeyhint="done"><button class="btn solid" data-o="plmake" data-needs="npMake">Make it</button></div><p class="fine" style="margin-top:10px">Add songs with the ${DOTS} button beside any song, or from your history.</p></section>`,b,'newpl');
  setTimeout(()=>{const i=$('npMake');if(i)i.focus()},60)}
 $('playlists').onclick=e=>{{const r=e.target.closest('[data-rad]'),p=radioPl();if(r&&p){playPlaylist(p,+r.dataset.rad);return}}const b=e.target.closest('[data-pl]');if(!b)return;const p=DB.playlists.find(x=>x.id===b.dataset.pl);if(p)plGo(p,b)};
@@ -9227,7 +9272,7 @@ function ltRejoin(){const st=curSt(),N=LT.d&&LT.d.now;LT.own=null;LT.bad=0;LT.fx
 /* the heart and the No: a vote for more or less of this style in this party, seen by everybody here. When everybody says No, the room moves on */
 const ltMyV=tr=>{const N=ltOn()&&tr&&!tr.live&&!tr.own&&LT.d&&LT.d.now;return N&&N.id===tr.tg?(N.v||{})[ltMe()]||0:null};
 function ltVote(v){const st=curSt(),tr=st&&st.now,was=ltMyV(tr);if(was==null)return;const w=was===v?0:v,N=LT.d.now;if(!ltSend({t:'thumb',id:tr.tg,v:w})){toast('Getting back to the room. Try again in a moment.');return}
- N.v={...N.v};if(w)N.v[ltMe()]=w;else delete N.v[ltMe()];ltPv();if(w)ltHeart(0,w);const o=ltOthers().length;if(w>0)toast('More like this, for this party. It isn’t saved to your likes.');else if(w<0&&o)toast('Less like this, for this party. If everybody taps it, the song ends.');else if(!w)toast('Taken back.')}
+ N.v={...N.v};if(w)N.v[ltMe()]=w;else delete N.v[ltMe()];ltPv();if(w)ltHeart(0,w);const o=ltOthers().length;if(w>0)toast('More like this, for this party. It isn’t saved to your likes.');else if(w<0&&o)toast('Less like this, for this party. If everybody taps it, the song ends.',null,{label:'Skip now',fn:()=>{const n=LT.d&&LT.d.now;/* 11.7: only the song the No was for */if(ltOn()&&!ltSta()&&n&&n.id===tr.tg)ltNext()}});else if(!w)toast('Taken back.')}
 function ltPv(){const tr=ltOn()&&(curSt()||{}).now,m=ltMyV(tr||null),b=$('ltPv'),no=m==null;$('ltMore').setAttribute('aria-pressed',m>0);$('ltNo').setAttribute('aria-pressed',m<0);if(b.hidden!==no){b.hidden=no;fitArt()}}
 $('ltMore').onclick=()=>ltVote(1);$('ltNo').onclick=()=>ltVote(-1);
 /* the others' votes, beside whose pick it is */

@@ -1,3 +1,8 @@
+11.7
+* Bring in a playlist with just its link, from Spotify, Apple Music, YouTube Music or Deezer. | Paste a link | bring
+- Even quicker: in the other app, share the playlist and pick Cyren. The playlist has to be public.
+- In a listening party, the message after "Not this party" now has a Skip now button, so you don't have to wait for everyone to tap it.
+
 11.6
 - New in a listening party: Tell Cyren what to play next. It's at the top of Up next. Type or tap an idea, like "90s R&B", "more upbeat" or "songs like Dreams", and the songs Cyren adds change to match. Songs people pick stay in line.
 - Everyone sees what was asked for and by whom. The newest request counts, and the X takes Cyren back to what you've all been playing.

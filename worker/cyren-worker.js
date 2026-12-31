@@ -674,6 +674,22 @@ async function apple(req, env, path, search) {
   return new Response(null, { status: 307, headers: { location: 'https://itunes.apple.com/' + path + search, 'cache-control': 'no-store' } });
 }
 
+/* 11.7: a playlist's or an album's public page, for the web version (the app asks for it itself). The address is built here from the service and the id, nothing else is fetched */
+async function plist(req, env, u) {
+  if (!await who(req, env)) return json({ error: 'signin' }, 401);
+  const g = n => u.searchParams.get(n) || '', s = g('s'), id = g('id'), c = g('c'), t = g('t'), k = g('k') === 'a' ? 'album' : 'playlist', bad = () => json({ error: 'bad' }, 400);
+  let url, o = { headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Mobile Safari/537.36' } };
+  if (s === 'sp' && /^[A-Za-z0-9]{22}$/.test(id)) url = `https://open.spotify.com/embed/${k}/${id}`;
+  else if (s === 'am' && /^(pl\.[\w-]{1,80}|\d{3,15})$/.test(id) && /^[a-z]{2}$/.test(c)) url = `https://music.apple.com/${c}/${k}/x/${id}`;
+  else if (s === 'dz' && /^\d{1,15}$/.test(id)) url = `https://api.deezer.com/${k}/${id}`;
+  else if (s === 'yt' && /^[\w-]{10,80}$/.test(id) && /^[\w%=-]{0,3000}$/.test(t)) { url = 'https://music.youtube.com/youtubei/v1/browse?prettyPrint=false';
+    o = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.' + new Date().toISOString().slice(0, 7).replace('-', '') + '01.01.00', hl: 'en', gl: 'US' } }, ...(t ? { continuation: t } : { browseId: 'VL' + id }) }) }; }
+  else return bad();
+  try { const r = await fetch(url, { ...o, signal: AbortSignal.timeout(15000) });
+    return new Response(r.body, { status: r.status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }); }
+  catch (e) { return json({ error: 'busy' }, 502); }
+}
+
 /* web4: what a browser gets in place of sw.js while the setting SW_OFF is there: it throws the kept pages away and removes itself */
 const SW_END = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('cyren-')).map(x=>caches.delete(x)))).then(()=>self.registration.unregister())));`;
 async function file(req, rest, env) {
@@ -905,6 +921,7 @@ async function route(req, env) {
     if (m[2] === 'api/hist') return req.method === 'GET' || req.method === 'POST' ? hist(req, env || {}, u) : new Response('Not found', { status: 404 });
     if (/^api\/snd(\/(queue|put|want|feel))?$/.test(m[2])) return snd(req, env || {}, m[2].slice(8), u);
     if (/^api\/room(\/ws)?$/.test(m[2])) return room(req, env || {}, m[2].slice(8), u);
+    if (m[2] === 'api/pl') return req.method === 'GET' ? plist(req, env || {}, u) : new Response('Not found', { status: 404 });
     if (m[2] === 'api/ytv') return ytv(req, env || {}, u);
     /* 7.7: whether Google accepts the Gemini key (GEMINI_API_KEY, saved by David on Cloudflare): only the answer's status, never the key */
     if (m[2] === 'api/gm/ping') { if (!await who(req, env || {})) return json({ error: 'signin' }, 401); if (!env.GEMINI_API_KEY) return json({ key: false });
