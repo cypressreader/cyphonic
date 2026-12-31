@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 9.9 'On the air': the nightly job that fills Cyren's 33 curated stations. For each station it reads three kinds of free,
+/* 9.9 'On the air': the nightly job that fills Cyren's 36 curated stations. For each station it reads three kinds of free,
    public lists: what radio channels of that style played over the last day (xmplaylist's open log), Apple's US most-played
    chart filtered by Apple's own genre, and listeners' Deezer playlists of that style. A song counts for more the more lists name
    it; a song only one listener playlist names is left out. Playlists people follow are read first, each listener counts once, and an artist

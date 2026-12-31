@@ -1,3 +1,10 @@
+11.5
+- Three new On the air stations, each with Tune in: Gold School (old school hip-hop, 1979 to 1992), Poppin' Eras (pop from the 80s to today) and School of Rock (rock and alternative from the 70s to today).
+- In a listening party, thumbs down plays you a different song until the party's next one starts. Only your phone changes, and nobody else is told. Tap Back to rejoin the party's song.
+- If someone's Cyren is too old for a listening party, they're asked to update before they join, and the invitation opens again afterwards.
+- The first page for new people now shows artist photos instead of plain name buttons.
+- Fixed: tapping Tune in from the list of all stations no longer flashes a panel you weren't meant to see.
+
 11.4
 - Tune in plays its songs the way a DJ would. Each song sits close to the one before it in energy, speed and key, and the music builds and eases off in waves.
 - The fades between songs on Tune in fit the two songs: longer when they go together, short when they don't.

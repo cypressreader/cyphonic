@@ -725,15 +725,21 @@ async function room(req, env, p, u) {
   if (b.op === 'is') return RID.test(String(b.r)) ? at(String(b.r)).fetch('https://room/is', { method: 'POST', body: JSON.stringify({ k: b.k }) }) : json({ error: 'closed' }, 404);
   /* twenty rooms or tries to come in an hour */
   const k = (b.op === 'look' ? 'l|' : '') + ukey(me.n), L = recent(NEWS.get(k), Date.now()); if (L.length >= (b.op === 'look' ? 40 : 20)) return json({ error: 'wait' }, 429); if (NEWS.size > 2000) NEWS.clear(); NEWS.set(k, L.concat(Date.now()));
+  /* 11.5: an app too old for the rooms of today (RNEED) is asked to update first. One from before 11.5 has no words for that: it shows who sent the link, so the words go there */
+  const old = b.op !== 'new' && !(+b.v >= RNEED);
   /* a short link: what it stands for. Look only tells who sent it, for the panel */
   if (b.c != null && b.op !== 'new') { if (!CODE.test(String(b.c))) return json({ error: 'bad' }, 400);
     const y = await at('c:' + b.c).fetch('https://room/link', { method: 'POST' }); if (y.status !== 200) return json({ error: 'used' }, 410); const d = await y.json(); b.r = d.r; b.i = d.i;
-    if (b.op === 'look') { const z = await at(d.r).fetch('https://room/look', { method: 'POST', body: JSON.stringify({ i: d.i }) }); return z.status === 200 ? json({ r: d.r, n: d.n }) : json(await z.json(), z.status); } }
+    if (b.op === 'look') { const z = await at(d.r).fetch('https://room/look', { method: 'POST', body: JSON.stringify({ i: d.i }) }); if (z.status !== 200) return json(await z.json(), z.status);
+      return b.v && old ? json({ error: 'update' }, 426) : json({ r: d.r, n: old ? 'Update Cyren in Settings first. Then ' + d.n : d.n }); } }
   if (b.op === 'look') return json({ error: 'bad' }, 400);
+  if (old) return json({ error: 'update' }, 426);
   const r = b.op === 'new' ? rtok() : String(b.r || ''); if (!RID.test(r)) return json({ error: 'bad' }, 400);
   const x = await at(r).fetch('https://room/' + b.op, { method: 'POST', body: JSON.stringify({ n: b.n || me.n, i: b.i, now: b.now, live: b.live }) }), d = await x.json();
   return json(x.status === 200 ? { ...d, r } : d, x.status);
 }
+/* what a room needs of the apps in it: the same number as LTV in the app. Put it up only once an app with that number can be downloaded */
+const RNEED = 4;
 const rs = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
 /* a song as a phone sends it: words, a length, and a cover only from Apple's or Deezer's picture servers */
 const rsong = (x, by) => { const t = rs(x && x.t, 200), a = rs(x && x.a, 200), ms = Math.round(+(x && x.ms)) || 0, art = String(x && x.art || ''); if (!t || !a) return null;
@@ -793,10 +799,12 @@ export class Room {
     if (u.pathname === '/code') { if (S || await this.st.storage.get('l')) return json({ error: 'bad' }, 409); await this.st.storage.put('l', { ...await req.json(), end: now + HOUR }); await this.st.storage.setAlarm(now + HOUR); return json({ ok: 1 }); }
     if (u.pathname === '/link') { const l = await this.st.storage.get('l'); return l && l.end > now ? json(l) : json({ error: 'used' }, 410); }
     if (!S) return json({ error: 'closed' }, 404);
-    if (u.pathname === '/look') { const i = String((await req.json()).i || ''); return Object.prototype.hasOwnProperty.call(S.inv, i) && S.inv[i] > now ? json({ ok: 1 }) : json({ error: 'used' }, 410); }
+    /* somebody in here is below what a room needs: whoever wants to come in hears who */
+    const low = () => { const on = this.on(), m = S.m.find(m => on.has(m.id) && m.v && m.v < RNEED); return m && json({ error: 'theirs', n: m.n }, 426); };
+    if (u.pathname === '/look') { const i = String((await req.json()).i || ''); return Object.prototype.hasOwnProperty.call(S.inv, i) && S.inv[i] > now ? low() || json({ ok: 1 }) : json({ error: 'used' }, 410); }
     if (u.pathname === '/is') { const k = (await req.json()).k; return S.m.some(m => m.k === k) ? json({ ok: 1 }) : json({ error: 'closed' }, 404); }
     if (u.pathname === '/join') { const b = await req.json(), i = String(b.i || ''), e = Object.prototype.hasOwnProperty.call(S.inv, i) && S.inv[i];
-      if (!e || e < now) return json({ error: 'used' }, 410);
+      if (!e || e < now) return json({ error: 'used' }, 410); const lo = low(); if (lo) return lo;
       if (S.m.filter(m => !m.out).length >= RMAX || S.m.length > 40) return json({ error: 'full' }, 409);
       delete S.inv[i]; const m = this.person(b.n); await this.keep(); return json({ k: m.k, id: m.id }); }
     /* the socket: only for somebody who holds a key */

@@ -54,6 +54,16 @@ A square album-cover illustration on a near-black background. One centered symbo
 
 A square album-cover illustration on a near-black background. One centered symbol: a bubblegum bubble mid-pop, with a cassette tape floating inside it, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: hot pink and bright turquoise, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.
 
+(That one came out odd, 30 Dec. Two new ideas:)
+
+### X17, idea A: disco ball with headphones
+
+A square album-cover illustration on a near-black background. One centered symbol: a large faceted disco ball wearing chunky over-ear headphones, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. The facets are simple curved squares that follow the round shape, with three small four-pointed sparkles around it. Colors: the ball in hot pink fading to violet, the headphones in bright turquoise, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no numbers, no logos, no border, no people. Square 1:1, centered, high detail.
+
+### X17, idea B: turntable, CD, cassette and MP3 player in one
+
+A square album-cover illustration on a near-black background. One centered symbol made of four music players nested into a single round emblem, seen straight from the front: a turntable platter with its tonearm forms the large outer circle; a shiny CD sits in the middle of the platter as the record's label; a cassette tape lies across the lower half, overlapping the platter; and a small early-2000s MP3 player with a round click wheel and a blank screen stands upright on the right side, its earphone cord curling around the platter's edge and turning into the tonearm. All of it is drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Each object is simple, clearly separate and easy to recognize, with dark gaps between them. Colors: the turntable hot pink, the cassette orange, the CD violet, the MP3 player bright turquoise, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no numbers, no logos, no border, no people. Square 1:1, centered, high detail.
+
 ## X18 School of Rock: rock and alternative from the 70s to today
 
 A square album-cover illustration on a near-black background. One centered symbol: an electric guitar standing upright in front of a classroom chalkboard, with a small apple at its base, drawn entirely in fine, evenly spaced glowing parallel lines, like neon line-engraving or a contour-line etching. Colors: chalk white and fire-engine red, glowing gently against the black. The symbol fills about two-thirds of the frame. Minimal and elegant, subtle soft glow, no text, no letters, no logos, no border, no people. Square 1:1, centered, high detail.

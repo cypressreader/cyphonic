@@ -11,7 +11,7 @@ const bpmD = (a, b) => Math.min(Math.abs(a - b), Math.abs(2 * a - b), Math.abs(a
 const keyOk = (a, b) => { const x = (a - 1) % 12, y = (b - 1) % 12, d = Math.min((x - y + 12) % 12, (y - x + 12) % 12); return d === 0 || (d === 1 && (a > 12) === (b > 12)) };
 function sim(a, b) { if (!a || !b || !a.length || !b.length) return .5; const m = new Map(); let na = 0, nb = 0, d = 0; for (let i = 0; i < a.length; i += 2) { m.set(a[i], a[i + 1]); na += a[i + 1] ** 2 } for (let i = 0; i < b.length; i += 2) { nb += b[i + 1] ** 2; d += b[i + 1] * (m.get(b[i]) || 0) } return d / Math.sqrt(na * nb) }
 /* how much speed and key count: most where people dance, least where songs breathe */
-const PULSE = { S05: 2, X5: 2.5, S08: 1.8, S11: 1.8, S20: 1.3, S09: 1.3, S10: 1.3, X8: 1.4, X9: 1.5, X12: 1.2, X13: 1.4, S02: .5, S13: .6, S17: .3, S16: .5, X10: .6, X11: .6, X14: .4 };
+const PULSE = { S05: 2, X5: 2.5, S08: 1.8, S11: 1.8, S20: 1.3, S09: 1.3, S10: 1.3, X8: 1.4, X9: 1.5, X12: 1.2, X13: 1.4, S02: .5, S13: .6, S17: .3, S16: .5, X10: .6, X11: .6, X14: .4, X16: 1.3, X17: 1.2 };
 /* what it costs to play b after a */
 function join(a, b, p) {
   if (!a.h || !b.h) return .9; const g = Math.abs(a.en - b.en);
