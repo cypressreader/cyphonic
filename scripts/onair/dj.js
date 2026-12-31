@@ -53,7 +53,8 @@ function main([what, a, b]) {
   for (const [id, d] of Object.entries(j.st)) { const V = songs(id, d, snd, lay), was = flow(V), heard = V.filter(v => v.h).length;
     /* too little heard: the order build.js gave stays */
     if (heard < V.length / 2) { console.log(`${id}: ${heard} of ${V.length} heard, left as it was`); continue }
-    const O = order(V, { pulse: PULSE[id], seed: j.day * 31 + id.length * 7 + id.charCodeAt(id.length - 1) }), now = flow(O);
+    /* Tune in passes over a song without a length (or a very short or long one), so those stand at the end and the flow is between songs that are really played */
+    const on = v => v.x[6] >= 45 && v.x[6] <= 900, T = V.filter(on).length >= 20 ? V.filter(on) : V, O = order(T, { pulse: PULSE[id], seed: j.day * 31 + id.length * 7 + id.charCodeAt(id.length - 1) }), now = flow(O); if (T !== V) O.push(...V.filter(v => !on(v)));
     d.s = O.map(v => v.x.slice(0, 7).concat([v.h ? [Math.round(v.bpm), v.en, v.key] : 0, v.rank]));
     console.log(`${id}: ${heard} of ${V.length} heard; big jumps ${was[0]}% -> ${now[0]}%, near speed ${was[1]}% -> ${now[1]}%, keys that mix ${was[2]}% -> ${now[2]}%`) }
   fs.writeFileSync(a, JSON.stringify(j));

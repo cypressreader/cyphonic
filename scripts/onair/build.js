@@ -180,9 +180,17 @@ async function moods(L, kind, tags, know) {
   return out;
 }
 /* a song's length in seconds and its cover, for one no playlist brought (radio and the chart do not say): Deezer's best known recording of that name */
+/* 30 Dec: the exact question finds nothing for a third of the blues, bluegrass and house songs that the plain one finds, and Tune in leaves out a song without a length */
+const flatA = s => norm(String(s || '').replace(/["“”'’´`]/g, '')).replace(/^the /, ''), flatT = s => norm(String(s || '').replace(/["“”'’´`]/g, '')), OTHER = /\b(live|remix(ed)?|mix|edit|acoustic|demo|take \d+|instrumental|karaoke|sped|slowed)\b/i;
+function lengthIn(L, c) {
+  const a = flatA(lead(c.a)), whole = flatA(c.a), t = flatT(c.t), same = n => { const x = flatA(n); return x && (x === a || x === whole || (' ' + a + ' ').includes(' ' + x + ' ') || (' ' + x + ' ').includes(' ' + a + ' ')) };
+  const F = (L || []).filter(x => x.artist && x.duration && same(x.artist.name) && flatT(x.title) === t); return F.find(x => OTHER.test(x.title) === OTHER.test(c.t)) || null;
+}
 async function lengthOf(c) {
-  const j = await get('https://api.deezer.com/search?limit=10&q=' + encodeURIComponent(`artist:"${lead(c.a)}" track:"${c.t.replace(/\s*[(\[].*$/, '') || c.t}"`), 2); await sleep(120);
-  const x = ((j && j.data) || []).find(x => x.artist && norm(x.artist.name) === norm(lead(c.a)) && norm(x.title) === norm(c.t)); if (x) { c.s = x.duration; c.cv = c.cv || x.md5_image || (x.album || {}).md5_image }
+  const t = c.t.replace(/\s*[(\[].*$/, '') || c.t;
+  for (const q of [`artist:"${lead(c.a)}" track:"${t}"`, lead(c.a).replace(/["“”]/g, '') + ' ' + t]) {
+    const j = await get('https://api.deezer.com/search?limit=15&q=' + encodeURIComponent(q), 2); await sleep(120);
+    const x = lengthIn(j && j.data, c); if (x) { c.s = x.duration; c.cv = c.cv || x.md5_image || (x.album || {}).md5_image || ''; return } }
 }
 /* one song, one place on the list, whoever plays it ('Wonderwall' by a covers band); in classical music the work's number says it ('Op. 27 No. 2') */
 const work = t => { const m = /\b(op|k|kv|bwv|woo|hwv|rv|d|l|s)\b\.? ?(\d+)(?:,? no\.? ?(\d+))?/i.exec(t); return m && /[:,]|sonata|suite|concerto|symphony/i.test(t) ? (m[1] + ' ' + m[2] + ' ' + (m[3] || '')).toLowerCase() : norm(t) };
@@ -346,4 +354,4 @@ async function main() {
   fs.mkdirSync(require('path').dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'lay.json'), JSON.stringify(djIn)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'style.json'), JSON.stringify(sw.know)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'years.json'), JSON.stringify(yr.know));
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1) });
-module.exports = { ST, work, undup, styles, key, norm, lead, lay, tongue, credit, label };
+module.exports = { ST, lengthOf, lengthIn, work, undup, styles, key, norm, lead, lay, tongue, credit, label };
