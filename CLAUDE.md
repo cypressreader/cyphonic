@@ -4,15 +4,20 @@
 If David types `Continue`, pick up from its "Next" list without asking him to repeat anything.
 
 ## Handing off to a new chat
-New chats usually open on CyPress (a different app, repo `cypress-android`), so the line David pastes must name this project and
-repo; a bare "Checkout branch claude/next" was picked up as CyPress work (21 Dec 2026). When he says "hand off" / "wrap up": commit and
-push `HANDOFF.md` to `claude/next`, then give him ONE code block to paste, starting with exactly this line, followed by the current
-"Active state" and "Next 3 tasks" in the same block:
+When he says "hand off" / "wrap up" / "new chat": commit and push `HANDOFF.md` to `claude/next`, then **open the next chat yourself**
+(David, 30 Dec 2026: 'whenever I say hand off no matter the chat it makes a new appropriate chat name'):
+  - **Name:** `Cyren <M/D/YY>`, today's Pacific date (`TZ=America/Los_Angeles date +%-m/%-d/%y`), e.g. `Cyren 12/31/26`. Look at
+    `list_sessions` first: a second one on the same date is `Cyren 2 12/31/26`, then `Cyren 3 ...`. (All three apps do this: Cypress, Cyren, SS.)
+  - **How:** `create_session` with that `title`, `source_url` this repo, `source_revision` and `outcome_branch` `claude/next`, and a `prompt` that
+    starts with the line below, then the current "Active state" in brief and the "Next 3 tasks". Say in it whether to start working or wait for
+    David. Not while this chat has unpushed work or a check running; once it exists, stop editing here: two chats on one branch collide.
+  - **Tell David** the new chat's name. If it could not be opened, give him the line in a code fence to paste instead.
 
 `Cyren, the music app (repo cypressreader/cyphonic, NOT CyPress): add that repo if it isn't attached, checkout its branch claude/next, read its CLAUDE.md and HANDOFF.md, and Continue.`
 
-The chat it continues in is always titled exactly `Cyren` (David, 30 Dec 2026: 'make it so the chat is called Cyren when handing off so I don't get confused').
-A new chat checks its own title on its first turn and sets it with `set_session_title` if it is anything else.
+The line names the project and the repo because a bare "Checkout branch claude/next" was once picked up as CyPress work (21 Dec 2026).
+A Cyren chat's title always starts with `Cyren`: on its first turn a new chat checks its own title and, only if it doesn't, sets it with
+`set_session_title` to the name above. (The date replaces the bare `Cyren` title he asked for earlier.)
 
 His third app is **Sketch Stack!**, a block game: repo `cypressreader/sketch-stack`, branch `main`. If he names that one or CyPress,
 attach its repo and follow its own CLAUDE.md; do not start work here.
