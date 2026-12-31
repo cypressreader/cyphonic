@@ -279,10 +279,11 @@ async function main() {
   /* the style of every station first (a word is judged against the other stations), then the picks. The 220 strongest candidates are enough */
   const top = Object.fromEntries(Object.entries(got1).map(([id, x]) => [id, x.all.slice(0, 220).map(y => y[1])])), sw = await styleWords(Object.values(top)), sty = styles(top, sw.tags);
   const want = new Map(), in1 = (d, y) => !d.y || !y || (y >= d.y[0] && y <= d.y[1]);
-  const proven = (id, x) => { const h = Object.keys(ST[id].half || {}).filter(p => ST[id].half[p].y); return h.length ? x.all.filter(([, c]) => h.some(p => (c.half || {})[p])).slice(0, 90) : [] };
+  const proven = (id, x) => { const h = Object.keys(ST[id].half || {}).filter(p => ST[id].half[p].y); /* 30 Dec: each part by itself, or the newest decade, whose songs fewer lists share, is never asked about */ return h.flatMap(p => x.all.filter(([, c]) => (c.half || {})[p]).slice(0, Math.max(40, Math.round(90 / h.length)))) };
   for (const [id, x] of Object.entries(got1)) for (const [k, c] of x.all.slice(0, ST[id].y ? 220 : 90).concat(proven(id, x))) if (!want.has(k)) want.set(k, c);
   /* Apple is asked where it can change the answer: a song too late for a station of the past, or one with no year where years matter */
-  const yr = await years(want, of => { const L = new Map(); for (let i = 0; i < 220; i++) for (const [id, x] of Object.entries(got1)) { const d = ST[id], e = d.y && x.all[i]; if (e && (!of(e[0]) || (d.y !== NOW && of(e[0]) > d.y[1]))) L.set(e[0], e[1]) } return [...L] });
+  const yr = await years(want, of => { const L = new Map(); for (let i = 0; i < 220; i++) for (const [id, x] of Object.entries(got1)) { const d = ST[id], e = d.y && x.all[i]; if (e && (!of(e[0]) || (d.y !== NOW && of(e[0]) > d.y[1]))) L.set(e[0], e[1]) }
+    for (const [id, x] of Object.entries(got1)) if (Object.values(ST[id].half || {}).filter(h => h.y).length > 1) for (const [k, c] of proven(id, x)) { const Y = of(k); if (!Y || !Object.keys(c.half).some(p => { const y = ST[id].half[p].y; return y && Y >= y[0] && Y <= y[1] })) L.set(k, c) } return [...L] });
   for (const [id, { all: all0, ok: ok0, nx, nd, on }] of Object.entries(got1)) {
     const d = ST[id], y = sty[id], off = new Set(), by = c => on[norm(lead(c.a))] || 0;
     /* an artist with no style words stays, and so does one that a third of the style's playlists name, whatever the words say (Michael McDonald on yacht rock) */
