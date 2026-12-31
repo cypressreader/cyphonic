@@ -175,6 +175,8 @@ async function install(context, o) {
     if (m > 0) { await new Promise(ok => setTimeout(ok, m)); try { return await h(r); } catch (e) { return; /* the page has gone */ } }
     return h(r);
   });
+  /* a setting only one test uses (noFans, ab) must not stay on for the tests after it */
+  delete opts.noFans; delete opts.ab;
   Object.assign(opts, { noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), searchMiss: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [], bad: {}, badCalls: [], covers: false }, o || {});
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   const send = (route, r) => route.fulfill({ status: r.status || 200, headers: cors, contentType: 'application/json', body: r.body != null ? r.body : JSON.stringify(r.json) });
