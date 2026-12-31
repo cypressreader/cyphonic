@@ -8931,6 +8931,7 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
       const P = { L: AIRD.st.S01.s, name: 'x' }, t = i => airTr(P, { i, s: 0, e: 1 }), a = t(0), b = t(1), c = t(2); a.it = { g: 'Dance' }; b.it = { g: 'Dance' }; const y = lite(a), st = { id: 'q', air: 'S01', name: 'x', seeds: [{ type: 'artist', a: 'One' }], no: {} }; RT.q = null; delete RT.q; airCands(st);
       return { fit: pairFit(a, b), len: blendFor(a, b), old: sndOf(c), key: keyIn(a), kept: keyIn(y), rank: [...rtOf(st).cands.values()].map(x => x.rank).join() }; });
     eq(JSON.stringify(r), JSON.stringify({ fit: 2, len: 10, old: null, key: 7, kept: 7, rank: '5,0,2' }), 'two dance songs that match get the long blend, a list without the numbers still works, and your own version keeps tonight’s ranking');
+    eq(await S(page, () => { const was = CACHE.get('onair', 'v'), t = st => { CACHE.set('onair', 'v', { at: new Date(nowMs() - 36e5).toISOString(), st }); return airTtl() / 6e4; }, all = Object.fromEntries(ONAIR.map(r => [r[0], {}])), r = [t(all)]; delete all.X5; r.push(t(all)); CACHE.set('onair', 'v', was); return r.join(); }), '360,30', 'a phone whose list lacks a new station asks again after half an hour, not six');
     await ctx.close();
   };
   tests['27 Dec: Live on an On the air station joins the song that is on by the clock, the same on two phones, and Next plays your own version (wild2)'] = async () => {

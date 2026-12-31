@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-f+aOuYcMJb6pWLtKVvkTuysMFOELjCmLgja8HecZi60=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-Gzp8G2X6IzHzQZn3iULdlgIHnBKzKjOgHo+l1UX2e+Q=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -8687,7 +8687,7 @@ const airCov=id=>'air-'+(id==='X3'?'X3b':id);
 const AIRURL='https://raw.githubusercontent.com/cypressreader/cyphonic/onair/onair.json',AIRW={r:'On the radio this week',c:'On the charts now',p:'In listeners’ playlists',n:'New from an artist on the list'};
 let AIRD=null;
 /* a list from the night before is asked about again after an hour, so tonight's is not missed for six */
-const airTtl=()=>{const j=CACHE.get('onair','v');return j&&nowMs()-Date.parse(j.at)>22*3600e3?3600e3:6*3600e3};
+const airTtl=()=>{const j=CACHE.get('onair','v');/* 11.4: a station this version knows is not on the list kept here (a new one, just added): asked again after half an hour */if(j&&j.st&&ONAIR.some(r=>!j.st[r[0]]))return 18e5;return j&&nowMs()-Date.parse(j.at)>22*3600e3?3600e3:6*3600e3};
 const airData=ttl=>cached('onair','v',ttl||airTtl(),async()=>{const j=await getJSON(AIRURL,{tries:2});return j&&j.st?j:undefined}).then(j=>AIRD=j||AIRD).catch(()=>AIRD||(AIRD=CACHE.get('onair','v')||null));
 /* how well a station suits you: its artists you play or liked, its songs you liked, less its artists you turned down; ties change daily */
 function airFit(id){const d=AIRD&&AIRD.st[id];if(!d)return -1;let f=0;const seen=new Set();
