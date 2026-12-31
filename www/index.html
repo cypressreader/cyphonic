@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-Gzp8G2X6IzHzQZn3iULdlgIHnBKzKjOgHo+l1UX2e+Q=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-BOM5Ic1AH+3OiPpcifECFLGI13l8Vx8J24p5y0MLDnI=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -4496,7 +4496,7 @@ $('up').onclick=async()=>{
  /* a thumbs up you can feel: a little burst and a buzz */
  {const b=$('up');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');const n=N();if(n&&n.tick)n.tick().catch(()=>{})}
  /* access7: the message is written once: with the next song's name when it is known within .3 seconds */
- let told=0;const tell=p=>{if(told||tr.bl)return;told=1;clearTimeout(tt0);if(curSt()===st&&(st.now===tr||!p))toast(p?`More like this coming. ${p.t} plays next.`:'More like this coming.',null,null,sheetKind==='ai'?null:()=>aiWhy(st,tr,'liked'))},tt0=setTimeout(tell,TEST.likeMs??300);
+ let told=0;const tell=p=>{if(told||tr.bl)return;told=1;clearTimeout(tt0);if(curSt()===st&&(st.now===tr||!p))toast(p?`More like this coming. ${p.t} plays next.`:st.kind==='playlist'?`Liked ${tr.t}. It’s with your liked songs.`/* a list, or Tune in: a like changes nothing about what comes */:'More like this coming.',null,null,sheetKind==='ai'?null:()=>aiWhy(st,tr,'liked'))},tt0=setTimeout(tell,TEST.likeMs??300);
  if(st.kind==='playlist'){tell();return}
  /* what fans of the song you just liked also play goes into the pool, and the best of it comes up next */
  try{
