@@ -9367,6 +9367,20 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     /* the app opened again meanwhile: with the room */
     await S(P, () => { LT.own = null; ltSend({ t: 'me', v: 4, a: [] }); }); ok(await P.waitForFunction(() => curSt().now && !curSt().now.own && !loadingNow, null, { timeout: 9000 }).then(() => 1, () => 0), 'an own song left over from before gives way to the room’s'); await a.ctx.close();
   };
+  tests['11.5.1: Listen together: Next works on a line that broke without a word, and moves the room on once'] = async () => {
+    const R = await require('./room.js')(), x = await ytOpen({ blank: 1, test: { fast: true, askMs: 600 } }), P = x.page; await x.ctx.addInitScript(() => { window.__ytAnswer = () => ({ x: [] }); }); await R.join(x.ctx); await P.goto(BASE + '#start'); await P.waitForSelector('#v-start.on'); await ytStandIn(P); await S(P, () => { DB.blName = 'Alex'; __yt.durs = {}; const p = apiPost; apiPost = (q, b, ...r) => q === 'room' ? __room(b) : p(q, b, ...r); });
+    await search(P, 'dreams'); await P.locator('#results .row', { hasText: 'Dreams' }).first().click(); await P.waitForFunction(() => curSt() && curSt().now && au.yt && !au.paused && !loadingNow, null, { timeout: 15000 }); await S(P, () => ltShow($('opts'))); await P.click('#sheetBody [data-o=ltsend]'); await P.waitForFunction(() => /#lt=/.test(window.__lastShare || '') && curSt().id === 'together' && curSt().queue.length >= 3, null, { timeout: 12000 });
+    const j = JSON.parse((await R.call('room', { op: 'join', v: 4, c: await S(P, () => /#lt=(\S+)/.exec(window.__lastShare)[1]), n: 'Sam' }, R.tok)).body), sam = await R.conn(j.k, j.r); sam.send({ t: 'me', v: 4, a: [] }); for (let i = 0; i < 6; i++) sam.w.send(JSON.stringify({ t: 'add', x: { t: 'Line ' + i, a: 'Act ' + i, ms: 200000 } })); await sleep(400);
+    /* what leaves the phone is lost and nothing comes in, and the socket says it is open */
+    const dead = () => S(P, () => { const w = LT.ws; w.send = () => {}; w.onmessage = () => {}; return w.readyState; }), id = () => sam.s.now.id, skips = () => sam.ev.filter(e => e.k === 'skip').length, moved = async (i, n) => { for (let k = 0; k < 60 && id() === i; k++) await sleep(100); await sleep(900); return id() !== i && skips() === n; };
+    let i = id(); eq(await dead(), 1, 'the line looks open'); await S(P, () => $('next').click()); await sleep(100); eq(id(), i, 'the tap did not arrive'); ok(await moved(i, 1), 'it arrives a moment later, once: ' + skips()); ok(await P.waitForFunction(i => ltLive() && LT.d.now.id === i && curSt().now.tg === i, id(), { timeout: 5000 }).then(() => 1, () => 0), 'and this phone is on the same song');
+    /* somebody was quicker meanwhile: their skip counts, ours is not added */
+    i = id(); await dead(); await S(P, () => $('next').click()); sam.send({ t: 'next', id: i }); await sleep(1800); eq(skips(), 2, 'somebody else was quicker: one skip, not two');
+    /* tapped while the line is known to be down */
+    i = id(); await S(P, () => { ltShut(); $('next').click(); }); ok(await moved(i, 3), 'tapped while it was already getting back: ' + skips());
+    /* a good line: no new connection */
+    i = id(); await S(P, () => { window.__w = LT.ws; $('next').click(); }); ok(await moved(i, 4) && await S(P, () => LT.ws === __w && !LT.want), 'on a good line nothing is opened again'); await x.ctx.close();
+  };
   tests['11.5: Listen together: an older app is asked to update before it joins, and hears whose app is older'] = async () => {
     const R = await require('./room.js')(), post = async b => { const r = await R.call('room', b, R.tok); return [r.status, JSON.parse(r.body)]; }, now = { t: 'Dreams', a: 'Fleetwood Mac', ms: 250000 };
     const [, H] = await post({ op: 'new', v: 4, n: 'Alex', now }), a = await R.conn(H.k, H.r); a.send({ t: 'me', v: 4, a: [] }); a.send({ t: 'inv', s: 1, r: H.r }); await sleep(60); const c = a.inv.c;

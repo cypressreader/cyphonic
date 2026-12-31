@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-8ziwogTLxqH8VeUZTI2YTMMV9Ibi2OWLMdeYOfJozms=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-J61Ojn37fWuCzURjKvjAI50BBLHTEhPHzC7pIF52z0Q=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -9146,14 +9146,14 @@ function ltOpen(){ltShut();if(!LT.on)return;let w,up=0;try{w=LT.ws=new WebSocket
  w.onopen=()=>{up=1;LT.n=0;LT.pong=Date.now();ltSend({t:'me',v:LTV,a:myTop(),cl:CLN()?1:0});ltDis();for(let i=0;i<4;i++)setTimeout(ltClock,i*400);clearInterval(LT.p);
   /* the line is tried every 25 seconds: one that broke without a word is opened again */
   LT.p=setInterval(()=>{if(w!==LT.ws)return;if(Date.now()-LT.pong>4e4){ltDrop(0);return}try{w.send('ping')}catch(e){}if(++LT.ck%12===0)ltClock()},25000);LT.ck=0};
- w.onmessage=e=>{if(w!==LT.ws)return;LT.pong=Date.now();if(e.data==='pong')return;let d;try{d=JSON.parse(e.data)}catch(x){return}
+ w.onmessage=e=>{if(w!==LT.ws)return;LT.pong=Date.now();if(LT.want&&LT.want.w===w)LT.want=null;if(e.data==='pong')return;let d;try{d=JSON.parse(e.data)}catch(x){return}
   if(d.t==='clock'){const r=Date.now()-d.c;if(r>=0&&r<LT.rtt+50){LT.rtt=Math.min(LT.rtt,r);LT.off=d.s+r/2-nowMs();ltSync()}return}
   if(d.t==='inv'){const f=LT.inv;LT.inv=null;if(f)f(d);return}
   if(d.t==='chk'){if(LT.chk)LT.chk(d);return}
   /* somebody here does not want that one: another is looked for */if(d.t==='nope'){const k=LT.mk&&LT.mk[d.h];if(k)LT.gone.add(k);clearTimeout(LT.nt);LT.nt=setTimeout(ltFill,300);return}
   if(d.t==='no'){toast(d.w==='old'?'Someone in the room has an older Cyren. Ask them to update it, then try the station again.':d.w==='fast'?'That’s a lot of messages. Wait a few seconds.':d.w==='dup'?`${d.x} is in line already.`:'You have 30 songs in line. Let some of them play first.');return}
   if(/^c[ld]?$/.test(d.t)){ltChGot(d);return}
-  if(d.t==='s')ltState(d)};
+  if(d.t==='s'){ltState(d);ltAsked(d)}};
  w.onclose=e=>{if(w!==LT.ws)return;if(e.code===4001){ltShut();LT.on=0;wantPlay=false;au.pause();renderPlaying();toast('You opened this room on another screen.');return}if(e.code===4004){ltClosed();return}ltDrop(up)}}
 /* 11.2.1: the songs you gave a thumbs down and the artists you blocked, as short marks no one can read as names: the room's server keeps Cyren's own picks clear of them, for everybody */
 const ltMk=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.codePointAt(0),16777619);return (h>>>0).toString(36)},ltMks=c=>[ltMk(c.k),ltMk('a|'+artistKey(c.a))];
@@ -9177,10 +9177,14 @@ function ltState(d){const was=LT.d;/* a song of Cyren's that somebody took out i
  if(ev&&ev.all)toast((ltOthers().length>1?`Nobody wanted ${ev.x} for this party. `:ltOthers().length?`Not this party for either of you. `:'')+'On to the next song.');else if(ev&&ev.by!==d.you){const n=ltName(ev.by),x=ev.x;if(/^(heart|up|down)$/.test(ev.k)&&!ev.all)ltHeart(1,ev.k==='down'?-1:1);toast({in:`${n} is here.`,out:`${n} left. Your music goes on.`,add:`${n} added ${x}`,skip:`${n} skipped ${x}`,back:`${n} went back to ${x}`,again:`${n} started this one again`,pause:`${n} paused for ${ltAll()}`,play:`${n} pressed play`,live:`${n} put on ${x}`,songs:`${n} went back to songs`,heart:`${n} loves this one`,up:`${n} wants more like this`,down:`${n} says not this party`,turns:x?`${n} turned on taking turns.`:`${n} turned off taking turns. Anyone can move any song now.`,bad:`Nobody’s phone could play ${x}.`}[ev.k]||'')}}
 /* play or pause on this phone only, without telling the room again */
 function ltLocal(on){LT.q=1;try{if(!on){if(wantPlay||!au.paused)pauseNow()}else if(!wantPlay||au.paused&&!loadingNow){wantPlay=false;togglePlay()}}finally{LT.q=0}}
+/* 11.5.1 (David: 'I wasn't able to skip songs but they could', and it was Next they tapped): a line that broke without a word (Wi-Fi to the phone's own internet) still looks open for up to a minute, and a tap
+   went nowhere, in silence. Next, Back and Back to songs now ask for an answer; without one in 3 seconds the line is opened again and the tap is sent then, if the same song is still on */
+function ltAsk(o){const w=LT.ws,W=LT.want={o,w,at:Date.now()};if(ltSend(o)){try{w.send('ping')}catch(e){}setTimeout(()=>{if(LT.want!==W||LT.ws!==w||!LT.on)return;toast('Getting back to the room…');LT.n=0;ltOpen()},TEST.askMs||3000)}else{toast('Getting back to the room…');LT.n=0;if(!LT.ws||LT.ws.readyState>1)ltOpen()}}
+function ltAsked(d){const W=LT.want;if(!W||W.w===LT.ws||!ltLive())return;LT.want=null;if(Date.now()-W.at<20000&&(W.o.t==='songs'?d.live:!d.live&&d.now&&d.now.id===W.o.id))ltSend(W.o)}
 function ltPP(){if(ltSta()){ltLocal(!wantPlay);return}const N=LT.d&&LT.d.now;if(!N)return;if(ltOwnOn()&&N.on){ltLocal(!wantPlay);return}if(N.on&&wantPlay){ltSend({t:'pause',id:N.id});ltLocal(0)}else{if(!N.on)ltSend({t:'play',id:N.id});ltLocal(1);setTimeout(ltSync,400)}}
-function ltNext(){const N=LT.d&&LT.d.now;toastBye();if(ltOwnOn()&&ltLive()){ltOwn();return}if(ltSta()){if(!ltSend({t:'songs'}))toast('Getting back to the room. Try again in a moment.');return}if(!N)return;if(!ltSend({t:'next',id:N.id}))toast('Getting back to the room. Try again in a moment.')}
+function ltNext(){const N=LT.d&&LT.d.now;toastBye();if(ltOwnOn()&&ltLive()){ltOwn();return}if(ltSta()){ltAsk({t:'songs'});return}if(N)ltAsk({t:'next',id:N.id})}
 /* Back, for everybody here, as Next is: the song before, and this one waits right behind it. Without one, this song again from its beginning */
-function ltPrev(){const N=LT.d&&LT.d.now;toastBye();if(ltOwnOn()&&ltLive()){ltRejoin();return}if(ltSta()||!N)return;if(!ltSend({t:'back',id:N.id}))toast('Getting back to the room. Try again in a moment.')}
+function ltPrev(){const N=LT.d&&LT.d.now;toastBye();if(ltOwnOn()&&ltLive()){ltRejoin();return}if(ltSta()||!N)return;ltAsk({t:'back',id:N.id})}
 /* the song ran out here, or this phone cannot play it. Without a line to the room the songs already here go on by themselves */
 function ltAdv(st,o){const N=LT.d&&LT.d.now,n=st.now;if(ltSta()){LT.bad=n&&n.tg;loadingNow=false;whyDraw();return true}if(n&&n.own&&ltLive()&&N&&n.tg===N.id){ltOwn(1);return true}LT.own=null;if(ltLive()){if(N&&n&&n.tg===N.id){const b=o.quiet||o.dead;ltSend({t:b?'bad':'end',id:N.id});if(b){LT.bad=N.id;loadingNow=false;whyDraw();renderPreview()}}return true}
  const x=(st.queue||[]).shift();if(!x)return false;playTrack(st,x,{auto:1});return true}
@@ -9336,7 +9340,7 @@ function ltLook(){const x=ltIn;if(!x||!x.c||x.r||x.p)return;x.p=(async()=>{try{c
 async function ltJoin(b){if(!ltIn||LT.go)return;LT.go=1;DB.blName=$('ltName').value.trim();save();b.disabled=true;
  try{if(ltIn.p)await ltIn.p;if(!ltIn)return;const r=await apiPost('room',{op:'join',v:LTV,n:DB.blName,...(ltIn.c?{c:ltIn.c}:{r:ltIn.r,i:ltIn.i})});if(ltOld(r,ltIn))return;if(r.status!==200||!r.data.k){toast(ltErr(r));return}if(LT.on)ltSend({t:'out'});au.pause();ltEnter({r:r.data.r||ltIn.r,k:r.data.k,id:r.data.id,at:nowMs()})}finally{LT.go=0;b.disabled=false}}
 /* leaving: what you heard can be kept, and the way back in stays open while somebody is there */
-function ltOut(){ltSend({t:'out'});const w=LT.ws;LT.ws=null;clearInterval(LT.p);if(w){w.onmessage=w.onclose=null;setTimeout(()=>{try{w.close(1000,'')}catch(e){}},300)}LT.on=0;LT.mix=null;LT.own=null;delete RT.ltmix;delete RT.ltown}
+function ltOut(){ltSend({t:'out'});const w=LT.ws;LT.ws=null;clearInterval(LT.p);if(w){w.onmessage=w.onclose=null;setTimeout(()=>{try{w.close(1000,'')}catch(e){}},300)}LT.on=0;LT.mix=null;LT.own=LT.want=null;delete RT.ltmix;delete RT.ltown}
 function ltLeave(){const st=curSt(),who=ltNames(),n=(st.lth||[]).length,bk=DB.stations.find(s=>s.id===LT.back);LT.q=1;pauseNow();LT.q=0;ltOut();if(!st.now){loadingNow=false;location.hash='start'}renderPlaying();save();closeSheet();
  openSheet('You left',`<section><p class="sub">You heard ${n===1?'1 song':n+' songs'}${who?' with '+esc(who):''}.</p><div class="btns" style="flex-wrap:wrap">${n?'<button class="btn solid" data-o="ltsave">Keep them as a playlist</button>':''}<button class="btn" data-o="ltback">Go back in</button>${bk?`<button class="btn" data-o="ltst">Play ${esc(bk.name)}</button>`:''}</div></section>`,null,'ltbye')}
 function ltBack(){const k=ltSaved();if(!k){toast(LTE.closed);return}ltEnter(k)}
