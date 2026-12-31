@@ -1,3 +1,8 @@
+11.4
+- Tune in plays its songs the way a DJ would. Each song sits close to the one before it in energy, speed and key, and the music builds and eases off in waves.
+- The fades between songs on Tune in fit the two songs: longer when they go together, short when they don't.
+- Tune in plays more of each station's songs. Many blues, bluegrass and chill electronic songs were being skipped.
+
 11.3
 - Eleven new On the air stations: Wait for the Drop (EDM), Lighters Up (classic rock), Botas y Luna (corridos, banda and norteño), Azúcar Social (salsa, bachata and merengue), Woke Up This Morning (blues), Banjo Holler (bluegrass), Flip Phone Summer (2000s pop), After the Afterparty (chill electronic), Curtain Up (Broadway and movie musicals), Grito Eléctrico (Latin rock) and a new Soul Glo (funk and 80s R&B).
 - The 60s soul and Motown station is now Sweet Soul Jukebox. If you saved it as Soul Glo, it's still yours, under the new name.
