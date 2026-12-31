@@ -21,7 +21,7 @@ concurrency: { group: onair, cancel-in-progress: false }
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 110   # 33 stations read about 40 radio channels, 60 pages per 15 minutes; the first night with years asks Apple about up to 300 songs, three seconds apart
+    timeout-minutes: 170   # 33 stations read about 40 radio channels, 60 pages per 15 minutes; the first night with years asks Apple about up to 300 songs, three seconds apart
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,6 +35,35 @@ jobs:
       - name: Gather tonight's songs
         if: ${{ !inputs.back && !steps.today.outputs.done }}
         run: OUT=out/onair.json node scripts/onair/build.js
+      # The DJ order (30 Dec): every song not heard before is listened to once (30 seconds of it), then each list is put in the order a DJ would play it.
+      # None of this may keep the lists from coming out: when it fails, they go out in the order they were gathered
+      - uses: actions/setup-python@v5
+        id: py
+        if: ${{ !inputs.back && !steps.today.outputs.done }}
+        continue-on-error: true
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: scripts/sound/requirements.txt }
+      - uses: actions/cache@v4
+        if: ${{ !inputs.back && !steps.today.outputs.done }}
+        continue-on-error: true
+        with: { path: scripts/sound/models, key: essentia-models-air-1 }
+      - name: Listen to tonight's new songs
+        if: ${{ !inputs.back && !steps.today.outputs.done }}
+        continue-on-error: true
+        timeout-minutes: 65
+        env: { MINUTES: '45', TF_CPP_MIN_LOG_LEVEL: '3', OMP_NUM_THREADS: '1' }
+        run: |
+          B=onair-test; [ "$GITHUB_REF" != refs/heads/main ] || B=onair
+          for b in $B onair-test; do [ -s out/sound.json ] || { git fetch -q --depth 1 origin "$b" && git show FETCH_HEAD:sound.json > out/sound.json; } || rm -f out/sound.json; done
+          pip install -q -r scripts/sound/requirements.txt
+          mkdir -p scripts/sound/models; cd scripts/sound/models
+          for u in feature-extractors/discogs-effnet/discogs-effnet-bs64-1.pb $(for m in happy sad relaxed aggressive acoustic; do echo classification-heads/mood_$m/mood_$m-discogs-effnet-1.pb; done); do
+            [ -s "$(basename $u)" ] || curl -sSfL --retry 5 --retry-all-errors -o x.part "https://essentia.upf.edu/models/$u" && { [ ! -e x.part ] || mv x.part "$(basename $u)"; }; done; cd -
+          node scripts/onair/dj.js want out/onair.json out/want.json
+          python3 scripts/onair/hear.py out/want.json out/sound.json
+      - name: Put each list in the order a DJ would
+        if: ${{ !inputs.back && !steps.today.outputs.done }}
+        continue-on-error: true
+        run: node scripts/onair/dj.js order out/onair.json out/sound.json
       - name: Publish
         if: ${{ !steps.today.outputs.done }}
         env:

@@ -8907,6 +8907,29 @@ print('RESULT ' + json.dumps({'puts': puts, 'naps': sum(x for x in naps if x > 1
     eq(y, '1,0.05,0.2,0.6,1,1', 'an added song outside the station’s years is held back, an unknown year is only a small doubt, and an era you chose decides alone');
     await ctx.close();
   };
+  tests['30 Dec: the nightly list is put in the order a DJ would play it, and the app blends by what the job heard'] = async () => {
+    const R = path.join(__dirname, '..'), D = require(R + '/scripts/onair/dj.js'), B = require(R + '/scripts/onair/build.js'), os = require('os'), W = fs.mkdtempSync(path.join(os.tmpdir(), 'dj-')), { spawnSync } = require('child_process');
+    /* 60 songs in no order: 20 artists, speeds, energies and keys of all kinds, a third of each part, one in four new; two are not heard */
+    let q = 7; const rnd = () => (q = q * 16807 % 2147483647) / 2147483647, P = ['salsa', 'bachata', 'merengue'], snd = {}, no = {}, part = {};
+    const s = Array.from({ length: 60 }, (_, i) => { const x = ['Song ' + i, 'Act ' + i % 20, 'p', '', 1990 + i % 30, i % 4 ? 1 : 9, 200], k = B.key(x[0], x[1]); part[k] = P[i % 3]; if (i % 9 === 0) no[k] = 1;
+      if (i > 1) snd[k] = [1, 80 + Math.round(rnd() * 90), 2 + rnd() * 8, 1 + Math.floor(rnd() * 24), rnd() * 2 - 1, [i % 5, 60]]; return x; });
+    const run = (list, known) => { fs.writeFileSync(W + '/onair.json', JSON.stringify({ day: 9, st: { X9: { s: list, a: [] } } })); fs.writeFileSync(W + '/lay.json', JSON.stringify({ no: { X9: no }, part: { X9: part } })); fs.writeFileSync(W + '/sound.json', JSON.stringify(known)); const r = spawnSync(process.execPath, [R + '/scripts/onair/dj.js', 'order', W + '/onair.json', W + '/sound.json'], { encoding: 'utf8', timeout: 60000 }); if (r.status) ok(false, r.stderr.slice(0, 300)); return JSON.parse(fs.readFileSync(W + '/onair.json', 'utf8')).st.X9.s; };
+    const o = run(s, snd), at = i => o[(i + 60) % 60], id = x => B.key(x[0], x[1]), flow = L => D.flow(D.songs('X9', { s: L, y: null }, snd, { day: 9 })), was = flow(s), now = flow(o);
+    ok(o.map(x => x[0]).sort().join() === s.map(x => x[0]).sort().join() && o.every(x => JSON.stringify(x.slice(0, 7)) === JSON.stringify(s[x[8]])), 'the same sixty songs, each with all it carried and its rank of tonight');
+    ok(now[0] <= 20 && now[0] < was[0] / 3 && now[1] > was[1] * 1.8 && now[2] > was[2] * 1.5, 'few big jumps in energy, neighbors near in speed and key: ' + was + ' -> ' + now);
+    ok(o.every((x, i) => ![1, 2, 3, 4].some(n => at(i - n)[1] === x[1])), 'no artist within four songs, also where the list starts over');
+    ok(o.slice(0, 10).every(x => !no[id(x)]) && o[0][8] < 15, 'it opens with one of tonight’s strongest, and nothing out of the station’s mood is in the first ten');
+    let run3 = 0, m = 0; o.forEach((x, i) => { run3 = i && part[id(x)] === part[id(at(i - 1))] ? run3 + 1 : 1; m = Math.max(m, run3); }); ok(m <= 4, 'the parts of the promise keep taking turns: ' + m + ' in a row at most');
+    const E = o.map(x => x[7] ? x[7][1] : 6), up = [0, 1, 2, 3, 4].map(w => E.slice(w * 12 + 5, w * 12 + 9).reduce((a, b) => a + b) / 4 - E.slice(w * 12, w * 12 + 2).reduce((a, b) => a + b) / 2); ok(up.filter(x => x > 1).length >= 4, 'the energy climbs and eases in waves: ' + up.map(x => x.toFixed(1)));
+    ok(JSON.stringify(run(s, Object.fromEntries(Object.entries(snd).slice(0, 20)))) === JSON.stringify(s), 'with most songs not heard the list stays as it was');
+    const wf = fs.readFileSync(R + '/.github/workflows/onair-nightly.yml', 'utf8'); ok((wf.match(/continue-on-error: true/g) || []).length === 4 && wf.indexOf('dj.js order') < wf.indexOf('publish.sh'), 'a listen that fails never keeps the lists from coming out');
+    fs.rmSync(W, { recursive: true, force: true });
+    const { ctx, page } = await open({ mock: {}, test: { fast: true } }), r = await S(page, () => { AIRD = { at: new Date(nowMs()).toISOString(), day: 1, st: { S01: { s: [['Far', 'One', 'p', '', 1984, 1, 240, [126, 8.2, 7], 5], ['Near', 'Two', 'p', '', 1984, 1, 240, [125, 8, 7], 0], ['Old', 'Three', 'p', '', 1984, 1, 240]], a: ['One'] } } };
+      const P = { L: AIRD.st.S01.s, name: 'x' }, t = i => airTr(P, { i, s: 0, e: 1 }), a = t(0), b = t(1), c = t(2); a.it = { g: 'Dance' }; b.it = { g: 'Dance' }; const y = lite(a), st = { id: 'q', air: 'S01', name: 'x', seeds: [{ type: 'artist', a: 'One' }], no: {} }; RT.q = null; delete RT.q; airCands(st);
+      return { fit: pairFit(a, b), len: blendFor(a, b), old: sndOf(c), key: keyIn(a), kept: keyIn(y), rank: [...rtOf(st).cands.values()].map(x => x.rank).join() }; });
+    eq(JSON.stringify(r), JSON.stringify({ fit: 2, len: 10, old: null, key: 7, kept: 7, rank: '5,0,2' }), 'two dance songs that match get the long blend, a list without the numbers still works, and your own version keeps tonight’s ranking');
+    await ctx.close();
+  };
   tests['27 Dec: Live on an On the air station joins the song that is on by the clock, the same on two phones, and Next plays your own version (wild2)'] = async () => {
     /* thirty songs of 240 seconds since the list was made; right now the fourth is 100 seconds in. X3 has no lengths, as in a list from an older job */
     const C = mock.CAT.slice(30, 60), at = Date.now() - (3 * 240 + 100) * 1000, list = { at: new Date(at).toISOString(), day: Math.floor(at / 864e5), st: { S01: { s: C.map(x => [x.t, x.a, 'p', '', 1984, 1, 240]), a: C.slice(0, 6).map(x => x.a), n: 5 }, X3: { s: mock.CAT.slice(70, 100).map(x => [x.t, x.a, 'p', '', 1964, 1]), a: mock.CAT.slice(70, 76).map(x => x.a), n: 5 } } };

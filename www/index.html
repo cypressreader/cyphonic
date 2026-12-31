@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-IBiDlaL1EGaQv95+vDZaY14M0Q6lKQWyx2lv5QgbKNE=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-RvXcfY0zy8cq0cwe82dmFYjuSo+SGCo+u37C+0U1Gv0=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -2111,7 +2111,7 @@ async function essGo(){const L=[...essQ.values()].slice(0,100);L.forEach(c=>essQ
 /* a song's key as DJs count it (the Camelot wheel): 1-12 round the circle of fifths, +12 for major. Next door, or the same number, mixes smoothly */
 function camelot(k,sc){const pc={C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11}[k];if(pc===undefined)return 0;
  const maj=sc!=='minor',n=((((maj?pc:pc+3)%12)*7)%12+7)%12+1;return n+(maj?12:0)}
-const keyIn=tr=>tr&&tr.r&&CACHE.get('key',tr.r)||(tr&&(essOf(tr.k)||[])[3])||0;
+const keyIn=tr=>tr&&tr.r&&CACHE.get('key',tr.r)||(tr&&(essOf(tr.k)||[])[3])||tr&&tr.dj&&tr.dj[2]||0;
 function keyFit(a,b){if(!a||!b)return 1;const na=(a-1)%12,nb=(b-1)%12,d=Math.min((na-nb+12)%12,(nb-na+12)%12);return d===0||(d===1&&(a>12)===(b>12))?1:.85}
 const sndReal=tr=>!!(tr&&((tr.r&&CACHE.get('snd',tr.r))||essOf(tr.k)||CACHE.get('snd2',tr.k)));
 /* F6 (20 Dec review): the three energy meters on one scale. Whenever a song has both the phone's reading and a library or nightly one, the pair is
@@ -2134,6 +2134,8 @@ function sndOf(tr){
  if(tr.r){const s=CACHE.get('snd',tr.r);if(s)return {bpm:s[0],en:enOf(tr,s[1]),raw:s[1]}}
  {const m=essOf(tr.k);if(m){const e=esEn(m);return {bpm:m[0],en:enOf(tr,e),raw:e}}}
  {const m=tr.k&&CACHE.get('snd2',tr.k);if(m){const f=calFit();return {bpm:m[3]!=null&&m[3]<.08?0:m[0],en:enOf(tr,f?clamp(Math.round((f[0]*m[1]+f[1])*10)/10,1,10):m[1]),raw:f?clamp(Math.round((f[0]*m[1]+f[1])*10)/10,1,10):m[1],own:true}}}
+ /* 30 Dec: a song On the air was heard by the nightly job, which sends its speed, energy and key with the list */
+ if(tr.dj&&tr.dj[1])return {bpm:tr.dj[0],en:enOf(tr,tr.dj[1]),raw:tr.dj[1]};
  const g=tr.it&&tr.it.g;if(g){for(const [re,e] of GENRE_E)if(re.test(g))return {en:enOf(tr,e),est:true}}
  {const v=artSnd(tr.a);if(v&&v.en!=null)return {en:enOf(tr,v.en),est:true}}
  return null;
@@ -2187,7 +2189,7 @@ const curSt=()=>DB.stations.find(s=>s.id===DB.cur)||null;
 const A=k=>DB.artists[k]||(DB.artists[k]={n:'',w:0,p:0});
 function touchArtist(name,it){const a=A(artistKey(name));if(!a.n)a.n=name;if(it&&it.aid&&artistKey(it.a)===artistKey(name))a.id=it.aid;return a}
 const mkTrack=(t,a,x)=>Object.assign({k:keyOf(t,a),t,a},x||{});
-const lite=tr=>tr&&{k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',src:tr.src,by:tr.by||'',rank:tr.rank||0,caa:tr.caa||'',it:tr.it||null,tag:tr.tag||'',again:tr.again||0,sa:tr.sa||'',...(tr.lc?{lc:tr.lc}:{}),...(tr.tp?{tp:tr.tp}:{}),...(tr.hop?{hop:tr.hop}:{}),...(tr.rm?{rm:tr.rm}:{}),...(tr.rms?{rms:1}:{}),...(tr.t2?{t2:tr.t2}:{}),...(tr.a2?{a2:tr.a2}:{}),...(tr.t30?{t30:tr.t30}:{}),...(tr.gst?{gst:1,pin:1}:{}),...(tr.nv?{v:tr.v,nv:tr.nv,vl:tr.vl}:{}),...(tr.dc!=null?{dc:tr.dc}:{}),...(tr.rl?{rl:tr.rl}:{}),...(tr.src==='air'?{why:tr.why||'',art:tr.art||''}:{}),...(tr.file?{file:tr.file,live:tr.live||0,home:tr.home||'',tags:tr.tags||'',why:tr.why||''}:{})};
+const lite=tr=>tr&&{k:tr.k,t:tr.t,a:tr.a,r:tr.r||'',src:tr.src,by:tr.by||'',rank:tr.rank||0,caa:tr.caa||'',it:tr.it||null,tag:tr.tag||'',again:tr.again||0,sa:tr.sa||'',...(tr.lc?{lc:tr.lc}:{}),...(tr.dj?{dj:tr.dj}:{}),...(tr.tp?{tp:tr.tp}:{}),...(tr.hop?{hop:tr.hop}:{}),...(tr.rm?{rm:tr.rm}:{}),...(tr.rms?{rms:1}:{}),...(tr.t2?{t2:tr.t2}:{}),...(tr.a2?{a2:tr.a2}:{}),...(tr.t30?{t30:tr.t30}:{}),...(tr.gst?{gst:1,pin:1}:{}),...(tr.nv?{v:tr.v,nv:tr.nv,vl:tr.vl}:{}),...(tr.dc!=null?{dc:tr.dc}:{}),...(tr.rl?{rl:tr.rl}:{}),...(tr.src==='air'?{why:tr.why||'',art:tr.art||''}:{}),...(tr.file?{file:tr.file,live:tr.live||0,home:tr.home||'',tags:tr.tags||'',why:tr.why||''}:{})};
 function addCand(st,tr){
  const m=rtOf(st).cands,old=m.get(tr.k);
  if(old){if(!old.r&&tr.r)old.r=tr.r;if(!old.it&&tr.it)old.it=tr.it;if(!old.caa&&tr.caa)old.caa=tr.caa;
@@ -8760,8 +8762,8 @@ let airAsk=0;async function playAir(id){
 const airArt=x=>/^[0-9a-f]{32}$/.test(x[3]||'')?'https://cdn-images.dzcdn.net/images/cover/'+x[3]+'/250x250-000000-80-0-0.jpg':'';
 /* the night's list joins the station's songs, in its order; songs kept from an earlier list take their new place in it, and those that left it go */
 function airCands(st){const d=AIRD&&AIRD.st[st.air];if(!d)return;const m=rtOf(st).cands,on=new Set();st.airAt=AIRD.at;
- (d.s||[]).forEach((x,i)=>{const t=mkTrack(x[0],x[1],{src:'air',by:st.name,rank:i,why:AIRW[x[2]]||'',nw:x[5]&&x[5]===AIRD.day?1:0,art:airArt(x)}),c=addCand(st,t);on.add(c.k);
-  c.nw=t.nw;if(!c.tag)Object.assign(c,{src:'air',by:t.by,rank:i,why:t.why,art:c.art||t.art});else if(!c.why)c.why=t.why});
+ (d.s||[]).forEach((x,i)=>{const t=mkTrack(x[0],x[1],{src:'air',by:st.name,rank:x[8]>=0?x[8]:i,dj:x[7]||0,why:AIRW[x[2]]||'',nw:x[5]&&x[5]===AIRD.day?1:0,art:airArt(x)}),c=addCand(st,t);on.add(c.k);
+  c.nw=t.nw;if(!c.tag)Object.assign(c,{src:'air',by:t.by,rank:t.rank,dj:t.dj,why:t.why,art:c.art||t.art});else if(!c.why)c.why=t.why});
  for(const [k,c] of m)if(c.src==='air'&&!on.has(k))m.delete(k)}
 $('airB').addEventListener('click',e=>{const b=e.target.closest('[data-airall]');if(b){openSheet('On the air',airSheet(),b,'air');airTell()}});
 $('sheetBody').addEventListener('click',e=>{const l=sheetKind==='air'&&e.target.closest('[data-airlive]');if(l){closeSheet();airLive(l.dataset.airlive);return}const b=sheetKind==='air'&&e.target.closest('[data-air]');if(b){closeSheet();playAir(b.dataset.air)}});
@@ -8777,7 +8779,7 @@ function airPlan(id){const d=AIRD&&AIRD.st[id],r=ONAIR.find(x=>x[0]===id),t0=d&&
 /* the place that is on at time t: its number, and when it starts and ends */
 function airAt(P,t){let p=((t-P.t0)/1000%P.n+P.n)%P.n;for(let i=0;;i++){const n=P.L[i][6];if(p<n||i===P.L.length-1)return {i,s:t-p*1000,e:t+(n-p)*1000};p-=n}}
 const airOk=x=>{const k=keyOf(x[0],x[1]);return !AIRBAD.has(k)&&!DB.disliked[k]&&!(DB.tired[k]>nowMs())&&!DB.banned[artistKey(x[1])]&&!DB.banned[lead1(x[1])]};
-function airTr(P,S){const n=P.L.length;let x=P.L[S.i];for(let j=0;j<n&&!airOk(x);j++)x=P.L[(S.i+(n>>1)+j)%n];return mkTrack(x[0],x[1],{src:'air',by:P.name,art:airArt(x),pin:1,lv:{s:S.s,e:S.e}})}
+function airTr(P,S){const n=P.L.length;let x=P.L[S.i];for(let j=0;j<n&&!airOk(x);j++)x=P.L[(S.i+(n>>1)+j)%n];return mkTrack(x[0],x[1],{src:'air',by:P.name,art:airArt(x),dj:x[7]||0,pin:1,lv:{s:S.s,e:S.e}})}
 /* the one song in line: the next place, or a stand-in for this one when its song cannot play and 20 seconds or more are left */
 function airLine(st){const P=airPlan(st.air),n=st.now,c=n&&n.lv,t=nowMs();if(!P)return;
  const T=airTr(P,airAt(P,c&&c.e-t>2e4&&!airOk([n.t,n.a])?Math.max(t,c.s+1):Math.max(t+1e4,c?c.e+1:0))),q=(st.queue||[])[0];if(q&&q.k===T.k){q.lv=T.lv;st.queue=[q]}else st.queue=[T]}

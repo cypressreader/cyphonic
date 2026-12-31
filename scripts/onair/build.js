@@ -243,7 +243,7 @@ async function main() {
   const prev = (await get(PREV, 2)) || { st: {} };
   const chart = ((await get('https://rss.marketingtools.apple.com/api/v2/us/music/most-played/100/songs.json')) || { feed: { results: [] } }).feed.results
     .map((x, i) => ({ t: x.name, a: x.artistName, r: i, g: (x.genres || []).map(g => g.name), h: (x.genres || []).some(g => +g.genreId === 8) })).filter(x => !x.h);  /* 8: Apple's holiday shelf, the same number in every country */
-  const today = Math.floor(Date.now() / 864e5), out = { at: new Date().toISOString(), day: today, st: {} }, xmCache = {}, got1 = {}, weak = [];
+  const today = Math.floor(Date.now() / 864e5), out = { at: new Date().toISOString(), day: today, st: {} }, xmCache = {}, got1 = {}, weak = [], djIn = { no: {}, part: {} };
   for (const [id, d] of Object.entries(ST)) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(id)) { if (prev.st[id]) out.st[id] = prev.st[id]; continue }  /* a trial of a few stations */
     const S = new Map(), add = (t, a, w, ty, cv, lg, tid, x = {}) => {
@@ -321,6 +321,8 @@ async function main() {
     const added = Object.fromEntries((P.s || []).map(x => [key(label(undup(x[0])), credit(x[1])), x[5] || 0])), S1 = pick.sort((a, b) => b[1].w - a[1].w || by(b[1]) - by(a[1]));
     const wrong = d.mood ? await moods(S1, d.mood, sw.tags, sw.know) : new Set();
     const laid = lay(S1, ([k]) => !was.has(k), ([k]) => side(k), d.y ? Math.round(1 / Math.max(d.y[2], d.y[3], 1 / 8)) : 8, ([, c]) => norm(lead(c.a)), ([k, c]) => parts.length ? lang(c, k) : '', ([k], i) => i < 10 && wrong.has(k));
+    /* for the DJ order (dj.js), which comes last: what may not open the station, and which part of its promise each song is */
+    djIn.no[id] = Object.fromEntries([...wrong].map(k => [k, 1])); djIn.part[id] = parts.length ? Object.fromEntries(laid.map(([k, c]) => [k, lang(c, k) || ''])) : {};
     const len = new Map((P.s || []).map(x => [key(label(undup(x[0])), credit(x[1])), x[6]])); for (const [k, c] of laid) { c.s = c.s || len.get(k); if (!c.s) await lengthOf(c) }
     /* the fourth is the cover's number at Deezer, when a playlist named the song (older versions of the app read the first three) */
     const songs = laid.map(([k, c]) => [c.t, c.a, ty(c), /^[0-9a-f]{32}$/.test(c.cv || '') ? c.cv : '', yr.of(k, d.y && d.y !== NOW), was.has(k) ? added[k] || 0 : today, c.s || 0]);
@@ -341,7 +343,7 @@ async function main() {
   /* a few weak stations: publish the rest and say so. Most of them weak: the sources have dried up, and an old list under a new date would hide it */
   if (weak.length > Object.keys(got1).length / 2) throw new Error('the sources have dried up, nothing published:\n' + weak.join('\n'));
   if (weak.length) out.weak = weak;
-  fs.mkdirSync(require('path').dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'style.json'), JSON.stringify(sw.know)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'years.json'), JSON.stringify(yr.know));
+  fs.mkdirSync(require('path').dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'lay.json'), JSON.stringify(djIn)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'style.json'), JSON.stringify(sw.know)); fs.writeFileSync(require('path').join(require('path').dirname(OUT), 'years.json'), JSON.stringify(yr.know));
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1) });
-module.exports = { work, undup, styles, key, norm, lead, lay, tongue, credit, label };
+module.exports = { ST, work, undup, styles, key, norm, lead, lay, tongue, credit, label };

@@ -8,3 +8,4 @@ build/
 services-down.txt
 review/tablet/
 scripts/sound/models/
+__pycache__/
