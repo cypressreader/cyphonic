@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-skaUs9xV5D4p3+585qPgaUmlRSeUPwIJ8HyXeKmdsmI=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-XhoWrFFQqkjtHcMS91JL0mDlIqLX5z+t+bk+y6WPYUM=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -9287,7 +9287,7 @@ function ltVibe(){const past=ltPast(),L=past.map((x,i)=>({x,w:.8**(past.length-1
    feels (k, f). Everyday wishes need nothing but Cyren's own lists; only words it does not know go to Tell Cyren. A plan of energy or mood alone keeps the room's own vibe, moved that way */
 function ltWished(P){const V=ltVibe()||{up:[],dn:[],n:0,en:null,bpm:null,mood:null,fit:new Map()};if(P.en!=null){V.en=P.en;V.bpm=null}if(P.mo!=null)V.mood=P.mo;V.P=P;return V}
 function ltWFit(V,c){const o=V.fit.get(c.k);if(o)return o;const s=sndOf(c),m=moodOf(c),P=V.P;let w=1;if(P.en!=null)w*=s?Math.exp(-Math.abs(s.en-P.en)/(s.est?4:1.6)):.4;if(P.mo!=null&&m!=null)w*=Math.exp(-Math.abs(m-P.mo)/.5);if(V.dn.some(p=>alikeP(p.v,c)>=CLOSE))w*=.15;V.fit.set(c.k,w);return w}
-const LTF=[[/\b(more upbeat|upbeat|uptempo|faster|livelier|lively|fast|more energy|energetic|high energy|hype|hyped|pick it up|turn it up)\b/g,{d:1}],[/\b(slower|slow it down|slow|calmer|calm|mellower|mellow|softer|soft|quieter|quiet|more chill|chill(ed)?( out)?|relax(ed|ing)?|laid back|easygoing)\b/g,{d:-1}],
+const LTF=[[/\bless (upbeat|energetic|lively|hype|fast|energy)\b/g,{d:-1}],[/\b(less (slow|mellow|chill|calm|quiet|soft)|not so (slow|mellow|chill|calm))\b/g,{d:1}],[/\bless sad\b/g,{mo:.6}],[/\b(more upbeat|upbeat|uptempo|faster|livelier|lively|fast|more energy|energetic|high energy|hype|hyped|pick it up|turn it up)\b/g,{d:1}],[/\b(slower|slow it down|slow|calmer|calm|mellower|mellow|softer|soft|quieter|quiet|more chill|chill(ed)?( out)?|relax(ed|ing)?|laid back|easygoing)\b/g,{d:-1}],
  [/\b(work ?out|gym|running|cardio)\b/g,{en:8.5}],[/\b(party|dancing)\b/g,{en:7.5}],[/\b(road ?trip|driving)\b/g,{en:6.5}],[/\b(dinner|cooking|coffee|brunch|rainy day|late night)\b/g,{en:3.5}],[/\b(study(ing)?|focus|sleep(y)?|bed ?time|background)\b/g,{en:2}],
  [/\b(happier|happy|feel good|cheerful|sunny)\b/g,{mo:.6}],[/\b(sadder|sad|moodier|moody|melancholy|heartbreak)\b/g,{mo:-.6}]],
  LTFW=/^(a|the|to|and|it|for|bit|little|lot|much|make|play|keep|go|some|more|something|songs?|music|tunes|stuff|vibes?|mood|please|with|energy|let|lets|me|us|now|cyren|really|very|good|on|time)$/;
@@ -9303,7 +9303,7 @@ async function ltPlan(x){const like=ltPast().concat(LT.d&&LT.d.q||[]),V=ltVibe()
  const tags=async s=>{const R=s?tagRows(s):[];if(!R.length)return null;const L=await Promise.all(R.map(async g=>{const own=kindTop(g.tag,g.era),got=own.length>5?null:await Promise.race([tagLive(g.tag,g.era).catch(()=>0),sleep(9000)]);return [...new Set(shuf(own).concat(got&&got.all||[]))]})),a=[];
   for(let i=0;i<8&&a.length<6;i++)for(const l of L)if(l[i]&&a.length<6&&!a.some(z=>artistKey(z)===artistKey(l[i])))a.push(l[i]);return a.length>1?{a,...(R[0].era?{y:R[0].era}:{})}:null};
  {const p=await tags(how?core:trim(core))||feel&&await tags(r);if(p)return {...p,...o}}
- let F=[];const q=how?core:trim(core)||core;try{F=await itSearch(q,25,true)}catch(e){}
+ let F=[];/* a name is kept whole (The Cure); only the asking around it goes */const q=how?core:core.replace(/^(?:(?:please|can we|play|put on|give|us|me|some|more) )+(?=\S)/,'').replace(/ (please|now|music|songs|vibes)$/,'')||core;try{F=await itSearch(q,25,true)}catch(e){}
  const ak=artistKey(q),A=F.filter(y=>artistKey(y.a)===ak||norm(y.a)===norm(q));if(A.length>=(how?1:3))return {a:[A[0].a]};
  const by=/^(.+) by (.+)$/.exec(q),S=F.find(y=>by?baseT(y.t)===baseT(by[1])&&norm(y.a).includes(norm(by[2])):baseT(y.t)===baseT(q));if(S&&(how||by))return {s:[{t:S.t,a:S.a}]};
  /* other words: Tell Cyren, asked to answer without a question */
