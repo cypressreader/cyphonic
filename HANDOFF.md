@@ -1,6 +1,7 @@
 # Handoff
 
 ## Active state
+- **11.4 candidate = eccbc4a.** Runs: All tests 52875327719, Device test 52875327489, practice list 52875327534 (waits for the live list 52871461768). All 33 stations reviewed 30 Dec with the DJ order: every one flows better, none needed a change. All clean -> `git push origin eccbc4a:refs/heads/main`.
 - **AUTHORIZED (David, 30 Dec): 'Yes, release the DJ order when every test passes'** = 11.4 (DJ order, fades, song lengths). Needs: the 33-station review, a practice On the air run (published to onair-test with the DJ order), All tests, Device test, all clean; then push that sha to main (no worker change).
 - **11.3 is LIVE** (build 232, 4:43 PM PT 30 Dec, https://github.com/cypressreader/cyphonic/releases/download/v232/cyphonic.apk; main = web marker = f180a36; no worker change). Its first live list (On the air run 52871461768) must finish for the 11 new stations to show: check branch `onair` has 33.
 - **DJ order, state:** built, local tests pass, NOT released: `scripts/onair/hear.py` (hears each new song once, `sound.json` on the onair branches), `scripts/onair/dj.js` (the order; list fields 7 and 8), two steps in onair-nightly.yml, and the app reads the numbers (`dj` on a track) for its fades and for your own version. Pushed with [skip ci] so it does not queue in front of 11.3's live list. NEXT once 11.3 is out and its list job has finished: a practice list run from claude/next, read the 33 orders, then its own version.
