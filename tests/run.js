@@ -5488,20 +5488,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await text(page, '#title') !== t0, 'swiping the cover left plays the next song');
     /* Up next: Alt+Down moves a song down one place */
     await page.waitForSelector('#upnext [data-k]'); await settled(page);
-    const q0 = await S(page, () => window.__cy.curSt().queue.slice(0, 3).map(x => x.k));
+    /* read just before and just after the key is handled: Cyren may still swap a later song for a better one in the background */
+    await S(page, () => { const q3 = () => curSt().queue.slice(0, 3).map(x => x.k); window.__q = []; for (const c of [true, false]) window.addEventListener('keydown', e => { if (e.key === 'ArrowDown') __q.push(q3()); }, { capture: c }); });/* not once: Alt is a key press of its own */
     await page.focus('#upnext [data-k]'); await page.keyboard.press('Alt+ArrowDown');
-    const q1 = await S(page, () => window.__cy.curSt().queue.slice(0, 3).map(x => x.k));
+    const [q0, q1] = await S(page, () => __q);
     eq(q1.join('|'), [q0[1], q0[0], q0[2]].join('|'), 'Alt and the down arrow move the first song to second place');
     ok(await S(page, () => document.activeElement && document.activeElement.dataset.k) === q0[0], 'and keep it focused'); ok(await S(page, () => { renderUpNext(); return document.activeElement.dataset.k; }) === q0[0], 'also when the list is drawn again');
     /* swipe a song away: it leaves Up next, and Undo is offered */
     await S(page, () => document.querySelectorAll('#upnext li')[1].scrollIntoView({ block: 'center' })); await sleep(200);
     const row = page.locator('#upnext li').nth(1), rb = await row.boundingBox(), ry = rb.y + rb.height / 2;
-    const gone = await S(page, () => window.__cy.curSt().queue[1].k);
-    await page.mouse.move(rb.x + 40, ry); await page.mouse.down();
-    for (let i = 1; i <= 8; i++) await page.mouse.move(rb.x + 40 + i * 20, ry);
-    await page.mouse.up(); await sleep(150);
+    /* the song the finger really lands on, and the whole swipe sent at once: a pause after pressing would be a hold, which moves a song instead */
+    await S(page, () => document.getElementById('upnext').addEventListener('pointerdown', e => { window.__gone = e.target.closest('li').querySelector('[data-k]').dataset.k; }, { capture: true, once: true }));
+    const t1 = await text(page, '#title'); { const c = await page.context().newCDPSession(page), E = (type, i) => c.send('Input.dispatchMouseEvent', { type, x: rb.x + 40 + i * 20, y: ry, button: i || type !== 'mouseMoved' ? 'left' : 'none', buttons: type === 'mouseReleased' ? 0 : i || type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 });
+      await E('mouseMoved', 0); await Promise.all([E('mousePressed', 0), ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => E('mouseMoved', i)), E('mouseReleased', 8)]); }
+    const gone = await S(page, () => window.__gone); ok(!!gone, 'the finger landed on a song');
+    /* it slides off the edge first, then leaves the list */
+    await page.waitForFunction(k => !curSt().queue.some(x => x.k === k), gone, { timeout: 3000 }).catch(() => {});
     ok(!(await S(page, () => window.__cy.curSt().queue.map(x => x.k))).includes(gone), 'swiping a song sideways takes it out of Up next');
-    ok(/out of Up next/.test(await toastText(page)), 'with a message and Undo');
+    eq(await text(page, '#title'), t1, 'it is not played instead'); ok(/out of Up next/.test(await toastText(page)), 'with a message and Undo');
     /* New playlist */
     await page.goto(page.url().split('#')[0] + '#stations'); await page.waitForSelector('#v-stations.on');
     await page.click('[data-newpl]'); await page.click('[data-o=newpl]'); await page.fill('#npMake', 'Night drive'); await page.click('[data-o=plmake]');
