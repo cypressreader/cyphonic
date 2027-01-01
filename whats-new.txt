@@ -1,3 +1,7 @@
+11.7.1
+- Fixed: Next and Dislike in the app could stop answering after the phone had been asleep, while the lock screen still worked.
+- Cyren now checks that the sound is really on while a song plays, and turns it back on if the player went quiet by itself.
+
 11.7
 * Bring in a playlist with just its link, from Spotify, Apple Music, YouTube Music or Deezer. | Paste a link | bring
 - Even quicker: in the other app, share the playlist and pick Cyren. The playlist has to be public.

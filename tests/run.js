@@ -3618,6 +3618,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ctx.close();
   };
 
+  tests['a player that went quiet by itself is turned up again; pause, a blend and the volume Cyren chose are left alone'] = async () => {
+    const { ctx, page } = await ytOpen({ test: { fast: true, heardMs: 200 } }); await ytStandIn(page); await startSong(page, 'dreams', 'Dreams'); await page.waitForFunction(() => au.yt && !au.paused && !loadingNow && au.currentTime > 1, null, { timeout: 9000 });
+    const P = () => S(page, () => { const p = __yt.ps.find(p => p._s() === 1 && p._id() === au.src.slice(-11)) || __yt.ps[0]; return [p._m(), p._v() === Math.round(au.volume * 100), p._v() > 10].join(); });
+    eq(await P(), 'false,true,true', 'to begin with'); await S(page, () => __yt.ps.find(p => p._s() === 1).mute()); await sleep(600); eq(await P(), 'false,true,true', 'muted: heard again'); await S(page, () => __yt.ps.find(p => p._s() === 1)._quiet()); await sleep(600); eq(await P(), 'false,true,true', 'at zero: back to Cyren’s volume');
+    await S(page, () => { togglePlay(); }); await sleep(500); await S(page, () => __yt.ps.forEach(p => p.mute())); await sleep(500); ok(await S(page, () => __yt.ps.every(p => p._m())), 'paused: nothing is touched'); await ctx.close();
+  };
+  tests['Next by finger keeps working when the phone has slept: its two clocks no longer agree'] = async () => {
+    /* an Android phone's page clock stands still while the phone sleeps, so it falls behind the time of day; a clock that is set right moves the other way */
+    for (const [off, nm] of [[-3600e3, 'an hour asleep'], [-8e3, 'eight seconds behind'], [3600e3, 'an hour ahead']]) {
+      const { ctx, page } = await open({ test: { fast: true, tap: true }, mock: { audioSeconds: 120 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8);
+      await S(page, off => Object.defineProperty(performance, 'timeOrigin', { configurable: true, value: performance.timeOrigin + off }), off);
+      let n = 0; for (let i = 0; i < 6; i++) { const k = await S(page, () => curSt().now.k); await sleep(700); await page.click('#next'); if (await page.waitForFunction(k => curSt().now && curSt().now.k !== k && SHN.k.includes(curSt().now.k), k, { timeout: 2500 }).then(() => 1, () => 0)) n++; }
+      eq(n, 6, nm + ': six taps, six songs');
+      /* the guard itself still works */
+      await sleep(700); const a = await S(page, () => DB.hist.length); await page.click('#next'); await page.click('#next', { delay: 0, force: true }); await sleep(400); ok(await S(page, () => DB.hist.length) - a <= 1, nm + ': two taps at once are still one'); await ctx.close();
+    }
+    /* the time of day itself is set back an hour while a song plays */
+    const { ctx, page } = await open({ test: { fast: true, tap: true }, mock: { audioSeconds: 120 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8); await page.click('#next'); await sleep(900);
+    const k = await S(page, () => { const d = Date.now; Date.now = () => d() - 3600e3; return curSt().now.k; }); await page.click('#next'); ok(await page.waitForFunction(k => curSt().now && curSt().now.k !== k, k, { timeout: 2500 }).then(() => 1, () => 0), 'a clock set back does not hold the button either'); await ctx.close();
+  };
   tests['access1, access4: a second press by a shaking hand does nothing, Undo gives the like back, and Undo waits in Options for ten minutes'] = async () => {
     const { ctx, page } = await open({ hash: '#start', test: { fast: true, tap: true }, mock: { audioSeconds: 120 } }); await startSong(page, 'dreams', 'Dreams'); await waitQueue(page, 8);
     const now = () => S(page, () => window.__cy.curSt().now.t), heard = () => page.waitForFunction(() => window.__cy.au.currentTime > 1.2 && !document.querySelector('.caught'), null, { timeout: 8000 }), plays = () => S(page, () => window.__cy.curSt().plays);
@@ -4638,7 +4658,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    me.pauseVideo=()=>{if(s===1){base+=(Date.now()-t0)/1000;set(2)}};
    me.stopVideo=()=>{base=0;set(5)};me.seekTo=v=>{base=v;t0=Date.now();(L.seeks=L.seeks||[]).push(v)};
    me.getCurrentTime=()=>s===1?base+(Date.now()-t0)/1000:base;me.getDuration=()=>s===-1||s===5&&!base?0:(L.durs&&L.durs[id]||241);
-   me.mute=()=>{muted=true};me.unMute=()=>{muted=false};me.setVolume=v=>{vol=v;L.vol=L.vol||new Map();L.vol.set(me,v)};me._s=()=>s;me._m=()=>muted;me._v=()=>vol;me._id=()=>id;me._err=()=>o.events.onError&&o.events.onError({data:2});me._end=()=>{base=241;set(0)};
+   me.mute=()=>{muted=true};me.unMute=()=>{muted=false};me.isMuted=()=>muted;me.getVolume=()=>vol;me._quiet=()=>{vol=0};me.setVolume=v=>{vol=v;L.vol=L.vol||new Map();L.vol.set(me,v)};me._s=()=>s;me._m=()=>muted;me._v=()=>vol;me._id=()=>id;me._err=()=>o.events.onError&&o.events.onError({data:2});me._end=()=>{base=241;set(0)};
    const live=()=>L.ps.find(p=>p._s()===1&&!p._m())||L.ps[L.ps.length-1];L.end=()=>live()._end();L.systemPause=()=>live().pauseVideo();
    me._ready=()=>o.events.onReady&&o.events.onReady({target:me});setTimeout(me._ready,Math.min(late,2e9))}};window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()})();`;
   async function ytOpen(o) {
