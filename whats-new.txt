@@ -1,3 +1,11 @@
+11.9
+- The artist page has a new look: a big photo, and four colored tiles for Radio, Essentials, Only them and Every album.
+- The newest album stands on top with its own play button, above a timeline of their albums. See all shows every album, most popular first.
+- Top songs are a chart you swipe sideways. Hold a song for its menu.
+- A card shows your likes and plays of the artist, and plays the songs you liked.
+- Album pages take the color of their cover.
+- On an open Fold, the photo and tiles stay on the left while the music scrolls on the right.
+
 11.8
 - New: an artist page. Look up an artist, or tap the artist's name in the player, to see their albums, singles and top songs.
 - Play their radio, their Essentials, only them for as long as you like, or every album from the first to the newest.
