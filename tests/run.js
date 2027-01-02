@@ -3710,12 +3710,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const own = deep.find(x => x.src === 'own');
     if (own) { await S(page, k => { const st = window.__cy.curSt(); st.queue.sort((a, b) => (b.k === k) - (a.k === k)); Object.assign(st.queue[0], { dc: 1, rank: 20, r: 'mode-deep' }); CACHE.set('pop', 'mode-deep', 4); const big = [...rtOf(st).cands.values()].find(c => c.src === 'own' && c.k !== k); big.r = big.r || 'mode-big'; CACHE.set('pop', big.r, 5.5); }, own.k); await page.click('#sheetClose'); await page.click('#next'); await waitTitleChange(page, 'Dreams');
       ok(/^Deep cut$/.test(await text(page, '#why')), 'deep cut why line: ' + await text(page, '#why')); await openSt(page); await page.waitForSelector('#sheet.show'); }
-    /* Discovery */
+    /* Discovery. The stand-in has no play counts, and without them Hits cannot tell these songs apart: the first twenty are widely played, the rest hardly */
+    await S(page, () => { for (const c of rtOf(curSt()).cands.values()) if (c.src === 'fans' && c.r) CACHE.set('pop', c.r, c.rank < 20 ? 6 : 3.2); });
     await page.click('#pop [data-v="1"]');
     ok(/^Hits: the best-known songs/.test(await toastText(page)) && /^Hits · /.test(await modeLine(page)), 'Hits: ' + await toastText(page));
     const hits = await queue(page);
     ok(await S(page, () => !window.__cy.curSt().deep && window.__cy.curSt().hits === 1), 'Hits turns deep cuts off');
-    ok(hits.filter(x => x.src === 'own' && x.rank >= 10).length <= 1 && hits.slice(0, 40).filter(x => x.src === 'own' && x.rank < 5 || x.src === 'sim' && x.rank < 3 || (x.src === 'fans' && x.rank < 20)).length >= 3, 'Hits picks the best-known songs: ' + hits.map(x => x.src + x.rank).join(' '));
+    ok(hits.filter(x => x.src === 'own' && x.rank >= 10).length <= 1 && hits.slice(0, 40).filter(x => x.src === 'own' && x.rank < 5 || x.src === 'sim' && x.rank < 3 || (x.src === 'fans' && x.rank < 20)).length >= 8, 'Hits picks the best-known songs: ' + hits.map(x => x.src + x.rank).join(' '));
     ok(await S(page, () => document.activeElement && document.activeElement.closest('#pop') && document.activeElement.dataset.v === '1'), 'focus stays on Hits');
     await page.click('#pop [data-v="2"]');
     ok(await S(page, () => !window.__cy.curSt().deep && !window.__cy.curSt().hits) && /^Mixed: /.test(await toastText(page)), 'Mixed: neither');
