@@ -72,8 +72,16 @@ function itunes(u) {
   if (opts.itunesDown) return { status: 403, body: '' };
   const P = u.searchParams, limit = +(P.get('limit') || 50);
   if (u.pathname === '/lookup' && P.get('entity') === 'song' && !P.get('sort')) {
+    { const a = CAT.find(c => hash(norm(c.a)) % 90000000 + 100 === +P.get('id')); if (a) { const L = artistSongs(a.a).concat(itItem(a.a + ' Live One (Live)', a.a), itItem(a.a + ' Album Track 3 (Remix)', a.a), itItem('Stranger Song', 'Some Stranger')); return { json: { resultCount: L.length, results: L } }; } }
     /* a whole album, sent out of order the way Apple sometimes does */
-    const res = [{ wrapperType: 'collection', collectionId: +P.get('id') }].concat([3, 1, 4, 2, 5].map(n => itItem('Album Song ' + n, 'Fleetwood Mac', { collectionName: 'Dreams - Album', collectionId: +P.get('id'), trackNumber: n, discNumber: 1 })));
+    const res = [{ wrapperType: 'collection', collectionId: +P.get('id') }].concat([3, 1, 4, 2, 5].map(n => itItem('Album Song ' + n + (+P.get('id') >= 7007 && +P.get('id') <= 7012 ? ' of ' + P.get('id') : ''), 'Fleetwood Mac', { collectionName: 'Dreams - Album', collectionId: +P.get('id'), trackNumber: n, discNumber: 1 })));
+    return { json: { resultCount: res.length, results: res } };
+  }
+  /* art1: every album of an artist, most popular first, with the copies Apple lists beside them */
+  if (u.pathname === '/lookup' && P.get('entity') === 'album') {
+    if (opts.noAlbums) return { status: 500, body: '' };
+    const id = +P.get('id'), al = (n, t, y, c, x, aid) => ({ wrapperType: 'collection', collectionType: 'Album', artistId: aid || id, collectionId: 7000 + n, collectionName: t, releaseDate: y + '-02-04T08:00:00Z', trackCount: c, artworkUrl100: 'https://art.test/al' + n + '/100x100bb.jpg', collectionExplicitness: x || 'notExplicit' });
+    const res = [{ wrapperType: 'artist', artistId: id }, al(1, 'Greatest Hits', 1988, 16), al(2, 'Rumours (Deluxe Edition)', 1977, 40), al(3, 'Rumours', 1977, 11), al(4, 'Tusk (Remastered)', 1979, 20), al(5, 'Rumours (Live)', 2023, 18), al(6, 'Somebody Else (feat. Them) - Single', 2001, 1, '', 5), al(7, 'Mirage (Deluxe)', 1982, 45, 'explicit'), al(8, 'Mirage (Deluxe)', 1982, 45, 'cleaned'), al(9, 'Gypsy - Single', 1982, 1), al(10, 'Extended Play - EP', 2013, 4), al(11, 'The Same Name', 1968, 12), al(12, 'The Same Name', 1975, 11)];
     return { json: { resultCount: res.length, results: res } };
   }
   /* a song looked up by Apple's own number (the charts give it) */
@@ -176,7 +184,7 @@ async function install(context, o) {
     return h(r);
   });
   /* a setting only one test uses (noFans, ab) must not stay on for the tests after it */
-  delete opts.noFans; delete opts.ab;
+  delete opts.noFans; delete opts.ab; delete opts.noAlbums;
   Object.assign(opts, { noVersions: false, audioSeconds: 1.2, silentAudio: false, itunesDown: false, lbDown: false, abDown: false, noPreviewFor: new Set(), searchMiss: new Set(), years: false, explicit: false, echo: false, live: false, rising: false, charts: [], itunesCalls: [], lbCalls: [], log: [], bad: {}, badCalls: [], covers: false }, o || {});
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   const send = (route, r) => route.fulfill({ status: r.status || 200, headers: cors, contentType: 'application/json', body: r.body != null ? r.body : JSON.stringify(r.json) });
