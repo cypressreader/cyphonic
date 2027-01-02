@@ -2633,7 +2633,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eq(rows.length, 3, 'the list has all three');
     eq((await S(page, () => [...document.querySelectorAll('.likes li b')].map(b => b.textContent))).join(' | '), liked.slice().reverse().join(' | '), 'newest first');
     ok(!/radio/.test(rows[0]), 'each row is just the song and artist: ' + rows[0].replace(/\n/g, ' '));
-    const sizes = await S(page, () => [...document.querySelectorAll('.likes button')].map(b => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
+    const sizes = await S(page, () => [...document.querySelectorAll('.likes button')].map(b => { const r = b.getBoundingClientRect(); return Math.round(Math.min(r.width, r.height) * 100) / 100; /* a place far down the page is known to 1/16384 of a pixel only */ }));
     ok(sizes.every(x => x >= 44), 'the buttons on a liked song are big enough to tap: ' + Math.min(...sizes));
     await noOverflow(page, 'liked songs sheet'); await sleep(450); await shot(page, 'phone-liked-songs');
     /* the music app is in a song's menu, and the panel's Back returns to the list */
