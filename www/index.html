@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 21 Dec (H13), a second lock behind esc(): text that slipped in as page code cannot run (only the two scripts marked cyren, no code inside tags, no outside scripts, frames or
      plug-ins but YouTube's player). Pictures and sound stay open to any address: live radio and its logos come from anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-uJA8BdNEuVc2PI/7F8joqcqVWRDD4dVyoeqO7MUjvyw=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-r6c4lfm76bgVytJC160ooyAMd4ibRr8NDiOr91fd/po=' 'sha256-CPxRddKygiro3VyocH7f8nUleX4vNpGO25VGTRwz+NQ=' 'sha256-zPas0SG3tCkyKwD3EmWeCZkFmqhjZjeqgxlrPFrXcWI=' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111315">
 <script>try{var k=localStorage.getItem("cyphonic.look");if(k==="light"||(k!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.look="light"}catch(e){}try{var q=matchMedia("(vertical-viewport-segments:2)"),f=function(){document.documentElement.classList.toggle("seg",q.matches)};f();q.addEventListener("change",f)}catch(e){}</script>
@@ -8036,7 +8036,7 @@ const FAMN={hiphop:'Hip hop',soul:'Soul and R&B',country:'Country and folk',danc
 function dailyMixes(){
  const by={};for(const [k,n] of mixArts()){const t=CACHE.get('top',k),g=t&&t[0]&&t[0].g?fam(t[0].g):'';const f=FAMN[g]?g:'all';(by[f]=by[f]||[]).push(n)}
  let out=Object.entries(by).filter(([f,l])=>f!=='all'&&l.length>=2).sort((a,b)=>b[1].length-a[1].length).slice(0,3).map(([f,l])=>({f,name:FAMN[f]+' mix',arts:l}));
- if(out.length<2){const all=mixArts().map(x=>x[1]);if(all.length>=2)out.push({f:'all',name:'Your daily mix',arts:all})}
+ if(out.length<2||DB.stations.some(s=>s.sk==='mix:all'&&s.day===dayN())/* begun today: it stays for the day, though its artists' kinds are known by now */){const all=mixArts().map(x=>x[1]);if(all.length>=2)out.push({f:'all',name:'Your daily mix',arts:all})}
  return out}
 const mx=x=>{x=Math.imul(x^x>>>16,0x45d9f3b);x=Math.imul(x^x>>>16,0x45d9f3b);return(x^x>>>16)>>>0};
 /* the day's picks from a list. At least two of them (one of a pair) differ from yesterday's: every other day is a plain shuffle, the day between
@@ -8064,13 +8064,15 @@ async function remix(st){
  st.ex=st.ex||{};for(const k of heardIn(st))st.ex[k]=1;st.remix=(st.remix||0)+1;
  const was=new Set(st.seeds.map(x=>artistKey(x.a)));
  const gs=st.sk==='gems'&&DB.small?smOk(DB.small.L).map(x=>x[0]):[];
- let pool=st.sk==='gems'?gs.length>=4?gs:mixArts().map(x=>x[1]).slice(0,12):((dailyMixes().find(m=>'mix:'+m.f===st.sk)||{}).arts||[]).slice(0,12);
+ let pool=st.sk==='gems'?gs.length>=4?gs:mixArts().map(x=>x[1]).slice(0,12):((mixBy(st.sk.slice(4))||{}).arts||st.seeds.map(x=>x.a)).slice(0,12);
  const fresh=pool.filter(a=>!was.has(artistKey(a)));if(fresh.length>=2)pool=fresh;
  st.seeds=dayPick(pool,4,(st.sk.length+st.remix*7919)).map(a=>({type:'artist',a}));
  st.now=null;st.queue=[];st.past=[];delete st.fp;delete RT[st.id];wantPlay=true;if(!keepable(st))au.pause();openStation(st,true);toast('Here’s a new mix. None of the same songs.');
 }
+/* a mix by its name: 'Your daily mix' can always be made, also after its tile gave way to mixes of one kind */
+const mixBy=f=>{const m=dailyMixes().find(x=>x.f===f);if(m||f!=='all')return m;const arts=mixArts().map(x=>x[1]);return arts.length>=2?{f,name:'Your daily mix',arts}:undefined};
 function dailyMix(f){
- const m=dailyMixes().find(x=>x.f===f);if(!m)return;const day=dayN();
+ const m=mixBy(f);if(!m)return;const day=dayN();
  let st=DB.stations.find(s=>s.sk==='mix:'+f);const seeds=dayPick(m.arts.slice(0,12),4,f.length).map(a=>({type:'artist',a}));
  if(!st){st={id:'s'+nowMs().toString(36)+'mx',sk:'mix:'+f,name:m.name,seeds,mode:'familiar',adv:25,energy:3,near:3,when:nowMs(),now:null,queue:[],saved:false,day};DB.stations.push(st)}
  else if(newDay(st,day)){st.seeds=seeds;st.day=day;st.now=null;st.queue=[];st.past=[];delete st.fp;delete st.ex;delete st.drop;st.remix=0;delete RT[st.id]}

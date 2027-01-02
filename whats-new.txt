@@ -3,6 +3,7 @@
 - Play their radio, their Essentials, only them for as long as you like, or every album from the first to the newest.
 - Open an album to play it in order, shuffle it, or start from any song. Deluxe and remastered copies are inside the album.
 - In Search, the play button beside an artist still starts their radio with one tap.
+- Fixed: Your daily mix could drop off Home while it played, and then Make a new mix had no artists to start from.
 
 11.7.1
 - Fixed: Next and Dislike in the app could stop answering after the phone had been asleep, while the lock screen still worked.
